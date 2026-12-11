@@ -88,7 +88,8 @@ export function sideOf(l: ShellLayout, group: string): Side | undefined {
 }
 
 /**
- * The `over` placement's rung (shell §4, the Escape ladder): active while a view is over the content; it places it off.
+ * The `over` placement's rung (shell §4, the Escape ladder): active while a view is over the content (or in its place,
+ * keeping its chrome: shell §2.1, A replace that keeps the content's chrome); it places it off.
  * Heard with the focus on nothing too (`unfocused`). The shell's own ladder runs it first; an app with a ladder of its
  * own places it in its order.
  */
@@ -96,7 +97,7 @@ export function overRung(shell: ShellModel): EscapeRung {
   return {
     id: 'over',
     unfocused: true,
-    active: () => !!shell.placements.over.value,
+    active: () => !!shell.placements.over.value || !!shell.placements.inPlace.value,
     run: () => shell.placements.escape(),
   };
 }
@@ -123,6 +124,10 @@ function holdsGroup(n: LayoutNode, id: string): boolean {
 export class StagePlacements {
   readonly #shell: ShellModel;
   readonly #over = new State<ViewRef | undefined>(undefined);
+  // A replace that keeps the content's chrome (shell §2.1)
+  readonly #inPlace = new State<ViewRef | undefined>(undefined);
+  /** The in-place view when placing it hid it where it was (`saved` writes it shown there). */
+  #hidInPlace: ViewRef | undefined;
   readonly #moved = new State<PlacementMove | undefined>(undefined);
   /** Each view's last placement that was not `off` (a toggle brings it back). */
   readonly #last = new Map<ViewRef, Placed>();
@@ -144,11 +149,15 @@ export class StagePlacements {
       const l = shell.layout.value;
       const o = this.#over.value;
       if (o && findView(l, o) && !l.hidden.includes(o)) this.#setOver(undefined);
+      const p = this.#inPlace.value;
+      if (p && findView(l, p) && !l.hidden.includes(p)) this.#setInPlace(undefined);
     });
     // unregistered, or flagged off (`visible` false: absent, shell §2): no longer over
     const gone = () => {
       const o = this.#over.value;
       if (o && (!shell.view(o) || shell.absent.value.has(viewIdOf(o)))) this.#setOver(undefined);
+      const p = this.#inPlace.value;
+      if (p && (!shell.view(p) || shell.absent.value.has(viewIdOf(p)))) this.#setInPlace(undefined);
     };
     listen(shell.views, gone);
     listen(shell.absent, gone);
@@ -157,11 +166,36 @@ export class StagePlacements {
 
   /** A new `over` view, or none: the one before, in no place of the layout nor a layer, has what was kept for it go. */
   #setOver(ref: ViewRef | undefined): void {
-    const s = this.#shell;
     const prev = this.#over.value;
     this.#over.set(ref);
-    if (!prev || prev === ref || findView(s.layout.value, prev)) return;
+    this.#left(prev, ref);
+  }
+
+  /** A new in-place view (shell §2.1, A replace that keeps the content's chrome), or none, as `#setOver`. */
+  #setInPlace(ref: ViewRef | undefined): void {
+    const prev = this.#inPlace.value;
+    this.#inPlace.set(ref);
+    this.#left(prev, ref);
+  }
+
+  /** `prev` left its placement for `ref`: in no place of the layout, no layer and no placement, what was kept goes. */
+  #left(prev: ViewRef | undefined, ref: ViewRef | undefined): void {
+    const s = this.#shell;
+    if (!prev || prev === ref || this.holds(prev) || findView(s.layout.value, prev)) return;
     if (![s.card, s.page, s.modal].some((x) => x.value?.ref === prev)) this.#forget?.(prev);
+  }
+
+  /** Whether `ref` is drawn by a placement outside the layout (over the content, or in its place). */
+  holds(ref: ViewRef): boolean {
+    return this.#over.value === ref || this.#inPlace.value === ref;
+  }
+
+  /**
+   * The view in the content's place keeping its chrome (`placements.replaceKeeps: 'chrome'`, shell §2.1): drawn in the
+   * content's share, the stage's line, bottom row and bands kept over it; the content pane not maximized. Or none.
+   */
+  get inPlace(): ReadonlyState<ViewRef | undefined> {
+    return this.#inPlace.asReadonly;
   }
 
   /** The view over the content (one at a time), or none. */
@@ -174,8 +208,10 @@ export class StagePlacements {
    * maximized view is saved shown (a placement is not part of the layout).
    */
   saved(l: ShellLayout): ShellLayout {
-    const o = this.#over.value;
-    return o && o === this.#hid && l.hidden.includes(o) ? { ...l, hidden: l.hidden.filter((h) => h !== o) } : l;
+    const shown = [this.#over.value, this.#inPlace.value].filter(
+      (v) => v && (v === this.#hid || v === this.#hidInPlace) && l.hidden.includes(v),
+    );
+    return shown.length ? { ...l, hidden: l.hidden.filter((h) => !shown.includes(h)) } : l;
   }
 
   /** The last placement change (the view's motion follows it). */
@@ -191,6 +227,7 @@ export class StagePlacements {
   /** `placementOf` with its side (a region pane's side of the content). */
   placed(ref: ViewRef): Placed {
     if (this.#over.value === ref) return { placement: 'over' };
+    if (this.#inPlace.value === ref) return { placement: 'replace' };
     const s = this.#shell;
     const l = s.layout.value;
     // a band (shell §2.1, Bands): at its edge while it shows (folded too: its button is in the corner stack)
@@ -307,6 +344,10 @@ export class StagePlacements {
             this.#setOver(undefined);
             return undefined;
           }
+          if (this.#inPlace.value === ref) {
+            this.#setInPlace(undefined);
+            return undefined;
+          }
           // a band left for the replace: back at its edge, its mode and kept size, hidden there
           const band = this.#bands.get(ref);
           this.#bands.delete(ref);
@@ -327,10 +368,15 @@ export class StagePlacements {
           const no = this.#beside(ref, to.side!, by);
           if (no) return no;
           if (before.placement === 'over') this.#setOver(undefined);
-          if (before.placement === 'replace') s.maximize(undefined);
+          if (this.#inPlace.value === ref) this.#setInPlace(undefined);
+          else if (before.placement === 'replace') s.maximize(undefined);
           return undefined;
         }
         case 'replace': {
+          // keeping the content's chrome (shell §2.1): in the content's place, not a maximize
+          if (s.view(ref)?.placements?.replaceKeeps === 'chrome') return this.#keep(ref, rules);
+          // the one before in place ends (at most one replace)
+          if (this.#inPlace.value) this.#setInPlace(undefined);
           // At most one replace: the one before ends (closed where it is), read before this view comes in.
           const m = s.maximized.value;
           const other = m && m !== ref && this.placementOf(m) === 'replace' ? m : undefined;
@@ -356,6 +402,7 @@ export class StagePlacements {
           if (no && no.refused !== 'unchanged') return no;
           if (back?.mode) s.bands.setMode(ref, back.mode);
           if (before.placement === 'over') this.#setOver(undefined);
+          if (this.#inPlace.value === ref) this.#setInPlace(undefined);
           if (s.maximized.value === ref) s.maximize(undefined);
           return undefined;
         }
@@ -366,6 +413,7 @@ export class StagePlacements {
           // At most one over: the one before ends (it is in no place, so it is off). Over first, so the view's body
           // and what is kept for it stay through its close below.
           this.#setOver(ref);
+          if (this.#inPlace.value === ref) this.#setInPlace(undefined);
           if (s.maximized.value === ref) s.maximize(undefined);
           // open in a layer (a card, a page, a modal): it leaves it, so its body is drawn once
           if ([s.card, s.page, s.modal].some((x) => x.value?.ref === ref)) s.close(ref);
@@ -382,9 +430,36 @@ export class StagePlacements {
     return { ok: true, changed: true };
   }
 
-  /** Escape's rung (shell §4): the view over the content, if any, placed off (the person's); whether it ran. */
+  /**
+   * A replace keeping the content's chrome (shell §2.1): the view leaves its place (hidden there) for the content's;
+   * the replace before ends (a maximized one closed where it is), and the view's own over or maximize.
+   */
+  #keep(ref: ViewRef, rules: MoveRules): Refusal | undefined {
+    const s = this.#shell;
+    const l = s.layout.value;
+    const no = moveRefusal(l, [ref], { kind: 'region', side: 'right' }, rules, findView(l, ref)?.group.id);
+    if (no) return no;
+    const m = s.maximized.value;
+    if (m && m !== ref && this.placementOf(m) === 'replace') {
+      s.maximize(undefined);
+      s.close(m);
+    }
+    // in place first, so the view's body and what is kept for it stay through its close below
+    this.#setInPlace(ref);
+    if (this.#over.value === ref) this.#setOver(undefined);
+    if (s.maximized.value === ref) s.maximize(undefined);
+    if ([s.card, s.page, s.modal].some((x) => x.value?.ref === ref)) s.close(ref);
+    this.#hidInPlace = findView(l, ref) && !l.hidden.includes(ref) ? ref : undefined;
+    if (this.#hidInPlace) s.close(ref);
+    return undefined;
+  }
+
+  /**
+   * Escape's rung (shell §4): the view over the content, else the one in its place keeping its chrome, placed off (the
+   * person's); whether it ran.
+   */
   escape(): boolean {
-    const o = this.#over.value;
+    const o = this.#over.value ?? this.#inPlace.value;
     if (!o) return false;
     this.#shell.place(o, 'off', undefined, { by: 'person' });
     return true;

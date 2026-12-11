@@ -513,6 +513,16 @@ two ways. Why: a drawing over the content whose marks never mix with the content
   area). For a framed view too; the app puts it where it wants, as `placementItem`. Why: the thing in focus puts its
   name and close on the shared bar, one line over both.
 
+- **A replace that keeps the content's chrome** (`placements.replaceKeeps?: 'none' | 'chrome'`, default `none`;
+  `placements.inPlace`): with `chrome`, `place(ref, 'replace')` draws the view on the content's ground in the content's
+  rectangle clear of the stage's line and bottom row (as a card lies), over the content and under the bands
+  (`OverHost`), so the line, the row and the bands stay live; the content pane is not maximized (`maximized` stays,
+  `contentRect` and `contentInsets` unchanged). The view leaves its place for it (hidden there, saved shown there, as an
+  over view); at most one replace: a maximize ends it, it ends a maximized one (closed where it is); its other
+  placements, `off` and Escape (the over rung's, after an over view; the focus back on the content's group) give the
+  content back. A property of the view, not a placement of its own. The content keeps running under it (pausing it is
+  the app's). Why: a view put in the canvas's place keeps the line and the strips the person works with.
+
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
 
@@ -1219,11 +1229,12 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   rows (D2, D11): `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)`
   ("Beside Notes"), `moveOutOfGroup`, `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
-  not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
-  `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"),
-  an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`,
-  `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes
-  (`PaneLinks`), the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
+  not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the over view's item's ✕,
+  `closeOver(title)`; the command, `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row
+  `placeBand(edge)` ("Band at the top"), an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`,
+  `bandPush`, `bandEdge(edge)`, `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's
+  `resizeBand(title)`; linked panes (`PaneLinks`), the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's
+  `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

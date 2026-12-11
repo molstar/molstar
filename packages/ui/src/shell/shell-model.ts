@@ -296,11 +296,19 @@ export class ShellModel extends ShellPresentation {
       this.#viewState.forget(ref);
     });
     this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
-    const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.over.value === ref;
+    const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.holds(ref);
     this.changedViews = new ChangedViews({
       known: (ref) => !!this.view(ref),
       here: (ref) => !!this.view(ref) && (!!findView(this.#layout.value, ref) || layered(ref)),
-      sources: [this.#layout, this.#views, this.card, this.page, this.modal, this.placements.over],
+      sources: [
+        this.#layout,
+        this.#views,
+        this.card,
+        this.page,
+        this.modal,
+        this.placements.over,
+        this.placements.inPlace,
+      ],
     });
   }
 
@@ -414,7 +422,7 @@ export class ShellModel extends ShellPresentation {
       this.#panes.follow(prev, next, reveal);
       const ix = layoutIndex(next);
       for (const ref of layoutIndex(prev).views.keys()) {
-        if (ix.views.has(ref) || this.#chrome.layered(ref) || this.placements.over.value === ref) continue;
+        if (ix.views.has(ref) || this.#chrome.layered(ref) || this.placements.holds(ref)) continue;
         this.#panes.forget(ref);
         this.#viewState.forget(ref);
       }

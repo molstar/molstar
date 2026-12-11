@@ -332,6 +332,24 @@
   overflow: hidden;
 }
 
+/* A view in the content's place keeping its chrome (shell §2.1, A replace that keeps the content's chrome): on the
+   content's ground (`--msui-stage-color`) in its rectangle clear of the stage's line and bottom row (`--msui-over-*`),
+   over the content and under the bands (z 0, before their layer's 1): the line, the row and the bands stay live. */
+.inPlaceView {
+  position: absolute;
+  left: var(--msui-over-x, 0px);
+  top: var(--msui-over-y, 0px);
+  width: var(--msui-over-w, 100%);
+  height: var(--msui-over-h, 100%);
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--msui-stage-color, var(--msui-surface));
+  pointer-events: auto;
+}
+
 /* Panes side by side or stacked: a hairline between them, over what they show (a canvas runs to its pane's edge). */
 .region [data-dir] > .node + .node::before {
   content: "";

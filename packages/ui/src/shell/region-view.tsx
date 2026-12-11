@@ -201,6 +201,27 @@ export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
         }}
       </Show>
       <Show when={framed}>{(ref) => framedOver(shell, bodies, ref, box)}</Show>
+      {/* in the content's place keeping its chrome (shell §2.1, A replace that keeps the content's chrome): on the
+          content's ground in its rectangle clear of the stage's line and bottom row, under the bands */}
+      <Show when={shell.placements.inPlace}>
+        {(ref) => (
+          <div
+            class={classes.inPlaceView}
+            data-in-place-view={ref}
+            style={clear}
+            ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
+          >
+            <KeptFrame
+              shell={shell}
+              bodies={bodies}
+              ref={ref}
+              placement="stage"
+              head={shell.view(ref)?.canvas ? 'none' : 'header'}
+              onClose={() => shell.place(ref, 'off', undefined, { by: 'person' })}
+            />
+          </div>
+        )}
+      </Show>
     </>
   );
 }

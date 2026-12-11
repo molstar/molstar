@@ -37,6 +37,7 @@ export const classes = {
   'grip': 'msui-shell-grip',
   'ground': 'msui-shell-ground',
   'group': 'msui-shell-group',
+  'inPlaceView': 'msui-shell-inPlaceView',
   'layout': 'msui-shell-layout',
   'linkMark': 'msui-shell-linkMark',
   'main': 'msui-shell-main',
@@ -358,6 +359,21 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   flex-direction: column;
   display: flex;
   overflow: hidden;
+}
+
+.msui-shell-inPlaceView {
+  left: var(--msui-over-x, 0px);
+  top: var(--msui-over-y, 0px);
+  width: var(--msui-over-w, 100%);
+  height: var(--msui-over-h, 100%);
+  z-index: 0;
+  background: var(--msui-stage-color, var(--msui-surface));
+  pointer-events: auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: absolute;
 }
 
 .msui-shell-region [data-dir] > .msui-shell-node + .msui-shell-node:before {

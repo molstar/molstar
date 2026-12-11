@@ -70,7 +70,16 @@ export function placementRows(shell: ShellModel, ref: ViewRef, rows = PlacementR
 function placementSources(shell: ShellModel, ref: ViewRef): ReadonlyState<unknown>[] {
   const refuse = shell.view(ref)?.placements?.refuse ?? {};
   const reasons = Object.values(refuse).filter((r): r is ReadonlyState<string | undefined> => isState(r));
-  return [shell.layout, shell.views, shell.absent, shell.maximized, shell.placements.over, shell.locked, ...reasons];
+  return [
+    shell.layout,
+    shell.views,
+    shell.absent,
+    shell.maximized,
+    shell.placements.over,
+    shell.placements.inPlace,
+    shell.locked,
+    ...reasons,
+  ];
 }
 
 /** The placements of `ref` as a toolbar menu's rows (a choice; Off its own group; a refused row greyed with its reason). */
@@ -167,8 +176,11 @@ export function placementItem(
  */
 export function paneToggle(shell: ShellModel, ref: ViewRef): ToolbarItem {
   const def = shell.view(ref);
-  const shows = () => shell.placements.over.value === ref || (shell.shows(ref) && viewOpen(shell.layout.value, ref));
-  const pressed = derive([shell.layout, shell.views, shell.absent, shell.placements.over], shows);
+  const shows = () => shell.placements.holds(ref) || (shell.shows(ref) && viewOpen(shell.layout.value, ref));
+  const pressed = derive(
+    [shell.layout, shell.views, shell.absent, shell.placements.over, shell.placements.inPlace],
+    shows,
+  );
   return {
     id: `pane:${ref}`,
     icon: def?.icon ?? 'panel-right',
@@ -176,7 +188,7 @@ export function paneToggle(shell: ShellModel, ref: ViewRef): ToolbarItem {
     pressed,
     run: () => {
       if (!shows()) shell.reveal(ref, { by: 'person' });
-      else if (shell.placements.over.value === ref) shell.place(ref, 'off', undefined, { by: 'person' });
+      else if (shell.placements.holds(ref)) shell.place(ref, 'off', undefined, { by: 'person' });
       else shell.close(ref, { by: 'person' });
     },
   };
