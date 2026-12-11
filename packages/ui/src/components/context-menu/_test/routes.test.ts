@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ContextMenus, type MenuRow, MenuMostRows, MoreRowId } from '../routes.js';
+import { submenuRows } from '../context-menu.js';
 
 interface Thing {
   readonly kind: string;
@@ -59,7 +60,7 @@ describe('ContextMenus', () => {
     menus.contribute('file', { rows: () => [row('print')], after: 'export' });
     menus.contribute('file', { rows: () => [row('print-2')], after: 'export' });
     const more = menus.rows('file', { kind: 'file', id: 'x' }).at(-1)!;
-    expect(ids(more.items!)).toEqual(['export', 'print', 'print-2']);
+    expect(ids(submenuRows(more))).toEqual(['export', 'print', 'print-2']);
   });
 
   it('cuts at nine: the rest under More…, a submenu with a hairline above it, then the route’s own more', () => {
@@ -74,7 +75,7 @@ describe('ContextMenus', () => {
     expect(more.id).toBe(MoreRowId);
     expect(more.label).toBe('More…');
     expect(more.separated).toBe(true);
-    expect(ids(more.items!)).toEqual(['r7', 'r8', 'm1']);
+    expect(ids(submenuRows(more))).toEqual(['r7', 'r8', 'm1']);
     // nine exactly: no More…
     menus.route('folder', { rows: () => rows('f', 9) });
     expect(ids(menus.rows('folder', { kind: 'folder', id: 'y' }))).toEqual(ids(rows('f', 9)));

@@ -22,6 +22,7 @@ export {
   type MenuLevelOptions,
   type MenuLevels,
   menuLevels,
+  submenuRows,
 } from './menu-level.js';
 
 /** How a menu behaves beyond its items. */

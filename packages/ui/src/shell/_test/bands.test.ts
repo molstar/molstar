@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { bandOf, bandsOf, findGroup, MinBandSize, validateLayout } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { putBackMenu } from '../view-menu.js';
+import { submenuRows } from '../../components/context-menu/context-menu.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -108,7 +109,9 @@ describe('hidden in place', () => {
     expect(s.layout.value.hidden).toContain('ruler');
     expect(s.bands.geometry.value.boxes.some((b) => b.ref === 'ruler')).toBe(false);
     const back = putBackMenu(s)!;
-    back.items!.find((i) => i.label === 'Put back Ruler')!.run();
+    submenuRows(back)
+      .find((i) => i.label === 'Put back Ruler')!
+      .run();
     expect(s.placements.placed('ruler')).toEqual({ placement: 'band', side: 'bottom' });
     expect(s.bands.modeOf('ruler')).toBe('push');
     expect(s.bands.of('ruler')?.size).toBe(70);

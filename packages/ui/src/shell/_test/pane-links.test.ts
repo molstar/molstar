@@ -13,6 +13,7 @@ import { linksOf, PaneLinks } from '../pane-map.js';
 import { paneToggle, placementItem } from '../placement-items.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { paneMenu } from '../view-menu.js';
+import { submenuRows } from '../../components/context-menu/context-menu.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -59,15 +60,13 @@ describe('PaneLinks', () => {
     s.place('right', 'beside', 'right');
     const menu = () => paneMenu(s, 'left');
     const link = menu().find((i) => i.id === 'link')!;
-    expect(link.items!.map((i) => i.label)).toEqual(['Link with Main', 'Link with Right']);
+    expect(submenuRows(link).map((i) => i.label)).toEqual(['Link with Main', 'Link with Right']);
     expect(menu().find((i) => i.id === 'unlink')).toBeUndefined();
-    link.items!.find((i) => i.label === 'Link with Right')!.run();
+    submenuRows(link)
+      .find((i) => i.label === 'Link with Right')!
+      .run();
     expect(links.linked('left')).toEqual(['right']);
-    expect(
-      menu()
-        .find((i) => i.id === 'link')!
-        .items!.map((i) => i.label),
-    ).toEqual(['Link with Main']);
+    expect(submenuRows(menu().find((i) => i.id === 'link')!).map((i) => i.label)).toEqual(['Link with Main']);
     menu()
       .find((i) => i.id === 'unlink')!
       .run();

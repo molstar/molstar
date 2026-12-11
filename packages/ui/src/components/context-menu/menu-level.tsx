@@ -222,7 +222,7 @@ const hasChoice = (items: readonly ContextMenuItem[]) =>
 const hasSubmenu = (item: ContextMenuItem) => typeof item.items === 'function' || !!item.items?.length;
 
 /** A submenu's rows: built now when given as a function (context-menu §2, A submenu built when it opens). */
-const submenuRows = (item: ContextMenuItem): readonly ContextMenuItem[] =>
+export const submenuRows = (item: ContextMenuItem): readonly ContextMenuItem[] =>
   typeof item.items === 'function' ? item.items() : (item.items ?? []);
 
 /** The arrow back toward what a first level opened from, by the side its layer was placed on (`data-side`). */
