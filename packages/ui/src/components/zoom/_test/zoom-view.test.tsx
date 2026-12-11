@@ -271,7 +271,7 @@ describe('ZoomView', () => {
     raf.mockRestore();
   });
 
-  it('a press whose release is lost leaves no listener behind; a whole drag after pans', async () => {
+  it('a press whose release is lost leaves no listener behind; the next press starts afresh', async () => {
     const t = await mount();
     let x0 = t.model.transform.value.x;
     const r = lostReleases({
@@ -284,5 +284,18 @@ describe('ZoomView', () => {
       worked: () => t.model.transform.value.x === x0 + 40,
     });
     expect(r).toEqual({ grown: 0, worked: true });
+    // a pan whose release is lost, then a press: it starts afresh, a move within the slop pans nothing
+    t.svg.dispatchEvent(pointer('pointerdown', { x: 100, y: 100 }));
+    t.svg.dispatchEvent(pointer('pointermove', { x: 140, y: 100 }));
+    const before = at(t.model);
+    t.node.dispatchEvent(pointer('pointerdown', { x: 200, y: 100 }));
+    t.node.dispatchEvent(pointer('pointermove', { x: 202, y: 100 }));
+    expect(at(t.model)).toEqual(before);
+    // a move with no button held after a pan: the release went missing, the pan ends there
+    t.node.dispatchEvent(pointer('pointermove', { x: 240, y: 100 }));
+    const panned = at(t.model);
+    t.svg.dispatchEvent(pointer('pointermove', { x: 300, y: 100 }, 0));
+    t.svg.dispatchEvent(pointer('pointermove', { x: 320, y: 100 }));
+    expect(at(t.model)).toEqual(panned);
   });
 });
