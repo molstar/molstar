@@ -251,6 +251,17 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   the view keep their places and forms as it comes and goes while the subject has room. Ended with the focus in it (its
   own Done from the keyboard), the focus goes to the line's first button. Why after the tools: it is what a tool left
   the person in, read beside it; before them, the tools would move as it comes and goes.
+- **The subject** (`subject?: LineSubjectPart`, made by `lineSubject(LineSubject)`: `count`, `label`, `focus`, `clear`,
+  `actions`, `onMore`, `labels`, `minWidth` (`LineSubjectMinWidth`, 120), `icon`, `priority`, `keep`): one item at the
+  start of the options segment while something is selected, the selection bar's content (`SelectionSummary`, status §2:
+  no surface of its own, its buttons the line's 28, its words cut in their middle keeping their count); it stretches
+  over the room the other items' forms leave, from `minWidth`, with no maximum. Inside, the bar's fit (actions drop
+  their words, then the words cut). Its widths are measured as its words change (`measureText`: its words, its actions'
+  with theirs, its ✕ and ⋯), never read from the page; its priority (`LinePriority.subject`, 25) decides when it falls
+  to `minWidth`, then to its `icon` form: one button, the count its badge (`formatCount`, short), its menu the actions
+  then Clear, and its ⋯. Cleared with the focus in it, the focus goes to the line's first button. `lineSubject` is a
+  module of its own (`toolbar-line-subject.tsx`): an app whose line has a subject composes it, a line without one loads
+  none of it. Why one part: the bar and the line say a selection one way.
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing

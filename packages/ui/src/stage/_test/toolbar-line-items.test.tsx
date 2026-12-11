@@ -23,6 +23,9 @@ import {
   type ToolbarLineTool,
 } from '../toolbar-line.js';
 import { type LineItem, LinePriority, lineFit, plainItems } from '../toolbar-line-model.js';
+import { LineSubjectMinWidth, lineSubject } from '../toolbar-line-subject.js';
+import type { CommandItem } from '../../commands/items.js';
+import { classes as summaryClasses } from '../../status/_generated/selection-bar.module.css.js';
 
 const lineCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/toolbar-line.module.css.ts'), 'utf8');
 
@@ -252,6 +255,97 @@ describe('the activity', () => {
     flush();
     await Promise.resolve();
     expect(slot.querySelector('[data-line-segment="activity"]')).toBeNull();
+    expect(document.activeElement).toBe(named(slot.querySelector('[data-line-segment="tools"]')!, 'Select'));
+  });
+});
+
+/** A subject: a selection of `n` items, its words the app's, two actions and its ⋯. */
+function selected(n: number) {
+  const count = new State(n);
+  const ran: string[] = [];
+  const actions = new State<readonly CommandItem[]>([
+    { id: 'hide', label: 'Hide', icon: 'eye-off', run: () => ran.push('hide') },
+    { id: 'copy', label: 'Copy', icon: 'copy', run: () => ran.push('copy') },
+  ]);
+  const label = new State(`${n.toLocaleString('en-US')} items in the archive of folder B`);
+  const subject = lineSubject({ count, label, actions, clear: () => count.set(0), focus: () => {}, onMore: () => {} });
+  return { count, label, actions, ran, subject };
+}
+
+describe('the subject', () => {
+  it('first in the options while something is selected: the selection’s summary with no surface, cut in the middle', () => {
+    const { count, subject } = selected(40_000);
+    const { slot, segments } = mountLine({ tools: [select, pen], subject, view: [] });
+    expect(segments()).toEqual(['tools', 'options']);
+    const full = slot.querySelector<HTMLElement>('[data-fit-part="subject-full"]')!;
+    expect(full.hidden).toBe(false);
+    expect(full.style.minWidth).toBe(`${LineSubjectMinWidth}px`);
+    const summary = full.querySelector<HTMLElement>('[role="toolbar"]')!;
+    expect(summary.classList.contains(summaryClasses.summary)).toBe(true);
+    expect(summary.classList.contains(summaryClasses.bar)).toBe(false);
+    // its words whole for a reader, drawn cut in their middle as the room asks
+    expect(summary.querySelector('[data-part="focus"]')!.textContent).toBe('40,000 items in the archive of folder B');
+    expect(summary.querySelector('[data-part="focus"] [data-tip-part]')).toBeTruthy();
+    count.set(0);
+    flush();
+    expect(segments()).toEqual(['tools']);
+  });
+
+  it('its widths measured as its words change: its own (at least `minWidth`), its least, its icon form’s', () => {
+    const { label, subject } = selected(40_000);
+    const before = subject.widths.value;
+    expect(before[1]).toBe(LineSubjectMinWidth);
+    expect(before[0]).toBeGreaterThan(before[1]);
+    expect(before[2]).toBeLessThan(before[1]);
+    label.set(`${label.value} and the rest of the drawer`);
+    expect(subject.widths.value[0]).toBeGreaterThan(before[0]);
+  });
+
+  it('narrower, to its least width, then its icon: the count a badge, its menu the actions and Clear', () => {
+    const { count, ran, subject } = selected(40_000);
+    const width = new State(1400);
+    const { slot } = mountLine({ tools: [select, pen], subject, width, viewMenuBelow: 0 });
+    const part = (name: string) => slot.querySelector<HTMLElement>(`[data-fit-part="${name}"]`)!;
+    expect(part('subject-full').hidden).toBe(false);
+    expect(part('subject-icon').hidden).toBe(true);
+    width.set(300);
+    flush();
+    expect(part('subject-full').hidden).toBe(false);
+    width.set(200);
+    flush();
+    expect(part('subject-full').hidden).toBe(true);
+    expect(part('subject-icon').hidden).toBe(false);
+    const badge = named(part('subject-icon'), '40K, 40,000 items in the archive of folder B')!;
+    expect(badge).toBeTruthy();
+    press(badge);
+    expect(menuText()).toEqual(['Hide', 'Copy', 'Clear the selection']);
+    const row = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')];
+    row[1].click();
+    flush();
+    expect(ran).toEqual(['copy']);
+    expect(named(part('subject-icon'), 'More for the selection')).toBeTruthy();
+    expect(count.value).toBe(40_000);
+  });
+
+  it('a focus on it moves to its icon as it folds; cleared from the keyboard, to the line’s first button', async () => {
+    const { subject } = selected(12);
+    const width = new State(1400);
+    const { slot } = mountLine({ tools: [select, pen], subject, width, viewMenuBelow: 0 });
+    const clear = named(slot.querySelector('[data-fit-part="subject-full"]')!, 'Clear the selection')!;
+    clear.focus();
+    width.set(200);
+    flush();
+    expect(slot.querySelector('[data-fit-part="subject-icon"]')!.contains(document.activeElement)).toBe(true);
+    width.set(1400);
+    flush();
+    const again = named(slot.querySelector('[data-fit-part="subject-full"]')!, 'Clear the selection')!;
+    again.focus();
+    again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    again.click();
+    flush();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(slot.querySelector('[data-fit-part="subject-full"]')).toBeNull();
     expect(document.activeElement).toBe(named(slot.querySelector('[data-line-segment="tools"]')!, 'Select'));
   });
 });
