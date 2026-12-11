@@ -8,8 +8,11 @@
  */
 
 // A band's header (shell §2.1, A band's header): one 28 px line, the icon and name, its words, its controls, the edge's
-// bands as one menu, its fold (to the header line) and its close (hidden in place, the focus named).
+// bands as one menu, its fold (to the header line) and its close (hidden in place, the focus named); over a dark stage
+// the surface's tone and ink.
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
@@ -185,6 +188,17 @@ describe('a band’s header', () => {
     expect(m.shell.bands.of('two')!.folded).toBe(true);
     flush();
     expect(m.shell.bands.boxOf('two')).toMatchObject({ size: 28, folded: true });
+  });
+});
+
+describe('over a dark stage', () => {
+  const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'), 'utf8');
+  it('a band with a header keeps the surface’s tone and ink, over the content or pushing it', () => {
+    const at = css.indexOf('.msui-shell-band[data-header],');
+    const rule = css.slice(at, css.indexOf('}', at));
+    expect(rule).toContain('.msui-shell-band[data-header][data-mode="push"]');
+    expect(rule).toContain('--msui-band-ground: var(--msui-surface)');
+    expect(rule).toContain('color: var(--msui-text)');
   });
 });
 

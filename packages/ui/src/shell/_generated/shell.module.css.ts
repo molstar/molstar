@@ -456,7 +456,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-band[data-header] {
+.msui-shell-band[data-header], .msui-shell-band[data-header][data-mode="push"] {
+  --msui-band-ground: var(--msui-surface);
+  color: var(--msui-text);
   flex-direction: column;
 }
 

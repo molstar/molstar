@@ -20,6 +20,7 @@ export default meta;
  * folded to its header line. Each header: the strip's icon and name, its words (its rows), its own Add a row, then the
  * edge's strips as one menu (ticked while open; a row opens or folds one), its fold and its close. Try: open Genes from
  * the menu: Variants, now the oldest open, folds. Fold one: its header line stays. Close one (✕): it is hidden in
- * place, the focus on the next header; the menu (or Put back) brings it back.
+ * place, the focus on the next header; the menu (or Put back) brings it back. Over the dark scene the headers keep
+ * the surface's tone and ink, so their words read.
  */
 export const Headers: StoryObj = { render: () => story(() => <HeadersDemo height="100vh" />) };

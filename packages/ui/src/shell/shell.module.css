@@ -435,9 +435,13 @@
   }
 }
 
-/* A band with a header (shell §2.1, A band's header): the line over its body. */
-.band[data-header] {
+/* A band with a header (shell §2.1, A band's header): the line over its body, and the surface's tone and ink over any
+   stage (its words read over a dark one), over the content or pushing it. */
+.band[data-header],
+.band[data-header][data-mode="push"] {
+  --msui-band-ground: var(--msui-surface);
   flex-direction: column;
+  color: var(--msui-text);
 }
 
 /* Its header: one 28 px line, the icon and name, the words, the view's controls, then the edge's menu, the fold and the

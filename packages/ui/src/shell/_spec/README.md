@@ -559,8 +559,9 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   size is its content's and the line's. With a header the end chrome is not drawn (its menu stays on a right-click and
   Shift+F10), and folded it is its header line alone (`BandBox.folded`, 28 px, the body hidden and kept), never a corner
   button; folded with the focus in its body, the focus goes to its header's fold. Closed by its ✕, the focus goes to the
-  edge's next header (its menu button), else the main area. Why: a strip's name and controls on one line at its top, its
-  edge's strips in one menu.
+  edge's next header (its menu button), else the main area. Over any stage it keeps the surface's tone and ink
+  (`--msui-surface`, `--msui-text`), over the content or pushing it. Why: a strip's name and controls on one line at its
+  top, its edge's strips in one menu; its words read over a dark scene.
 - **The content keeps its chrome past them**: the content's pane port (`panePort('content').insets`) has the bands over
   it as `top`, `right`, `bottom`, `left` (folded, hidden or pushing: none; a pushing band makes the content smaller
   instead), so a stage given those insets keeps its corners, its line and its hover label past them (stage §2).
