@@ -7,345 +7,59 @@
  */
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { IconRef } from '../components/icon/icon.js';
-import { Toolbar, type ToolbarGroup, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
-import {
-  bind,
-  type Child,
-  effect,
-  For,
-  observeResize,
-  on,
-  onCleanup,
-  requireScope,
-  runInScope,
-  Show,
-  setAttr,
-} from '../dom/index.js';
-import { type Items, itemsOf } from '../contribution-list.js';
-import { forgetFonts, measureText } from '../styles/measure.js';
+import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
+import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr } from '../dom/index.js';
+import { itemsOf } from '../contribution-list.js';
+import { forgetFonts } from '../styles/measure.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
 import { ToolChip, type ToolChipProps } from './stage.js';
-import type { StageModel } from './stage-model.js';
 import { toolRow } from './toolbar.js';
+import { type LineItem, LinePriority, LineSizes, ToolbarLineModel } from './toolbar-line-model.js';
 import {
-  type LineForm,
-  type LineItem,
-  type LineLayout,
-  LinePriority,
-  LineSizes,
-  ToolbarLineModel,
-} from './toolbar-line-model.js';
+  ActivityForms,
+  captionOf,
+  FieldForms,
+  type FitPart,
+  formOf,
+  idleHide,
+  itemBlocks,
+  keepFocus,
+  type LinePlan,
+  lineButtonWidth,
+  MenuOnly,
+  OneMenuIcon,
+  onLine,
+  SubjectForms,
+  showFit,
+  stateOr,
+  ToolForms,
+  ViewForms,
+} from './toolbar-line-parts.js';
+import { subjectPart } from './toolbar-line-subject.js';
+import {
+  DefaultToolbarLineLabels,
+  type LineToolGroup,
+  type ToolbarLineProps,
+  type ToolbarLineTool,
+  type ToolbarLineViewItem,
+} from './toolbar-line-types.js';
+
+export { lineButtonWidth } from './toolbar-line-parts.js';
+export { type LineSubject, LineSubjectMinWidth } from './toolbar-line-subject.js';
+export {
+  DefaultToolbarLineLabels,
+  type LineActivity,
+  type LineToolGroup,
+  type ToolbarLineLabels,
+  type ToolbarLineOption,
+  type ToolbarLineProps,
+  type ToolbarLineTool,
+  type ToolbarLineViewItem,
+} from './toolbar-line-types.js';
 
 // The toolbar line (stage §3.2): one line over the content, in the stage's `toolbar` slot. Its segments in one order:
 // the chip, the tools (a toggle group, in groups), the activity, the options (the subject first), the view; an empty
 // segment is not drawn, and nothing is drawn while the app gives no items. Its items yield by priority (`lineFit`).
-
-/** A tool of the line: a toggle of the tool group, the active one pressed. */
-export interface ToolbarLineTool {
-  readonly id: string;
-  readonly icon: IconRef;
-  /** Its name and tooltip. */
-  readonly title: string;
-  /** Why it cannot run now: greyed with this as its reason (still in the arrows' order); none, it can. */
-  readonly refused?: string | ReadonlyState<string | undefined>;
-}
-
-/** A group of tools: drawn between separators; folded into the one menu, a section under its label. */
-export interface LineToolGroup {
-  readonly id: string;
-  readonly label: string;
-  readonly tools: readonly ToolbarLineTool[];
-}
-
-/** A field of the options segment (the active tool's, or the app's while no tool is on). */
-export interface ToolbarLineOption {
-  readonly id: string;
-  /** Its width on the line (px), declared: the fit reads it, never measures it. */
-  readonly width: number;
-  /** The field on the line. */
-  readonly view: () => Child;
-  /** The field as a menu row, under the segment's ⋯ and in the one menu (built as the menu opens). */
-  readonly row: () => ToolbarMenuRow;
-  /** Higher yields later (default `LinePriority.option`, 10). */
-  readonly priority?: number;
-  /** Its forms (default `full`, `menu`; `['full']`: never under the ⋯). */
-  readonly forms?: readonly ('full' | 'menu')[];
-}
-
-/** A button of the view segment: a toolbar item with its priority and forms on the line. */
-export interface ToolbarLineViewItem extends ToolbarItem {
-  /** Higher yields later (default `LinePriority.view`, 20). */
-  readonly priority?: number;
-  /** Its forms (default `full`, `icon`, `menu`: with its caption, its icon alone, a row of the View menu). */
-  readonly forms?: readonly ('full' | 'icon' | 'menu')[];
-}
-
-/**
- * The activity (stage §3.2): what a tool left the person in, drawn after the tools while it holds something; its width
- * taken from the subject (the tools and the view keep their places as it comes and goes).
- */
-export interface LineActivity {
-  /** It holds something: drawn while true. */
-  readonly when: ReadonlyState<boolean>;
-  /** Its buttons on the line, with their words (`caption`). */
-  readonly items: Items<ToolbarItem>;
-  /** Its narrow form: these buttons, icon only (default its items without their words). */
-  readonly narrow?: Items<ToolbarItem>;
-  /** Its accessible name (default `labels.activity`). */
-  readonly label?: string;
-  /** Higher yields later (default `LinePriority.activity`, 40: after the tools fold); it yields only to `narrow`. */
-  readonly priority?: number;
-  /** Kept under compact, narrow (default `compact`). */
-  readonly keep?: 'compact' | false;
-}
-
-/**
- * The subject (stage §3.2) as the line draws it: made by `lineSubject` (`toolbar-line-subject.tsx`: the selection
- * bar's content, a module an app composes when it has a subject).
- */
-export interface LineSubjectPart {
-  /** It shows (something is selected). */
-  readonly on: ReadonlyState<boolean>;
-  /** Its forms' widths (px): its own, its least (`minWidth`), its icon form's; measured once as its words change. */
-  readonly widths: ReadonlyState<readonly number[]>;
-  /** Higher yields later (`LinePriority.subject`, 25, by default): to its least width, then to its icon. */
-  readonly priority: number;
-  /** Kept under compact, in its icon form. */
-  readonly keep: boolean;
-  /** Its full form, the line's button height: stretching from its least width. */
-  full(): Child;
-  /** Its icon form: the count a badge on one button, its menu the actions. */
-  icon(): Child;
-}
-
-/** The line's own text (English by default, `DefaultToolbarLineLabels`). */
-export interface ToolbarLineLabels {
-  /** The tool group's accessible name. */
-  tools: string;
-  /** The options segment's accessible name. */
-  options: string;
-  /** The view segment's accessible name, and its one menu's face below `viewMenuBelow`. */
-  view: string;
-  /** The options' ⋯: the fields under it. */
-  more(n: number): string;
-  /** The one menu's name (compact): the tools, the options and the view. */
-  menu: string;
-  /** The activity's accessible name. */
-  activity: string;
-}
-
-export const DefaultToolbarLineLabels: ToolbarLineLabels = {
-  tools: 'Tools',
-  options: 'Options',
-  view: 'View',
-  more: (n) => (n === 1 ? '1 more option' : `${n} more options`),
-  menu: 'Tools and options',
-  activity: 'Activity',
-};
-
-export interface ToolbarLineProps {
-  /** The stage it sits on (its `compact`). */
-  stage: StageModel;
-  /** The tool segment: the app's tools as a toggle group, flat or in groups (separators between). */
-  tools?: Items<ToolbarLineTool | LineToolGroup>;
-  /** The active tool's id (pressed); none: no tool is on. */
-  tool?: ReadonlyState<string | undefined>;
-  /** A tool chosen. */
-  onTool?(id: string): void;
-  /** The tools' priority (default `LinePriority.tools`, 30): they fold into one menu together. */
-  toolsPriority?: number;
-  /** The activity after the tools. */
-  activity?: LineActivity;
-  /** The subject at the start of the options segment (`lineSubject`). */
-  subject?: LineSubjectPart;
-  /** The options segment's fields. */
-  options?: Items<ToolbarLineOption>;
-  /** The view segment at the end: buttons, toggles and menus (`components/toolbar`'s items). */
-  view?: Items<ToolbarLineViewItem>;
-  /** Rows of the View menu only (no button on the line): with any, the View menu shows. */
-  viewRows?: Items<ToolbarMenuRow>;
-  /** The active tool's chip (§3.3), first on the line while a tool is on; never cut. */
-  chip?: ToolChipProps;
-  /** Below this free width (px) the view segment is one "View" menu (default `ToolbarLineViewMenuBelow`, 800). */
-  viewMenuBelow?: number;
-  /**
-   * With no pointer move or key over the stage for this long (ms), the segments fade and take no pointer; any move, a
-   * key or the focus in the line brings them back. Default off (a toolbar hiding by itself surprises); never under
-   * reduced motion.
-   */
-  idleHideMs?: number;
-  /**
-   * The free width (px: the content's rectangle's, the line `--msui-stage-edge` in from each side), when the app knows
-   * it (the shell's `contentRect`); default measured from the line once a resize.
-   */
-  width?: ReadonlyState<number>;
-  labels?: Partial<ToolbarLineLabels>;
-}
-
-const stateOr = <T,>(v: T | ReadonlyState<T> | undefined, fallback: T): ReadonlyState<T> =>
-  isState(v) ? (v as ReadonlyState<T>) : new State((v as T | undefined) ?? fallback);
-
-/**
- * The idle hide (stage §3.2): a pointer move, a press or a key over the stage brings the segments back and restarts the
- * wait (`ToolbarLineModel.activity`: nothing made a move); reduced motion, followed as it changes, keeps them shown.
- * The stage is found once the line is in the page.
- */
-function idleHide(line: HTMLElement, model: ToolbarLineModel) {
-  bind(model.idle, (i) => setAttr(line, 'data-idle', i));
-  const scope = requireScope('ToolbarLine');
-  const wake = () => model.activity();
-  queueMicrotask(() => {
-    if (scope.disposed) return;
-    const stage = line.closest('[data-msui-stage]') ?? line.parentElement ?? line;
-    runInScope(scope, () => {
-      on(stage, 'pointermove', wake, { passive: true });
-      on(stage, 'pointerdown', wake, { passive: true });
-      on(stage, 'keydown', wake);
-      on(line, 'focusin', wake);
-      const query = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-      if (query) {
-        model.setReducedMotion(!!query.matches);
-        if (typeof query.addEventListener === 'function')
-          on(query, 'change', () => model.setReducedMotion(!!query.matches));
-      }
-    });
-  });
-}
-
-/** The parts of the line a fit shows or hides (`data-fit-part`). */
-type FitPart =
-  | 'tools'
-  | 'one'
-  | 'options'
-  | 'fields'
-  | 'view-buttons'
-  | 'view-menu'
-  | 'activity-full'
-  | 'activity-narrow'
-  | 'subject-full'
-  | 'subject-icon';
-
-/**
- * The line's parts in one write (stage §3.2): each shown or hidden (and inert), and a focus in a part that goes handed
- * to the first button of what replaces it (its segment's other part, else the one menu, the View menu, the tools), never
- * left on the page's body.
- */
-function showFit(line: HTMLElement, shown: ReadonlySet<FitPart>): void {
-  const active = line.ownerDocument.activeElement;
-  const from = active && line.contains(active) ? active : null;
-  for (const part of line.querySelectorAll<HTMLElement>('[data-fit-part]')) {
-    const on = shown.has(part.dataset.fitPart as FitPart);
-    part.hidden = !on;
-    part.inert = !on;
-  }
-  handOff(line, from);
-  // a button its toolbar hides in the same change (compact keeps the active tool alone) is hidden after this write
-  if (from && !from.closest('[hidden]'))
-    queueMicrotask(() => from.ownerDocument.activeElement === from && handOff(line, from));
-}
-
-/**
- * A focus in a part that went, or on a button its toolbar hid, to what replaces it: the one menu's to the tools;
- * another's to its segment's other part (the View menu for the view's buttons, the activity's or the subject's other
- * form), else the one menu, the View menu, the tools.
- */
-function handOff(line: HTMLElement, from: Element | null): void {
-  if (!from?.closest('[hidden]')) return;
-  const tools = line.querySelector('[data-line-segment="tools"]');
-  const order =
-    from.closest<HTMLElement>('[data-fit-part]')?.dataset.fitPart === 'one'
-      ? [tools]
-      : [
-          from.closest('[data-line-segment]'),
-          line.querySelector('[data-line-segment="one"]'),
-          line.querySelector('[data-fit-part="view-menu"]'),
-          tools,
-        ];
-  for (const at of order) if (at && focusFirst(at)) return;
-}
-
-/** Focuses the first button `at` shows; whether there was one. */
-function focusFirst(at: Element): boolean {
-  const target = [...at.querySelectorAll('button')].find((b) => !b.closest('[hidden]'));
-  target?.focus();
-  return !!target;
-}
-
-/** The buttons a part shows, in order. */
-const shownButtons = (at: Element) => [...at.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
-
-/**
- * A focused button that leaves the line (its item unregistered, the activity ended, the subject cleared) hands the focus
- * to its neighbour in its segment (the button now at its place, else the one before it), else the line's first button:
- * never to the page's body. Checked after each change of the line's items. Returns that check.
- */
-function keepFocus(line: HTMLElement): () => void {
-  let held: { el: Element; seg: Element | null; at: number } | undefined;
-  on(line, 'focusin', (e: FocusEvent) => {
-    const el = e.target as Element;
-    const seg = el.closest('[data-line-segment]');
-    held = { el, seg, at: seg ? shownButtons(seg).indexOf(el as HTMLButtonElement) : 0 };
-  });
-  on(line, 'focusout', (e: FocusEvent) => {
-    if (e.relatedTarget && !line.contains(e.relatedTarget as Node)) held = undefined;
-  });
-  return () =>
-    queueMicrotask(() => {
-      const h = held;
-      const now = line.ownerDocument.activeElement;
-      if (!h || h.el.isConnected || !line.isConnected || (now && now !== line.ownerDocument.body)) return;
-      const near = h.seg?.isConnected ? shownButtons(h.seg) : [];
-      (near[Math.min(h.at, near.length - 1)] ?? shownButtons(line)[0])?.focus();
-    });
-}
-
-/** The one menu's face while no tool is on. */
-const OneMenuIcon: IconRef = 'sliders-horizontal';
-
-/** What the line holds now: its items for the fit, and where each kind starts among them (-1: none). */
-interface LinePlan {
-  readonly items: readonly LineItem[];
-  readonly tools: number;
-  readonly activity: number;
-  readonly subject: number;
-  readonly fields: number;
-  readonly view: number;
-}
-
-const ToolForms: readonly LineForm[] = ['full', 'menu'];
-const ActivityForms: readonly LineForm[] = ['full', 'narrow'];
-const SubjectForms: readonly LineForm[] = ['full', 'min', 'icon'];
-const FieldForms: readonly LineForm[] = ['full', 'menu'];
-const ViewForms: readonly LineForm[] = ['full', 'icon', 'menu'];
-const MenuOnly: readonly LineForm[] = ['menu'];
-
-/** A button's width (px) on the line: square, its caption's words beside the icon (measured, `measureText`). */
-export const lineButtonWidth = (caption: string | undefined, at?: Element) =>
-  LineSizes.button + (caption ? measureText(caption, 'xs', at) + 2 * LineSizes.fieldGap : 0);
-const captionOf = (item: ToolbarItem) => (isState(item.caption) ? item.caption.value : item.caption);
-/** An item's form now (none for an item the plan does not hold). */
-const formOf = (l: LineLayout, p: LinePlan, i: number) => (i < 0 ? undefined : p.items[i]?.forms[l.steps[i]]);
-const onLine = (l: LineLayout, p: LinePlan, i: number) => {
-  const f = formOf(l, p, i);
-  return f !== undefined && f !== 'menu';
-};
-/**
- * A toolbar's blocks, one an item (stage §3.2, Contributions that come and go), each made once for its item and kept
- * while the item is in the list: an item that stays keeps its button (and the focus on it) as others come and go. The
- * first block of a group carries its name, and only it draws the separator before it (the line's styles).
- */
-function itemBlocks<T extends { readonly id: string }>(make: (item: T) => ToolbarItem) {
-  const kept = new WeakMap<T, ToolbarGroup>();
-  return (list: readonly T[], label?: string): ToolbarGroup[] =>
-    list.map((item, i) => {
-      const name = i === 0 ? label : undefined;
-      let block = kept.get(item);
-      if (!block || block.label !== name)
-        kept.set(item, (block = { id: item.id, items: [make(item)], ...(name ? { label: name } : {}) }));
-      return block;
-    });
-}
 
 /**
  * The toolbar line (stage §3.2), for a stage's `toolbar` slot: the chip, the tools (in groups), the activity, the
@@ -371,7 +85,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
     ? itemsOf(activity.narrow)
     : derive(activityItems, (list) => list.map(({ caption, captionWhole, ...icon }) => icon as ToolbarItem));
   const activityOn = activity ? activity.when : new State(false);
-  const subject = props.subject;
+  // the subject's part made here from its prop (its widths measured as its words change)
+  const subject = props.subject ? subjectPart(props.subject) : undefined;
   const subjectOn = subject?.on ?? new State(false);
   const subjectWidths = subject?.widths ?? new State<readonly number[]>([]);
   const model = new ToolbarLineModel({

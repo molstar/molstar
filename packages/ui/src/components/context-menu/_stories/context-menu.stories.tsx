@@ -87,6 +87,38 @@ export const Plain: StoryObj = {
 };
 
 /**
+ * A submenu built when it opens (context-menu §2): "Open recent" gives its rows as a function, called each time the
+ * submenu opens (its arrow drawn without calling it); the count says how many times it was built.
+ */
+export const SubmenuBuiltWhenItOpens: StoryObj = {
+  render: () =>
+    story(() => {
+      let built = 0;
+      return (
+        <Area
+          hint="Right-click here, then open Open recent"
+          items={(ran) => [
+            { id: 'new', label: 'New', run: () => ran('New') },
+            {
+              id: 'recent',
+              label: 'Open recent',
+              run: () => {},
+              items: () => {
+                built++;
+                return ['alpha', 'beta', 'gamma'].map((name) => ({
+                  id: name,
+                  label: `${name} (built ${built}×)`,
+                  run: () => ran(name),
+                }));
+              },
+            },
+          ]}
+        />
+      );
+    }),
+};
+
+/**
  * Menus under a scaled root (styles §10): the root below is shown at 60% by a transform (an app fitted to a frame). A
  * right-click opens a menu with a flyout, and the button a popover, each on its anchor at the root's size.
  */

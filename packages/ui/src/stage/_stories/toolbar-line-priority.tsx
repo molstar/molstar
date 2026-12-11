@@ -14,8 +14,7 @@ import type { CommandItem } from '../../commands/items.js';
 import { effect, onCleanup } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { type LineToolGroup, ToolbarLine, type ToolbarLineViewItem } from '../toolbar-line.js';
-import { lineSubject } from '../toolbar-line-subject.js';
+import { type LineSubject, type LineToolGroup, ToolbarLine, type ToolbarLineViewItem } from '../toolbar-line.js';
 import { DemoCanvas } from './demo.js';
 import { demoOptions } from './toolbar-line.js';
 
@@ -79,7 +78,7 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
     { id: 'copy', label: 'Copy', icon: 'copy', run: () => {} },
     { id: 'remove', label: 'Remove', icon: 'trash-2', disabled: 'Nothing removable is selected', run: () => {} },
   ]);
-  const subject = lineSubject({
+  const subject: LineSubject = {
     count,
     label: derive(
       count,
@@ -89,7 +88,7 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
     clear: () => count.set(0),
     focus: () => {},
     onMore: () => {},
-  });
+  };
   return (
     <div style="display: grid; gap: var(--msui-space-2); padding: var(--msui-space-3);">
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--msui-space-3);">

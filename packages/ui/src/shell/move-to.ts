@@ -200,7 +200,8 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
     if (!pending) return undefined;
     let filled: readonly ContextMenuItem[] | undefined;
     void pending.then(() => {
-      filled = moveToMenu(shell, ref)?.items ?? [];
+      const items = moveToMenu(shell, ref)?.items;
+      filled = typeof items === 'function' ? items() : (items ?? []);
     });
     return {
       id: 'move-to',

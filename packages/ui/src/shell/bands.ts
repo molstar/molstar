@@ -24,6 +24,8 @@ import {
   type Side,
   setBand,
   type ViewRef,
+  type LayoutNode,
+  type MainNode,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 import {
@@ -345,8 +347,14 @@ export class ShellBands {
 export class BandCap {
   readonly #shell: ShellModel;
   readonly #cap: ReadonlyState<MaxOpen>;
-  /** The open bands (`ref@edge`) in the session's order of opening, the oldest first. */
-  #opened: string[] = [];
+  /**
+   * The open bands in the session's order of opening, the oldest first: their refs and edges as parallel arrays,
+   * compared in place on every layout write (a splitter's frame allocates nothing while the open bands stay).
+   */
+  #refs: ViewRef[] = [];
+  #edges: Side[] = [];
+  /** The cap `#over` last found nothing past for the open bands as they are (none: compute again). */
+  #settled: MaxOpen | undefined;
   /** The bands the cap folded while `collectFolds` runs. */
   #collected: ViewRef[] | undefined;
 
@@ -361,46 +369,91 @@ export class BandCap {
     listen(shell.absent, recap);
   }
 
-  /** The open bands of `l` (`ref@edge`) in the order they opened, the ones newly open last (in their order). */
-  #track(l: ShellLayout): string[] {
-    const absent = this.#shell.absent.value;
-    const now = bandsOf(l).flatMap((b) => {
-      const ref = b.views[0];
-      const open = !b.folded && !!this.#shell.view(ref) && !absent.has(viewIdOf(ref)) && !l.hidden.includes(ref);
-      return open ? [`${ref}@${b.edge}`] : [];
-    });
-    // a band moved to another edge is opened there anew
-    const kept = this.#opened.filter((k) => now.includes(k));
-    this.#opened = [...kept, ...now.filter((k) => !kept.includes(k))];
-    return this.#opened;
+  /** Whether `b` shows in `l`: unfolded, its view registered, not flagged off, not hidden. */
+  #open(l: ShellLayout, b: BandNode, absent: ReadonlySet<string>): boolean {
+    const ref = b.views[0];
+    return !b.folded && !!this.#shell.view(ref) && !absent.has(viewIdOf(ref)) && !l.hidden.includes(ref);
   }
 
-  /** The bands (`ref@edge`) `l` shows past each edge's cap, the oldest first; none without a cap. */
-  #over(l: ShellLayout): string[] {
+  /** Whether `ref` at `edge` is among the open bands kept. */
+  #has(ref: ViewRef, edge: Side): boolean {
+    const refs = this.#refs;
+    for (let i = 0; i < refs.length; i++) if (refs[i] === ref && this.#edges[i] === edge) return true;
+    return false;
+  }
+
+  /**
+   * The open bands of `l` kept in the order they opened, the ones newly open last (in their order); whether they
+   * changed. Unchanged, nothing is allocated.
+   */
+  #track(l: ShellLayout): boolean {
+    const bands = openBandsOf(l);
+    if (!bands.length && !this.#refs.length) return false;
+    const absent = this.#shell.absent.value;
+    let n = 0;
+    let same = true;
+    for (const b of bands) {
+      if (!this.#open(l, b, absent)) continue;
+      n++;
+      if (same && !this.#has(b.views[0], b.edge)) same = false;
+    }
+    if (same && n === this.#refs.length) return false;
+    // a band moved to another edge is opened there anew
+    const now = bands.filter((b) => this.#open(l, b, absent));
+    const refs: ViewRef[] = [];
+    const edges: Side[] = [];
+    for (let i = 0; i < this.#refs.length; i++) {
+      if (!now.some((b) => b.views[0] === this.#refs[i] && b.edge === this.#edges[i])) continue;
+      refs.push(this.#refs[i]);
+      edges.push(this.#edges[i]);
+    }
+    const kept = refs.length;
+    for (const b of now) {
+      let known = false;
+      for (let i = 0; i < kept; i++) if (refs[i] === b.views[0] && edges[i] === b.edge) known = true;
+      if (known) continue;
+      refs.push(b.views[0]);
+      edges.push(b.edge);
+    }
+    this.#refs = refs;
+    this.#edges = edges;
+    return true;
+  }
+
+  /**
+   * The open bands (their indices in the order of opening) `l` shows past each edge's cap, edge by edge (top, bottom,
+   * left, right), the oldest first; none without a cap. The open bands and the cap as at the last run that found none:
+   * none, nothing allocated.
+   */
+  #over(l: ShellLayout): readonly number[] {
     const cap = this.#cap.value;
-    const edges = (['top', 'bottom', 'left', 'right'] as const).filter((e) => cap[e] !== undefined);
-    if (!edges.length) return [];
-    const opened = this.#track(l);
-    return edges.flatMap((edge) => {
-      const here = opened.filter((k) => k.endsWith(`@${edge}`));
-      return here.slice(0, Math.max(0, here.length - Math.max(1, Math.floor(cap[edge]!))));
-    });
+    if (!this.#track(l) && cap === this.#settled) return NoneOver;
+    const over: number[] = [];
+    for (const edge of CapEdges) {
+      const most = cap[edge];
+      if (most === undefined) continue;
+      const here: number[] = [];
+      for (let i = 0; i < this.#edges.length; i++) if (this.#edges[i] === edge) here.push(i);
+      over.push(...here.slice(0, Math.max(0, here.length - Math.max(1, Math.floor(most)))));
+    }
+    this.#settled = over.length ? undefined : cap;
+    return over;
   }
 
   /** `l` with the cap kept (every layout write passes here): the bands past an edge's cap there opened first folded. */
   capped(l: ShellLayout): ShellLayout {
     const over = this.#over(l);
-    if (!over.length) {
-      this.#track(l);
-      return l;
-    }
+    if (!over.length) return l;
     let next = l;
-    for (const k of over) {
-      const ref = k.slice(0, k.lastIndexOf('@'));
+    for (const i of over) {
+      const ref = this.#refs[i];
       next = setBand(next, ref, { folded: true });
       this.#collected?.push(ref);
     }
-    this.#opened = this.#opened.filter((k) => !over.includes(k));
+    this.#refs = this.#refs.filter((_, i) => !over.includes(i));
+    this.#edges = this.#edges.filter((_, i) => !over.includes(i));
+    // what is left is within the cap
+    this.#settled = this.#cap.value;
     return next;
   }
 
@@ -422,3 +475,29 @@ export class BandCap {
 export type MaxOpen = Readonly<Partial<Record<Side, number>>>;
 
 const NoCap: MaxOpen = Object.freeze({});
+
+/**
+ * The bands of `l`'s main area (`bandsOf`'s), found by walking its tree: every write passes a layout not yet fitted,
+ * whose index (`layoutIndex`) only this would build (a splitter's frame allocates nothing here).
+ */
+function openBandsOf(l: ShellLayout): readonly BandNode[] {
+  return mainIn(l.root)?.bands ?? NoneBands;
+}
+
+/** The first main node of a tree, as the layout's index finds it (not one inside another). */
+function mainIn(n: LayoutNode): MainNode | undefined {
+  if (n.kind === 'main') return n;
+  if (n.kind !== 'split') return undefined;
+  for (let i = 0; i < n.children.length; i++) {
+    const m = mainIn(n.children[i]);
+    if (m) return m;
+  }
+  return undefined;
+}
+
+const NoneBands: readonly BandNode[] = Object.freeze([]);
+
+/** The edges a cap is read at, in the order `#over` folds them. */
+const CapEdges = ['top', 'bottom', 'left', 'right'] as const;
+
+const NoneOver: readonly number[] = Object.freeze([]);
