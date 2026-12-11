@@ -283,8 +283,8 @@ export const CascadingEye: StoryObj = {
     )),
 };
 
-// An empty row (tree §2): "Empty group" can open and holds nothing, so its chevron's slot is kept (its label on its
-// siblings' column), dimmed and inert; Right on it does nothing.
+// An empty row (tree §2): "Empty group" can open and holds nothing: it opens and closes as any group (its chevron
+// dimmed and turning, Right and Left), and open it shows nothing under it.
 export const EmptyRow: StoryObj = {
   render: () =>
     story(() => {
@@ -304,7 +304,7 @@ export const EmptyRow: StoryObj = {
       return (
         <div style={page}>
           <Note>
-            Group opens; Empty group can open and holds nothing, so its chevron is dimmed and does nothing; Leaf has no
+            Group opens; Empty group opens and closes as a group and holds nothing, its chevron dimmed; Leaf has no
             chevron. The three labels stay on one column.
           </Note>
           <ThemePair>

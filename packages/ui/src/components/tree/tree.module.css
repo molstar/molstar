@@ -137,17 +137,21 @@
   cursor: pointer;
 }
 
-/* An empty row's chevron (tree §2): its slot kept, dimmed, inert, pointing right (closed) as a closed row's. */
+/* An empty row's chevron (tree §2): its slot kept and dimmed; it turns as any group's. */
 .toggle[data-tree-empty] {
-  cursor: default;
   opacity: 0.5;
 }
 
-.toggle[data-tree-empty] .chevron {
-  transform: rotate(-90deg);
+/* With no open state to follow it is inert, pointing right (closed). */
+.toggle[data-tree-empty]:not([data-tree-toggle]) {
+  cursor: default;
 
-  [dir="rtl"] & {
-    transform: rotate(90deg);
+  & .chevron {
+    transform: rotate(-90deg);
+
+    [dir="rtl"] & {
+      transform: rotate(90deg);
+    }
   }
 }
 

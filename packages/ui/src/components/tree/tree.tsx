@@ -83,8 +83,8 @@ export interface TreeProps<R> {
   /** 0 at the roots (`aria-level` is one more). */
   readonly level: (row: R) => number;
   /**
-   * Whether the row opens (it has children, or may: a lazy one). `'empty'`: it can open and holds nothing: its chevron's
-   * slot is kept, dimmed and inert (tree §2).
+   * Whether the row opens (it has children, or may: a lazy one). `'empty'`: it can open and holds nothing: it opens and
+   * closes as any group, its chevron dimmed (tree §2).
    */
   readonly expandable?: (row: R) => boolean | 'empty';
   /** The open rows' keys: the host's state, which the chevrons and `aria-expanded` follow. */
