@@ -43,6 +43,8 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane; `PaneLinks`: panes the app keeps in step; app side (§2.1)                                           |
 | `placements.ts`                       | `StagePlacements`, `motionOf`, `sideOf`, `overRung`: views placed on the stage, `place` (§2.1, Placements)                                   |
 | `placement-items.ts`                  | `placementRows`, `placementItem`, `paneToggle`: the placements as menu rows and toolbar items (§2.1, Placements)                             |
+| `view-handle.ts`                      | `viewHandle`, `ViewHandleAttr`: an element the app draws as a view's handle (§2.1, A view's handle)                                          |
+| `handle-menu.ts`                      | `handleMenus`: a handle's press opens its view's places, in every layout (§2.1, A view's handle)                                             |
 | `bands.ts`                            | `ShellBands` (`shell.bands`), `bandGeometry`, `bandCap`: the bands' geometry, size, mode, order and folds (§2.1, Bands)                      |
 | `band-view.tsx`                       | `BandsLayer`, `bandMenu`, `followBands`: the bands drawn, their resize bar, end, menu and folded stack (§2.1, Bands)                         |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                              |
@@ -554,26 +556,34 @@ two ways. Why: a drawing over the content whose marks never mix with the content
 **A view's handle** (`viewHandle(el, ref)`, `view-handle.ts`, or `data-msui-view-handle="<ref>"` on an element the app
 draws: a grip in a body, a chip on the line): a press on it moved past the slop starts the shell's drag of that view
 (§3.10; the content's Over and In place among its targets for a view with `placements.drop: 'stage'`), a view in no
-place of the layout too (over the content, off, never shown); the drop is one undo step, Escape cancels. A press without
-a drag (a click, Enter or Space, Shift+F10) opens the view's places under it as a menu (`placementRows`), the focus in
-it when the keys opened it, back on the handle when it closes; a handle whose press is its own (`data-own-press`: a
-toolbar button whose menu is the places already) only drags. `viewHandle` makes an element that takes no focus a button
-in the tab order (`role`, `tabindex`, Enter and Space pressing it) and marks its menu (`aria-haspopup`); it returns what
-undoes it. The mark is read by the shell's press listener (`DockDrag`), so a handle's name, role and keys are in the
-first load, and the drag loads as any drag's (§3.10). Why: a view drawn by the app moves as one the shell frames.
+place of the layout too (over the content, off, never shown); the drop is one undo step, Escape cancels. A view over the
+content or in its place dropped on the group its tab is hidden in goes back there (`StageDrop` `home`: its tab there is
+no place it is at, so never "already there"; one `place(ref, 'home')`). A press without a drag (a click, Enter or Space,
+Shift+F10) opens the view's places under it as a menu (`placementRows`), the focus in it when the keys opened it, back
+on the handle when it closes; a handle whose press is its own (`data-own-press`: a toolbar button whose menu is the
+places already) only drags. `viewHandle` makes an element that takes no focus a button in the tab order (`role`,
+`tabindex`, Enter and Space pressing it) and marks its menu (`aria-haspopup`); it returns what undoes it. The mark is
+read by the shell's press listener (`DockDrag`, the desktop's: the drag) and by `handleMenus` (`handle-menu.ts`, the
+shell's root in every layout: the menu, compact too), so a handle's name, role, keys and menu are in the first load, and
+the drag loads as any drag's (§3.10). Why: a view drawn by the app moves as one the shell frames.
 
 - **A view's first placement** (`placements.first`, `firstOf`): the placement a press of its `placementItem` (and
   `pressTarget`) takes first, a band at its first edge, then its others in the order beside (its sides), over, replace;
   default `beside`. Its last placement still comes back first once it had one. Why: a view whose first place is over (a
   drawing laid over the canvas), not beside.
-- **A docked home** (`placements.home: true`, the view's `home` a docked group: its tab; `homeBound`, `atHome`): placed
-  on the stage the view leaves its tab (beside, a band: out of its group; over, in place: hidden in its tab's place),
-  its group showing the next view; `off`, a close of it placed (its pane's ✕, a band's: one rule for closing it), and
-  `place(ref, 'home')` for any view whose home is a docked group, return it there (out of over or in place, its maximize
-  ended, `dock` at its `order`), shown and active, one act of the person's (one undo step). The way home is a move:
-  refused by the lock, the person's `off` hides it where it is. The focus that left with the view (its frame, its pane,
-  a menu's button gone with it) goes to its tab there; the focus anywhere else stays. Why: a part that lives in a column
-  and is taken out over or beside the content goes back where it was.
+- **A docked home** (`placements.home: true`, its def's `home` a docked group; `homeBound`, `inHomeGroup`): its home
+  follows where the person put it (docking L2): the docked group it lives in when it is placed (a column's, the
+  bottom's; that group gone, the edge it was in), its def's `home` only when it was never moved. Placed on the stage it
+  leaves its tab (beside, a band: out of its group; over, in place: hidden in its tab's place), its group showing the
+  next view; `off`, a close of it placed (its pane's ✕, a band's: one rule for closing it), and `place(ref, 'home')`
+  (any view with a group to go back to) return it there (out of over or in place, its maximize ended, `dock` at its
+  `order`), shown and active, one act (one undo step for the person). The way home is a move: under the lock the
+  person's `off` or close hides it where it is, the app's (`by` unset: the app's, as every act) still goes home. The
+  focus that left with the view (its frame, its pane, a menu's button gone with it) goes to its tab there; the focus
+  anywhere else stays. Undo of a return puts the layout back: from beside or a band the view is there again; over the
+  content, in its place and a maximize are states, not the layout (above), so undo of a return from them leaves the view
+  hidden in its tab (Put back shows it), or beside, not maximized. Why: a part that lives in a column and is taken out
+  over or beside the content goes back where it was.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
@@ -1336,10 +1346,10 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `noSuchView`; `layoutsTitle`, `layoutAppliedMessage(label)`, `noSuchLayout` (a named layout's own label is the app's),
   `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
 - **The drag's targets** (§3.10; Move to's rows are the same words): `dockSplit`, `dockJoin`, `dockJoinBefore`,
-  `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow`, `dockInPlace`, `dockOver`; a dragged group
-  `dockGroup` ("Files and 2 more"); `dockTooSmall`, `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons
-  beside `cannotMove`, `standsAlone`, `layoutLocked`: every refused zone carries one); and what a drop says: `moved`,
-  `windowMoved`, `moveCancelled`, `dockNowhere`.
+  `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow` (In place and Over take `placeReplace`,
+  `placeOver`: one name a placement); a dragged group `dockGroup` ("Files and 2 more"); `dockTooSmall`,
+  `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons beside `cannotMove`, `standsAlone`, `layoutLocked`:
+  every refused zone carries one); and what a drop says: `moved`, `windowMoved`, `moveCancelled`, `dockNowhere`.
 
 ## 7. Configuration
 

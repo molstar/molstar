@@ -329,7 +329,7 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
    * Over the content or in its place (shell §3.10): one `place` of the person's (one undo step); refused, its reason
    * said and nothing moved.
    */
-  const dropPlace = (d: Drag, placement: 'over' | 'replace', where: string) => {
+  const dropPlace = (d: Drag, placement: 'over' | 'replace' | 'home', where: string) => {
     const { dragged } = d.source;
     if (dragged.kind !== 'view') return;
     const r = shell.place(dragged.ref, placement, undefined, { by: 'person' });

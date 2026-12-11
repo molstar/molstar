@@ -18,14 +18,11 @@ import {
   requireScope,
   runInScope,
 } from '../dom/index.js';
-import { openMenuBelow } from '../components/context-menu/context-menu.js';
 import type { DockSession } from './dock-session.js';
 import { dockLoader } from './dock-load.js';
 import { type DockSource, dockSource, viewsOf } from './dock-source.js';
 import { type ViewRef } from './layout.js';
-import { ViewHandleAttr } from './view-handle.js';
 import { moveToArrived, registerMoveTo } from './move-to.js';
-import { placementRows } from './placement-items.js';
 import type { ShellModel } from './shell-model.js';
 
 // Every move of a view as one drag onto a target (shell §3.10, docking L4): a press on a tab, a docked view's header, a
@@ -119,7 +116,12 @@ export function DockDrag(props: { shell: ShellModel }) {
   // A view back in its docked home (shell §2.1, A docked home) from where the focus was (its frame over the content, its
   // pane, its menu's button, gone with it): the focus on its tab there; the focus anywhere else stays.
   follow(shell.placements.moved, (m, first) => {
-    if (!first && m?.to.placement === 'off' && shell.view(m.ref)?.placements?.home && shell.placements.atHome(m.ref))
+    if (
+      !first &&
+      m?.to.placement === 'off' &&
+      shell.view(m.ref)?.placements?.home &&
+      shell.placements.inHomeGroup(m.ref)
+    )
       DomHost.setTimeout(() => {
         const a = doc.activeElement;
         if (!a?.isConnected || a === doc.body) focusView(m.ref);
@@ -166,20 +168,6 @@ export function DockDrag(props: { shell: ShellModel }) {
   if (!dockLoader.module) onCleanup(idle());
   const dragging = () => waiting !== undefined || session?.dragging === true;
   const dragPointer = () => waiting?.press.pointer ?? session?.pointer;
-
-  /**
-   * A press or a menu key on a view's handle (shell §2.1, A view's handle) in this shell whose press is the shell's (not
-   * one whose press is its own, `data-own-press`): its view's places as a menu under it, the focus in it from the keys.
-   */
-  const places = (e: MouseEvent | KeyboardEvent) => {
-    const el = (eventTarget(e) as Element | null)?.closest?.<HTMLElement>(`[${ViewHandleAttr}]:not([data-own-press])`);
-    const ref = el?.getAttribute(ViewHandleAttr);
-    if (!el || !ref || el.closest('[data-msui-shell]') !== shellRoot() || !shell.view(ref)) return;
-    e.preventDefault();
-    openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? doc.body, el, placementRows(shell, ref), undefined, {
-      pointer: e.detail > 0,
-    });
-  };
 
   const endPress = () => {
     if (press?.timer !== undefined) DomHost.clearTimeout(press.timer);
@@ -367,11 +355,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     view,
     'click',
     (e) => {
-      if (!swallowClick) {
-        // a press on a view's handle with no drag: its places (shell §2.1, A view's handle)
-        places(e);
-        return;
-      }
+      if (!swallowClick) return;
       swallowClick = false;
       e.preventDefault();
       e.stopPropagation();
@@ -382,11 +366,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     view,
     'keydown',
     (e) => {
-      if (!dragging()) {
-        if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') places(e);
-        return;
-      }
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || !dragging()) return;
       e.preventDefault();
       e.stopPropagation();
       cancel(true);

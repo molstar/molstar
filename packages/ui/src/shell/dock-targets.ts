@@ -38,7 +38,8 @@ import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 /** A drop onto the content's compass that places the view (shell §3.10): over the content, or in its place. */
 export interface StageDrop {
   readonly kind: 'place';
-  readonly placement: 'over' | 'replace';
+  /** `home`: a view the placements hold dropped on the group its tab is in, back there (shell §2.1, A docked home). */
+  readonly placement: 'over' | 'replace' | 'home';
 }
 
 /** Where a zone's drop goes: a move (`DockTarget`), or a placement on the stage (one `place` call). */
@@ -158,7 +159,12 @@ export interface DockContext {
    * Why a view may not be put over the content or in its place (`placements.refusal`, shell §2.1), or undefined; unset:
    * neither is a target (the content's centre is Window).
    */
-  readonly stageRefusal?: (ref: ViewRef, placement: 'over' | 'replace') => string | undefined;
+  readonly stageRefusal?: (ref: ViewRef, placement: 'over' | 'replace' | 'home') => string | undefined;
+  /**
+   * Whether the placements hold a view (over the content, in its place): its tab in its group is no place it is at, so
+   * a drop on that group's centre takes it back there (`home`), never "already there".
+   */
+  readonly held?: (ref: ViewRef) => boolean;
   /** Whether a view's drop on the content's centre is the stage's (`placements.drop: 'stage'`); unset: none is. */
   readonly stageDrop?: (ref: ViewRef) => boolean;
   /** Where a view is on the stage now (`placements.placementOf`): a drop onto its own placement changes nothing. */
@@ -327,8 +333,12 @@ export function dockTargets(
     // The join: its centre (onto its own group, where it is: no change; its strip's carets reorder it).
     const own = dragged.kind === 'view' && fromId === g.id;
     const index = own ? place.group.views.indexOf(dragged.ref) : tabIndex(g.id, undefined);
-    const join: DockTarget = { kind: 'tab', group: g.id, index };
-    const refusedJoin = refusal(join);
+    // a view the placements hold, onto its own group: back in its tab (a placement's end, one `place`)
+    const back = own && dragged.kind === 'view' && !!context.held?.(dragged.ref);
+    const join: DockZoneTarget = back ? { kind: 'place', placement: 'home' } : { kind: 'tab', group: g.id, index };
+    const why = back && dragged.kind === 'view' && context.stageRefusal?.(dragged.ref, 'home');
+    const refusedJoin =
+      join.kind === 'place' ? (why ? { refused: 'notPlaced' as const, reason: why } : undefined) : refusal(join);
     zones.push({
       target: join,
       guide: compassGuide(b, 'centre'),
@@ -539,12 +549,12 @@ export function dockTargets(
     const step = GuidePx + GuideGapPx;
     const e = EdgeGuideInsetPx;
     const places = [
-      { placement: 'replace', guide: centre, preview: c, label: t.dockInPlace },
+      { placement: 'replace', guide: centre, preview: c, label: t.placeReplace },
       {
         placement: 'over',
         guide: rect(centre.x + step, centre.y - step, GuidePx, GuidePx),
         preview: rect(c.x + e, c.y + e, Math.max(0, c.width - 2 * e), Math.max(0, c.height - 2 * e)),
-        label: t.dockOver,
+        label: t.placeOver,
       },
     ] as const;
     for (const p of places) {

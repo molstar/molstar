@@ -69,7 +69,7 @@ describe('the Drag by handle story', () => {
     expect(shell.placements.placementOf('crop')).toBe('over');
     shell.place('outline', 'over', undefined, { by: 'person' });
     shell.place('outline', 'off', undefined, { by: 'person' });
-    expect(shell.placements.atHome('outline')).toBe(true);
+    expect(shell.placements.inHomeGroup('outline')).toBe(true);
     expect(shell.layout.value.hidden).not.toContain('outline');
   });
 });

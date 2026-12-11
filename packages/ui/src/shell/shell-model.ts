@@ -578,7 +578,7 @@ export class ShellModel extends ShellPresentation {
         p.homeBound(ref) &&
         !p.holds(ref) &&
         p.placementOf(ref) !== 'off' &&
-        !p.refusal(ref, 'home', undefined, options?.by)
+        !p.refusal(ref, 'home', undefined, options?.by ?? 'app')
       ) {
         this.place(ref, 'home', undefined, options);
         return undefined;

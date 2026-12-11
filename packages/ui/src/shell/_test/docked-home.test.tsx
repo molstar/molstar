@@ -12,7 +12,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
-import { findView } from '../layout.js';
+import { findView, homeOf } from '../layout.js';
 import { placementItem } from '../placement-items.js';
 import { type Mounted, microtasks, mountShell, probeView } from './fixture.js';
 
@@ -115,7 +115,49 @@ describe('a docked home (`placements.home`)', () => {
     const m = mount(true);
     m.shell.close('files', { by: 'person' });
     expect(m.shell.layout.value.hidden).toContain('files');
-    expect(m.shell.placements.atHome('files')).toBe(true);
+    expect(m.shell.placements.inHomeGroup('files')).toBe(true);
+  });
+
+  it('locked: an app’s close and an app’s off still return it home (the lock is the person’s)', () => {
+    const m = mount(true);
+    m.shell.place('files', 'beside', 'right');
+    m.shell.locked.set(true);
+    m.shell.close('files');
+    expect(m.shell.placements.inHomeGroup('files')).toBe(true);
+    expect(m.shell.layout.value.hidden).not.toContain('files');
+    m.shell.locked.set(false);
+    m.shell.place('files', 'beside', 'right');
+    m.shell.locked.set(true);
+    m.shell.place('files', 'off');
+    expect(m.shell.placements.inHomeGroup('files')).toBe(true);
+  });
+
+  it('its home follows where the person put it: moved to the right column, placed beside, off: back in the right column', () => {
+    const m = mount(true);
+    expect(m.shell.move('files', { kind: 'edge', home: 'right' }, { by: 'person' })).toBeUndefined();
+    const right = groupOf(m, 'files')!.id;
+    expect(homeOf(m.shell.layout.value, right)).toBe('right');
+    m.shell.place('files', 'beside', 'left', { by: 'person' });
+    expect(m.shell.placements.placementOf('files')).toBe('beside');
+    m.shell.place('files', 'off', undefined, { by: 'person' });
+    expect(homeOf(m.shell.layout.value, groupOf(m, 'files')!.id)).toBe('right');
+    expect(groupOf(m, 'outline')!.views).toEqual(['outline', 'notes']);
+    // never moved: its def's home
+    m.dispose();
+    const n = mount(true);
+    n.shell.place('outline', 'beside', 'right', { by: 'person' });
+    n.shell.place('outline', 'home', undefined, { by: 'person' });
+    expect(groupOf(n, 'outline')!.views).toEqual(['files', 'outline', 'notes']);
+  });
+
+  it('undo of a return from over: the layout back, the view hidden in its tab (over is a state, not the layout)', () => {
+    const m = mount(true);
+    m.shell.place('files', 'over', undefined, { by: 'person' });
+    m.shell.place('files', 'off', undefined, { by: 'person' });
+    m.shell.undoLayout();
+    expect(m.shell.placements.over.value).toBeUndefined();
+    expect(m.shell.layout.value.hidden).toContain('files');
+    expect(m.shell.placements.inHomeGroup('files')).toBe(true);
   });
 
   it('the toolbar item’s press takes it out and back', () => {
@@ -144,7 +186,7 @@ describe('a docked home (`placements.home`)', () => {
     m.shell.locked.set(true);
     m.shell.place('files', 'off', undefined, { by: 'person' });
     expect(m.shell.layout.value.hidden).toContain('files');
-    expect(m.shell.placements.atHome('files')).toBe(false);
+    expect(m.shell.placements.inHomeGroup('files')).toBe(false);
   });
 
   it('the focus after its return: its tab, when the focus left with the view (its frame’s ✕ over the content)', async () => {

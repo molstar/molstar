@@ -16,6 +16,7 @@ import {
   type BandMode,
   bandOf,
   containsLeaf,
+  findGroup,
   findView,
   homeOf,
   inRegion,
@@ -147,6 +148,8 @@ export class StagePlacements {
   readonly #bands = new Map<ViewRef, { readonly edge: Side; readonly mode?: BandMode; readonly size?: number }>();
   /** The `over` view when placing it hid it where it was (`saved` writes it shown there). */
   #hid: ViewRef | undefined;
+  /** The docked group each view left for a placement (shell §2.1, A docked home: its way back). */
+  readonly #homes = new Map<ViewRef, { readonly group: string; readonly edge?: string }>();
   /** A `beside` asked before the main area was measured: its share taken again at the first size. */
   #pending: { readonly ref: ViewRef; readonly side: Side } | undefined;
   /** Whether the shares given before the main area had a size were taken at its first size. */
@@ -334,7 +337,7 @@ export class StagePlacements {
     const def = s.view(ref);
     if (!def) return s.labels.noSuchView;
     // its tab (shell §2.1, A docked home): a docked group's, under the rules of any move
-    if (placement === 'home' && !isDockedHome(def.home)) return s.labels.noSuchPlace;
+    if (placement === 'home' && !this.#homeOf(ref)) return s.labels.noSuchPlace;
     const own = placement === 'home' ? undefined : reasonNow(def.placements?.refuse?.[placement]);
     if (own) return own;
     const sides = def.placements?.sides;
@@ -372,6 +375,9 @@ export class StagePlacements {
     // a refusal changes nothing (shell §2.1, Refusals)
     const reason = this.refusal(ref, placement, side, by);
     if (reason) return { ok: false, reason };
+    // the docked group it lives in, for its way home (shell §2.1, A docked home)
+    const lives = this.holds(ref) ? undefined : this.#docked(ref);
+    if (lives && placement !== 'off') this.#homes.set(ref, { group: lives, edge: homeOf(s.layout.value, lives) });
     const before = this.placed(ref);
     const to: Placed =
       placement === 'beside'
@@ -551,30 +557,58 @@ export class StagePlacements {
 
   /**
    * Whether `ref` has a docked home it is away from (shell §2.1, A docked home): `placements.home`, and over the content,
-   * in its place, or in no place of its home group (beside, a band, a window).
+   * in its place, or in no docked group (beside, a band, a window).
    */
   homeBound(ref: ViewRef): boolean {
     const def = this.#shell.view(ref);
-    return !!def?.placements?.home && isDockedHome(def.home) && (this.holds(ref) || !this.atHome(ref));
-  }
-
-  /** Whether `ref` is in a group of its docked home (its tab there, shown or not; a window's, a pane's, a band's not). */
-  atHome(ref: ViewRef): boolean {
-    const l = this.#shell.layout.value;
-    const home = this.#shell.view(ref)?.home ?? 'right';
-    const id = findView(l, ref)?.group.id;
-    return !!id && (id === home || homeOf(l, id) === home);
+    return !!def?.placements?.home && isDockedHome(def.home) && (this.holds(ref) || !this.inHomeGroup(ref));
   }
 
   /**
-   * Back in its tab (shell §2.1, A docked home): out of over or in place, its pane's maximize ended, docked into its
-   * home at its `order` (`dock`), shown and active there. One act of `by`'s (one undo step for the person).
+   * Whether `ref` is in the docked group it lives in (a column's, the bottom's: not a pane of the region, a band or a
+   * window), its tab there shown or not (shell §2.1, A docked home: its home follows where the person put it).
+   */
+  inHomeGroup(ref: ViewRef): boolean {
+    return this.#docked(ref) !== undefined;
+  }
+
+  /** The docked group `ref` is in now, or none. */
+  #docked(ref: ViewRef): string | undefined {
+    const l = this.#shell.layout.value;
+    const place = findView(l, ref);
+    return place && !place.window && !inRegion(l, place.group.id) && !bandOf(l, ref) ? place.group.id : undefined;
+  }
+
+  /**
+   * Where `ref` goes home to (shell §2.1, A docked home): the docked group it is in now (over the content or in its
+   * place, its tab is there), else the one it left for its placement (the edge it was in, that group gone), else its
+   * def's `home` when that is a docked group (`into` undefined); none, no home.
+   */
+  #homeOf(ref: ViewRef): { readonly into?: string } | undefined {
+    const now = this.#docked(ref);
+    if (now) return { into: now };
+    // the group it left, else the edge it was in (a group of one goes with its view)
+    const left = this.#homes.get(ref);
+    if (left) return { into: findGroup(this.#shell.layout.value, left.group) ? left.group : left.edge };
+    return isDockedHome(this.#shell.view(ref)?.home) ? {} : undefined;
+  }
+
+  /**
+   * Back in its tab (shell §2.1, A docked home): out of over or in place, its pane's maximize ended, docked into the
+   * group it lives in at its `order` (`dock`), shown and active there. One act of `by`'s (one undo step for the person).
    */
   #home(ref: ViewRef, by: 'person' | 'app'): PlaceResult {
     const s = this.#shell;
     const before = this.placed(ref);
     const l = s.layout.value;
-    if (!this.holds(ref) && this.atHome(ref) && !l.hidden.includes(ref) && findView(l, ref)?.group.active === ref) {
+    const at = this.#homeOf(ref);
+    if (!at) return { ok: false, reason: s.labels.noSuchPlace };
+    if (
+      !this.holds(ref) &&
+      this.inHomeGroup(ref) &&
+      !l.hidden.includes(ref) &&
+      findView(l, ref)?.group.active === ref
+    ) {
       return { ok: true, changed: false };
     }
     batch(() => {
@@ -582,7 +616,7 @@ export class StagePlacements {
       if (this.#inPlace.value === ref) this.#setInPlace(undefined);
       if (s.maximized.value === ref) s.maximize(undefined);
       this.#bands.delete(ref);
-      if (!this.atHome(ref)) s.dock(ref, undefined, { by });
+      if (!this.inHomeGroup(ref)) s.dock(ref, at.into, { by });
       s.show(viewIdOf(ref), { key: keyOf(ref), by });
     });
     const after = this.placed(ref);

@@ -22,7 +22,7 @@ import { findView } from '../layout.js';
 import { overItem } from '../placement-items.js';
 import { viewHandle } from '../view-handle.js';
 import { mountDocked } from './dock-geometry.js';
-import { type Mounted, key } from './fixture.js';
+import { type Mounted, key, mountShell, probeView } from './fixture.js';
 
 beforeAll(() => dockLoader.load());
 
@@ -113,16 +113,62 @@ describe('a view’s handle: a drag', () => {
     expect(groupOf(m, 'chart')?.id).toBe(groupOf(m, 'files')?.id);
   });
 
-  it('a mark naming no view, or a fixed view, starts nothing', () => {
-    const m = (mounted = mountDocked({ moves: [] }));
+  it('a mark naming no view, or a fixed view, starts nothing; a chosen view’s does', () => {
+    // Notes chosen, Outline fixed
+    const m = (mounted = mountDocked({ moves: 'chosen' }, { notes: { moves: true } }));
     const b = grip(m);
+    const o = () => m.q<HTMLElement>('[data-msui-dock]')!;
     start(b, [300, 300], [120, 300]);
-    expect(overlay(m)?.hidden ?? true).toBe(true);
+    expect(o().hidden).toBe(true);
     up(b, [120, 300]);
     b.setAttribute('data-msui-view-handle', 'nothing');
     start(b, [300, 300], [120, 300]);
-    expect(overlay(m)?.hidden ?? true).toBe(true);
+    expect(o().hidden).toBe(true);
     up(b, [120, 300]);
+    // the same press on a chosen view's mark drags
+    b.setAttribute('data-msui-view-handle', 'notes');
+    start(b, [300, 300], [120, 300]);
+    expect(o().hidden).toBe(false);
+    up(b, [120, 300]);
+    expect(groupOf(m, 'notes')?.id).toBe(groupOf(m, 'files')?.id);
+  });
+
+  for (const home of [false, true]) {
+    it(`a view over the content${home ? ' with a docked home' : ''}, dropped by its handle on its own group: back in its tab; one undo step`, () => {
+      const m = (mounted = mountDocked({ moves: 'all' }, home ? { outline: { placements: { home: true } } } : {}));
+      m.shell.place('outline', 'over', undefined, { by: 'person' });
+      flush();
+      const before = m.shell.layout.value;
+      expect(before.hidden).toContain('outline');
+      const b = grip(m);
+      // the rail's group (620–960), its centre: Outline's own group, its tab hidden there
+      start(b, [300, 300], [790, 300]);
+      expect(overlay(m)?.getAttribute('data-zone')).toBe('home');
+      up(b, [790, 300]);
+      expect(m.shell.placements.over.value).toBeUndefined();
+      expect(m.shell.layout.value.hidden).not.toContain('outline');
+      expect(groupOf(m, 'outline')?.active).toBe('outline');
+      expect(groupOf(m, 'outline')?.views).toEqual(['notes', 'outline']);
+      m.shell.undoLayout();
+      expect(m.shell.layout.value).toEqual(before);
+    });
+  }
+});
+
+describe('a view’s handle in the compact layout', () => {
+  it('its press opens its view’s places (the drag is the desktop’s)', () => {
+    const m = (mounted = mountShell([probeView('files', { home: 'left' }), probeView('outline')], { mode: 'compact' }));
+    flush();
+    const b = grip(m);
+    b.dispatchEvent(pointer('pointerdown', 300, 300));
+    up(b, [300, 300]);
+    expect(menuRows().length).toBe(7);
+    key(document.activeElement!, 'Escape');
+    b.focus();
+    key(b, 'F10', { shiftKey: true });
+    expect(menuRows().length).toBe(7);
+    key(document.activeElement!, 'Escape');
+    expect(document.activeElement).toBe(b);
   });
 });
 
