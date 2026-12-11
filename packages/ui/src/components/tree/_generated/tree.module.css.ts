@@ -152,6 +152,7 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
 
 .msui-tree-content[data-moving] {
   cursor: grabbing;
+  user-select: none;
 }
 
 .msui-tree-row[data-dragging] {

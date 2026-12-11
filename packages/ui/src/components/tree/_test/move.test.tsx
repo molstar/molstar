@@ -9,7 +9,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DomHost, flush, render } from '../../../dom/index.js';
+import { DomHost, flush, getScope, render, type ViewScope } from '../../../dom/index.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
@@ -79,8 +79,9 @@ function moved(nodes: readonly N[], ids: readonly string[], target: string, wher
   return put(take(nodes));
 }
 
-function mount(extra: Partial<TreeProps<Row>> = {}, open: readonly string[] = ['a']) {
-  const nodes = state<readonly N[]>(Nodes);
+function mount(extra: Partial<TreeProps<Row>> = {}, open: readonly string[] = ['a'], start: readonly N[] = Nodes) {
+  const nodes = state<readonly N[]>(start);
+  let scope: ViewScope | undefined;
   const expanded = state<ReadonlySet<string>>(new Set(open));
   const rows = derive([nodes, expanded], (ns, o) =>
     flattenTree(
@@ -102,8 +103,10 @@ function mount(extra: Partial<TreeProps<Row>> = {}, open: readonly string[] = ['
     else next.delete(r.id);
     expanded.set(next);
   });
-  const dispose = render(
-    () => (
+  const renders = vi.fn();
+  const dispose = render(() => {
+    scope = getScope();
+    return (
       <Tree
         rows={rows}
         rowKey={(r) => r.id}
@@ -113,12 +116,14 @@ function mount(extra: Partial<TreeProps<Row>> = {}, open: readonly string[] = ['
         onToggle={onToggle}
         selection={selection}
         aria-label="Things"
-        render={(r) => ({ label: `Row ${r.id}` })}
+        render={(r) => {
+          renders(r.id);
+          return { label: `Row ${r.id}` };
+        }}
         {...extra}
       />
-    ),
-    container,
-  );
+    );
+  }, container);
   flush();
   const content = container.querySelector<HTMLElement>(`.${classes.content}`)!;
   content.getBoundingClientRect = () =>
@@ -143,6 +148,8 @@ function mount(extra: Partial<TreeProps<Row>> = {}, open: readonly string[] = ['
       (el) => `${el.dataset.treeKey}:${el.dataset.drop}${el.hasAttribute('data-drop-refused') ? ':refused' : ''}`,
     );
   return {
+    scope: scope!,
+    renders,
     container,
     content,
     nodes,
@@ -411,13 +418,224 @@ describe('Tree’s move: the keyboard', () => {
     let more: TreeMenuMore | undefined;
     const t = mount({ move: r.move, onMenu: (_row, _at, _anchor, m) => (more = m) });
     t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    expect(more!.move!.disabled).toBe('No row takes it');
-    expect(more!.move!.items).toBeUndefined();
+    const sub = more!.move!.items!;
+    expect(sub.map((x) => [x.label, x.disabled])).toEqual([['No row takes it', true]]);
     t.dispose();
     let none: TreeMenuMore | undefined = {};
     const u = mount({ onMenu: (_row, _at, _anchor, m) => (none = m) });
     u.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     expect(none).toBeUndefined();
     u.dispose();
+  });
+});
+
+describe('Tree’s move: the review’s cases', () => {
+  const box = (t: ReturnType<typeof mount>) => {
+    const viewport = t.content.parentElement!;
+    viewport.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 144, height: 144, left: 0, right: 200, width: 200 }) as DOMRect;
+    return viewport;
+  };
+
+  it('a release outside the viewport’s box moves nothing: no row is under the pointer there', () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    box(t);
+    t.press('b', 80);
+    t.moveTo(5 * 24 + 18);
+    expect(t.marks()).toEqual(['d:after']);
+    document.dispatchEvent(pointer('pointermove', { x: 320, y: 60 }));
+    runFrames();
+    expect(t.marks()).toEqual([]);
+    document.dispatchEvent(pointer('pointerup', { x: 320, y: 60 }));
+    flush();
+    expect(r.calls).toEqual([]);
+    t.dispose();
+  });
+
+  it('the scroll a press keeps is let go once a drag begins: the edge’s scroll stays after the release', async () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    const viewport = box(t);
+    let top = 0;
+    Object.defineProperty(viewport, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (v: number) => {
+        top = Math.max(0, Math.min(48, v));
+      },
+    });
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, get: () => 100 });
+    t.content.getBoundingClientRect = () =>
+      ({ top: -top, left: 0, right: 200, bottom: 144 - top, width: 200, height: 144 }) as DOMRect;
+    t.item('a1').focus();
+    t.press('a1', 30);
+    t.moveTo(140);
+    expect(top).toBe(48);
+    document.dispatchEvent(pointer('pointerup', { x: 20, y: 140 }));
+    await new Promise((done) => setTimeout(done, 5));
+    runFrames();
+    expect(top).toBe(48);
+    t.dispose();
+  });
+
+  it('below the last row: after the last top-level row, not inside an open last group', () => {
+    const r = recorder();
+    const t = mount(
+      { move: r.move },
+      ['a', 'z'],
+      [
+        { id: 'a', kids: [{ id: 'a1' }] },
+        { id: 'z', kids: [{ id: 'z1' }] },
+      ],
+    );
+    t.press('a1', 30);
+    t.moveTo(4 * 24 + 10);
+    expect(t.marks()).toEqual(['z:after']);
+    t.release(4 * 24 + 10);
+    expect(r.calls).toEqual(['a1→after z']);
+    t.dispose();
+  });
+
+  it('a selection of a parent and its child moves the top-most rows only', () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    t.selected.set(new Set(['a', 'a1', 'b']));
+    t.press('b', 80);
+    t.moveTo(5 * 24 + 18);
+    t.release(5 * 24 + 18);
+    expect(r.calls).toEqual(['a,b→after d']);
+    t.dispose();
+  });
+
+  it('the drop’s click is the drag’s: no pick of the row under the release', () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    t.press('b', 80);
+    t.moveTo(5 * 24 + 18);
+    t.release(5 * 24 + 18);
+    t.item('d').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(r.calls).toEqual(['b→after d']);
+    expect([...t.selected.value]).toEqual([]);
+    t.dispose();
+  });
+
+  it('a drag ends when its scope pauses: the marks go, the release after moves nothing', () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    t.press('b', 80);
+    t.moveTo(5 * 24 + 18);
+    expect(t.marks()).toEqual(['d:after']);
+    t.scope.setActive(false);
+    expect(t.marks()).toEqual([]);
+    expect(t.container.querySelector('[data-dragging]')).toBeNull();
+    t.scope.setActive(true);
+    t.release(5 * 24 + 18);
+    expect(r.calls).toEqual([]);
+    t.dispose();
+  });
+
+  it('a drag selects no text: the selection the press began dropped, its moves’ defaults prevented', () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    const drop = vi.spyOn(document.getSelection()!, 'removeAllRanges');
+    t.press('b', 80);
+    const move = pointer('pointermove', { x: 20, y: 5 * 24 + 18 });
+    document.dispatchEvent(move);
+    expect(move.defaultPrevented).toBe(true);
+    expect(drop).toHaveBeenCalled();
+    t.release(5 * 24 + 18);
+    t.dispose();
+  });
+
+  it('Alt+↓ with a selection passes over a sibling that moves too', () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    t.selected.set(new Set(['b', 'c']));
+    t.item('b').focus();
+    t.item('b').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(r.calls).toEqual(['b,c→after d']);
+    t.dispose();
+  });
+
+  it('Alt+↑ at a first child is taken: no plain arrow’s move of the focus', () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    t.item('a1').focus();
+    const e = new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true });
+    t.item('a1').dispatchEvent(e);
+    runFrames();
+    expect(e.defaultPrevented).toBe(true);
+    expect(r.calls).toEqual([]);
+    expect(document.activeElement).toBe(t.item('a1'));
+    t.dispose();
+  });
+
+  it('a keyboard move’s focus waits for rows the host sets later, and follows the row out of the window (scrolled to)', async () => {
+    const many: N[] = Array.from({ length: 80 }, (_, i) => ({ id: `r${i}` }));
+    const r = recorder();
+    let more: TreeMenuMore | undefined;
+    const t = mount({ move: r.move, onMenu: (_row, _at, _anchor, m) => (more = m) }, [], many);
+    r.move.move = (rows, target, where) => {
+      r.calls.push(`${rows.map((x) => x.id).join(',')}→${where} ${target.id}`);
+      setTimeout(() => t.nodes.set(moved(t.nodes.value, ['r0'], target.id, where)), 20);
+    };
+    let top = 0;
+    Object.defineProperty(t.content.parentElement!, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (v: number) => {
+        top = v;
+      },
+    });
+    t.item('r0').focus();
+    t.item('r0').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    const to = more!.move!.items!.find((x) => x.id === 'to:r79')!;
+    to.items!.find((x) => x.id === 'after')!.run();
+    // the host's rows not set yet: the focus waits where it was
+    expect(document.activeElement).toBe(t.item('r0'));
+    await new Promise((done) => setTimeout(done, 40));
+    flush();
+    await Promise.resolve();
+    expect(t.rows.value.at(-1)!.id).toBe('r0');
+    expect(r.calls).toEqual(['r0→after r79']);
+    // the moved row, now last and out of the window, scrolled to (jsdom lays out no window: the scroll asked is read)
+    expect(top).toBeGreaterThan(0);
+    t.dispose();
+  });
+
+  it('Move to… is built when its submenu opens, its names a cheap read (no row drawn), a repeated name with its path', () => {
+    const can = vi.fn(() => undefined);
+    let more: TreeMenuMore | undefined;
+    const t = mount({
+      move: { can, move: () => {}, labelOf: (row) => (row.id === 'a1' || row.id === 'b' ? 'Notes' : `Row ${row.id}`) },
+      onMenu: (_row, _at, _anchor, m) => (more = m),
+    });
+    const drawn = t.renders.mock.calls.length;
+    t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const items = more!.move!.items!;
+    // the menu draws its row (a chevron): nothing built yet
+    expect(items.length).toBe(1);
+    expect(can).not.toHaveBeenCalled();
+    const labels = items.map((x) => x.label);
+    expect(can).toHaveBeenCalled();
+    expect(labels).toEqual(['Row a', 'Row a › Notes', 'Row a2', 'Notes', 'Row c']);
+    expect(t.renders.mock.calls.length).toBe(drawn);
+    t.dispose();
+  });
+
+  it('Move to…’s names without `labelOf`: the drawn row’s label, no row drawn for it', () => {
+    let more: TreeMenuMore | undefined;
+    const t = mount({ move: recorder().move, onMenu: (_row, _at, _anchor, m) => (more = m) });
+    const drawn = t.renders.mock.calls.length;
+    t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(more!.move!.items!.map((x) => x.label)).toEqual(['Row a', 'Row a1', 'Row a2', 'Row b', 'Row c']);
+    expect(t.renders.mock.calls.length).toBe(drawn);
+    t.dispose();
   });
 });

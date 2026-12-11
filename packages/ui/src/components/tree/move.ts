@@ -4,16 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import {
-  announce,
-  DomHost,
-  frames,
-  type MaybeReactive,
-  on,
-  requireScope,
-  runInScope,
-  type ViewScope,
-} from '../../dom/index.js';
+import { announce, DomHost, frames, on, requireScope } from '../../dom/index.js';
 import type { ContextMenuItem } from '../context-menu/context-menu.js';
 import { classes as tip } from '../tooltip/_generated/tooltip.module.css.js';
 import { RowControls } from './row.js';
@@ -49,6 +40,8 @@ export interface TreeMove<R> {
   can(rows: readonly R[], target: R, where: TreeDropWhere): string | undefined;
   /** Moves them: one call a drop (the host sets the rows). */
   move(rows: readonly R[], target: R, where: TreeDropWhere): void;
+  /** A row's name in Move to… (default: the drawn row's label, else its key): a cheap read, never a row drawn. */
+  labelOf?(row: R): string;
   labels?: Partial<TreeMoveLabels>;
 }
 
@@ -60,8 +53,6 @@ export interface TreeMenuMore {
 
 /** What the tree gives its move, beyond its props. */
 export interface TreeMoveContext<R> {
-  /** The tree's scope (Move to…'s labels are read in scopes under it). */
-  readonly owner: ViewScope;
   /** The rows as laid out (the window's list). */
   rows(): readonly R[];
   rowHeight(): number;
@@ -71,6 +62,8 @@ export interface TreeMoveContext<R> {
   open(row: R): void;
   /** Focuses the row at an index (a keyboard move's row, once the host moved it). */
   focus(index: number): void;
+  /** A drag began: the scroll the press kept is no longer the press's (the edges scroll it). */
+  began(): void;
 }
 
 /** How far a press moves before it is a drag, not a click (CSS pixels): the click slop. */
@@ -129,27 +122,34 @@ export function siblingMove<R>(
   return j < rows.length && levelOf(rows[j]) === level ? { index: j, where: 'after' } : undefined;
 }
 
-/** A label as it reads now. */
-function read(label: MaybeReactive<string>): string {
-  if (typeof label === 'string') return label;
-  const l = label as { value?: unknown; asReadonly?: { value: string } };
-  if (typeof l.value === 'string') return l.value;
-  if (l.asReadonly) return l.asReadonly.value;
-  return '';
+/** The ancestors of the row at `i` among `rows`, from the root (the rows before it each one level up). */
+function ancestors<R>(rows: readonly R[], i: number, levelOf: (row: R) => number): R[] {
+  const out: R[] = [];
+  let level = levelOf(rows[i]);
+  for (let j = i - 1; j >= 0 && level > 0; j--) {
+    const l = levelOf(rows[j]);
+    if (l < level) {
+      out.push(rows[j]);
+      level = l;
+    }
+  }
+  return out.reverse();
 }
 
-/** A row's label read from what the row shows (`render` in a scope of its own under `owner`, ended after). */
-export function rowLabel<R>(
-  owner: ViewScope,
-  render: (row: R) => { readonly label: MaybeReactive<string> },
-  row: R,
-): string {
-  const scope = owner.child();
-  try {
-    return read(runInScope(scope, () => render(row)).label);
-  } finally {
-    scope.dispose();
-  }
+/**
+ * A submenu's rows built when it opens: the menu reads `length` to draw its row's chevron (one, before it is built), and
+ * the rows themselves only to open it; built once.
+ */
+function lazyItems(build: () => ContextMenuItem[]): readonly ContextMenuItem[] {
+  let built: ContextMenuItem[] | undefined;
+  const get = () => {
+    built ??= build();
+    return built;
+  };
+  return new Proxy([] as ContextMenuItem[], {
+    get: (_, prop) => (prop === 'length' && !built ? 1 : Reflect.get(get(), prop)),
+    has: (_, prop) => Reflect.has(get(), prop),
+  });
 }
 
 interface Target<R> {
@@ -215,14 +215,35 @@ export function treeMove<R>(
     levelOf: props.level,
     expandable: props.expandable,
     expanded: props.expanded,
-    label: (row: R) => rowLabel(t.owner, props.render, row),
-    /** The rows a press moves: the selection's shown rows when the row is in it, else the row. */
+    /** A row's name: the host's, else the drawn row's label, else its key. */
+    label: (row: R): string => {
+      if (props.move.labelOf) return props.move.labelOf(row);
+      const key = props.rowKey(row);
+      const item = t.elementOf(key)?.querySelector('[role="treeitem"]');
+      return item?.querySelector('[data-tip-part]')?.textContent || item?.getAttribute('aria-label') || key;
+    },
+    /**
+     * The rows a press moves: the selection's shown rows when the row is in it (the top-most only: a member under
+     * another moves with it), else the row.
+     */
     moving: (key: string): readonly R[] => {
       const members = props.selection?.value.value;
       const rows = t.rows();
-      if (members?.has(key)) return rows.filter((r) => members.has(props.rowKey(r)));
-      const r = rows.find((x) => props.rowKey(x) === key);
-      return r === undefined ? [] : [r];
+      if (!members?.has(key)) {
+        const r = rows.find((x) => props.rowKey(x) === key);
+        return r === undefined ? [] : [r];
+      }
+      const out: R[] = [];
+      let under = Number.POSITIVE_INFINITY;
+      for (const r of rows) {
+        const level = props.level(r);
+        if (level > under) continue;
+        under = Number.POSITIVE_INFINITY;
+        if (!members.has(props.rowKey(r))) continue;
+        out.push(r);
+        under = level;
+      }
+      return out;
     },
   };
   let content: HTMLElement | undefined;
@@ -233,17 +254,24 @@ export function treeMove<R>(
   const frame = frames(() => step());
 
   // --- What the pointer is over, read from the rows ---
-  const targetAt = (d: Drag<R>, y: number): Target<R> | undefined => {
+  const targetAt = (d: Drag<R>, x: number, y: number): Target<R> | undefined => {
     const rows = c.rows();
     if (!content || !rows.length) return undefined;
+    // outside the viewport's box no row is under the pointer (a release there moves nothing)
+    const v = viewportOf()?.getBoundingClientRect();
+    if (v && v.bottom > v.top && (x < v.left || x > v.right || y < v.top || y > v.bottom)) return undefined;
     const rh = c.rowHeight();
     const off = y - content.getBoundingClientRect().top;
     if (off < 0 || rh <= 0) return undefined;
     let i = Math.floor(off / rh);
-    let frac = off / rh - i;
+    const frac = off / rh - i;
     if (i >= rows.length) {
+      // below the last row: after the last top-level row (an open last group's end is not its child's place)
       i = rows.length - 1;
-      frac = 1;
+      while (i > 0 && c.levelOf(rows[i]) > 0) i--;
+      const last = rows[i];
+      if (d.out.has(c.keyOf(last))) return undefined;
+      return { row: last, key: c.keyOf(last), where: 'after', reason: c.move.can(d.rows, last, 'after') };
     }
     const row = rows[i];
     const key = c.keyOf(row);
@@ -359,7 +387,7 @@ export function treeMove<R>(
         scrolling = viewport.scrollTop !== before;
       }
     }
-    d.target = targetAt(d, p.y);
+    d.target = targetAt(d, p.x, p.y);
     mark(d, p);
     spring(d);
     // the rows go on moving under a still pointer at an edge
@@ -379,6 +407,7 @@ export function treeMove<R>(
       begin(p);
       if (!drag) return;
     }
+    e.preventDefault();
     frame.request();
   };
   const onUp = (e: PointerEvent) => {
@@ -405,6 +434,9 @@ export function treeMove<R>(
       spring: undefined,
     };
     content?.setAttribute('data-moving', '');
+    // no text selected by the drag (`user-select: none` while it moves; what the press began is dropped)
+    content?.ownerDocument.getSelection?.()?.removeAllRanges();
+    c.began();
     try {
       content?.setPointerCapture?.(p.pointerId);
     } catch {
@@ -421,7 +453,7 @@ export function treeMove<R>(
     if (!d) return;
     if (d.spring) DomHost.clearTimeout(d.spring.timer);
     // the target where it was released, read once more (a move since the last frame)
-    const t = released && p ? targetAt(d, p.y) : undefined;
+    const t = released && p ? targetAt(d, p.x, p.y) : undefined;
     unmark(d);
     content?.removeAttribute('data-moving');
     if (tipEl) {
@@ -462,7 +494,7 @@ export function treeMove<R>(
   });
 
   // --- The keyboard: a move's row followed by the focus once the host moved it ---
-  let follow: { key: string; at: number } | undefined;
+  let follow: { key: string; at: number; rows: readonly R[] } | undefined;
   const rowsChanged = () => {
     const f = follow;
     if (!f) return;
@@ -471,6 +503,8 @@ export function treeMove<R>(
       return;
     }
     const rows = c.rows();
+    // the rows as they were before the move: the host has not moved it yet
+    if (rows === f.rows) return;
     let i = 0;
     while (i < rows.length && c.keyOf(rows[i]) !== f.key) i++;
     if (i === rows.length) return;
@@ -478,7 +512,7 @@ export function treeMove<R>(
     c.focus(i);
   };
   const act = (rows: readonly R[], target: R, where: TreeDropWhere, focusKey: string) => {
-    follow = { key: focusKey, at: DomHost.now() };
+    follow = { key: focusKey, at: DomHost.now(), rows: c.rows() };
     c.move.move(rows, target, where);
     // the host may set its rows at once, or a little later
     rowsChanged();
@@ -512,10 +546,14 @@ export function treeMove<R>(
     let i = 0;
     while (i < rows.length && c.keyOf(rows[i]) !== key) i++;
     if (i === rows.length) return false;
-    const to = siblingMove(rows, i, e.key === 'ArrowUp' ? -1 : 1, c.levelOf);
+    const dir = e.key === 'ArrowUp' ? -1 : 1;
+    const moving = c.moving(key);
+    // past the siblings that move too (and their rows): no row is moved beside itself
+    const out = movingOut(rows, moving, c.keyOf, c.levelOf);
+    let to = siblingMove(rows, i, dir, c.levelOf);
+    while (to && out.has(c.keyOf(rows[to.index]))) to = siblingMove(rows, to.index, dir, c.levelOf);
     // at an end of its parent: taken, nothing moves (not a plain arrow's move of the focus)
     if (!to) return true;
-    const moving = c.moving(key);
     const target = rows[to.index];
     const reason = c.move.can(moving, target, to.where);
     if (reason !== undefined) announce(reason, { from: rowEl });
@@ -543,23 +581,38 @@ export function treeMove<R>(
     },
     menuItem(row) {
       const key = c.keyOf(row);
-      const rows = c.rows();
-      const moving = c.moving(key);
-      const out = movingOut(rows, moving, c.keyOf, c.levelOf);
-      const targets: ContextMenuItem[] = [];
-      for (const target of rows) {
-        const k = c.keyOf(target);
-        if (out.has(k)) continue;
-        const items: ContextMenuItem[] = [];
-        for (const where of ['before', 'into', 'after'] as const) {
-          if (c.move.can(moving, target, where) !== undefined) continue;
-          items.push({ id: where, label: labels[where], run: () => act(moving, target, where, key) });
-        }
-        if (items.length) targets.push({ id: `to:${k}`, label: c.label(target), items, run: () => {} });
-      }
       const item: ContextMenuItem = { id: 'msui-tree-move', label: labels.moveTo, run: () => {} };
-      if (targets.length) item.items = targets;
-      else item.disabled = labels.nowhere;
+      // the targets built when the submenu opens (`lazyItems`), never for a menu only opened
+      item.items = lazyItems(() => {
+        const rows = c.rows();
+        const moving = c.moving(key);
+        const out = movingOut(rows, moving, c.keyOf, c.levelOf);
+        const found: { target: R; index: number; items: ContextMenuItem[] }[] = [];
+        for (let index = 0; index < rows.length; index++) {
+          const target = rows[index];
+          if (out.has(c.keyOf(target))) continue;
+          const items: ContextMenuItem[] = [];
+          for (const where of ['before', 'into', 'after'] as const) {
+            if (c.move.can(moving, target, where) !== undefined) continue;
+            items.push({ id: where, label: labels[where], run: () => act(moving, target, where, key) });
+          }
+          if (items.length) found.push({ target, index, items });
+        }
+        if (!found.length) return [{ id: 'nowhere', label: labels.nowhere, disabled: true, run: () => {} }];
+        // a label that repeats says its path (its ancestors' labels, from the root)
+        const names = found.map((f) => c.label(f.target));
+        const count = new Map<string, number>();
+        for (const n of names) count.set(n, (count.get(n) ?? 0) + 1);
+        return found.map((f, i) => ({
+          id: `to:${c.keyOf(f.target)}`,
+          label:
+            count.get(names[i])! > 1
+              ? [...ancestors(rows, f.index, c.levelOf).map(c.label), names[i]].join(' › ')
+              : names[i],
+          items: f.items,
+          run: () => {},
+        }));
+      });
       return item;
     },
     rowsChanged,

@@ -181,26 +181,34 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
 ## 5. Move
 
 - **Move** (`move?: TreeMove<R>`: `can(rows, target, where)` a reason or undefined, `move(rows, target, where)`, `where`
-  one of `before`, `after`, `into`): a row pressed and dragged past the click slop (4 px) moves it, or the selection's
-  shown rows when it is in it; a press on a row's own control (its chevron, eye, ⋯), a link or a busy line starts none.
-  The row under the pointer is read from the rows each frame (its index by the content's box and the row height: a
-  virtualised row not made yet is a target too), never cached; the moving rows and their subtrees are no target. Where:
-  a row that holds rows (`expandable` true or `'empty'`) has before, into and after by its quarters, an open one into
-  for its lower half too (a line under it reads as its first child's place); a leaf before and after by its halves. The
-  mark is a list reorder's (styles §8.5): the moving rows dimmed (`data-dragging`), a 2 px line in the accent before or
-  after the target, a 2 px box round it for into (`data-drop`); a place `can` refuses has its mark struck (dashed, the
-  muted ink, `data-drop-refused`) and its reason in a tip of the tooltip layer's look at the pointer, said once as it
-  shows. A folded row rested on for 600 ms opens (`onToggle`, its fold played); the viewport's top and bottom 24 px
-  scroll it, faster nearer the edge, frame by frame while the pointer stays. A release on an accepted place is one call
-  to `move` (the host sets the rows), and the click it makes is the drag's; Escape, a cancel, a lost release, the
+  one of `before`, `after`, `into`; `labelOf?`, `labels?`): a row pressed and dragged past the click slop (4 px) moves
+  it, or the selection's shown rows when it is in it, the top-most only (a member under another member moves with it,
+  never twice); a press on a row's own control (its chevron, eye, ⋯), a link or a busy line starts none. The row under
+  the pointer is read from the rows each frame (its index by the content's box and the row height: a virtualised row not
+  made yet is a target too), never cached; the moving rows and their subtrees are no target, and outside the viewport's
+  box nothing is (a release there moves nothing). Where: a row that holds rows (`expandable` true or `'empty'`) has
+  before, into and after by its quarters, an open one into for its lower half too (a line under it reads as its first
+  child's place); a leaf before and after by its halves; below the last row, after the last top-level row (the end of an
+  open last group is its parent's place there, not its last child's). The mark is a list reorder's (styles §8.5): the
+  moving rows dimmed (`data-dragging`), a 2 px line in the accent before or after the target, a 2 px box round it for
+  into (`data-drop`); a place `can` refuses has its mark struck (dashed, the muted ink, `data-drop-refused`) and its
+  reason in a tip of the tooltip layer's look at the pointer, said once as it shows. A folded row rested on for 600 ms
+  opens (`onToggle`, its fold played); the viewport's top and bottom 24 px scroll it, faster nearer the edge, frame by
+  frame while the pointer stays, and the scroll a press keeps (§1) is let go once the drag begins. While it drags no
+  text is selected (`user-select: none`, the selection the press began dropped). A release on an accepted place is one
+  call to `move` (the host sets the rows), and the click it makes is the drag's; Escape, a cancel, a lost release, the
   window's blur and the scope paused or ended leave the rows and clear every mark. Its document listeners attach once
-  with the tree (dom §6). Why: a file explorer's move, the target read each frame because the rows scroll and fold under
-  a still pointer.
-- **The keyboard's move**: Alt+↑ puts the row (or the selection's shown rows) before its sibling above, Alt+↓ after its
-  sibling below (that sibling's subtree skipped); at an end of its parent nothing moves and the focus stays; a refusal's
-  reason is said. The row's menu (`onMenu`'s `more.move`, for the host to place among its rows) has Move to…: a submenu
-  of the rows `can` takes, each with Before, Into and After as `can` takes them (greyed with "No row takes it" when none
-  does); the words are `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it (a
+  with the tree (dom §6). Touch: a finger's drag scrolls the list (the browser's pan, its `pointercancel` ending the
+  press), so a touch moves rows by Move to…. Why: a file explorer's move, the target read each frame because the rows
+  scroll and fold under a still pointer; a drag on a touch list is its scroll.
+- **The keyboard's move**: Alt+↑ puts the row (or the selection's top-most shown rows) before its sibling above, Alt+↓
+  after its sibling below (that sibling's subtree skipped, and a sibling that moves too passed over); at an end of its
+  parent nothing moves, the key is taken (no plain arrow's move) and the focus stays; a refusal's reason is said. The
+  row's menu (`onMenu`'s `more.move`, for the host to place among its rows) has Move to…: a submenu built when it opens
+  (never for a menu only opened) of the rows `can` takes, each with Before, Into and After as `can` takes them ("No row
+  takes it", greyed, when none does); a row's name is `labelOf(row)`, else the drawn row's label, else its key (a cheap
+  read, never a row drawn for it), and names that repeat say their path (their ancestors' names, " › "); the words are
+  `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it, set at once or later (a
   second later it no longer waits). Why: a drag is never the only way (WAI-ARIA), and a moved row keeps the person's
   place.
 

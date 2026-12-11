@@ -170,6 +170,7 @@
    struck: dashed, in the muted ink, its reason in a tip at the pointer. */
 .content[data-moving] {
   cursor: grabbing;
+  user-select: none;
 }
 
 .row[data-dragging] {

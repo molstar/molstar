@@ -210,7 +210,7 @@ export function Tree<R>(props: TreeProps<R>) {
   // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).
   let pressing = false;
   let viewport: HTMLElement | undefined;
-  // The scroll where the press began, until its click is handled: the focus it moves keeps it (tree §1).
+  // The scroll where the press began, until its click is handled (tree §1), or a drag begins (§5): its focus keeps it.
   let pressTop: number | undefined;
   const press = () => {
     pressing = true;
@@ -288,12 +288,14 @@ export function Tree<R>(props: TreeProps<R>) {
   // Rows moved (tree §5)
   const mover: TreeMoving<R> | undefined = props.move
     ? treeMove<R>(props as TreeProps<R> & { move: TreeMove<R> }, {
-        owner,
         rows: () => laid.value,
         rowHeight: () => rowHeight.value,
         elementOf: (key) => entries.get(key)?.el,
         open: (item) => toggle(item, true),
         focus: (i) => nav.focusIndex(i),
+        began: () => {
+          pressTop = undefined;
+        },
       })
     : undefined;
   if (mover) bind(laid.asReadonly, () => DomHost.queueMicrotask(mover.rowsChanged));
