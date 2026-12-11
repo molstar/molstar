@@ -33,8 +33,8 @@ const { values } = parseArgs({
   },
 });
 
-/** Cases listed by hand with their reason (plan §5.1): reported as `known`, not counted as failures. */
-const manifest: { known: Record<string, string> } = JSON.parse(
+/** Cases explained by hand (plan §5.1): the note goes on the row, its bucket unchanged. */
+const manifest: { notes: Record<string, string> } = JSON.parse(
   fs.readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'),
 );
 const ccd = await openCcd(values.cache);
@@ -183,11 +183,8 @@ for (const name of tierNames) {
     }
   }
   for (const row of toCompare) {
-    const reason = manifest.known[row.id];
-    if (reason && (row.bucket === 'fail' || row.bucket === 'unsanitizable')) {
-      row.bucket = 'known';
-      row.reason = reason;
-    }
+    const note = manifest.notes[row.id];
+    if (note) row.note = note;
   }
   const t2 = performance.now();
 
