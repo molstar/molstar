@@ -47,6 +47,7 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-shadow-float);
+  white-space: nowrap;
   flex-wrap: nowrap;
   overflow: clip;
 }

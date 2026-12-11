@@ -40,6 +40,7 @@
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-shadow-float);
+  white-space: nowrap;
 }
 
 /* The words and a Narrow to: the host's button height, quiet until hovered. */
