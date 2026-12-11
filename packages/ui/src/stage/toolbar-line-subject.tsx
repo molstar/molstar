@@ -55,14 +55,17 @@ export interface LineSubjectPart {
 }
 
 const NoActions = new State<readonly CommandItem[]>([]);
+const NoElement = new State<Element | undefined>(undefined);
+const NoWidths: readonly number[] = Object.freeze([]);
 
 /**
  * The line's subject from `ToolbarLine.subject` (stage §3.2; the line makes it, an app gives the prop): shown while something is selected; full, the selection's summary
  * stretching from `minWidth` (its words cut in their middle, its buttons the line's); its icon form, one button with
  * the count a badge (`formatCount`, short) whose menu is the actions and Clear, and its ⋯. Its own width (its words and
- * its actions' with theirs, `measureText`) is measured as they change, never read from the page.
+ * its actions' with theirs, `measureText`) is measured as they change, never read from the page: at `at` (the line once
+ * in the page, its theme's fonts; nothing measured before it is), without it at the page's root.
  */
-export function subjectPart(props: LineSubject): LineSubjectPart {
+export function subjectPart(props: LineSubject, at?: ReadonlyState<Element | undefined>): LineSubjectPart {
   const labels = { ...DefaultStatusLabels, ...props.labels };
   const min = props.minWidth ?? LineSubjectMinWidth;
   const icon = props.icon ?? 'scan';
@@ -72,9 +75,9 @@ export function subjectPart(props: LineSubject): LineSubjectPart {
   const short = (n: number) => formatCount(n, { style: 'short' });
   const s = LineSizes;
   const more = props.onMore ? s.button : 0;
-  // where it is drawn, once in the page: its theme's fonts measure its words
-  const at = new State<Element | undefined>(undefined);
-  const widths = derive([props.count, words, actions, at], (n, w, list, el) => {
+  const widths = derive([props.count, words, actions, at ?? NoElement], (n, w, list, el) => {
+    // the line not in the page yet: its theme not known, nothing measured (the line fits nothing before it is)
+    if (at && !el) return NoWidths;
     // a layout write: the theme's fonts read again (a theme switch), once
     forgetFonts(el);
     // its words (a button's pad each side), its ✕, its actions with their words, its ⋯, a gap between
@@ -89,11 +92,7 @@ export function subjectPart(props: LineSubject): LineSubjectPart {
     priority: props.priority ?? LinePriority.subject,
     keep: props.keep !== false,
     full: () => {
-      const el = (
-        <SelectionSummary {...props} cut="middle" size="sm" stop={stop} class={classes.summary} />
-      ) as HTMLElement;
-      queueMicrotask(() => at.set(el.isConnected ? el : undefined));
-      return el;
+      return <SelectionSummary {...props} cut="middle" size="sm" stop={stop} class={classes.summary} />;
     },
     icon: () => {
       // its rows built as its menu is about to open (the actions' states now), then Clear

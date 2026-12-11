@@ -90,4 +90,30 @@ describe('the toolbar line’s widths in its theme', () => {
     expect(measured).toContain('40px sans-serif | Selected residues of chain A');
     expect(fit()).toBe('view-menu');
   });
+
+  it('a remount’s first fit: its words measured at the theme’s tokens before any fit, never at the page’s', async () => {
+    const { on, label, fit } = themedLine();
+    await microtasks();
+    on.set(false);
+    flush();
+    // new words, so a measure at the page's tokens is not a kept width
+    label.set('Selected atoms of chain B too');
+    measured = [];
+    on.set(true);
+    flush();
+    expect(fit()).toBe('view-menu');
+    expect(measured.filter((m) => m.endsWith('| Selected atoms of chain B too'))).toEqual([
+      '40px sans-serif | Selected atoms of chain B too',
+    ]);
+    await microtasks();
+    expect(fit()).toBe('view-menu');
+  });
+
+  it('its first mount’s first fit, as a remount’s', () => {
+    const { fit } = themedLine();
+    expect(fit()).toBe('view-menu');
+    expect(measured.filter((m) => m.endsWith('| Selected residues of chain A'))).toEqual([
+      '40px sans-serif | Selected residues of chain A',
+    ]);
+  });
 });
