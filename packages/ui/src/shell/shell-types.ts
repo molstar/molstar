@@ -81,6 +81,12 @@ export interface BandOptions {
    * shell draws no stack, the app places `FoldedBands` (in its stage's top-right column, say).
    */
   readonly foldTo?: ContentCorner | 'app';
+  // a cap per edge (shell §2.1, A cap per edge)
+  /**
+   * The most bands open at each edge (default none): opening one more there folds the one opened first (the session's
+   * order of opening); a lower cap folds the oldest at once.
+   */
+  readonly maxOpen?: MaybeReactive<Partial<Record<Side, number>>>;
 }
 
 /**

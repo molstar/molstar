@@ -9,7 +9,7 @@
 // it is saved with the layout and moved by the one move (`DockTarget` `band`). DOM-free; the view draws them
 // (`band-view.tsx`).
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { listen, type ReadonlyState } from '@molstar/core/reactive';
 import {
   BandMaxShare,
   bandNearer,
@@ -35,6 +35,7 @@ import {
   UnmeasuredArea,
   viewIdOf,
 } from './shell-types.js';
+import { stateOf } from './view-registry.js';
 
 /** Where one band lies (shell §2.1, Bands): in the main area's px, its size across its edge, its mode. */
 export interface BandBox {
@@ -194,6 +195,11 @@ export class ShellBands {
     this.#write = write;
     this.#maxShare = options.maxShare ?? BandMaxShare;
     this.foldTo = options.foldTo ?? 'top-right';
+    // a cap per edge (shell §2.1, A cap per edge): a lower cap, or a band whose view comes back, folds the oldest at once
+    this.maxOpen = stateOf<MaxOpen>(options.maxOpen, NoCap);
+    const recap = () => write(undefined, (l) => l);
+    listen(this.maxOpen, recap);
+    listen(shell.absent, recap);
   }
 
   /** Where the bands lie (their boxes in the main area's px; what they take of its edges). */
@@ -302,4 +308,61 @@ export class ShellBands {
     if (!this.of(ref) || !this.#mayMove(ref, options)) return;
     this.#write(options, (l) => bandNearer(l, ref, this.#peers));
   }
+
+  // -------------------------------------------------------------------------------------------------------------------
+  // A cap per edge (shell §2.1, A cap per edge)
+
+  /** The most bands open at each edge (`ShellOptions.band.maxOpen`; none: no cap). */
+  readonly maxOpen: ReadonlyState<MaxOpen>;
+  /** The open bands (`ref@edge`) in the session's order of opening, the oldest first. */
+  #opened: string[] = [];
+  /** The bands the cap folded while `collectFolds` runs. */
+  #collected: ViewRef[] | undefined;
+
+  /**
+   * `l` with the cap kept (every layout write passes here): the bands open in it that were not are the newest (in their
+   * order), and an edge showing more than its cap folds the ones there opened first.
+   */
+  capped(l: ShellLayout): ShellLayout {
+    const absent = this.#shell.absent.value;
+    const open = bandsOf(l).filter((b) => {
+      const ref = b.views[0];
+      return !b.folded && !!this.#shell.view(ref) && !absent.has(viewIdOf(ref)) && !l.hidden.includes(ref);
+    });
+    // a band moved to another edge is opened there anew
+    const now = open.map((b) => `${b.views[0]}@${b.edge}`);
+    const kept = this.#opened.filter((k) => now.includes(k));
+    this.#opened = [...kept, ...now.filter((k) => !kept.includes(k))];
+    const cap = this.maxOpen.value;
+    let next = l;
+    for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
+      const most = cap[edge];
+      if (most === undefined) continue;
+      const here = this.#opened.filter((k) => k.endsWith(`@${edge}`));
+      for (const k of here.slice(0, Math.max(0, here.length - Math.max(1, Math.floor(most))))) {
+        next = setBand(next, k.slice(0, k.lastIndexOf('@')), { folded: true });
+        this.#opened = this.#opened.filter((x) => x !== k);
+        this.#collected?.push(k.slice(0, k.lastIndexOf('@')));
+      }
+    }
+    return next;
+  }
+
+  /** Runs `fn`, returning what it returns and the bands the cap folded meanwhile (`place`'s `folded`). */
+  collectFolds<T>(fn: () => T): [T, readonly ViewRef[]] {
+    const outer = this.#collected;
+    const mine: ViewRef[] = [];
+    this.#collected = mine;
+    try {
+      return [fn(), mine];
+    } finally {
+      this.#collected = outer;
+      outer?.push(...mine);
+    }
+  }
 }
+
+/** The most bands open at each edge (`BandOptions.maxOpen`). */
+export type MaxOpen = Readonly<Partial<Record<Side, number>>>;
+
+const NoCap: MaxOpen = Object.freeze({});

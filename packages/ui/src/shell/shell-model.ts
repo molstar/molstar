@@ -371,7 +371,9 @@ export class ShellModel extends ShellPresentation {
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
     const area = this.#chrome.areaState.value;
-    const next = this.#sizing.clampRegion(fitWindows(layout, area, (r) => this.view(r)?.minSize));
+    // a cap per edge (shell §2.1): kept by every write (the bands are made after the first writes)
+    const capped = this.bands ? this.bands.capped(layout) : layout;
+    const next = this.#sizing.clampRegion(fitWindows(capped, area, (r) => this.view(r)?.minSize));
     if (next === prev) return;
     batch(() => {
       this.#layout.set(next);
@@ -561,7 +563,11 @@ export class ShellModel extends ShellPresentation {
 
   /** Places a view on the stage (shell §2.1): `beside` the content at `side`, `replace` it, `over` it, or `off`. */
   place(ref: ViewRef, placement: StagePlacement, side?: StageSide, options?: ActOptions): PlaceResult {
-    return this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!;
+    // the bands the edge's cap folded to make room said (shell §2.1, A cap per edge)
+    const [r, folded] = this.bands.collectFolds(
+      () => this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!,
+    );
+    return r.ok && folded.length ? { ...r, folded } : r;
   }
 
   /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */

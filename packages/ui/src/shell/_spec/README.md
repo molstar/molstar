@@ -544,6 +544,12 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   stack: a pane maximized over the content) the main area (dom §7). With `band.foldTo: 'app'` the shell draws no stack:
   the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right column, so the buttons
   never lie over that column.
+- **A cap per edge** (`ShellOptions.band.maxOpen`: the most bands open at each edge, a state followed; default none):
+  opening one more at an edge that shows its cap folds the band there opened first, by the session's order of opening (a
+  band moved to the edge, or whose view comes back, is the newest); `place`'s result names them
+  (`{ ok: true, changed, folded }`); a lower cap folds the oldest at once, a higher one unfolds nothing. Kept by every
+  layout write (`bands.capped`), so the person's opening and its fold are one undo step. Why: the person asked for the
+  new one; folding the oldest keeps both one press away.
 - **The content keeps its chrome past them**: the content's pane port (`panePort('content').insets`) has the bands over
   it as `top`, `right`, `bottom`, `left` (folded, hidden or pushing: none; a pushing band makes the content smaller
   instead), so a stage given those insets keeps its corners, its line and its hover label past them (stage §2).
