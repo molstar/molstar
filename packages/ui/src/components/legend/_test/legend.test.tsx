@@ -73,7 +73,12 @@ describe('Legend, a key', () => {
   });
 
   it('an entry with a count shows it short, muted and tabular at its end, the exact count in its tip', () => {
-    const { entries } = mount({ items: [{ label: 'Alpha', color: '#e1405f', count: 24512 }, { label: 'Beta', color: null }] });
+    const { entries } = mount({
+      items: [
+        { label: 'Alpha', color: '#e1405f', count: 24512 },
+        { label: 'Beta', color: null },
+      ],
+    });
     const [alpha, beta] = entries();
     const count = alpha.querySelector<HTMLElement>(`.${classes.count}`)!;
     expect(count.textContent).toBe('24.5K');
