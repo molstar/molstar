@@ -98,6 +98,12 @@
       "types": "./lib/components/context-menu/context-menu.d.ts",
       "import": "./lib/components/context-menu/context-menu.js"
     },
+    "./components/cut-text/_stories/*": null,
+    "./components/cut-text/cut-text": {
+      "molstar-src": "./src/components/cut-text/cut-text.tsx",
+      "types": "./lib/components/cut-text/cut-text.d.ts",
+      "import": "./lib/components/cut-text/cut-text.js"
+    },
     "./components/expandable/expandable": {
       "molstar-src": "./src/components/expandable/expandable.tsx",
       "types": "./lib/components/expandable/expandable.d.ts",
@@ -280,6 +286,13 @@
       "types": "./lib/components/virtual-list/virtual-list.d.ts",
       "import": "./lib/components/virtual-list/virtual-list.js"
     },
+    "./components/zoom/_stories/*": null,
+    "./components/zoom/_test/*": null,
+    "./components/zoom/zoom-view": {
+      "molstar-src": "./src/components/zoom/zoom-view.tsx",
+      "types": "./lib/components/zoom/zoom-view.d.ts",
+      "import": "./lib/components/zoom/zoom-view.js"
+    },
     "./dom": {
       "molstar-src": "./src/dom/index.ts",
       "types": "./lib/dom/index.d.ts",
@@ -355,10 +368,20 @@
       "types": "./lib/stage/corner-stack.d.ts",
       "import": "./lib/stage/corner-stack.js"
     },
+    "./stage/toolbar-line-subject": {
+      "molstar-src": "./src/stage/toolbar-line-subject.tsx",
+      "types": "./lib/stage/toolbar-line-subject.d.ts",
+      "import": "./lib/stage/toolbar-line-subject.js"
+    },
     "./status/selection-bar": {
       "molstar-src": "./src/status/selection-bar.tsx",
       "types": "./lib/status/selection-bar.d.ts",
       "import": "./lib/status/selection-bar.js"
+    },
+    "./status/selection-summary": {
+      "molstar-src": "./src/status/selection-summary.tsx",
+      "types": "./lib/status/selection-summary.d.ts",
+      "import": "./lib/status/selection-summary.js"
     },
     "./status/status-line": {
       "molstar-src": "./src/status/status-line.tsx",
