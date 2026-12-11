@@ -414,9 +414,14 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   bottom covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the
   content port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it
   lies in that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a
-  card, not a stage's slot insets: a stage keeps its slots by its port's insets, and in `over` by `freeInsets` too (its
-  own line would count twice). Why: every app merged `freeInsets`, `contentRect` and the port's covers by hand to centre
-  a camera.
+  card, not a stage's slot insets (next). Why: every app merged `freeInsets`, `contentRect` and the port's covers by
+  hand to centre a camera.
+- **A stage's slot insets** (`ShellModel.stageInsets: ReadonlyState<StageInsets>`): `contentInsets` less the stage's own
+  line and bottom row (`stageChrome`), the value a stage on the content takes as its `insets`: its slots inside the
+  content's clear rectangle, its own chrome not counted twice, under `beside` (the content port's insets) and `over`
+  (the docked parts and the panes beside the content too) alike. One value, a new one only when an edge moves (a change
+  of the stage's chrome moves none). Why: under `over` a stage given its port's insets lays its chrome under the docked
+  parts, and every app merged the two by hand.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
@@ -653,8 +658,9 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   every layout write and the starting layout (the model's own `BandCap`, not on its surface), so the person's opening
   and its fold are one undo step; a flag or a cap that changes writes only when a band folds. A write that leaves the
   open bands and the cap as they were allocates nothing there (the order kept as refs and edges compared in place, the
-  bands found without indexing the unfitted layout): a splitter's frame writes the layout. Why: the person asked for the
-  new one; folding the oldest keeps both one press away.
+  bands found without indexing the unfitted layout, an instance's id read without a copy: `viewIdOf` keeps the ids it
+  sliced, a bounded few, `_test/free.quick.ts`): a splitter's frame writes the layout. Why: the person asked for the new
+  one; folding the oldest keeps both one press away.
 - **A band's header** (`ShellViewDef.band.header?: BandHeader`, default none: the little chrome above): one 28 px line
   (`BandHeaderSize`) at the band's top, the body under it: the view's icon and name, its words (`header.subtitle`, a
   state), its own controls (`header.controls()`), then at its end the edge's bands as one icon menu (`edgeMenu`,

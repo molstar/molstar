@@ -15,7 +15,7 @@ import { overItem, placementItem } from '../placement-items.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
 import { viewHandle } from '../view-handle.js';
-import { Scene, stageInsets } from './placements.js';
+import { Scene } from './placements.js';
 
 // A view's handle (shell §2.1): views the app draws a handle for (a grip in a body, a chip on the line), moved by one
 // drag onto the content's Over and In place among the drag's targets; a refused target; a docked home.
@@ -96,7 +96,7 @@ function HandleStage(props: { shell: ShellModel }) {
       canvas={<Scene shell={shell} />}
       toolbar={<ToolbarLine stage={model} view={view} />}
       status={<span data-stage-status="">Drag a grip or a chip onto the content</span>}
-      insets={stageInsets(shell)}
+      insets={shell.stageInsets}
       onStageChrome={(c) => shell.setStageChrome(c)}
     />
   );

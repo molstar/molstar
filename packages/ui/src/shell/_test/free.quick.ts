@@ -8,7 +8,9 @@
 // `over` (the hit test and the overlay's writes, as `dock-drag.quick.ts`), the free rectangle read each frame: 0 B warm,
 // the free rectangle the same object (the drag writes no layout). A splitter's frame, which writes the layout: the free
 // rectangle follows the edge it moves, its share the two new values only (its insets and its rectangle, about 110 B
-// over the layout write's own bytes, measured beside it: `(layout only)`); reading the tree makes nothing.
+// over the layout write's own bytes, measured beside it: `(layout only)`); reading the tree makes nothing. The same
+// frame with a band open: the same bytes whether its ref is a view's id or an instance's (`id#key`), which the band
+// cap and a group giving way read on every write.
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { expect, it } from 'vitest';
@@ -121,11 +123,20 @@ it('frame in over', ({ task }) => {
 });
 
 /** A shell in `over`, its left column open: what a splitter drag resizes. */
-function overShell(readFree: boolean) {
+function overShell(readFree: boolean, band?: 'plain' | 'instance') {
   const shell = new ShellModel({ docking: 'over', sizes: { left: 240 } });
   shell.setArea(1000, 600);
   const render = { mount: () => () => {} } as unknown as ShellViewDef['render'];
   shell.registerViews([{ id: 'files', title: 'files', icon: 'file', home: 'left', render }]);
+  if (band) {
+    shell.registerViews([
+      { id: 'track', title: 'track', icon: 'file', home: 'band', region: { size: 40 }, render },
+      { id: 'plot', title: 'plot', icon: 'file', home: 'band', instances: 'many', region: { size: 40 }, render },
+    ]);
+    if (band === 'plain') shell.show('track');
+    else shell.show('plot', { key: 'a' });
+    expect(shell.bands.of(band === 'plain' ? 'track' : 'plot#a')?.folded).toBeFalsy();
+  }
   const left = findView(shell.layout.value, 'files')!.group.id;
   // a reader of the free rectangle (an app's camera): it follows every change
   let seen = 0;
@@ -148,4 +159,17 @@ it('splitter frame in over', ({ task }) => {
   expect(f.height).toBe(at.height);
   expect(f.x + f.width).toBe(at.x + at.width);
   expect(seen()).toBeGreaterThan(0);
+});
+
+it('splitter frame in over, a band', ({ task }) => {
+  // The band cap and a group giving way read the open bands' views on every layout write (shell §2.1, A cap per edge):
+  // an instance's ref (`id#key`) read without a copy of its id, so its frame costs what a view's band's does.
+  const bytes = (['plain', 'instance'] as const).map((band) => {
+    const { shell, left } = overShell(false, band);
+    const step = (i: number) => shell.resize(left, 240 + (i % 64));
+    const name = band === 'plain' ? 'a band' : 'an instance band';
+    return quickCase(task, `free: splitter frame in over, ${name} (layout only)`, step).r.bytesPerStep;
+  });
+  // 0 B over the view's band (the shared tier's 4 B a step of noise)
+  expect(Math.abs(bytes[1] - bytes[0])).toBeLessThanOrEqual(4);
 });

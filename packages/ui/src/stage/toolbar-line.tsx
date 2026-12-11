@@ -8,7 +8,7 @@
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
-import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr } from '../dom/index.js';
+import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { itemsOf } from '../contribution-list.js';
 import { forgetFonts } from '../styles/measure.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
@@ -57,6 +57,9 @@ export {
   type ToolbarLineViewItem,
 } from './toolbar-line-types.js';
 
+/** The plan before the line is in the page: no items (nothing measured). */
+const NoPlan: LinePlan = Object.freeze({ items: [], tools: -1, activity: -1, subject: -1, fields: 0, view: 0 });
+
 // The toolbar line (stage §3.2): one line over the content, in the stage's `toolbar` slot. Its segments in one order:
 // the chip, the tools (a toggle group, in groups), the activity, the options (the subject first), the view; an empty
 // segment is not drawn, and nothing is drawn while the app gives no items. Its items yield by priority (`lineFit`).
@@ -85,8 +88,11 @@ export function ToolbarLine(props: ToolbarLineProps) {
     ? itemsOf(activity.narrow)
     : derive(activityItems, (list) => list.map(({ caption, captionWhole, ...icon }) => icon as ToolbarItem));
   const activityOn = activity ? activity.when : new State(false);
-  // the subject's part made here from its prop (its widths measured as its words change)
-  const subject = props.subject ? subjectPart(props.subject) : undefined;
+  // The line once in the page (told by the flush after it is drawn, before the first paint): its theme's fonts measure
+  // its words and its subject's (`measureText` at it); nothing is measured before
+  const attached = new State<HTMLElement | undefined>(undefined);
+  // the subject's part made here from its prop (its widths measured at the line as its words change)
+  const subject = props.subject ? subjectPart(props.subject, attached) : undefined;
   const subjectOn = subject?.on ?? new State(false);
   const subjectWidths = subject?.widths ?? new State<readonly number[]>([]);
   const model = new ToolbarLineModel({
@@ -95,10 +101,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
     ...(props.idleHideMs === undefined ? {} : { idleHideMs: props.idleHideMs }),
   });
   onCleanup(() => model.dispose());
-
-  // The line once in the page: its theme's fonts measure its words (`measureText` at it)
-  let lineEl: HTMLElement | undefined;
-  const mounted = new State(false);
 
   // The tools in groups: a run of loose tools is a group of its own under the tools' name.
   const groups = derive(entries, (list) => {
@@ -120,11 +122,12 @@ export function ToolbarLine(props: ToolbarLineProps) {
   // The items in the line's order, written to the model as they change (a layout write); the widths the fit cannot be
   // told are measured here once (`measureText`), never read from the page
   const plan = derive(
-    [groups, activityOn, activityItems, activityNarrow, subjectOn, subjectWidths, options, view, extraRows, mounted],
-    (gs, aOn, aItems, aNarrow, sOn, sWidths, opts, viewItems, rows): LinePlan => {
+    [groups, activityOn, activityItems, activityNarrow, subjectOn, subjectWidths, options, view, extraRows, attached],
+    (gs, aOn, aItems, aNarrow, sOn, sWidths, opts, viewItems, rows, at): LinePlan => {
+      // before the line is in the page, its theme is not known: nothing measured, nothing fitted
+      if (!at) return NoPlan;
       const s = LineSizes;
       // a layout write: its theme's fonts read again (a theme switch), once
-      const at = lineEl;
       forgetFonts(at);
       const items: LineItem[] = [];
       const starts = { tools: -1, activity: -1, subject: -1, fields: 0, view: 0 };
@@ -498,12 +501,15 @@ export function ToolbarLine(props: ToolbarLineProps) {
             {segments}
           </div>
         ) as HTMLElement;
-        lineEl = line;
-        mounted.set(true);
-        onCleanup(() => {
-          lineEl = undefined;
-          mounted.set(false);
-        });
+        // in the page: a watch renders now and once more in the flush its mark asks for (drawn into the page, it is in
+        // it by then); a host that appends it later, its first resize (it gets a box then)
+        const attach = () => {
+          if (!attached.value && line.isConnected) attached.set(line);
+        };
+        const drawn = new State(false);
+        watch([drawn], () => drawn.value && attach());
+        drawn.set(true);
+        onCleanup(() => attached.set(undefined));
         effect(plan, keepFocus(line));
         // the parts drawn as they were built (their `hidden` above), then each fit in one write
         let first = true;
@@ -517,12 +523,12 @@ export function ToolbarLine(props: ToolbarLineProps) {
           on(line, type, opening, { capture: true });
         // the free width measured once a resize (the line's own, which does not follow its fit, and its edges), unless
         // the app gives it
-        if (!props.width) {
-          observeResize(line, (entries) => {
-            const r = entries[entries.length - 1]?.contentRect;
-            if (r && r.width > 0) model.setFree(r.width + 2 * LineSizes.edge);
-          });
-        }
+        const own = !props.width;
+        observeResize(line, (entries) => {
+          attach();
+          const r = own ? entries[entries.length - 1]?.contentRect : undefined;
+          if (r && r.width > 0) model.setFree(r.width + 2 * LineSizes.edge);
+        });
         return line;
       }}
     </Show>

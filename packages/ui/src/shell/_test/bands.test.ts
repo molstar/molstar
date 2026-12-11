@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { bandOf, bandsOf, findGroup, MinBandSize, validateLayout } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
+import { keyOf, viewIdOf, viewRef } from '../shell-types.js';
 import { putBackMenu } from '../view-menu.js';
 import { submenuRows } from '../../components/context-menu/context-menu.js';
 
@@ -443,5 +444,18 @@ describe('folded', () => {
   it('stacks the folded buttons in the corner the app picks', () => {
     expect(new ShellModel().bands.foldTo).toBe('top-right');
     expect(new ShellModel({ band: { foldTo: 'bottom-left' } }).bands.foldTo).toBe('bottom-left');
+  });
+});
+
+describe('an instance’s ref', () => {
+  it('its id and key, the same read again and past the ids kept (`viewIdOf` keeps the ids it sliced)', () => {
+    expect(viewIdOf('track')).toBe('track');
+    for (let i = 0; i < 1200; i++) {
+      const ref = viewRef(`plot${i % 700}`, `k${i}`);
+      expect(viewIdOf(ref)).toBe(`plot${i % 700}`);
+      expect(viewIdOf(ref)).toBe(`plot${i % 700}`);
+      expect(keyOf(ref)).toBe(`k${i}`);
+    }
+    expect(viewIdOf('a#b#c')).toBe('a');
   });
 });

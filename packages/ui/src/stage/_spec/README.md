@@ -301,7 +301,11 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   each, given by the app; their states (`when`, `count`) make them come and go. Why: a module adds its controls only
   when it loads, and the person's place survives it.
 - **Measured where it is drawn**: the line's and the subject's words are measured in the line's theme
-  (`measureText(…, at)`), the fonts read again once a layout write (`forgetFonts`).
+  (`measureText(…, at)`, at the line), the fonts read again once a layout write (`forgetFonts`). Nothing is measured or
+  fitted before the line is in the page (it is told by the flush after it is drawn, before the first paint; appended by
+  its host later, by its first resize), so a mount's and a remount's first fit is its theme's. Why: a part made per
+  mount that measured before it knew its theme fitted its first frame by the page's tokens
+  (`_test/toolbar-line-fonts.test.tsx`).
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing

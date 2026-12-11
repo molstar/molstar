@@ -8,6 +8,8 @@
   "free: drag frame in over": 0,
   "free: splitter frame in over": 5049,
   "free: splitter frame in over (layout only)": 4937,
+  "free: splitter frame in over, a band (layout only)": 5033,
+  "free: splitter frame in over, an instance band (layout only)": 5033,
   "glass: apart": 0,
   "glass: draw": 0,
   "glass: lean": 0,

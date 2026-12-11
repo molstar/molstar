@@ -162,6 +162,13 @@ export class ShellModel extends ShellRegion {
    * camera centres and a card lies.
    */
   readonly contentInsets: ReadonlyState<StageInsets>;
+  // A stage's slot insets (shell §2.1)
+  /**
+   * `contentInsets` less the stage's own line and bottom row (`stageChrome`): the insets a stage on the content takes,
+   * its slots inside the content's clear rectangle and its own chrome not counted twice, under `beside` and `over` alike.
+   * A new value only when an edge moves (a change of the stage's chrome moves none of them).
+   */
+  readonly stageInsets: ReadonlyState<StageInsets>;
   /** The part of the main area no docked part covers (the region's box: a grid is even over it). */
   readonly #docked: ReadonlyState<Rect>;
   readonly #stageChrome = new State<StageChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
@@ -242,16 +249,21 @@ export class ShellModel extends ShellRegion {
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#docked = f.docked;
     this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
-    this.contentInsets = derive(
-      [f.contentBoxInsets, this.#panes.insets('content'), this.#stageChrome],
-      (b, covers, c): StageInsets => ({
-        top: b.top + c.top,
+    this.stageInsets = derive(
+      [f.contentBoxInsets, this.#panes.insets('content')],
+      (b, covers): StageInsets => ({
+        top: b.top,
         right: b.right,
-        bottom: b.bottom + c.bottom,
+        bottom: b.bottom,
         left: b.left,
         bottomLeft: covers.bottomLeft,
         bottomRight: covers.bottomRight,
       }),
+      sameStageInsets,
+    );
+    this.contentInsets = derive(
+      [this.stageInsets, this.#stageChrome],
+      (i, c): StageInsets => ({ ...i, top: (i.top ?? 0) + c.top, bottom: (i.bottom ?? 0) + c.bottom }),
       sameStageInsets,
     );
     this.#store = new LayoutStore(
