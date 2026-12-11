@@ -58,6 +58,37 @@
   white-space: nowrap;
 }
 
+/* The subject stretches over the room the other items leave (its options' block with it), at least its `minWidth`;
+   its summary's buttons the line's (28: the block's pad each side of 36). */
+.options[data-stretch] {
+  flex: 1 1 auto;
+}
+
+.subject {
+  --msui-button-height: calc(7 * var(--msui-unit));
+
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.summary {
+  flex: 0 1 auto;
+}
+
+/* The fields and their ⋯: laid out in the options' block as its own children. */
+.fields {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 /* The view at the line's end. */
 .view {
   margin-left: auto;

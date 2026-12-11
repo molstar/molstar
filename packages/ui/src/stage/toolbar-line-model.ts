@@ -236,20 +236,10 @@ function sameLayout(a: LineLayout, b: LineLayout): boolean {
   return true;
 }
 
-const sameList = <T>(a: readonly T[], b: readonly T[]) =>
-  a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
-
+/** The same items (a layout write's check, not a frame's: written out to compare). */
 const sameItems = (a: readonly LineItem[], b: readonly LineItem[]) =>
-  a === b ||
-  (a.length === b.length &&
-    a.every(
-      (x, i) =>
-        x.segment === b[i].segment &&
-        x.priority === b[i].priority &&
-        !x.keep === !b[i].keep &&
-        sameList(x.forms, b[i].forms) &&
-        sameList(x.widths, b[i].widths),
-    ));
+  a === b || JSON.stringify(a) === JSON.stringify(b);
+
 export interface ToolbarLineModelOptions {
   /** Whether the stage is compact (`StageModel.compact`). */
   compact: ReadonlyState<boolean>;

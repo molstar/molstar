@@ -218,16 +218,16 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   arrows' order; `onTool`), the options (`options`: fields, each its declared `width`, and its row for a menu), the view
   at the end (`view`: `components/toolbar`'s items). An empty segment is not drawn; nothing at all with no items (the
   chrome under it takes its room back).
-- **Never a second line: three fits** (`lineFit`, pure: widths in, fit out; `data-fit` on the line): `full`; the
-  options' fields go under their ⋯ first, by their declared widths (`labels.more(n)`); below `viewMenuBelow` (800 px of
-  free width) the view is one "View" menu (`view-menu`); compact (`StageModel.compact`), or where not even the ⋯ fits
-  beside the tools and the view, the line is one menu (`one-menu`) whose face is the active tool's icon: the tools as a
-  choice (the refused greyed), then the options' rows, then the view's rows. The chip never yields. The menus' rows are
+- **The fits** (`lineFit`'s result, `data-fit` on the line): `full`; `view-menu` while some of the view is in its "View"
+  menu (below `viewMenuBelow`, 800 px of free width, all of it); `one-menu` once the tools are folded, or where not even
+  every item's last form fits: one menu whose face is the active tool's icon, the tools as a choice (the refused
+  greyed), then the options' rows, then the view's rows; `compact` (Compact keeps four, below). The menus' rows are
   built as a menu is about to open (the items' faces now), never while one is open. A fit swaps what shows, never
-  rebuilds it: every part (the tools, the options and their ⋯, the view's buttons and its menu, the one menu) stays
-  mounted, shown or hidden (and inert) in one write; a focus in a part that goes moves to what replaces it (the one
-  menu, the View menu, the tools), and the ⋯ keeps its button as its count changes. Why: a refit under the focus dropped
-  it on the page's body.
+  rebuilds it: every part (the tools, the options and their ⋯, the view's buttons and its menu, the one menu, the
+  activity's and the subject's forms) stays mounted, shown or hidden (and inert) in one write; a focus in a part that
+  goes, or on a button its toolbar hid, moves to what replaces it (its segment's other part, else the one menu, the View
+  menu, the tools; the one menu's to the tools), and the ⋯ keeps its button as its count changes. Why: a refit under the
+  focus dropped it on the page's body.
 - **Items yield by priority, never a second line** (`lineFit`, pure, over `LineItem`s: `segment`, `priority`, `forms`,
   `widths`; `plainItems` for plain tools, fields and view buttons): each item has a ladder of forms (`full`, `icon`,
   `narrow`, `min`, `menu`: a row of its segment's ⋯, the View menu or the one menu), each form's width declared or
@@ -239,6 +239,10 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   into a scratch and copied out only when it changed: a resize within a fit allocates nothing
   (`_test/toolbar-line.quick.ts`). Why by item: an app keeps its most used items longest at every width, across
   segments; why a copy: a batch compares a value set back with the one it started from.
+- **Tool groups** (`tools` takes `LineToolGroup`s, `{ id, label, tools }`, as well as tools; a run of loose tools is a
+  group under `labels.tools`): drawn with the toolbar's separators (`grouping: 'separators'`, one raised surface), each
+  separator counted in the fit (`LineSizes.separator`); folded into the one menu, the groups are its sections (a heading
+  over each, none for one group). Why: a dense app's tools read in kinds, and a menu of them keeps the kinds.
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing

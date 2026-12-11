@@ -11,10 +11,13 @@ import { defineStyles } from '../../styles/registry.js';
 export const classes = {
   'chip': 'msui-stage-toolbar-line-chip',
   'field': 'msui-stage-toolbar-line-field',
+  'fields': 'msui-stage-toolbar-line-fields',
   'line': 'msui-stage-toolbar-line-line',
   'more': 'msui-stage-toolbar-line-more',
   'options': 'msui-stage-toolbar-line-options',
   'segment': 'msui-stage-toolbar-line-segment',
+  'subject': 'msui-stage-toolbar-line-subject',
+  'summary': 'msui-stage-toolbar-line-summary',
   'view': 'msui-stage-toolbar-line-view',
   'viewPart': 'msui-stage-toolbar-line-viewPart',
 } as const;
@@ -66,6 +69,33 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   min-width: 0;
   display: flex;
   overflow: clip;
+}
+
+.msui-stage-toolbar-line-options[data-stretch] {
+  flex: auto;
+}
+
+.msui-stage-toolbar-line-subject {
+  --msui-button-height: calc(7 * var(--msui-unit));
+  flex: auto;
+  align-items: center;
+  display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-stage-toolbar-line-summary {
+  flex: 0 auto;
+}
+
+.msui-stage-toolbar-line-fields {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .msui-stage-toolbar-line-view {

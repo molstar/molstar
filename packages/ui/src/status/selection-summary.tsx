@@ -28,7 +28,7 @@ import {
 import { CutText } from '../components/cut-text/cut-text.js';
 import { state } from '../state.js';
 import { classes } from './_generated/selection-bar.module.css.js';
-import { DefaultStatusLabels, type StatusLabels } from './status-line.js';
+import { DefaultStatusLabels, type StatusLabels } from './status-labels.js';
 
 /** One kind in a mixed selection (`SelectionBar`'s `kinds`): its id, its words, how many of it are selected. */
 export interface SelectionKindCount {
