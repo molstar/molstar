@@ -243,6 +243,14 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   group under `labels.tools`): drawn with the toolbar's separators (`grouping: 'separators'`, one raised surface), each
   separator counted in the fit (`LineSizes.separator`); folded into the one menu, the groups are its sections (a heading
   over each, none for one group). Why: a dense app's tools read in kinds, and a menu of them keeps the kinds.
+- **An activity after the tools** (`activity?: LineActivity`: `when`, `items`, `narrow`, `label`, `priority`, `keep`):
+  what a tool left the person in, drawn after the tool segment only while `when` holds, its buttons with their words
+  (`caption`, measured by `measureText`); it yields only to its `narrow` form (its icons; by default its items without
+  their words), a step of the fit at its priority (`LinePriority.activity`, 40: after the tools fold). Its width is
+  taken from the subject, which stretches (the options' block grows, the view stays at the line's end): the tools and
+  the view keep their places and forms as it comes and goes while the subject has room. Ended with the focus in it (its
+  own Done from the keyboard), the focus goes to the line's first button. Why after the tools: it is what a tool left
+  the person in, read beside it; before them, the tools would move as it comes and goes.
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing

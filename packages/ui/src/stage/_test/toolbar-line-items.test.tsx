@@ -7,12 +7,24 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
 import { flush, render } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { type LineToolGroup, ToolbarLine, type ToolbarLineProps, type ToolbarLineTool } from '../toolbar-line.js';
+import {
+  type LineActivity,
+  type LineToolGroup,
+  ToolbarLine,
+  type ToolbarLineProps,
+  type ToolbarLineTool,
+} from '../toolbar-line.js';
+import { type LineItem, LinePriority, lineFit, plainItems } from '../toolbar-line-model.js';
+
+const lineCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/toolbar-line.module.css.ts'), 'utf8');
 
 // The toolbar line's items (stage §3.2): tool groups, the activity, the subject, compact keeps four, contributions that
 // come and go.
@@ -132,5 +144,114 @@ describe('tool groups', () => {
     expect(at([select, pen, shape, measure], fits)).toBe('full');
     expect(at(groups, fits)).toBe('one-menu');
     expect(at(groups, fits + 9)).toBe('full');
+  });
+});
+
+/** An activity: a measure in progress, its words beside its icons; Done ends it. */
+function measuring(when = new State(true)) {
+  const items: ToolbarItem[] = [
+    { id: 'undo-point', icon: 'undo-2', title: 'Undo the last point', caption: 'Undo point', run: () => {} },
+    { id: 'done', icon: 'check', title: 'Done', caption: 'Done', run: () => when.set(false) },
+  ];
+  const activity: LineActivity = { when, items, label: 'Measuring' };
+  return { when, activity };
+}
+
+describe('the activity', () => {
+  it('drawn after the tools only while it holds something: tools, activity, options, view', () => {
+    const { when, activity } = measuring(new State(false));
+    const { segments } = mountLine({
+      tools: [select, measure],
+      activity,
+      options: [{ id: 'f', width: 80, view: () => <span>F</span>, row: () => ({ id: 'f', label: 'F' }) }],
+      view: [{ id: 'fit', icon: 'maximize', title: 'Fit', run: () => {} }],
+    });
+    expect(segments()).toEqual(['tools', 'options', 'view']);
+    when.set(true);
+    flush();
+    expect(segments()).toEqual(['tools', 'activity', 'options', 'view']);
+    when.set(false);
+    flush();
+    expect(segments()).toEqual(['tools', 'options', 'view']);
+  });
+
+  it('its items with their words; narrow (their icons alone) only once the tools have folded', () => {
+    const { activity } = measuring();
+    const width = new State(1200);
+    const tool = new State<string | undefined>('measure');
+    const { slot, line } = mountLine({ tools: [select, pen, shape, measure], tool, activity, width });
+    const part = (name: string) => slot.querySelector<HTMLElement>(`[data-fit-part="${name}"]`)!;
+    expect(part('activity-full').hidden).toBe(false);
+    expect(part('activity-narrow').hidden).toBe(true);
+    expect(part('activity-full').textContent).toContain('Undo point');
+    expect(named(part('activity-narrow'), 'Done')!.querySelector('[data-tip-part]')).toBeNull();
+    // narrower: the tools fold into the one menu first, the activity keeps its words
+    width.set(240);
+    flush();
+    expect(line()!.dataset.fit).toBe('one-menu');
+    expect(part('activity-full').hidden).toBe(false);
+    width.set(120);
+    flush();
+    expect(part('activity-full').hidden).toBe(true);
+    expect(part('activity-narrow').hidden).toBe(false);
+  });
+
+  it('its width taken from the subject: the tools and the view keep their forms as it comes and goes', () => {
+    const items = (activity: boolean): LineItem[] => {
+      const [tools, ...rest] = plainItems(4, [], 3);
+      const subject: LineItem = {
+        segment: 'subject',
+        priority: LinePriority.subject,
+        forms: ['full', 'min', 'icon'],
+        widths: [260, 120, 56],
+      };
+      const act: LineItem = {
+        segment: 'activity',
+        priority: LinePriority.activity,
+        forms: ['full', 'narrow'],
+        widths: [150, 56],
+      };
+      return activity ? [tools, act, subject, ...rest] : [tools, subject, ...rest];
+    };
+    let compared = 0;
+    for (let free = 1600; free >= 360; free -= 10) {
+      const fit = (a: boolean) =>
+        lineFit({ free, compact: false, chip: 0, viewMenuBelow: 800, items: items(a) }).steps.filter(
+          (_, i, all) => i === 0 || i >= all.length - 3,
+        );
+      // the subject yields before them: while it can, the tools and the view are where they were
+      const without = lineFit({ free, compact: false, chip: 0, viewMenuBelow: 800, items: items(false) });
+      if (without.steps[1] === 0 && free >= 600) {
+        expect(fit(true), `at ${free}`).toEqual(fit(false));
+        compared++;
+      }
+    }
+    expect(compared).toBeGreaterThan(50);
+    // drawn so: the subject stretches over the room the others leave, the view at the line's end
+    expect(lineCss).toMatch(/\[data-stretch\] \{\s*flex: auto/);
+    expect(lineCss).toMatch(/-subject \{[^}]*flex: auto/);
+    expect(lineCss).toMatch(/-view \{\s*margin-left: auto/);
+  });
+
+  it('a focus on it moves to its narrow form as it narrows; ended from the keyboard, to the line’s first button', async () => {
+    const { activity } = measuring();
+    const width = new State(1200);
+    const tool = new State<string | undefined>('measure');
+    const { slot } = mountLine({ tools: [select, pen, shape, measure], tool, activity, width });
+    const undo = named(slot.querySelector('[data-fit-part="activity-full"]')!, 'Undo point, Undo the last point')!;
+    undo.focus();
+    width.set(120);
+    flush();
+    expect(slot.querySelector('[data-fit-part="activity-narrow"]')!.contains(document.activeElement)).toBe(true);
+    width.set(1200);
+    flush();
+    const done = named(slot.querySelector('[data-fit-part="activity-full"]')!, 'Done')!;
+    done.focus();
+    done.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    done.click();
+    flush();
+    await Promise.resolve();
+    expect(slot.querySelector('[data-line-segment="activity"]')).toBeNull();
+    expect(document.activeElement).toBe(named(slot.querySelector('[data-line-segment="tools"]')!, 'Select'));
   });
 });
