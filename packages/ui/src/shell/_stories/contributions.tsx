@@ -6,12 +6,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, State } from '@molstar/core/reactive';
-import { domView } from '../../dom/index.js';
+import { derive, listen, State } from '@molstar/core/reactive';
+import { domView, onCleanup } from '../../dom/index.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
 
-// The Contributions stories' shells (shell §2, Contributions by state): views whose order is a state.
+// The Contributions stories' shells (shell §2, Contributions by state, Contributions that come and go): views whose
+// order is a state; a module whose view, band and rail item come and go with it.
 
 const body = (text: string) => domView(() => <div style="padding: 8px;">{text}</div>);
 
@@ -52,6 +53,64 @@ export function OrderDemo(props: OrderDemoOptions = {}) {
         {choice('First', 0)}
         {choice('Between', 2)}
         {choice('Last', 4)}
+      </div>
+      <div style="position: relative; display: flex; min-height: 0; border-top: 1px solid var(--msui-line);">
+        <ShellView shell={shell} main={() => <div data-app-main="">content</div>} />
+      </div>
+    </div>
+  );
+}
+
+export interface ModuleDemoOptions {
+  readonly setup?: (shell: ShellModel, loaded: State<boolean>) => void;
+  readonly height?: string;
+}
+
+/**
+ * A module that comes and goes: Layers always; the module's Plot view, its Strip band (with a header) at the top and its
+ * Tool rail item only while it is loaded. Unloaded, nothing of it is drawn (no greyed control); the Plot open, its
+ * group shows the view before it.
+ */
+export function ModuleDemo(props: ModuleDemoOptions = {}) {
+  const loaded = new State(false);
+  const shell = new ShellModel({ mode: 'desktop' });
+  shell.registerViews([{ id: 'layers', title: 'Layers', icon: 'layers', render: body('Layers') }]);
+  shell.show('layers');
+  let unload: (() => void) | undefined;
+  const load = (on: boolean) => {
+    unload?.();
+    unload = undefined;
+    if (!on) return;
+    const views = shell.registerViews([
+      { id: 'plot', title: 'Plot', icon: 'chart-gantt', render: body('Plot') },
+      {
+        id: 'strip',
+        title: 'Strip',
+        icon: 'ruler',
+        home: 'band',
+        region: { size: 32 },
+        band: { header: { subtitle: 'from the module' } },
+        render: body('Strip'),
+      },
+    ]);
+    const items = shell.registerRailItems([
+      { id: 'tool', icon: 'wrench', title: 'Tool', group: 'module', run: () => shell.show('plot') },
+    ]);
+    shell.show('strip');
+    unload = () => {
+      views();
+      items();
+    };
+  };
+  onCleanup(listen(loaded, () => load(loaded.value)));
+  onCleanup(() => unload?.());
+  props.setup?.(shell, loaded);
+  return (
+    <div style={`display: grid; grid-template-rows: auto 1fr; height: ${props.height ?? '100%'}; min-height: 0;`}>
+      <div style="display: flex; gap: 8px; align-items: center; padding: 8px;">
+        <button type="button" data-module="" onClick={() => loaded.set(!loaded.value)}>
+          {derive(loaded, (l) => (l ? 'Unload the module' : 'Load the module'))}
+        </button>
       </div>
       <div style="position: relative; display: flex; min-height: 0; border-top: 1px solid var(--msui-line);">
         <ShellView shell={shell} main={() => <div data-app-main="">content</div>} />

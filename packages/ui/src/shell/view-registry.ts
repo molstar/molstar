@@ -70,7 +70,7 @@ export class ViewRegistry {
   readonly views = new State<ReadonlyMap<string, ShellViewDef>>(new Map());
   readonly #sections = new State<readonly ShellSection[]>([]);
   readonly railItems = new State<readonly RailItem[]>([]);
-  /** Views whose `visible` is false now: out of their strips, their places kept. */
+  /** Views whose `visible` is false now, or unregistered: out of their strips, their places kept. */
   readonly absent = new State<ReadonlySet<string>>(new Set());
   /** The listener of each registered view's `visible` flag (one a view id: registering anew replaces it). */
   readonly #visibleStops = new Map<string, () => void>();
@@ -122,6 +122,9 @@ export class ViewRegistry {
           this.#followVisible(d.id, undefined);
           this.#orderStops.get(d.id)?.();
           this.#orderStops.delete(d.id);
+          // it leaves as a view whose flag turns false (shell §2, Contributions that come and go): its group shows the
+          // one before it; registered again under its id, it is present
+          this.#setAbsent(d.id, true);
         }
         if (!removed.size) return;
         this.views.set(next);

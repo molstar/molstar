@@ -111,9 +111,10 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   `home?`, `region?` (§2.1), `placements?` (§2.1, Placements), `canvas?` (§2.1), `instances?`, `remember?`,
   `persistent?` (a card that stays on a press outside), `onDemand?` (a docked view hidden until asked for: hidden views,
   below), `fill?` (the content fills the body and scrolls its own parts). `registerViews` returns its undo (an extension
-  unloads); an unregistered view keeps its place in the layout (it lands there when registered again) and leaves any
-  layer it was open in. A view registered again under its id replaces the one before (its `visible` flag followed
-  instead, a new rail button); the undo of the one before then does nothing. Why: an extension reloads.
+  unloads); an unregistered view keeps its place in the layout (it lands there when registered again), leaves any layer
+  it was open in and is `absent` (Contributions that come and go). A view registered again under its id replaces the one
+  before (its `visible` flag followed instead, a new rail button); the undo of the one before then does nothing. Why: an
+  extension reloads.
 - **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `count?`,
   `render`): what extensions add to another view's slot instead of a view of their own (`registerSections`). A section
   shows while its `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched
@@ -306,6 +307,12 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   active view, its fold and its size stay; a band (a group of one) does not move. A view whose `visible` turns false
   comes back at its place, its fold, its size (a band's kept size) and its body (its scroll: the body is kept while it
   is absent) kept. Why: parts that come and go with what is open come back in the same slot.
+- **Contributions that come and go**: every contribution point takes a registration that returns its undo, one shape
+  (`register…(entries): () => void`): views (`registerViews`; a band is a view placed along an edge), rail items
+  (`registerRailItems`), sections (`registerSections`). A module that registers nothing draws nothing (never a greyed
+  control); its undo takes what it added away: an unregistered view leaves as a view whose `visible` turns false (it is
+  `absent`: its group shows the one before it, `giveWay`; a band takes no room), its place kept for when it registers
+  again. Why: a module adds its controls only when it loads.
 - **Hidden views** (`hiddenViews`; `layout.hidden`): a placed view closed: out of view by the person's choice, without
   unregistering; its place kept; part of the layout, so a stored one keeps it hidden. `show` brings it back: asked for
   by name, it shows. **On demand** (`onDemand`): a docked view that starts hidden (a story, a plot, a form opened from

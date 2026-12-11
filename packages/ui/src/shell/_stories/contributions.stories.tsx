@@ -8,7 +8,7 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story } from '../../_stories/support.js';
-import { OrderDemo } from './contributions.js';
+import { ModuleDemo, OrderDemo } from './contributions.js';
 
 // Contributions (shell §2): what parts contribute, by state, and coming and going with the modules that register them.
 
@@ -21,3 +21,10 @@ export default meta;
  * folded it stays folded.
  */
 export const OrderByState: StoryObj = { render: () => story(() => <OrderDemo height="100vh" />) };
+
+/**
+ * Come and go. Load the module: its Plot view and Tool item join the rail, its Strip lies at the top with its header.
+ * Open the Plot, then Unload: the rail is as before, no band, nothing greyed, and the column shows Layers again. Load
+ * it again: everything is back where it was.
+ */
+export const ComeAndGo: StoryObj = { render: () => story(() => <ModuleDemo height="100vh" />) };

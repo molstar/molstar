@@ -317,7 +317,7 @@ export class ShellModel extends ShellPresentation {
     return this.#views.value.get(viewIdOf(id));
   }
 
-  /** Views whose `visible` flag is false: their strips leave them out. */
+  /** Views whose `visible` flag is false, or unregistered: their strips leave them out. */
   get absent(): ReadonlyState<ReadonlySet<string>> {
     return this.#absent.asReadonly;
   }
