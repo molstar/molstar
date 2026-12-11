@@ -130,8 +130,8 @@ it. An app keeps its content, its tools, its views, its words and where it store
   `icon` (icon only, its words the tip), `menu` (a row of its segment's ⋯ or of the line's one menu). While the line
   does not fit, the item with the lowest priority that has a next form takes it; ties go to the later item. The
   segments stay the line's order and grouping. The defaults keep the line's order without priorities: option fields
-  (10) under ⋯ first, view items (20) to `icon` then to the View menu (`viewMenuBelow` still sends the view to its menu
-  below its width), tools (30) to one menu; the chip never yields. Widths are the items' own, each form measured once
+  (10) under ⋯ first, view items (20) to `icon` then to the View menu (`viewMenuBelow` still sends the view items
+  that carry no priority of their own to its menu below its width; with priorities the fit alone decides), tools (30) to one menu; the chip never yields. Widths are the items' own, each form measured once
   and kept, read once a layout write or a resize, never a frame. Why by item: an app keeps its most used items longest
   at every width, across segments (the ribbon's group reduction).
 - **An activity after the tools** (`ToolbarLine.activity?: LineActivity`): one item the app owns, drawn after the tool
