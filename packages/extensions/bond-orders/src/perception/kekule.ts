@@ -10,11 +10,13 @@
  * algorithm are not described in the paper ("The actual kekule form assignment algorithm is complex").
  * Labute (2005) "On the Perception of Molecules from 3D Atomic Coordinates" describes a maximum weighted matching
  * algorithm, which is loosely implemented here (used only at certain steps, not for the entire bipartite graph matching).
- * - kekulizaton of aromatic rings
+ * - kekulization of the aromatic sets Hückel left without doubles (above 60 atoms: `huckel.ts` kekulizes the others)
  * - assignment of carbonyls (C=O) by distance
  * - kekulization of remaining sp2 centers in all rings
+ * - linear (sp) atoms, Labute (2005): a triple and a single, or two doubles
  * - assignment of localized multiple bonds (sp/sp, sp2/sp2, sp/terminal, sp2/terminal)
  * - final pass over ambiguous cases to recover planar double bonds (sp2/sp2, sp2/ambiguous)
+ * - last pass: stranded sp2 atoms bonded to a terminal atom
  */
 
 import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
@@ -26,11 +28,13 @@ import {
   computeOpenValence,
   distSq,
   getFlags,
+  getOrder,
   hasMultipleBond,
   isAssignedBond,
   setBond,
 } from './common.js';
 import {
+  exceedsMaxDoubleLength,
   getUnambiguousSingleBondThreshold,
   hasPlanarDihedral,
   carbonylBondMaxLengthSq,
@@ -340,7 +344,7 @@ function recoverPlanarDoubleBonds(state: State) {
  * Sayle (2001) Step 8b: place unambiguous double bonds with terminal oxygen using distance threshold.
  * This favors keto vs enol.
  */
-function assignCarbonylsByDistance(state: State) {
+export function assignCarbonylsByDistance(state: State) {
   computeOpenValence(state);
   const { n, unitIndices, heavyNeighbours, assignedBonds, bonds, geometry, open, el } = state;
   for (let i = 0; i < n; i++) {
@@ -451,8 +455,146 @@ function bondHasSingleGeometricViolation(state: State, i: number, j: number) {
   return noAmbiguous ? true : distSq(state, i, j) <= (multipleBondMaxSq(el[i], el[j], 2, 0.05) ?? 0);
 }
 
+/** Labute (2005): a bond under the unambiguous single threshold minus 0.25 Å can be a triple */
+const TripleMargin = 0.25;
+/** a linear atom's only candidate bond: the relaxed margin of the last pass (Labute's weighting, 0.11 Å) */
+const LoneCandidateMargin = 0.11;
+
+function isUnderSingleThresholdBy(state: State, i: number, j: number, margin: number) {
+  const t = getUnambiguousSingleBondThreshold(getElementIdx(state.el[i]), getElementIdx(state.el[j])) - margin;
+  return t > 0 && distSq(state, i, j) <= t * t;
+}
+
+/** the π bonds a linear atom can still take: its open valence, one more for an N (N⁺: isocyanide, diazonium, diazo,
+ * azide, N2O) */
+function linearRoom(state: State, i: number) {
+  return state.open[i] + (state.el[i] === Elements.N && state.charge[i] === 0 ? 1 : 0);
+}
+
+/** a partner able to take a multiple bond from a linear atom: terminal, linear, or trigonal without one */
+function canTakeMultipleFromLinear(state: State, j: number) {
+  const g = state.geometry[j];
+  if (g === AtomGeometry.Linear) return linearRoom(state, j) > 0;
+  if (state.open[j] === 0) return false;
+  if (g === AtomGeometry.Terminal) return true;
+  return g === AtomGeometry.Trigonal && !hasMultipleBond(state, j);
+}
+
+function canTakeTriple(state: State, j: number) {
+  const g = state.geometry[j];
+  if (g === AtomGeometry.Linear) return linearRoom(state, j) >= 2;
+  return g === AtomGeometry.Terminal && state.open[j] >= 2;
+}
+
+function setLinearBond(state: State, i: number, j: number, order: number) {
+  setBond(state.bonds, state.unitIndices[i], state.unitIndices[j], order, 0, state.assignedBonds);
+  // a linear N with four bonds is an N⁺ (the charges are recomputed from the valence)
+  for (const k of [i, j]) {
+    if (state.geometry[k] === AtomGeometry.Linear && state.el[k] === Elements.N && state.open[k] < order - 1) {
+      state.charge[k] = 1;
+    }
+  }
+  computeOpenValence(state);
+}
+
+/**
+ * Linear (sp) atoms, Labute (2005), once the ring steps have settled the doubles of ring partners. A linear atom's
+ * candidate bonds go to partners that can still take a multiple bond (`canTakeMultipleFromLinear`), within the
+ * unambiguous single threshold:
+ * - two candidates: a bond under the single threshold minus 0.25 Å takes a triple (the shorter first) and the other
+ *   is single; otherwise both are doubles (allene, isothiocyanate, ketene, carbodiimide). A linear N takes both doubles
+ *   (diazo, azide, N2O: the same InChI as their triple forms, without a stranded atom)
+ * - one candidate (the other partner sp3, or its double placed in a ring), under the single threshold minus 0.11 Å (the
+ *   last pass's margin): a triple if the partner can take one, a double otherwise; a double when the atom already
+ *   has one (a ketene's C=O)
+ * A linear N may take four bonds (N⁺).
+ */
+function assignLinearAtoms(state: State) {
+  computeOpenValence(state);
+  const { n, geometry, heavyNeighbours, unitIndices, bonds } = state;
+  for (let i = 0; i < n; i++) {
+    if (geometry[i] !== AtomGeometry.Linear || heavyNeighbours[i].length !== 2) continue;
+    if (linearRoom(state, i) === 0) continue;
+    const u = unitIndices[i];
+    let placed = 0; // π bonds already on the atom
+    const candidates: number[] = [];
+    for (const j of heavyNeighbours[i]) {
+      const v = unitIndices[j];
+      const order = getOrder(bonds, u, v);
+      if (order > 1) placed += order - 1;
+      else if (
+        !isAssignedBond(state, u, v) &&
+        canTakeMultipleFromLinear(state, j) &&
+        !exceedsMaxDoubleLength(state, u, v)
+      ) {
+        candidates.push(j);
+      }
+    }
+    if (candidates.length === 0 || placed >= 2) continue;
+    candidates.sort((a, b) => distSq(state, i, a) - distSq(state, i, b));
+
+    if (placed === 1) {
+      setLinearBond(state, i, candidates[0], 2);
+    } else if (candidates.length === 2) {
+      // a linear N: the cumulated N⁺ first (diazo C=N⁺=N⁻, azide, N2O), a triple only when a partner cannot take a double
+      const triple =
+        state.el[i] === Elements.N
+          ? undefined
+          : candidates.find((j) => canTakeTriple(state, j) && isUnderSingleThresholdBy(state, i, j, TripleMargin));
+      if (triple !== undefined) {
+        setLinearBond(state, i, triple, 3);
+        const other = candidates[0] === triple ? candidates[1] : candidates[0];
+        setBond(bonds, u, unitIndices[other], 1, 0, state.assignedBonds);
+      } else {
+        for (const j of candidates) if (canTakeMultipleFromLinear(state, j)) setLinearBond(state, i, j, 2);
+      }
+    } else {
+      const j = candidates[0];
+      if (!isUnderSingleThresholdBy(state, i, j, LoneCandidateMargin)) continue;
+      setLinearBond(state, i, j, canTakeTriple(state, j) ? 3 : 2);
+    }
+  }
+}
+
+/**
+ * Last pass: an sp2 atom left stranded (open valence, no multiple bond) takes a multiple bond to a terminal
+ * neighbour across a bond not assigned yet, with relaxed length condition: step 9c's length test failed for it.
+ * The threshold is based on labute's weighting scheme that favors bonds shorder than single bond reference by 0.11 Å.
+ * An sp2 nitrogen is skipped: left without a multiple bond, it may be conjugated instead (an amide or a ring's NH, its
+ * lone pair in the pi system). A conjugation check could bring it back later. So is an sp2 atom with two neighbours: its
+ * geometry rests on one angle, ambiguous (a chain CH2 in model coordinates).
+ * Ring atoms have been considered at previous steps and are skipped during this pass.
+ */
+function assignStrandedToTerminal(state: State) {
+  computeOpenValence(state);
+  const { n, geometry, heavyNeighbours, open, unitIndices, bonds, assignedBonds } = state;
+  for (let i = 0; i < n; i++) {
+    const g = geometry[i];
+    if (g !== AtomGeometry.Trigonal || state.el[i] === Elements.N || state.degree[i] < 3) continue;
+    if (state.inRing[i] !== 0) continue;
+    if (open[i] === 0 || hasMultipleBond(state, i)) continue;
+    let partner = -1,
+      partnerDistSq = Infinity;
+    for (const j of heavyNeighbours[i]) {
+      if (geometry[j] !== AtomGeometry.Terminal || open[j] === 0 || hasMultipleBond(state, j)) continue;
+      if (isAssignedBond(state, unitIndices[i], unitIndices[j])) continue;
+      const d = distSq(state, i, j);
+      if (d < partnerDistSq) {
+        partnerDistSq = d;
+        partner = j;
+      }
+    }
+    if (partner < 0) continue;
+    // Apply Labute weighting threshold for "higher order" bonds (single bond threshold - 0.11)
+    const t = getUnambiguousSingleBondThreshold(getElementIdx(state.el[i]), getElementIdx(state.el[partner])) - 0.11;
+    if (t < 0 || partnerDistSq > t * t) continue;
+    setBond(bonds, unitIndices[i], unitIndices[partner], 2, 0, assignedBonds);
+    computeOpenValence(state);
+  }
+}
+
 export function assignBondOrders(state: State) {
-  // step 8: kekulize the genuine (Hückel-flagged) aromatic rings first
+  // step 8: kekulize the aromatic sets left without doubles by `perceiveAromaticRings` (above 60 atoms, no search there)
   matchDoubleBondsBy(state, isSp2OrAmbiguousDoubleDemand, canAcceptDouble, isAromaticBond);
 
   // step 8b: place distance-confirmed terminal carbonyl-type doubles before the "any ring" kekulé.
@@ -462,9 +604,15 @@ export function assignBondOrders(state: State) {
   // step 9a: kekulize the remaining in-ring sp2 atoms
   matchDoubleBondsBy(state, isSp2DoubleDemand, canAcceptDouble, isBetweenRingAtoms);
 
+  // linear atoms (Labute 2005), their ring partners settled
+  assignLinearAtoms(state);
+
   // step 9b/9c: localized terminal/triple bonds (carbonyls, nitriles, etc.).
   assignLocalizedMultipleBonds(state);
 
   // step 9d: planar fallback for any non-ring / stretched conjugated doubles.
   recoverPlanarDoubleBonds(state);
+
+  // last pass: stranded sp2 atoms take their multiple bond from a terminal neighbour
+  assignStrandedToTerminal(state);
 }

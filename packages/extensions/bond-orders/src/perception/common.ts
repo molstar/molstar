@@ -228,28 +228,9 @@ export function State(
   // This differs from Mol* ringComponents which may merge the rings of different altlocs. When these kind of rings
   // are filtered out, the remaining rings are grouped by shared atoms or left alone (single ring systems).
   // 3 and 4-membered rings are ignored for aromaticity unless part of a larger system with larger rings
-  const ringGraph = new IntAdjacencyGraph.UniqueEdgeBuilder(residueRings.length);
-  const ringOfAtom = new Int32Array(n).fill(-1); // first ring "seen" for each atom. Used to link rings when an atom is already assigned to a ring
-  for (let r = 0; r < residueRings.length; r++) {
-    for (const k of residueRings[r]) {
-      if (ringOfAtom[k] >= 0) ringGraph.addEdge(ringOfAtom[k], r);
-      else ringOfAtom[k] = r;
-    }
-  }
-  const { componentCount, componentIndex } = IntAdjacencyGraph.connectedComponents(ringGraph.getGraph());
-  const localRingSystems: State['localRingSystems'] = [];
-  for (let c = 0; c < componentCount; c++) {
-    const atomsSet = new Set<number>();
-    const systemRings: number[][] = [];
-    let hasRingGreaterThan4 = false;
-    for (let r = 0; r < residueRings.length; r++) {
-      if (componentIndex[r] !== c) continue;
-      if (residueRings[r].length > 4) hasRingGreaterThan4 = true;
-      for (const k of residueRings[r]) atomsSet.add(k);
-      systemRings.push(residueRings[r]);
-    }
-    if (hasRingGreaterThan4) localRingSystems.push({ atoms: [...atomsSet], rings: systemRings });
-  }
+  const localRingSystems = groupRingsBySharedAtoms(residueRings, n).filter((system) =>
+    system.rings.some((r) => r.length > 4),
+  );
 
   return {
     unit,
@@ -331,6 +312,8 @@ export const enum Ambiguity {
   Sp2OrSp3InRing5 = 1,
   /** degree-2 atom whose single angle sits just below the sp2 threshold */
   Sp2OrSp3Borderline = 2,
+  /** ring S or Se with two neighbours: its geometry can't be trusted, the angle (~92° in a thiophene) says nothing of sp2 or sp3 */
+  RingSOrSe = 4,
 }
 
 /** An order nobody stated: `Computed` on distance bonds, `OrderUnknown` on struct_conn/CONECT bonds without one. */
@@ -513,4 +496,29 @@ export function computeOpenValence(state: State) {
     const val = valence(state.el[i], state.charge[i], used);
     state.open[i] = val < 0 ? 0 : Math.max(0, val - used);
   }
+}
+
+/** Rings grouped by shared atoms: each connected group a system, with its atoms (`n`: the atom count). */
+export function groupRingsBySharedAtoms(rings: number[][], n: number): { atoms: number[]; rings: number[][] }[] {
+  const ringGraph = new IntAdjacencyGraph.UniqueEdgeBuilder(rings.length);
+  const ringOfAtom = new Int32Array(n).fill(-1); // first ring "seen" for each atom. Used to link rings when an atom is already assigned to a ring
+  for (let r = 0; r < rings.length; r++) {
+    for (const k of rings[r]) {
+      if (ringOfAtom[k] >= 0) ringGraph.addEdge(ringOfAtom[k], r);
+      else ringOfAtom[k] = r;
+    }
+  }
+  const { componentCount, componentIndex } = IntAdjacencyGraph.connectedComponents(ringGraph.getGraph());
+  const systems: { atoms: number[]; rings: number[][] }[] = [];
+  for (let c = 0; c < componentCount; c++) {
+    const atomsSet = new Set<number>();
+    const systemRings: number[][] = [];
+    for (let r = 0; r < rings.length; r++) {
+      if (componentIndex[r] !== c) continue;
+      for (const k of rings[r]) atomsSet.add(k);
+      systemRings.push(rings[r]);
+    }
+    systems.push({ atoms: [...atomsSet], rings: systemRings });
+  }
+  return systems;
 }

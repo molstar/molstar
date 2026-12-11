@@ -8,7 +8,7 @@ import type { Diff } from './baseline.ts';
 import type { LinkKind } from './candidates.ts';
 
 /** A run's result per component, in `<tier>.json` (plan §4, §5.1). */
-export type Bucket = 'pass' | 'fail' | 'unsanitizable' | 'known' | 'excluded' | 'error';
+export type Bucket = 'pass' | 'fail' | 'unsanitizable' | 'excluded' | 'error';
 /** L0 bond by bond, L1 canonical SMILES, L2 InChI, L3 InChI with keto-enol and 1,5 tautomerism (plan §5) */
 export type Level = 'L0' | 'L1' | 'L2' | 'L3';
 export interface Row {
@@ -20,7 +20,10 @@ export interface Row {
   judgedAt?: string;
   bucket: Bucket;
   level?: Level;
+  /** why the row is excluded, or why `unsanitizable` and `error` */
   reason?: string;
+  /** an explanation from `manifest.json` (plan §5.1): a failure the geometry or the CCD accounts for */
+  note?: string;
   /** leaving atoms without coordinates, compared without them (tier B) */
   leavingMissing?: number;
   expected?: string;
