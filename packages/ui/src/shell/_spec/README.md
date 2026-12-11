@@ -506,6 +506,13 @@ over that rectangle dims what lies under the card to `--msui-stage-over-dim` (th
 the focus back on the content's group. A property of the view, never of a `place` call: two calls never draw one view
 two ways. Why: a drawing over the content whose marks never mix with the content's, one line over both.
 
+- **The over view's item** (`overItem(shell, labels?)`, `placement-items.ts`: a state of toolbar items, for a toolbar
+  line's view segment): none while no view is over the content; else its face (its icon and title, a press opening its
+  menu: its placements, `placementRows`' order, the one it has checked) and a trailing ✕ placing it off ("Close
+  <title>", `ShellLabels.closeOver`; pressed with the focus on it, the focus goes to the content's group, else the main
+  area). For a framed view too; the app puts it where it wants, as `placementItem`. Why: the thing in focus puts its
+  name and close on the shared bar, one line over both.
+
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
 

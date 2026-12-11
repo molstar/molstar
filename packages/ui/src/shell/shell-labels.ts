@@ -210,6 +210,9 @@ export interface ShellLabels {
   /** Why a place is refused with no rule behind it: the view is there already; a split that would leave the edge. */
   readonly dockUnchanged: (title: string) => string;
   readonly dockNoSplit: string;
+  // The over view's line item (shell §2.1, An over view as a card)
+  /** Its trailing ✕: "Close <title>" (`overItem`). */
+  readonly closeOver: (title: string) => string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -359,4 +362,5 @@ export const DefaultShellLabels: ShellLabels = {
   dockNowhere: 'Not moved: that place is gone',
   dockUnchanged: (title) => `${title} is already there`,
   dockNoSplit: 'A split on that side would take the edge’s place',
+  closeOver: (title) => `Close ${title}`,
 };
