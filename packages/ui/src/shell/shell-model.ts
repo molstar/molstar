@@ -27,10 +27,10 @@ import { giveWay } from './give-way.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { FreeRect } from './free-rect.js';
-import { fitWindows, paneNodeIn } from './region-sizes.js';
+import { fitWindows } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
-import { ShellPresentation } from './shell-presentation.js';
+import { ShellRegion } from './shell-region.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
 import { reordered, ViewRegistry } from './view-registry.js';
@@ -49,9 +49,6 @@ import {
   isLayerHome,
   keyOf,
   type NamedLayout,
-  type PaneInsets,
-  type PanePort,
-  type PaneStatus,
   type RailItem,
   type ShellOptions,
   type ShellSection,
@@ -109,7 +106,7 @@ let nextShellId = 1;
  * saves and restores), what is open in the layers over it, the mode. Operations are named for what a person does; each
  * is one change of the layout.
  */
-export class ShellModel extends ShellPresentation {
+export class ShellModel extends ShellRegion {
   /** What is registered (`view-registry.ts`): the views and which are absent are read here. */
   readonly #registry: ViewRegistry;
   readonly #views: State<ReadonlyMap<string, ShellViewDef>>;
@@ -134,7 +131,6 @@ export class ShellModel extends ShellPresentation {
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
   readonly #panes: PaneState;
   readonly #maximized: State<string | undefined>;
-  readonly #activePane: State<string>;
   /** The sizes of what is docked and of the region (`region-sizing.ts`). */
   readonly #sizing: RegionSizing;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
@@ -181,7 +177,14 @@ export class ShellModel extends ShellPresentation {
       labels.fullscreenUnavailable,
       view,
     );
-    super(chrome);
+    // the main area's panes and sizes (`shell-region.ts`): the base's operations over the parts made below
+    super(chrome, {
+      panes: () => self!.#panes,
+      sizing: () => self!.#sizing,
+      moves: () => self!.#moves,
+      layout: () => self!.#layout.value,
+      act: (options, fn, locks) => self!.#act(options, fn, locks),
+    });
     self = this;
     this.#chrome = chrome;
     this.labels = labels;
@@ -235,7 +238,6 @@ export class ShellModel extends ShellPresentation {
       close: (pane) => this.close(pane),
     });
     this.#maximized = this.#panes.maximizedState;
-    this.#activePane = this.#panes.activeState;
     const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#docked = f.docked;
@@ -643,113 +645,8 @@ export class ShellModel extends ShellPresentation {
     return r.ok && folded.length ? { ...r, folded } : r;
   }
 
-  /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */
-  arrangeGrid(columns?: number, options?: ActOptions): void {
-    this.#act(options, () => this.#sizing.arrangeGrid(columns), true);
-  }
-
-  /** The pane shown alone in the main area (its id: `content` or a view's ref; shell §2.1); undefined: every pane. */
-  get maximized(): ReadonlyState<string | undefined> {
-    return this.#maximized.asReadonly;
-  }
-
-  /** Shows a pane alone, or every pane (`PaneState.maximize`). */
-  maximize(pane: string | undefined): void {
-    this.#panes.maximize(pane);
-  }
-
-  toggleMaximize(pane: string): void {
-    this.#panes.toggleMaximize(pane);
-  }
-
-  /** The pane of the region a person or an agent last worked in: `content` or a view's ref (shell §2.1). */
-  get activePane(): ReadonlyState<string> {
-    return this.#activePane.asReadonly;
-  }
-
-  setActivePane(pane: string): void {
-    this.#panes.setActive(pane);
-  }
-
-  /** A pane's status (shell §2.1; `PaneState.status`). */
-  paneStatus(pane: string): ReadonlyState<PaneStatus> {
-    return this.#panes.status(pane);
-  }
-
-  /** A pane's port (shell §2.1; `PaneState.port`). */
-  panePort(pane: string): PanePort {
-    return this.#panes.port(pane);
-  }
-
-  /** A pane's own title (`PaneState.setTitle`). Returns the undo. */
-  setPaneTitle(pane: string, title: string | ReadonlyState<string>): () => void {
-    return this.#panes.setTitle(pane, title);
-  }
-
-  /** A pane's title: its own (`setPaneTitle`), else its view's (the app's content: "Main"). */
-  paneTitle(pane: string): ReadonlyState<string> {
-    return this.#panes.title(pane);
-  }
-
-  /** What of a pane's bottom edge the shell's chrome covers (`PaneState.insets`). */
-  paneInsets(pane: string): ReadonlyState<PaneInsets> {
-    return this.#panes.insets(pane);
-  }
-
-  /** The widths of the shell's chrome over the main area's bottom corners (`ShellView`'s `over`): the view's input. */
-  setOverChrome(chrome: PaneInsets): void {
-    this.#panes.setOverChrome(chrome);
-  }
-
   /** Whether a group has a view that shows (registered, not flagged off, not hidden): a pane that shows. */
   readonly #groupShows = (g: GroupNode): boolean => hasShown(this, g);
-
-  /** The pane the pointer is over (`content`, a view's ref), or none: the view's input. */
-  setPaneHovered(pane: string | undefined): void {
-    this.#panes.setHovered(pane);
-  }
-
-  /** The pane the focus is in, or none: the view's input. */
-  setPaneFocused(pane: string | undefined): void {
-    this.#panes.setFocused(pane);
-  }
-
-  /** The region node a pane is in (`content`, or the group of a view's ref), if it is in the region. */
-  paneNode(pane: string): string | undefined {
-    return paneNodeIn(this.#layout.value, pane);
-  }
-
-  /** A docked view into a new group under its own (Split below). */
-  splitBelow(ref: ViewRef, options?: ActOptions): void {
-    this.#act(options, (rules) => this.#moves.splitBelow(ref, rules));
-  }
-
-  /** A docked view into the group above or below its own in its column. */
-  moveInColumn(ref: ViewRef, dir: -1 | 1, options?: ActOptions): void {
-    this.#act(options, (rules) => this.#moves.moveInColumn(ref, dir, rules));
-  }
-
-  /**
-   * Fits a docked node to its content (a splitter's double-click, shell §3.3): a view of it that fits itself (`setFitter`)
-   * does it; else the node takes `measured` (`fitSize`), clamped as a resize. Whether either did.
-   */
-  fit(nodeId: string, measured?: number, options?: ActOptions): boolean {
-    return !!this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
-  }
-
-  /** How a view fits its node to its content (`fit`): true when it did. Returns the removal. */
-  setFitter(ref: ViewRef, fit: () => boolean): () => void {
-    return this.#sizing.setFitter(ref, fit);
-  }
-
-  /**
-   * A docked node's size: at least `MinGroupSize`, at most what leaves the main area `MinMainSize` (the shell's width
-   * known); a pane of the main area's region at least `MinPaneSize`, at most what leaves the content its least size
-   * (`clampRegion`, the main area's size known).
-   */
-  resize(nodeId: string, size: number, options?: ActOptions): void {
-    this.#act(options, () => this.#sizing.resize(nodeId, size), true);
-  }
 
   /** A window's rectangle: at least its views' least size, inside the main area (`fitWindows`); the person's not while locked. */
   setWindowRect(groupId: string, rect: Rect, options?: ActOptions): void {
@@ -787,19 +684,6 @@ export class ShellModel extends ShellPresentation {
   /** The section a `show` asked for (a new value each time it asks). */
   focus(ref: ViewRef): ReadonlyState<string | undefined> {
     return this.#viewState.focus(ref);
-  }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // Size and mode
-
-  /** `auto`'s mode follows this (the shell's own width, px). */
-  setWidth(width: number): void {
-    this.#sizing.setWidth(width);
-  }
-
-  /** The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. */
-  setArea(width: number, height: number): void {
-    this.#sizing.setArea(width, height);
   }
 
   // The content share's insets (shell §2.1)
