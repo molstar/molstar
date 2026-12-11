@@ -22,7 +22,7 @@
 
 <!-- Stage 3: the timeline, moves and paint -->
 - [x] **TIMELINE** (`briefs/timeline.md`, strong) C18 marks, lanes, a readout by state, the host's columns; playback › Timeline rows (merged; reviewed, its findings fixed)
-- [ ] **MOVE** (`briefs/move.md`, strong) C19 a tree's move, C20 paint on the tree's and the legend's eyes; tree › Move and Paint
+- [x] **MOVE** (`briefs/move.md`, strong) C19 a tree's move, C20 paint on the tree's and the legend's eyes; tree › Move and Paint (merged; reviewed, its findings fixed)
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] **The novice pass** after stage 3, its bugs reproduced before they are placed
