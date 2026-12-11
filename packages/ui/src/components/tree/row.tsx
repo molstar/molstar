@@ -67,7 +67,9 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
   const key = props.rowKey(item);
   const level = props.level(item);
   const v = props.render(item);
-  const opens = !!props.expanded && !!props.expandable?.(item);
+  const can = props.expandable?.(item);
+  const opens = !!props.expanded && can === true;
+  const empty = can === 'empty';
   const open = opens ? derive(props.expanded!, (s) => s.has(key)) : undefined;
   const place = props.place?.(item);
   const menu = (e: Event, el: HTMLElement, at?: { x: number; y: number }) => {
@@ -108,7 +110,13 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
       data-lit={v.lit === undefined ? undefined : derive(held(v.lit, false), (m) => (m ? '' : undefined))}
       data-link={v.link ? '' : undefined}
       icon={
-        open ? (
+        empty ? (
+          // An empty row (tree §2): the chevron's slot kept so the label stays on its siblings' column, the chevron
+          // dimmed and inert: no `aria-expanded`, no toggle for a press or a key.
+          <span class={classes.toggle} data-tree-empty="" aria-hidden="true">
+            <Icon name="chevron-down" class={classes.chevron} />
+          </span>
+        ) : open ? (
           // One chevron, turned by the row's `aria-expanded` (tree.module.css), the row's toggle (`TreeNavigation`
           // clicks it for Right and Left); a press on it opens or closes without picking the row.
           <span
