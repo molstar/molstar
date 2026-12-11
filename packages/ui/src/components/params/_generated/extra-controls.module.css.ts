@@ -9,6 +9,8 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'axis': 'msui-params-extra-controls-axis',
+  'axisField': 'msui-params-extra-controls-axisField',
   'chevron': 'msui-params-extra-controls-chevron',
   'curve': 'msui-params-extra-controls-curve',
   'field': 'msui-params-extra-controls-field',
@@ -108,6 +110,26 @@ defineStyles('components/params/extra-controls.module.css', `@layer msui.compone
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 100%;
   display: grid;
+}
+
+.msui-params-extra-controls-axisField {
+  min-width: 0;
+  display: flex;
+  position: relative;
+
+  & > input {
+    padding-inline-start: calc(var(--msui-control-inset) + var(--msui-axis-width) + var(--msui-space-1));
+  }
+}
+
+.msui-params-extra-controls-axis {
+  color: var(--msui-text-muted);
+  pointer-events: none;
+  align-items: center;
+  display: flex;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--msui-control-inset);
 }
 
 .msui-params-extra-controls-matrix {

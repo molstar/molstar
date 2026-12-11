@@ -125,15 +125,18 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
 }
 
 .msui-tree-toggle[data-tree-empty] {
-  cursor: default;
   opacity: .5;
 }
 
-.msui-tree-toggle[data-tree-empty] .msui-tree-chevron {
-  transform: rotate(-90deg);
+.msui-tree-toggle[data-tree-empty]:not([data-tree-toggle]) {
+  cursor: default;
 
-  [dir="rtl"] & {
-    transform: rotate(90deg);
+  & .msui-tree-chevron {
+    transform: rotate(-90deg);
+
+    [dir="rtl"] & {
+      transform: rotate(90deg);
+    }
   }
 }
 

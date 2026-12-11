@@ -9,10 +9,12 @@
 
 import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushAnnouncements } from '../../../dom/announce.js';
 import { DomHost, flush, getScope, render, type ViewScope } from '../../../dom/index.js';
 import type { ContextMenuItem } from '../../context-menu/context-menu.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
+import { announcerRegion } from '../../../testing/announcer.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
 import { flattenTree } from '../../virtual-list/virtual-list.js';
 import { classes } from '../_generated/tree.module.css.js';
@@ -432,6 +434,103 @@ describe('Tree’s move: the keyboard', () => {
     u.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     expect(none).toBeUndefined();
     u.dispose();
+  });
+});
+
+// A keyboard move is said (tree §5): what moved, where, once the host's rows hold it; a refusal says its reason.
+describe('Tree’s move: what a keyboard move says', () => {
+  /** What the document's announcer said, its frame run now. */
+  const said = () => {
+    flushAnnouncements();
+    return announcerRegion()?.textContent ?? '';
+  };
+  const alt = (el: HTMLElement, key: string) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }));
+    flush();
+  };
+
+  it('a refused Alt+↓ says the reason and moves nothing', async () => {
+    const r = recorder(() => 'Locked');
+    const t = mount({ move: r.move });
+    r.bind(t);
+    t.item('b').focus();
+    alt(t.item('b'), 'ArrowDown');
+    await Promise.resolve();
+    expect(r.calls).toEqual([]);
+    expect(said()).toBe('Locked');
+    t.dispose();
+  });
+
+  it('Alt+↓ says what moved and where, once the host’s rows hold it', async () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    // the host sets its rows on its own clock: nothing is said before
+    let land = () => {};
+    r.move.move = (rows, target, where) => {
+      r.calls.push(`${rows.map((x) => x.id).join(',')}→${where} ${target.id}`);
+      land = () => t.nodes.set(moved(t.nodes.value, ['b'], target.id, where));
+    };
+    t.item('b').focus();
+    alt(t.item('b'), 'ArrowDown');
+    await Promise.resolve();
+    expect(r.calls).toEqual(['b→after c']);
+    expect(said()).toBe('');
+    land();
+    flush();
+    await Promise.resolve();
+    expect(said()).toBe('Moved Row b after Row c');
+    expect(document.activeElement).toBe(t.item('b'));
+    t.dispose();
+  });
+
+  it('a host that never applies the move: nothing said, no focus jump on a later unrelated rows change', async () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    // `can` allows; the host's `move` does nothing
+    r.move.move = (rows, target, where) =>
+      void r.calls.push(`${rows.map((x) => x.id).join(',')}→${where} ${target.id}`);
+    t.item('b').focus();
+    alt(t.item('b'), 'ArrowDown');
+    await Promise.resolve();
+    expect(r.calls).toEqual(['b→after c']);
+    // another row opened within the second: the rows change, b where it was
+    t.item('d').focus();
+    t.expanded.set(new Set(['a', 'c']));
+    flush();
+    await Promise.resolve();
+    expect(said()).toBe('');
+    expect(document.activeElement).toBe(t.item('d'));
+    t.dispose();
+  });
+
+  it('a Move to… pick of several rows says their count and the target; the words are `labels.moved`', async () => {
+    const r = recorder();
+    let more: TreeMenuMore | undefined;
+    const t = mount({ move: r.move, onMenu: (_row, _at, _anchor, m) => (more = m) });
+    r.bind(t);
+    t.selected.set(new Set(['b', 'd']));
+    flush();
+    t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const to = rowsOf(more!.move!).find((x) => x.label === 'Row a1')!;
+    rowsOf(to)
+      .find((x) => x.label === 'Before')!
+      .run();
+    flush();
+    await Promise.resolve();
+    expect(r.calls).toEqual(['b,d→before a1']);
+    expect(said()).toBe('Moved 2 rows before Row a1');
+    t.dispose();
+    // an app's own words
+    const u = recorder();
+    const v = mount({
+      move: { ...u.move, labels: { moved: (rows, target, where) => `${rows.join('+')} ${where} ${target}` } },
+    });
+    u.bind(v);
+    v.item('b').focus();
+    alt(v.item('b'), 'ArrowUp');
+    await Promise.resolve();
+    expect(said()).toBe('Row b before Row a');
+    v.dispose();
   });
 });
 

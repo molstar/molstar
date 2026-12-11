@@ -183,13 +183,23 @@
   }
 }
 
-/* No rows: the caller's one line, a row high, muted. */
+/* No rows: the caller's one line, the grid's one row, a row high, muted, a cell across the columns. */
+.emptyRow {
+  display: flex;
+  height: var(--msui-row);
+}
+
 .empty {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
-  height: var(--msui-row);
+  min-width: 0;
   padding-inline: var(--msui-inner);
   color: var(--msui-text-muted);
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 /* Fit measures a header with room for its arrow, sorted or not (table §1). */

@@ -755,7 +755,7 @@ export const FieldError: StoryObj = {
 
 /**
  * A row that wraps (params §2): a vector's three fields beside their label while the form is 300 px or more, under the
- * label, whole, when narrower; at 320 and 220 px.
+ * label, whole, when narrower; at 320 and 220 px. Each field shows its axis (x, y, z) inside it, muted, at its start.
  */
 export const RowThatWraps: StoryObj = {
   render: () =>
@@ -766,7 +766,7 @@ export const RowThatWraps: StoryObj = {
             width={width}
             params={{
               size: PD.Numeric(3, { min: 0, max: 10, step: 1 }),
-              position: PD.Vec3([0, 0, 0] as any, {}, { label: 'Position of the cut' }),
+              position: PD.Vec3([12.5, -3.25, 0.75] as any, {}, { label: 'Position of the cut' }),
               name: PD.Text('a'),
             }}
           />

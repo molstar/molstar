@@ -15,6 +15,7 @@ export const classes = {
   'content': 'msui-table-content',
   'edge': 'msui-table-edge',
   'empty': 'msui-table-empty',
+  'emptyRow': 'msui-table-emptyRow',
   'grid': 'msui-table-grid',
   'head': 'msui-table-head',
   'header': 'msui-table-header',
@@ -197,12 +198,22 @@ defineStyles('components/table/table.module.css', `@layer msui.components {
   }
 }
 
-.msui-table-empty {
+.msui-table-emptyRow {
   height: var(--msui-row);
+  display: flex;
+}
+
+.msui-table-empty {
+  min-width: 0;
   padding-inline: var(--msui-inner);
   color: var(--msui-text-muted);
+  flex: auto;
   align-items: center;
   display: flex;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .msui-table-grid[data-msui-fitting] .msui-table-head:not([aria-sort]) > .msui-table-arrow {

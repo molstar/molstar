@@ -116,10 +116,11 @@ comments cite its sections (`tree §3`).
 - **One slot**: a row that opens shows its chevron there, a leaf its kind icon. The chevron is one `chevron-down` turned
   by the row's `aria-expanded` (−90° closed, 90° in RTL) at `--msui-motion-fast`, as `Expandable`'s; never swapped for
   another icon. It is the row's toggle: a press on it opens or closes without picking the row.
-- **An empty row** (`expandable` answering `'empty'`): a row that can open and holds nothing keeps the chevron's slot
-  (the label stays on its siblings' column), the chevron dimmed, pointing right and inert: no `aria-expanded`, no toggle
-  for a press or Right. Why: a missing chevron would shift the label off the column, and a live one would promise
-  children.
+- **An empty row** (`expandable` answering `'empty'`): a row that can open and holds nothing opens and closes as any
+  group (`aria-expanded`, Right and Left, a press on its chevron, `onToggle`, the chevron turning) and open holds
+  nothing (↓ goes to the row after it); its chevron's slot kept (the label on its siblings' column), the chevron dimmed.
+  Without `expanded` the slot is kept, dimmed and inert, pointing right. Why: a reader hears a group (a folder with
+  nothing in it), and a missing chevron would shift the label off the column.
 - `muted` dims a row (a hidden object), `busy` marks a line that is not an item (Loading…: no pick).
 - **A link** (`link`): a row that acts on the tree's own rows, never on data (a pager: "Show all (N)", "Show fewer"),
   drawn in the action's color (`--msui-accent`, styles §1) with a pointer, underlined on hover and on a key's focus (as
@@ -209,9 +210,12 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
   (never for a menu only opened) of the rows `can` takes, each with Before, Into and After as `can` takes them ("No row
   takes it", greyed, when none does); a row's name is `labelOf(row)`, else the drawn row's label, else its key (a cheap
   read, never a row drawn for it), and names that repeat say their path (their ancestors' names, " › "); the words are
-  `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it, set at once or later (a
-  second later it no longer waits). Why: a drag is never the only way (WAI-ARIA), and a moved row keeps the person's
-  place.
+  `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it in a new place (its
+  parent or its index among its siblings changed), set at once or later (a second later it no longer waits; rows changed
+  with it still in its old place end the wait: the host did not move it, and nothing is said or focused), and the move
+  is said then (`announce`, `labels.moved(rows, target, where)` by their names, read before the move: "Moved Page 2
+  after Page 3", several "Moved 3 rows before Notes"); a drag says nothing (its marks showed it). Why: a drag is never
+  the only way (WAI-ARIA), a moved row keeps the person's place, and a reader hears where a move put it.
 
 ## 6. Paint
 

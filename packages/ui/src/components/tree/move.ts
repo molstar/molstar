@@ -24,6 +24,10 @@ export interface TreeMoveLabels {
   after: string;
   /** Move to… greyed: no row takes the rows. */
   nowhere: string;
+  /**
+   * What a keyboard move says once it lands, by the moved rows' names and the target's ("Moved Page 2 after Page 3").
+   */
+  moved: (rows: readonly string[], target: string, where: TreeDropWhere) => string;
 }
 
 export const DefaultTreeMoveLabels: TreeMoveLabels = {
@@ -32,6 +36,7 @@ export const DefaultTreeMoveLabels: TreeMoveLabels = {
   into: 'Into',
   after: 'After',
   nowhere: 'No row takes it',
+  moved: (rows, target, where) => `Moved ${rows.length === 1 ? rows[0] : `${rows.length} rows`} ${where} ${target}`,
 };
 
 /** Rows moved between rows of a tree (tree §5): the app says where they may go and moves them. */
@@ -120,6 +125,17 @@ export function siblingMove<R>(
   }
   const j = subtreeEnd(rows, i, levelOf);
   return j < rows.length && levelOf(rows[j]) === level ? { index: j, where: 'after' } : undefined;
+}
+
+/** A row's place: its parent's key ('' at the root) and its index among its siblings; undefined when not shown. */
+function placeOf<R>(rows: readonly R[], key: string, keyOf: (row: R) => string, levelOf: (row: R) => number) {
+  const i = rows.findIndex((r) => keyOf(r) === key);
+  if (i < 0) return undefined;
+  const level = levelOf(rows[i]);
+  let index = 0;
+  let j = i - 1;
+  for (; j >= 0 && levelOf(rows[j]) >= level; j--) if (levelOf(rows[j]) === level) index++;
+  return { i, parent: j >= 0 ? keyOf(rows[j]) : '', index };
 }
 
 /** The ancestors of the row at `i` among `rows`, from the root (the rows before it each one level up). */
@@ -478,7 +494,9 @@ export function treeMove<R>(
   });
 
   // --- The keyboard: a move's row followed by the focus once the host moved it ---
-  let follow: { key: string; at: number; rows: readonly R[] } | undefined;
+  let follow:
+    | { key: string; at: number; rows: readonly R[]; said: string; place: ReturnType<typeof placeOf> }
+    | undefined;
   const rowsChanged = () => {
     const f = follow;
     if (!f) return;
@@ -489,14 +507,27 @@ export function treeMove<R>(
     const rows = c.rows();
     // the rows as they were before the move: the host has not moved it yet
     if (rows === f.rows) return;
-    let i = 0;
-    while (i < rows.length && c.keyOf(rows[i]) !== f.key) i++;
-    if (i === rows.length) return;
+    // landed only where the row's place changed (its parent or its index among its siblings): rows changed with it in
+    // its old place are another change (the host did not move it), which ends the wait; not shown yet, it waits on
+    const now = placeOf(rows, f.key, c.keyOf, c.levelOf);
+    if (!now) return;
     follow = undefined;
-    c.focus(i);
+    if (f.place && now.parent === f.place.parent && now.index === f.place.index) return;
+    c.focus(now.i);
+    // said once the move lands (tree §5), in the tree's scope (the host may set its rows outside it)
+    announce(f.said, { scope, from: content });
   };
   const act = (rows: readonly R[], target: R, where: TreeDropWhere, focusKey: string) => {
-    follow = { key: focusKey, at: DomHost.now(), rows: c.rows() };
+    // the names read before the move, while their rows are drawn
+    const said = labels.moved(rows.map(c.label), c.label(target), where);
+    const before = c.rows();
+    follow = {
+      key: focusKey,
+      at: DomHost.now(),
+      rows: before,
+      said,
+      place: placeOf(before, focusKey, c.keyOf, c.levelOf),
+    };
     c.move.move(rows, target, where);
     // the host may set its rows at once, or a little later
     rowsChanged();

@@ -10,11 +10,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { CutSlack, cutMiddle } from '../../components/cut-text/cut-text.js';
 import { type Child, flush, render } from '../../dom/index.js';
+import { measureText } from '../../styles/measure.js';
 import { classes } from '../_generated/selection-bar.module.css.js';
 import { SelectionBar } from '../selection-bar.js';
 import { SelectionSummary } from '../selection-summary.js';
+import * as Stories from '../_stories/selection-bar.stories.js';
 
 // The selection's summary (status §2, SelectionSummary): the selection bar's content with no surface of its own, its
 // buttons its host's height; the bar draws it in its frame.
@@ -137,5 +140,54 @@ describe('SelectionSummary hidden', () => {
       if (before) Object.defineProperty(proto, 'scrollWidth', before);
       else delete (proto as { scrollWidth?: number }).scrollWidth;
     }
+  });
+});
+
+// The Summary story's words at narrow widths (styles §10, A middle cut): a cut is its head and its tail around "…",
+// never an end cut without it, and fits its room; the count kept whole while "40,000…" fits.
+describe('the Summary story’s middle cut at narrow widths', () => {
+  const Label = '40,000 items in the archive of folder B';
+  /** The count's length the summary keeps whole ("40,000"). */
+  const Count = 6;
+
+  it('every width from none to whole: the words whole, or a head and a tail around one "…" that fit', () => {
+    const whole = measureText(Label, 'md');
+    for (let w = 0; w <= whole + CutSlack; w++) {
+      const cut = cutMiddle(Label, w, 'md', Count);
+      if (cut === Label) continue;
+      expect(
+        [...cut].filter((c) => c === '…'),
+        `${w}px: ${cut}`,
+      ).toHaveLength(1);
+      expect(measureText(cut, 'md'), `${w}px: ${cut}`).toBeLessThanOrEqual(
+        Math.max(w - CutSlack, measureText('…', 'md')),
+      );
+      const [head, tail] = cut.split('…');
+      expect(Label.startsWith(head)).toBe(true);
+      expect(Label.endsWith(tail)).toBe(true);
+      if (w - CutSlack >= measureText('40,000…', 'md')) expect(head.startsWith('40,000')).toBe(true);
+    }
+    // the cut once reported as "40,000 ite." is "40,000 ite…" with its tail: a narrow width's
+    const reported = [...Array(Math.ceil(whole)).keys()].map((w) => cutMiddle(Label, w, 'md', Count));
+    expect(reported.filter((c) => c.startsWith('40,000 ite…')).every((c) => c.endsWith('folder B'))).toBe(true);
+    expect(reported.some((c) => !c.includes('…') && c !== Label)).toBe(false);
+  });
+
+  it('its width control is labelled: its name "Host width" as it moves, its value shown beside it', () => {
+    const el = (Stories.Summary as { render: () => HTMLElement }).render();
+    document.body.append(el);
+    onTestFinished(() => el.remove());
+    flush();
+    const range = el.querySelector<HTMLInputElement>('input[type="range"]')!;
+    const label = range.closest('label')!;
+    expect(label.textContent?.trim()).toBe('Host width');
+    const output = el.querySelector('output')!;
+    expect(label.contains(output)).toBe(false);
+    expect(output.textContent).toBe('300 px');
+    range.value = '160';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    expect(output.textContent).toBe('160 px');
+    expect(label.textContent?.trim()).toBe('Host width');
   });
 });

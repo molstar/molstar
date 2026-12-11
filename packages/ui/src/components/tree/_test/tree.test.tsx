@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { derive } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { DomHost, flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { foldOf } from '../fold.js';
@@ -328,22 +328,76 @@ describe('an empty row (tree §2)', () => {
     flush();
   };
 
-  it('keeps the chevron’s slot dimmed and inert: no aria-expanded, no toggle for a press or Right', () => {
+  it('keeps the chevron’s slot on its siblings’ column, dimmed', () => {
     const t = mount({ extra });
     const c = t.item('c')!;
     const slot = c.querySelector<HTMLElement>('[data-tree-empty]')!;
     expect(slot.querySelector('.msui-tree-chevron')).not.toBeNull();
-    expect(c.hasAttribute('aria-expanded')).toBe(false);
-    expect(c.querySelector('[data-tree-toggle]')).toBeNull();
     // the label stays on the opening rows' column: the slot is the same element class as theirs
     expect(slot.className).toBe(t.item('a')!.querySelector('[data-tree-toggle]')!.className);
+    t.dispose();
+  });
+
+  it('opens and closes as any group: Right and Left, aria-expanded, onToggle; it holds nothing', () => {
+    const t = mount({ extra });
+    const c = t.item('c')!;
+    expect(c.getAttribute('aria-expanded')).toBe('false');
+    c.focus();
+    key(c, 'ArrowRight');
+    expect(t.toggled).toEqual([['c', true]]);
+    expect(t.item('c')!.getAttribute('aria-expanded')).toBe('true');
+    // open, it holds nothing: Right again goes nowhere, Left closes it
+    key(t.item('c')!, 'ArrowRight');
+    expect(t.toggled).toEqual([['c', true]]);
+    expect(document.activeElement).toBe(t.item('c'));
+    key(t.item('c')!, 'ArrowLeft');
+    expect(t.toggled).toEqual([
+      ['c', true],
+      ['c', false],
+    ]);
+    expect(t.item('c')!.getAttribute('aria-expanded')).toBe('false');
+    // a press on its chevron opens it, without picking the row
+    t.press('c');
+    expect(t.item('c')!.getAttribute('aria-expanded')).toBe('true');
+    expect(t.picked.value).toBeUndefined();
+    t.dispose();
+  });
+
+  it('without `expanded` it stays inert: no aria-expanded, no toggle for a press or Right', () => {
+    const t = mount({ extra: { ...extra, expanded: undefined } });
+    const c = t.item('c')!;
+    const slot = c.querySelector<HTMLElement>('[data-tree-empty]')!;
+    expect(slot).not.toBeNull();
+    expect(c.hasAttribute('aria-expanded')).toBe(false);
+    expect(c.querySelector('[data-tree-toggle]')).toBeNull();
     slot.click();
     c.focus();
     key(c, 'ArrowRight');
     expect(t.toggled).toEqual([]);
-    // an opening row still toggles
-    t.press('a');
-    expect(t.toggled).toEqual([['a', true]]);
+    t.dispose();
+  });
+
+  it('open, the next ↓ goes to the row after it', () => {
+    // a key's move lands in the next frame (tree §1): frames run by hand
+    const frames: FrameRequestCallback[] = [];
+    const host = DomHost.requestAnimationFrame;
+    DomHost.requestAnimationFrame = (f) => void frames.push(f);
+    onTestFinished(() => {
+      DomHost.requestAnimationFrame = host;
+    });
+    const row = (id: string): Row => ({ id, depth: 0, kids: false, q: '' });
+    const t = mount({
+      extra: { rows: state<readonly Row[]>([row('e'), row('f')]), expandable: (r) => (r.id === 'e' ? 'empty' : false) },
+    });
+    const e = t.item('e')!;
+    e.focus();
+    key(e, 'ArrowRight');
+    expect(t.toggled).toEqual([['e', true]]);
+    expect(t.item('e')!.getAttribute('aria-expanded')).toBe('true');
+    key(t.item('e')!, 'ArrowDown');
+    for (const f of frames.splice(0)) f(0);
+    flush();
+    expect(document.activeElement).toBe(t.item('f'));
     t.dispose();
   });
 });

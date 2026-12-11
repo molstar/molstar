@@ -63,7 +63,8 @@ describe('Table stories', () => {
     const el = await draw(Stories.Empty);
     expect(el.querySelectorAll('[role="grid"]')).toHaveLength(2);
     expect(el.textContent).toContain('No files match');
-    expect(el.querySelectorAll('[role="gridcell"]')).toHaveLength(0);
+    // each theme's grid one row: the caller's line in one cell across the columns
+    expect(el.querySelectorAll('[role="gridcell"]')).toHaveLength(2);
     expect(await axeViolations(el)).toBe('');
   });
 });
