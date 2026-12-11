@@ -8,7 +8,7 @@
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
-import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr, workQueue } from '../dom/index.js';
+import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { itemsOf } from '../contribution-list.js';
 import { forgetFonts } from '../styles/measure.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
@@ -88,10 +88,9 @@ export function ToolbarLine(props: ToolbarLineProps) {
     ? itemsOf(activity.narrow)
     : derive(activityItems, (list) => list.map(({ caption, captionWhole, ...icon }) => icon as ToolbarItem));
   const activityOn = activity ? activity.when : new State(false);
-  // The line once in the page (set in the task lane after it is drawn, before the first paint): its theme's fonts
-  // measure its words and its subject's (`measureText` at it); nothing is measured before
+  // The line once in the page (told by the flush after it is drawn, before the first paint): its theme's fonts measure
+  // its words and its subject's (`measureText` at it); nothing is measured before
   const attached = new State<HTMLElement | undefined>(undefined);
-  const attach = workQueue({ lane: 'task' });
   // the subject's part made here from its prop (its widths measured at the line as its words change)
   const subject = props.subject ? subjectPart(props.subject, attached) : undefined;
   const subjectOn = subject?.on ?? new State(false);
@@ -502,11 +501,11 @@ export function ToolbarLine(props: ToolbarLineProps) {
             {segments}
           </div>
         ) as HTMLElement;
-        attach.want(line, () => attached.set(line));
-        onCleanup(() => {
-          attach.cancel(line);
-          attached.set(undefined);
-        });
+        // a watch renders now and once more in the flush its mark asks for: the line is in the page by then
+        const drawn = new State(false);
+        watch([drawn], () => drawn.value && attached.set(line));
+        drawn.set(true);
+        onCleanup(() => attached.set(undefined));
         effect(plan, keepFocus(line));
         // the parts drawn as they were built (their `hidden` above), then each fit in one write
         let first = true;
