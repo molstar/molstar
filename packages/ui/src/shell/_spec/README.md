@@ -391,6 +391,15 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
   only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
   slides to its middle, a document pads by its insets); the shell does not know what the content is.
+- **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`; `setChrome({ top, bottom })`,
+  given by the stage's `onChrome`, and its state `chrome`): from the content's own box (its pane in `beside`, the main
+  area in `over`, each inside the pushing bands) to its rectangle clear of every part and chrome: the bands over it, in
+  `over` the docked parts and the panes beside it, its port's two bottom covers (`bottomLeft`, `bottomRight`), the
+  stage's line (`top`) and bottom row (`bottom`). Under `beside`, the content port's insets and the chrome; under a
+  maximize as without it; under a kept replace the replacing view's (it lies in that rectangle). One value, a new one
+  only when an edge moves. Where a camera centres and a card lies; a stage keeps its slots by its port's insets, not by
+  this (its own line would count twice). Why: every app merged `freeInsets`, `contentRect` and the port's covers by
+  hand.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay

@@ -60,6 +60,7 @@ import {
   viewIdOf,
   viewRef,
 } from './shell-types.js';
+import type { StageChrome, StageInsets } from '../stage/stage.js';
 
 export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 export {
@@ -86,6 +87,16 @@ export {
   viewIdOf,
   viewRef,
 } from './shell-types.js';
+
+const NoChrome: StageChrome = Object.freeze({ top: 0, bottom: 0 });
+
+const sameStageInsets = (a: StageInsets, b: StageInsets) =>
+  a.top === b.top &&
+  a.right === b.right &&
+  a.bottom === b.bottom &&
+  a.left === b.left &&
+  a.bottomLeft === b.bottomLeft &&
+  a.bottomRight === b.bottomRight;
 
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
@@ -142,6 +153,15 @@ export class ShellModel extends ShellPresentation {
   readonly freeInsets: ReadonlyState<Insets>;
   /** The content's share of the free rectangle (shell §2.1): `free` less the panes placed beside the content. */
   readonly contentRect: ReadonlyState<Rect>;
+  // The content share's insets (shell §2.1)
+  /**
+   * The content's rectangle clear of every part and of the stage's chrome (shell §2.1, The content share's insets), from
+   * the content's own box: the bands over it, in `over` the docked parts and the panes beside it, its bottom covers
+   * (`bottomLeft`, `bottomRight`, its port's), the stage's line (`top`) and bottom row (`bottom`, `setChrome`). Where a
+   * camera centres and a card lies.
+   */
+  readonly contentInsets: ReadonlyState<StageInsets>;
+  readonly #stageChrome = new State<StageChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
 
   constructor(options: ShellOptions = {}) {
     const labels: ShellLabels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
@@ -209,6 +229,18 @@ export class ShellModel extends ShellPresentation {
     const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
+    this.contentInsets = derive(
+      [f.contentBoxInsets, this.#panes.insets('content'), this.#stageChrome],
+      (b, covers, c): StageInsets => ({
+        top: b.top + c.top,
+        right: b.right,
+        bottom: b.bottom + c.bottom,
+        left: b.left,
+        bottomLeft: covers.bottomLeft,
+        bottomRight: covers.bottomRight,
+      }),
+      sameStageInsets,
+    );
     this.#store = new LayoutStore(
       {
         layout: this.#layout,
@@ -725,5 +757,17 @@ export class ShellModel extends ShellPresentation {
   /** The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. */
   setArea(width: number, height: number): void {
     this.#sizing.setArea(width, height);
+  }
+
+  // The content share's insets (shell §2.1)
+
+  /** What the stage's line and bottom row take (`Stage`'s `onChrome`): `contentInsets` keeps clear of them. */
+  setChrome(chrome: StageChrome): void {
+    this.#stageChrome.set({ top: Math.max(0, chrome.top), bottom: Math.max(0, chrome.bottom) });
+  }
+
+  /** The stage's chrome as last told (`setChrome`). */
+  get chrome(): ReadonlyState<StageChrome> {
+    return this.#stageChrome.asReadonly;
   }
 }

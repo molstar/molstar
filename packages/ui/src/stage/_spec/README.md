@@ -147,6 +147,11 @@ spec's sections (`stage §2`). The code is the truth for how.
   clear (`--msui-stage-inset-*`, `--msui-stage-cover-*`): the band and the overlays inside the four, the line and the
   lead's line an edge in from them, the bottom row past the corners' covers too. The stage does not know what covers it:
   the app passes the shell's rectangle.
+- **What its chrome takes** (`onChrome`, `StageChrome`): the line's height and the bottom row's, each with the edge it
+  keeps (0 while it draws nothing), measured once a resize and told when it changed; an app gives it to its shell
+  (`setChrome`), which keeps the content's rectangle clear of them (shell §2.1, The content share's insets). Why: a
+  camera centring and a card lying over the content need the rectangle the chrome leaves, and only the stage measures
+  it.
 - **`toolbarShown`** (a value or a state; default shown): whether the corner's toolbar shows is the app's, from what it
   knows: a pane's status from its layout (shell §2.1: active, hovered, focused), so several stages show one toolbar. The
   stage reads no layout. Hidden, it fades out and takes no pointer; it stays in the tab order, and the focus in it shows
