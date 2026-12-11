@@ -49,7 +49,7 @@ function mountKept(docking: 'over' | 'beside' = 'over') {
   );
   m.shell.setArea(760, 380);
   m.shell.show('track');
-  m.shell.setChrome({ top: 44, bottom: 36 });
+  m.shell.setStageChrome({ top: 44, bottom: 36 });
   flush();
   return m;
 }

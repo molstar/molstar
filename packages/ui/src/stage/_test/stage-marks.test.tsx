@@ -67,7 +67,7 @@ const bottomRow = (q: (s: string) => HTMLElement | null) => q('[data-status]')!.
 describe('the stage’s chrome told out', () => {
   it('its line and its bottom row, each with its edge; 0 while one draws nothing; told when it changed', () => {
     const told: StageChrome[] = [];
-    const { q } = mount({ toolbar: <div data-line="">line</div>, onChrome: (c) => told.push(c) });
+    const { q } = mount({ toolbar: <div data-line="">line</div>, onStageChrome: (c) => told.push(c) });
     resize(q('[data-msui-stage-toolbar]')!, 36);
     expect(told.at(-1)).toEqual({ top: 44, bottom: 0 });
     const n = told.length;
@@ -77,7 +77,7 @@ describe('the stage’s chrome told out', () => {
 
   it('the bottom row’s height with its edge; a line that draws nothing takes none', () => {
     const told: StageChrome[] = [];
-    const { q } = mount({ toolbar: [], status: <span data-status="">Ready</span>, onChrome: (c) => told.push(c) });
+    const { q } = mount({ toolbar: [], status: <span data-status="">Ready</span>, onStageChrome: (c) => told.push(c) });
     resize(q('[data-msui-stage-toolbar]')!, 36);
     resize(bottomRow(q), 28);
     expect(told.at(-1)).toEqual({ top: 0, bottom: 36 });

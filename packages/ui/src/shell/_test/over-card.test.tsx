@@ -63,7 +63,7 @@ const content = (m: Mounted) => m.q<HTMLElement>('[data-app-main]')!.parentEleme
 describe('an over view as a card', () => {
   it('draws the body on a card, no header nor ✕, in the content’s rectangle clear of the chrome', () => {
     const m = mountCard();
-    m.shell.setChrome({ top: 44, bottom: 36 });
+    m.shell.setStageChrome({ top: 44, bottom: 36 });
     m.shell.place('crop', 'over');
     flush();
     const el = card(m)!;
@@ -82,7 +82,7 @@ describe('an over view as a card', () => {
     // the scrim dims under it: the content (its line, its status row) keeps its own opacity
     expect(content(m).hasAttribute('data-dimmed')).toBe(false);
     // the chrome moves: the card follows
-    m.shell.setChrome({ top: 0, bottom: 0 });
+    m.shell.setStageChrome({ top: 0, bottom: 0 });
     flush();
     expect(el.style.getPropertyValue('--msui-over-y')).toBe(`${c.y}px`);
   });

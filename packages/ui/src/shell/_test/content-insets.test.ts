@@ -36,7 +36,7 @@ describe('the content share’s insets', () => {
     const s = shell();
     expect(s.contentInsets.value).toEqual(none);
     s.show('track');
-    s.setChrome({ top: 44, bottom: 40 });
+    s.setStageChrome({ top: 44, bottom: 40 });
     s.setOverChrome({ bottomLeft: 120, bottomRight: 0 });
     expect(s.contentInsets.value).toEqual({ ...none, top: 48 + 44, bottom: 40, bottomLeft: 120 });
     // a pane beside the content is not in it: the content's pane is its box
@@ -49,11 +49,11 @@ describe('the content share’s insets', () => {
     expect(s.contentInsets.value).toEqual({ ...none, left: 200 });
     s.place('plot', 'beside', 'right');
     expect(s.contentInsets.value).toEqual({ ...none, left: 200, right: 320 });
-    s.setChrome({ top: 44, bottom: 0 });
+    s.setStageChrome({ top: 44, bottom: 0 });
     expect(s.contentInsets.value.top).toBe(44);
     // one value: a write that moves nothing keeps it
     const before = s.contentInsets.value;
-    s.setChrome({ top: 44, bottom: 0 });
+    s.setStageChrome({ top: 44, bottom: 0 });
     expect(s.contentInsets.value).toBe(before);
   });
 

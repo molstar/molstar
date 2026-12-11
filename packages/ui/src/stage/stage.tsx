@@ -137,9 +137,9 @@ export interface StageProps {
   // The stage's chrome told out, a marks layer (stage §2, A marks layer)
   /**
    * What its line and its bottom row take (`StageChrome`, measured once a resize, told when it changed): a shell's
-   * `setChrome`, so the content's rectangle clear of them is known where a camera centres and a card lies.
+   * `setStageChrome`, so the content's rectangle clear of them is known where a camera centres and a card lies.
    */
-  onChrome?: (chrome: StageChrome) => void;
+  onStageChrome?: (chrome: StageChrome) => void;
   /**
    * What an act draws on the picture (stage §2, A marks layer: a crop frame, a scale bar, labels at points): over the
    * canvas and under every chrome slot, the content's rectangle wide (the insets apply); it takes no pointer but where a
@@ -417,15 +417,15 @@ export function Stage(props: StageProps) {
   let lineHeight = 0;
   let told: StageChrome | undefined;
   const tellChrome = () => {
-    if (!props.onChrome) return;
+    if (!props.onStageChrome) return;
     const edge = Number.parseFloat(getComputedStyle(root).getPropertyValue('--msui-stage-edge')) || 8;
     const top = toolbarSlot?.firstElementChild && lineHeight > 0 ? Math.round(edge + lineHeight) : 0;
     const bottom = bottomHeight > 0 ? Math.round(edge + bottomHeight) : 0;
     if (told && told.top === top && told.bottom === bottom) return;
     told = { top, bottom };
-    props.onChrome(told);
+    props.onStageChrome(told);
   };
-  if (toolbarSlot && props.onChrome) {
+  if (toolbarSlot && props.onStageChrome) {
     observeResize(toolbarSlot, (entries) => {
       const r = entries[entries.length - 1]?.contentRect;
       lineHeight = r ? r.height : 0;

@@ -158,7 +158,7 @@ export class ShellModel extends ShellPresentation {
   /**
    * The content's rectangle clear of every part and of the stage's chrome (shell §2.1, The content share's insets), from
    * the content's own box: the bands over it, in `over` the docked parts and the panes beside it, its bottom covers
-   * (`bottomLeft`, `bottomRight`, its port's), the stage's line (`top`) and bottom row (`bottom`, `setChrome`). Where a
+   * (`bottomLeft`, `bottomRight`, its port's), the stage's line (`top`) and bottom row (`bottom`, `setStageChrome`). Where a
    * camera centres and a card lies.
    */
   readonly contentInsets: ReadonlyState<StageInsets>;
@@ -774,8 +774,8 @@ export class ShellModel extends ShellPresentation {
 
   // The content share's insets (shell §2.1)
 
-  /** What the stage's line and bottom row take (`Stage`'s `onChrome`): `contentInsets` keeps clear of them. */
-  setChrome(chrome: StageChrome): void {
+  /** What the stage's line and bottom row take (`Stage`'s `onStageChrome`): `contentInsets` keeps clear of them. */
+  setStageChrome(chrome: StageChrome): void {
     this.#stageChrome.set({ top: Math.max(0, chrome.top), bottom: Math.max(0, chrome.bottom) });
   }
 
@@ -791,8 +791,8 @@ export class ShellModel extends ShellPresentation {
     )!;
   }
 
-  /** The stage's chrome as last told (`setChrome`). */
-  get chrome(): ReadonlyState<StageChrome> {
+  /** The stage's chrome as last told (`setStageChrome`). */
+  get stageChrome(): ReadonlyState<StageChrome> {
     return this.#stageChrome.asReadonly;
   }
 }

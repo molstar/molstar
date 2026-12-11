@@ -114,7 +114,7 @@ export const stageViews: readonly ShellViewDef[] = [
 
 /**
  * The content on a stage: the stand-in scene its canvas, a toolbar line (Crop's, Table's and Chart's items, and the
- * over view's item at its end), a status, its chrome told to the shell (`onChrome`), its slots by its port's insets.
+ * over view's item at its end), a status, its chrome told to the shell (`onStageChrome`), its slots by its port's insets.
  */
 function StagedScene(props: { shell: ShellModel }) {
   const { shell } = props;
@@ -128,7 +128,7 @@ function StagedScene(props: { shell: ShellModel }) {
       toolbar={<ToolbarLine stage={model} view={view} />}
       status={<span data-stage-status="">Ready</span>}
       insets={shell.panePort('content').insets}
-      onChrome={(c) => shell.setChrome(c)}
+      onStageChrome={(c) => shell.setStageChrome(c)}
     />
   );
 }

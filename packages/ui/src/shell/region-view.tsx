@@ -171,7 +171,7 @@ export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
   );
   // A card (shell §2.1, An over view as a card): the content's rectangle clear of the stage's line and bottom row
   // (`contentInsets`' chrome), the card centred in it at most its `cardMax`.
-  const clear = derive([shell.contentRect, shell.chrome], (c, k) => {
+  const clear = derive([shell.contentRect, shell.stageChrome], (c, k) => {
     const h = Math.max(0, c.height - k.top - k.bottom);
     return `--msui-over-x: ${c.x}px; --msui-over-y: ${c.y + k.top}px; --msui-over-w: ${c.width}px; --msui-over-h: ${h}px;`;
   });

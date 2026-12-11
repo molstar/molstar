@@ -391,15 +391,16 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
   only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
   slides to its middle, a document pads by its insets); the shell does not know what the content is.
-- **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`; `setChrome({ top, bottom })`,
-  given by the stage's `onChrome`, and its state `chrome`): from the content's own box (its pane in `beside`, the main
-  area in `over`, each inside the pushing bands) to its rectangle clear of every part and chrome: the bands over it, in
-  `over` the docked parts and the panes beside it, its port's two bottom covers (`bottomLeft`, `bottomRight`), the
-  stage's line (`top`) and bottom row (`bottom`). Under `beside`, the content port's insets and the chrome; under a
-  maximize as without it; under a kept replace the replacing view's (it lies in that rectangle). One value, a new one
-  only when an edge moves. Where a camera centres and a card lies; a stage keeps its slots by its port's insets, not by
-  this (its own line would count twice). Why: every app merged `freeInsets`, `contentRect` and the port's covers by
-  hand.
+- **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`;
+  `setStageChrome({ top, bottom })`, given by the stage's `onStageChrome`, and its state `stageChrome`): from the
+  content's own box (its pane in `beside`, the main area in `over`, each inside the pushing bands) to its rectangle
+  clear of every part and chrome: the bands over it, in `over` the docked parts and the panes beside it, its port's two
+  bottom covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the
+  content port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it
+  lies in that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a
+  card, not a stage's slot insets: a stage keeps its slots by its port's insets, and in `over` by `freeInsets` too (its
+  own line would count twice). Why: every app merged `freeInsets`, `contentRect` and the port's covers by hand to centre
+  a camera.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
@@ -500,8 +501,8 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
 **An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`; `placements.cardMax`, default
 `CardMax` 960 × 640 px; `OverHost`): with `card` the over host draws the view's body on a raised card (the surface, its
 line and shadow), no header (hidden) and no ✕, centred in the content's rectangle clear of the stage's line and bottom
-row (`contentRect` less `chrome`, as `contentInsets`), at most `cardMax` and `--msui-stage-edge` in from it; a scrim
-over that rectangle dims what lies under the card to `--msui-stage-over-dim` (the content not dimmed itself:
+row (`contentRect` less `stageChrome`, as `contentInsets`), at most `cardMax` and `--msui-stage-edge` in from it; a
+scrim over that rectangle dims what lies under the card to `--msui-stage-over-dim` (the content not dimmed itself:
 `data-dimmed` only when framed, so the line and the row stay as they are). Escape removes it as it does a framed one,
 the focus back on the content's group. A property of the view, never of a `place` call: two calls never draw one view
 two ways. Why: a drawing over the content whose marks never mix with the content's, one line over both.

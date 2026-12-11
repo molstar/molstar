@@ -155,9 +155,9 @@ spec's sections (`stage §2`). The code is the truth for how.
   `overlays`: it lies over the line and takes the pointer by its children.
 - **A press keeps the key context**: the shell's rule, not the stage's (shell §2.1, The press focuses the content:
   `focusOnPress` focuses the canvas's group when it is labelled).
-- **What its chrome takes** (`onChrome`, `StageChrome`): the line's height and the bottom row's, each with the edge it
-  keeps (0 while it draws nothing), measured once a resize and told when it changed; an app gives it to its shell
-  (`setChrome`), which keeps the content's rectangle clear of them (shell §2.1, The content share's insets). Why: a
+- **What its chrome takes** (`onStageChrome`, `StageChrome`): the line's height and the bottom row's, each with the edge
+  it keeps (0 while it draws nothing), measured once a resize and told when it changed; an app gives it to its shell
+  (`setStageChrome`), which keeps the content's rectangle clear of them (shell §2.1, The content share's insets). Why: a
   camera centring and a card lying over the content need the rectangle the chrome leaves, and only the stage measures
   it.
 - **`toolbarShown`** (a value or a state; default shown): whether the corner's toolbar shows is the app's, from what it
