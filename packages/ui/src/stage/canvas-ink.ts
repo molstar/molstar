@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Color } from '@molstar/core/util/color';
+import { Color } from '@molstar/core/util/color/color';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { Hsl } from '@molstar/core/util/color/spaces/hsl';
 import { Rgb } from '@molstar/core/util/color/spaces/rgb';
