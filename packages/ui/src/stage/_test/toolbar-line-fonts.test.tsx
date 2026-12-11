@@ -17,6 +17,7 @@ import { useMeasureContext } from '../../styles/measure.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { ToolbarLine } from '../toolbar-line.js';
+import { stubResizeObserver } from '../../shell/_test/fixture.js';
 
 /** Every measure, its font and text; a width of half the font's size a character. */
 let measured: string[] = [];
@@ -52,11 +53,11 @@ const microtasks = async () => {
  * two view items, 600 px free, the view menu by width only. Its subject's words take 560 px in the theme (the view
  * items go to the View menu), 196 px at the page's tokens (all on the line). `on` mounts and unmounts the line.
  */
-function themedLine() {
+function themedLine(detached = false) {
   const theme = document.createElement('div');
   theme.setAttribute('data-msui-theme', 'dark');
   theme.style.setProperty('--msui-text-md', '40px');
-  document.body.append(theme);
+  if (!detached) document.body.append(theme);
   const model = new StageModel({ empty: false });
   const on = new State(true);
   const label = new State('Selected residues of chain A');
@@ -80,10 +81,26 @@ function themedLine() {
   disposers.push(() => model.dispose());
   flush();
   const fit = () => theme.querySelector('[data-msui-toolbar-line]')?.getAttribute('data-fit');
-  return { on, label, fit };
+  return { on, label, fit, theme };
 }
 
 describe('the toolbar line’s widths in its theme', () => {
+  it('drawn into a container the host appends a task later: measured once in the page, its first fit the theme’s', async () => {
+    const sizes = stubResizeObserver();
+    const { fit, theme } = themedLine(true);
+    await microtasks();
+    // nothing measured while out of the page
+    expect(measured.filter((m) => m.endsWith('| Selected residues of chain A'))).toEqual([]);
+    await new Promise((r) => setTimeout(r, 0));
+    document.body.append(theme);
+    // the line gets a box: its resize
+    sizes.resize(theme.querySelector('[data-msui-toolbar-line]')!, { width: 600 });
+    expect(fit()).toBe('view-menu');
+    expect(measured.filter((m) => m.endsWith('| Selected residues of chain A'))).toEqual([
+      '40px sans-serif | Selected residues of chain A',
+    ]);
+  });
+
   it('its subject’s words measured at the theme’s tokens: the fit the theme’s', async () => {
     const { fit } = themedLine();
     await microtasks();

@@ -501,9 +501,13 @@ export function ToolbarLine(props: ToolbarLineProps) {
             {segments}
           </div>
         ) as HTMLElement;
-        // a watch renders now and once more in the flush its mark asks for: the line is in the page by then
+        // in the page: a watch renders now and once more in the flush its mark asks for (drawn into the page, it is in
+        // it by then); a host that appends it later, its first resize (it gets a box then)
+        const attach = () => {
+          if (!attached.value && line.isConnected) attached.set(line);
+        };
         const drawn = new State(false);
-        watch([drawn], () => drawn.value && attached.set(line));
+        watch([drawn], () => drawn.value && attach());
         drawn.set(true);
         onCleanup(() => attached.set(undefined));
         effect(plan, keepFocus(line));
@@ -519,12 +523,12 @@ export function ToolbarLine(props: ToolbarLineProps) {
           on(line, type, opening, { capture: true });
         // the free width measured once a resize (the line's own, which does not follow its fit, and its edges), unless
         // the app gives it
-        if (!props.width) {
-          observeResize(line, (entries) => {
-            const r = entries[entries.length - 1]?.contentRect;
-            if (r && r.width > 0) model.setFree(r.width + 2 * LineSizes.edge);
-          });
-        }
+        const own = !props.width;
+        observeResize(line, (entries) => {
+          attach();
+          const r = own ? entries[entries.length - 1]?.contentRect : undefined;
+          if (r && r.width > 0) model.setFree(r.width + 2 * LineSizes.edge);
+        });
         return line;
       }}
     </Show>
