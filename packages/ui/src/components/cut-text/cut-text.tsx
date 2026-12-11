@@ -31,8 +31,9 @@ export const CutSlack = 2;
  * theme `at` sits in.
  */
 export function cutMiddle(text: string, width: number, size: TypeSize = 'sm', keep = 0, at?: Element): string {
+  // its box follows its whole text: a box as wide as the text, within half the slack, holds it whole
+  if (measureText(text, size, at) <= width + CutSlack / 2) return text;
   const room = width - CutSlack;
-  if (measureText(text, size, at) <= room) return text;
   const chars = [...text];
   const cut = (n: number) => {
     const head = Math.max(Math.ceil(n / 2), Math.min(keep, n));

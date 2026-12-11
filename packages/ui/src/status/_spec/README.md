@@ -124,10 +124,11 @@ right); the views are standalone.
   the same words, ✕, Narrow to, actions and ⋯, the same keys and one line; its buttons take the host's button height
   (`--msui-button-height`, a row without one: the bar's a row, the toolbar line's 28, stage §3.2). Its words cut at
   their end (default) or in their middle (`cut: 'middle'`: `CutText`, styles §10, the count at their head kept whole and
-  their end kept). `stop`: where its Tab stop is, kept by a host that hides and shows it. Not drawn (a host's other form
+  their end kept). `size`: its words' type, `md` (default, the bar's) or `sm` (a toolbar's: the line's subject, as its
+  other buttons). `stop`: where its Tab stop is, kept by a host that hides and shows it. Not drawn (a host's other form
   shows: inside `[hidden]`), it reads no layout; its boxes resize as it shows again. `SelectionBar` draws it in its
-  frame (a raised surface a header high, `SelectionBarProps` its props but `cut` and `stop`), its behaviour unchanged.
-  Why one part: the bar and a toolbar line's subject say a selection one way, and a fix lands in both.
+  frame (a raised surface a header high, `SelectionBarProps` its props but `cut`, `size` and `stop`), its behaviour
+  unchanged. Why one part: the bar and a toolbar line's subject say a selection one way, and a fix lands in both.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, `SelectionSummary`, one prop on each (no per-string props);
   parametrized ones are functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading file`): two

@@ -629,7 +629,8 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     fonts read from the type tokens of the theme root `at` sits in, `[data-msui-theme]`, once until `forgetFonts` (a
     host's layout write); widths cached per font and string, at most 2,000, the least recently used dropped first, a hit
     the most recent; headless, a per-size average advance), the longest head and tail that fit around "…", the head kept
-    whole up to `keep` characters, a 2 px slack (`CutSlack`); the search's candidates measured once and not kept
+    whole up to `keep` characters, a 2 px slack (`CutSlack`), the whole kept in a box within half of it (its box follows
+    its whole text: an unconstrained box is exactly its width); the search's candidates measured once and not kept
     (`measureTextOnce`). It cuts once a settled width: its box's resizes coalesced to one a frame at most, none for a
     change within the slack. Its whole text stays its own and its box's width, drawn over by the cut (`data-cut`,
     generated content no reader reads): a reader hears it whole, the tip shows it whole while cut (`data-tip-overflow`,

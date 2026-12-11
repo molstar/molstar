@@ -39,6 +39,12 @@ describe('cutMiddle', () => {
     expect(narrow).toBe('1,204…');
   });
 
+  it('whole in a box exactly as wide as the text (its box follows its whole text), cut a slack narrower', () => {
+    const exact = measureText(Name, 'sm');
+    expect(cutMiddle(Name, exact)).toBe(Name);
+    expect(cutMiddle(Name, exact - CutSlack)).not.toBe(Name);
+  });
+
   it('no `keep`: the head and the tail in turn, the head first', () => {
     expect(cutMiddle('abcdefghijklmnop', chars(8))).toBe('abcd…nop');
     expect(cutMiddle('abcdefghijklmnop', chars(1))).toBe('…');

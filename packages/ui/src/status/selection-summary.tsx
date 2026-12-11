@@ -70,6 +70,8 @@ export interface SelectionSummaryProps {
    * kept: `CutText`'s middle cut).
    */
   cut?: 'end' | 'middle';
+  /** Its words' type size: `md` (default, the selection bar's) or `sm` (a toolbar's, as its other buttons). */
+  size?: 'sm' | 'md';
   /**
    * Where its Tab stop is (the index of its button), kept by a host that hides and shows it again (the selection bar,
    * a toolbar line): it comes back where the person left it. Default its own.
@@ -122,7 +124,14 @@ export function SelectionSummary(props: SelectionSummaryProps) {
       onClick={() => props.focus?.()}
     >
       {props.cut === 'middle' ? (
-        <CutText text={words} cut="middle" keep={derive(words, countLength)} size="md" part class={classes.text} />
+        <CutText
+          text={words}
+          cut="middle"
+          keep={derive(words, countLength)}
+          size={props.size ?? 'md'}
+          part
+          class={classes.text}
+        />
       ) : (
         <span class={classes.text} data-tip-part="">
           {text}
@@ -141,6 +150,7 @@ export function SelectionSummary(props: SelectionSummaryProps) {
   const bar = (
     <div
       class={props.class ? `${classes.summary} ${props.class}` : classes.summary}
+      data-size={props.size === 'sm' ? 'sm' : undefined}
       role="toolbar"
       aria-label={labels.selection}
       data-selection-bar=""

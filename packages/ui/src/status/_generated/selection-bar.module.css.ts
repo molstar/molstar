@@ -80,6 +80,11 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
   }
 }
 
+.msui-status-selection-bar-summary[data-size="sm"] :is(.msui-status-selection-bar-words, .msui-status-selection-bar-narrow, .msui-status-selection-bar-more) {
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+}
+
 .msui-status-selection-bar-words {
   flex: 0 1000 auto;
   overflow: clip;

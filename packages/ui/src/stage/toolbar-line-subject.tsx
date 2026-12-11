@@ -89,7 +89,9 @@ export function subjectPart(props: LineSubject): LineSubjectPart {
     priority: props.priority ?? LinePriority.subject,
     keep: props.keep !== false,
     full: () => {
-      const el = (<SelectionSummary {...props} cut="middle" stop={stop} class={classes.summary} />) as HTMLElement;
+      const el = (
+        <SelectionSummary {...props} cut="middle" size="sm" stop={stop} class={classes.summary} />
+      ) as HTMLElement;
       queueMicrotask(() => at.set(el.isConnected ? el : undefined));
       return el;
     },

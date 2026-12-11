@@ -62,6 +62,22 @@ describe('SelectionSummary', () => {
     expect(rule('.bar')).toMatch(/--msui-button-height: var\(--msui-row\)/);
   });
 
+  it('at a toolbar’s size (`size: "sm"`): its words, Narrow to and ⋯ in the small type; the bar’s by default', () => {
+    const { host, dispose } = mount(() => (
+      <div>
+        <SelectionSummary count={new State(3)} clear={() => {}} size="sm" />
+        <SelectionSummary count={new State(3)} clear={() => {}} />
+      </div>
+    ));
+    const [sm, md] = host.querySelectorAll<HTMLElement>(`.${classes.summary}`);
+    expect(sm.dataset.size).toBe('sm');
+    expect(md.hasAttribute('data-size')).toBe(false);
+    expect(css).toMatch(
+      /\.summary\[data-size="sm"\] :is\(\.words, \.narrow, \.more\) \{[^}]*font-size: var\(--msui-text-sm\)/,
+    );
+    dispose();
+  });
+
   it('a middle cut: its words whole for a reader and the tip, the count and their end drawn', () => {
     const label = new State('1,204 atoms in chain A of model 1 of entry 7xyz');
     const { host, dispose } = mount(() => (

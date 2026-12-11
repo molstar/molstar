@@ -77,6 +77,12 @@
 /* The words yield first (a shrink a thousand times a Narrow to's: they are nearly gone before it gives a pixel), a
    Narrow to next, its words before its count; each clips what it holds, so a count is never drawn over the next
    button. */
+/* At a toolbar's size (`size: 'sm'`): the words as its other buttons'. */
+.summary[data-size="sm"] :is(.words, .narrow, .more) {
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+}
+
 .words {
   flex: 0 1000 auto;
   overflow: clip;
