@@ -624,6 +624,14 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.
     Why: words a person reads to act on the button (what a press agrees to) must be read whole without hover, which a
     touch screen never shows.
+  - **A middle cut** (`CutText`, `components/cut-text/`, `cut: 'end' | 'middle'`): the end cut is CSS's ellipsis; the
+    middle cut is measured by `measureText(text, token)` (`styles/measure.ts`: one 2D canvas context, widths cached per
+    type size and string, at most 2,000 entries, the oldest dropped first; headless, a per-size average advance), the
+    longest head and tail that fit around "…", the head kept whole up to `keep` characters, a 2 px slack (`CutSlack`).
+    Its whole text stays its own and its box's width, drawn over by the cut (`data-cut`, generated content no reader
+    reads): a reader hears it whole, the tip shows it whole while cut (`data-tip-overflow`, or `data-tip-part` in a
+    titled host). Why measured: CSS has no middle cut, and a long name keeps both its ends (a file's extension, a path's
+    leaf, a count); why drawn over: a cut written as the text would be what a reader hears and the tip shows.
 - **A name holds the visible words** (WCAG 2.5.3, label in name): a control whose name differs from the words it shows
   is named by both, the words whole. A toolbar or rail button with a caption (`captionName`): its title alone when it
   says the caption as shown, else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole); a
