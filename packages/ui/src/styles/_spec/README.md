@@ -624,6 +624,19 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.
     Why: words a person reads to act on the button (what a press agrees to) must be read whole without hover, which a
     touch screen never shows.
+  - **A middle cut** (`CutText`, `components/cut-text/`, `cut: 'end' | 'middle'`): the end cut is CSS's ellipsis; the
+    middle cut is measured by `measureText(text, size, at)` (`styles/measure.ts`, `TypeSize`: one 2D canvas context, the
+    fonts read from the type tokens of the theme root `at` sits in, `[data-msui-theme]`, once until `forgetFonts` (a
+    host's layout write); widths cached per font and string, at most 2,000, the least recently used dropped first, a hit
+    the most recent; headless, a per-size average advance), the longest head and tail that fit around "…", the head kept
+    whole up to `keep` characters, a 2 px slack (`CutSlack`), the whole kept in a box within half of it (its box follows
+    its whole text: an unconstrained box is exactly its width); the search's candidates measured once and not kept
+    (`measureTextOnce`). It cuts once a settled width: its box's resizes coalesced to one a frame at most, none for a
+    change within the slack. Its whole text stays its own and its box's width, drawn over by the cut (`data-cut`,
+    generated content no reader reads): a reader hears it whole, the tip shows it whole while cut (`data-tip-overflow`,
+    or `data-tip-part` in a titled host). Why measured: CSS has no middle cut, and a long name keeps both its ends (a
+    file's extension, a path's leaf, a count); why drawn over: a cut written as the text would be what a reader hears
+    and the tip shows; why per theme root: the tokens live there, and a theme may change them.
 - **A name holds the visible words** (WCAG 2.5.3, label in name): a control whose name differs from the words it shows
   is named by both, the words whole. A toolbar or rail button with a caption (`captionName`): its title alone when it
   says the caption as shown, else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole); a
@@ -651,13 +664,26 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     exception for a caption that is a key let a control read only its keys, and the check never failed on it.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
-  `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A
-  toolbar button holding a caption and a badge (`Toolbar`'s `caption` and `badge`) is one item: one Tab stop, one
-  accessible name (the caption's words in it, the caption and the badge hidden from a reader), the badge on its icon's
-  corner and the caption clear of it, beside or under the icon. A step's card reads at the UI's size or at reading size
-  (`StepCard`'s `textSize`, playback §3). Why: each is drawn once here, so no view draws its own bar, badge or card
-  text.
+  `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop; a
+  `mark` is a 1px tick (its words in the track's tip and in `aria-valuetext`), a value past its bounds is drawn past the
+  end (`data-over`, `data-under`, a notch) with its fill clamped; the tick has a 1px gap of the surface each side (it
+  reads on the fill). Meters one under another go in a `MeterList`: shared label, track and value columns, each meter a
+  subgrid across them, so every track starts and ends on one line and the values end on one. A toolbar button holding a
+  caption and a badge (`Toolbar`'s `caption` and `badge`) is one item: one Tab stop, one accessible name (the caption's
+  words in it, the caption and the badge hidden from a reader), the badge on its icon's corner and the caption clear of
+  it, beside or under the icon. A step's card reads at the UI's size or at reading size (`StepCard`'s `textSize`,
+  playback §3). Why: each is drawn once here, so no view draws its own bar, badge or card text.
 - **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
+- **Menus under a scaled root**: a root shown scaled by a CSS transform (an app fitted to a frame) gets its menus and
+  popovers on their anchors at its scale. A context menu's wrapper (`mountFor`, context-menu: the body, for a
+  transformed ancestor) is then a box at the window's corner with `transform: scale(s)` about it, `s` the root's box
+  width over its `offsetWidth` (`scaleOf`); a menu and its flyouts are placed in that frame: points, rects and the
+  window over `s`, the levels' own sizes as laid out (`translate` in the frame lands on the anchor on screen). A popover
+  (`Floating`, in the top layer: no wrapper) takes the same `s` on itself, from its corner, and places by its drawn size
+  (`s` times its layout's). Without a scale the wrapper stays `display: contents`. A transform, `scale`, `translate` or
+  `rotate` on an ancestor sends the menu to the wrapper; the wrapper takes only the root's custom properties (its
+  tokens), never its position, size or transform. Why: a menu sent to the body to escape the transform was on its anchor
+  but at the page's size, larger than the app around it.
 - **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
   (`shell/view-frame`): a menu button whose slot stays when the row has no menu.
 - **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at

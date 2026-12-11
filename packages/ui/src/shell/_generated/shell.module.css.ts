@@ -16,6 +16,7 @@ export const classes = {
   'bandButton': 'msui-shell-bandButton',
   'bandEnd': 'msui-shell-bandEnd',
   'bandFade': 'msui-shell-bandFade',
+  'bandHeader': 'msui-shell-bandHeader',
   'bandResize': 'msui-shell-bandResize',
   'bandStack': 'msui-shell-bandStack',
   'bands': 'msui-shell-bands',
@@ -37,6 +38,7 @@ export const classes = {
   'grip': 'msui-shell-grip',
   'ground': 'msui-shell-ground',
   'group': 'msui-shell-group',
+  'inPlaceView': 'msui-shell-inPlaceView',
   'layout': 'msui-shell-layout',
   'linkMark': 'msui-shell-linkMark',
   'main': 'msui-shell-main',
@@ -46,6 +48,8 @@ export const classes = {
   'modal': 'msui-shell-modal',
   'node': 'msui-shell-node',
   'over': 'msui-shell-over',
+  'overCard': 'msui-shell-overCard',
+  'overCardSurface': 'msui-shell-overCardSurface',
   'overCorner': 'msui-shell-overCorner',
   'overStatus': 'msui-shell-overStatus',
   'overView': 'msui-shell-overView',
@@ -327,6 +331,52 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   overflow: hidden;
 }
 
+.msui-shell-overCard {
+  --msui-over-edge: var(--msui-stage-edge, var(--msui-space-2));
+  left: var(--msui-over-x, 0px);
+  top: var(--msui-over-y, 0px);
+  width: var(--msui-over-w, 100%);
+  height: var(--msui-over-h, 100%);
+  z-index: 2;
+  background: color-mix(in srgb,
+    var(--msui-stage-color, #fff) calc((1 - var(--msui-stage-over-dim, .6)) * 100%),
+    transparent);
+  pointer-events: none;
+  justify-content: center;
+  align-items: center;
+  display: flex;
+  position: absolute;
+}
+
+.msui-shell-overCardSurface {
+  width: min(var(--msui-card-w), calc(100% - 2 * var(--msui-over-edge)));
+  height: min(var(--msui-card-h), calc(100% - 2 * var(--msui-over-edge)));
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface);
+  min-width: 0;
+  min-height: 0;
+  box-shadow: var(--msui-edge), var(--msui-shadow-float);
+  pointer-events: auto;
+  flex-direction: column;
+  display: flex;
+  overflow: hidden;
+}
+
+.msui-shell-inPlaceView {
+  left: var(--msui-over-x, 0px);
+  top: var(--msui-over-y, 0px);
+  width: var(--msui-over-w, 100%);
+  height: var(--msui-over-h, 100%);
+  z-index: 0;
+  background: var(--msui-stage-color, var(--msui-surface));
+  pointer-events: auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: absolute;
+}
+
 .msui-shell-region [data-dir] > .msui-shell-node + .msui-shell-node:before {
   content: "";
   z-index: 2;
@@ -449,6 +499,47 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
       height: 100%;
     }
   }
+}
+
+.msui-shell-band[data-header], .msui-shell-band[data-header][data-mode="push"] {
+  --msui-band-ground: var(--msui-surface);
+  color: var(--msui-text);
+  flex-direction: column;
+}
+
+.msui-shell-bandHeader {
+  align-items: center;
+  gap: var(--msui-space-1);
+  padding-inline: var(--msui-space-2) var(--msui-space-1);
+  font-size: var(--msui-text-sm);
+  white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--msui-line);
+  flex: 0 0 28px;
+  display: flex;
+
+  & > [data-band-subtitle] {
+    color: var(--msui-text-muted);
+  }
+
+  & > [data-band-controls], & > :last-child {
+    flex: none;
+    display: flex;
+    overflow: visible;
+  }
+
+  & > :last-child {
+    margin-inline-start: auto;
+  }
+
+  & [aria-expanded="false"] svg {
+    rotate: 180deg;
+  }
+}
+
+.msui-shell-bandHeader > span {
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .msui-shell-bandEnd {
@@ -1222,7 +1313,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header) {
+[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header, [data-msui-view-handle]) {
   touch-action: none;
 }
 

@@ -1,14 +1,25 @@
 # State: slice-7
 
-**Where it stands**: the plan and three drafts written against `master` at `2fdbf6b02`, waiting on GATE 0. No code in
-`@molstar/ui`.
+**Where it stands**: closed (2026-12-11); the fold-back merged, the carried items done in SHELL and PARTS. GATE 2 answered ("As recommended"), FIXES merged and
+reviewed, the authors' look after it fixed (the line's middle block, the clocks' grid and lanes' button, meters on
+shared columns), the novice pass in two groups placed, the measurements and the last gate green. Reconciled: the
+designs (C18, C19, C23, D3), `status.md`, the changelog entry; `fixes.md`'s Carried holds the open questions.
 
-**In progress**: none.
+**In progress**: nothing.
 
-**Next**: GATE 0 answered (2026-12-10: all as recommended, no mocks); the drafts into `shell.md`
-and `components.md` (GATE 1's other half), then the lanes' briefs in the plan's order.
+**Next**: none; the carried items in `fixes.md` (Carried) for a next plan.
 
 **Blockers**: none.
 
-**Verify at start**: the sizes at the slice's start (measured 2026-12-08: stage 214.8 kB, shell 274.1 kB, headless
-models 218.1 kB, commands alone 190.9 kB); measured again if `master` moved.
+**Decided**: `formatCount` in core's `util/number.ts`; `packages/ui/package.json` export entries for built modules are
+the orchestrator's (the coordinating session, 2026-12-10/11); the authors' two answers (2026-12-11) as the re-plan says;
+over and in place as drop targets opt-in by `placements.drop: 'stage'` (the default keeps the centre's Window); a size
+bound raised with headroom where a lane needs room, its reason recorded (2026-12-11).
+
+**Limits**: the stage view's bound raised 225 → 236 kB for the line's parts, then lowered to 210 kB once a barrel
+import was found (199.4 kB).
+
+**Sizes at the slice's start** (2026-12-10): headless models 218.7 kB, commands alone 191.4 kB, shell view 274.1 kB,
+stage view 214.8 kB.
+
+Closed 2026-12-11: records/slice-7/2026-12-11-what-a-dense-app-composes.md

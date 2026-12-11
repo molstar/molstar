@@ -35,6 +35,7 @@ import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
+import { handleMenus } from './handle-menu.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
@@ -226,6 +227,8 @@ export function ShellView(props: ShellViewProps) {
     { unfocused: { leaves: '[data-msui-stage-canvas]' }, listen: on },
   );
   onCleanup(() => ladder.dispose());
+  // a view's handle's press: its places, in every layout (shell §2.1, A view's handle)
+  handleMenus(shell, root);
   // Fullscreen: the model asks, the view does it on the shell's root and writes back what the browser did (its own Esc
   // too); where the page or an iframe forbids it, the model says why.
   const doc = root.ownerDocument;

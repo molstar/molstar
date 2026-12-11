@@ -551,6 +551,29 @@ export class HistoryModel<C = unknown> {
   }
 
   /**
+   * Records a step for a change the caller already made outside `run` (history §1, Record): `checkpoint` is the state
+   * before it, taken by the caller. At once: while a run, group, undo or redo is in flight the edit cannot be placed
+   * after work it predates, so it is a change outside the history (`not-recorded`), as is one not recorded
+   * (`recording`); with checkpoints off it records unsafe, as a run would. True when recorded.
+   */
+  record(label: string, origin: HistoryOrigin, checkpoint: C, options: { readonly target?: string } = {}): boolean {
+    if (this.#busy() || this.#restoring.value || !this.#records(origin, label)) {
+      this.#notRecorded();
+      return false;
+    }
+    const key = historyGroupKey(origin);
+    this.#closeOthers(key);
+    const taken: Checkpoint<C> = this.#checkpointing.value
+      ? { value: checkpoint, epoch: this.#epoch }
+      : {
+          value: undefined,
+          unsafe: { text: this.#labels.checkpointsOff, code: 'checkpoints-off' },
+          epoch: this.#epoch,
+        };
+    return !!this.#record(label, origin, [label], taken, key, options.target);
+  }
+
+  /**
    * Runs `work` as one step: one checkpoint (below the hard limit, even when per-step checkpoints are off), every run
    * inside it part of the step. It fails as a whole (its checkpoint restored) when the work throws, returns a value
    * `failed` says is one, or a run inside failed (unless `onFailure: 'continue'`). In an agent's turn it joins the

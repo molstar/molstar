@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
@@ -68,6 +70,34 @@ describe('Legend, a key', () => {
     expect(bar.getAttribute('aria-label')).toBe('Low to High');
     expect(t.legend.querySelector(`.${classes.caption}`)?.textContent).toBe('Field');
     expect(t.legend.querySelector(`.${classes.ends}`)?.textContent).toBe('LowHigh');
+  });
+
+  it('an entry with a count shows it short, muted and tabular at its end, the exact count in its tip', () => {
+    const { entries } = mount({
+      items: [
+        { label: 'Alpha', color: '#e1405f', count: 24512 },
+        { label: 'Beta', color: null },
+      ],
+    });
+    const [alpha, beta] = entries();
+    const count = alpha.querySelector<HTMLElement>(`.${classes.count}`)!;
+    expect(count.textContent).toBe('24.5K');
+    expect(count.getAttribute('data-tip')).toBe('24,512');
+    expect(alpha.lastElementChild).toBe(count);
+    expect(beta.querySelector(`.${classes.count}`)).toBeNull();
+    const css = readFileSync(path.resolve(import.meta.dirname, '../legend.module.css'), 'utf8');
+    const rule = css.slice(css.indexOf('.count {'), css.indexOf('}', css.indexOf('.count {')));
+    expect(rule).toContain('tabular-nums');
+    expect(rule).toContain('justify-self: end');
+    // an acting entry says its count in its name, between its label and its buttons
+    const acting = mount({
+      items: [{ label: 'Alpha', color: '#e1405f', count: 1200 }],
+      shown: new State(new Set(['Alpha'])),
+      toggle: () => {},
+    });
+    const entry = acting.entries()[0];
+    expect(entry.getAttribute('aria-label')).toBe('Alpha, 1,200');
+    expect(entry.querySelector(`.${classes.count}`)!.nextElementSibling?.hasAttribute('data-eye')).toBe(true);
   });
 
   it('entries are the legend’s own children, so a host’s grid lays them out (a form’s two columns)', () => {

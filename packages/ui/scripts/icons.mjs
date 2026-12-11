@@ -169,6 +169,7 @@ const ICONS = [
   'history',
   'user',
   'bot',
+  'clock',
   // Shapes for a segmented picker of types, beside an app's glyphs: a worm, a line.
   'worm',
   'line-squiggle',

@@ -6,15 +6,15 @@
 
 // The quick allocation tier (`test:perf`) of the toolbar line (stage §3.2): a pointer frame over the stage (the hover
 // label's move and the frame that places it, and the line's idle wait told of the move) allocates nothing warm, and the
-// line does not refit: its fit is measured once a write or a resize, never per frame. The label and its layer are
-// stand-ins.
+// line does not refit: its fit is measured once a write or a resize, never per frame; a resize refits and allocates
+// nothing while the items keep their forms. The label and its layer are stand-ins.
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { State } from '@molstar/core/reactive';
 import { expect, it } from 'vitest';
 import { createRoot, DomHost } from '../../dom/index.js';
 import { type FollowedLabel, type FollowedLayer, HoverFollower } from '../hover-label.js';
-import { ToolbarLineModel } from '../toolbar-line-model.js';
+import { plainItems, ToolbarLineModel } from '../toolbar-line-model.js';
 
 let tick: ((t: number) => void) | undefined;
 DomHost.requestAnimationFrame = (f) => {
@@ -56,7 +56,7 @@ const label: FollowedLabel = {
 
 it('pointerFrame', ({ task }) => {
   const line = new ToolbarLineModel({ compact: new State(false), idleHideMs: 60_000 });
-  line.setItems(4, [92, 100, 116, 104, 92], 3);
+  line.setItems(plainItems(4, [92, 100, 116, 104, 92], 3));
   line.setFree(1040);
   let follower!: HoverFollower;
   createRoot(() => {
@@ -77,5 +77,22 @@ it('pointerFrame', ({ task }) => {
   expect(reads).toBeGreaterThan(0);
   expect(line.fits).toBe(fits);
   expect(line.idle.value).toBe(false);
+  line.dispose();
+});
+
+it('resize', ({ task }) => {
+  // a splitter dragged across the line: its free width a new number each step, its items' forms the same (a fit that
+  // changes copies its value out once: a layout write, not a frame)
+  const line = new ToolbarLineModel({ compact: new State(false) });
+  line.setItems(plainItems(4, [92, 100, 116, 104, 92], 3));
+  line.setFree(1100);
+  const fit = line.layout.value;
+  const fits = line.fits;
+  const { r } = quickCase(task, 'toolbar line: resize', (i) => {
+    line.setFree(1100 + (i % 400));
+  });
+  expect(r.bytesPerStep).toBeLessThan(1);
+  expect(line.fits).toBeGreaterThan(fits);
+  expect(line.layout.value).toBe(fit);
   line.dispose();
 });

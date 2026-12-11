@@ -98,13 +98,14 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       params: () => ({
         id: PD.Text('', { label: 'Archive id' }),
         source: PD.Select('mirror', [
-          ['mirror', 'Archivee'],
-          ['archive', 'Archive Archive'],
+          ['mirror', 'Mirror'],
+          ['archive', 'Main archive'],
           ['afdb', 'Model DB'],
         ]),
         layout: PD.Optional(PD.Text('1')) as PD.Any,
       }),
       fields: { source: { before: 'from' }, layout: { before: 'layout' } },
+      listValues: 'source',
       presets: () => [{ id: 'afdb', title: 'from Model DB', values: { source: 'afdb' }, keywords: ['predictor'] }],
       action: 'Download',
       run: (args) => done(`Downloaded ${args.id} from ${args.source}.`),

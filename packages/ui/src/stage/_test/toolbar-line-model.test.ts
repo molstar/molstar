@@ -10,6 +10,7 @@ import {
   type LineWidths,
   LineSizes,
   lineFit,
+  plainItems,
   ToolbarLineModel,
   ToolbarLineViewMenuBelow,
 } from '../toolbar-line-model.js';
@@ -18,7 +19,7 @@ import {
 // changes.
 
 const fields = [92, 100, 116, 104, 92];
-const base: LineWidths = {
+const base = {
   free: 1200,
   compact: false,
   chip: 0,
@@ -26,11 +27,11 @@ const base: LineWidths = {
   options: fields,
   view: 3,
   viewMenuBelow: ToolbarLineViewMenuBelow,
-};
+} satisfies LineWidths;
 const at = (free: number, more: Partial<LineWidths> = {}) => lineFit({ ...base, ...more, free });
 
 /** What the line holds besides the fields (px), at a fit: the tool group, the view, the options' padding, the gaps. */
-function fixedAt(fit: 'full' | 'view-menu', w: LineWidths = base) {
+function fixedAt(fit: 'full' | 'view-menu', w: typeof base = base) {
   const s = LineSizes;
   const view = fit === 'full' ? 2 * s.pad + w.view * s.button : 2 * s.pad + s.viewMenu;
   const chip = w.chip > 0 ? w.chip + s.gap : 0;
@@ -41,11 +42,11 @@ const fieldsWidth = (n: number) =>
 
 describe('lineFit', () => {
   it('unknown width: full, every field (headless)', () => {
-    expect(at(0)).toEqual({ fit: 'full', shown: 5 });
+    expect(at(0)).toMatchObject({ fit: 'full', shown: 5 });
   });
 
   it('compact: one menu, whatever the width', () => {
-    expect(at(1200, { compact: true })).toEqual({ fit: 'one-menu', shown: 0 });
+    expect(at(1200, { compact: true })).toMatchObject({ fit: 'one-menu', shown: 0 });
   });
 
   it('full from `viewMenuBelow` of free width up, the view as one menu below it', () => {
@@ -61,22 +62,22 @@ describe('lineFit', () => {
     const full = { viewMenuBelow: 400 };
     // every field: exactly the room for all five, then one px less leaves the last one out (and the ⋯ in)
     const all = edges + fixedAt('full') + fieldsWidth(5);
-    expect(at(all, full)).toEqual({ fit: 'full', shown: 5 });
-    expect(at(all - 1, full)).toEqual({ fit: 'full', shown: 4 });
+    expect(at(all, full)).toMatchObject({ fit: 'full', shown: 5 });
+    expect(at(all - 1, full)).toMatchObject({ fit: 'full', shown: 4 });
     // four with the ⋯ beside them
     const four = edges + fixedAt('full') + fieldsWidth(4) + more;
-    expect(at(four, full)).toEqual({ fit: 'full', shown: 4 });
-    expect(at(four - 1, full)).toEqual({ fit: 'full', shown: 3 });
+    expect(at(four, full)).toMatchObject({ fit: 'full', shown: 4 });
+    expect(at(four - 1, full)).toMatchObject({ fit: 'full', shown: 3 });
     // below `viewMenuBelow` the view's buttons are one menu: the room it frees goes to the fields
-    expect(at(700, { viewMenuBelow: 701 })).toEqual({ fit: 'view-menu', shown: 4 });
-    expect(at(701, { viewMenuBelow: 701 })).toEqual({ fit: 'full', shown: 3 });
+    expect(at(700, { viewMenuBelow: 701 })).toMatchObject({ fit: 'view-menu', shown: 4 });
+    expect(at(701, { viewMenuBelow: 701 })).toMatchObject({ fit: 'full', shown: 3 });
   });
 
   it('a line with no room even for the ⋯ beside the tools and the view is one menu', () => {
     const edges = 2 * LineSizes.edge;
     const least = edges + fixedAt('view-menu') + LineSizes.more;
-    expect(at(least)).toEqual({ fit: 'view-menu', shown: 0 });
-    expect(at(least - 1)).toEqual({ fit: 'one-menu', shown: 0 });
+    expect(at(least)).toMatchObject({ fit: 'view-menu', shown: 0 });
+    expect(at(least - 1)).toMatchObject({ fit: 'one-menu', shown: 0 });
   });
 
   it('the chip never yields: it takes its room first, the fields give it', () => {
@@ -87,7 +88,7 @@ describe('lineFit', () => {
   });
 
   it('empty segments take no room: no view, no tools, every field fits sooner', () => {
-    expect(at(600, { view: 0, tools: 0 })).toEqual({ fit: 'view-menu', shown: 5 });
+    expect(at(600, { view: 0, tools: 0 })).toMatchObject({ fit: 'view-menu', shown: 5 });
   });
 });
 
@@ -95,14 +96,14 @@ describe('ToolbarLineModel', () => {
   it('refits only when a width or an item changes (once a write or a resize, never per frame)', () => {
     const compact = new State(false);
     const model = new ToolbarLineModel({ compact });
-    model.setItems(4, fields, 3);
+    model.setItems(plainItems(4, fields, 3));
     model.setFree(1200);
-    expect(model.layout.value).toEqual({ fit: 'full', shown: 5 });
+    expect(model.layout.value).toMatchObject({ fit: 'full', shown: 5 });
     const fits = model.fits;
     // the same values written again: no refit
     model.setFree(1200);
-    model.setItems(4, [...fields], 3);
-    expect(model.layout.value).toEqual({ fit: 'full', shown: 5 });
+    model.setItems(plainItems(4, [...fields], 3));
+    expect(model.layout.value).toMatchObject({ fit: 'full', shown: 5 });
     expect(model.fits).toBe(fits);
     model.setFree(700);
     expect(model.layout.value.fit).toBe('view-menu');
@@ -113,7 +114,7 @@ describe('ToolbarLineModel', () => {
 
   it('takes the app’s `viewMenuBelow`', () => {
     const model = new ToolbarLineModel({ compact: new State(false), viewMenuBelow: 1000 });
-    model.setItems(4, fields, 3);
+    model.setItems(plainItems(4, fields, 3));
     model.setFree(900);
     expect(model.layout.value.fit).toBe('view-menu');
   });
@@ -182,8 +183,8 @@ describe('lineFit with no options', () => {
     const none = { options: [] as number[] };
     const s = LineSizes;
     const least = 2 * s.edge + 2 * s.pad + base.tools * s.button + 2 * s.pad + s.viewMenu + s.gap;
-    expect(at(least, none)).toEqual({ fit: 'view-menu', shown: 0 });
-    expect(at(least - 1, none)).toEqual({ fit: 'one-menu', shown: 0 });
-    expect(at(200, { options: [], view: 0, tools: 12 })).toEqual({ fit: 'one-menu', shown: 0 });
+    expect(at(least, none)).toMatchObject({ fit: 'view-menu', shown: 0 });
+    expect(at(least - 1, none)).toMatchObject({ fit: 'one-menu', shown: 0 });
+    expect(at(200, { options: [], view: 0, tools: 12 })).toMatchObject({ fit: 'one-menu', shown: 0 });
   });
 });

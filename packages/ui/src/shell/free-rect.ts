@@ -236,6 +236,12 @@ export class FreeRect implements BandStates {
   readonly dockedInsets: ReadonlyState<Insets>;
   /** Where the bands lie (shell §2.1, Bands). */
   readonly geometry: ReadonlyState<BandGeometry>;
+  /**
+   * The content's rectangle from the content's own box (shell §2.1, The content share's insets): the box the app's
+   * content fills (in `beside` its pane, in `over` the main area), each inside the pushing bands, to the content's share
+   * (the panes beside it and the docked parts in `over`, the bands over it). Under a maximize, as without it.
+   */
+  readonly contentBoxInsets: ReadonlyState<Insets>;
   readonly #content = new State<ReadonlyMap<ViewRef, number>>(new Map(), sameContent);
 
   /** `options`: where the main area ends (`docking`, default `beside`), how much a band takes (`band.maxShare`). */
@@ -312,6 +318,28 @@ export class FreeRect implements BandStates {
       },
       sameRect,
     );
+    // The content share's insets (shell §2.1): `beside`, the bands over the content (its pane is its box); `over`, the
+    // content fills the main area: the distance from each edge to its share, an edge with a pushing band from its
+    // inner edge (the content's box ends there).
+    this.contentBoxInsets =
+      docking === 'over'
+        ? derive(
+            [docked, beside, this.geometry, chrome.areaState],
+            (d, b, g, area) => {
+              const width = area.width > 0 ? area.width : UnmeasuredArea.width;
+              const height = area.height > 0 ? area.height : UnmeasuredArea.height;
+              const box = contentRectOf(d, b);
+              const c = g === NoBands ? box : insetRect(insetRect(box, g.push), g.over);
+              const of = (push: number, over: number, far: number) => (push > 0 ? over : far);
+              const top = of(g.push.top, g.over.top, c.y);
+              const left = of(g.push.left, g.over.left, c.x);
+              const right = of(g.push.right, g.over.right, Math.max(0, width - c.x - c.width));
+              const bottom = of(g.push.bottom, g.over.bottom, Math.max(0, height - c.y - c.height));
+              return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
+            },
+            sameInsets,
+          )
+        : derive(this.geometry, (g) => (g === NoBands ? NoFreeInsets : g.over), sameInsets);
   }
 
   get content(): ReadonlyState<ReadonlyMap<ViewRef, number>> {

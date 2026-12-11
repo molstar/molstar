@@ -190,3 +190,29 @@ Two layouts as algorithms; column reorder and editing in the table; tabs dragged
 
 MOCKS after GATE 0; LINE, STAGE, STRIPS, COUNT after GATE 1; TABS, TABLE, ZOOM, SMALL after COUNT's merge; TIMELINE,
 MOVE and FIXES after GATE 2.
+
+## Re-plan 2026-12-11
+
+Paused 2026-12-10 by the author; resumed 2026-12-11 ("Yes, resume it"). The base gains the shared-needs branch (core's
+slice-4, Seq\*'s seventh slice, master's bond orders). The authors answered two questions ("Yes, go ahead"): **(1)**
+over and in place are drop targets (U44), reversing docking L2's "over the content is not a drag target" and shell
+D4's "never a drop target"; **(2)** a view over the content without a frame is a card (S1, `overFrame: 'card'`).
+Their rule over all of it: views, placements and runtime modules are configurable and composed by the app, each with
+one default; shared state (selection, hover, history, the address) is never configurable; a module adds its controls
+only when it loads.
+
+- **New needs** ([drafts/inventory.md](drafts/inventory.md), its re-plan table): U44 a view's handle starts the
+  shell's drag, Over and In place on the content's compass (DOCK); U45 a placed view's docked home (DOCK); U46 a tree
+  filter keeping ancestors with kept/total counts (MOVE); U47 `placements.first` (DOCK); U48 every contribution point
+  registers with an undo or takes a reactive list (LINE for the line's points; STRIPS for views, bands and rail items,
+  whose registry it owns).
+- **Widened**: S1 the card (STAGE); S4 the line's and status row's heights in `contentInsets` (STAGE); S7 a share of
+  the free rectangle (STAGE: it owns `region-sizing.ts`); S9 a band header's tone and ink over a dark stage (STRIPS);
+  S2 the over item's face a drag handle (DOCK); C17 the transform as a state, a double-click fits, the range the
+  caller's (ZOOM); C20 over plain row lists (MOVE).
+- **A lane added**: **DOCK** (`briefs/dock.md`, strong): U44, U45, U47, S2's handle; after STAGE's merge (it owns
+  `shell/dock-targets.ts`, `shell/dock-session.tsx`, `placements.ts`'s press order), beside stage 2's lanes.
+- **Order**: LINE, COUNT, STAGE, STRIPS together; then TABS, TABLE, ZOOM, SMALL and DOCK; then TIMELINE, MOVE; GATE 2
+  after all of them (the author's ask: every lane before the look).
+- **Designs**: `shell.md` (D4's drop rule, S1's card, S4, S7, S9, U44, U45, U47, U48), `docking.md` (L2's drop rule),
+  `components.md` (C17, C20, U46).

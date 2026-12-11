@@ -35,6 +35,7 @@ import {
 import { foldPlace, unfoldColumn, unfoldGroup } from './folds.js';
 import { bandEdge, newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
 import { isLayerHome, isShownHome, type ShellMode, type ShellViewDef, type ShowOptions } from './shell-types.js';
+import { orderOf } from './view-registry.js';
 
 /** What the moves read of the model and do to it. */
 export interface MovesHost {
@@ -265,10 +266,10 @@ export function dockTarget(
   const group = findGroup(layout, home);
   if (group && !group.window) {
     const views = group.group.views.filter((v) => v !== ref);
-    const order = def.order ?? Number.POSITIVE_INFINITY;
+    const order = orderOf(def);
     let index = views.length;
     for (let i = 0; i < views.length; i++) {
-      if ((view(views[i])?.order ?? Number.POSITIVE_INFINITY) > order) {
+      if (orderOf(view(views[i])) > order) {
         index = i;
         break;
       }

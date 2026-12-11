@@ -10,7 +10,9 @@
 import { describe, expect, it } from 'vitest';
 import { bandOf, bandsOf, findGroup, MinBandSize, validateLayout } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
+import { keyOf, viewIdOf, viewRef } from '../shell-types.js';
 import { putBackMenu } from '../view-menu.js';
+import { submenuRows } from '../../components/context-menu/context-menu.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -108,7 +110,9 @@ describe('hidden in place', () => {
     expect(s.layout.value.hidden).toContain('ruler');
     expect(s.bands.geometry.value.boxes.some((b) => b.ref === 'ruler')).toBe(false);
     const back = putBackMenu(s)!;
-    back.items!.find((i) => i.label === 'Put back Ruler')!.run();
+    submenuRows(back)
+      .find((i) => i.label === 'Put back Ruler')!
+      .run();
     expect(s.placements.placed('ruler')).toEqual({ placement: 'band', side: 'bottom' });
     expect(s.bands.modeOf('ruler')).toBe('push');
     expect(s.bands.of('ruler')?.size).toBe(70);
@@ -440,5 +444,18 @@ describe('folded', () => {
   it('stacks the folded buttons in the corner the app picks', () => {
     expect(new ShellModel().bands.foldTo).toBe('top-right');
     expect(new ShellModel({ band: { foldTo: 'bottom-left' } }).bands.foldTo).toBe('bottom-left');
+  });
+});
+
+describe('an instance’s ref', () => {
+  it('its id and key, the same read again and past the ids kept (`viewIdOf` keeps the ids it sliced)', () => {
+    expect(viewIdOf('track')).toBe('track');
+    for (let i = 0; i < 1200; i++) {
+      const ref = viewRef(`plot${i % 700}`, `k${i}`);
+      expect(viewIdOf(ref)).toBe(`plot${i % 700}`);
+      expect(viewIdOf(ref)).toBe(`plot${i % 700}`);
+      expect(keyOf(ref)).toBe(`k${i}`);
+    }
+    expect(viewIdOf('a#b#c')).toBe('a');
   });
 });

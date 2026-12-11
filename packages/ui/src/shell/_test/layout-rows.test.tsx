@@ -14,6 +14,7 @@ import { ShellModel, type ShellOptions } from '../shell-model.js';
 import { paneMenu, railMenu, viewMenu } from '../view-menu.js';
 import { mountDocked } from './dock-geometry.js';
 import { type Mounted, probeView } from './fixture.js';
+import { submenuRows } from '../../components/context-menu/context-menu.js';
 
 // ⋯'s layout rows (shell D2, D11): the order, each row the person's operation, gated by what the person may arrange.
 
@@ -103,9 +104,9 @@ describe('⋯’s layout rows', () => {
   it('Layouts › lists the app’s named layouts, each applying one, undoable; Reset layout resets', () => {
     const m = mount();
     const layouts = row(m, 'layouts');
-    expect(layouts.items!.map((i) => i.label)).toEqual(['Default', 'Notes at the left']);
+    expect(submenuRows(layouts).map((i) => i.label)).toEqual(['Default', 'Notes at the left']);
     const before = m.shell.layout.value;
-    layouts.items![1].run();
+    submenuRows(layouts)[1].run();
     expect(m.shell.layout.value).not.toBe(before);
     expect(m.shell.canUndoLayout.value).toBe(true);
     m.shell.undoLayout();
@@ -120,27 +121,27 @@ describe('⋯’s layout rows', () => {
   });
 
   const marked = (m: Mounted) =>
-    row(m, 'layouts')
-      .items!.filter((i) => i.checked)
+    submenuRows(row(m, 'layouts'))
+      .filter((i) => i.checked)
       .map((i) => i.id);
 
   it('Layouts › marks the layout applied (a radio row checked) until the person edits the layout, then none', () => {
     const m = mount();
     // a fresh start is the default layout
     expect(marked(m)).toEqual(['layout:default']);
-    row(m, 'layouts').items![1].run();
+    submenuRows(row(m, 'layouts'))[1].run();
     expect(marked(m)).toEqual(['layout:notes-left']);
     // the person's edit: none is marked
     m.shell.move('files', { kind: 'float', rect: { x: 10, y: 10, width: 200, height: 150 } }, { by: 'person' });
     flush();
     expect(marked(m)).toEqual([]);
     // applied again: marked again; another one moves the mark
-    row(m, 'layouts').items![1].run();
+    submenuRows(row(m, 'layouts'))[1].run();
     expect(marked(m)).toEqual(['layout:notes-left']);
-    row(m, 'layouts').items![0].run();
+    submenuRows(row(m, 'layouts'))[0].run();
     expect(marked(m)).toEqual(['layout:default']);
     // a reset is the default layout
-    row(m, 'layouts').items![1].run();
+    submenuRows(row(m, 'layouts'))[1].run();
     row(m, 'reset').run();
     expect(marked(m)).toEqual(['layout:default']);
   });
@@ -148,7 +149,7 @@ describe('⋯’s layout rows', () => {
   it('Layouts › the mark is not marked on a stored start, and goes with a restore', () => {
     const m = mount({ layout: two[1].layout });
     expect(marked(m)).toEqual([]);
-    row(m, 'layouts').items![1].run();
+    submenuRows(row(m, 'layouts'))[1].run();
     expect(marked(m)).toEqual(['layout:notes-left']);
     m.shell.restore(two[0].layout);
     expect(marked(m)).toEqual([]);
@@ -156,7 +157,7 @@ describe('⋯’s layout rows', () => {
 
   it('Layouts › the mark stays through writes the person did not make: a late view, a part’s fold, a resize of the area, the app’s own moves', () => {
     const m = mount();
-    row(m, 'layouts').items![1].run();
+    submenuRows(row(m, 'layouts'))[1].run();
     m.shell.move('notes', { kind: 'float', rect: { x: 10, y: 10, width: 400, height: 300 } });
     m.shell.registerViews([probeView('late', { home: 'left' }).def]);
     flush();
@@ -190,7 +191,7 @@ describe('⋯’s layout rows', () => {
   ])('Layouts › the person’s %s clears the mark', (_, edit) => {
     const m = mount();
     m.shell.setWidth(1000);
-    row(m, 'layouts').items![1].run();
+    submenuRows(row(m, 'layouts'))[1].run();
     expect(marked(m)).toEqual(['layout:notes-left']);
     edit(m.shell);
     flush();

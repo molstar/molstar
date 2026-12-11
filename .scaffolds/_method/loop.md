@@ -16,7 +16,9 @@ fold-back it applies ("the <previous> slice's loop with its fold-back, B1–Bn, 
 
 **<n> lanes at once** (the author, <date>: "<their words>"). What runs together is limited by files, not by kind
 (plan, Order and parallelism): never two lanes in one file, never two on <the parts one lane owns at a time>, never
-two heavy test runs at once.
+two heavy test runs at once. Memory bounds them too: a lane runs its own folders' tests with at most two workers, and
+the orchestrator runs the full lanes at a merge, one command at a time, never beside a lane's run (slice-7: three lanes'
+full runs nearly exhausted the machine).
 
 - **A lane that needs another's unmerged work merges that branch** rather than wait; the other merges first, and the
   brief says so (two lanes so landed with no rework). This is for a branch the lane needs at its start: a change the
@@ -89,9 +91,11 @@ two heavy test runs at once.
      findings row (`features-planned.ts --brief` fails an item the row leaves unanswered); an unticked item goes back to
      the lane or into `fixes.md`. A design's "Built" note lists ticked
      items only.
-   - **look**, when something is drawn: the orchestrator looks itself, every time, in a **visible** pane, light and
-     dark (a hidden pane is never evidence: the pane's state read before every look and the pane shown, the findings
-     row saying "visible"; a finding was once logged from a hidden pane, where no frame runs until an input). For an
+   - **look**, when something is drawn: the orchestrator looks itself, every time and before the merge, in a
+     **visible** pane at 800 and 1440, light and dark, at least one story composing the part as an app would (several
+     on one grid, in a docked layout, stacked); a layout rule no story shows is a browser-tier case (slice-7: every
+     look bug passed its review and jsdom, found after the gate) (a hidden pane is never evidence: the pane's state
+     read before every look and the pane shown, the findings row saying "visible"; a finding was once logged from a hidden pane, where no frame runs until an input). For an
      interactive part it drives each gesture of the part's matrix row
      with real pointer events (click, a pointer path for hover, a press that could start a drag, keys) and says what
      each did, compared with the design's mock, gesture by gesture. A screenshot is evidence only
@@ -251,7 +255,9 @@ where cheap, never fixed on the way; the next plan is written from it.
 **The novice pass** runs after the last lane that draws: a light agent plays a user in a visible browser with a task
 script per new view (a pointer path onto each menu and submenu), split by groups from the start. The orchestrator
 compares what it finds with the design's mock, gesture by gesture, and reproduces every bug it reports in a
-visible pane before placing it. **Use is continuous**: the author's use as lanes
+visible pane before placing it. The novice's brief names its tools' limits (an instant drag sees no target, no wheel,
+the preset viewport for clicks); a drag finding is reproduced with a stepped pointer path or a browser-tier case
+(slice-7: three drag findings not reproduced). **Use is continuous**: the author's use as lanes
 merge is the use gate. At both, each finding is fixed or placed (`fixes.md`, a lane, the TODO, a drift note) and
 counted by kind in a row of `findings.md`.
 

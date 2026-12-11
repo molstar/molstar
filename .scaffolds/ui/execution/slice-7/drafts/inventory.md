@@ -78,3 +78,30 @@ core's (its slice-4); a count formatter in `@molstar/core`'s `util` is here, sin
 - **Two layouts as algorithms** (nested circles packed with a relax step; a layered layout of a directed acyclic
   graph): `@molstar/core`'s geometry, with no caller in the shared packages; proposed to core when a package draws one
   (Gate 0, question 1).
+
+## Re-plan 2026-12-11: needs added and widened
+
+| # | Need | Asked by | On the base | Verdict | Lane |
+|---|---|---|---|---|---|
+| U44 | **A view's handle starts the shell's drag**: an element the app marks as a view's handle; the content's compass offers **Over** and **In place** beside its sides, for a view whose placements allow them; each drop one `place`; a press without a drag opens the same places as a menu | a view moved between over, beside and in place by its grip or its chip on the line | the drag starts only from a frame the shell draws; the content's centre floats a window (docking L2) | missing | DOCK |
+| U45 | **A placed view's docked home**: closing it (`off`, or `home`) returns it to its tab at its `order`; while away, its group shows the next view | a part that lives in a column and is taken out over or beside the content | `place(ref, 'off')` hides it; its group's place not kept for a placement | missing | DOCK |
+| U46 | **A tree filter** beside `flattenTree`: each match's ancestors kept, every kept parent its kept/total count | a tree filtered by name, its groups saying how many remain | `flattenTree` flattens open rows only | missing | MOVE |
+| U47 | **A view's first placement** (`placements.first`), in place of `pressTarget`'s fixed order (beside, over, replace) | a view whose first place is over | `pressTargets`' fixed order (`shell/placements.ts`) | missing | DOCK |
+| U48 | **Contributions that come and go**: every point (line items and tool groups, View-menu rows, bands, views, rail items) takes a register-with-undo or a reactive list, so a module not loaded draws nothing, never something greyed | runtime modules adding their controls only when they load | `registerViews` adds; line items and menu rows are given once | partly | LINE (the line's), STRIPS (views, bands, rail) |
+| S1+ | **Over without a frame is a card**: raised, no header, no ✕, the content dimmed to 60 %, a maximum size, inset by the line and the status row | a drawing over the content whose marks never mix with the content's | — | widened | STAGE |
+| S4+ | `contentInsets` includes the line's and the status row's heights | the camera centred clear of the chrome | — | widened | STAGE |
+| S7+ | `region.size` also a share of the free rectangle | a view at a share, not px | — | widened | STAGE |
+| S9+ | A band with a header keeps the surface's tone and ink over a dark stage | strips over a dark ground | — | widened | STRIPS |
+| S2+ | The over item's face is also a drag handle | the chip on the line moved like the view | — | widened | DOCK |
+| C17+ | The transform readable as a state by a drawing redrawn every frame; a double-click on the ground fits; the range the caller's | a live simulated drawing | — | widened | ZOOM |
+| C20+ | The eye drag over plain row lists (`ViewRow`) as well as trees and legends | lists of switchable rows | — | widened | MOVE |
+
+## Re-plan 2026-12-11: not upstream
+
+- **One panel with switchable looks** (a tree, a map, a graph of the same rows): a composition of `TabStrip` or a
+  select over the app's own bodies.
+- **A force-layout map and a node-link graph**: the app draws them on `ZoomView`; their algorithms stay with core's C2
+  (no caller in the shared packages).
+- **Group by**: an app's choice of its rows' grouping; the tree draws what it is given.
+- **A planes and slices control**: specific to volumes.
+- **Picking per region**: the app's renderer.

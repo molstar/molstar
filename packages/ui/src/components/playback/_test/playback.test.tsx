@@ -347,7 +347,7 @@ describe('the timeline row', () => {
     const d = mount(() => (
       <TimelineRow model={new Durationless()} actions={() => <button type="button" aria-label="Mode" />} />
     ));
-    expect(d.container.querySelector('[role=group]')?.lastElementChild?.getAttribute('aria-label')).toBe('Mode');
+    expect([...d.container.querySelectorAll('[role=group] button')].at(-1)?.getAttribute('aria-label')).toBe('Mode');
     counted.dispose();
   });
 });

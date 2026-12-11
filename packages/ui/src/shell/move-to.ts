@@ -76,7 +76,9 @@ export function moveToPending(shell: ShellModel): Promise<void> | undefined {
 
 /** A place Move to lists: a zone that moves, or is refused with words (a lock, a join, a group too small). */
 const listed = (z: DockZone) =>
-  (!!z.guide || !!z.unboxed) && (!z.refused || (z.refused !== 'unchanged' && z.refused !== 'nowhere'));
+  z.target.kind !== 'place' &&
+  (!!z.guide || !!z.unboxed || !!z.listed) &&
+  (!z.refused || (z.refused !== 'unchanged' && z.refused !== 'nowhere'));
 
 /** The rail's group joins by its slot (the rail's own row), never by a second Join of the same place. */
 const railJoin = (zones: readonly DockZone[]) => {
@@ -141,6 +143,13 @@ export function moveToZone(
 ): string | undefined {
   const t = shell.labels;
   const title = shell.paneTitle(ref).value;
+  // over the content or in its place (shell §3.10): a placement, its refusal in the view's words
+  if (zone.target.kind === 'place') {
+    const r = shell.place(ref, zone.target.placement, undefined, { by });
+    if (!r.ok) return r.reason;
+    hosts.get(shell)?.moved(ref, say ? t.moved(title, zone.label) : undefined);
+    return undefined;
+  }
   const refused = shell.move(ref, zone.target, { by });
   if (refused) {
     const who = refused.ref ? shell.paneTitle(refused.ref).value : title;
@@ -191,7 +200,8 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
     if (!pending) return undefined;
     let filled: readonly ContextMenuItem[] | undefined;
     void pending.then(() => {
-      filled = moveToMenu(shell, ref)?.items ?? [];
+      const items = moveToMenu(shell, ref)?.items;
+      filled = typeof items === 'function' ? items() : (items ?? []);
     });
     return {
       id: 'move-to',

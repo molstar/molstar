@@ -116,6 +116,13 @@ export const Assistant = make({ menu: { initial: 'paint the clusters red', assis
 /** No model set up: a quiet way to the setup. */
 export const AssistantNotSetUp = make({ menu: { assistant: fakeAssistant(false) } });
 
+/**
+ * A command's values as rows (commands §5.6): typed with the command's words, one row per value of its source select
+ * ("Download sample · Main archive"; Model DB is a preset of its own, so it has no second row). Enter on one opens
+ * the command with that value, its form since a field is still required.
+ */
+export const ValuesAsRows = make({ menu: { initial: 'download sample archive' } });
+
 /** Opened for one command from elsewhere: Esc closes the menu. */
 export const Direct = make({ open: ['file.download'], menu: { direct: true } });
 

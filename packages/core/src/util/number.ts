@@ -192,3 +192,42 @@ function float32ByStrings(v: number): string {
   }
   return String(v);
 }
+
+/** How `formatCount` writes a count. */
+export interface FormatCountOptions {
+  /** `exact`: the locale's separators (`24,512`); `short`: compact notation (`24.5K`). Default `exact`. */
+  style?: 'exact' | 'short';
+  /** A total the count is of: `1,000 of 24,512`, both parts in the style. */
+  of?: number;
+  /** An approximate count: prefixed with `≈`. */
+  estimate?: boolean;
+  /** A BCP 47 locale. Default `en-US` (the packages' words are English). */
+  locale?: string;
+}
+
+const CountFormats = new Map<string, Intl.NumberFormat>();
+
+function countFormat(locale: string, style: 'exact' | 'short'): Intl.NumberFormat {
+  const key = `${style}|${locale}`;
+  let f = CountFormats.get(key);
+  if (!f) {
+    f =
+      style === 'short'
+        ? new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short', maximumFractionDigits: 1 })
+        : new Intl.NumberFormat(locale);
+    CountFormats.set(key, f);
+  }
+  return f;
+}
+
+/**
+ * A count in words, the one way a tree, a table, a legend and a status line say it: `24,512` (exact, the locale's
+ * separators), `24.5K` (short, `Intl.NumberFormat`'s compact notation), `1,000 of 24,512` (`of`), `≈24,512`
+ * (`estimate`). A non-finite or negative count is written as `Intl` writes it (`∞`, `NaN`, `-5`). Formatters are
+ * cached per locale and style.
+ */
+export function formatCount(n: number, options?: FormatCountOptions): string {
+  const f = countFormat(options?.locale ?? 'en-US', options?.style ?? 'exact');
+  const text = options?.of === undefined ? f.format(n) : `${f.format(n)} of ${f.format(options.of)}`;
+  return options?.estimate ? `≈${text}` : text;
+}

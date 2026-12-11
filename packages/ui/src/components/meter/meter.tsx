@@ -7,7 +7,7 @@
  */
 
 import { derive } from '@molstar/core/reactive';
-import { type MaybeReactive, uniqueId } from '../../dom/index.js';
+import { type Child, type MaybeReactive, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { classes } from './_generated/meter.module.css.js';
 
@@ -25,6 +25,11 @@ export interface MeterProps {
   max?: number;
   /** The value in words, shown at its end and read (`aria-valuetext`); default the share in percent ("42%"). */
   format?: (value: number, min: number, max: number) => string;
+  /**
+   * A place on the track worth naming (a limit, a target): a 1px tick through the track at `at` (a value between `min`
+   * and `max`, clamped to the track), its `label` in the track's tip and after the value in `aria-valuetext`.
+   */
+  mark?: { at: number; label: string };
   class?: string;
 }
 
@@ -44,6 +49,11 @@ const percent = (value: number, min: number, max: number) => `${Math.round(100 *
  * A small meter (styles §10, small parts): its label muted, a bar 4px high (its track the sunken surface, its fill the
  * accent) and its value in words, on one line a row high. `role="meter"` with `aria-valuenow`, `aria-valuemin`,
  * `aria-valuemax` and `aria-valuetext`, named by its label. Not a control: it takes no focus and no press.
+ *
+ * Rules: the fill's share is clamped to the track; a value past `max` (under `min`) is also drawn past the end: the
+ * meter's `data-over` (`data-under`) and a notch on the track's end, so a full bar never reads as an exact one (the
+ * words say the real value). A `mark` is a 1px tick through the track at its place, its words in the track's tip and
+ * after the value's in `aria-valuetext`; the tick is decoration (`aria-hidden`), the words are the meaning.
  */
 export function Meter(props: MeterProps) {
   // bounds given the wrong way round are taken in order (ARIA's min is never over its max)
@@ -55,6 +65,10 @@ export function Meter(props: MeterProps) {
   // ARIA's value stays within its bounds; the real value, past them, is in the words (`aria-valuetext`)
   const now = derive(value, (v) => String(Number.isNaN(v) ? min : Math.min(max, Math.max(min, v))));
   const text = derive(value, (v) => format(v, min, max));
+  const mark = props.mark;
+  const spoken = mark ? derive(text, (t) => `${t}, ${mark.label}`) : text;
+  const over = derive(value, (v) => (v > max ? '' : undefined));
+  const under = derive(value, (v) => (v < min ? '' : undefined));
   return (
     <div
       class={props.class ? `${classes.meter} ${props.class}` : classes.meter}
@@ -63,17 +77,41 @@ export function Meter(props: MeterProps) {
       aria-valuemin={String(min)}
       aria-valuemax={String(max)}
       aria-valuenow={now}
-      aria-valuetext={text}
+      aria-valuetext={spoken}
+      data-over={over}
+      data-under={under}
     >
       <span class={classes.label} id={id}>
         {props.label}
       </span>
-      <span class={classes.track} aria-hidden="true">
+      <span class={classes.track} aria-hidden="true" data-tip={mark?.label}>
         <span class={classes.fill} style={derive(share, (s) => `inline-size: ${s * 100}%`)} />
+        {mark ? (
+          <span
+            class={classes.mark}
+            style={`inset-inline-start: calc(${meterShare(mark.at, min, max)} * (100% - 1px))`}
+          />
+        ) : undefined}
       </span>
       <span class={classes.value} aria-hidden="true">
         {text}
       </span>
     </div>
   );
+}
+
+/** A list of meters on shared columns. */
+export interface MeterListProps {
+  children?: Child;
+  class?: string;
+}
+
+/**
+ * Meters one under another on shared columns (styles §10, small parts): the labels in one column, the tracks in the
+ * next, the values in the last, each meter a subgrid across them, so every track starts and ends on one line down the
+ * list. Why a list of its own: a meter alone sizes its label and value to their own words, and stacked meters' tracks
+ * would start and end where each one's words end.
+ */
+export function MeterList(props: MeterListProps) {
+  return <div class={props.class ? `${classes.list} ${props.class}` : classes.list}>{props.children}</div>;
 }

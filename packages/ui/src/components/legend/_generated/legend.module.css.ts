@@ -13,6 +13,7 @@ export const classes = {
   'acts': 'msui-legend-acts',
   'bar': 'msui-legend-bar',
   'caption': 'msui-legend-caption',
+  'count': 'msui-legend-count',
   'dot': 'msui-legend-dot',
   'ends': 'msui-legend-ends',
   'eye': 'msui-legend-eye',
@@ -115,6 +116,17 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
+}
+
+.msui-legend-count {
+  color: var(--msui-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  justify-self: end;
+}
+
+.msui-legend-item[data-counted] {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
 }
 
 .msui-legend-header {
