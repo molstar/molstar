@@ -20,7 +20,10 @@
 
 ## Decision
 
-<!-- What is decided, in sections. The `## In the specs` table maps each decision the code follows to its spec. -->
+<!-- What is decided, in sections. The `## In the specs` table maps each decision the code follows to its spec. A
+     decision that changes what a spelling writes or reads for an item (an id, a key, a tag) has a table of every place
+     the item can sit, what it writes and reads there and the round trip; the gate that agrees the design reads it, and
+     the lane's tests take a case a row (a rule stated for the common place broke the round trip in two others). -->
 
 ## Defaults
 

@@ -105,6 +105,8 @@ export interface FrameInput {
   readonly folds?: Readonly<Record<string, readonly string[]>>;
   /** Each section's folded track groups, where its viewport gives none (an export's `groups`): part of the key. */
   readonly groups?: Readonly<Record<string, readonly string[]>>;
+  /** A folded section's lit item in words, by section address (the host's): part of the key by identity. */
+  readonly lit?: Readonly<Record<string, string>>;
   /**
    * The sections that draw a ruler rail, by address (_spec/README.md "Render", Navigators): part of the key by
    * identity (a caller keeps the record while it holds). Which of them can move (`railsActive`) is not: it is set on
@@ -166,6 +168,7 @@ class KeyParts {
   windows = false;
   folds: FrameInput['folds'] = undefined;
   groups: FrameInput['groups'] = undefined;
+  lit: FrameInput['lit'] = undefined;
   rails: FrameInput['rails'] = undefined;
   rowsZoom: FrameInput['rowsZoom'] = undefined;
   headers: FrameInput['headers'] = undefined;
@@ -198,6 +201,7 @@ class KeyParts {
       this.windows === (input.windows ?? false) &&
       this.folds === input.folds &&
       this.groups === input.groups &&
+      this.lit === input.lit &&
       this.rails === input.rails &&
       this.rowsZoom === input.rowsZoom &&
       this.headers === input.headers &&
@@ -222,6 +226,7 @@ class KeyParts {
     this.cvdSafe = input.cvdSafe ?? false;
     this.folds = input.folds;
     this.groups = input.groups;
+    this.lit = input.lit;
     this.figure = input.figure ?? false;
     this.fillHeight = input.fillHeight ?? Number.NaN;
     this.compact = input.textDensity === 'compact';
@@ -240,7 +245,7 @@ class KeyParts {
     let vp = this.viewport ? `${this.start}:${this.end}` : 'all';
     if (this.viewports)
       for (const [a, v] of Object.entries(this.viewports).sort(([x], [y]) => (x < y ? -1 : 1)))
-        vp += `|${a}=${v.start}:${v.end}${v.scale !== undefined ? `@${v.scale}` : ''}${v.top ? `^${v.top}` : ''}`;
+        vp += `|${a}=${v.start}:${v.end}${v.scale !== undefined ? `@${v.scale}` : ''}${v.top ? `^${v.top}` : ''}${v.folded !== undefined ? `~${v.folded}` : ''}`;
     return [
       this.model,
       this.view,
@@ -258,6 +263,7 @@ class KeyParts {
       this.rails ? `rails:${Object.keys(this.rails).sort().join(',')}` : '',
       this.rowsZoom ? `rows:${this.rowsZoom.minPx}:${this.rowsZoom.maxPx}:${this.rowsZoom.enabled}` : '',
       this.headers ? `headers:${this.headersVersion}` : '',
+      this.lit ? `lit:${JSON.stringify(this.lit)}` : '',
       configKey,
     ].join('|');
   }
@@ -471,6 +477,7 @@ export class Renderer {
         ...(input.windows ? { windows: true } : {}),
         ...(input.folds ? { folds: input.folds } : {}),
         ...(input.groups ? { groups: input.groups } : NoGroups),
+        ...(input.lit ? { lit: input.lit } : NoGroups),
         ...(input.rails ? { rails: input.rails } : {}),
         ...(input.rowsZoom ? { rowsZoom: input.rowsZoom } : {}),
         ...(input.headers ? { headers: input.headers } : {}),

@@ -18,3 +18,4 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 | slice-1 | [2026-12-08-slice-1.md](slice-1/2026-12-08-slice-1.md) |
 | slice-2 | [2026-12-09-slice-2.md](slice-2/2026-12-09-slice-2.md) |
 | slice-3 | [2026-12-09-slice-3.md](slice-3/2026-12-09-slice-3.md) |
+| slice-4 | [2026-12-10-slice-4.md](slice-4/2026-12-10-slice-4.md) |

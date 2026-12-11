@@ -134,6 +134,14 @@ export interface KindSpec {
    * change, not an `order` one (`classifyChanges` with the language). Default false: children are a set by id.
    */
   readonly ordered?: boolean;
+  /**
+   * Whether a node's id may be left implied by its head in text (_spec/codecs.md "Codecs", An implied id): the
+   * S-expression printer writes `(cell …)` for a node of kind `cell` whose id is `cell`, and a reader told the kind
+   * (`idIsHeadOf`) gives such a node its head as its id when none is written; any other id prints. Only on a kind that is
+   * an id, carries ids (`ids: 'required'`) and is no data form: a node with no id would print as one whose id is its
+   * head. Default false: every id printed.
+   */
+  readonly idIsHead?: true;
 }
 
 export interface Language {
@@ -174,6 +182,13 @@ export interface UnitsHook {
 export function dataFormsOf(languages: Iterable<Language>): ReadonlySet<string> {
   const out = new Set<string>();
   for (const l of languages) for (const [kind, spec] of Object.entries(l.kinds)) if (spec.data) out.add(kind);
+  return out;
+}
+
+/** The kinds whose id a language leaves implied by their head (`KindSpec.idIsHead`): what a reader of its text is told. */
+export function idIsHeadOf(languages: Iterable<Language>): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const l of languages) for (const [kind, spec] of Object.entries(l.kinds)) if (spec.idIsHead) out.add(kind);
   return out;
 }
 

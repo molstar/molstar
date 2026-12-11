@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatch, type Op } from '../../patch.js';
 import type { DefResolver } from '../../schema/index.js';
 import { normalize, validate } from '../../schema/index.js';
-import { address, type Node, parseAddress, type Value } from '../../tree/index.js';
+import { address, isUnder, type Node, parseAddress, type Value } from '../../tree/index.js';
 import { PatchDefsLanguage as L } from '../conformance-defs.js';
 
 function random(seed: number) {
@@ -355,8 +355,6 @@ function rebind(mid: Node, first: Op, next: Rng, leaf: () => Node): Op | undefin
   if (!others.length) return undefined;
   return { op: 'move', at: pick(next, others).path, parent, place: { last: true }, rename: id };
 }
-
-const isUnder = (a: readonly string[], p: readonly string[]) => p.length <= a.length && p.every((x, i) => a[i] === x);
 
 function resolveIds(root: Node, ids: readonly string[]): Node | undefined {
   let n: Node | undefined = root;

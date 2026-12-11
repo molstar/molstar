@@ -233,13 +233,18 @@ function read(
  */
 export type Form = SNode;
 
-/** How a reader reads forms: which kinds are data forms, and the dialect of its words. */
+/** How a reader reads forms: which kinds are data forms, which leave their id implied, and the dialect of its words. */
 export interface ReadOptions {
   /**
    * Kinds whose positional items are values (`args`), not an id and children (a language's `dataFormsOf`); joined with
    * the operator kinds (`OperatorKinds`), which are data forms with no language.
    */
   readonly dataForms?: ReadonlySet<string>;
+  /**
+   * Kinds whose id is their head where none is written (a language's `idIsHeadOf`, `KindSpec.idIsHead`): `(cell …)` of
+   * such a kind reads as the node of id `cell`. Never a data form's (it has no id).
+   */
+  readonly idIsHead?: ReadonlySet<string>;
   /**
    * How a bare word reads (tree/atoms.ts): `strings` (the default) a string, `typed` a symbol or a quantity, an address
    * an address atom. A kind, an id and a keyword are strings in both; the tagged forms read the same in both.
@@ -254,7 +259,12 @@ export interface ReadOptions {
   readonly remarks?: boolean;
 }
 
-const NoDataForms: ReadonlySet<string> = new Set();
+const None: ReadonlySet<string> = new Set();
+/** The kinds the reader is told of, as its walk passes them down. */
+const headsOf = (options: ReadOptions): DataForms => ({
+  forms: options.dataForms ?? None,
+  idIsHead: options.idIsHead ?? None,
+});
 
 /** Every top-level form of `text`, or its first syntax issue (an offset into the text). */
 export function readForms(
@@ -272,7 +282,7 @@ export function formToValue(
   options: ReadOptions = {},
 ): { readonly value: Value; readonly issues: Issue[] } {
   const issues: Issue[] = [];
-  const value = toValue(form, path, issues, options.dataForms ?? NoDataForms);
+  const value = toValue(form, path, issues, headsOf(options));
   return { value, issues };
 }
 
@@ -290,20 +300,24 @@ export function parseSexpr(text: string, options: ReadOptions = {}): Decoded {
     const at = forms.length > 1 ? forms[1].start : (forms[0]?.start ?? 0);
     return { issues: [issue('repr.codec.sexpr.shape', 'The text must hold exactly one node, a form', at)] };
   }
-  const data = options.dataForms ?? NoDataForms;
+  const data = headsOf(options);
   const remarks = (xs: SNode[]) => withRemarks(xs, [], issues, data, () => {});
-  const node = toNode(forms[0], [], issues, data, remarks(head), remarks(tail));
+  const node = toNode(forms[0], [], issues, data, remarks(head), remarks(tail), true);
   return issues.length ? { issues } : { node, issues };
 }
 
-type DataForms = ReadonlySet<string>;
+/** The kinds a reader is told of: the data forms (`dataForms`) and those whose id is their head (`idIsHead`). */
+interface DataForms {
+  readonly forms: ReadonlySet<string>;
+  readonly idIsHead: ReadonlySet<string>;
+}
 
 /**
  * Whether a kind is a data form (its items values, `args`, never an id and children): one of the caller's `dataForms`
  * or an operator, which every reader takes with no language. The one predicate of every reader site (_spec/codecs.md
  * "Codecs").
  */
-const isDataForm = (data: DataForms, kind: string): boolean => data.has(kind) || isOperator(kind);
+const isDataForm = (data: DataForms, kind: string): boolean => data.forms.has(kind) || isOperator(kind);
 
 /** A remark read before its anchor is known: `at` only when its form says it (`:$at`). */
 type Pending = Omit<Remark, 'at'> & { readonly at?: RemarkAnchor };
@@ -421,6 +435,8 @@ function toNode(
   data: DataForms,
   head: readonly Pending[] = [],
   tail: readonly Pending[] = [],
+  /** The tree's own nodes, the root and its children down: where an id may be implied, never in a value. */
+  spine = false,
 ): Node {
   const [kindForm, ...items] = s.items;
   if (kindForm?.t !== 'atom' || !kindForm.word) {
@@ -502,6 +518,9 @@ function toNode(
       issues.push(issue('repr.tree.node.id', 'Not an id', at.start, [...path, 'id'], IdHint));
     else node.id = id;
     k = 1;
+  } else if (spine && data.idIsHead.has(kind) && IdWord.test(kind)) {
+    // an implied id: the head read back as the id, on the tree's own nodes only (_spec/codecs.md "Codecs", An implied id)
+    node.id = kind;
   }
   const params = pairs(
     rest.slice(k),
@@ -514,7 +533,7 @@ function toNode(
         // a remark that says its anchor is this node's, never the child's head
         for (const r of before) if (r.at) place(r, r.at);
         const head = before.filter((r) => !r.at);
-        node.children.push(toNode(child, [...path, 'children', node.children.length], issues, data, head));
+        node.children.push(toNode(child, [...path, 'children', node.children.length], issues, data, head, [], spine));
       } else {
         for (const r of before) place(r, 'tail');
         issues.push(

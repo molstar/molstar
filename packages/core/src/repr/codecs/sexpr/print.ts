@@ -47,9 +47,10 @@ export interface PrintOptions {
   /** A column longer than this prints elided, its first `head` values shown (default 8). */
   readonly head?: number;
   /**
-   * The language whose declared column params print as plain lists, and whose declared plain `ref` params print an
-   * address atom bare; every other column is tagged (`(:$column int32 :values [1 2])`), every other address atom tagged
-   * under `strings` (`(:$addr "/a")`). Without one, every column and (under `strings`) every address atom is tagged.
+   * The language whose declared column params print as plain lists, whose declared plain `ref` params print an
+   * address atom bare, and whose `idIsHead` kinds leave an id equal to their head unwritten; every other column is
+   * tagged (`(:$column int32 :values [1 2])`), every other address atom tagged under `strings` (`(:$addr "/a")`).
+   * Without one, every column and (under `strings`) every address atom is tagged, and every id written.
    */
   readonly language?: Language;
   /** The languages its slots name. */
@@ -115,14 +116,22 @@ function printer({ head, atoms, which, oneLine, order, resolve }: Printing) {
     if (at.where) parts.push(['where', JSON.stringify(at.where)]);
     return { open: '(', parts };
   }
-  /** A node, in `lang` when its place says (a child its parent's; a slot's node the slot's language). */
-  function nodeDoc(node: Node, lang?: Language): Doc {
+  /**
+   * A node, in `lang` when its place says (a child its parent's; a slot's node the slot's language); `spine` on the
+   * tree's own nodes (the root and its children down), the only place an id is left implied.
+   */
+  function nodeDoc(node: Node, lang?: Language, spine = false): Doc {
     assertPrintable(node);
     const spec = lang ? own(lang.kinds, node.kind) : undefined;
     const placed: Placed | undefined = placeRemarks(node, which);
     const parts: [string | null, Doc][] = [];
-    // an id is read as a string in both dialects
-    if (node.id !== undefined) parts.push([null, printAddressAtom(node.id)]);
+    // an id is read as a string in both dialects; one the printer's language leaves implied by the head is not written
+    // on the tree's own nodes, and such a node with none has no spelling there (_spec/codecs.md "Codecs", An implied
+    // id); a node held as a value (a slot's, custom data's, a remark's) writes its id, and its reader gives none
+    const impliedId = spine && !!spec?.idIsHead;
+    if (impliedId && node.id === undefined)
+      throw new Error(`A node of kind ${node.kind}, whose id is its head, has no id: it would read back with one`);
+    if (node.id !== undefined && !(impliedId && node.id === node.kind)) parts.push([null, printAddressAtom(node.id)]);
     // a data form's leading values that are not forms go first, as an id does; its forms after the params, as children
     // do; the args keep their order either way; an arg's remarks before it
     const args = node.args ?? [];
@@ -151,7 +160,7 @@ function printer({ head, atoms, which, oneLine, order, resolve }: Printing) {
       parts.push([CustomKey, { open: '(', parts: inner }]);
     }
     // an extension kind's children are still the language's
-    for (const child of node.children ?? []) parts.push([null, nodeDoc(child, lang)]);
+    for (const child of node.children ?? []) parts.push([null, nodeDoc(child, lang, spine)]);
     for (let i = lead; i < args.length; i++) arg(i);
     parts.push(...remarkParts(placed?.tail));
     const form: Doc = { open: '(', head: node.kind, parts };
@@ -362,7 +371,7 @@ function printing(options: PrintOptions, oneLine = false): Printing {
 
 /** The tree's printing: `parseSexpr(printSexpr(x))` is `x` once normalized, unless a column was elided. */
 export function printSexpr(node: Node, options: PrintOptions = {}): string {
-  return layout(printer(printing(options)).nodeDoc(node, options.language), 0);
+  return layout(printer(printing(options)).nodeDoc(node, options.language, true), 0);
 }
 
 /**
@@ -382,5 +391,5 @@ export function printForm(
 
 /** The tree's printing on one line, however long: its comments as `(@comment "text")` forms. */
 export function printSexprLine(node: Node, options: PrintOptions = {}): string {
-  return flat(printer(printing(options, true)).nodeDoc(node, options.language));
+  return flat(printer(printing(options, true)).nodeDoc(node, options.language, true));
 }

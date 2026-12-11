@@ -59,5 +59,6 @@ The decisions still open. One entry each, with a pointer; an entry leaves when i
 - **`patch/lcs.ts` in `algorithms/sequence`**: the bounded longest common subsequence is generic (a public API).
 - **A float column's NaN scan lazy**: a view pays an eager scan at decode (0.5 ms per 10^6 rows); a lazy one needs a
   borrowed-column mark, so the view is never written.
-- **The heavy S-expression read row's bound under load**: it ran 916–1225 ms against 900 under another process.
 - **`def/expand.ts` under 800 lines** (834).
+- **A kind that reads as a literal** (`true`, `false`, `nan`, `nil`) passes `KindPattern`, but a child form headed by it
+  is read as a literal head and refused (`repr.codec.sexpr.shape`); `checkLanguage` could refuse such a kind.

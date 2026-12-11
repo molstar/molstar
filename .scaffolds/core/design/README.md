@@ -13,7 +13,7 @@ different domain reads right; a language's use of a mechanism stays in the langu
 |---|---|
 | [atoms](atoms.md) | a symbol, a quantity, an address and bytes; two text dialects; refs as address atoms (R1–R4) |
 | [remarks](remarks.md) | remarks and their anchors; the meaning hash and the remark hash; revisions named by both (R5) |
-| [spellings](spellings.md) | the CBOR codec and its tag block; the stored S-expression with its comments (R6, R7) |
+| [spellings](spellings.md) | the CBOR codec and its tag block; the stored S-expression with its comments; an implied id; a unit after a slash; the address test (R6, R7, R21–R23) |
 | [change-classes](change-classes.md) | six classes read from a patch's net changes (R8) |
 | [column-ranges](column-ranges.md) | `set-rows` on a column, dense or sparse, with its inverse (R9) |
 | [definitions](definitions.md) | relative addresses; definitions, uses, expansion, the surface and exposed names; plainness by place (R10, R11) |
@@ -21,5 +21,5 @@ different domain reads right; a language's use of a mechanism stays in the langu
 | [record-kinds](record-kinds.md) | a node of a named kind read as the record of its params at a definition's keys (R14) |
 | [child-places](child-places.md) | insert, remove and move by index among siblings with no id; diff, classes and merge over them (R15) |
 | [column-alignment](column-alignment.md) | the CBOR writer's padding before a typed column, so every column decodes as a view (R17) |
-| [reader-throughput](reader-throughput.md) | the S-expression reader held to a measured rate, its rules unchanged (R16) |
+| [reader-throughput](reader-throughput.md) | the S-expression reader and printer held to a measured rate, their rules unchanged (R16, R20) |
 | [range-validators](range-validators.md) | a range reader gives the validators of the revision it reads (R19) |

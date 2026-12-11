@@ -136,3 +136,15 @@ entry line: its own work).
 ## Briefs to write
 
 MOCK after GATE 0; LINK and FOLD after GATE 1; BESIDE after FOLD's merge; FIXES after GATE 2.
+
+## Re-plan
+
+- 2026-12-10: FOLD's field is `section.folded`, not `section.collapsed` (Gate 0's name 4): the language already has
+  `section.collapsed`, the pieces the `section.collapse` command switches to. Renamed as recommended (the coordinating
+  session: "go as recommended"); the author may still override it.
+- 2026-12-10, after GATE 2's look: BESIDE cut and reverted (`f6e08ce05`, `27e7ec481`). The author: "the idea was that
+  the ring will be the genome view, and the tracks could be a particular sequence etc. and the whole seq* thing is
+  composable anyway and everything has address, etc.. so app-level syncing was the default". S7 is two views (a viewer
+  with a small rings section, a viewer of tracks) laid side by side by the application and linked by it where it wants;
+  the draft read the ring as the tracks' navigator, which the need never said. The language stays at `0.12.0` for
+  `section.folded` alone.

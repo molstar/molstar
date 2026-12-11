@@ -44,7 +44,11 @@ it.>
      go into the designs or this plan's dated lines, never into the checklist. An app moved onto a shared part keeps its
      behaviour: the plan states it as it is now (measured), never picks the app's mode for it. Each design API an app
      could take (a menu by selection, a focus target, an overlay box) names the app that takes it in this work and its
-     test, or "none this work" (slice-3: a selection's menu built in the package was never wired in the app). -->
+     test, or "none this work" (slice-3: a selection's menu built in the package was never wired in the app). A need
+     an application brought is shown beside its composition at the application (the public surface, views laid out and
+     linked by the application): only what that composition cannot do is the package's to build, and a feature tying
+     two views together says why they are not composed (a ring beside its region, built and cut). A new param or field
+     is listed beside its node's existing ones, so a name clash is seen at Gate 0, not at the brief. -->
 
 ## Testing strategy
 
@@ -84,7 +88,8 @@ loop's).>
      guess met +60 kB). A budget names what it counts (a call's arguments, a result the caller keeps), so the API the
      design agreed can meet it (slice-3: "0 B a row" for an extend whose ids array is its argument), and a raise names
      the figure it counts from, the work's start kept beside it (slice-4: two raises counted from a later figure than
-     the table's). -->
+     the table's). The gate is each bundle's target; a stage's expected delta is an estimate, reported when passed and
+     asked before code when larger, never a stop while the target holds. -->
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|

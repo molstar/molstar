@@ -40,13 +40,18 @@ function hiddenLayersOf(track: ResolvedTrack): readonly string[] {
   return out;
 }
 
-/** A section's header line when it draws one (`section.header`), from `top`; its height is `header.sectionPx`. */
+/**
+ * A section's header line when it draws one (`section.header`), from `top`; its height is `header.sectionPx`. `name`: a
+ * section a reader can fold (_spec/README.md "Render", Track groups, A folded section), its line drawn under `auto`
+ * with ▾ and its name.
+ */
 export function sectionHeaderOf(
   input: LayoutInput,
   section: ResolvedSection,
   id: string,
   top: number,
   config: RenderConfig,
+  name?: string,
 ): SectionHeaderLine | undefined {
   if (input.picture) return undefined;
   const facts: HeaderInputFacts = {
@@ -56,8 +61,8 @@ export function sectionHeaderOf(
     hiddenTracks: hiddenTracksOf(input.model, section),
   };
   const parts = (input.headers ?? builtInHeaderStates)(facts);
-  if (!drawsSectionHeader(parts, config)) return undefined;
-  return sectionHeaderLine(parts, section, id, top, config, input.text, input.figure === true);
+  if (!drawsSectionHeader(parts, config, name !== undefined)) return undefined;
+  return sectionHeaderLine(parts, section, id, top, config, input.text, input.figure === true, name);
 }
 
 /** What a facts record spreads for a track outside a folded group: one object, none allocated a header. */

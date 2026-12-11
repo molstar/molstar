@@ -23,6 +23,7 @@ import type { NarrowColumns } from './narrow.js';
 import type { SectionCache } from './tracks-cache.js';
 import type { HeaderLine, HeaderPartsOf, SectionHeaderLine } from './headers.js';
 import type { GroupHeader } from './groups.js';
+import type { SectionLine } from './section-line.js';
 
 // The tracks layout's records (_spec/README.md "Render", Tracks layout): what it is given (`LayoutInput`), what it
 // gives (the view's, sections', tracks' and layers' layouts) and what it keeps between frames (`LayoutState`).
@@ -80,6 +81,8 @@ export interface SectionLayout {
   readonly tracks: readonly TrackLayout[];
   /** Its groups' headers (_spec/README.md "Render", Track groups): each open group's line, each folded group's row. */
   readonly groups?: readonly GroupHeader[];
+  /** Its line when folded (_spec/README.md "Render", Track groups, A folded section): its header over its one band. */
+  readonly line?: SectionLine;
   /**
    * Each track with no items (`track.empty`): its one-line row, with a note (`note`) or without (`collapse`); undefined
    * for any other. The sizing's kept list (a layout makes none).
@@ -243,6 +246,8 @@ export interface LayoutInput {
   readonly folds?: Readonly<Record<string, readonly string[]>>;
   /** Each section's folded track groups by id, where its viewport gives none (an export's `groups`). */
   readonly groups?: Readonly<Record<string, readonly string[]>>;
+  /** A folded section's lit item in words, by section address (the host's: its selection's or hover's first item). */
+  readonly lit?: Readonly<Record<string, string>>;
   /**
    * The track sizings a section's `heights` may name besides the built-ins (`content`, `uniform`, `fixed`): the
    * composition's `track-sizing` registry entries, by name (_spec/README.md "Render", Track heights).

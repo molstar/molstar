@@ -103,6 +103,14 @@ applies them; the evidence behind each line is in the [records](../records/READM
   `foldback.md`, the author's decision on its own line (the method's template; `closed-work.ts` checks it).
 - **The novice pass is standing** (tightens §used-before-done's "may"): it runs in every slice that draws, after the
   last drawing lane, and the orchestrator confirms its bugs before its findings are placed.
+- **An application's need is composed at the application first** {#compose-at-the-application} (tightens
+  §application-vs-base where needs are restated): an inventory of an application's needs writes each as a composition
+  of the public surface (views laid out and linked by the application, by addresses and events) and restates as Seq\*'s
+  only what that cannot do (a missing part, a part that cannot be sized or configured, a guarantee every host would
+  rewrite); a feature tying two views together is the first suspect. Why: the seventh slice's ring beside its region,
+  built and cut (the author, 2026-12-10: "everything has address, etc.. so app-level syncing was the default").
+  Proposed upstream as a pattern of `_core/patterns/` cited from §application-vs-base; this line goes at the re-sync
+  that takes it.
 
 Tombstones (closed work folders cite them). Moved within the instance:
 

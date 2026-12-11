@@ -38,8 +38,9 @@ two heavy test runs at once.
   findings row records it; the orchestrator's look and checks gate both alike.
 - **One agent in the browser pane at a time**; a hidden pane is read by text. A lane opens one tab and closes it at its
   report; the orchestrator closes a lane's tabs at its merge. Why: finished lanes' tabs filled the pane (slice-6).
-- **One wide test run at a time**: perf, heavy and whole-lane runs never together, across lanes and the orchestrator.
-  Why: wide runs together reached load 85 and timed tests out (slice-6).
+- **One wide test run at a time**: perf, heavy and whole-lane runs never together, across lanes and the orchestrator,
+  and across works run at once on one machine (a line in their shared notes while one runs). Why: wide runs together
+  reached load 85 and timed tests out (slice-6); heavy rows failed under parallel works' load and passed alone.
 - **A report may predate a message**: after a SendMessage, a lane's answer is its next notification. Why: two
   approvals crossed a report (slice-6).
 - **Owners resumed while warm**: a lane in an area someone built goes to that agent (a new brief, worktree and branch,
@@ -89,7 +90,9 @@ two heavy test runs at once.
      the lane or into `fixes.md`. A design's "Built" note lists ticked
      items only.
    - **look**, when something is drawn: the orchestrator looks itself, every time, in a **visible** pane, light and
-     dark (a hidden pane is never evidence). For an interactive part it drives each gesture of the part's matrix row
+     dark (a hidden pane is never evidence: the pane's state read before every look and the pane shown, the findings
+     row saying "visible"; a finding was once logged from a hidden pane, where no frame runs until an input). For an
+     interactive part it drives each gesture of the part's matrix row
      with real pointer events (click, a pointer path for hover, a press that could start a drag, keys) and says what
      each did, compared with the design's mock, gesture by gesture. A screenshot is evidence only
      with a second one after the pointer moved off, or with the DOM or the pixels agreeing.
@@ -116,7 +119,8 @@ two heavy test runs at once.
      - minimal code and module size (§module-size): reuse before new helpers; a file past 800 lines is a question in
        the report, past 1500 a failure;
      - a shared piece tested with its two consumers, live in one test;
-     - what is drawn against the data; each edge case the brief names in a test title;
+     - what is drawn against the data, and a new placement's primitives each inside its box on every backend (box tests
+       passed while a ring drew half outside its band); each edge case the brief names in a test title;
      - a test over lazy parts awaits them before the gesture it measures (a flake under fake timers suspects a late
        part or a real clock first);
      - a changed test expectation explained against the design;
@@ -202,8 +206,9 @@ At every `GATE` in `checklist.md`:
 - the quick lane's time per touched folder and in total, on a quiet machine (`uptime` under <n>) **with no lane
   running**; a test that fails once under load is run again alone and listed as a flake to watch, a second failure is
   a fix lane's;
-- the heavy lane alone (no other run beside it); a bound under <n> ms runs isolated in its worker, and no bound is
-  raised to pass under contention;
+- the heavy lane alone (no other run beside it), the load average noted beside each rate; a row that fails above the
+  machine's core count is run again alone before it is a finding; a bound under <n> ms runs isolated in its worker,
+  and no bound is raised to pass under contention;
 - the allocation tiers: no avoidable allocation in a warm frame (a small constant with a stated cause passes), a
   regression fixed before the gate passes;
 - the sizes against the plan's budgets (a number a stage, from its designs); a growth past one is trimmed first, then lazy-loaded

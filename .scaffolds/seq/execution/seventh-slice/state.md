@@ -1,14 +1,12 @@
 # State: the seventh slice
 
-**Where it stands**: the plan and three drafts (host link, folded section, ring beside its region) written against
-`master` at `2fdbf6b02`, waiting on GATE 0. No code.
+**Where it stands**: closed. LINK, FOLD and FOLD-2 merged; BESIDE cut and reverted at GATE 2; FIXES, the novice pass and
+the measurements done; the fold-back decided ("As recommended") and applied; the record written. The final checks on
+the merged tree green (2026-12-10): `tsc -b`, lint, format, the quick lane (8,028), the medium lane (974), the sizes,
+`pnpm build`, `pnpm check:workspace`.
 
 **In progress**: none.
 
-**Next**: GATE 0 answered (2026-12-10: all as recommended, no mocks); the three drafts into their
-designs, then LINK's and FOLD's briefs, BESIDE's after FOLD's merge.
+**Next**: the next plan, not yet written (the record's Left open).
 
-**Blockers**: none.
-
-**Verify at start**: the sizes at the slice's start (measured 2026-12-10, the targets raised at the author's word:
-reading 336.4 kB, headless 1,069.2 kB, default 1,731.7 kB, minimal 1,257.4 kB); measured again if `master` moved.
+Closed 2026-12-10: ../../records/seventh-slice/2026-12-10-seventh-slice.md

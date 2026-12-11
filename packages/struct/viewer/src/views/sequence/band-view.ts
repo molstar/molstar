@@ -54,7 +54,7 @@ export const BandBrush = defineViewerExtension({
   id: 'struct-band',
   version: '1.0.0',
   // the language versions it was written against (its only part is a behavior: no entry of the language's)
-  requires: '0.11',
+  requires: '0.12',
   registry: [],
   behaviors: [{ provider: NavigatorProvider }],
 });

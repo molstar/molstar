@@ -15,7 +15,7 @@ is added in the change that builds what it describes.
 
 ## Versions
 
-- The language has one version, `SeqLanguageVersion` (`0.11.0`). Why: one language, one description, one number for
+- The language has one version, `SeqLanguageVersion` (`0.12.0`). Why: one language, one description, one number for
   readers to check.
 - **Pre-release** (`0.x`): a change to the language moves the version with no migration (`0.1.0`: every child of the
   spec has an id, `layer` included; `0.2.0`: the `refs` container and the `ref` kind; `0.3.0`: the `snapshots` container
@@ -57,9 +57,10 @@ is added in the change that builds what it describes.
   layer's `reference` (up to four lines `{ at, label, color, style }`; Render, Layer types, `values`), and
   `height: content` on a `track` and a `section` (no `track.maxPx`, `rows.maxPx` or `section.maxPx` cap; Render, Track
   heights, Section scroll; a rings section reads it as absent, a ring having no content height; an older reader reads
-  the track as having no `height`: its default sizing, EC-244's lenient rule). A reader without groups (an older minor,
-  another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left out:
-  `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
+  the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
+  opening state of its fold to one line; Render, Track groups, A folded section). A reader without groups (an older
+  minor, another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left
+  out: `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
   `height: content`), and a spec of an older `version` holding one is told so (`seq.lang.version.kind`). A spec in an
   earlier `0.x` reads as one in this one, and is reported where it no longer fits: a `0.6.0` spec reads unchanged (every
   addition is optional; inline pairs, grids or matrices over an assembly, never read in 0.6, now need their names:
@@ -519,8 +520,8 @@ of it.
 - **Genomes**: `b.data.assembly(id, params, (a) => a.sequence(id, override))`, `b.data.matrix`,
   `view.bridge(id, params, (br) => br.layer(…))`; and the helpers in their own module (`lang/genome-builder.ts`,
   exported from `lang`, so a writer that writes no genome bundles none of them): `assembly(name, sequences, extra)` (an
-  assembly's params from rows), `genome(view, id, of, { include, layout, center, bands })` (a section of the assemblies
-  with a ruler in bases and, given bands, an ideogram navigator: spelled, never inferred) and
+  assembly's params from rows), `genome(view, id, of, { include, layout, center, height, labels, bands })` (a section of
+  the assemblies with a ruler in bases and, given bands, an ideogram navigator: spelled, never inferred) and
   `colinearBlocks(runs, of, { minLength })` (the blocks of `of` in the order of a map's runs read once: a block a run of
   at least `minLength`, 100 kb by default, shorter runs merged into the block before as their hull, `reversed` where a
   run is; explicit data, exported as drawn). Why a helper and not a block's `{ along }`: a map read by region would turn
@@ -2919,6 +2920,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `header.states.export`                                                            | `include`                                                                                                              | the states are facts about the picture, exported as drawn; `none` leaves them out of a figure (the slots and the "⋯" never are)                                                                                                                                                                                                                                                                                           |
 | `section.header`                                                                  | `auto`                                                                                                                 | a section's header line when a section entry gives it a slot: no line that says nothing, and a hidden track adds none (the application lists it); `always`, `none`                                                                                                                                                                                                                                                        |
 | `section.maxPx`                                                                   | 600 px                                                                                                                 | a section with no `height` (text, tracks) is its content up to it, then scrolls inside (Section scroll; the section's `height: content` lifts it): a reader's page should not grow by a section's data                                                                                                                                                                                                                    |
+| `section.line`                                                                    | 24 px                                                                                                                  | a folded section's line (Track groups, A folded section): a group's folded row                                                                                                                                                                                                                                                                                                                                            |
 | `margin`                                                                          | 0.5                                                                                                                    | what a want adds on each side, a fraction of the view (the store's `margin` priority)                                                                                                                                                                                                                                                                                                                                     |
 | `followArc`                                                                       | `shortest`                                                                                                             | a cyclic follower takes the shortest arc holding the image (EC-12); `hull`                                                                                                                                                                                                                                                                                                                                                |
 | `maxTemplateTracks`                                                               | 200                                                                                                                    | the tracks one template makes; past it `seq.render.template.limit`: a source's nodes are untrusted                                                                                                                                                                                                                                                                                                                        |
@@ -3985,6 +3987,10 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   `rings.window: 'followed'` only while a section follows the ring (or the ring follows), `always` idle otherwise; a
   window over the whole ring (nowhere to go: the fit view) is idle too, quiet with no wash, grips or hover; an export
   draws it only with `windows` (`export.window`, `renderSvg`'s `window`).
+- **The rim's room only where a window can show**: a ring with no labels reserves its 4 px margin and, only where its
+  window can show (as above: followed, following, or `always`; in an export only with `windows`), the 12 px rim each
+  side (`PlaceContext.windowless` otherwise). So a ring of `height: 72` alone is a box of 80 px. Why: a small ring an
+  application lays beside another view takes no room for a window it never draws.
 - **Out of the key**: `sameKey` is always true (rotation and size are the section's and the view's), so a pan of a
   follower lays out the follower alone and draws the ring from its kept lays; its labels are not placed again.
 - **Its viewport** is the window: `RingsNav` pans it by px of the box's width, zooms about a unit, reveals a range round
@@ -4219,10 +4225,10 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   takes no room: height 0, no gap before it, no line (even under `always`), no rail; what lies below moves up by what
   the section had.
 - **The section's line** (`section.header`: `auto` when a section entry gives it a slot (a state or a menu-only entry
-  never draws one), `always`, `none`): `header.sectionPx` high above its first track, the tracks moved down by it
-  (`SectionLayout.header`). Why `auto`: no line that says nothing, and a hidden track never adds one (the author,
-  2026-11-21: hiding must not move the UI; the application lists and restores hidden tracks, viewer _spec "Hidden
-  tracks").
+  never draws one) or a reader can fold it (Track groups, A folded section: the open header line), `always`, `none`):
+  `header.sectionPx` high above its first track, the tracks moved down by it (`SectionLayout.header`). Why `auto`: no
+  line that says nothing, and a hidden track never adds one (the author, 2026-11-21: hiding must not move the UI; the
+  application lists and restores hidden tracks, viewer _spec "Hidden tracks").
 - **Drawn**: the states in the labels pass (always: facts about the picture; a stack of blocks draws them once, on a
   track's first row, where they are hit), the actions in the tip pass over a backdrop of the label column's background
   (`msui-bg`: the column has no well) covering the label's tail (the label never moves; where the backdrop cuts the
@@ -4288,6 +4294,43 @@ the bands, never a warm frame's work).
 - **Elsewhere**: `text` and `rings` draw every group open with no header line and leave the authored summary tracks out
   (`seq.render.groups.layout`, info, once a section when some are folded; the folds kept, not applied); `grid` overlays
   its tracks: groups are ignored there. The label column's measure counts a group's header and its tracks' indent.
+
+#### A folded section
+
+`section-line.ts`, in the groups chunk (it loads for a spec holding a section with `folded: true` as for one with a
+group; a host folding a section first loads it, `loadGroups`). Why: a short band shows each section as one line and
+opens the one being worked in, the section keeping its scroll and history (a host swapping specs loses both).
+
+- **Folded or open**: the viewport's `folded` (the viewer's session state), else the section's `folded` (the opening
+  state). Part of the section's key (`sameWindow`).
+- **F1, its line**: one band `section.line` (24) px high, laid out as `tracks` (a `text` section too: its whole axis),
+  no section header line, no rail, no track label or direction mark. Its band (`<section>#line`) is its first shown
+  track with a summary form, its `lane` and `strip` layers in those forms (a folded group's summary layers: a ranges
+  layer in `lanes: one`, its prep shared; a values layer as a strip `group.summary.stripPx` high), centred in the line
+  by its padding; with none, an empty row. Over the row's start, in the labels pass on a backdrop of `msui-bg`, its
+  header inline (not in the label column, a line has no rows to label): the chevron ▸ (chrome: a figure draws none), the
+  section's name (its system's), then muted the positions in view (`baseSpanText`) and its lit item, `·` between. The
+  lit item is the host's words (`FrameInput.lit`, by section address: its selection's or hover's first item), part of
+  the section's key. Why the first track with a form and not the first: a section's first track is often its letters or
+  ruler, which have none.
+- **F2, its height fixed** while folded: the line whatever its `height` or its tracks; two folded sections one after the
+  other stack with no `sectionGap` (two lines `2 × 24` px); next to an open section the gap stands.
+- **Hit**: the chevron `section-fold` (its section's address in `layer`), the rest of the header `section-header` (its
+  menu, the header cursor's keys), past it the band's items as a folded group's summary marks; made once a layout.
+- **The open header line**: a tracks or text section a reader can fold (the view holds a section folded to its line, or
+  its own `folded` is set, `false` too) draws its section header line whatever `section.header` says (`none` still
+  wins): at its start the chevron ▾ (chrome: a figure draws none, its hit none) and the section's name, the states
+  beside it leaving both whole, its states and slots as any section's (`SectionHeaderLine.fold`). The chevron hits as
+  `section-fold`, the rest of the line `section-header`. Part of the section's key (`SectionCache.foldable`): a fold
+  elsewhere draws or drops it. Why: two open sections among folded lines read alike ("Domains", "Domains") with no name
+  and nothing that folds them back but the menu. Not in the groups chunk: `folded: false` alone draws it. Its chevron
+  and name are laid out as the folded line's (`FoldName`, drawn by one function): a warm frame, a hover on it and its
+  draw allocate nothing (`_test/groups.quick.ts`).
+- **One name** (`sectionName`): the system's name, else the section's id; the folded line, the open header line and
+  every word about the section (the viewer's header facts, the fold's message) say it.
+- **Elsewhere**: a `rings` or `grid` section, or one of blocks, has no line form: drawn open, said once
+  (`seq.render.section.fold`, info). Kept across layouts as a group's folding (by the resolved section): a warm frame
+  and a hover redraw allocate nothing (`_test/groups.quick.ts`).
 
 ### Track heights
 

@@ -34,6 +34,7 @@ export type HitTarget =
   | 'header-label'
   | 'section-header'
   | 'group-header'
+  | 'section-fold'
   | 'window'
   | 'tree-node'
   | 'summary-row'

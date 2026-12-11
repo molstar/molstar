@@ -163,6 +163,8 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: every operator
   kind (The tree) heads a form beside a kind, as in a tree; its head token is read as in a tree ([codecs.md](codecs.md)
   "Atoms' spelling", The head token). Why: a predicate nests deep and reads as a query language's.
+- **`isUnder(a, prefix)`**: whether an address is `prefix` or below it, by ids; the one prefix test of `repr` and of a
+  language on it. Why: a move or a filter by subtree asks it, and two copies drift.
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
@@ -247,6 +249,8 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
 | `ApplyOptions.maxOps`                                                                                                                               | 10,000 (`MaxOps`)                                                  | bounds the work a patch from another source can ask for, refused before any op is checked; a diff's is applied with `Infinity` ([patches.md](patches.md) "Patches", All or nothing) |
 | `ValidateOptions.maxIssues`                                                                                                                         | 100                                                                | a broken input's report stays readable, and a warning says it was cut ([schema.md](schema.md) "Validation")                                                                         |
 | `diff`'s bound on the walk under one parent (diagonals visited and steps along them)                                                                | 10^6 steps, internal, no option                                    | past it the parent is replaced, so `diff` stays near-linear and correct                                                                                                             |
+| `KindSpec.idIsHead`                                                                                                                                 | `false`: every id printed                                          | [codecs.md](codecs.md) "Codecs", An implied id                                                                                                                                      |
+| `ReadOptions.idIsHead`                                                                                                                              | none: a written id only                                            | a reader is told a language's kinds as its data forms; the codec tells its own language's                                                                                           |
 | `KindSpec.ordered`                                                                                                                                  | `false`                                                            | [schema.md](schema.md) "Schema", Kinds                                                                                                                                              |
 | `Language.definitions`                                                                                                                              | absent: no definitions                                             | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree                                                                                |
 | `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                                                        | 32                                                                 | nested templates are shallow; `MaxDepth` (512) would find a cycle late                                                                                                              |
@@ -291,20 +295,25 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   copied patch language too), and a patch writing one, with and without a language; untyped values validated once an
   object (a read count, a 2^40 doubling at once). Record kinds: `checkLanguage`'s refusals; both spellings at every key
   through validation, expansion, link integrity and the placed bound (`conformance-records.ts`); a record-kind node held
-  at many places read once an object.
+  at many places read once an object. The S-expression printer against the string-building layout and `float32Text`
+  against its string search, byte for byte (`print-identity.test.ts`: trees around the break in every printing, the
+  float32 edges, every power of two and seeded bit patterns); implied ids printed and read back with and without a
+  language, through the codec and a slot, and `checkLanguage`'s refusals (`implied-id.test.ts`); `isUnder`.
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
   integrity through uses over 6000, expansion against its oracle at 100× its quick seeds, and the child places' sweeps
   at 100× their quick seeds (`places-diff`, `places-merge`, `places-property`), relative refs following moves at 100×
   theirs (`relative-property.test.ts`), the S-expression fixture's seeded sweep by a hash of each text's record, and a
-  10^6-row `float32` CBOR column decoded as a view after odd-length content. Why: coverage a PR checks, past a second.
+  10^6-row `float32` CBOR column decoded as a view after odd-length content, and the printer's identity sweeps whole
+  (more trees, 10^6 float32 bit patterns). Why: coverage a PR checks, past a second.
 - **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, the S-expression reader's rate
   (`readForms` and `parseSexpr` in both dialects, on one seeded text: a bound in milliseconds, best of three, and a
-  ratio to the JSON codec's decode of the same tree, which holds on any machine), `hashNode` and `diff` of 10^5-node
-  trees, `set-rows` into a 10^7-row column (one copy and one hash counted), index ops under a wide parent of children
-  without ids (`places-scale.test.ts`: a diff of 10^4 and of 10^5 such children, an insert by index and its inverse at
-  10^4), the ref index's and classes' bounds, the long fuzz; expansion: a doubling of uses and of an argument to 2^24
-  places, and of a node argument in node slots to 2^20, costing their distinct objects, 1000 uses linear in the distinct
-  instances, and an edit rebuilding only the instances it reaches.
+  ratio to the JSON codec's decode of the same tree, which holds on any machine), the S-expression printer's
+  (`print-rate.test.ts`: a column of 10^6 float32 triples and 10^5 small nodes of float32 columns, printed whole),
+  `hashNode` and `diff` of 10^5-node trees, `set-rows` into a 10^7-row column (one copy and one hash counted), index ops
+  under a wide parent of children without ids (`places-scale.test.ts`: a diff of 10^4 and of 10^5 such children, an
+  insert by index and its inverse at 10^4), the ref index's and classes' bounds, the long fuzz; expansion: a doubling of
+  uses and of an argument to 2^24 places, and of a node argument in node slots to 2^20, costing their distinct objects,
+  1000 uses linear in the distinct instances, and an edit rebuilding only the instances it reaches.
 - **The S-expression reader's fixture** (`codec/_test/sexpr-fixture.*`) records what the reader makes of every text (the
   tree, the issues whole, a hash of the forms), the corpus compared by text, the sweep by place (its seed fixes its
   texts): a changed record is a change of the reader's rules, reviewed as one (`--update --rules`); a new text appends

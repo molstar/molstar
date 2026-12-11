@@ -5,7 +5,7 @@ went is in its record.
 
 ## Built
 
-- **`@molstar/seqx-core`** (`packages/seq/core`): SeqViewSpec, the language at `0.11.0` (the `group` node, the
+- **`@molstar/seqx-core`** (`packages/seq/core`): SeqViewSpec, the language at `0.12.0` (`section.folded`; `0.11.0`'s `group` node, the
   `reference` line on values, `height: 'content'`), with its builder, the checks
   of a document and of a change, and the query language (by role, `filter`, `expand`, `linked`, set operations, Keys);
   the model (sections, axes with directions, numberings, collapsed introns and reversed pieces; units, molecules and
@@ -20,7 +20,8 @@ went is in its record.
   commits with previews and history, view with scroll groups and follow, hover, selection, highlights, address, store);
   behaviors (hover with its contract, navigate, the keyboard cursor, headers with menus, the square, bridges across
   sections); the hover card and tooltips, the keys panel, accessibility; extensions (`SeqExtension`, `extend()`); the
-  structure link; the Canvas2D backend and the default ports.
+  host link (`linkHost`: a host's own objects through two maps) with the structure link on it; folded sections
+  (`section.folded`: one 24 px line, the fold the reader's); the Canvas2D backend and the default ports.
 - **`@molstar/seqx-ext-rondo`** (`packages/seq/ext-rondo`): the genome ring (`section.center`): stems, ribbons, stubs,
   cytobands, the square as a window, its menus.
 - **`@molstar/seqx-examples`** and **`@molstar/seqx-storybook`**: the example views as builder modules with tests (p53,
@@ -54,6 +55,7 @@ Slices, each closed with its record:
 - Fourth, integration (molecules, maps, structures): [record](records/fourth-slice/2026-11-21-fourth-slice.md).
 - Fifth, Genomes: [record](records/fifth-slice/2026-11-23-fifth-slice.md).
 - Sixth, scaffolds (`.scaffolds/`, the specs reconciled with the designs): [record](records/sixth-slice/2026-11-23-sixth-slice.md).
+- Seventh, a host's own objects (the host link, folded sections; the ring beside its region cut): [record](records/seventh-slice/2026-12-10-seventh-slice.md).
 
 ## Open
 
@@ -74,7 +76,8 @@ Slices, each closed with its record:
 
 ## Next
 
-The close-out's fold-back with the author and its record, then the next plan, not yet written. Prism on the new Seq\*,
+The seventh slice closed (2026-12-10); what it leaves (its record's Left open) is the next plan's start, not yet
+written. Prism on the new Seq\*,
 then removing `packages/sequences` and renaming `seqx` to `seq`, are separate work (the author, 2026-11-23). Design
 before code ([AGENTS.md](AGENTS.md), How work happens here).
 
@@ -99,4 +102,4 @@ before code ([AGENTS.md](AGENTS.md), How work happens here).
 
 ## Language version
 
-`0.11.0`, unreleased: not yet versioned for readers outside this repository; no migration between the 0.x versions.
+`0.12.0`, unreleased: not yet versioned for readers outside this repository; no migration between the 0.x versions.
