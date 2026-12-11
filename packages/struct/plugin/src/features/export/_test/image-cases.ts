@@ -16,7 +16,7 @@ import type { ExternalModules } from '@molstar/plugin-headless/screenshot';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { itWithin } from '@molstar/test-harness/timing';
-import { headlessCanvasHost } from '../../../engine/canvas-host.js';
+import { headlessCanvasHost } from '@molstar/plugin-headless/headless-canvas-host';
 import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { renderImage } from '../render.js';
 import type { ExportPlan, ImageRequest } from '../plan.js';

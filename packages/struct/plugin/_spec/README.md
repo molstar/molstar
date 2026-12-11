@@ -17,12 +17,13 @@ for how. Every section a design names has its heading here; a section its area h
   `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`),
   `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
   `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
-  `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu),
-  `@molstar/struct-plugin/engine/canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser bundle never
-  resolves the native modules). A host imports these entries only; the other `./*` subpaths are the package's own
-  modules, no contract. Why: the root is what a minimal host bundles, so what only the default spec, a converter or a
-  host speaking `@molstar/model` needs is an entry of its own (the root measured: `plugin, minimal`, plugin ›
-  Performance).
+  `@molstar/struct-plugin/commands/menu` (`createStructMenu`: the command menu's model, plugin › Commands › Menu), and,
+  from `@molstar/plugin-headless`, `headless-canvas-host` (`headlessCanvasHost`: Node's renderer, apart so a browser
+  bundle never resolves the native modules; the port's types, `CanvasHost`, are that package's `canvas-host`,
+  re-exported from the root as `attachCanvas`'s parameter). A host imports these entries only; the other `./*` subpaths
+  are the package's own modules, no contract. Why: the root is what a minimal host bundles, so what only the default
+  spec, a converter or a host speaking `@molstar/model` needs is an entry of its own (the root measured:
+  `plugin, minimal`, plugin › Performance).
 
 ### Names
 
@@ -51,7 +52,7 @@ together.
 | `StructBehavior`, `StructBehaviorContext`, `StructBehaviors`, `BehaviorInfo`, `BehaviorTrigger`, `BehaviorId`, `BehaviorParams`, `BehaviorOverride`, `Bindings`, `KeyTable`, `StructBehaviorTable`, `StructEventTable`, `StructEventKind`, `EventOf` | a behavior, its table and params, the occurrences it hears                                                                                                    | `behaviors/types.ts`                                                   | T    |
 | `Ref`, `SceneKind`, `SceneModel`, `SceneNode`, `SceneNodeKind`, `CellView`                                                                                                                                                                           | a scene node's id, a kind an extension adds, the scene's read side                                                                                            | `models/scene-types.ts`                                                | T    |
 | `SessionKind`, `V5Translator`, `V5TranslatorContext`, `V5Cell`, `SessionLevel`, `SessionNode`, `SavedFile`, `SessionOpenReport`                                                                                                                      | a session kind, a v5 translator, a save's and an open's results                                                                                               | `session/types.ts`                                                     | T    |
-| `AssetManagerProvider`, `AssetReadSeam`, `StructClock`, `StructStorage`, `StructFile`, `StructFileSink`, `CanvasHost`, `StructMedia*`                                                                                                                | the ports (`manualClock` is `/testing`'s)                                                                                                                     | `engine/ports.ts`, `engine/canvas-host.ts`                             | T    |
+| `AssetManagerProvider`, `AssetReadSeam`, `StructClock`, `StructStorage`, `StructFile`, `StructFileSink`, `CanvasHost`, `StructMedia*`                                                                                                                | the ports (`manualClock` is `/testing`'s)                                                                                                                     | `engine/ports.ts`, `@molstar/plugin-headless/canvas-host`              | T    |
 | `memoryStorage`, `bytesFileSink`                                                                                                                                                                                                                     | the headless ports                                                                                                                                            | `engine/ports.ts`                                                      | V    |
 | `StructSecurityPolicy`, `HostSecurityDefaults`                                                                                                                                                                                                       | a read policy, one per origin: what `config.security` takes                                                                                                   | `security/policy.ts`                                                   | T    |
 | `ImageSizePreset`, `ImageRequest`, `ImageResult`, `ExportPlan`                                                                                                                                                                                       | an image's request and result (`view.image`, `export.image`)                                                                                                  | `features/export/plan.ts`                                              | T    |

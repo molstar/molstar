@@ -8,9 +8,8 @@
 // `@molstar/struct-plugin`: the headless plugin's public surface (plugin › The plugin, Names): the types, the minimal
 // spec and its features, `createStructPlugin` and the stock values a host writes. The default spec and the optional
 // features are `@molstar/struct-plugin/default`, apart so a minimal bundle never reaches them; `toLoci` is
-// `@molstar/struct-plugin/loci`; the testing entry `@molstar/struct-plugin/testing`; the Node renderer's canvas host
-// `@molstar/struct-plugin/engine/canvas-host` (`headlessCanvasHost`), apart so a browser bundle never resolves the native
-// modules.
+// `@molstar/struct-plugin/loci`; the testing entry `@molstar/struct-plugin/testing`. The Node renderer's canvas host is
+// `@molstar/plugin-headless`'s (`/headless-canvas-host`), apart so a browser bundle never resolves the native modules.
 
 export { defineCommands } from './commands/types.js';
 export type {
@@ -51,7 +50,8 @@ export {
   type StructPluginConfig,
   type StructPluginConfigPatch,
 } from './config.js';
-export type { CanvasHost, CanvasHostCreateOptions } from './engine/canvas-host.js';
+// the port `attachCanvas` takes, `@molstar/plugin-headless`'s (a viewer reaches it through this package)
+export type { CanvasHost, CanvasHostCreateOptions } from '@molstar/plugin-headless/canvas-host';
 export type {
   StructMediaPlayer,
   StructMediaPort,
