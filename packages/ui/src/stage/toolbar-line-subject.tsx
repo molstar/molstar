@@ -6,21 +6,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
 import type { CommandItem } from '../commands/items.js';
 import type { IconRef } from '../components/icon/icon.js';
 import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
-import { on } from '../dom/index.js';
+import { type Child, on } from '../dom/index.js';
 import { SelectionSummary, type SelectionSummaryProps } from '../status/selection-summary.js';
 import { DefaultStatusLabels } from '../status/status-labels.js';
 import { forgetFonts, measureText } from '../styles/measure.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
-import { lineButtonWidth, type LineSubjectPart } from './toolbar-line.js';
+import { lineButtonWidth } from './toolbar-line-parts.js';
 import { LinePriority, LineSizes } from './toolbar-line-model.js';
 
-// The toolbar line's subject (stage §3.2): the selection bar's content (`SelectionSummary`) as an item of the line, a
-// module of its own an app composes when its line has a subject (the line itself loads none of it).
+// The toolbar line's subject (stage §3.2): the selection bar's content (`SelectionSummary`) as an item of the line,
+// drawn by the line from its `subject` prop.
 
 /** The subject's content and its place on the line. */
 export interface LineSubject
@@ -38,15 +38,31 @@ export interface LineSubject
 /** The subject's least width (px): a count and a few characters each side of a middle cut. */
 export const LineSubjectMinWidth = 120;
 
+/** The subject as the line draws it (`subjectPart`): its forms, their widths, its priority. */
+export interface LineSubjectPart {
+  /** It shows (something is selected). */
+  readonly on: ReadonlyState<boolean>;
+  /** Its forms' widths (px): its own, its least (`minWidth`), its icon form's; measured once as its words change. */
+  readonly widths: ReadonlyState<readonly number[]>;
+  /** Higher yields later (`LinePriority.subject`, 25, by default): to its least width, then to its icon. */
+  readonly priority: number;
+  /** Kept under compact, in its icon form. */
+  readonly keep: boolean;
+  /** Its full form, the line's button height: stretching from its least width. */
+  full(): Child;
+  /** Its icon form: the count a badge on one button, its menu the actions. */
+  icon(): Child;
+}
+
 const NoActions = new State<readonly CommandItem[]>([]);
 
 /**
- * The subject for `ToolbarLine.subject` (stage §3.2): shown while something is selected; full, the selection's summary
+ * The line's subject from `ToolbarLine.subject` (stage §3.2; the line makes it, an app gives the prop): shown while something is selected; full, the selection's summary
  * stretching from `minWidth` (its words cut in their middle, its buttons the line's); its icon form, one button with
  * the count a badge (`formatCount`, short) whose menu is the actions and Clear, and its ⋯. Its own width (its words and
  * its actions' with theirs, `measureText`) is measured as they change, never read from the page.
  */
-export function lineSubject(props: LineSubject): LineSubjectPart {
+export function subjectPart(props: LineSubject): LineSubjectPart {
   const labels = { ...DefaultStatusLabels, ...props.labels };
   const min = props.minWidth ?? LineSubjectMinWidth;
   const icon = props.icon ?? 'scan';

@@ -35,6 +35,7 @@ import {
   ToolForms,
   ViewForms,
 } from './toolbar-line-parts.js';
+import { subjectPart } from './toolbar-line-subject.js';
 import {
   DefaultToolbarLineLabels,
   type LineToolGroup,
@@ -44,10 +45,10 @@ import {
 } from './toolbar-line-types.js';
 
 export { lineButtonWidth } from './toolbar-line-parts.js';
+export { type LineSubject, LineSubjectMinWidth } from './toolbar-line-subject.js';
 export {
   DefaultToolbarLineLabels,
   type LineActivity,
-  type LineSubjectPart,
   type LineToolGroup,
   type ToolbarLineLabels,
   type ToolbarLineOption,
@@ -84,7 +85,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
     ? itemsOf(activity.narrow)
     : derive(activityItems, (list) => list.map(({ caption, captionWhole, ...icon }) => icon as ToolbarItem));
   const activityOn = activity ? activity.when : new State(false);
-  const subject = props.subject;
+  // the subject's part made here from its prop (its widths measured as its words change)
+  const subject = props.subject ? subjectPart(props.subject) : undefined;
   const subjectOn = subject?.on ?? new State(false);
   const subjectWidths = subject?.widths ?? new State<readonly number[]>([]);
   const model = new ToolbarLineModel({

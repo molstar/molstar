@@ -26,7 +26,7 @@ import {
   type ToolbarLineViewItem,
 } from '../toolbar-line.js';
 import { type LineItem, LinePriority, lineFit, plainItems } from '../toolbar-line-model.js';
-import { LineSubjectMinWidth, lineSubject } from '../toolbar-line-subject.js';
+import { type LineSubject, LineSubjectMinWidth, subjectPart } from '../toolbar-line-subject.js';
 import { ToolbarLinePriorityDemo } from '../_stories/toolbar-line-priority.js';
 import type { CommandItem } from '../../commands/items.js';
 import { classes as summaryClasses } from '../../status/_generated/selection-bar.module.css.js';
@@ -276,7 +276,8 @@ function selected(n: number) {
     { id: 'copy', label: 'Copy', icon: 'copy', run: () => ran.push('copy') },
   ]);
   const label = new State(`${n.toLocaleString('en-US')} items in the archive of folder B`);
-  const subject = lineSubject({ count, label, actions, clear: () => count.set(0), focus: () => {}, onMore: () => {} });
+  // the line's plain prop: its content as the selection bar's, the line draws it
+  const subject: LineSubject = { count, label, actions, clear: () => count.set(0), focus: () => {}, onMore: () => {} };
   return { count, label, actions, ran, subject };
 }
 
@@ -301,12 +302,13 @@ describe('the subject', () => {
 
   it('its widths measured as its words change: its own (at least `minWidth`), its least, its icon form’s', () => {
     const { label, subject } = selected(40_000);
-    const before = subject.widths.value;
+    const part = subjectPart(subject);
+    const before = part.widths.value;
     expect(before[1]).toBe(LineSubjectMinWidth);
     expect(before[0]).toBeGreaterThan(before[1]);
     expect(before[2]).toBeLessThan(before[1]);
     label.set(`${label.value} and the rest of the drawer`);
-    expect(subject.widths.value[0]).toBeGreaterThan(before[0]);
+    expect(part.widths.value[0]).toBeGreaterThan(before[0]);
   });
 
   it('narrower, to its least width, then its icon: the count a badge, its menu the actions and Clear', () => {

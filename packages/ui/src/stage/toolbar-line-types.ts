@@ -11,6 +11,7 @@ import type { Items } from '../contribution-list.js';
 import type { Child } from '../dom/index.js';
 import type { ToolChipProps } from './stage.js';
 import type { StageModel } from './stage-model.js';
+import type { LineSubject } from './toolbar-line-subject.js';
 
 // The toolbar line's types (stage §3.2): its tools, options, view items, activity and subject as an app gives them, its
 // labels and its props (`ToolbarLine`, `toolbar-line.tsx`).
@@ -74,25 +75,6 @@ export interface LineActivity {
   readonly keep?: 'compact' | false;
 }
 
-/**
- * The subject (stage §3.2) as the line draws it: made by `lineSubject` (`toolbar-line-subject.tsx`: the selection
- * bar's content, a module an app composes when it has a subject).
- */
-export interface LineSubjectPart {
-  /** It shows (something is selected). */
-  readonly on: ReadonlyState<boolean>;
-  /** Its forms' widths (px): its own, its least (`minWidth`), its icon form's; measured once as its words change. */
-  readonly widths: ReadonlyState<readonly number[]>;
-  /** Higher yields later (`LinePriority.subject`, 25, by default): to its least width, then to its icon. */
-  readonly priority: number;
-  /** Kept under compact, in its icon form. */
-  readonly keep: boolean;
-  /** Its full form, the line's button height: stretching from its least width. */
-  full(): Child;
-  /** Its icon form: the count a badge on one button, its menu the actions. */
-  icon(): Child;
-}
-
 /** The line's own text (English by default, `DefaultToolbarLineLabels`). */
 export interface ToolbarLineLabels {
   /** The tool group's accessible name. */
@@ -131,8 +113,8 @@ export interface ToolbarLineProps {
   toolsPriority?: number;
   /** The activity after the tools. */
   activity?: LineActivity;
-  /** The subject at the start of the options segment (`lineSubject`). */
-  subject?: LineSubjectPart;
+  /** The subject at the start of the options segment: the selection's summary, while something is selected. */
+  subject?: LineSubject;
   /** The options segment's fields. */
   options?: Items<ToolbarLineOption>;
   /** The view segment at the end: buttons, toggles and menus (`components/toolbar`'s items). */
