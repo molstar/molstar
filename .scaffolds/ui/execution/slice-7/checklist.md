@@ -13,9 +13,9 @@
 
 <!-- Stage 2: tabs, the table, the drawing, the small parts -->
 - [x] **TABS** (`briefs/tabs.md`, strong) C15 `TabStrip`, its `_spec`, its story (merged 149e55223; reviewed, its findings fixed)
-- [ ] **TABLE** (`briefs/table.md`, strong) C16 `Table`, its `_spec`, its story, its quick case
+- [x] **TABLE** (`briefs/table.md`, strong) C16 `Table`, its `_spec`, its story, its quick case (merged cb2ccdf81, c95c8d576; reviewed, its findings fixed)
 - [x] **ZOOM** (`briefs/zoom.md`, strong) C17 `ZoomView` and `zoomModel`, its `_spec`, its story, its quick case (merged c9b4fd01b; reviewed, its findings fixed)
-- [ ] **SMALL** (`briefs/small.md`, fast) C22–C26: an empty-openable row, the meter's mark, the legend's counts, `SwitchRow`'s type, the clock glyph, `record`, a command's values as rows, the form row that wraps; U43 as answered
+- [x] **SMALL** (`briefs/small.md`, fast) C22–C26: an empty-openable row, the meter's mark, the legend's counts, `SwitchRow`'s type, the clock glyph, `record`, a command's values as rows, the form row that wraps; U43 as answered (merged d3088068c; reviewed, its findings fixed)
 - [ ] **DOCK** (`briefs/dock.md`, strong) U44, U45, U47, S2's handle: a view's handle, over and in place as drop targets, `placements.first`, a docked home; shell › 2.1, 3.10 (re-plan 2026-12-11)
 - [ ] GATE 2: the look (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch)
 - [ ] **FIXES** `fixes.md`'s open items after GATE 2
