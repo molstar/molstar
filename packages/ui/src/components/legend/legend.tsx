@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { formatCount } from '@molstar/core/util/number';
 import {
   type Child,
   DomHost,
@@ -34,6 +35,11 @@ export interface LegendItem {
    * (a pattern: "not stated", a value no source gives).
    */
   glyph?: 'swatch' | 'dot' | 'line' | 'outline' | 'hatched';
+  /**
+   * How many of what the entry stands for (legend §1, Counts): a muted figure on the entry's trailing column, in the
+   * short form ("24.5K"), the exact count ("24,512") in its tip and in the acting entry's name.
+   */
+  count?: number;
 }
 
 /** A continuous scale: the colors along it and what its two ends stand for. */
@@ -198,6 +204,12 @@ export function Legend(props: LegendProps) {
 
   const entry = (item: LegendItem) => {
     const id = idOf(item);
+    const count =
+      item.count === undefined ? null : (
+        <span class={classes.count} data-tip={formatCount(item.count)}>
+          {formatCount(item.count, { style: 'short' })}
+        </span>
+      );
     // the color on the slot, inherited by the mark, so a hidden entry's rule can set the mark's own (legend §1)
     const mark = (
       <span class={classes.slot} aria-hidden="true" style={{ '--msui-legend-color': item.color ?? undefined }}>
@@ -209,11 +221,12 @@ export function Legend(props: LegendProps) {
     );
     if (!acts)
       return (
-        <div class={classes.item}>
+        <div class={classes.item} data-counted={count ? '' : undefined}>
           {mark}
           <span class={classes.label} data-tip-overflow="">
             {item.label}
           </span>
+          {count}
         </div>
       );
     const selected = props.selected ? derive(props.selected, (s) => s === id) : undefined;
@@ -222,7 +235,7 @@ export function Legend(props: LegendProps) {
       <div
         class={`${classes.item} ${classes.acting}`}
         role="group"
-        aria-label={item.label}
+        aria-label={item.count === undefined ? item.label : `${item.label}, ${formatCount(item.count)}`}
         aria-current={selected ? derive(selected, (s) => (s ? 'true' : undefined)) : undefined}
         data-legend-entry=""
         data-legend-hidden={hidden ? derive(hidden, (h) => (h ? '' : undefined)) : undefined}
@@ -257,6 +270,7 @@ export function Legend(props: LegendProps) {
             {item.label}
           </span>
         )}
+        {count}
         {props.menu
           ? (() => {
               const more = (

@@ -552,6 +552,13 @@ The keys for what is active (the list's, or the sentence's), as caps.
   source's); under it one line: the source's `hint` while the query is empty or fine (its language), `labels.hint`
   ("Type to find.") only while it is empty, or the query's parse error (`check`) in the danger ink, the box's
   `aria-describedby`; empty, the line keeps its height; a parse error runs no search.
+- **Values as rows** (`CommandDefinition.listValues`, a select param's name): the search lists one row per value of that
+  param, "<command> · <value>" (the value's label), each opening the command with it. The rows are presets made from the
+  options (`joined`: found only with the command's words, "place bel", never by "bel" alone; ids that no own preset id
+  can equal), none for a value an own preset already sets (its `values`), read once per context, not per query. Picked,
+  a row runs the command when no required field is left (as Enter in its sentence does), else opens its form with the
+  value. The command's own row stays. Not a select, or params that throw: no rows. Why: the commonest argument of a
+  command is one of a few values, and a person who knows it types it as a name.
 - **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
   included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
   the other could never be reached.

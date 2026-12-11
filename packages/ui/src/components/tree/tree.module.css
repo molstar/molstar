@@ -137,6 +137,20 @@
   cursor: pointer;
 }
 
+/* An empty row's chevron (tree §2): its slot kept, dimmed, inert, pointing right (closed) as a closed row's. */
+.toggle[data-tree-empty] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.toggle[data-tree-empty] .chevron {
+  transform: rotate(-90deg);
+
+  [dir="rtl"] & {
+    transform: rotate(90deg);
+  }
+}
+
 /* Down when open, right when closed (left, right to left): one icon that turns, as `Expandable`'s (styles §7). */
 .chevron {
   color: var(--msui-text-subtle);

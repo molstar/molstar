@@ -321,6 +321,33 @@ describe('Tree', () => {
 });
 
 // tree §2: a link row (a pager over the tree's own rows, never data): marked, drawn in the action's color, still a row
+describe('an empty row (tree §2)', () => {
+  const extra = { expandable: (r: Row) => (r.id === 'c' ? ('empty' as const) : r.kids) };
+  const key = (el: HTMLElement, k: string) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    flush();
+  };
+
+  it('keeps the chevron’s slot dimmed and inert: no aria-expanded, no toggle for a press or Right', () => {
+    const t = mount({ extra });
+    const c = t.item('c')!;
+    const slot = c.querySelector<HTMLElement>('[data-tree-empty]')!;
+    expect(slot.querySelector('.msui-tree-chevron')).not.toBeNull();
+    expect(c.hasAttribute('aria-expanded')).toBe(false);
+    expect(c.querySelector('[data-tree-toggle]')).toBeNull();
+    // the label stays on the opening rows' column: the slot is the same element class as theirs
+    expect(slot.className).toBe(t.item('a')!.querySelector('[data-tree-toggle]')!.className);
+    slot.click();
+    c.focus();
+    key(c, 'ArrowRight');
+    expect(t.toggled).toEqual([]);
+    // an opening row still toggles
+    t.press('a');
+    expect(t.toggled).toEqual([['a', true]]);
+    t.dispose();
+  });
+});
+
 describe('a link row', () => {
   it('marked `data-link`, in the accent, underlined on hover; a click still picks it (the host acts)', () => {
     const t = mount({

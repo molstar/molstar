@@ -143,3 +143,31 @@ export const Acting: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * Counts: each entry says how many it holds, muted at its end in the short form (24.5K); hover a figure for the exact
+ * count. An acting entry keeps its count before its ⋯ and eye.
+ */
+export const Counts: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5);" ref={withTooltips}>
+        <ThemePair>
+          {() => (
+            <>
+              <Legend
+                title="Land cover"
+                items={[
+                  { label: 'Forest', color: '#2f8f4e', count: 24512 },
+                  { label: 'Town', color: '#f2b53a', glyph: 'dot', count: 318 },
+                  { label: 'Road', color: '#8a93a3', glyph: 'line', count: 1200000 },
+                  { label: 'Not mapped', color: null },
+                ]}
+              />
+              <ActingLegend items={kinds.map((k, i) => ({ ...k, count: 1000 * (i + 1) ** 3 }))} />
+            </>
+          )}
+        </ThemePair>
+      </div>
+    )),
+};

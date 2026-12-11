@@ -329,9 +329,36 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return { command, ...(blocked ? { blocked } : {}), ...(preset ? { preset } : {}) };
   }
 
+  /** A command's `listValues` rows, read once per context (the options of its select). */
+  readonly #valueRows = new WeakMap<CommandDefinition<Ctx>, { ctx: Ctx; rows: readonly CommandPreset[] }>();
+
   #presets(command: CommandDefinition<Ctx>): readonly CommandPreset[] {
     try {
-      return command.presets?.(this.#options.context.value) ?? [];
+      const ctx = this.#options.context.value;
+      const own = command.presets?.(ctx) ?? [];
+      const name = command.listValues;
+      if (name === undefined) return own;
+      let read = this.#valueRows.get(command);
+      if (!read || read.ctx !== ctx) {
+        const param = command.params?.(ctx, {})[name];
+        read = {
+          ctx,
+          // a value as a row (commands §5.6): a preset that sets that param, its id one no own preset has
+          rows:
+            param?.type === 'select'
+              ? param.options.map(([value, label]) => ({
+                  id: `\0${name}=${value}`,
+                  title: `· ${label}`,
+                  values: { [name]: value },
+                  joined: true,
+                }))
+              : [],
+        };
+        this.#valueRows.set(command, read);
+      }
+      // none for a value an own preset already sets
+      const covered = new Set(own.map((p) => p.values[name]));
+      return read.rows.length ? [...own, ...read.rows.filter((r) => !covered.has(r.values[name]))] : own;
     } catch {
       return [];
     }

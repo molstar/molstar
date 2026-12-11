@@ -91,6 +91,44 @@ describe('Meter', () => {
     expect(flipped.fill.style.inlineSize).toBe('30%');
   });
 
+  it('a mark is a 1px tick at its place, its words in the track’s tip and after the value’s in aria-valuetext', () => {
+    const { meter } = mount(() => <Meter label="Memory" value={0.42} mark={{ at: 0.8, label: 'Limit 80%' }} />);
+    const tick = meter.querySelector<HTMLElement>('.msui-meter-mark')!;
+    expect(tick.style.insetInlineStart).toBe('calc(0.8 * (100% - 1px))');
+    expect(meter.querySelector('.msui-meter-track')!.getAttribute('data-tip')).toBe('Limit 80%');
+    expect(meter.getAttribute('aria-valuetext')).toBe('42%, Limit 80%');
+    expect(rule('.msui-meter-mark')).toContain('inline-size: 1px');
+    // a mark off the track is at its end; a meter without one has no tick or tip
+    const off = mount(() => <Meter label="A" value={0.1} mark={{ at: 3, label: 'Far' }} />);
+    // kept inside the track: the last pixel, never past the clipped end
+    expect(off.meter.querySelector<HTMLElement>('.msui-meter-mark')!.style.insetInlineStart).toBe(
+      'calc(1 * (100% - 1px))',
+    );
+    expect(rule('.msui-meter-meter[data-over] .msui-meter-track::after')).not.toContain('--msui-bg');
+    expect(css).toContain('background: var(--msui-surface-sunken)');
+    expect(css).not.toContain('--msui-bg');
+    const none = mount(() => <Meter label="B" value={0.1} />);
+    expect(none.meter.querySelector('.msui-meter-mark')).toBeNull();
+    expect(none.meter.querySelector('.msui-meter-track')!.hasAttribute('data-tip')).toBe(false);
+  });
+
+  it('a value past its bounds is drawn past the end (data-over, data-under, a notch); the fill stays clamped', () => {
+    const value = new State(0.5);
+    const { meter, fill } = mount(() => <Meter label="Load" value={value} />);
+    expect(meter.hasAttribute('data-over') || meter.hasAttribute('data-under')).toBe(false);
+    value.set(1.5);
+    expect(meter.hasAttribute('data-over')).toBe(true);
+    expect(fill.style.inlineSize).toBe('100%');
+    value.set(1);
+    expect(meter.hasAttribute('data-over')).toBe(false);
+    value.set(-0.5);
+    expect(meter.hasAttribute('data-under')).toBe(true);
+    expect(meter.hasAttribute('data-over')).toBe(false);
+    expect(fill.style.inlineSize).toBe('0%');
+    expect(css).toContain('data-over');
+    expect(css).toContain('data-under');
+  });
+
   it('draws a 4px bar: the track the sunken surface, the fill the accent', () => {
     const track = rule('.msui-meter-track');
     expect(track).toContain('height: var(--msui-unit)');

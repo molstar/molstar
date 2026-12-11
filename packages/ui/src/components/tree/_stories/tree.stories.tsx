@@ -281,3 +281,49 @@ export const CascadingEye: StoryObj = {
       </div>
     )),
 };
+
+// An empty row (tree §2): "Empty group" can open and holds nothing, so its chevron's slot is kept (its label on its
+// siblings' column), dimmed and inert; Right on it does nothing.
+export const EmptyRow: StoryObj = {
+  render: () =>
+    story(() => {
+      const rows = state<readonly Row[]>([
+        { id: 'a', node: { id: 'a', label: 'Group' }, depth: 0, place: [1, 3] },
+        { id: 'b', node: { id: 'b', label: 'Empty group' }, depth: 0, place: [2, 3] },
+        { id: 'c', node: { id: 'c', label: 'Leaf' }, depth: 0, place: [3, 3] },
+      ]);
+      const expanded = state<ReadonlySet<string>>(new Set());
+      return (
+        <div style={page}>
+          <Note>
+            Group opens; Empty group can open and holds nothing, so its chevron is dimmed and does nothing; Leaf has no
+            chevron. The three labels stay on one column.
+          </Note>
+          <ThemePair>
+            {() => (
+              <div
+                class="msui-surface"
+                style="display: flex; width: 240px; height: 120px; padding: var(--msui-space-1);"
+              >
+                <Tree
+                  rows={rows}
+                  rowKey={(r) => r.id}
+                  level={(r) => r.depth}
+                  expandable={(r) => (r.id === 'a' ? true : r.id === 'b' ? 'empty' : false)}
+                  expanded={expanded}
+                  onToggle={(r, open) => {
+                    const next = new Set(expanded.value);
+                    if (open) next.add(r.id);
+                    else next.delete(r.id);
+                    expanded.set(next);
+                  }}
+                  aria-label="Groups"
+                  render={(r) => ({ label: r.node.label })}
+                />
+              </div>
+            )}
+          </ThemePair>
+        </div>
+      );
+    }),
+};

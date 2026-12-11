@@ -30,6 +30,11 @@ describe('Icon', () => {
     }
   });
 
+  it('has a clock glyph (a time, a duration)', () => {
+    expect(Object.keys(LucideIcons)).toContain('clock');
+    expect(Icon({ name: 'clock' }).children.length).toBeGreaterThan(0);
+  });
+
   it('takes its size from its context unless given one; applies a class', () => {
     const def = Icon({ name: 'x' });
     expect(def.getAttribute('width')).toBeNull();

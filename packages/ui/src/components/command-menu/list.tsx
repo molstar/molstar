@@ -229,6 +229,8 @@ export function ListMode(
     const r = manager.open(row.match.command.id, row.tail, row.match.preset?.id);
     if (r.kind === 'blocked') message.set(r.reason);
     else if (r.kind === 'ran') props.onClose();
+    // a value's row (`listValues`) runs the command when nothing required is left, else its form is open with it
+    else if (row.match.preset?.joined) void r.invocation.enter();
   };
   // Anchored to a group's button, the menu stays in that group (commands §5.1).
   const floor = props.placement === 'anchored' ? props.group : undefined;

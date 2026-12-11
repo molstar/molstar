@@ -73,8 +73,11 @@ export interface TreeProps<R> {
   readonly rowKey: (row: R) => string;
   /** 0 at the roots (`aria-level` is one more). */
   readonly level: (row: R) => number;
-  /** Whether the row opens (it has children, or may: a lazy one). */
-  readonly expandable?: (row: R) => boolean;
+  /**
+   * Whether the row opens (it has children, or may: a lazy one). `'empty'`: it can open and holds nothing: its chevron's
+   * slot is kept, dimmed and inert (tree §2).
+   */
+  readonly expandable?: (row: R) => boolean | 'empty';
   /** The open rows' keys: the host's state, which the chevrons and `aria-expanded` follow. */
   readonly expanded?: ReadonlyState<ReadonlySet<string>>;
   /** The person opened or closed the row: set `expanded` (and the rows); the tree plays the fold (tree §3). */

@@ -124,6 +124,19 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
   display: inline-flex;
 }
 
+.msui-tree-toggle[data-tree-empty] {
+  cursor: default;
+  opacity: .5;
+}
+
+.msui-tree-toggle[data-tree-empty] .msui-tree-chevron {
+  transform: rotate(-90deg);
+
+  [dir="rtl"] & {
+    transform: rotate(90deg);
+  }
+}
+
 .msui-tree-chevron {
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);

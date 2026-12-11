@@ -280,7 +280,12 @@ export function Vec3Control(props: {
     const v = binding.value.value as number[] | undefined;
     for (let i = 0; i < inputs.length; i++) showNumber(inputs[i], v?.[i], param.step, digits);
   });
-  return <div class={classes.vec}>{inputs}</div>;
+  // a control of several fields: its row wraps under its label in a narrow form (params §2, a row that wraps)
+  return (
+    <div class={classes.vec} data-wide="">
+      {inputs}
+    </div>
+  );
 }
 
 function isIdentity(m: ArrayLike<number>) {

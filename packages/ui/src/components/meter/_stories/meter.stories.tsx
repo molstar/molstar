@@ -33,3 +33,23 @@ export const Meter_: StoryObj = {
       </ThemePair>
     )),
 };
+
+/**
+ * A mark: a 1px tick through the track (hover the bar: its words are the tip, and the meter reads them after its
+ * value). Over-range: a value past `max` (or under `min`) fills the bar and is drawn past its end with a notch.
+ */
+export const MarkAndOverRange: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => (
+          <div class="msui-surface" style="display: grid; width: 240px; padding: var(--msui-space-3);">
+            <Meter label="Memory" value={0.42} mark={{ at: 0.8, label: 'Limit 80%' }} />
+            <Meter label="Over" value={0.95} mark={{ at: 0.8, label: 'Limit 80%' }} />
+            <Meter label="Past" value={14} max={12} format={(v, _min, max) => `${v} of ${max}`} />
+            <Meter label="Under" value={-2} min={0} max={12} format={(v) => `${v}`} />
+          </div>
+        )}
+      </ThemePair>
+    )),
+};

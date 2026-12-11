@@ -166,3 +166,23 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     expect(fold(container, 'Closed')!.getAttribute('aria-expanded')).toBe('false');
   });
 });
+
+describe('a row that wraps (params §2)', () => {
+  it('a control of several fields is marked wide, so its row wraps in a narrow form; a single field is not', () => {
+    const form = new ParamsFormModel({
+      offset: PD.Vec3([0, 0, 0] as any),
+      size: PD.Numeric(3, { min: 0, max: 10, step: 1 }),
+      name: PD.Text('a'),
+    });
+    const container = mount(form);
+    const wide = (label: string) => {
+      const row = [...container.querySelectorAll<HTMLElement>('[data-field]')].find((r) =>
+        r.textContent?.startsWith(label),
+      )!;
+      return !!row.querySelector('[data-wide]');
+    };
+    expect(wide('Offset')).toBe(true);
+    expect(wide('Size')).toBe(false);
+    expect(wide('Name')).toBe(false);
+  });
+});

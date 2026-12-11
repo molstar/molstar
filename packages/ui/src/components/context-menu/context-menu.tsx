@@ -8,6 +8,7 @@
 
 import { type Child, createRoot, DomHost, on, onCleanup, rememberFocus } from '../../dom/index.js';
 import { dismissable } from '../popover/dismiss.js';
+import { scaleOf } from '../popover/scale.js';
 import { classes as level } from './_generated/context-menu.module.css.js';
 import { classes } from './_generated/title.module.css.js';
 import { type ContextMenuItem, menuLevels } from './menu-level.js';
@@ -179,7 +180,7 @@ function openMenu(
   let dispose = () => {};
   const restore = rememberFocus();
   // where its levels go: `root`, or a wrapper outside the ancestor that would make its `fixed` offset (`mountFor`)
-  const { mount, unmount } = mountFor(root);
+  const { mount, unmount, scale } = mountFor(root);
   // the theme of what it opens from, on each level (context-menu §5), as the dock's preview takes the canvas's
   // only where it differs from the theme where the menu is put: an attribute re-declares the theme's tokens, which
   // would drop a host's overrides on the UI root (its accent, its font) that the menu inherits
@@ -215,6 +216,7 @@ function openMenu(
       onSubmenuClose: options.onSubmenuClose,
       theme,
       mount: () => mount,
+      scale,
       close,
     });
     menu = levels.el;
@@ -252,24 +254,30 @@ function openMenu(
       );
   });
   mount.append(menu);
-  // Measured once, now: the flip at the window's edges.
+  // Measured once, now: the flip at the window's edges. Under a scaled root (`mountFor`) in the wrapper's frame: the
+  // point and the window divided by the scale, the menu's own sizes as laid out.
   const w = menu.offsetWidth;
   const h = menu.offsetHeight;
-  const left = at.alignEnd ? at.x - w : at.x;
+  const ax = at.x / scale;
+  const ay = at.y / scale;
+  const abottom = at.bottom === undefined ? undefined : at.bottom / scale;
+  const winW = window.innerWidth / scale;
+  const winH = window.innerHeight / scale;
+  const left = at.alignEnd ? ax - w : ax;
   const x = at.alignEnd
     ? left < 4
-      ? Math.min(window.innerWidth - w - 4, at.x)
+      ? Math.min(winW - w - 4, ax)
       : left
-    : left + w > window.innerWidth - 4
-      ? Math.max(4, at.x - w)
+    : left + w > winW - 4
+      ? Math.max(4, ax - w)
       : left;
   const y = at.above
-    ? (at.bottom ?? at.y) - h < 4
-      ? Math.max(4, Math.min(at.y, window.innerHeight - 4 - h))
-      : (at.bottom ?? at.y) - h
-    : at.y + h > window.innerHeight - 4
-      ? Math.max(4, (at.bottom ?? at.y) - h)
-      : at.y;
+    ? (abottom ?? ay) - h < 4
+      ? Math.max(4, Math.min(ay, winH - 4 - h))
+      : (abottom ?? ay) - h
+    : ay + h > winH - 4
+      ? Math.max(4, (abottom ?? ay) - h)
+      : ay;
   menu.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   // The chosen one of a choice first, else the first usable; opened by the pointer, the menu itself (no row ringed).
   if (options.pointer) {
@@ -391,6 +399,9 @@ function containsFixed(el: Element): boolean {
   const set = (v: string) => v !== '' && v !== 'none';
   return (
     set(get('transform')) ||
+    set(get('scale')) ||
+    set(get('translate')) ||
+    set(get('rotate')) ||
     set(get('filter')) ||
     set(get('perspective')) ||
     set(get('backdrop-filter')) ||
@@ -405,24 +416,36 @@ function containsFixed(el: Element): boolean {
  * then a wrapper takes it, in the document's body (the shadow root a UI root is in), carrying the nearest UI root's class,
  * theme and inline tokens so its styles still apply. Otherwise it is put in `root` itself.
  */
-function mountFor(root: HTMLElement): { mount: HTMLElement; unmount: () => void } {
+function mountFor(root: HTMLElement): { mount: HTMLElement; unmount: () => void; scale: number } {
   let skewed = false;
   for (let el: Element | null = root; el && !skewed; el = el.parentElement) skewed = containsFixed(el);
-  if (!skewed) return { mount: root, unmount() {} };
+  if (!skewed) return { mount: root, unmount() {}, scale: 1 };
   const doc = root.ownerDocument;
   const wrap = doc.createElement('div');
-  wrap.style.display = 'contents';
+  const scale = scaleOf(root);
+  if (scale === 1) wrap.style.display = 'contents';
+  else {
+    // A root shown scaled (styles §10, Menus under a scaled root): the wrapper is a box at the window's corner, scaled by the root's scale
+    // about it, so the levels in it are as big as the root around them. The placing is in its frame (the points and
+    // the window over `scale`).
+    wrap.style.cssText = `display:block;position:fixed;inset:0 auto auto 0;width:0;height:0;margin:0;padding:0;transform:scale(${scale});transform-origin:0 0;z-index:var(--msui-z-overlay);`;
+    wrap.dataset.msuiScale = String(scale);
+  }
   const ui = root.closest<HTMLElement>('.msui-root');
   const theme = root.closest<HTMLElement>('[data-msui-theme]');
   if (ui) {
     wrap.className = ui.className;
-    // the host's token overrides on the root (custom properties inherit to the menu)
-    if (ui.getAttribute('style')) wrap.style.cssText += ui.getAttribute('style');
+    // the host's token overrides on the root (custom properties inherit to the menu): only those, never its position,
+    // size or transform, which are the root's own
+    for (let i = 0; i < ui.style.length; i++) {
+      const name = ui.style[i];
+      if (name.startsWith('--')) wrap.style.setProperty(name, ui.style.getPropertyValue(name));
+    }
   } else wrap.classList.add('msui-root');
   if (theme) wrap.setAttribute('data-msui-theme', theme.getAttribute('data-msui-theme') ?? '');
   const node = root.getRootNode();
   (typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot ? node : doc.body).append(wrap);
-  return { mount: wrap, unmount: () => wrap.remove() };
+  return { mount: wrap, unmount: () => wrap.remove(), scale };
 }
 
 /** The title row (what the menu is about) and its separator; with tools (a path's widen and narrow) at its end. */

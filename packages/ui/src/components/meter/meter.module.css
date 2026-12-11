@@ -24,6 +24,7 @@
 
 /* The bar: 4px high, its track the sunken surface, its ends round. */
 .track {
+  position: relative;
   display: block;
   height: var(--msui-unit);
   overflow: hidden;
@@ -35,6 +36,33 @@
   display: block;
   height: 100%;
   background: var(--msui-accent);
+}
+
+/* A mark: a 1px tick through the track (the meter's `mark`), kept inside it: one at or past the end is its last pixel. */
+.mark {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background: var(--msui-text);
+}
+
+/* Past its bounds (`data-over`, `data-under`): a notch cut into the end it went past, so a full bar never reads as an
+   exact one. */
+.meter[data-over] .track::after,
+.meter[data-under] .track::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--msui-unit);
+  background: var(--msui-surface-sunken);
+}
+
+.meter[data-over] .track::after {
+  inset-inline-end: 0;
+}
+
+.meter[data-under] .track::before {
+  inset-inline-start: 0;
 }
 
 .value {

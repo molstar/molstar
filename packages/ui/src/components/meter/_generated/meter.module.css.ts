@@ -11,6 +11,7 @@ import { defineStyles } from '../../../styles/registry.js';
 export const classes = {
   'fill': 'msui-meter-fill',
   'label': 'msui-meter-label',
+  'mark': 'msui-meter-mark',
   'meter': 'msui-meter-meter',
   'track': 'msui-meter-track',
   'value': 'msui-meter-value',
@@ -38,6 +39,7 @@ defineStyles('components/meter/meter.module.css', `@layer msui.components {
   border-radius: var(--msui-unit);
   background: var(--msui-surface-sunken);
   display: block;
+  position: relative;
   overflow: hidden;
 }
 
@@ -45,6 +47,29 @@ defineStyles('components/meter/meter.module.css', `@layer msui.components {
   background: var(--msui-accent);
   height: 100%;
   display: block;
+}
+
+.msui-meter-mark {
+  background: var(--msui-text);
+  inline-size: 1px;
+  position: absolute;
+  inset-block: 0;
+}
+
+.msui-meter-meter[data-over] .msui-meter-track:after, .msui-meter-meter[data-under] .msui-meter-track:before {
+  content: "";
+  inline-size: var(--msui-unit);
+  background: var(--msui-surface-sunken);
+  position: absolute;
+  inset-block: 0;
+}
+
+.msui-meter-meter[data-over] .msui-meter-track:after {
+  inset-inline-end: 0;
+}
+
+.msui-meter-meter[data-under] .msui-meter-track:before {
+  inset-inline-start: 0;
 }
 
 .msui-meter-value {
