@@ -47,9 +47,9 @@ spec's sections (`stage §2`). The code is the truth for how.
 ## 2. The stage
 
 - **Layers**: the app's canvas box (`data-msui-stage-canvas`, `data-quiet` while quiet), then one chrome layer in the
-  canvas's ink: the band (`top`), the toolbar line (`toolbar`), the empty mark, the hover label, the lead's line (`lead`
-  and the top-right column, `topRight`), the bottom bar (`status` | `chips` | `corner`), `overlays`. The stage's
-  background is the canvas's color.
+  canvas's ink: the marks (`marks`), the band (`top`), the toolbar line (`toolbar`), the empty mark, the hover label,
+  the lead's line (`lead` and the top-right column, `topRight`), the bottom bar (`status` | `chips` | `corner`),
+  `overlays`. The stage's background is the canvas's color.
 - **The slots, one line each**: `toolbar` (the toolbar line, §3.2: `--msui-stage-edge` in from the insets' top, left and
   right, 36 high, `--msui-stage-line`), `top` (the band, under the line), the lead's line (`lead` and the top-right
   column, under the band), the bottom row (`status`, the `row` slots, `corner`), `overlays`. A line's items sit side by
@@ -147,6 +147,19 @@ spec's sections (`stage §2`). The code is the truth for how.
   clear (`--msui-stage-inset-*`, `--msui-stage-cover-*`): the band and the overlays inside the four, the line and the
   lead's line an edge in from them, the bottom row past the corners' covers too. The stage does not know what covers it:
   the app passes the shell's rectangle.
+- **A marks layer** (`marks`, `data-msui-stage-marks`): a slot over the canvas and under every chrome slot (first in the
+  ink: the line, the band, the lead, the bottom row and `overlays` paint over it), the content's rectangle wide (the
+  insets apply); no `data-stage-chrome` (the docking guides keep clear of chrome, not of marks); it takes no pointer,
+  nor do its marks, unless a mark sets `data-msui-hit` (it and what is in it take it). For what an act draws on the
+  picture (a crop frame, a scale bar, labels at points); its children and where they lie are the app's. Why not
+  `overlays`: it lies over the line and takes the pointer by its children.
+- **A press keeps the key context**: the shell's rule, not the stage's (shell §2.1, The press focuses the content:
+  `focusOnPress` focuses the canvas's group when it is labelled).
+- **What its chrome takes** (`onStageChrome`, `StageChrome`): the line's height and the bottom row's, each with the edge
+  it keeps (0 while it draws nothing), measured once a resize and told when it changed; an app gives it to its shell
+  (`setStageChrome`), which keeps the content's rectangle clear of them (shell §2.1, The content share's insets). Why: a
+  camera centring and a card lying over the content need the rectangle the chrome leaves, and only the stage measures
+  it.
 - **`toolbarShown`** (a value or a state; default shown): whether the corner's toolbar shows is the app's, from what it
   knows: a pane's status from its layout (shell §2.1: active, hovered, focused), so several stages show one toolbar. The
   stage reads no layout. Hidden, it fades out and takes no pointer; it stays in the tab order, and the focus in it shows

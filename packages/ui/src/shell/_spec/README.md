@@ -391,6 +391,16 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
   only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
   slides to its middle, a document pads by its insets); the shell does not know what the content is.
+- **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`;
+  `setStageChrome({ top, bottom })`, given by the stage's `onStageChrome`, and its state `stageChrome`): from the
+  content's own box (its pane in `beside`, the main area in `over`, each inside the pushing bands) to its rectangle
+  clear of every part and chrome: the bands over it, in `over` the docked parts and the panes beside it, its port's two
+  bottom covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the
+  content port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it
+  lies in that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a
+  card, not a stage's slot insets: a stage keeps its slots by its port's insets, and in `over` by `freeInsets` too (its
+  own line would count twice). Why: every app merged `freeInsets`, `contentRect` and the port's covers by hand to centre
+  a camera.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
@@ -424,15 +434,16 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
 
 - **`place(ref, placement, side?, options?)`**: `beside` is a split beside the content at `side` (default the view's
   first: `placements.sides[0]`, else `region.side`, else right), a view in a pane at that side already (a background
-  tab, hidden there) shown in it, else moved there at `region.size` px or 40 % (`BesideShare`) of the free rectangle
-  along it, the view moved from wherever it was (a column, a window, another pane, nowhere yet); `replace` is the
-  maximize of the view's pane (from off or over the view comes beside first), the content away and paused under it;
-  `over` lays the view over the content (below); `off` is its close (hidden in its pane; a `stage` view leaves the
-  layout; the `over` view leaves its placement). At most one `over` and one `replace`: a new one ends the one before
-  (the replaced view closed where it is). A placement asked before the main area is measured takes its share at the
-  first size. Each a move of the person's or the app's (`ActOptions`: one undo step, the lock and the chosen views,
-  docking L1). A placement's layout write is the undo step; the maximize is not undoable, so an undo does not bring a
-  `replace` back. It answers `{ ok: true, changed }` (`changed` false: it was so already) or `{ ok: false, reason }`.
+  tab, hidden there) shown in it, else moved there at `region.size` (at that side: px, or a share of the free rectangle;
+  below) or 40 % (`BesideShare`) of the free rectangle along it, the view moved from wherever it was (a column, a
+  window, another pane, nowhere yet); `replace` is the maximize of the view's pane (from off or over the view comes
+  beside first), the content away and paused under it; `over` lays the view over the content (below); `off` is its close
+  (hidden in its pane; a `stage` view leaves the layout; the `over` view leaves its placement). At most one `over` and
+  one `replace`: a new one ends the one before (the replaced view closed where it is). A placement asked before the main
+  area is measured takes its share at the first size. Each a move of the person's or the app's (`ActOptions`: one undo
+  step, the lock and the chosen views, docking L1). A placement's layout write is the undo step; the maximize is not
+  undoable, so an undo does not bring a `replace` back. It answers `{ ok: true, changed }` (`changed` false: it was so
+  already) or `{ ok: false, reason }`.
 - **Where a view is** (`placements.placed(ref)`, `placementOf`): `over`; on screen in a pane of the region (its group's
   active view, the group open: a background tab is `off`) `beside` at its side (`sideOf`: the first split on the way to
   the content where they part), or `replace` while maximized; else `off`. `lastOf(ref)` is its last placement that was
@@ -453,6 +464,11 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   goes), a side it does not take (`notAtSide`), and for the person the lock, a view not chosen or kept out of the region
   (`moves.region` false), a view they cannot remove taken off. A refused placement changes nothing. Why: a view that
   cannot sit beside the content (too wide, lacking its data) says so where the person asked.
+- **A placed view's size by side** (`region.size?: RegionSize | Partial<Record<StageSide, RegionSize>>`, `RegionSize` px
+  as a number or a share of the free rectangle along that side as a string, `'40%'`; `regionSizeOf`): a side's size
+  where given, else the one size, else 40 % (`BesideShare`); a stage view shown at its home too. A share given before
+  the main area is measured is taken again at its first size (placed or shown at its home), so it follows the window it
+  opens in. Why: a view short below and wide at the right, a share that follows the window.
 - **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
   Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
   each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement
@@ -483,6 +499,42 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   other pane that shows) and Unlink in the pane menu; a pane closed (hidden in its place, or out of the layout) leaves
   its links, the view over the content keeps them. What is kept in step (a camera, a selection, a range) is the app's.
   Why: the shell knows panes, not what they show.
+
+**An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`; `placements.cardMax`, default
+`CardMax` 960 × 640 px; `OverHost`): with `card` the over host draws the view's body on a raised card (the surface, its
+line and shadow), no header (hidden) and no ✕, centred in the content's rectangle clear of the stage's line and bottom
+row (`contentRect` less `stageChrome`, as `contentInsets`), at most `cardMax` and `--msui-stage-edge` in from it; a
+scrim over that rectangle dims what lies under the card to `--msui-stage-over-dim` (the content not dimmed itself:
+`data-dimmed` only when framed, so the line and the row stay as they are). Escape removes it as it does a framed one,
+the focus back on the content's group. A property of the view, never of a `place` call: two calls never draw one view
+two ways. Why: a drawing over the content whose marks never mix with the content's, one line over both.
+
+- **The over view's item** (`overItem(shell, labels?)`, `placement-items.ts`: a state of toolbar items, for a toolbar
+  line's view segment): none while no view is over the content; else its face (its icon and title, a press opening its
+  menu: its placements, `placementRows`' order, the one it has checked) and a trailing ✕ placing it off ("Close
+  <title>", `ShellLabels.closeOver`; pressed with the focus on it, the focus goes to the content's group, else the main
+  area). For a framed view too; the app puts it where it wants, as `placementItem`. Why: the thing in focus puts its
+  name and close on the shared bar, one line over both.
+
+- **A replace that keeps the content's chrome** (`placements.replaceKeeps?: 'none' | 'chrome'`, default `none`;
+  `placements.inPlace`): with `chrome`, `place(ref, 'replace')` draws the view on the content's ground in the content's
+  rectangle clear of the stage's line and bottom row (as a card lies), over the content and under the bands
+  (`OverHost`), so the line, the row and the bands stay live; the content pane is not maximized (`maximized` stays,
+  `contentRect` and `contentInsets` unchanged). The view leaves its place for it (hidden there, saved shown there, as an
+  over view); at most one replace: a maximize (any pane's, `maximize`, `toggleMaximize`) ends it, it ends a maximized
+  one (closed where it is); its other placements, `off` and Escape (the over rung's, after an over view; the focus back
+  on the content's group) give the content back. A property of the view, not a placement of its own. The content keeps
+  running under it (pausing it is the app's). Why: a view put in the canvas's place keeps the line and the strips the
+  person works with.
+
+- **A grid over the free rectangle** (`arrangeGrid`, `grid(refs, shape)`): the cells are even over the region's box,
+  under `over` the free rectangle the docked parts leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`
+  (columns × rows) places the content and `refs` as the cells in one call and one undo step, the content first, then
+  `refs` in their order; every view of the panes beside the content not among them is closed (its background tabs too).
+  Refused with its reason, nothing changed: a count of `refs` the shape does not take (one, or three for `2x2`:
+  `gridViews`), a view refusing `beside`, a view it would close that may not be closed (its own `off` reason, or
+  `removable: false` for the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main
+  area came out unequal under `over`.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
@@ -645,9 +697,10 @@ into the other):
   only while the shape holds (normalize drops it when a pane is split or closed). A cell's splitter lights its line's
   others with it (hovered, focused, dragged: `data-linked`, `gridPeers`), so the line across reads as one.
   `arrangeGrid(columns?)` (the pane menu's Arrange as a grid, `view.grid-panes`): every pane that shows, the content
-  first, in columns filled top to bottom, equal sizes over the main area (asked before the main area is measured: again
-  at its first size, unless a reset or a restore came first); a full grid is lined up, one with a short column is not. A
-  group that does not show keeps a place after the grid's lines (no room; the grid is then not lined up).
+  first, in columns filled top to bottom, equal sizes over the region's box (the free rectangle under `over`) (asked
+  before the main area is measured: again at its first size, unless a reset or a restore came first); a full grid is
+  lined up, one with a short column is not. A group that does not show keeps a place after the grid's lines (no room;
+  the grid is then not lined up).
 - **A drag** moves a view beside the content, onto a pane's edge or into its tabs (§3.10), as the layout menu does.
 
 ## 3. The views
@@ -1190,11 +1243,12 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   rows (D2, D11): `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)`
   ("Beside Notes"), `moveOutOfGroup`, `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
-  not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
-  `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"),
-  an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`,
-  `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes
-  (`PaneLinks`), the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
+  not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the over view's item's ✕,
+  `closeOver(title)`; a grid given views its shape does not take, `gridViews(shape, n)`; the command, `placeViewTitle`,
+  `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"), an edge a view
+  does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`, `bandNearer`, its fold's
+  `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes (`PaneLinks`), the pane
+  menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,
@@ -1227,7 +1281,7 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | `ShellOptions.focusOnPress`    | on in `over`, off in `beside`                   | keys reach the content after a click on it                                      | on, off                                                    |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |
 | `ShellViewDef.placements`      | none (every placement, every side)              | where a view may sit on the stage is the app's, with its reason                 | `sides`; `refuse` a placement with a reason (a state)      |
-| `beside`'s share               | 40 % of the free rectangle along its side       | the content keeps the larger part                                               | `region.size` px                                           |
+| `beside`'s share               | 40 % of the free rectangle along its side       | the content keeps the larger part                                               | `region.size`: px, a share (`'40%'`), one or one a side    |
 | `--msui-stage-edge` (`over`)   | 8 px                                            | the view over the content reads as over it, its edge clear                      | any length                                                 |
 | `--msui-stage-over-dim`        | 0.6                                             | the content stays readable under a view over it                                 | 0..1                                                       |
 | placement motion               | cut, fade, slide                                | styles §7.1's vocabulary                                                        | reduced: a fade at most                                    |

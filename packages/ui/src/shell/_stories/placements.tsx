@@ -8,19 +8,23 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { CommandManager } from '../../commands/manager.js';
+import { Button } from '../../components/button/button.js';
 import { Toolbar } from '../../components/toolbar/toolbar.js';
-import { domView, onCleanup } from '../../dom/index.js';
+import { domView, For, onCleanup } from '../../dom/index.js';
+import { Stage, type StageInsets } from '../../stage/stage.js';
+import { StageModel } from '../../stage/stage-model.js';
+import { ToolbarLine } from '../../stage/toolbar-line.js';
 import type { Rect } from '../layout.js';
-import { placementItem } from '../placement-items.js';
+import { overItem, placementItem } from '../placement-items.js';
 import { shellCommands } from '../shell-commands.js';
-import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { type Docking, ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
 
 // The Placements story's shell (shell §2.1, Placements): a stand-in Chart and Properties placed on the stage by their
 // toolbar items (`placementItem`), the content a stand-in scene that draws the content's share and centres on it.
 
-const px = (r: Rect) => `left: ${r.x}px; top: ${r.y}px; width: ${r.width}px; height: ${r.height}px;`;
 const rectText = (r: Rect) => `${r.x},${r.y} ${r.width}×${r.height}`;
+const insetsText = (i: StageInsets) => `${i.top ?? 0} ${i.right ?? 0} ${i.bottom ?? 0} ${i.left ?? 0}`;
 
 /** A bar chart stand-in. */
 function ChartBody() {
@@ -72,8 +76,66 @@ export const placementViews: readonly ShellViewDef[] = [
   },
 ];
 
+const insetStyle = (i: StageInsets) =>
+  `top: ${i.top ?? 0}px; right: ${i.right ?? 0}px; bottom: ${i.bottom ?? 0}px; left: ${i.left ?? 0}px;`;
+
 /**
- * A stand-in scene: a grid filling its box, the content's share outlined, its centre marked; a labelled focusable
+ * The views of the stage's own stories: Crop, a drawing over the content as a card; Table, in the content's place
+ * keeping its chrome; Track and Ruler, bands at the top and the bottom.
+ */
+export const stageViews: readonly ShellViewDef[] = [
+  {
+    id: 'crop',
+    title: 'Crop',
+    icon: 'crop',
+    home: 'stage',
+    placements: { overFrame: 'card', cardMax: { width: 420, height: 260 } },
+    render: rowsView(['Width 1920', 'Height 1080', 'Keep the ratio']),
+  },
+  {
+    id: 'table',
+    title: 'Table',
+    icon: 'layout-list',
+    home: 'stage',
+    placements: { replaceKeeps: 'chrome' },
+    render: rowsView(['Row 1 · 0.42', 'Row 2 · 0.87', 'Row 3 · 0.13']),
+  },
+  { id: 'track', title: 'Track', icon: 'chart-gantt', home: 'band', region: { size: 40 }, render: rowsView(['Track']) },
+  {
+    id: 'ruler',
+    title: 'Ruler',
+    icon: 'ruler',
+    home: 'band',
+    placements: { edges: ['bottom'] },
+    region: { size: 32 },
+    render: rowsView(['Ruler']),
+  },
+];
+
+/**
+ * The content on a stage: the stand-in scene its canvas, a toolbar line (Crop's, Table's and Chart's items, and the
+ * over view's item at its end), a status, its chrome told to the shell (`onStageChrome`), its slots by its port's insets.
+ */
+function StagedScene(props: { shell: ShellModel }) {
+  const { shell } = props;
+  const model = new StageModel();
+  const items = [placementItem(shell, 'chart'), placementItem(shell, 'crop'), placementItem(shell, 'table')];
+  const view = derive(overItem(shell), (over) => [...items, ...over]);
+  return (
+    <Stage
+      model={model}
+      canvas={<Scene shell={shell} />}
+      toolbar={<ToolbarLine stage={model} view={view} />}
+      status={<span data-stage-status="">Ready</span>}
+      insets={shell.panePort('content').insets}
+      onStageChrome={(c) => shell.setStageChrome(c)}
+    />
+  );
+}
+
+/**
+ * A stand-in scene: a grid filling its box, the content's rectangle clear of every part and chrome outlined
+ * (`contentInsets`), its centre marked; a labelled focusable
  * group (a canvas box) that takes keys.
  */
 function Scene(props: { shell: ShellModel }) {
@@ -86,22 +148,20 @@ function Scene(props: { shell: ShellModel }) {
       aria-label="Scene"
       style="position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: #10141c; background-image: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px); background-size: 32px 32px;"
     >
+      {/* the content's rectangle clear of every part and of the stage's chrome (`contentInsets`), its centre */}
       <div
         data-content-outline=""
         style={derive(
-          shell.contentRect,
-          (c) =>
-            `position: absolute; ${px(c)} box-sizing: border-box; border: 2px dashed #f3a712; transition: all 160ms; pointer-events: none;`,
+          shell.contentInsets,
+          (i) =>
+            `position: absolute; ${insetStyle(i)} box-sizing: border-box; border: 2px dashed #f3a712; transition: all 160ms; pointer-events: none;`,
         )}
-      />
-      <div
-        data-centre=""
-        style={derive(
-          shell.contentRect,
-          (c) =>
-            `position: absolute; left: ${c.x + c.width / 2 - 6}px; top: ${c.y + c.height / 2 - 6}px; width: 12px; height: 12px; border-radius: 50%; background: #f3a712; transition: all 160ms; pointer-events: none;`,
-        )}
-      />
+      >
+        <div
+          data-centre=""
+          style="position: absolute; left: calc(50% - 6px); top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: #f3a712;"
+        />
+      </div>
     </div>
   );
 }
@@ -111,9 +171,12 @@ function Scene(props: { shell: ShellModel }) {
  * placements), readouts of each placement, the last motion and the content's share; the shell in `over` with Files at
  * the left. The shell's commands with a command manager, its keys forwarded, as a host does.
  */
-export function PlacementsDemo(props: { setup?: (shell: ShellModel) => void; height?: string } = {}) {
-  const shell = new ShellModel({ docking: 'over', moves: 'all', sizes: { left: 180 } });
+export function PlacementsDemo(
+  props: { setup?: (shell: ShellModel) => void; height?: string; docking?: Docking; stage?: boolean } = {},
+) {
+  const shell = new ShellModel({ docking: props.docking ?? 'over', moves: 'all', sizes: { left: 180 } });
   shell.registerViews(placementViews);
+  if (props.stage) shell.registerViews(stageViews);
   props.setup?.(shell);
   const commands = new CommandManager<unknown>({
     context: new State<unknown>({}).asReadonly,
@@ -156,10 +219,43 @@ export function PlacementsDemo(props: { setup?: (shell: ShellModel) => void; hei
         <span style={readout} data-readout="content">
           {derive(shell.contentRect, (c) => `content ${rectText(c)}`)}
         </span>
+        <span style={readout} data-readout="insets">
+          {derive(shell.contentInsets, (i) => `insets ${insetsText(i)}`)}
+        </span>
       </div>
       <div style="position: relative; display: flex; min-height: 0; border-top: 1px solid var(--msui-line);">
-        <ShellView shell={shell} main={() => <Scene shell={shell} />} />
+        <ShellView shell={shell} main={() => (props.stage ? <StagedScene shell={shell} /> : <Scene shell={shell} />)} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The content share's insets as the docking changes (shell §2.1): the same layout `over` and `beside`, a button
+ * toggling it; the outline and the readout follow `contentInsets`.
+ */
+export function ContentInsetsDemo() {
+  const docking = new State<Docking>('over');
+  const shells = derive(docking, (d) => [d]);
+  return (
+    <div style="display: grid; grid-template-rows: auto 1fr; height: 100vh; min-height: 0;">
+      <div style="padding: 8px;">
+        <Button size="sm" onClick={() => docking.set(docking.value === 'over' ? 'beside' : 'over')}>
+          {derive(docking, (d) => `Docking: ${d} (toggle)`)}
+        </Button>
+      </div>
+      <For each={shells} by={(d) => d}>
+        {(d) => (
+          <PlacementsDemo
+            docking={d}
+            stage
+            setup={(s) => {
+              s.show('track');
+              s.place('chart', 'beside', 'right');
+            }}
+          />
+        )}
+      </For>
     </div>
   );
 }

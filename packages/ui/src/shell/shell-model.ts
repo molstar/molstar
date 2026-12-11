@@ -44,6 +44,7 @@ import { hasShown } from './view-helpers.js';
 import {
   type ActOptions,
   type Docking,
+  type GridShape,
   type Insets,
   isLayerHome,
   keyOf,
@@ -60,6 +61,7 @@ import {
   viewIdOf,
   viewRef,
 } from './shell-types.js';
+import type { StageChrome, StageInsets } from '../stage/stage.js';
 
 export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 export {
@@ -86,6 +88,16 @@ export {
   viewIdOf,
   viewRef,
 } from './shell-types.js';
+
+const NoChrome: StageChrome = Object.freeze({ top: 0, bottom: 0 });
+
+const sameStageInsets = (a: StageInsets, b: StageInsets) =>
+  a.top === b.top &&
+  a.right === b.right &&
+  a.bottom === b.bottom &&
+  a.left === b.left &&
+  a.bottomLeft === b.bottomLeft &&
+  a.bottomRight === b.bottomRight;
 
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
@@ -142,6 +154,17 @@ export class ShellModel extends ShellPresentation {
   readonly freeInsets: ReadonlyState<Insets>;
   /** The content's share of the free rectangle (shell §2.1): `free` less the panes placed beside the content. */
   readonly contentRect: ReadonlyState<Rect>;
+  // The content share's insets (shell §2.1)
+  /**
+   * The content's rectangle clear of every part and of the stage's chrome (shell §2.1, The content share's insets), from
+   * the content's own box: the bands over it, in `over` the docked parts and the panes beside it, its bottom covers
+   * (`bottomLeft`, `bottomRight`, its port's), the stage's line (`top`) and bottom row (`bottom`, `setStageChrome`). Where a
+   * camera centres and a card lies.
+   */
+  readonly contentInsets: ReadonlyState<StageInsets>;
+  /** The part of the main area no docked part covers (the region's box: a grid is even over it). */
+  readonly #docked: ReadonlyState<Rect>;
+  readonly #stageChrome = new State<StageChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
 
   constructor(options: ShellOptions = {}) {
     const labels: ShellLabels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
@@ -168,7 +191,11 @@ export class ShellModel extends ShellPresentation {
     });
     this.#views = this.#registry.views;
     this.#absent = this.#registry.absent;
-    this.#placement = placementOf((id) => this.view(id), options);
+    this.#placement = placementOf(
+      (id) => this.view(id),
+      options,
+      () => this.free.value,
+    );
     this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
     if (this.#chrome.modeOptionState.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).
@@ -187,6 +214,7 @@ export class ShellModel extends ShellPresentation {
       personAct: () => this.#acts?.inStep ?? false,
       desktop: () => this.#chrome.modeState.value === 'desktop',
       unmaximize: () => this.#maximized.set(undefined),
+      gridArea: () => this.#docked.value,
     });
     this.#panes = new PaneState({
       layout: this.#layout,
@@ -204,7 +232,20 @@ export class ShellModel extends ShellPresentation {
     this.#activePane = this.#panes.activeState;
     const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
+    this.#docked = f.docked;
     this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
+    this.contentInsets = derive(
+      [f.contentBoxInsets, this.#panes.insets('content'), this.#stageChrome],
+      (b, covers, c): StageInsets => ({
+        top: b.top + c.top,
+        right: b.right,
+        bottom: b.bottom + c.bottom,
+        left: b.left,
+        bottomLeft: covers.bottomLeft,
+        bottomRight: covers.bottomRight,
+      }),
+      sameStageInsets,
+    );
     this.#store = new LayoutStore(
       {
         layout: this.#layout,
@@ -260,11 +301,19 @@ export class ShellModel extends ShellPresentation {
       this.#viewState.forget(ref);
     });
     this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
-    const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.over.value === ref;
+    const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.holds(ref);
     this.changedViews = new ChangedViews({
       known: (ref) => !!this.view(ref),
       here: (ref) => !!this.view(ref) && (!!findView(this.#layout.value, ref) || layered(ref)),
-      sources: [this.#layout, this.#views, this.card, this.page, this.modal, this.placements.over],
+      sources: [
+        this.#layout,
+        this.#views,
+        this.card,
+        this.page,
+        this.modal,
+        this.placements.over,
+        this.placements.inPlace,
+      ],
     });
   }
 
@@ -378,7 +427,7 @@ export class ShellModel extends ShellPresentation {
       this.#panes.follow(prev, next, reveal);
       const ix = layoutIndex(next);
       for (const ref of layoutIndex(prev).views.keys()) {
-        if (ix.views.has(ref) || this.#chrome.layered(ref) || this.placements.over.value === ref) continue;
+        if (ix.views.has(ref) || this.#chrome.layered(ref) || this.placements.holds(ref)) continue;
         this.#panes.forget(ref);
         this.#viewState.forget(ref);
       }
@@ -721,5 +770,29 @@ export class ShellModel extends ShellPresentation {
   /** The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. */
   setArea(width: number, height: number): void {
     this.#sizing.setArea(width, height);
+  }
+
+  // The content share's insets (shell §2.1)
+
+  /** What the stage's line and bottom row take (`Stage`'s `onStageChrome`): `contentInsets` keeps clear of them. */
+  setStageChrome(chrome: StageChrome): void {
+    this.#stageChrome.set({ top: Math.max(0, chrome.top), bottom: Math.max(0, chrome.bottom) });
+  }
+
+  /**
+   * The content and `refs` as the cells of a grid (shell §2.1, A grid over the free rectangle), in one call and one undo
+   * step: `2x1` side by side, `1x2` one over the other, `2x2` four; the content first, then `refs` in their order (as
+   * many as the shape has cells). The other panes beside the content are closed. Refused (a view that may not lie beside
+   * the content), nothing changes.
+   */
+  grid(refs: readonly ViewRef[], shape: GridShape, options?: ActOptions): PlaceResult {
+    return this.#act(options, (rules) =>
+      this.placements.grid(refs, shape, rules, (columns, order) => this.#sizing.arrangeGrid(columns, order)),
+    )!;
+  }
+
+  /** The stage's chrome as last told (`setStageChrome`). */
+  get stageChrome(): ReadonlyState<StageChrome> {
+    return this.#stageChrome.asReadonly;
   }
 }

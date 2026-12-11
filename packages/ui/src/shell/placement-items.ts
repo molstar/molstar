@@ -70,7 +70,43 @@ export function placementRows(shell: ShellModel, ref: ViewRef, rows = PlacementR
 function placementSources(shell: ShellModel, ref: ViewRef): ReadonlyState<unknown>[] {
   const refuse = shell.view(ref)?.placements?.refuse ?? {};
   const reasons = Object.values(refuse).filter((r): r is ReadonlyState<string | undefined> => isState(r));
-  return [shell.layout, shell.views, shell.absent, shell.maximized, shell.placements.over, shell.locked, ...reasons];
+  return [
+    shell.layout,
+    shell.views,
+    shell.absent,
+    shell.maximized,
+    shell.placements.over,
+    shell.placements.inPlace,
+    shell.locked,
+    ...reasons,
+  ];
+}
+
+/** The placements of `ref` as a toolbar menu's rows (a choice; Off its own group; a refused row greyed with its reason). */
+function placementMenu(shell: ShellModel, ref: ViewRef): ToolbarMenuRow[] {
+  return PlacementRows.map((r): ToolbarMenuRow => {
+    const row = placementRows(shell, ref, [r])[0];
+    return {
+      id: row.id,
+      label: row.label,
+      icon: r.icon,
+      group: r.placement === 'off' ? 'off' : 'on',
+      choice: true,
+      pressed: new State(!!row.checked).asReadonly,
+      ...(row.disabled ? { disabled: row.disabled } : {}),
+      run: row.run,
+    };
+  });
+}
+
+/** The changes that may change `ref`'s placement rows, as one text (the rows made again only when it changes). */
+function shownOf(shell: ShellModel, ref: ViewRef, sources: ReadonlyState<unknown>[]): ReadonlyState<string> {
+  return derive(sources, () =>
+    JSON.stringify([
+      shell.placements.placed(ref),
+      PlacementRows.map((r) => shell.placements.refusal(ref, r.placement, r.side)),
+    ]),
+  );
 }
 
 /**
@@ -88,27 +124,8 @@ export function placementItem(
   const sources = placementSources(shell, ref);
   const placed = derive(sources, () => shell.placements.placementOf(ref) !== 'off');
   // the rows made again only when what they show changes (a placement, a reason), not at every layout write
-  const shown = derive(sources, () =>
-    JSON.stringify([
-      shell.placements.placed(ref),
-      PlacementRows.map((r) => shell.placements.refusal(ref, r.placement, r.side)),
-    ]),
-  );
-  const menu = derive(shown, () =>
-    PlacementRows.map((r): ToolbarMenuRow => {
-      const row = placementRows(shell, ref, [r])[0];
-      return {
-        id: row.id,
-        label: row.label,
-        icon: r.icon,
-        group: r.placement === 'off' ? 'off' : 'on',
-        choice: true,
-        pressed: new State(!!row.checked).asReadonly,
-        ...(row.disabled ? { disabled: row.disabled } : {}),
-        run: row.run,
-      };
-    }),
-  );
+  const shown = shownOf(shell, ref, sources);
+  const menu = derive(shown, () => placementMenu(shell, ref));
   // off with every placement refused: greyed with the reason, as `view.place` greys a row
   const disabled = derive(sources, () => {
     if (shell.placements.placementOf(ref) !== 'off') return false;
@@ -159,8 +176,11 @@ export function placementItem(
  */
 export function paneToggle(shell: ShellModel, ref: ViewRef): ToolbarItem {
   const def = shell.view(ref);
-  const shows = () => shell.placements.over.value === ref || (shell.shows(ref) && viewOpen(shell.layout.value, ref));
-  const pressed = derive([shell.layout, shell.views, shell.absent, shell.placements.over], shows);
+  const shows = () => shell.placements.holds(ref) || (shell.shows(ref) && viewOpen(shell.layout.value, ref));
+  const pressed = derive(
+    [shell.layout, shell.views, shell.absent, shell.placements.over, shell.placements.inPlace],
+    shows,
+  );
   return {
     id: `pane:${ref}`,
     icon: def?.icon ?? 'panel-right',
@@ -168,8 +188,56 @@ export function paneToggle(shell: ShellModel, ref: ViewRef): ToolbarItem {
     pressed,
     run: () => {
       if (!shows()) shell.reveal(ref, { by: 'person' });
-      else if (shell.placements.over.value === ref) shell.place(ref, 'off', undefined, { by: 'person' });
+      else if (shell.placements.holds(ref)) shell.place(ref, 'off', undefined, { by: 'person' });
       else shell.close(ref, { by: 'person' });
     },
   };
+}
+
+/**
+ * The over view's items (shell §2.1, An over view as a card), for a toolbar line's view segment: none while no view is
+ * over the content; else its face (its icon and title, a press opening its menu: its placements, `placementRows`'
+ * order) and a trailing ✕ placing it off ("Close <title>", `ShellLabels.closeOver`; pressed with the focus on it, the
+ * focus goes to the content's group). For a framed view and a card
+ * alike: a card has no header, so its name, menu and close are here. Every act the person's.
+ */
+export function overItem(
+  shell: ShellModel,
+  labels: Pick<ShellLabels, 'closeOver'> = shell.labels,
+): ReadonlyState<readonly ToolbarItem[]> {
+  return derive(shell.placements.over, (ref): readonly ToolbarItem[] => {
+    if (!ref) return [];
+    const def = shell.view(ref);
+    const icon = def?.icon ?? 'app-window';
+    const title = shell.paneTitle(ref);
+    const face = derive(title, (t) => ({ icon, title: t }));
+    const close = derive(title, (t) => ({ icon: 'x' as const, title: labels.closeOver(t) }));
+    const menu = derive(shownOf(shell, ref, placementSources(shell, ref)), () => placementMenu(shell, ref));
+    return [
+      { id: `over:${ref}`, icon, title: title.value, face, menu },
+      {
+        id: `over-close:${ref}`,
+        icon: 'x',
+        title: labels.closeOver(title.value),
+        face: close,
+        run: (anchor) => {
+          // read before the place: the button leaves the page with it
+          const had = anchor.contains(anchor.ownerDocument.activeElement);
+          const main = anchor.closest('[data-msui-shell]')?.querySelector<HTMLElement>('[data-msui-shell-main]');
+          shell.place(ref, 'off', undefined, { by: 'person' });
+          if (had && main) focusContent(main);
+        },
+      },
+    ];
+  });
+}
+
+/**
+ * The focus after the ✕ took its button away (shell §2.1): the content's group in the shell's main area (its first
+ * focusable group that shows), else the main area.
+ */
+function focusContent(main: HTMLElement): void {
+  const groups = main.querySelectorAll<HTMLElement>('[role="group"][tabindex]:not([tabindex="-1"])');
+  const group = [...groups].find((g) => !g.closest('[hidden], [data-shown="false"], [data-over-view]'));
+  (group ?? main).focus({ preventScroll: true });
 }

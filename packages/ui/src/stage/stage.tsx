@@ -45,6 +45,15 @@ export interface StageInsets {
   readonly bottomRight?: number;
 }
 
+/**
+ * What the stage's own chrome takes of its content's rectangle (px, stage §2, A marks layer): from the insets' top to
+ * below its toolbar line, and from the insets' bottom to above its bottom row; 0 while one draws nothing.
+ */
+export interface StageChrome {
+  readonly top: number;
+  readonly bottom: number;
+}
+
 export { DefaultStageLabels, type StageLabels } from './stage-labels.js';
 
 /** The stage's insets as its custom properties, one per edge and corner (stage §2). */
@@ -125,6 +134,18 @@ export interface StageProps {
   /** What the pointer must be over for the hover label: the canvas and `data-msui-hover-source` (the band) by default. */
   hoverOver?: (target: Element) => boolean;
   class?: string;
+  // The stage's chrome told out, a marks layer (stage §2, A marks layer)
+  /**
+   * What its line and its bottom row take (`StageChrome`, measured once a resize, told when it changed): a shell's
+   * `setStageChrome`, so the content's rectangle clear of them is known where a camera centres and a card lies.
+   */
+  onStageChrome?: (chrome: StageChrome) => void;
+  /**
+   * What an act draws on the picture (stage §2, A marks layer: a crop frame, a scale bar, labels at points): over the
+   * canvas and under every chrome slot, the content's rectangle wide (the insets apply); it takes no pointer but where a
+   * mark sets `data-msui-hit`. Its children and where they lie are the app's.
+   */
+  marks?: Child;
 }
 
 const overCanvas = (t: Element) => !!t.closest?.('[data-msui-stage-canvas], [data-msui-hover-source]');
@@ -240,6 +261,18 @@ export function Stage(props: StageProps) {
       </div>
     </div>
   ) as HTMLElement;
+  const toolbarSlot =
+    props.toolbar === undefined
+      ? undefined
+      : ((
+          <div
+            class={`${classes.slot} ${classes.line} ${classes.toolbar}`}
+            data-msui-stage-toolbar=""
+            data-stage-chrome=""
+          >
+            {props.toolbar}
+          </div>
+        ) as HTMLElement);
   const band =
     props.top === undefined
       ? undefined
@@ -250,16 +283,13 @@ export function Stage(props: StageProps) {
         )) as HTMLElement);
   const ink = (
     <div class={classes.ink}>
-      {band}
-      {props.toolbar === undefined ? null : (
-        <div
-          class={`${classes.slot} ${classes.line} ${classes.toolbar}`}
-          data-msui-stage-toolbar=""
-          data-stage-chrome=""
-        >
-          {props.toolbar}
+      {props.marks === undefined ? null : (
+        <div class={classes.marks} data-msui-stage-marks="">
+          {props.marks}
         </div>
       )}
+      {band}
+      {toolbarSlot ?? null}
       <EmptyStage model={model} mark={props.emptyMark} />
       <Show when={derive(model.hoverAt, (p) => p === 'cursor')}>
         {() => (
@@ -380,7 +410,28 @@ export function Stage(props: StageProps) {
     if (h === bottomHeight) return;
     bottomHeight = h;
     setStyle(root, '--msui-stage-bottom-height', `${h}px`);
+    tellChrome();
   });
+  // What the line and the bottom row take (stage §2, A marks layer): each with the edge it keeps, 0 while it draws
+  // nothing; told when it changed (the line's height measured once a resize, the edge read then).
+  let lineHeight = 0;
+  let told: StageChrome | undefined;
+  const tellChrome = () => {
+    if (!props.onStageChrome) return;
+    const edge = Number.parseFloat(getComputedStyle(root).getPropertyValue('--msui-stage-edge')) || 8;
+    const top = toolbarSlot?.firstElementChild && lineHeight > 0 ? Math.round(edge + lineHeight) : 0;
+    const bottom = bottomHeight > 0 ? Math.round(edge + bottomHeight) : 0;
+    if (told && told.top === top && told.bottom === bottom) return;
+    told = { top, bottom };
+    props.onStageChrome(told);
+  };
+  if (toolbarSlot && props.onStageChrome) {
+    observeResize(toolbarSlot, (entries) => {
+      const r = entries[entries.length - 1]?.contentRect;
+      lineHeight = r ? r.height : 0;
+      tellChrome();
+    });
+  }
   if (band) {
     observeResize(band.firstElementChild ?? band, (entries) => {
       const r = entries[entries.length - 1]?.contentRect;

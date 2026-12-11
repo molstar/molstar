@@ -64,7 +64,51 @@ export interface ViewPlacements {
   readonly edges?: readonly StageSide[];
   readonly offEdge?: MaybeReactive<string | undefined>;
   readonly refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>>;
+  // How the view is drawn over or in place of the content (shell §2.1, An over view as a card)
+  /**
+   * Over the content (`frame`, default: its frame with a header and ✕; `card`: its body on a raised card, no header nor
+   * ✕, centred in the content's rectangle clear of the stage's chrome, `ShellModel.contentInsets`): the view's, never a
+   * `place` call's, so one view is never drawn two ways.
+   */
+  readonly overFrame?: 'frame' | 'card';
+  /** A card's largest size (px; default `CardMax`, 960 × 640). */
+  readonly cardMax?: { readonly width: number; readonly height: number };
+  /**
+   * In place of the content (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
+   * line, status row and bands kept over it, the content pane not maximized).
+   */
+  readonly replaceKeeps?: 'none' | 'chrome';
 }
+
+/**
+ * A placed view's size along its side (shell §2.1, A placed view's size by side): px, or a share of the free rectangle
+ * along that side (`'40%'`).
+ */
+export type RegionSize = number | `${number}%`;
+
+/**
+ * A placed view's size at `side` in px (shell §2.1, A placed view's size by side): the side's own where given, else the
+ * one size; a share (`'40%'`) of `free` along that side (its width at the left or right, its height at the top or
+ * bottom). Undefined when the view gives none (the caller's default).
+ */
+export function regionSizeOf(
+  size: RegionSize | Partial<Record<StageSide, RegionSize>> | undefined,
+  side: StageSide,
+  free: { readonly width: number; readonly height: number },
+): number | undefined {
+  const s = typeof size === 'object' ? size[side] : size;
+  if (typeof s === 'number') return s;
+  if (typeof s !== 'string') return undefined;
+  const share = Number.parseFloat(s);
+  if (!Number.isFinite(share)) return undefined;
+  return Math.round((share / 100) * (side === 'left' || side === 'right' ? free.width : free.height));
+}
+
+/** A grid's shape, columns × rows (`ShellModel.grid`; shell §2.1, A grid over the free rectangle). */
+export type GridShape = '2x1' | '1x2' | '2x2';
+
+/** A card's largest size when its view gives none (`ViewPlacements.cardMax`; shell §2.1). */
+export const CardMax = Object.freeze({ width: 960, height: 640 });
 
 /** The edges a band lies at when its view names none (`ViewPlacements.edges`; shell §2.1, Bands). */
 export const DefaultBandEdges: readonly StageSide[] = ['top', 'bottom'];
@@ -186,7 +230,11 @@ export interface ShellViewDef {
    * Its place in the main area's region, for `home: 'stage'` (`side` of the app's content, default right; `size` px,
    * default `DefaultGroupSize`) and `home: 'band'` (`size`: its size before it measures its content; shell §2.1, Bands).
    */
-  readonly region?: { readonly side?: StageSide; readonly size?: number };
+  readonly region?: {
+    readonly side?: StageSide;
+    /** One size, or one a side (shell §2.1, A placed view's size by side): a side's where given, else the one, else 40 %. */
+    readonly size?: RegionSize | Partial<Record<StageSide, RegionSize>>;
+  };
   /** Where it may be placed on the stage, and what it refuses with its reason (`ShellModel.place`, shell §2.1). */
   readonly placements?: ViewPlacements;
   /**

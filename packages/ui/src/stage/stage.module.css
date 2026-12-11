@@ -58,6 +58,24 @@
   }
 }
 
+/* The marks layer (stage §2, A marks layer): over the canvas, under every chrome slot (first in the ink), the content's
+   rectangle (inside the insets). It takes no pointer, nor do its marks, but under `data-msui-hit`. */
+.marks {
+  position: absolute;
+  inset: var(--msui-stage-inset-top) var(--msui-stage-inset-right) var(--msui-stage-inset-bottom)
+    var(--msui-stage-inset-left);
+  pointer-events: none;
+
+  & * {
+    pointer-events: none;
+  }
+
+  & [data-msui-hit],
+  & [data-msui-hit] * {
+    pointer-events: auto;
+  }
+}
+
 /* The chrome, themed by the canvas's ink (`data-msui-theme`); its base text color restated, as the theme sets tokens. */
 .ink {
   position: absolute;

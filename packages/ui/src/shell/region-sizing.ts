@@ -31,6 +31,8 @@ export interface RegionSizingHost {
   readonly desktop: () => boolean;
   /** Ends a maximize (a grid shows every pane). */
   unmaximize(): void;
+  /** The region's box (shell §2.1, A grid over the free rectangle): the main area in `beside`, the docked parts' free rectangle in `over`. */
+  readonly gridArea?: () => { readonly width: number; readonly height: number };
 }
 
 /**
@@ -47,7 +49,7 @@ export class RegionSizing {
   /** How views fit their nodes to their content (`setFitter`). */
   readonly #fitters = new Map<ViewRef, () => boolean>();
   /** A grid asked for before the main area had a size (`arrangeGrid`). */
-  #gridPending: { columns?: number } | undefined;
+  #gridPending: { columns?: number; order?: readonly ViewRef[] } | undefined;
   /** The side columns in the order they opened, and the column that folds when they crowd the main area (§3.3). */
   readonly #crowded = new CrowdedRule();
   readonly #host: RegionSizingHost;
@@ -87,13 +89,19 @@ export class RegionSizing {
     this.#crowded.reset();
   }
 
-  arrangeGrid(columns?: number): void {
+  /** The region's box a grid is even over (`gridArea`, else the main area). */
+  #gridArea(): { readonly width: number; readonly height: number } {
+    return this.#host.gridArea?.() ?? this.#host.area.value;
+  }
+
+  /** The region's panes as a grid, `order` its cells' views after the content (`grid`). */
+  arrangeGrid(columns?: number, order?: readonly ViewRef[]): void {
     const { layout, area, groupShows } = this.#host;
     batch(() => {
       this.#host.unmaximize();
-      this.#host.setLayout(arrangeGrid(layout.value, area.value, columns, groupShows));
+      this.#host.setLayout(arrangeGrid(layout.value, this.#gridArea(), columns, groupShows, order));
       // Asked before the main area was measured (an app arranging as it starts): arranged again at its first size.
-      this.#gridPending = area.value.width > 0 ? undefined : { columns };
+      this.#gridPending = area.value.width > 0 ? undefined : { columns, order };
     });
   }
 
@@ -141,7 +149,8 @@ export class RegionSizing {
       this.#host.area.set({ width, height });
       let l = this.#host.layout.value;
       if (this.#gridPending && width > 0) {
-        l = arrangeGrid(l, { width, height }, this.#gridPending.columns, this.#host.groupShows);
+        const { columns, order } = this.#gridPending;
+        l = arrangeGrid(l, this.#gridArea(), columns, this.#host.groupShows, order);
         this.#gridPending = undefined;
       }
       // The region's panes give way so the content keeps its least size (shell §2.1).
