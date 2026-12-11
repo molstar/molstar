@@ -338,6 +338,161 @@
   }
 }
 
+/* A row's lanes (playback §3, timeline rows): a grid under the row whose names column ends where the scrubber starts
+   and whose track column is the scrubber's (measured: `--msui-lanes-start`, `--msui-lanes-width`), a lane 16 px each;
+   a place on the track is from the knob's centre at either end, as a mark's. */
+.lanes {
+  --msui-knob-half: 5px;
+  --msui-lane: 16px;
+
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    [names-start] var(--msui-lanes-start, 0px)
+    [names-end track-start] var(--msui-lanes-width, 1fr)
+    [track-end] minmax(0, 1fr);
+  min-width: 0;
+  padding-block-end: var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* A lane: its name, its marks on the track; a folded group's count after the track. */
+.lane {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: var(--msui-lane);
+}
+
+/* A lane's name, indented by its depth; cut with the fade, whole on hover (styles §2). A group's is a button. */
+.laneName {
+  display: flex;
+  grid-column: names;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  height: var(--msui-lane);
+  padding: 0;
+  padding-inline: calc(var(--msui-surface-pad) + var(--msui-depth, 0) * var(--msui-space-3)) var(--msui-space-1);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+
+  &:is(button) {
+    cursor: pointer;
+
+    &:hover {
+      color: var(--msui-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--msui-focus);
+      outline-offset: -2px;
+      border-radius: var(--msui-radius-sm);
+    }
+
+    & svg {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      transition: rotate var(--msui-motion-fast) var(--msui-ease);
+    }
+
+    &[aria-expanded="true"] svg {
+      rotate: 90deg;
+    }
+  }
+}
+
+.laneLabel {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The marks' track: the scrubber's edges (the lanes' track column). */
+.laneTrack {
+  position: relative;
+  grid-column: track;
+  height: var(--msui-lane);
+}
+
+/* A span: a bar from its start to its end, its name inside only while it fits whole. */
+.laneSpan {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-from, 0) * (100% - 2 * var(--msui-knob-half)));
+  width: max(2px, calc((var(--msui-to, 0) - var(--msui-from, 0)) * (100% - 2 * var(--msui-knob-half))));
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-control-active);
+  color: var(--msui-text);
+  line-height: 12px;
+}
+
+.laneSpanName {
+  display: block;
+  padding-inline: var(--msui-space-1);
+  overflow: hidden;
+  white-space: nowrap;
+
+  &[data-cut] {
+    visibility: hidden;
+  }
+}
+
+/* An instant: a tick across the lane, in a 6 px target. */
+.laneInstant {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 3px);
+  display: grid;
+  place-items: center;
+  width: 6px;
+  height: 12px;
+
+  &::before {
+    content: "";
+    width: 2px;
+    height: 12px;
+    border-radius: 1px;
+    background: var(--msui-text-muted);
+  }
+}
+
+/* A folded group's count, muted, after its track. */
+.laneCount {
+  grid-column: track-end / span 1;
+  padding-inline: var(--msui-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One playhead across every lane: a 1 px line in the accent at the row's position. */
+.playhead {
+  position: absolute;
+  grid-column: track;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 0.5px);
+  width: 1px;
+  background: var(--msui-accent);
+  pointer-events: none;
+}
+
 .speed {
   display: inline-flex;
   flex: none;

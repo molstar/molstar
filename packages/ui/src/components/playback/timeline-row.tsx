@@ -11,7 +11,20 @@
 
 import { derive, isState, State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { type Child, effect, For, frameState, onCleanup, rovingFocus, Show, uniqueId } from '../../dom/index.js';
+import { isRtl } from '../../dom/focus.js';
+import {
+  type Child,
+  effect,
+  For,
+  frame,
+  frameState,
+  observeResize,
+  onCleanup,
+  rovingFocus,
+  setStyle,
+  Show,
+  uniqueId,
+} from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
@@ -21,6 +34,11 @@ import type { PlaybackLabels } from './labels.js';
 import { Lead, labelsOf, None, PlayButton } from './playback.js';
 import {
   clamped,
+  type LaneInstant,
+  type LaneSpan,
+  laneCount,
+  laneMarks,
+  type TimelineLane,
   type TimelineMark,
   type TimelineModel,
   type PositionFormat,
@@ -56,6 +74,11 @@ export interface TimelineRowProps {
    * its words in the tip; one Tab stop after the scrubber, the arrows between them (playback §3, timeline rows).
    */
   marks?: ReadonlyState<readonly TimelineMark[]> | readonly TimelineMark[];
+  /**
+   * Lanes under a timed or counted row: rows of spans and instants on the scrubber's edges, grouped as a tree (a group
+   * folds to one lane of its lanes' marks and their count), one playhead across them (playback §3, timeline rows).
+   */
+  lanes?: ReadonlyState<readonly TimelineLane[]> | readonly TimelineLane[];
 }
 
 /**
@@ -146,10 +169,9 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
   const position = derive([at, length, format], () => timelinePosition(model, labels, format.value));
   const valueText = derive([at, length, format], () => timelineValueText(model, labels, format.value));
   const max = derive(length, (n) => String(timed ? n : Math.max(0, n - 1)));
-  const progress = derive([at, length], (a, n) => {
-    const end = timed ? n : n - 1;
-    return `${end > 0 ? (100 * Math.min(a, end)) / end : 0}%`;
-  });
+  const end = derive(length, (n) => (timed ? n : n - 1));
+  const fraction = derive([at, end], (a, e) => (e > 0 ? Math.min(a, e) / e : 0));
+  const progress = derive(fraction, (f) => `${100 * f}%`);
   // Pointer-rate input (dom §3): the scrubber's value is offered at each input and seeks once a frame. Never equal, so
   // a pick of the value it last sought seeks again after the model moved on.
   const seeking = frameState<number | undefined>(undefined, () => false);
@@ -188,7 +210,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
         <Marks
           marks={held(props.marks, [])}
           model={model}
-          end={derive(length, (n) => (timed ? n : n - 1))}
+          end={end}
           timed={timed}
           labels={labels}
           format={format}
@@ -196,7 +218,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
         />
       </span>
     );
-  return (
+  const bar = (
     <div
       class={classes.bar}
       role="group"
@@ -237,6 +259,22 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       <Speed model={model} labels={labels} />
       {props.actions?.()}
     </div>
+  );
+  return props.lanes === undefined ? (
+    bar
+  ) : (
+    <>
+      {bar}
+      <TimelineLanes
+        lanes={held(props.lanes, [])}
+        end={end}
+        at={fraction}
+        timed={timed}
+        labels={labels}
+        format={format}
+        scrubber={scrubber}
+      />
+    </>
   );
 }
 
@@ -379,6 +417,202 @@ function Marks(props: {
           />
         )}
       </For>
+    </span>
+  );
+}
+
+// --- Lanes (playback §3, timeline rows): rows of spans and instants under the row, on its track's edges, grouped as a
+// tree; one playhead across them. -----------------------------------------------------------------------------------
+
+/** What every lane shares: the track's range, the words, the folds. */
+interface Lanes {
+  /** The track's last position (a timed model's duration, a counted model's last frame). */
+  end: ReadonlyState<number>;
+  timed: boolean;
+  labels: PlaybackLabels;
+  format: ReadonlyState<PositionFormat>;
+  /** A group's fold the row was given (by a press), by its path; else the lane's own `folded`. */
+  folds: State<ReadonlyMap<string, boolean>>;
+  /** The lanes' layout changed: names fitted again, in the next frame. */
+  laidOut(): void;
+}
+
+/**
+ * The lanes under a row: a grid whose names column ends where the scrubber starts and whose track column is the
+ * scrubber's (measured from it: `--msui-lanes-start`, `--msui-lanes-width`), a lane 16 px each; the playhead a 1 px line
+ * in the accent across them at `at` (0 to 1).
+ */
+function TimelineLanes(props: {
+  lanes: ReadonlyState<readonly TimelineLane[]>;
+  end: ReadonlyState<number>;
+  at: ReadonlyState<number>;
+  timed: boolean;
+  labels: PlaybackLabels;
+  format: ReadonlyState<PositionFormat>;
+  /** The scrubber whose edges the lanes take. */
+  scrubber: HTMLElement;
+}) {
+  let root: HTMLElement | undefined;
+  let fitting = false;
+  // A span's name shows only whole: one read of every name, then one write (no read after a write).
+  const fit = () => {
+    fitting = false;
+    if (!root) return;
+    const names = [...root.querySelectorAll<HTMLElement>(`.${classes.laneSpanName}`)];
+    const cut = names.map((n) => n.scrollWidth > n.clientWidth);
+    names.forEach((n, i) => n.toggleAttribute('data-cut', cut[i]));
+  };
+  const measure = () => {
+    if (!root) return;
+    const box = root.getBoundingClientRect();
+    const track = props.scrubber.getBoundingClientRect();
+    const start = isRtl(root) ? box.right - track.right : track.left - box.left;
+    setStyle(root, '--msui-lanes-start', `${Math.max(0, start)}px`);
+    setStyle(root, '--msui-lanes-width', `${track.width}px`);
+    fit();
+  };
+  const ctx: Lanes = {
+    end: props.end,
+    timed: props.timed,
+    labels: props.labels,
+    format: props.format,
+    folds: new State<ReadonlyMap<string, boolean>>(new Map()),
+    laidOut: () => {
+      if (fitting) return;
+      fitting = true;
+      frame(fit);
+    },
+  };
+  // A lanes' state that changes rebuilds them: a focused group's head is found again by its path, else the focus goes
+  // to the lanes' group (never the page). Read before the rebuild (this effect is its elder).
+  let refocus: string | undefined;
+  effect(props.lanes, () => {
+    const head = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-lane]');
+    refocus = head && root?.contains(head) ? head.dataset.lane : undefined;
+    if (refocus === undefined) return;
+    queueMicrotask(() => {
+      const id = refocus;
+      refocus = undefined;
+      if (!root?.isConnected || root.contains(document.activeElement)) return;
+      const again = [...root.querySelectorAll<HTMLElement>('button[data-lane]')].find((b) => b.dataset.lane === id);
+      (again ?? root).focus();
+    });
+  });
+  const playhead = derive(props.at, (a) => String(Math.min(1, Math.max(0, a))));
+  return (
+    <div
+      class={classes.lanes}
+      role="group"
+      aria-label={props.labels.lanes}
+      tabIndex={-1}
+      ref={(el: HTMLElement) => {
+        root = el;
+        const observer = observeResize(el, measure);
+        observer?.observe(props.scrubber);
+      }}
+    >
+      <Show when={props.lanes}>{(lanes) => <LaneList lanes={lanes} depth={0} path="" ctx={ctx} />}</Show>
+      <span class={classes.playhead} style={{ '--msui-at': playhead }} aria-hidden="true" />
+    </div>
+  );
+}
+
+function LaneList(props: { lanes: readonly TimelineLane[]; depth: number; path: string; ctx: Lanes }) {
+  return props.lanes.map((lane) => <Lane lane={lane} depth={props.depth} path={props.path} ctx={props.ctx} />);
+}
+
+/** A lane: its name (a group's a button that folds it), its marks on the track; a group's lanes under it while open. */
+function Lane(props: { lane: TimelineLane; depth: number; path: string; ctx: Lanes }) {
+  const { lane, ctx } = props;
+  const path = `${props.path}/${lane.id ?? lane.label}`;
+  const depth = String(props.depth);
+  if (!lane.lanes?.length) {
+    return (
+      <div class={classes.lane} style={{ '--msui-depth': depth }}>
+        <span class={classes.laneName} data-tip-overflow="">
+          {lane.label}
+        </span>
+        <LaneTrack lane={lane} folded={false} ctx={ctx} />
+      </div>
+    );
+  }
+  const folded = derive(ctx.folds, (f) => f.get(path) ?? lane.folded ?? false);
+  const open = derive(folded, (f) => !f);
+  const count = laneCount(lane);
+  return (
+    <>
+      <div class={classes.lane} style={{ '--msui-depth': depth }} data-folded={folded}>
+        <button
+          type="button"
+          class={classes.laneName}
+          data-lane={path}
+          aria-expanded={open}
+          onClick={() => {
+            const next = new Map(ctx.folds.value);
+            next.set(path, !folded.value);
+            ctx.folds.set(next);
+          }}
+        >
+          <Icon name="chevron-right" />
+          <span class={classes.laneLabel} data-tip-overflow="">
+            {lane.label}
+          </span>
+        </button>
+        <Show when={folded} fallback={() => <LaneTrack lane={lane} folded={false} ctx={ctx} />}>
+          {() => (
+            <>
+              <LaneTrack lane={lane} folded ctx={ctx} />
+              <span class={classes.laneCount} role="img" aria-label={ctx.labels.laneCount(count)}>
+                {String(count)}
+              </span>
+            </>
+          )}
+        </Show>
+      </div>
+      <Show when={open}>{() => <LaneList lanes={lane.lanes!} depth={props.depth + 1} path={path} ctx={ctx} />}</Show>
+    </>
+  );
+}
+
+/** A lane's marks on the track: spans as bars (their name inside where it fits whole), instants as ticks. */
+function LaneTrack(props: { lane: TimelineLane; folded: boolean; ctx: Lanes }) {
+  const { ctx } = props;
+  const { spans, instants } = laneMarks(props.lane, props.folded);
+  const place = (x: number) => derive(ctx.end, (e) => String(e > 0 ? Math.min(1, Math.max(0, x / e)) : 0));
+  const write = (x: number, f: PositionFormat) =>
+    ctx.timed ? clamped(f)(x, 'seconds') : clamped(f)(Math.round(x) + 1, 'frames');
+  const span = (s: LaneSpan) => {
+    const said = derive(ctx.format, (f) => ctx.labels.laneSpan(s.label, write(s.from, f), write(s.to, f)));
+    return (
+      <span
+        class={classes.laneSpan}
+        role="img"
+        aria-label={said}
+        data-tip={said}
+        style={{ '--msui-from': place(Math.min(s.from, s.to)), '--msui-to': place(Math.max(s.from, s.to)) }}
+      >
+        <span class={classes.laneSpanName} aria-hidden="true">
+          {s.label}
+        </span>
+      </span>
+    );
+  };
+  const instant = (i: LaneInstant) => {
+    const said = derive(ctx.format, (f) => ctx.labels.mark(i.label, write(i.at, f)));
+    return (
+      <span
+        class={classes.laneInstant}
+        role="img"
+        aria-label={said}
+        data-tip={said}
+        style={{ '--msui-at': place(i.at) }}
+      />
+    );
+  };
+  return (
+    <span class={classes.laneTrack} ref={() => ctx.laidOut()}>
+      {spans.map(span)}
+      {instants.map(instant)}
     </span>
   );
 }

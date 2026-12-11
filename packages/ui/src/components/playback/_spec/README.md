@@ -4,16 +4,17 @@
 only what that allows. Code comments cite its sections (`playback §2`). No app's names: what is stepped or played (a
 story's scenes, a recording's frames, a spin) is the app's.
 
-| File                | What                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `stepper-model.ts`  | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3)  |
-| `timeline-model.ts` | `TimelineModel`, `timelineKind`, what a row shows and says, `Timeline`, `Durationless` (§1–2)    |
-| `clock.ts`          | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                  |
-| `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)        |
-| `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                  |
-| `timeline-row.tsx`  | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row |
-| `step-list.tsx`     | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                |
-| `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)    |
+| File                 | What                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `stepper-model.ts`   | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3)                               |
+| `timeline-model.ts`  | `TimelineModel`, `timelineKind`, what a row shows and says, `TimelineMark`, `TimelineLane`, `Timeline`, `Durationless` (§1–3) |
+| `clock.ts`           | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                                               |
+| `labels.ts`          | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)                                     |
+| `playback.tsx`       | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                                               |
+| `timeline-row.tsx`   | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row                              |
+| `timeline-lanes.tsx` | `TimelineLanes`: a timeline row's lanes (§3), carried only by the row                                                         |
+| `step-list.tsx`      | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                                             |
+| `bar-model.ts`       | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)                                 |
 
 ## 1. Three kinds
 
@@ -102,6 +103,17 @@ story's scenes, a recording's frames, a spin) is the app's.
   place, else the last, and with none left to the scrubber. Why one stop: a long run of marks is not a long run of Tabs,
   and the scrubber comes first (it says where it is). A place is from the knob's centre at either end, so a mark at the
   scrubber's value sits under the knob. With marks the scrubber and its marks are one track in its place.
+- **Timeline rows' lanes** (`lanes`, `TimelineLane`: a label, spans `{ from; to; label }` and instants `{ at; label }`
+  in the model's unit, a group's `lanes`, `folded` at first; a state or a list): rows under a timed or counted row (a
+  durationless one has no track: none), 16 px each, their names column ending where the scrubber starts and their track
+  the scrubber's edges (measured from the scrubber as it resizes), so a time is at one place in the row and every lane.
+  Spans are bars, their name inside only while it fits whole; instants are ticks; each says and tips its words and
+  places ("Bound, 0.5 s – 2.0 s", `labels.laneSpan`, `labels.mark`). Groups are a tree: a group's head is a button that
+  folds it (`aria-expanded`), the focus staying on it; folded, it is one lane of its own and every lane's marks under it
+  and their count after the track (`labels.laneCount`). The row keeps a fold by the group's path (`id`, default its
+  label) as the lanes' state changes; a focused head found again by its path keeps the focus, else the lanes' group
+  takes it (never the page). One playhead, a 1 px line in the accent, across every lane at the row's position. Why the
+  row's and not a second component: the lanes share its scrubber (a video editor's timeline).
 - **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
   the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
   `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote
@@ -175,8 +187,8 @@ story's scenes, a recording's frames, a spin) is the app's.
 
 `_test/models.test.ts` (Node, fake timers: stepping, the three kinds, what is said, no timer while paused),
 `without-title.test.ts`, `playback.test.tsx` (jsdom: which rows show, presses and scrubs reach the model, axe),
-`timeline-clocks.test.tsx` (jsdom: a row's marks, their keys and focus, its format as a state), `bar-model.test.ts`
-(Node, fake timers: shown, the clip's button by state, steps and clips, no timer while idle), `playback-bar.test.tsx`
-(jsdom: groups in order, presses and scrubs, disabled with why, loop mark or toggle, layouts, frames, axe). Stories: UI
-› Playback (Stepper, Timeline, Durationless, StepCard, Deck); UI › Playback bar (Full, Compact, States, Frames, InStage,
-InStagePhone, Folded, NoAnimation, InCard).
+`timeline-clocks.test.tsx` (jsdom: a row's marks, their keys and focus, its format as a state, its lanes: folds, focus,
+the playhead, the measured edges, axe), `bar-model.test.ts` (Node, fake timers: shown, the clip's button by state, steps
+and clips, no timer while idle), `playback-bar.test.tsx` (jsdom: groups in order, presses and scrubs, disabled with why,
+loop mark or toggle, layouts, frames, axe). Stories: UI › Playback (Stepper, Timeline, Durationless, StepCard, Deck); UI
+› Playback bar (Full, Compact, States, Frames, InStage, InStagePhone, Folded, NoAnimation, InCard).

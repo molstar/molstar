@@ -65,8 +65,14 @@ export interface PlaybackLabels {
   speed: string;
   /** A timeline row's marks: their group's name. */
   marks: string;
-  /** A mark's name, from its words and its formatted position: "Binding, 1.2 s". */
+  /** A mark's name, from its words and its formatted position: "Binding, 1.2 s"; a lane's instant's too. */
   mark: (label: string, at: string) => string;
+  /** A timeline row's lanes: their group's name. */
+  lanes: string;
+  /** A lane's span as said and tipped, from its words and its formatted ends: "Bound, 0.5 s – 2.0 s". */
+  laneSpan: (label: string, from: string, to: string) => string;
+  /** A folded group's count as said: "3 lanes". */
+  laneCount: (count: number) => string;
   /** A speed as a choice says it: "1×". */
   speedValue: (speed: number) => string;
   mute: string;
@@ -140,6 +146,9 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   speed: 'Speed',
   marks: 'Marks',
   mark: (label, at) => `${label}, ${at}`,
+  lanes: 'Lanes',
+  laneSpan: (label, from, to) => `${label}, ${from} – ${to}`,
+  laneCount: (count) => (count === 1 ? '1 lane' : `${count} lanes`),
   speedValue: (speed) => `${speed}×`,
   mute: 'Mute',
   bar: 'Playback',

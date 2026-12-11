@@ -66,6 +66,58 @@ export interface TimelineMark {
   readonly glyph?: 'tick' | 'dot' | 'diamond';
 }
 
+/** A lane's span: a stretch from `from` to `to` (the model's unit, as a mark's `at`), drawn as a bar. */
+export interface LaneSpan {
+  readonly from: number;
+  readonly to: number;
+  readonly label: string;
+}
+
+/** A lane's instant: one time (the model's unit), drawn as a tick. */
+export interface LaneInstant {
+  readonly at: number;
+  readonly label: string;
+}
+
+/**
+ * A lane under a timed or counted row (playback §3, timeline rows): its spans and instants on the row's track, and,
+ * for a group, the lanes under it. Folded, a group is one lane of its own and its children's marks, with their count.
+ */
+export interface TimelineLane {
+  /** Unique among its siblings (default its label): what keeps its fold and its focus. */
+  readonly id?: string;
+  readonly label: string;
+  readonly spans?: readonly LaneSpan[];
+  readonly instants?: readonly LaneInstant[];
+  /** A group: the lanes under it. */
+  readonly lanes?: readonly TimelineLane[];
+  /** A group folded at first (default open); the row keeps a fold after. */
+  readonly folded?: boolean;
+}
+
+/** A lane's marks: its own, and folded (a group) every lane's under it too. */
+export function laneMarks(
+  lane: TimelineLane,
+  folded: boolean,
+): { spans: readonly LaneSpan[]; instants: readonly LaneInstant[] } {
+  if (!folded || !lane.lanes?.length) return { spans: lane.spans ?? [], instants: lane.instants ?? [] };
+  const spans: LaneSpan[] = [...(lane.spans ?? [])];
+  const instants: LaneInstant[] = [...(lane.instants ?? [])];
+  for (const child of lane.lanes) {
+    const m = laneMarks(child, true);
+    spans.push(...m.spans);
+    instants.push(...m.instants);
+  }
+  return { spans, instants };
+}
+
+/** How many lanes a group holds, at every level (a folded group's count). */
+export function laneCount(lane: TimelineLane): number {
+  let n = 0;
+  for (const child of lane.lanes ?? []) n += 1 + laneCount(child);
+  return n;
+}
+
 export type TimelineKind = 'timed' | 'counted' | 'durationless';
 
 /** A model's kind: by what it knows, a duration first. */
