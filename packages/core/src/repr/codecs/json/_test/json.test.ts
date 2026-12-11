@@ -7,7 +7,19 @@
 import { describe, expect, it } from 'vitest';
 import { ConformanceLanguage, checkCodec } from '../../../codec/index.js';
 import { Mini } from '../../../schema/_test/fixtures.js';
-import { CategoryColumn, categoryColumn, type Node, pathToPointer, TreeIssues } from '../../../tree/index.js';
+import {
+  address,
+  bytes,
+  CategoryColumn,
+  categoryColumn,
+  hashNode,
+  MaxDepth,
+  type Node,
+  pathToPointer,
+  quantity,
+  sym,
+  TreeIssues,
+} from '../../../tree/index.js';
 import { fromJson, JsonCodec, jsonCodec, parseJson, printJson } from '../index.js';
 
 describe('repr/codecs/json', () => {
@@ -42,6 +54,46 @@ describe('repr/codecs/json', () => {
     expect(back.custom?.c).toBeInstanceOf(CategoryColumn);
     // without the language every column is tagged
     expect(printJson(values)).toContain('"values":{"$column":"float32","values":[0.5,null,');
+  });
+
+  it('writes the atom objects tagged: $sym, $q (its number by the $number rule), $addr, $bytes (base-64)', () => {
+    const node: Node = {
+      kind: 'x',
+      params: {
+        s: sym('a'),
+        q: quantity(7.1, 'uM'),
+        n: quantity(Number.NaN, 'kT/nm2'),
+        a: address('/a/(r :to 2 :from 1)'),
+        b: bytes(new Uint8Array([0, 1, 254, 255])),
+      },
+    };
+    const text = printJson(node);
+    expect(text).toBe(
+      '{"kind":"x","params":{"s":{"$sym":"a"},"q":{"$q":[7.1,"uM"]},"n":{"$q":[{"$number":"NaN"},"kT/nm2"]},' +
+        '"a":{"$addr":"/a/(r :from 1 :to 2)"},"b":{"$bytes":"AAH+/w=="}}}',
+    );
+    expect(hashNode(parseJson(text).node!)).toBe(hashNode(node));
+  });
+
+  it('refuses a malformed tagged atom: repr.tree.value.tag, an address its own issue with the offset', () => {
+    const seen = (v: unknown) =>
+      fromJson({ kind: 'x', params: { v } }).issues.map((i) => [i.code, pathToPointer(i.path ?? []), i.offset]);
+    const tag = [['repr.tree.value.tag', '/params/v', undefined]];
+    for (const v of [
+      { $sym: 1 },
+      { $q: [1] },
+      { $q: ['1', 'uM'] },
+      { $q: [1, '3m'] },
+      { $q: [{ $number: 'x' }, 'uM'] },
+      { $addr: 1 },
+      { $bytes: 'AQ' },
+      { $bytes: 'AR==' },
+      { $bytes: 'A Q==' },
+    ])
+      expect(seen(v)).toEqual(tag);
+    expect(seen({ $addr: '/a/b c' })).toEqual([['repr.tree.address.syntax', '/params/v/$addr', 3]]);
+    // a tag beside another key is a record, its `$` key reserved
+    expect(seen({ $sym: 'a', x: 1 })[0][0]).toBe('repr.tree.value.reserved_key');
   });
 
   it('refuses a malformed tagged column and a key given twice', () => {
@@ -90,10 +142,36 @@ describe('repr/codecs/json', () => {
     }
   });
 
+  it('refuses an operator node with an id or children by its kind, with args or without', () => {
+    const seen = (t: unknown) =>
+      fromJson({ kind: 'doc', params: { t } }).issues.map((i) => [i.code, pathToPointer(i.path ?? [])]);
+    expect(seen({ kind: '>', id: 'a' })).toEqual([['repr.tree.node.shape', '/params/t/id']]);
+    expect(seen({ kind: '?', children: [{ kind: 'x' }] })).toEqual([['repr.tree.node.shape', '/params/t/children']]);
+    // one fault, one issue: the by-kind one, never also the args-based one
+    expect(seen({ kind: '->', id: 'a', args: [1] })).toEqual([['repr.tree.node.shape', '/params/t/id']]);
+    expect(seen({ kind: '+', children: [], args: [1] })).toEqual([['repr.tree.node.shape', '/params/t/children']]);
+    // a word kind with an id and args keeps the args-based issue
+    expect(seen({ kind: 'f', id: 'a', args: [1] })).toEqual([['repr.tree.node.shape', '/params/t/args']]);
+    expect(fromJson({ kind: '=', id: 'root' }).issues.map((i) => i.code)).toEqual(['repr.tree.node.shape']);
+    expect(seen({ kind: 'ext:>', args: [1] })).toEqual([['repr.tree.node.kind', '/params/t/kind']]);
+    // empty args are absent: `(?)` is `{ kind: '?' }`
+    expect(fromJson({ kind: '?', args: [] })).toEqual({ node: { kind: '?' }, issues: [] });
+  });
+
   it('reports text that is not JSON, and skips a byte order mark', () => {
     const { issues } = parseJson('{"kind": "x",');
     expect(issues.map((i) => [i.code, i.severity])).toEqual([['repr.codec.json.syntax', 'error']]);
     expect(parseJson('﻿{"kind":"ext:x"}').node).toEqual({ kind: 'ext:x' });
+  });
+
+  it('bounds operator forms nested in args as it bounds any value', () => {
+    const nest = (n: number): Node => {
+      let v: Node = { kind: '-', args: [1] };
+      for (let i = 1; i < n; i++) v = { kind: '-', args: [v] };
+      return v;
+    };
+    expect(fromJson(nest(MaxDepth / 2)).issues).toEqual([]);
+    expect(fromJson(nest(MaxDepth + 1)).issues.map((i) => i.code)).toEqual(['repr.tree.depth_exceeded']);
   });
 
   it('bounds the depth it builds', () => {

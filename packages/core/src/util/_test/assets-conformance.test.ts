@@ -5,8 +5,14 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { Task } from '@molstar/core/task';
-import { type Asset, type AssetManager, DefaultAssetManager } from '../assets.js';
+import { Task } from '@molstar/core/task';
+import {
+  type Asset,
+  type AssetManager,
+  type AssetRangeReader,
+  DefaultAssetManager,
+  type RangeReadOptions,
+} from '../assets.js';
 import type { DataType } from '../data-source.js';
 import { AssetManagerCases, checkAssetManager } from '../assets-conformance.js';
 
@@ -33,6 +39,16 @@ class IgnoringManager extends DefaultAssetManager {
     const { credentials, redirect, signal, maxBytes, ...rest } = given;
     return super.resolve(asset, type, rest);
   }
+}
+
+/** A manager whose range readers give no validators: the suite must tell. */
+class NoValidatorsManager extends DefaultAssetManager {
+  private readonly inner = this.openRange;
+  override readonly openRange = (asset: Asset, options?: RangeReadOptions): Task<AssetRangeReader> =>
+    Task.create('open', async (ctx) => {
+      const r = await this.inner(asset, options).runInContext(ctx);
+      return { size: r.size, validators: {}, read: r.read, dispose: r.dispose };
+    });
 }
 
 describe('checkAssetManager', () => {
@@ -63,5 +79,19 @@ describe('checkAssetManager', () => {
       ).toBe(true);
     }
     expect(failures.some((f) => f.startsWith('references are counted'))).toBe(false);
+  });
+
+  it('a manager whose range readers drop the validators is caught', async () => {
+    const failures = await checkAssetManager(() => new NoValidatorsManager());
+    for (const name of [
+      'range reads give the bytes asked',
+      'range reads: a changed ETag',
+      'range reads: a server that ignores Range',
+    ]) {
+      expect(
+        failures.some((f) => f.startsWith(name) && /validators/.test(f)),
+        name,
+      ).toBe(true);
+    }
   });
 });

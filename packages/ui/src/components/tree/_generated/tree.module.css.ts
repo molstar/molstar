@@ -124,6 +124,22 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
   display: inline-flex;
 }
 
+.msui-tree-toggle[data-tree-empty] {
+  opacity: .5;
+}
+
+.msui-tree-toggle[data-tree-empty]:not([data-tree-toggle]) {
+  cursor: default;
+
+  & .msui-tree-chevron {
+    transform: rotate(-90deg);
+
+    [dir="rtl"] & {
+      transform: rotate(90deg);
+    }
+  }
+}
+
 .msui-tree-chevron {
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
@@ -135,6 +151,51 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
   [dir="rtl"] [aria-expanded="false"] & {
     transform: rotate(90deg);
   }
+}
+
+.msui-tree-content[data-moving] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.msui-tree-row[data-dragging] {
+  opacity: .5;
+}
+
+.msui-tree-row[data-drop]:after {
+  content: "";
+  inset-inline: var(--msui-inner);
+  background: var(--msui-accent);
+  pointer-events: none;
+  border-radius: 1px;
+  height: 2px;
+  position: absolute;
+}
+
+.msui-tree-row[data-drop="before"]:after {
+  top: -1px;
+}
+
+.msui-tree-row[data-drop="after"]:after {
+  bottom: -1px;
+}
+
+.msui-tree-row[data-drop="into"]:after {
+  border: 2px solid var(--msui-accent);
+  border-radius: var(--msui-radius-md);
+  background: none;
+  height: auto;
+  inset: 0;
+}
+
+.msui-tree-row[data-drop][data-drop-refused]:after {
+  background: repeating-linear-gradient(to right, var(--msui-text-muted) 0 4px, transparent 4px 7px);
+}
+
+.msui-tree-row[data-drop="into"][data-drop-refused]:after {
+  border-style: dashed;
+  border-color: var(--msui-text-muted);
+  background: none;
 }
 }
 `);

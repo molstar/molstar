@@ -57,6 +57,37 @@ describe('Legend stories', () => {
     expect(await axeViolations(el)).toBe('');
   });
 
+  it('Acting: the question picks the rows: Kind the kinds, State the states, each with its own selection', async () => {
+    const el = await draw('Acting');
+    const first = el.querySelector<HTMLElement>('[aria-label="Legend"]')!;
+    const rows = () =>
+      [...first.querySelectorAll<HTMLElement>('[data-legend-entry]')].map((e) => e.getAttribute('aria-label'));
+    const current = () => first.querySelector('[data-legend-entry][aria-current="true"]')?.getAttribute('aria-label');
+    expect(rows()).toEqual([
+      'Lake',
+      'Town',
+      'Boundary',
+      'Not stated',
+      'A kind named far longer than the legend is wide',
+    ]);
+    expect(current()).toBe('Lake');
+    const radio = (label: string) =>
+      [...first.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent?.trim() === label)!;
+    radio('State').click();
+    flush();
+    expect(rows()).toEqual([
+      'Open',
+      'Closed',
+      'Planned',
+      'Not stated',
+      'A state named far longer than the legend is wide',
+    ]);
+    expect(current()).toBe('Open');
+    radio('Kind').click();
+    flush();
+    expect(rows()[0]).toBe('Lake');
+  });
+
   it('a cut label shows whole on hover: the stories install the tooltip layer (legend §2)', async () => {
     for (const name of ['Acting', 'Light'] as const) {
       const el = await draw(name);

@@ -7,12 +7,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { flushFrame, render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { ParamsForm } from '../params-form.js';
 import { classes as helpClasses } from '../_generated/help.module.css.js';
+import { measureText } from '../../../styles/measure.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -164,5 +167,71 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     expect(shown(container)).toEqual(['Inside', 'Level']);
     expect(fold(container, 'Open')!.getAttribute('aria-expanded')).toBe('true');
     expect(fold(container, 'Closed')!.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('a row that wraps (params §2)', () => {
+  it('a control of several fields is marked wide, so its row wraps in a narrow form; a single field is not', () => {
+    const form = new ParamsFormModel({
+      offset: PD.Vec3([0, 0, 0] as any),
+      size: PD.Numeric(3, { min: 0, max: 10, step: 1 }),
+      name: PD.Text('a'),
+    });
+    const container = mount(form);
+    const wide = (label: string) => {
+      const row = [...container.querySelectorAll<HTMLElement>('[data-field]')].find((r) =>
+        r.textContent?.startsWith(label),
+      )!;
+      return !!row.querySelector('[data-wide]');
+    };
+    expect(wide('Offset')).toBe(true);
+    expect(wide('Size')).toBe(false);
+    expect(wide('Name')).toBe(false);
+  });
+
+  it('a vector’s fields are named by the row’s label and their axis (Position x, y, z)', () => {
+    const form = new ParamsFormModel({ position: PD.Vec3([1, 2, 3] as any, {}, { label: 'Position' }) });
+    const container = mount(form);
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('[data-wide] input')];
+    expect(inputs.map((i) => i.getAttribute('aria-label'))).toEqual(['Position x', 'Position y', 'Position z']);
+  });
+
+  it('each vector field shows its axis inside it, muted, at its start, hidden from the name; no tip repeats it', () => {
+    const form = new ParamsFormModel({ position: PD.Vec3([1, 2, 3] as any, {}, { label: 'Position' }) });
+    const container = mount(form);
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('[data-wide] input')];
+    const axes = inputs.map((i) => i.previousElementSibling as HTMLElement | null);
+    expect(axes.map((a) => a?.textContent)).toEqual(['x', 'y', 'z']);
+    for (const a of axes) expect(a!.getAttribute('aria-hidden')).toBe('true');
+    // inside the field: it and the input share one box
+    for (let i = 0; i < 3; i++) expect(axes[i]!.parentElement).toBe(inputs[i].parentElement);
+    expect(inputs.some((i) => i.hasAttribute('data-tip'))).toBe(false);
+    expect(inputs.map((i) => i.getAttribute('aria-label'))).toEqual(['Position x', 'Position y', 'Position z']);
+    // muted, at the field's start, the value's text after it
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/extra-controls.module.css.ts'), 'utf8');
+    const rule = (selector: string) => {
+      const at = css.slice(css.indexOf(`${selector} {`));
+      return at.slice(0, at.indexOf('}'));
+    };
+    expect(rule('.msui-params-extra-controls-axis')).toContain('color: var(--msui-text-muted)');
+    expect(rule('.msui-params-extra-controls-axis')).toContain('inset-inline-start: var(--msui-control-inset)');
+    expect(rule('& > input')).toContain('padding-inline-start');
+    expect(rule('& > input')).toContain('var(--msui-axis-width)');
+  });
+
+  it('the value starts past the axis’s words, measured: an app’s longer words get their room', () => {
+    const form = new ParamsFormModel({ position: PD.Vec3([1, 2, 3] as any, {}, { label: 'Position' }) });
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => <ParamsForm form={form} labels={{ axis: (l, a) => (l ? `${l} ${a}` : `axis ${a.toUpperCase()}`) }} />,
+      container,
+    );
+    const fields = [...container.querySelectorAll<HTMLElement>('[data-wide] > span')];
+    expect(fields.map((f) => f.firstElementChild?.textContent)).toEqual(['axis X', 'axis Y', 'axis Z']);
+    const room = (f: HTMLElement) => f.style.getPropertyValue('--msui-axis-width');
+    expect(room(fields[0])).toBe(`${Math.ceil(measureText('axis X', 'sm'))}px`);
+    // wider than a letter's room
+    expect(Number.parseFloat(room(fields[0]))).toBeGreaterThan(Math.ceil(measureText('x', 'sm')));
   });
 });

@@ -157,9 +157,9 @@ and AoS interchangeable representations we have"; records in an address as `:ite
 | A `refs` container of named refs; `/refs/<id>` wherever an address stands | core › A ref |
 | Refs refused for now in data nodes' params and a section's `of` and `follow` | core › Not followed yet |
 | Bookmarks and sets are refs, one patch | core › Adding one is one patch |
-| Refs follow edits; dangling and rebinding refused | repr › Link integrity |
+| Refs follow edits; dangling and rebinding refused | repr-patches › Link integrity |
 | An unresolved ref on read reported, the rest opens | core › Refs › Checks |
-| The `ref` param type | repr › Refs |
+| The `ref` param type | repr-schema › Refs |
 | Commands take addresses; a link drives the view as a menu or an agent does | viewer › AddressModel |
 | Links in Mol\*'s grammar, prefixed keys, their own hover channel (EC-182) | core › Mol\*'s link grammar |
 | Copy link: the shortest stable address, a ref first | core › Back |

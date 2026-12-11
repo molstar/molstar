@@ -19,6 +19,9 @@ export const classes = {
   'barTime': 'msui-playback-barTime',
   'bare': 'msui-playback-bare',
   'card': 'msui-playback-card',
+  'cell': 'msui-playback-cell',
+  'controlsAfter': 'msui-playback-controlsAfter',
+  'controlsBefore': 'msui-playback-controlsBefore',
   'counter': 'msui-playback-counter',
   'deck': 'msui-playback-deck',
   'description': 'msui-playback-description',
@@ -27,6 +30,15 @@ export const classes = {
   'dots': 'msui-playback-dots',
   'empty': 'msui-playback-empty',
   'label': 'msui-playback-label',
+  'lane': 'msui-playback-lane',
+  'laneCount': 'msui-playback-laneCount',
+  'laneInstant': 'msui-playback-laneInstant',
+  'laneLabel': 'msui-playback-laneLabel',
+  'laneName': 'msui-playback-laneName',
+  'laneSpan': 'msui-playback-laneSpan',
+  'laneSpanName': 'msui-playback-laneSpanName',
+  'laneTrack': 'msui-playback-laneTrack',
+  'lanes': 'msui-playback-lanes',
   'lead': 'msui-playback-lead',
   'list': 'msui-playback-list',
   'listIndex': 'msui-playback-listIndex',
@@ -35,8 +47,11 @@ export const classes = {
   'listRows': 'msui-playback-listRows',
   'listRowsContent': 'msui-playback-listRowsContent',
   'listTitle': 'msui-playback-listTitle',
+  'mark': 'msui-playback-mark',
+  'marks': 'msui-playback-marks',
   'plain': 'msui-playback-plain',
   'playbackBar': 'msui-playback-playbackBar',
+  'playhead': 'msui-playback-playhead',
   'position': 'msui-playback-position',
   'rowWrap': 'msui-playback-rowWrap',
   'scrubber': 'msui-playback-scrubber',
@@ -45,6 +60,7 @@ export const classes = {
   'stepFooter': 'msui-playback-stepFooter',
   'stepRow': 'msui-playback-stepRow',
   'title': 'msui-playback-title',
+  'track': 'msui-playback-track',
 } as const;
 
 defineStyles('components/playback/playback.module.css', `@layer msui.components {
@@ -270,6 +286,307 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   }
 }
 
+.msui-playback-track {
+  --msui-knob-half: 5px;
+  min-width: 40px;
+  margin: 0 var(--msui-space-2);
+  flex: 96px;
+  align-items: center;
+  display: flex;
+  position: relative;
+
+  & > .msui-playback-scrubber {
+    flex: auto;
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+.msui-playback-marks {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.msui-playback-mark {
+  top: calc(50% - 6px);
+  cursor: pointer;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  place-items: center;
+  width: 8px;
+  height: 12px;
+  padding: 0;
+  display: grid;
+  position: absolute;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 4px);
+
+  &:before {
+    content: "";
+    background: var(--msui-text-muted);
+    border-radius: 1px;
+    width: 2px;
+    height: 6px;
+  }
+
+  &[data-glyph="dot"]:before {
+    border-radius: 50%;
+    width: 6px;
+  }
+
+  &[data-glyph="diamond"]:before {
+    width: 4px;
+    height: 4px;
+    rotate: 45deg;
+  }
+
+  &:hover:before, &:focus-visible:before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    border-radius: var(--msui-radius-sm);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.msui-playback-mark[data-under-knob] {
+  pointer-events: none;
+}
+
+.msui-playback-lanes {
+  --msui-knob-half: 5px;
+  --msui-lane: 16px;
+  grid-template-columns: [names-start] var(--msui-lanes-start, 0px)
+    [names-end track-start] var(--msui-lanes-width, 1fr)
+    [track-end] minmax(0, 1fr);
+  min-width: 0;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  padding-block-end: var(--msui-space-1);
+  display: grid;
+  position: relative;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+.msui-playback-lane {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  height: var(--msui-lane);
+  align-items: center;
+  display: grid;
+}
+
+.msui-playback-laneName {
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  height: var(--msui-lane);
+  padding: 0;
+  padding-inline: calc(var(--msui-lane-pad, var(--msui-surface-pad)) +
+      var(--msui-depth, 0) *
+      var(--msui-space-3) +
+      var(--msui-lane-fold, 0px))
+    var(--msui-space-1);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  background: none;
+  border: 0;
+  grid-column: names;
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  display: flex;
+  overflow: hidden;
+
+  &:is(button) {
+    cursor: pointer;
+
+    &:hover {
+      color: var(--msui-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--msui-focus);
+      outline-offset: -2px;
+      border-radius: var(--msui-radius-sm);
+    }
+
+    & svg {
+      width: 12px;
+      height: 12px;
+      transition: rotate var(--msui-motion-fast) var(--msui-ease);
+      flex: none;
+    }
+
+    &[aria-expanded="true"] svg {
+      rotate: 90deg;
+    }
+  }
+}
+
+.msui-playback-lanes:has(button.msui-playback-laneName) .msui-playback-laneName:not(button) {
+  --msui-lane-fold: calc(12px + var(--msui-space-1));
+}
+
+.msui-playback-laneLabel {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.msui-playback-laneTrack {
+  height: var(--msui-lane);
+  margin-inline: var(--msui-lane-edge, 0px);
+  grid-column: track;
+  position: relative;
+}
+
+.msui-playback-laneSpan {
+  top: 2px;
+  width: max(2px, calc((var(--msui-to, 0) - var(--msui-from, 0)) * (100% - 2 * var(--msui-knob-half))));
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-control-active);
+  height: 12px;
+  color: var(--msui-text);
+  line-height: 12px;
+  position: absolute;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-from, 0) * (100% - 2 * var(--msui-knob-half)));
+  overflow: hidden;
+}
+
+.msui-playback-laneSpanName {
+  padding-inline: var(--msui-space-1);
+  white-space: nowrap;
+  display: block;
+  overflow: hidden;
+
+  &[data-cut] {
+    visibility: hidden;
+  }
+}
+
+.msui-playback-laneInstant {
+  top: 2px;
+  place-items: center;
+  width: 6px;
+  height: 12px;
+  display: grid;
+  position: absolute;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 3px);
+
+  &:before {
+    content: "";
+    background: var(--msui-text-muted);
+    border-radius: 1px;
+    width: 2px;
+    height: 12px;
+  }
+}
+
+.msui-playback-laneSpan[hidden], .msui-playback-laneInstant[hidden] {
+  display: none;
+}
+
+.msui-playback-laneCount {
+  padding-inline: var(--msui-space-1);
+  font-variant-numeric: tabular-nums;
+  grid-column: track-end / span 1;
+}
+
+.msui-playback-playhead {
+  top: 0;
+  bottom: 0;
+  background: var(--msui-accent);
+  pointer-events: none;
+  grid-column: track;
+  width: 1px;
+  position: absolute;
+  inset-inline-start: calc(var(--msui-lane-edge, 0px) +
+    var(--msui-knob-half) +
+    var(--msui-at, 0) *
+    (100% - 2 * var(--msui-lane-edge, 0px) - 2 * var(--msui-knob-half)) -
+    .5px);
+}
+
+.msui-playback-bar[data-columns="host"], .msui-playback-lanes[data-columns="host"] {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  display: grid;
+}
+
+.msui-playback-bar[data-columns="host"] {
+  align-items: center;
+
+  & > * {
+    grid-row: 1;
+  }
+
+  & > .msui-playback-empty {
+    grid-column: track-start / controls-end;
+  }
+}
+
+.msui-playback-lanes[data-columns="host"] {
+  --msui-lane-pad: 0px;
+  --msui-lane-edge: var(--msui-space-2);
+  padding-inline: var(--msui-surface-pad);
+}
+
+.msui-playback-cell {
+  align-items: center;
+  min-width: 0;
+  display: flex;
+
+  &[data-cell="names"] {
+    grid-column: names;
+  }
+
+  &[data-cell="track"] {
+    grid-column: track;
+
+    & > .msui-playback-scrubber, & > .msui-playback-track {
+      flex: auto;
+    }
+  }
+
+  &[data-cell="readout"] {
+    grid-column: readout;
+  }
+
+  &[data-cell="controls"] {
+    grid-column: controls;
+  }
+}
+
+.msui-playback-controlsBefore, .msui-playback-controlsAfter {
+  display: contents;
+}
+
+.msui-playback-cell[data-cell="controls"] {
+  grid-template-columns: 1fr auto 1fr;
+  display: grid;
+
+  & > .msui-playback-controlsBefore, & > .msui-playback-controlsAfter {
+    align-items: center;
+    display: flex;
+  }
+
+  & > .msui-playback-controlsBefore {
+    justify-content: flex-end;
+  }
+}
+
 .msui-playback-speed {
   flex: none;
   margin-inline-start: var(--msui-space-1);
@@ -443,7 +760,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 @container msui-row-content (width < 200px) {
-  .msui-playback-bar > .msui-playback-scrubber {
+  .msui-playback-bar > .msui-playback-scrubber, .msui-playback-bar > .msui-playback-track {
     margin-inline: var(--msui-space-1);
   }
 }

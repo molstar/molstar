@@ -4,8 +4,13 @@
 // has an `## In the specs` section: a table whose rows are `| <decision> | <where> |`, `<where>` either
 // `<spec> › <section>` (the section a heading or a bold lead, `- **<section>**`, in that spec, matched by its start;
 // `<spec> › <heading> › <section>` names headings above it, outermost first, each matched by its start, the last one
-// its immediate heading) or
+// its immediate heading; a bold lead in a nested bullet also sits under the bold leads of the bullets above it, so
+// `<spec> › <heading> › <lead> › <sub-lead>` names it there, as `<spec> › <heading> › <sub-lead>` still does) or
 // `design-only: <reason>`. Designs with no decision heading (plans, catalogs, the vision) are not checked.
+// A plain bullet (no bold lead) is a section too, by the start of its text, read only when no heading or bold lead
+// matches: a rule kept in a list of plain bullets is pointed at by its words, not by the heading above it, so a row
+// fails until the bullet is written (slice-3's fold-back of the core scaffold: a row at a heading passed before its
+// lane wrote anything).
 // A pointer must be unambiguous: when its text starts more than one heading or bold lead of the spec, it fails and
 // names the candidates with their headings, unless exactly one of them is the pointer's whole text (and its immediate
 // heading the pointer's last heading's whole text, when it names one); a heading above it in the pointer settles it,
@@ -36,6 +41,10 @@ const PENDING = new Set(pending);
 interface Lead {
   text: string;
   under: string[];
+  /** The line it is on: a nested lead is listed twice (under its headings, and under them and its leads), one section. */
+  line: number;
+  /** A plain bullet's text: read only when no heading or bold lead matches. */
+  plain?: boolean;
 }
 
 const specLeads = new Map<string, Lead[]>();
@@ -52,17 +61,43 @@ function leads(spec: string): Lead[] {
 function parseLeads(text: string): Lead[] {
   const out: Lead[] = [];
   const stack: { level: number; text: string }[] = [];
-  for (const line of text.split("\n")) {
+  /** The bullets' bold leads above the current line, by indent. */
+  let bullets: { indent: number; text: string }[] = [];
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as string;
     const h = /^(#+)\s+(.*)$/.exec(line);
     if (h) {
       const level = (h[1] as string).length;
       while (stack.length && (stack[stack.length - 1]?.level ?? 0) >= level) stack.pop();
       const text = (h[2] as string).trim();
-      out.push({ text, under: stack.map((s) => s.text) });
+      out.push({ text, under: stack.map((s) => s.text), line: i });
       stack.push({ level, text });
+      bullets = [];
     }
-    for (const m of line.replace(/\\\*/g, "∗").matchAll(/\*\*([^*]+)\*\*/g))
-      out.push({ text: (m[1] as string).replace(/∗/g, "*").trim(), under: stack.map((s) => s.text) });
+    const b = /^(\s*)- /.exec(line);
+    if (b) {
+      const indent = (b[1] as string).length;
+      bullets = bullets.filter((x) => x.indent < indent);
+    }
+    const headings = stack.map((s) => s.text);
+    if (b && !line.slice((b[0] as string).length).startsWith("**")) {
+      const text = line.slice((b[0] as string).length).trim();
+      if (text) {
+        out.push({ text, under: headings, line: i, plain: true });
+        if (bullets.length) out.push({ text, under: [...headings, ...bullets.map((x) => x.text)], line: i, plain: true });
+      }
+    }
+    let first = true;
+    for (const m of line.replace(/\\\*/g, "∗").matchAll(/\*\*([^*]+)\*\*/g)) {
+      const text = (m[1] as string).replace(/∗/g, "*").trim();
+      out.push({ text, under: headings, line: i });
+      if (b && bullets.length) out.push({ text, under: [...headings, ...bullets.map((x) => x.text)], line: i });
+      // a bullet's own lead is its first bold text right after the dash
+      if (b && first && line.slice((b[0] as string).length).startsWith("**"))
+        bullets.push({ indent: (b[1] as string).length, text });
+      first = false;
+    }
   }
   return out;
 }
@@ -87,13 +122,16 @@ function within(under: readonly string[], parents: readonly string[]): boolean {
 function resolve(specLeads: readonly Lead[], pointer: string): { ok: true } | { ok: false; why: string } {
   const parts = pointer.split("›").map(norm);
   const want = parts.pop() as string;
-  const hits = specLeads.filter((l) => norm(l.text).startsWith(want) && within(l.under, parts));
+  const match = (l: Lead) => norm(l.text).startsWith(want) && within(l.under, parts);
+  const led = specLeads.filter((l) => !l.plain && match(l));
+  const hits = led.length ? led : specLeads.filter((l) => l.plain && match(l));
   if (hits.length === 0) return { ok: false, why: "no section" };
+  if (new Set(hits.map((h) => h.line)).size === 1) return { ok: true };
   const parent = parts[parts.length - 1];
   const whole = hits.filter(
     (l) => norm(l.text) === want && (parent === undefined || norm(l.under[l.under.length - 1] as string) === parent),
   );
-  if (hits.length === 1 || whole.length === 1) return { ok: true };
+  if (new Set(whole.map((h) => h.line)).size === 1) return { ok: true };
   const named = hits.map((h) => `"${[...h.under.slice(1), h.text].join(" › ")}"`);
   return { ok: false, why: `${hits.length} sections start with it: ${named.join(", ")}` };
 }
@@ -122,6 +160,16 @@ if (flags.has("--self-check")) {
       "- **History**: f",
       "### Models",
       "- **History**: g",
+      "## Patches",
+      "- **Relative refs**: i",
+      "  - **Through uses**: j",
+      "  - **The override language**: k",
+      "- **Through uses of a def**: l",
+      "## Range reads",
+      "- Pages are read by run.",
+      "- The reader's validators say which revision it reads.",
+      "- The reader's size is known at open.",
+      "- **Links**: m",
     ].join("\n"),
   );
   const cases: [string, boolean][] = [
@@ -148,6 +196,17 @@ if (flags.has("--self-check")) {
     ["Links", false], // now two of that whole text
     ["Language builder › Links", true],
     ["Language › Links", true], // the whole-text heading, not the longer one it starts
+    ["Patches › Relative refs › Through uses", true], // a nested lead under its lead
+    ["Relative refs › The override", true],
+    ["Patches › The override language", true], // a nested lead under its heading, as before
+    ["Patches › Through uses", true], // the whole text settles it against the longer top-level lead
+    ["Patches › Through uses of", true],
+    ["Relative refs › Through uses of", false], // not under that lead
+    ["Range reads › The reader's validators", true], // a plain bullet, by its words
+    ["Range reads › The reader's", false], // two plain bullets start with it
+    ["Range reads › Links", true], // a bold lead wins over plain bullets
+    ["Range reads › The reader's checksum", false], // not written
+    ["Patches › Relative", true], // a bold lead, no plain bullet in the way
   ];
   const wrong = cases
     .filter(([p, ok]) => resolve(planted, p).ok !== ok)

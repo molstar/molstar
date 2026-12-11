@@ -67,7 +67,7 @@ const Dots: LayerType<object, { key: string }> = {
 const Demo = defineExtension({
   id: 'demo',
   version: '1.0.0',
-  requires: '0.11',
+  requires: '0.12',
   registry: [{ kind: 'layer-type', type: Dots }],
 });
 

@@ -41,7 +41,14 @@ import { axisTotal } from './axis.js';
 import { BridgeView } from './bridge-hooks.js';
 import type { SpecModel } from './spec.js';
 import { type BandRows, type Bands, ViewBands } from './view-bands.js';
-import { type GroupFolds, groupIdOf, openingFolds, ViewGroupFolds } from './view-folds.js';
+import {
+  type GroupFolds,
+  groupIdOf,
+  openingFolds,
+  type SectionFolds,
+  ViewGroupFolds,
+  ViewSectionFolds,
+} from './view-folds.js';
 import {
   type FollowerRangeOut,
   followerRange,
@@ -98,6 +105,8 @@ export interface Viewport {
    * `collapsed`. Compared by identity.
    */
   readonly groups?: readonly string[];
+  /** The section folded to its line (true) or opened (false) by the reader; absent: its `folded`. */
+  readonly folded?: boolean;
 }
 
 /**
@@ -142,6 +151,9 @@ export class ViewModel extends ReactiveModel {
   private readonly _folds = new ViewGroupFolds();
   /** Each section's folded track groups, the session's sets (_spec/README.md "ViewModel", Groups). */
   readonly groupFolds: ReadonlyState<GroupFolds> = this._folds.folds;
+  private readonly _sectionFolds = new ViewSectionFolds();
+  /** Each section the reader folded to its line or opened (_spec/README.md "ViewModel", Groups: a section's fold). */
+  readonly sectionFolds: ReadonlyState<SectionFolds> = this._sectionFolds.folds;
   /** How many steps back and forward the view's history holds. */
   readonly history: ReadonlyState<ViewHistory> = this._steps.history;
   /** Moves on each jump, back and forward (and each step zoom): what a viewer animates; a move by hand does not. */
@@ -619,6 +631,22 @@ export class ViewModel extends ReactiveModel {
     return s ? openingFolds(s) : [];
   }
 
+  /** Whether a section is folded to its line now: the session's fold, else its `folded` (the opening state). */
+  isSectionFolded(section: string): boolean {
+    const s = this._sections.get(section)?.section;
+    return s ? this._sectionFolds.folded(s) : false;
+  }
+
+  /**
+   * Folds a section to its line or opens it (undefined: back to its `folded`): session state, no undo step, a hand's
+   * move kept by the next jump's step, as a group's fold. False when it already was so.
+   */
+  setSectionFolded(section: string, folded: boolean | undefined): boolean {
+    if (!this._sectionFolds.set(section, folded)) return false;
+    this._publish();
+    return true;
+  }
+
   /** Whether a group (its address) is folded now. */
   isFolded(group: string): boolean {
     return this.foldedGroups(group.slice(0, group.lastIndexOf('/'))).includes(groupIdOf(group));
@@ -678,7 +706,7 @@ export class ViewModel extends ReactiveModel {
       (t) => {
         location = t.location;
         const shown = t.includes && includesOf(this._sections, this._spec.root.value);
-        restoreInto(t, this._groups, this._sections, this._bands, own, this._folds);
+        restoreInto(t, this._groups, this._sections, this._bands, own, this._folds, this._sectionFolds);
         this._publish();
         // the blocks shown then, written again (the window above fits them once they are)
         if (t.includes && shown)
@@ -693,7 +721,7 @@ export class ViewModel extends ReactiveModel {
 
   /** Each group's range now, with its axis's signature, its centre as a position and its members. */
   private _snapshot(includes = false): Snapshot {
-    const s = snapshotOf(this._groups, this._sections, this._bands, this._folds);
+    const s = snapshotOf(this._groups, this._sections, this._bands, this._folds, this._sectionFolds);
     return includes ? { ...s, includes: includesOf(this._sections, this._spec.root.value) } : s;
   }
 
@@ -940,6 +968,8 @@ export class ViewModel extends ReactiveModel {
       this._sections = sections;
       this._groups = groups;
       this._order = followOrder(view);
+      // a patch or an undo of a section's `folded` shows: the session's fold of it dropped
+      this._sectionFolds.resolved(view?.sections ?? []);
       for (const address of [...this._viewports.values.keys()])
         if (!sections.has(address)) this._viewports.delete(address);
       this._publish();
@@ -1063,10 +1093,12 @@ export class ViewModel extends ReactiveModel {
       p.scale === scale &&
       p.y === s.y &&
       p.groups === this._folds.get(address) &&
+      p.folded === this._sectionFolds.value.get(address) &&
       piecesEqual(p.pieces, pieces)
     )
       return;
     const groups = this._folds.get(address);
+    const folded = this._sectionFolds.value.get(address);
     this._viewports.set(address, {
       start,
       end,
@@ -1078,6 +1110,7 @@ export class ViewModel extends ReactiveModel {
       ...(scale !== undefined ? { scale } : {}),
       ...(s.y ? { y: s.y } : {}),
       ...(groups ? { groups } : {}),
+      ...(folded !== undefined ? { folded } : {}),
     });
   }
 

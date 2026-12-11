@@ -22,7 +22,7 @@ import {
   type Selected,
   type Value,
 } from '@molstar/core/repr/tree';
-import { DefaultRefDepth, type FollowedRef, followRef, RefsId, refPrefix } from '@molstar/seq-core/lang';
+import { DefaultRefDepth, type FollowedRef, followRef, refPrefix, refsAsText, RefsId } from '@molstar/seq-core/lang';
 import { AddressIssues } from './address-issues.js';
 import { structureKeyRanges } from './key-extent.js';
 import { type Key, keySet, keysEqual } from './keys.js';
@@ -391,7 +391,7 @@ export function locationOfResult(root: Node, model: QueryModel, result: QueryRes
       else if (model.annotation(a)) itemsOf(a);
       else {
         const section = sectionOf(root, n.address);
-        const of = section?.params?.of;
+        const of = refsAsText(section?.params?.of);
         if (typeof of === 'string') whole(of, section?.params?.range);
       }
     }

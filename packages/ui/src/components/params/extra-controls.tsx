@@ -26,6 +26,7 @@ import {
   watch,
 } from '../../dom/index.js';
 import { state } from '../../state.js';
+import { measureText } from '../../styles/measure.js';
 import { colorToHex } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
@@ -250,8 +251,10 @@ export function MultiSelectRow(props: {
 /** A coordinate's decimals while its field is not focused (three fields share a row: "-19.06" fits, "-19.0573" not). */
 const Vec3Digits = 2;
 
-/** Three numbers in a row (x, y, z), each its own small field, sharing the value column; each keeps to the range. */
-
+/**
+ * Three numbers in a row (x, y, z), each its own small field, sharing the value column; each keeps to the range. Each
+ * field shows its axis inside it, muted, at its start (params §2, a row that wraps): its name, so no tip repeats it.
+ */
 export function Vec3Control(props: {
   param: PD.Vec3;
   binding: FieldBinding;
@@ -261,12 +264,12 @@ export function Vec3Control(props: {
   const { param, binding } = props;
   // a coordinate without a step at a fixed precision that fits its field, the full value on focus (styles §5, numbers)
   const digits = param.step === undefined ? Vec3Digits : undefined;
-  const inputs = (['x', 'y', 'z'] as const).map((axis, i) => (
+  const axes = ['x', 'y', 'z'] as const;
+  const inputs = axes.map((axis, i) => (
     <NumberInput
       digits={digits}
       class={form.number}
       aria-label={props.labels.axis(props.label, axis)}
-      data-tip={props.labels.axis(undefined, axis)}
       range={param}
       current={() => binding.value.value?.[i]}
       commit={(n) => {
@@ -280,7 +283,23 @@ export function Vec3Control(props: {
     const v = binding.value.value as number[] | undefined;
     for (let i = 0; i < inputs.length; i++) showNumber(inputs[i], v?.[i], param.step, digits);
   });
-  return <div class={classes.vec}>{inputs}</div>;
+  // a control of several fields: its row wraps under its label in a narrow form (params §2, a row that wraps)
+  return (
+    <div class={classes.vec} data-wide="">
+      {inputs.map((input, i) => {
+        // the value starts after its axis's words, measured (an app's words may be longer than a letter)
+        const word = props.labels.axis(undefined, axes[i]);
+        return (
+          <span class={classes.axisField} style={`--msui-axis-width: ${Math.ceil(measureText(word, 'sm'))}px`}>
+            <span class={classes.axis} aria-hidden="true">
+              {word}
+            </span>
+            {input}
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 function isIdentity(m: ArrayLike<number>) {

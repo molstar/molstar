@@ -23,6 +23,7 @@ export const classes = {
   'ink': 'msui-stage-ink',
   'lead': 'msui-stage-lead',
   'line': 'msui-stage-line',
+  'marks': 'msui-stage-marks',
   'overlays': 'msui-stage-overlays',
   'row': 'msui-stage-row',
   'slot': 'msui-stage-slot',
@@ -78,6 +79,21 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+  }
+}
+
+.msui-stage-marks {
+  inset: var(--msui-stage-inset-top) var(--msui-stage-inset-right) var(--msui-stage-inset-bottom)
+    var(--msui-stage-inset-left);
+  pointer-events: none;
+  position: absolute;
+
+  & * {
+    pointer-events: none;
+  }
+
+  & [data-msui-hit], & [data-msui-hit] * {
+    pointer-events: auto;
   }
 }
 

@@ -233,6 +233,11 @@ export interface CommandDefinition<Ctx> {
   reshapes?: readonly string[];
   /** Ways in that a search finds (never listed unasked), each opening the invocation with its values. */
   presets?(ctx: Ctx): readonly CommandPreset[];
+  /**
+   * A select param's name (commands §5.6, Values as rows): the menu's search lists one row per value ("Place · Beside"),
+   * each opening the command with it, beside the command's own row. A param that is not a select lists none.
+   */
+  listValues?: string;
   /** Changes when its presets do for a reason outside the context (a part loaded): the menu lists them again. */
   presetsChanged?: ReadonlyState<unknown>;
   /** Initial values, e.g. from the selection. */
@@ -318,6 +323,11 @@ export interface CommandPreset {
   values: CommandValues;
   /** Other words it is found by (a source's id). */
   keywords?: readonly string[];
+  /**
+   * Found only with its command's words ("place bel", not "bel"): its title alone says too little (a value's row from
+   * `listValues`). Picked, the command runs with it when no required field is left (else its form opens with it).
+   */
+  joined?: boolean;
   /** Its row's picture and description, over the command's (commands §5.1). */
   thumbnail?: string;
   description?: string;

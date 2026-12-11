@@ -141,6 +141,7 @@ export function recordedRanges(r: RecordedPages): AssetRangeReader {
   const decoded = new Map<number, Uint8Array>();
   return {
     size: r.size,
+    validators: {},
     read: async (ranges, signal) => {
       signal?.throwIfAborted();
       return ranges.map((g) => recordedRead(r, decoded, g.offset, g.length));
@@ -154,6 +155,7 @@ export function recordingRanges(bytes: Uint8Array): AssetRangeReader & { readonl
   const pages = new Set<number>();
   return {
     size: bytes.length,
+    validators: {},
     pages,
     read: async (ranges) => {
       for (const p of pagesOf(ranges, bytes.length)) pages.add(p);

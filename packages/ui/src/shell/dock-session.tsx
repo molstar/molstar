@@ -57,6 +57,8 @@ interface Drag {
   main: Rect;
   /** What the drag is called: the view's title, a group's "Files and 2 more". */
   readonly title: string;
+  /** The views in a place of the layout at the start (a handle's view may be in none: over the content, off). */
+  readonly placed: readonly ViewRef[];
 }
 
 /** The drag's session: made once per shell, in the shell view's scope. */
@@ -201,7 +203,9 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
     if (!d) return;
     const views = viewsOf(shell, d.source.dragged);
     const l = shell.layout.value;
-    if (!views.length || views.some((v) => !shell.view(v) || !findView(l, v))) return cancel(true);
+    if (!views.length || views.some((v) => !shell.view(v) || (d.placed.includes(v) && !findView(l, v)))) {
+      return cancel(true);
+    }
     if (l !== readLayout) rebuild();
   };
   watch([shell.layout, shell.views], sync);
@@ -230,7 +234,9 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
         boxes.main,
         shell.area.value,
       );
-    const d: Drag = { source, pointer, zones, main: boxes.main, title: titleOf(dragged), window };
+    const l = shell.layout.value;
+    const placed = viewsOf(shell, dragged).filter((v) => findView(l, v));
+    const d: Drag = { source, pointer, zones, main: boxes.main, title: titleOf(dragged), window, placed };
     drag = d;
     readLayout = shell.layout.value;
     ghost.replaceChildren(...(def ? [(<Icon name={def.icon} />) as Node] : []), (<span>{d.title}</span>) as Node);
@@ -294,6 +300,7 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
       target = { kind: 'float', rect: { x: f.x - m.x, y: f.y - m.y, width: f.width, height: f.height } };
       where = t.dockWindow;
     } else if (z && !z.refused) {
+      if (z.target.kind === 'place') return dropPlace(d, z.target.placement, z.label);
       target = z.target;
       where = z.label;
     } else if (z?.refused) return say(z.reason ?? (z.refused === 'unchanged' ? t.layoutUnchanged : t.dockNowhere));
@@ -318,12 +325,25 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
     if (lead) hooks.focusView(lead);
   };
 
+  /**
+   * Over the content or in its place (shell §3.10): one `place` of the person's (one undo step); refused, its reason
+   * said and nothing moved.
+   */
+  const dropPlace = (d: Drag, placement: 'over' | 'replace' | 'home', where: string) => {
+    const { dragged } = d.source;
+    if (dragged.kind !== 'view') return;
+    const r = shell.place(dragged.ref, placement, undefined, { by: 'person' });
+    if (!r.ok) return say(r.reason);
+    say(t.moved(d.title, where));
+    hooks.focusView(dragged.ref);
+  };
+
   /** A window's drop (docking L4): on a guide it docks there; elsewhere it stays where it was moved. One step. */
   const dropWindow = (d: Drag, w: WindowDrag, z: DockZone | undefined) => {
     const moved = windowMove.moved;
     const { x, y } = windowMove.rect;
     windowMove.end();
-    if (z && !z.refused) {
+    if (z && !z.refused && z.target.kind !== 'place') {
       const lead = findGroup(shell.layout.value, w.id)?.group.active;
       const refused = shell.moveGroup(w.id, z.target, { by: 'person' });
       if (!refused) {

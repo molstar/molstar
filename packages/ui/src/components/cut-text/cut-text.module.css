@@ -1,0 +1,30 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* Cut text (styles §10): one line, cut at its end by an ellipsis; a middle cut draws its cut (`data-cut`) over its whole
+   text, which stays its box's width, a reader's words and the tip's (shown while it overflows its box). */
+.cut {
+  position: relative;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &[data-cut] {
+    text-overflow: clip;
+  }
+
+  &[data-cut]::before {
+    content: attr(data-cut) / "";
+    position: absolute;
+    inset-inline-start: 0;
+  }
+}
+
+.cut[data-cut] > .whole {
+  opacity: 0;
+}

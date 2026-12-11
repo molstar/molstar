@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContextMenuItem } from '../../components/context-menu/context-menu.js';
+import { type ContextMenuItem, submenuRows } from '../../components/context-menu/context-menu.js';
 import { flush } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
@@ -43,10 +43,10 @@ const moveTo = (m: Mounted, ref: string) => viewMenu(m.shell, ref).find((i) => i
 const words = (items: readonly ContextMenuItem[], depth = 0): string[] =>
   items.flatMap((i) => [
     `${'  '.repeat(depth)}${i.label}${i.disabled ? ` [${i.disabled}]` : ''}`,
-    ...(i.items ? words(i.items, depth + 1) : []),
+    ...words(submenuRows(i), depth + 1),
   ]);
 const find = (items: readonly ContextMenuItem[] | undefined, label: string): ContextMenuItem =>
-  (items ?? []).flatMap((i) => [i, ...(i.items ?? [])]).find((i) => i.label === label)!;
+  (items ?? []).flatMap((i) => [i, ...submenuRows(i)]).find((i) => i.label === label)!;
 const overlay = (m: Mounted) => m.q('[data-msui-dock]')!;
 /** What the announcer said last (dom §7): its last message of the frame. */
 const status = (_m: Mounted) => {
@@ -65,7 +65,7 @@ const groupOf = (m: Mounted, ref: string) => findView(m.shell.layout.value, ref)
 describe('Move to: the rows', () => {
   it('lists every place a drag offers, named as the drag names them; one that changes nothing is not listed', () => {
     const m = mount();
-    expect(words(moveTo(m, 'files')!.items!)).toEqual([
+    expect(words(submenuRows(moveTo(m, 'files')!))).toEqual([
       'New group in the left column',
       'New group in the right column',
       'New group at the bottom',
@@ -90,7 +90,7 @@ describe('Move to: the rows', () => {
       'Window',
     ]);
     // a rail button's view: the left group is a join, its own group "Out of its group"
-    expect(words(railMenu(m.shell, 'outline').find((i) => i.id === 'move-to')!.items!).slice(3, 8)).toEqual([
+    expect(words(submenuRows(railMenu(m.shell, 'outline').find((i) => i.id === 'move-to')!)).slice(3, 8)).toEqual([
       'Join Files',
       'Beside Files',
       '  Above Files',
@@ -104,7 +104,7 @@ describe('Move to: the rows', () => {
       { moves: 'all' },
       { files: { placements: { sides: ['right'], refuse: { over: 'Files is busy' } } } },
     );
-    const files = moveTo(m, 'files')!.items!;
+    const files = submenuRows(moveTo(m, 'files')!);
     expect(find(files, 'Over the content').disabled).toBe('Files is busy');
     expect(find(files, 'Split left of the content').disabled).toBe(m.shell.labels.notAtSide('Files', 'left'));
     find(files, 'Split right of the content').run();
@@ -112,10 +112,10 @@ describe('Move to: the rows', () => {
     expect(m.shell.placements.placed('files')).toEqual({ placement: 'beside', side: 'right' });
     expect(groupOf(m, 'files').size).toBe(Math.round(0.4 * m.shell.free.value.width));
     // its own placement is no place to move to
-    find(moveTo(m, 'files')!.items, 'Replace the content').run();
+    find(submenuRows(moveTo(m, 'files')!), 'Replace the content').run();
     flush();
     expect(m.shell.placements.placementOf('files')).toBe('replace');
-    expect(find(moveTo(m, 'files')!.items, 'Replace the content')).toBeUndefined();
+    expect(find(submenuRows(moveTo(m, 'files')!), 'Replace the content')).toBeUndefined();
     // the separate stage rows are gone from the view's menu
     expect(viewMenu(m.shell, 'notes').map((i) => i.id)).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/^stage-(right|below|above)$/)]),
@@ -138,12 +138,12 @@ describe('Move to: the rows', () => {
       { moves: 'all' },
       { files: { moves: { float: false, region: false } }, outline: { moves: { join: false } } },
     );
-    const files = moveTo(m, 'files')!.items!;
+    const files = submenuRows(moveTo(m, 'files')!);
     expect(find(files, 'Window').disabled).toBe(m.shell.labels.cannotMove('Files'));
     expect(find(files, 'Above the content').disabled).toBe(m.shell.labels.cannotMove('Files'));
     expect(find(files, 'Above Notes').disabled).toBeUndefined();
     // a view that stands alone: no join, with the reason; its own join is not a place
-    const outline = moveTo(m, 'outline')!.items!;
+    const outline = submenuRows(moveTo(m, 'outline')!);
     expect(find(outline, 'Join Files').disabled).toBe(m.shell.labels.standsAlone('Outline'));
   });
 
@@ -161,7 +161,7 @@ describe('Move to: the preview and the move', () => {
   it('a row active shows the drag’s preview and label; the next row, or the end, takes it away; nothing moves', () => {
     const m = mount();
     const before = m.shell.layout.value;
-    const row = find(moveTo(m, 'files')!.items, 'Below Notes');
+    const row = find(submenuRows(moveTo(m, 'files')!), 'Below Notes');
     const end = row.onActive!() as () => void;
     flush();
     const o = overlay(m);
@@ -179,7 +179,7 @@ describe('Move to: the preview and the move', () => {
 
   it('a click moves it as the person: said, one undo step', () => {
     const m = mount();
-    const row = find(moveTo(m, 'files')!.items, 'Below Notes');
+    const row = find(submenuRows(moveTo(m, 'files')!), 'Below Notes');
     row.run();
     flush();
     expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline']);
@@ -194,22 +194,22 @@ describe('Move to: the preview and the move', () => {
 
   it('Window and the rail row move too', () => {
     const m = mount();
-    find(moveTo(m, 'files')!.items, 'Window').run();
+    find(submenuRows(moveTo(m, 'files')!), 'Window').run();
     expect(findView(m.shell.layout.value, 'files')!.window).toBeDefined();
     m.shell.undoLayout();
-    find(moveTo(m, 'properties')!.items, 'Into the rail, at the end').run();
+    find(submenuRows(moveTo(m, 'properties')!), 'Into the rail, at the end').run();
     expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline', 'properties']);
     expect(status(m)).toBe('Moved Properties: Into the rail, at the end');
   });
 
   it('a band edge’s row lays the band there, said, one undo step; at that edge already it is not listed', () => {
     const m = mount();
-    find(moveTo(m, 'files')!.items, 'Band at the bottom').run();
+    find(submenuRows(moveTo(m, 'files')!), 'Band at the bottom').run();
     flush();
     expect(m.shell.bands.of('files')?.edge).toBe('bottom');
     expect(status(m)).toBe('Moved Files: Band at the bottom');
-    expect(words(moveTo(m, 'files')!.items!)).not.toContain('Band at the bottom');
-    expect(words(moveTo(m, 'files')!.items!)).toContain('Band at the top');
+    expect(words(submenuRows(moveTo(m, 'files')!))).not.toContain('Band at the bottom');
+    expect(words(submenuRows(moveTo(m, 'files')!))).toContain('Band at the top');
     m.shell.undoLayout();
     expect(m.shell.bands.of('files')).toBeUndefined();
   });
@@ -311,11 +311,11 @@ describe('Move to: folded groups, repeated titles, the app’s rules', () => {
     const m = mount();
     m.shell.fold('left');
     flush();
-    const rows = words(moveTo(m, 'outline')!.items!);
+    const rows = words(submenuRows(moveTo(m, 'outline')!));
     expect(rows).toContain('Join Files');
     expect(rows).toContain('Beside Files');
     expect(rows).toContain('  Below Files');
-    const join = find(moveTo(m, 'outline')!.items, 'Join Files');
+    const join = find(submenuRows(moveTo(m, 'outline')!), 'Join Files');
     expect(join.onActive).toBeUndefined();
     join.run();
     flush();
@@ -390,9 +390,9 @@ describe('Move to: the drag’s chunk still loading', () => {
     const m = mount();
     const row = moveTo(m, 'files')!;
     expect(row).toBeDefined();
-    expect(words(row.items!)).toEqual(['… [Move to]']);
+    expect(words(submenuRows(row))).toEqual(['… [Move to]']);
     await settle();
-    expect(words(row.items!)).toContain('Beside Notes');
+    expect(words(submenuRows(row))).toContain('Beside Notes');
   });
 
   it('the palette’s presets of view.move are listed again when the places arrive', async () => {

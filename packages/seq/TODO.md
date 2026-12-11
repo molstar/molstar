@@ -309,6 +309,9 @@ extension kinds.
 
 ## `@molstar/seq-viewer`
 
+- **Region-read fixtures at a genome's scale** (the seventh slice, 2026-12-10): the indexed BED, GFF and VCF runtimes
+  and bigWig read by region are there; a fixture of a whole genome's annotation read by region in a story is not. Done
+  when: a story over a genome-size indexed file, its reads bounded (the region-read follow-ups).
 - **Canvas and SVG laid out apart** (fifth slice, tRNA › Views › Seed and chain): a twin sweep (medium) over every
   story's spec, laying it out for the canvas and the SVG at one frame size, each section's, track's and band's box and
   scroll equal; the first row below the track above it.
@@ -398,6 +401,10 @@ extension kinds.
 - **Smaller layer features** (numeric filters, lane order, px heights): each with the example that needs it.
 - **Definitions and uses** (`def`, arguments, templates per member of a set): when an example needs them.
 - **Layouts and chrome parts as public extension points**: when an outside application needs one.
+- **Values that follow a host's signal in place** (the seventh slice, 2026-12-10): series tracks whose cursor or values
+  follow a host's clock without reopening the source (today a source's `changes` reopen it on the next frame). A data
+  store question: a source's values changing in place against tiles and levels. Trigger: a second host asking for values
+  that follow a clock.
 - **Settings in layers and a generated settings form**: when the typed configuration has users.
 - **The compute port (workers)**: when a profile shows the main thread is the limit.
 - **A JSON Schema** derived from the language description: when an outside reader or an agent tool needs to validate

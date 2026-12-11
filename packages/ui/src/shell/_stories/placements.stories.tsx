@@ -8,7 +8,8 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story } from '../../_stories/support.js';
-import { PlacementsDemo } from './placements.js';
+import { HandleDemo } from './drag-handle.js';
+import { ContentInsetsDemo, PlacementsDemo } from './placements.js';
 
 // Views placed on the stage (shell §2.1, Placements): one operation `place`, its rows in each view's toolbar item and
 // in Move to, a refusal in the app's words, Escape removing the view over the content, the motion by what changes.
@@ -38,4 +39,89 @@ export const Placements: StoryObj = {
 /** Chart placed over the content as the story opens: Escape removes it, the scene takes the focus. */
 export const Over: StoryObj = {
   render: () => story(() => <PlacementsDemo height="100vh" setup={(s) => s.place('chart', 'over')} />),
+};
+
+/**
+ * Crop placed over the content as a card, on a stage with its toolbar line.
+ *
+ * Try: open the over item's menu at the line's end ("Crop"); press its ✕; press Crop on the line again; press Escape.
+ *
+ * What should happen: the card has no header nor ✕, centred in the content's rectangle below the line and above the
+ * status row, at most 420 × 260; the scene under it is dimmed, the line and the status row are not. The line's end
+ * holds the over item (Crop, its placements in its menu, Over the content checked) and its ✕ ("Close Crop"), which
+ * takes the card off and puts the focus on the scene. Escape does the same.
+ */
+export const OverCard: StoryObj = {
+  render: () => story(() => <PlacementsDemo height="100vh" stage setup={(s) => s.place('crop', 'over')} />),
+};
+
+/**
+ * Table placed in the content's place keeping its chrome, with a band at the top and one at the bottom.
+ *
+ * Try: hover the bands; press a button on the line; press Escape; place Table Replace the content from its line item.
+ *
+ * What should happen: Table lies on the content's ground between the line and the status row, the bands over it;
+ * the line, the status row and both bands stay live and undimmed; no pane is maximized. Escape (or Table's item) gives
+ * the scene back, the focus on it.
+ */
+export const KeptReplace: StoryObj = {
+  render: () =>
+    story(() => (
+      <PlacementsDemo
+        height="100vh"
+        stage
+        setup={(s) => {
+          s.show('track');
+          s.show('ruler');
+          s.place('table', 'replace');
+        }}
+      />
+    )),
+};
+
+/**
+ * A 2 × 2 grid under `over`: the scene, Chart, Crop and Table in one call (`grid`), Files docked at the left.
+ *
+ * What should happen: four equal cells over the free rectangle (the part Files leaves), not over the whole main area;
+ * one undo step (Ctrl+Z on the layout) takes the grid back.
+ */
+export const Grid: StoryObj = {
+  render: () =>
+    story(() => <PlacementsDemo height="100vh" stage setup={(s) => s.grid(['chart', 'crop', 'table'], '2x2')} />),
+};
+
+/**
+ * The content share's insets as the docking changes: a band at the top, Chart beside the content, a stage with its line
+ * and status row.
+ *
+ * Try: toggle the docking; fold Files; move Chart to the left.
+ *
+ * What should happen: the dashed outline (the scene's own box less `contentInsets`) is the part no part and no chrome
+ * covers: under `over` it leaves out Files, Chart, the band, the line and the status row; under `beside` the scene's box
+ * is its pane already, so only the band, the line and the row. The "insets" readout follows (top right bottom left).
+ */
+export const ContentInsets: StoryObj = {
+  render: () => story(() => <ContentInsetsDemo />),
+};
+
+/**
+ * Views moved by a handle the app draws (shell §2.1, A view's handle): a grip in a body ("⋮⋮ Move Outline") and a chip
+ * on the stage's line (Crop, Legend).
+ *
+ * Try: drag Outline's grip onto the content, away from its edges, and drop; drag it by the over item's face on the
+ * line back to the left column; drag it onto the content's centre guide; press its ✕ (or Escape). Drag the Legend chip
+ * onto the content and aim at Over (beside the centre, up and to the right). Press the Crop chip; press the Move Crop
+ * grip without moving it. Use Tab to reach a grip and press Enter.
+ *
+ * What should happen: past 4 px a drag shows the targets: the content's compass has In place at its centre and Over a
+ * step beside it (their pictograms: the whole filled, a raised frame), and the content's area away from its edges is
+ * Over's. Dropped there, Outline lies over the content and the left column shows Files; dropped on the centre guide it
+ * takes the content's place. Its ✕ or Escape returns it to its tab in the column, shown, the focus on its tab. Legend's
+ * Over is greyed with "Legend needs the content beside it" and a drop there moves nothing. A press of the Crop chip
+ * lays Crop over the content first (a card). A press on a grip without a drag, or Enter on it, opens the view's places
+ * as a menu; Escape closes it, the focus back on the grip.
+ */
+export const DragByHandle: StoryObj = {
+  name: 'Drag by handle',
+  render: () => story(() => <HandleDemo />),
 };

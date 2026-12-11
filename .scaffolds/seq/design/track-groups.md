@@ -243,6 +243,26 @@ in the group's order:
 
 The reveal opens groups through the view's existing reveal (`AddressModel`), not a command of its own.
 
+### 10. A section folded to one line (amended 2026-12-10, the author: "as recommended")
+
+A section folds as a group does, so a host with a short band (two or three sections over a picture) shows each section
+as one line and opens the one the person works in, without swapping view specs. Precedents: this design's folded group
+(its row: a chevron, the label, a one-lane summary); IGV's collapsed track and Ensembl's compact view (one fixed-height
+line, the name inline).
+
+- **F1. A folded section** (`section.folded?: boolean`, the opening state; the fold itself session state, as a
+  group's): drawn as one row of `section.line` px (24): at its start the chevron and the section's name, its visible range
+  and its lit item ("TP53 · 7.66–7.69 Mb · R175H"), inline over the row (not in the label column), then the one-lane
+  summary of its first track (`lanes: 'one'`, a values track as a strip), as a folded group's summary. A press on the
+  chevron (or Enter on the section's header) opens it; the section header menu's Fold folds it. The tracks and text
+  layouts only; a rings section ignores it (no line form of a ring).
+- **F2. Its height fixed** while folded: two folded sections fit a band of `2 × 24` px.
+
+Defaults: 24 px, the name in the body type, the range and the lit item muted. Rejected: the host swapping between a full
+and a one-lane spec (it loses the section's scroll and history). Tension: an inline header over data against the label
+column: inline, because a folded line has no rows to label. The language gains `section.folded` (`0.12.0`); not `collapsed`, which names the pieces the `section.collapse` command
+switches to (the clash found at the lane's brief, 2026-12-10, the rename as recommended; the author may override it).
+
 ## Defaults
 
 The p53 protein section (`examples/src/p53`), written with three groups, the view at its fit:
@@ -296,6 +316,8 @@ search hit inside a folded group opening it and Alt+Left folding it back. Whethe
 | `group.summary.stripPx` (render config) | 4 | the values layer's thin look reads from 3 px | 3 to 8 (not built) |
 | `group.summary.maxStrips` (render config) | 4 | a folded row stays near one lane's height | any (not built) |
 | the group header's click (bindings) | `groups.toggle` | the chevron and the label one target, as a tree view's row | `none` (the chevron only) (not built) |
+| a section's `folded` (spec) | false | a view opens showing its sections | true |
+| a folded section's line (render config, `section.line`) | 24 px | a group's folded row | px |
 
 ## Rejected alternatives
 
@@ -420,3 +442,5 @@ search hit inside a folded group opening it and Alt+Left folding it back. Whethe
 | The render config items | core › Render › Configuration |
 | The matrix cells | design-only: ux-foundations.md's matrix is the instance's (§interaction-matrix) |
 | Grouping by attribute, nesting, moving between groups | design-only: not built (Rejected 1, 6; Decision 7) |
+| A folded section: its line, inline header, summary, fixed height (F1, F2) | core › Track groups › A folded section |
+| A section's fold as session state; the chevron, Enter and the menu's Fold | viewer › Behaviors › Groups |

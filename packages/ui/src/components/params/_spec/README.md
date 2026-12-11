@@ -33,6 +33,16 @@ code's comments.
   before). A search finds its rows only while it is on. Turned off while the focus is on its sliders button or in its
   rows (a command, an undo), the focus goes to its switch (dom §7); the on/off mapped row the same. Why: a group with an
   on/off boolean laid out flat shows every row while it means nothing, and each row needs a reason it is off.
+- **A row that wraps**: a row whose control holds three number fields (`data-wide` on the control: a vector's; an
+  interval's pair and a slider are narrow enough to stay) is beside its label while the form is 300 px or more, under
+  it, the label whole (no cap, never cut before it wraps), when narrower; a container query on the form
+  (`params-form.module.css`), no JS measure. Why the form and not the row: a row is a subgrid of the form's columns, and
+  a row made a container is laid out alone, off the shared label column. A control opts in by `data-wide`; a
+  single-field row is the narrow form's (styles §5). A vector's fields each show their axis
+  (`labels.axis(undefined, axis)`: x, y, z) inside the field, muted, at its start, the value past the axis's measured
+  width (an app's longer words get their room; `aria-hidden`: the name stays the row's label and the axis, "Position
+  x"), and no tip repeats it. Why: three bare numbers under a wrapped label do not say which is which, and a tip on each
+  covered the next row.
 - **A choice that cannot be picked now is listed greyed with why** (`ParamsFormModel.disableChoices`, by value; the
   `Select`'s `disabled`): the reason under its label, never in it, its description and tooltip; a press picks nothing,
   the arrows skip it, and a press leaves the focus where it was; with none to pick the list itself takes the focus; it

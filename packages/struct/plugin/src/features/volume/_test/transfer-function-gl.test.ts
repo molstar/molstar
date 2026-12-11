@@ -8,7 +8,7 @@
 
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { headlessCanvasHost } from '../../../engine/canvas-host.js';
+import { headlessCanvasHost } from '@molstar/plugin-headless/headless-canvas-host';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import type { SavedFile } from '../../../session/index.js';

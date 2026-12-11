@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { isAddressAtom } from '@molstar/core/repr/tree';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
 import { contrastRgba, fromRgb, resolveColor, type TokenTable, toRgb } from './colors.js';
 import {
@@ -332,7 +333,9 @@ export function compileChannel(
     if (!isThemeNode(c)) return () => false;
     const args = c.args ?? [];
     if (c.kind === 'in' || c.kind === 'within') {
-      const ranges = typeof args[0] === 'string' ? env.locate?.(args[0]) : undefined;
+      // the location is a ref: an address atom once normalized, read as its text
+      const at = isAddressAtom(args[0]) ? args[0].text : args[0];
+      const ranges = typeof at === 'string' ? env.locate?.(at) : undefined;
       if (!ranges) {
         report('seq.render.theme.measure', `The location of an ${c.kind} clause is not known here`);
         return () => false;
@@ -548,10 +551,16 @@ function ruleLabel(r: ThemeNode): string {
   for (const c of (param(r, 'when') as unknown[] | undefined) ?? []) {
     if (!isThemeNode(c)) continue;
     const [m, ...rest] = c.args ?? [];
-    const what = isThemeNode(m) ? (m.kind === 'field' ? String(param(m, 'name')) : m.kind) : String(m);
-    parts.push(
-      `${what} ${ClauseWords[c.kind] ?? c.kind} ${rest.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(', ')}`,
-    );
+    // a location ref is an address atom once normalized: read as its text
+    const text = (x: unknown) => (typeof x === 'string' ? x : isAddressAtom(x) ? x.text : JSON.stringify(x));
+    const what = isThemeNode(m)
+      ? m.kind === 'field'
+        ? String(param(m, 'name'))
+        : m.kind
+      : isAddressAtom(m)
+        ? m.text
+        : String(m);
+    parts.push(`${what} ${ClauseWords[c.kind] ?? c.kind} ${rest.map(text).join(', ')}`);
   }
   return parts.join(' and ');
 }

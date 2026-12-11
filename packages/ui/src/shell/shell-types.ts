@@ -64,7 +64,67 @@ export interface ViewPlacements {
   readonly edges?: readonly StageSide[];
   readonly offEdge?: MaybeReactive<string | undefined>;
   readonly refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>>;
+  /**
+   * The placement a press of its item takes first (shell §2.1, A view's handle: its first placement; `pressTarget`),
+   * then its others in the order beside, over, replace; default `beside`. Its last placement comes back after.
+   */
+  readonly first?: Exclude<StagePlacement, 'off'>;
+  /**
+   * What a drag of it onto the content's centre does (shell §3.10, Over and In place): `window` (default), a window at
+   * the pointer; `stage`, In place and Over (each still refusable). A handle's menu and Move to are the same either way.
+   */
+  readonly drop?: 'window' | 'stage';
+  /**
+   * A docked home (shell §2.1, A view's handle): its tab (`ShellViewDef.home`, a docked group, at its `order`) is where
+   * it lives; placed on the stage it leaves it (the group showing the next view), and `off` (or `place(ref, 'home')`)
+   * returns it there, shown.
+   */
+  readonly home?: true;
+  // How the view is drawn over or in place of the content (shell §2.1, An over view as a card)
+  /**
+   * Over the content (`frame`, default: its frame with a header and ✕; `card`: its body on a raised card, no header nor
+   * ✕, centred in the content's rectangle clear of the stage's chrome, `ShellModel.contentInsets`): the view's, never a
+   * `place` call's, so one view is never drawn two ways.
+   */
+  readonly overFrame?: 'frame' | 'card';
+  /** A card's largest size (px; default `CardMax`, 960 × 640). */
+  readonly cardMax?: { readonly width: number; readonly height: number };
+  /**
+   * In place (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
+   * line, status row and bands kept over it, the content pane not maximized).
+   */
+  readonly replaceKeeps?: 'none' | 'chrome';
 }
+
+/**
+ * A placed view's size along its side (shell §2.1, A placed view's size by side): px, or a share of the free rectangle
+ * along that side (`'40%'`).
+ */
+export type RegionSize = number | `${number}%`;
+
+/**
+ * A placed view's size at `side` in px (shell §2.1, A placed view's size by side): the side's own where given, else the
+ * one size; a share (`'40%'`) of `free` along that side (its width at the left or right, its height at the top or
+ * bottom). Undefined when the view gives none (the caller's default).
+ */
+export function regionSizeOf(
+  size: RegionSize | Partial<Record<StageSide, RegionSize>> | undefined,
+  side: StageSide,
+  free: { readonly width: number; readonly height: number },
+): number | undefined {
+  const s = typeof size === 'object' ? size[side] : size;
+  if (typeof s === 'number') return s;
+  if (typeof s !== 'string') return undefined;
+  const share = Number.parseFloat(s);
+  if (!Number.isFinite(share)) return undefined;
+  return Math.round((share / 100) * (side === 'left' || side === 'right' ? free.width : free.height));
+}
+
+/** A grid's shape, columns × rows (`ShellModel.grid`; shell §2.1, A grid over the free rectangle). */
+export type GridShape = '2x1' | '1x2' | '2x2';
+
+/** A card's largest size when its view gives none (`ViewPlacements.cardMax`; shell §2.1). */
+export const CardMax = Object.freeze({ width: 960, height: 640 });
 
 /** The edges a band lies at when its view names none (`ViewPlacements.edges`; shell §2.1, Bands). */
 export const DefaultBandEdges: readonly StageSide[] = ['top', 'bottom'];
@@ -81,6 +141,12 @@ export interface BandOptions {
    * shell draws no stack, the app places `FoldedBands` (in its stage's top-right column, say).
    */
   readonly foldTo?: ContentCorner | 'app';
+  // a cap per edge (shell §2.1, A cap per edge)
+  /**
+   * The most bands open at each edge (default none), a value or a state followed: opening one more there folds the one
+   * opened first (the session's order of opening); a lower cap folds the oldest at once.
+   */
+  readonly maxOpen?: Partial<Record<Side, number>> | ReadonlyState<Partial<Record<Side, number>>>;
 }
 
 /**
@@ -158,8 +224,11 @@ export interface ShellViewDef {
   readonly kind?: string | ReadonlyState<string>;
   /** What goes in its header after the title (a page's own tabs, a view's actions). */
   readonly actions?: ViewRenderer<ShellViewContext>;
-  /** Its place among the views of its group (across contributors). */
-  readonly order?: number;
+  /**
+   * Its place among the views of its group (across contributors), a number or a state followed: a change moves its tab
+   * and rail button only (shell §2, Contributions by state).
+   */
+  readonly order?: number | ReadonlyState<number>;
   /** On a rail: its head (Home, a section of its own), the strip (default), or its foot (Settings, Help). */
   readonly place?: 'head' | 'strip' | 'foot';
   /** While false the view leaves its strip (it keeps its place and comes back there); a view that exists only sometimes. */
@@ -186,7 +255,11 @@ export interface ShellViewDef {
    * Its place in the main area's region, for `home: 'stage'` (`side` of the app's content, default right; `size` px,
    * default `DefaultGroupSize`) and `home: 'band'` (`size`: its size before it measures its content; shell §2.1, Bands).
    */
-  readonly region?: { readonly side?: StageSide; readonly size?: number };
+  readonly region?: {
+    readonly side?: StageSide;
+    /** One size, or one a side (shell §2.1, A placed view's size by side): a side's where given, else the one, else 40 %. */
+    readonly size?: RegionSize | Partial<Record<StageSide, RegionSize>>;
+  };
   /** Where it may be placed on the stage, and what it refuses with its reason (`ShellModel.place`, shell §2.1). */
   readonly placements?: ViewPlacements;
   /**
@@ -194,7 +267,13 @@ export interface ShellViewDef {
    * from the band's end corner (its top right; a band at the left or right, its bottom right) to its fold and menu, so
    * they line up with the view's own content (default 0, the corner).
    */
-  readonly band?: { readonly mode?: BandMode; readonly end?: { readonly x?: number; readonly y?: number } };
+  readonly band?: {
+    readonly mode?: BandMode;
+    readonly end?: { readonly x?: number; readonly y?: number };
+    // a band's header (shell §2.1, A band's header)
+    /** A 28 px line at the band's top (default none: its little chrome): its name, words and controls, its edge's menu. */
+    readonly header?: BandHeader;
+  };
   /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
   readonly instances?: 'single' | 'many';
   /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */
@@ -409,11 +488,25 @@ export function viewRef(id: string, key?: string): ViewRef {
   return key === undefined ? id : `${id}#${key}`;
 }
 
-/** The view id of a ref. */
+/**
+ * The view id of a ref. An instance's (`id#key`) is sliced once and kept, so the readers on every layout write (the
+ * band cap, a group giving way) allocate nothing; the kept ids are few (the refs a session opens), and dropped all at
+ * once past `KeptIds`.
+ */
 export function viewIdOf(ref: ViewRef): string {
   const i = ref.indexOf('#');
-  return i < 0 ? ref : ref.slice(0, i);
+  if (i < 0) return ref;
+  let id = InstanceIds.get(ref);
+  if (id === undefined) {
+    if (InstanceIds.size >= KeptIds) InstanceIds.clear();
+    id = ref.slice(0, i);
+    InstanceIds.set(ref, id);
+  }
+  return id;
 }
+
+const KeptIds = 512;
+const InstanceIds = new Map<ViewRef, string>();
 
 /** The instance key of a ref (`id#key`), if it has one. */
 export function keyOf(ref: ViewRef): string | undefined {
@@ -424,3 +517,18 @@ export function keyOf(ref: ViewRef): string | undefined {
 export const isLayerHome = (home: ViewHome | undefined) => home === 'card' || home === 'page' || home === 'modal';
 /** A home that places a view when it is shown, not when it is registered: a window, the main area's region, a band. */
 export const isShownHome = (home: ViewHome | undefined) => home === 'float' || home === 'stage' || home === 'band';
+/** A home that is a docked group's tabs (a group's id, an edge's): not a window, a layer or the main area. */
+export const isDockedHome = (home: ViewHome | undefined) => !isLayerHome(home) && !isShownHome(home);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A band's header (shell §2.1, A band's header)
+
+/**
+ * A band's header line (`ShellViewDef.band.header`): the view's icon and name, then `subtitle` (its words now: what it
+ * shows, a count), then `controls()` (the view's own, made once with the band), then the edge's bands as one menu, its
+ * fold and its close.
+ */
+export interface BandHeader {
+  readonly subtitle?: MaybeReactive<string | undefined>;
+  controls?(): Child;
+}

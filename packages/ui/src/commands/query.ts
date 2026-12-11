@@ -161,10 +161,17 @@ function ranked<Ctx>(all: readonly CommandDefinition<Ctx>[], q: string, source: 
     for (const a of aliases(c)) s = Math.max(s, score(a, 0.5));
     if (s >= 0) hits.push({ c, s, ...(s > t ? { alias: true } : {}) });
     for (const p of source.presets(c)) {
-      let own = score(p.title);
+      let own = p.joined ? -1 : score(p.title);
       for (const k of p.keywords ?? []) own = Math.max(own, score(k, 0.5));
       const both = score(`${c.title} ${p.title}`);
-      if (own >= 0 || (s < 0 && both >= 0)) hits.push({ c, p, s: Math.max(own, both) });
+      // a value's row (`joined`) is found by the command's words first ("place bel"), never by the value alone
+      const first = q.trim().split(/\s+/)[0];
+      if (
+        p.joined
+          ? both >= 0 && [c.title, ...aliases(c)].some((t) => fuzzyScore(t, first) !== undefined)
+          : own >= 0 || (s < 0 && both >= 0)
+      )
+        hits.push({ c, p, s: Math.max(own, both) });
     }
   }
   // Better matches first by whole points (a title that starts with the text, a word that does, then looser ones); equal

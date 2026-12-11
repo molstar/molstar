@@ -25,7 +25,7 @@ import { type CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effect
 import { ImageTiles } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { PassKinds, PassRegistry, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ImagePixelsOptions } from '@molstar/graphics/canvas3d/passes/image';
-import type { CanvasHost } from './engine/canvas-host.js';
+import type { CanvasHost } from '@molstar/plugin-headless/canvas-host';
 import { applyProps } from './features/canvas/view-props.js';
 
 /** What the stand-in canvas draws, as a real one is composed (`Canvas3DOptions.effects`, the context's passes). */

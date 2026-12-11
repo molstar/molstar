@@ -296,6 +296,60 @@
   overflow: hidden;
 }
 
+/* A view over the content as a card (shell §2.1, An over view as a card): the content's rectangle clear of the stage's
+   line and bottom row (`--msui-over-*`), a scrim dimming what lies under it to `--msui-stage-over-dim` (the line and the
+   row as they are), the card centred in it, at most `--msui-card-w` × `--msui-card-h` and `--msui-stage-edge` in. */
+.overCard {
+  --msui-over-edge: var(--msui-stage-edge, var(--msui-space-2));
+  position: absolute;
+  left: var(--msui-over-x, 0px);
+  top: var(--msui-over-y, 0px);
+  width: var(--msui-over-w, 100%);
+  height: var(--msui-over-h, 100%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(
+    in srgb,
+    var(--msui-stage-color, #ffffff) calc((1 - var(--msui-stage-over-dim, 0.6)) * 100%),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.overCardSurface {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--msui-card-w), calc(100% - 2 * var(--msui-over-edge)));
+  height: min(var(--msui-card-h), calc(100% - 2 * var(--msui-over-edge)));
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface);
+  box-shadow: var(--msui-edge), var(--msui-shadow-float);
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+/* A view in the content's place keeping its chrome (shell §2.1, A replace that keeps the content's chrome): on the
+   content's ground (`--msui-stage-color`) in its rectangle clear of the stage's line and bottom row (`--msui-over-*`),
+   over the content and under the bands (z 0, before their layer's 1): the line, the row and the bands stay live. */
+.inPlaceView {
+  position: absolute;
+  left: var(--msui-over-x, 0px);
+  top: var(--msui-over-y, 0px);
+  width: var(--msui-over-w, 100%);
+  height: var(--msui-over-h, 100%);
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--msui-stage-color, var(--msui-surface));
+  pointer-events: auto;
+}
+
 /* Panes side by side or stacked: a hairline between them, over what they show (a canvas runs to its pane's edge). */
 .region [data-dir] > .node + .node::before {
   content: "";
@@ -433,6 +487,55 @@
       height: 100%;
     }
   }
+}
+
+/* A band with a header (shell §2.1, A band's header): the line over its body, and the surface's tone and ink over any
+   stage (its words read over a dark one), over the content or pushing it. */
+.band[data-header],
+.band[data-header][data-mode="push"] {
+  --msui-band-ground: var(--msui-surface);
+  flex-direction: column;
+  color: var(--msui-text);
+}
+
+/* Its header: one 28 px line, the icon and name, the words (muted), the view's controls, then the edge's menu, the
+   fold and the close at its end. */
+.bandHeader {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  gap: var(--msui-space-1);
+  padding-inline: var(--msui-space-2) var(--msui-space-1);
+  font-size: var(--msui-text-sm);
+  white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--msui-line);
+
+  & > [data-band-subtitle] {
+    color: var(--msui-text-muted);
+  }
+
+  & > [data-band-controls],
+  & > :last-child {
+    display: flex;
+    flex: none;
+    overflow: visible;
+  }
+
+  & > :last-child {
+    margin-inline-start: auto;
+  }
+
+  /* folded: its fold points away from the edge */
+  & [aria-expanded="false"] svg {
+    rotate: 180deg;
+  }
+}
+
+/* Its name and words cut with an ellipsis (a rule of its own: the controls and the end never shrink). */
+.bandHeader > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Its little chrome (no header): at its end its title, its menu and its fold, shown while the pointer is over the band
@@ -1294,11 +1397,11 @@
 }
 
 /* The drag's sources while a long press can start a drag (`data-msui-drags` on the shell: desktop, not locked; here, not
-   in the drag's chunk, which loads after the press): the
-   browser takes no pan or zoom from a rail button, a folded edge's button or a frame's header, so a held touch stays
-   the drag's. A tab only pans along its strip (`pan-x`), so a scrolling tab strip still scrolls under a swipe before
+   in the drag's chunk, which loads after the press): the browser takes no pan or zoom from a rail button, a folded
+   edge's button, a frame's header or a view's handle, so a held touch stays the drag's. A tab only pans along its strip (`pan-x`), so a scrolling tab strip still scrolls under a swipe before
    the long press; once the drag started, it takes the touch's moves (`touchmove`, not passive). */
-[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header) {
+[data-msui-drags]
+:is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header, [data-msui-view-handle]) {
   touch-action: none;
 }
 

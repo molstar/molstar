@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText, refText } from '@molstar/seq-core/lang';
 import { isNode, type Node as SpecNode, parseAddress, printAddress, resolveAddress } from '@molstar/core/repr/tree';
 import {
   actionColumns,
@@ -21,7 +22,7 @@ import {
   type SectionLayout,
   type ViewLayout,
 } from '@molstar/seq-core/render';
-import { hiddenTracksOf, layerName } from '@molstar/seq-core/render/headers';
+import { hiddenTracksOf, layerName, sectionName } from '@molstar/seq-core/render/headers';
 import { actionsShown } from '@molstar/seq-core/render/headers-draw';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedSection, type ResolvedTrack, splitDataForms } from '@molstar/seq-core/view';
@@ -117,7 +118,7 @@ function blockFacts(
   node: SpecNode | undefined,
   index: number | undefined,
 ): Pick<HeaderFacts, 'block' | 'assemblies' | 'included'> {
-  const of = node?.params?.of;
+  const of = refsAsText(node?.params?.of);
   const list = (Array.isArray(of) ? of : [of]).filter((x): x is string => typeof x === 'string');
   const assemblies = list.length > 0 && list.every((a) => model.assemblies.has(a));
   const b = index === undefined ? undefined : section.blocks?.[index];
@@ -183,10 +184,7 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
       // what its user filter leaves out, said by the chip's card
       const written =
         filtered > 0 && l.address ? resolveAddress(root, l.address.split('/').filter(Boolean))?.params : undefined;
-      const words =
-        filtered > 0
-          ? filterWords(typeof written?.data === 'string' ? written.data : undefined, written?.columns)
-          : undefined;
+      const words = filtered > 0 ? filterWords(refText(written?.data), written?.columns) : undefined;
       layers.push({
         address,
         type: l.type,
@@ -199,13 +197,8 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
         schemes: l.address && legend && Colored.has(l.type) ? legend.fittingSchemes(l.address) : [],
       });
     }
-    const label = track
-      ? track.label
-      : group
-        ? group.label
-        : typeof section.params.label === 'string'
-          ? section.params.label
-          : section.address.split('/').pop()!;
+    // a section's: the name its line shows (core's `sectionName`: its folded line's, its open header line's), not its id
+    const label = track ? track.label : group ? group.label : sectionName(model, section);
     return {
       on: target.element ? 'element' : track || group ? 'track' : 'section',
       address: track?.address ?? group?.address ?? section.address,
@@ -223,6 +216,14 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
         (c.kind === 'track' || (c.kind === 'group' && !track?.group)) && c.id !== undefined ? [c.id] : [],
       ),
       ...(section.trackGroups ? { groups: true } : {}),
+      // a section's own header: its fold to one line, where it has one (tracks and text, no blocks)
+      ...(!track &&
+      !group &&
+      !target.element &&
+      !section.blocks &&
+      (section.layout === 'tracks' || section.layout === 'text')
+        ? { fold: viewer.view.isSectionFolded(section.address) ? ('folded' as const) : ('open' as const) }
+        : {}),
       ...(track && section.layout !== 'rings'
         ? { lanes: { height: track.height, scrolls: at?.scrolls === true } }
         : {}),

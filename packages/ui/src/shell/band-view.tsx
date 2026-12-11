@@ -25,15 +25,15 @@ import {
   watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { type ContextMenuItem, openContextMenu, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
 import { putBackMenu } from './view-menu.js';
 import { type CornerPart, CornerStack, type StageCorner } from '../stage/corner-stack.js';
 import { relayHover } from '../stage/hover-label.js';
-import { UnmeasuredArea } from './shell-types.js';
-import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
+import { type BandHeader, DefaultBandEdges, UnmeasuredArea } from './shell-types.js';
+import { bandOf, bandsOf, type Side, type ViewRef } from './layout.js';
 import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
 import type { ShellModel } from './shell-model.js';
 import type { ViewBodies } from './view-bodies.js';
@@ -195,12 +195,16 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   const shown = new State(false);
   // where its fold and menu sit: the view's offset from the band's end corner (shell §2.1, Bands)
   const endAt = shell.view(ref)?.band?.end;
+  // its header line, when the view has one (shell §2.1, A band's header): the end chrome's fold not drawn then
+  const header = shell.view(ref)?.band?.header;
   const el = (
     <section
       class={classes.band}
       data-band={ref}
+      data-header={header ? '' : undefined}
       style={`--msui-band-end-x: ${endAt?.x ?? 0}px; --msui-band-end-y: ${endAt?.y ?? 0}px`}
     >
+      {header ? <BandHead shell={shell} ref={ref} header={header} box={box} /> : null}
       <div class={classes.bandBody} data-band-body="">
         <KeptFrame
           shell={shell}
@@ -208,11 +212,13 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
           ref={ref}
           placement="band"
           head="none"
-          open={derive(box, (b) => !!b)}
+          open={derive(box, (b) => !!b && !b.folded)}
           // folded with the focus in it (dom §7): to its folded button once drawn, wherever its stack is (the app's place
-          // too), else its stack's "N more" it is behind; with no stack (a pane maximized over the content), the main area
+          // too), else its stack's "N more" it is behind; with no stack (a pane maximized over the content), the main area;
+          // folded to its header line, to its header's fold
           returnFocus={focusOnceDrawn(box, () => {
             const root = el.getRootNode() as ParentNode;
+            if (box.value?.folded) return el.querySelector<HTMLElement>('[data-band-header] [data-band-fold] button');
             return box.value
               ? null
               : (root.querySelector<HTMLElement>(`[data-band-ref="${CSS.escape(ref)}"] button`) ??
@@ -223,8 +229,9 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       <Show when={derive(mode, (m) => m === 'over')}>
         {() => <div class={classes.bandFade} data-band-fade="" aria-hidden="true" />}
       </Show>
-      <BandResize shell={shell} ref={ref} box={box} />
-      <BandEnd shell={shell} ref={ref} box={box} shown={shown} />
+      {/* folded to its header line: no resize bar (its kept size stays) */}
+      <BandResize shell={shell} ref={ref} box={derive(box, (b) => (b?.folded ? undefined : b))} />
+      {header ? null : <BandEnd shell={shell} ref={ref} box={box} shown={shown} />}
     </section>
   ) as HTMLElement;
   // Hover from a band (shell §2.1, Bands; stage §2, the relay): the pointer over it drives the content's stage's hover
@@ -439,6 +446,133 @@ function BandEnd(props: {
   return el;
 }
 
+/**
+ * A band's header (shell §2.1, A band's header): one 28 px line, the view's icon and name, its words, its own controls;
+ * at its end the edge's bands as one menu (every band that may lie there, ticked while open; a row opens or folds it),
+ * its fold (to this line, the body away) and its close (hidden in place; the focus to the edge's next header, else the
+ * main area).
+ */
+function BandHead(props: {
+  shell: ShellModel;
+  ref: ViewRef;
+  header: BandHeader;
+  box: ReadonlyState<BandBox | undefined>;
+}) {
+  const { shell, ref, header, box } = props;
+  const t = shell.labels;
+  const def = shell.view(ref);
+  const title = shell.paneTitle(ref);
+  const edge = derive(box, (b) => b?.edge ?? 'top');
+  const folded = derive(box, (b) => !!b?.folded);
+  const close = (from: Element) => {
+    // the next header in the edge's stack, else the previous, else the main area
+    const root = from.getRootNode() as ParentNode;
+    const stack = shell.bands.list
+      .filter((b) => b.edge === edge.value && shell.shows(b.views[0]))
+      .map((b) => b.views[0]);
+    const at = stack.indexOf(ref);
+    const order = [...stack.slice(at + 1), ...stack.slice(0, at).reverse()];
+    const head = (r: ViewRef) =>
+      root.querySelector<HTMLElement>(`[data-band="${CSS.escape(r)}"] [data-band-edges] button`);
+    (order.map(head).find((x) => !!x) ?? from.closest<HTMLElement>('[data-msui-shell-main]'))?.focus({
+      preventScroll: true,
+    });
+    shell.close(ref, P);
+  };
+  return (
+    <div class={classes.bandHeader} data-band-header="">
+      <Icon name={def?.icon ?? 'panel-top'} />
+      <span>{title}</span>
+      {header.subtitle === undefined ? null : <span data-band-subtitle="">{header.subtitle}</span>}
+      {header.controls ? <span data-band-controls="">{header.controls()}</span> : null}
+      <Show when={edge}>
+        {(e) => (
+          <span data-band-head-end="">
+            <span
+              data-band-edges=""
+              ref={(x: HTMLElement) => x.firstElementChild?.setAttribute('aria-haspopup', 'menu')}
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Icon name={EdgeIcons[e]} />}
+                title={t.bandsAt(e)}
+                onClick={(ev: MouseEvent) => {
+                  const at = ev.currentTarget as HTMLElement;
+                  openMenuBelow(at.closest<HTMLElement>('.msui-root') ?? document.body, at, edgeMenu(shell, e));
+                }}
+              />
+            </span>
+            <span data-band-fold="header">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Icon name={foldIconOf(e)} />}
+                title={derive([title, folded], (x, f) => (f ? t.unfoldBand(x) : t.foldBand(x)))}
+                aria-expanded={derive(folded, (f) => !f)}
+                onClick={() => shell.bands.fold(ref, !folded.value, P)}
+              />
+            </span>
+            {def?.removable === false ? null : (
+              <span data-band-close="">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon name="x" />}
+                  title={derive(title, (x) => t.close(x))}
+                  onClick={(ev: MouseEvent) => close(ev.currentTarget as Element)}
+                />
+              </span>
+            )}
+          </span>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+/**
+ * An edge's bands (shell §2.1, A band's header): every view that may lie there as a band (a band there now, shown,
+ * folded or hidden, or a view whose home is a band and that may take that edge), ticked while open; a row opens it
+ * (its fold undone, a hidden one shown, another placed there) or folds it.
+ */
+export function edgeMenu(shell: ShellModel, edge: Side): ContextMenuItem[] {
+  const l = shell.layout.value;
+  const here = bandsOf(l)
+    .filter((b) => b.edge === edge)
+    .map((b) => b.views[0]);
+  for (const def of shell.views.value.values()) {
+    if (def.home !== 'band' || here.includes(def.id) || bandOf(l, def.id)) continue;
+    if ((def.placements?.edges ?? DefaultBandEdges).includes(edge)) here.push(def.id);
+  }
+  return here.flatMap((ref) => {
+    const def = shell.view(ref);
+    if (!def || shell.absent.value.has(def.id)) return [];
+    const band = bandOf(l, ref);
+    const open = !!band && !band.folded && shell.shows(ref);
+    return [
+      {
+        id: `band-open:${ref}`,
+        label: shell.paneTitle(ref).value,
+        icon: def.icon,
+        checked: open,
+        run: () => {
+          if (open) return shell.bands.fold(ref, true, P);
+          if (!band) return void shell.place(ref, 'band', edge, P);
+          // shown and unfolded in one undo step
+          const step = shell.layoutStep();
+          try {
+            if (!shell.shows(ref)) shell.show(def.id, P);
+            if (shell.bands.of(ref)?.folded) shell.bands.fold(ref, false, P);
+          } finally {
+            step();
+          }
+        },
+      },
+    ];
+  });
+}
+
 /** Whether the pointer is over `band` or the focus in it: its end's chrome shows. */
 function hoverOrFocus(band: HTMLElement): ReadonlyState<boolean> {
   const shown = new State(false);
@@ -481,12 +615,13 @@ function BandResize(props: { shell: ShellModel; ref: ViewRef; box: ReadonlyState
       role="separator"
       tabIndex={0}
       aria-label={derive(shell.paneTitle(ref), (title) => t.resizeBand(title))}
-      aria-valuemin={String(MinBandSize)}
     />
   ) as HTMLElement;
   watch([box], () => {
     const b = box.value;
+    setAttr(el, 'hidden', !b);
     if (!b) return;
+    setAttr(el, 'aria-valuemin', String(shell.bands.minOf(ref)));
     setAttr(el, 'aria-orientation', across(b.edge) ? 'horizontal' : 'vertical');
     setAttr(el, 'aria-valuenow', String(b.size));
     setAttr(el, 'aria-valuemax', String(shell.bands.capOf(ref)));

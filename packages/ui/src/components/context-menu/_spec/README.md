@@ -63,6 +63,11 @@ diagonal move).
   whatever side the flyout opened on, as native menus. Only a toolbar's first level beside a vertical bar goes back to
   its button by the arrow toward it (← for a menu on the right, → for one on the left: `back`, by its layer's
   `data-side`). Why: the keys a person knows from native menus; the bar's way back points at the bar.
+- **A submenu built when it opens** (`ContextMenuItem.items` a function returning the rows): called once each time the
+  submenu opens (a click, →, Enter, Space, the rest), never to draw its row: the row has its arrow, `aria-haspopup` and
+  `aria-expanded` from the function alone; a press on its open row builds nothing again; a press goes in to a chosen row
+  of what it built. Why: rows that cost (every target of a move, read from the host) are built for the person who opens
+  them, not for every menu that only shows the row.
 
 ## 3. Menus open on the press
 

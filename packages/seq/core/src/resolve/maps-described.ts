@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refText } from '@molstar/seq-core/lang';
 import { type Node, parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
 
 // A spec map with an end a source describes (_spec/README.md "Overlay", Described ends; Structures, `toUnits`): a map
@@ -24,8 +25,9 @@ export interface DescribedMap {
  * saying the source is the spec's); undefined otherwise.
  */
 export function describedAddress(v: Value | undefined, isSource: (address: string) => boolean): string | undefined {
-  if (typeof v !== 'string') return undefined;
-  const p = parseAddress(v);
+  const text = refText(v);
+  if (text === undefined) return undefined;
+  const p = parseAddress(text);
   if (p.issues.length || !p.pattern || p.pattern.subtree) return undefined;
   const segments = p.pattern.segments;
   const i = segments.findIndex((s) => typeof s !== 'string');

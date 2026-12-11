@@ -378,7 +378,18 @@ export class DockOverlay {
     pill.hidden = !shown && !why;
     setFlag(pill, 'data-refused', why);
     setFlag(root, 'data-refused', !!z?.refused);
-    root.setAttribute('data-zone', floating ? 'float' : z ? (z.refused ? 'refused' : z.target.kind) : 'none');
+    root.setAttribute(
+      'data-zone',
+      floating
+        ? 'float'
+        : z
+          ? z.refused
+            ? 'refused'
+            : z.target.kind === 'place'
+              ? z.target.placement
+              : z.target.kind
+          : 'none',
+    );
     if (appearing) {
       // Placed at once: the motion is for moving between targets, not from a stale place.
       preview.style.transition = 'none';
@@ -477,7 +488,7 @@ const Pictograms = new Map<string, string>();
 /**
  * A guide's pictogram (docking L3): a 20 px frame with the landing part filled (a split's half, the whole with a tab for
  * a join, a small window, an edge's column or band, the rail's buttons and its slot, a band's strip and the content's
- * dashed edge), in `currentColor`. Made once each.
+ * dashed edge, the whole for in place, a raised frame inside for over), in `currentColor`. Made once each.
  */
 function pictogram(p: DockPictogram | undefined): string {
   const key = p ?? '';
@@ -507,6 +518,9 @@ function pictogram(p: DockPictogram | undefined): string {
     'band-right': `${fill(14, 2, 4, 16)}${band(12, 3, 12, 17)}`,
     'band-top': `${fill(2, 2, 16, 4)}${band(3, 8, 17, 8)}`,
     'band-bottom': `${fill(2, 14, 16, 4)}${band(3, 12, 17, 12)}`,
+    // in the content's place: the whole filled; over it: a raised frame inside, the content's edge around it
+    replace: fill(2, 2, 16, 16),
+    over: '<rect x="5" y="5" width="10" height="10" rx="1.5" fill="currentColor" fill-opacity="0.55" stroke="currentColor"/>',
   };
   const dash = p === 'window' ? ' stroke-dasharray="2 2"' : '';
   svg =

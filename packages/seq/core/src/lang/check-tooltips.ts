@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refText } from './refs.js';
 import { isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import type { Say } from './check-molecules.js';
 import { TooltipDefaults, templateFields } from './tooltip-language.js';
@@ -44,8 +45,9 @@ export function checkTooltip(
   const on = p.on !== undefined;
   // an `on` naming nothing: that row inert, the rest of the spec opens (EC-250)
   const ons = Array.isArray(p.on) ? p.on : on ? [p.on] : [];
-  ons.forEach((a, i) => {
-    if (typeof a === 'string' && !named(a))
+  ons.forEach((ref, i) => {
+    const a = refText(ref);
+    if (a !== undefined && !named(a))
       say('seq.lang.tooltip.on', `\`on\` names nothing: ${a}`, ...(Array.isArray(p.on) ? ['on', i] : ['on']));
   });
   const table = p.rows !== undefined || p.source !== undefined;

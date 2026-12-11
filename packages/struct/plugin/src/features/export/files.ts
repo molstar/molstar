@@ -219,7 +219,12 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
       } catch (e) {
         if (abort?.aborted) throw e;
         if ((e as { code?: string }).code?.startsWith('struct.security.')) throw e;
-        const status = /status code (\d+)/.exec(String((e as Error)?.message ?? e))?.[1];
+        // the core's `HttpStatusError`, here or as the cause of the security layer's redacted error
+        let status: number | undefined;
+        for (let x = e as { code?: string; status?: number; cause?: unknown } | undefined, i = 0; x && i < 3; i++) {
+          if (x.code === 'http-status') status = x.status;
+          x = x.cause as typeof x;
+        }
         throw codedError(
           'struct.session.upload-failed',
           status

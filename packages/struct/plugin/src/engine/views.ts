@@ -8,7 +8,7 @@
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { EngineBridge } from './bridge.js';
-import type { CanvasHost, HostedCanvas } from './canvas-host.js';
+import type { CanvasHost, HostedCanvas } from '@molstar/plugin-headless/canvas-host';
 import { type CoreConfig, CoreConfigDefaults } from '../config.js';
 import { codedError } from './errors.js';
 import type { EngineLoop } from './loop.js';

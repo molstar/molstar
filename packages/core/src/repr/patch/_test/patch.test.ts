@@ -17,8 +17,8 @@ import {
   patchLanguage,
   patchToNode,
 } from '../../patch.js';
-import { validate } from '../../schema/index.js';
-import { hashNode, type Issue, type Node, type Value } from '../../tree/index.js';
+import { normalize, validate } from '../../schema/index.js';
+import { address, hashNode, type Issue, type Node, type Value } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
 import { longestIncreasing } from '../diff.js';
 
@@ -32,6 +32,8 @@ const box = (id: string, params: Node['params'] | undefined, ...children: Node[]
 const doc = (...children: Node[]): Node => ({ kind: 'doc', children });
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 const lang: ApplyOptions = { language: PC, validate: { languages } };
+/** A tree as read: its refs address atoms (a patch with a language holds on normalized trees). */
+const norm = (n: Node): Node => normalize(PC, n, { languages });
 
 function applied(root: Node, patch: Patch, options?: ApplyOptions) {
   const r = applyPatch(root, patch, options);
@@ -92,7 +94,7 @@ describe('repr/patch: Changes are net', () => {
     expect(r.inverse).toBeUndefined();
   });
 
-  it('a reorder within a parent is in children only; a ref rewrite is in params', () => {
+  it('a reorder within a parent is in children and reordered, not moved; a ref rewrite is in params, rewritten', () => {
     const tree = doc(box('a', undefined, leaf('x')), box('b', { link: '/a/x' }));
     const r = applied(
       tree,
@@ -105,7 +107,8 @@ describe('repr/patch: Changes are net', () => {
       lang,
     );
     expect(r.changes.children).toEqual([[], ['a']]);
-    expect(r.changes.params).toEqual([{ at: ['b'], keys: ['link'], where: 'params' }]);
+    expect(r.changes.reordered).toEqual([{ at: [], kind: 'doc' }]);
+    expect(r.changes.params).toEqual([{ at: ['b'], keys: ['link'], where: 'params', rewritten: ['link'] }]);
     expect(r.changes.moved).toEqual([{ from: ['a', 'x'], to: ['a', 'w'] }]);
   });
 
@@ -121,8 +124,115 @@ describe('repr/patch: Changes are net', () => {
   });
 });
 
+describe('repr/patch: refs rewritten as they are spelled', () => {
+  it('a string ref in a typed slot of a tree not normalized stays a string; an atom stays an atom', () => {
+    const root = doc(box('a', undefined, leaf('x')), box('r', { link: '/a/x', links: [address('/a'), '/a/x'] }));
+    const r = applied(root, { ops: [{ op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'c' }] }, lang);
+    expect(r.root.children![0].params).toEqual({ link: '/c/x', links: [address('/c'), '/c/x'] });
+    expect(r.refs).toBeUndefined();
+    // without a language the strings are text: the atom alone follows, and the result says so
+    const bare = applied(root, { ops: [{ op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'c' }] });
+    expect(bare.root.children![0].params).toEqual({ link: '/a/x', links: [address('/c'), '/a/x'] });
+    expect(bare.refs).toBe('rewritten');
+    expect(applied(root, { ops: [{ op: 'set', at: ['a'], key: 'label', value: 'L' }] }).refs).toBe('not-rewritten');
+  });
+});
+
+describe('repr/patch: an atom in a data form’s args, followed and undone', () => {
+  const ref = { name: 'r', type: 'ref', doc: 'A ref.' } as const;
+  const rename = (from: string, to: string): Patch => ({
+    ops: [{ op: 'move', at: [from], parent: [], place: { last: true }, rename: to }],
+  });
+  /** A form in a param (`extra`) and an anonymous data form child of a bag, each holding atoms in its args. */
+  const tree = (to: string, dangling: string) =>
+    doc(
+      box('a', undefined, leaf('x')),
+      box('m', undefined, leaf('x')),
+      box('r', { extra: { kind: 'f', args: [address(`/${to}/x`), address(dangling)] } }),
+      { kind: 'bag', id: 'g', children: [{ kind: 'item', args: [address(`/${to}/x`), address(dangling)] }] },
+    );
+  // the conformance language with `item` a data form whose args are refs (plain ref slots)
+  const PCD = { ...PC, kinds: { ...PC.kinds, item: { ...PC.kinds.item, data: { args: [ref], rest: true, max: 4 } } } };
+  const withData: ApplyOptions = { language: PCD, validate: { languages } };
+  for (const options of [{}, withData]) {
+    const w = 'language' in options ? 'with a language' : 'without a language';
+    it(`a move rewrites them, and its inverse gives the root back, ${w}`, () => {
+      const root = tree('a', '/zz');
+      const r = applied(root, rename('a', 'c'), options);
+      const at = (id: string) => r.root.children!.find((c) => c.id === id)!;
+      expect((at('r').params!.extra as Node).args).toEqual([address('/c/x'), address('/zz')]);
+      expect(at('g').children![0].args).toEqual([address('/c/x'), address('/zz')]);
+      const back = applied(r.root, r.inverse!, { ...options, ...r.inverseNeeds });
+      expect(hashNode(back.root)).toBe(hashNode(root));
+    });
+    it(`the inverse's move never drags an atom in args the move did not rewrite, ${w}`, () => {
+      // /c/x dangles; the move of /m to /c makes it name a node, and the move back would take it along
+      const root = tree('a', '/c/x');
+      const r = applied(root, rename('m', 'c'), { ...options, allowRebind: true });
+      const back = applied(r.root, r.inverse!, { ...options, ...r.inverseNeeds });
+      expect(hashNode(back.root)).toBe(hashNode(root));
+    });
+  }
+});
+
+describe('repr/patch: an anonymous node holding an atom that already dangled', () => {
+  const kids: [string, Node][] = [
+    ['in its args', { kind: 'data', args: [address('/nowhere')] }],
+    ['in custom data', { kind: 'item', custom: { see: address('/nowhere') } }],
+  ];
+  for (const [w, child] of kids) {
+    const root = doc(box('x', undefined, child));
+    it(`a remove of its parent: the inverse, with what it needs, gives the root back (${w})`, () => {
+      const r = applied(root, { ops: [{ op: 'remove', at: ['x'] }] });
+      expect(r.inverseNeeds).toEqual({ allowDangling: true });
+      expect(hashNode(applied(r.root, r.inverse!, { ...r.inverseNeeds }).root)).toBe(hashNode(root));
+    });
+    it(`a replace of its parent keeping it: the ref is not written (${w})`, () => {
+      const node = box('x', { label: 'L' }, child);
+      const r = applied(root, { ops: [{ op: 'replace', at: ['x'], node }] });
+      expect(r.issues).toEqual([]);
+    });
+  }
+});
+
+describe('repr/patch: a rewrite no key names, in Changes', () => {
+  it('in a node’s args, or in an anonymous node: an entry at the nearest addressed node, with no keys', () => {
+    const root = doc(
+      box('a'),
+      { kind: 'data', id: 'n', args: [address('/a')] },
+      box('x', undefined, { kind: 'data', args: [address('/a')] }, { kind: 'item', custom: { s: address('/a') } }),
+    );
+    const r = applied(root, { ops: [{ op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'b' }] });
+    expect(r.changes.params).toEqual([
+      { at: ['n'], keys: [], where: 'params' },
+      { at: ['x'], keys: [], where: 'params' },
+    ]);
+  });
+});
+
+describe('repr/patch: a stored patch’s atoms with and without a language', () => {
+  // a step that inserts /n and sets an atom naming it: over its own dry run with a language, over the root without
+  const step = patchToNode({
+    ops: [
+      { op: 'insert', parent: [], place: { last: true }, node: { kind: 'box', id: 'n' } },
+      { op: 'set', at: ['n'], key: 'note', value: address('/n'), where: 'custom' },
+    ],
+  });
+  const root = doc(box('a'));
+  const write: Patch = { ops: [{ op: 'set', at: ['a'], key: 'step', value: step }] };
+  it('with a language its atom names the node its own earlier op inserts: accepted', () => {
+    expect(applyPatch(root, write, lang).ok).toBe(true);
+  });
+  it('without one it resolves against the root: dangling, refused unless allowed', () => {
+    const r = applyPatch(root, write);
+    expect(!r.ok && r.issues.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+    expect(applyPatch(root, write, { allowDangling: true }).ok).toBe(true);
+  });
+});
+
 describe('repr/patch: the inverse, with what it needs only', () => {
-  const back = (root: Node, patch: Patch, options: ApplyOptions) => {
+  const back = (written: Node, patch: Patch, options: ApplyOptions) => {
+    const root = norm(written);
     const r = applied(root, patch, options);
     const undo = applyPatch(r.root, r.inverse!, { ...lang, ...r.inverseNeeds });
     expect(undo.ok && hashNode(undo.root)).toBe(hashNode(root));
@@ -338,7 +448,7 @@ describe('repr/patch: the inverse, with what it needs only', () => {
       ['repr.patch.rebound', ['children', 1, 'params', 'link']],
     ]);
     const r = back(tree, patch, { ...lang, allowRebind: true });
-    expect(r.root.children![1].params).toEqual({ link: '/b/y', links: ['/b/y'] });
+    expect(r.root.children![1].params).toEqual({ link: address('/b/y'), links: [address('/b/y')] });
   });
 
   it("the inverse's moves never drag a ref the forward patch did not rewrite", () => {
@@ -538,13 +648,18 @@ describe('repr/patch: diff', () => {
     ]);
   });
 
-  it('falls back to a replace: a kind change, children without ids, a root of another kind', () => {
+  it('falls back to a replace: a kind change, duplicate ids, a root of another kind', () => {
     expect(diff(doc(leaf('a')), doc(box('a', undefined))).ops).toEqual([
       { op: 'replace', at: ['a'], node: box('a', undefined) },
     ]);
+    // children without ids change by index (places-diff.test.ts); two children with one id, by a replace
     const bag = (n: number): Node =>
       doc({ kind: 'bag', id: 'g', children: Array.from({ length: n }, () => ({ kind: 'item' })) });
-    expect(diff(bag(1), bag(2)).ops).toEqual([{ op: 'replace', at: ['g'], node: bag(2).children![0] }]);
+    expect(diff(bag(1), bag(2)).ops).toEqual([
+      { op: 'insert', parent: ['g'], place: { index: 1 }, node: { kind: 'item' } },
+    ]);
+    const twins = (label: string) => doc(box('g', undefined, leaf('x'), leaf('x', { label })));
+    expect(diff(twins('p'), twins('q')).ops).toEqual([{ op: 'replace', at: ['g'], node: twins('q').children![0] }]);
     expect(diff(doc(), leaf('r')).ops).toEqual([{ op: 'replace', at: [], node: leaf('r') }]);
   });
 
@@ -642,7 +757,8 @@ describe('repr/patch: the laws of diff (seeded)', () => {
 
   it('with a language, on valid trees, with dangling and rebinding allowed', () => {
     const options: ApplyOptions = { ...lang, allowDangling: true, allowRebind: true, maxOps: Number.POSITIVE_INFINITY };
-    for (const [a, b] of pairs(200, 11)) {
+    for (const [x, y] of pairs(200, 11)) {
+      const [a, b] = [norm(x), norm(y)];
       expect(validate(PC, a).filter((i) => i.severity === 'error')).toEqual([]);
       expect(validate(PC, b).filter((i) => i.severity === 'error')).toEqual([]);
       const r = applied(a, diff(a, b), options);
@@ -656,7 +772,7 @@ describe('repr/patch: the laws of diff (seeded)', () => {
   it('a patch and its inverse, with a move that rewrites refs', () => {
     const r = rng(3);
     for (let i = 0; i < 100; i++) {
-      const a = randomTree(r, refs);
+      const a = norm(randomTree(r, refs));
       const kids = a.children ?? [];
       if (kids.length < 2) continue;
       const from = kids[0].id!;

@@ -33,9 +33,11 @@ import {
   type ShellMode,
   type ShellOptions,
   type ShellViewDef,
+  regionSizeOf,
   UnmeasuredArea,
   type WindowCorners,
 } from './shell-types.js';
+import { orderOf } from './view-registry.js';
 
 /** What placing a view reads of the model: the view registry and the edge containers' sizes. */
 export interface PlacementHost {
@@ -44,10 +46,16 @@ export interface PlacementHost {
   readonly sizes: Readonly<Record<Home, number>>;
   /** Where a window with no kept place opens (`ShellOptions.windowCorners`). */
   readonly corners?: WindowCorners;
+  /** The free rectangle now: a stage view's share is of it (shell §2.1, A placed view's size by side). */
+  readonly free?: () => { readonly width: number; readonly height: number };
 }
 
 /** What placing reads of the model, from its options (`sizes`, `top`) and its view registry. */
-export function placementOf(view: PlacementHost['view'], options: ShellOptions): PlacementHost {
+export function placementOf(
+  view: PlacementHost['view'],
+  options: ShellOptions,
+  free?: PlacementHost['free'],
+): PlacementHost {
   const sizes = options.sizes;
   return {
     view,
@@ -57,6 +65,7 @@ export function placementOf(view: PlacementHost['view'], options: ShellOptions):
       bottom: sizes?.bottom ?? DefaultBottomSize,
     },
     corners: options.windowCorners,
+    free,
   };
 }
 
@@ -96,17 +105,17 @@ export function placeAtHome(
   into?: string,
 ): ShellLayout {
   if (into === undefined && (def.home === 'stage' || def.home === 'band')) {
-    return placeInStage(layout, ref, def);
+    return placeInStage(host, layout, ref, def);
   }
   const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : RightGroup);
   const place = findGroup(layout, home);
   let l: ShellLayout;
   if (place) {
     const views = place.group.views;
-    const order = def.order ?? Number.POSITIVE_INFINITY;
+    const order = orderOf(def);
     let index = views.length;
     for (let i = 0; i < views.length; i++) {
-      const o = host.view(views[i])?.order ?? Number.POSITIVE_INFINITY;
+      const o = orderOf(host.view(views[i]));
       if (o > order) {
         index = i;
         break;
@@ -129,9 +138,11 @@ export function placeAtHome(
 }
 
 /** A view with a home in the main area's region, placed there (shell §2.1): beside the content, or a band at its first edge. */
-function placeInStage(layout: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
+function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
   if (def.home === 'band') return moveView(layout, ref, { kind: 'band', edge: bandEdge(def) });
-  return moveView(layout, ref, { kind: 'region', side: def.region?.side ?? 'right', size: def.region?.size });
+  const side = def.region?.side ?? 'right';
+  const size = regionSizeOf(def.region?.size, side, host.free?.() ?? UnmeasuredArea);
+  return moveView(layout, ref, { kind: 'region', side, size });
 }
 
 /** The edge a band of `def` lies at first (`placements.edges`; shell §2.1, Bands). */

@@ -76,7 +76,7 @@ export class PaneLinks {
     listen(shell.layout, () => {
       const l = shell.layout.value;
       const gone = (p: string) =>
-        p !== 'content' && shell.placements.over.value !== p && (!findView(l, p) || l.hidden.includes(p));
+        p !== 'content' && !shell.placements.holds(p) && (!findView(l, p) || l.hidden.includes(p));
       for (const set of this.#sets.value) for (const p of set) if (gone(p)) this.unlink(p);
     });
   }

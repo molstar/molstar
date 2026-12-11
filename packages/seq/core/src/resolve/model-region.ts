@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import type { Coverage, MatrixItems } from '@molstar/seq-core/data';
 import { channelAddress } from '@molstar/seq-core/data/channels';
@@ -17,7 +18,8 @@ import type { AnnotationEntry, SystemEntry } from './model.js';
 // system of their own (`<matrix>/(states)`, a position a state, EC-35's rows), their count from the inline `states` or,
 // once the source is open, its coverage (`ShapeInfo.states`, as a length: `sourceLengths`).
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /**
  * A map read from a source (`map.source`, a `segments` map's runs a pairs source's rows: _spec/README.md "Resolve",

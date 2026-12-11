@@ -69,9 +69,10 @@ export interface ContextMenuItem {
    * A submenu: a flyout beside this row (right of it, left of the menu where there is no room), the menu staying open
    * and the row `aria-expanded`. A click, →, Enter, Space or the pointer resting on the row (`restMs`) opens it; ← or
    * Escape in it closes it alone (the focus back on the row, whatever side it opened on), a choice in it closes the
-   * whole menu. `run` is not called for such a row.
+   * whole menu. `run` is not called for such a row. A function: the rows built when the submenu opens, called once each
+   * time it opens (the row draws its arrow without calling it).
    */
-  items?: readonly ContextMenuItem[];
+  items?: readonly ContextMenuItem[] | (() => readonly ContextMenuItem[]);
   /**
    * The row took the focus or the pointer (a preview of its choice): each time, in the flyouts too. A function it returns
    * ends the preview: called when another row takes the focus or the pointer (a greyed one too), and when the menu closes
@@ -107,6 +108,8 @@ export interface MenuLevelOptions {
   readonly theme?: string;
   /** Where the flyouts go (read as the first opens). */
   mount(): HTMLElement;
+  /** The scale of the frame they are placed in (a root shown scaled, styles §10); default 1. */
+  readonly scale?: number;
   /**
    * The flyouts are manual popovers, in the top layer: the first level is in one (a toolbar's menu in its floating
    * layer), and a flyout outside it would draw under it.
@@ -200,6 +203,8 @@ export function flyoutSide(
 interface Flyout {
   readonly el: HTMLElement;
   readonly row: HTMLElement;
+  /** Its rows, as built when it opened. */
+  readonly rows: readonly ContextMenuItem[];
   readonly dispose: () => void;
 }
 
@@ -212,6 +217,13 @@ const valueOf = (v: boolean | ReadonlyState<boolean> | undefined) =>
 /** Whether a level holds a choice with a chosen row that can be picked (a toggle on is none). */
 const hasChoice = (items: readonly ContextMenuItem[]) =>
   items.some((i) => valueOf(i.checked) === true && !i.toggle && !i.disabled);
+
+/** Whether a row opens a submenu: rows given, or a function that builds them as it opens (never called here). */
+const hasSubmenu = (item: ContextMenuItem) => typeof item.items === 'function' || !!item.items?.length;
+
+/** A submenu's rows: built now when given as a function (context-menu §2, A submenu built when it opens). */
+export const submenuRows = (item: ContextMenuItem): readonly ContextMenuItem[] =>
+  typeof item.items === 'function' ? item.items() : (item.items ?? []);
 
 /** The arrow back toward what a first level opened from, by the side its layer was placed on (`data-side`). */
 const backKey = (side: string | undefined) =>
@@ -311,7 +323,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
       if (item.disabled) return;
       // a press opens a flyout with the focus in it only when it holds a choice (on its chosen row, context-menu §1);
       // else as before: the focus goes in from the keyboard only
-      if (item.items?.length) return openFlyout(item, row, depth, fromKeys || hasChoice(item.items));
+      if (hasSubmenu(item)) return openFlyout(item, row, depth, fromKeys || hasChoice);
       // the preview ends before the choice runs (context-menu §4), whenever the host's close takes the levels
       endActive();
       options.close();
@@ -345,7 +357,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
           const row = (e.target as Element).closest?.('[role^="menuitem"]') ?? null;
           const item = row && rowOf.get(row)?.[0];
           // → opens a row's flyout and ← goes back, whatever side the flyout took (as native menus)
-          if (e.key === 'ArrowRight' && item?.items?.length && !item.disabled) {
+          if (e.key === 'ArrowRight' && item && hasSubmenu(item) && !item.disabled) {
             e.preventDefault();
             openFlyout(item, row as HTMLElement, depth, true);
           } else if (e.key === 'ArrowLeft' && depth > 0) {
@@ -378,7 +390,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
             if (restMs <= 0 && !options.openOnHover) return;
             const open = flyouts[depth];
             if (open?.row === row) return stopTimer();
-            const sub = !item.disabled && item.items?.length ? item : undefined;
+            const sub = !item.disabled && hasSubmenu(item) ? item : undefined;
             // a row with a submenu opens it; another row closes this level's flyout
             if (!sub && !open) return;
             const act = () => {
@@ -411,7 +423,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
           ) : item.hint ? (
             <span class={classes.hint}>{item.hint}</span>
           ) : null;
-          const mark = item.items?.length ? (
+          const mark = hasSubmenu(item) ? (
             // a submenu's arrow at the row's end, as menus have it (the label never carries it)
             <span class={classes.check} data-submenu-arrow="">
               <Icon name="chevron-right" />
@@ -425,8 +437,8 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
               type="button"
               role={checked === undefined ? 'menuitem' : item.toggle ? 'menuitemcheckbox' : 'menuitemradio'}
               aria-checked={checked === undefined ? undefined : String(valueOf(checked))}
-              aria-haspopup={item.items?.length ? 'menu' : undefined}
-              aria-expanded={item.items?.length ? 'false' : undefined}
+              aria-haspopup={hasSubmenu(item) ? 'menu' : undefined}
+              aria-expanded={hasSubmenu(item) ? 'false' : undefined}
               tabIndex={-1}
               class={classes.row}
               data-menu-row=""
@@ -490,21 +502,29 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     return el;
   };
 
-  const openFlyout = (item: ContextMenuItem, row: HTMLElement, depth: number, focus: boolean) => {
+  /** `focus`: whether the focus goes in, or by its rows (`hasChoice`: a press goes in to a chosen row). */
+  const openFlyout = (
+    item: ContextMenuItem,
+    row: HTMLElement,
+    depth: number,
+    focus: boolean | ((rows: readonly ContextMenuItem[]) => boolean),
+  ) => {
     stopTimer();
     watchHost();
     const open = flyouts[depth];
     if (open?.row === row) {
-      if (focus) focusStartOf(open.el);
+      if (focus === true || (focus && focus(open.rows))) focusStartOf(open.el);
       return;
     }
     closeFlyouts(depth);
+    // its rows built once as it opens
+    const rows = submenuRows(item);
     const parent = row.closest<HTMLElement>('[role="menu"]')!;
     let stop = () => {};
     let el!: HTMLElement;
     createRoot((d) => {
       stop = d;
-      el = level(item.items!, depth + 1);
+      el = level(rows, depth + 1);
       // A layer of its own inside the menu's (dismiss.ts): Escape closes this flyout back to its row (anywhere in the
       // menu: the innermost layer takes it), a press elsewhere is the menu's own, a press on the row its click's.
       dismissable({
@@ -519,7 +539,8 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
       });
     });
     // a long list scrolls inside the window (in the top layer: by its stylesheet, which a host may bound further)
-    if (!options.popovers) el.style.maxHeight = `${window.innerHeight - 8}px`;
+    const k = options.scale ?? 1;
+    if (!options.popovers) el.style.maxHeight = `${window.innerHeight / k - 8}px`;
     el.style.overflowY = 'auto';
     if (options.popovers) el.setAttribute('popover', 'manual');
     options.mount().append(el);
@@ -530,13 +551,18 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     el.setAttribute('aria-labelledby', row.id);
     row.setAttribute('aria-controls', el.id);
     row.setAttribute('aria-expanded', 'true');
-    flyouts[depth] = { el, row, dispose: stop };
+    flyouts[depth] = { el, row, rows, dispose: stop };
     // Beside the row, the menu staying: on the side with room (context-menu §2), its top at the row's (less the menu's
     // padding); kept inside the window.
-    const r = row.getBoundingClientRect();
-    const p = parent.getBoundingClientRect();
+    // in the mount's frame (the rects' screen px over its scale; the level's own size as laid out)
+    const rr = row.getBoundingClientRect();
+    const pr = parent.getBoundingClientRect();
+    const r = { top: rr.top / k, bottom: rr.bottom / k };
+    const p = { left: pr.left / k, right: pr.right / k };
+    const winW = window.innerWidth / k;
+    const winH = window.innerHeight / k;
     const h = el.offsetHeight;
-    const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
+    const side = flyoutSide(p, el.offsetWidth, winW);
     const x = side.x;
     // the side it took (a host's reading; the keys are the same on either side)
     el.dataset.side = x >= p.right ? 'right' : 'left';
@@ -547,9 +573,9 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
       el.style.cssText += `min-width:0;max-width:${side.width}px;overflow-x:hidden`;
     }
     const top = r.top - 6;
-    const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
+    const y = top + h > winH - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    if (focus) focusStartOf(el);
+    if (focus === true || (focus && focus(rows))) focusStartOf(el);
   };
 
   const el = level(items, 0);

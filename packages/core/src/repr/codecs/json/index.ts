@@ -4,6 +4,6 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/core/repr/codecs/json: the JSON codec, the default interchange (_spec/README.md "Codecs").
+// @molstar/core/repr/codecs/json: the JSON codec, the default interchange (_spec/codecs.md "Codecs").
 
 export { fromJson, JsonCodec, type JsonOptions, jsonCodec, parseJson, printJson, toJson } from './json.js';

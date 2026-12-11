@@ -10,6 +10,7 @@ import { derive } from '@molstar/core/reactive';
 import { deepActiveElement } from '../../dom/index.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { held } from '../../state.js';
+import type { ContextMenuItem } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/tree.module.css.js';
 import type { TreeProps } from './tree.js';
@@ -52,6 +53,8 @@ export interface RowContext<R> {
   pick(item: R, e: MouseEvent | KeyboardEvent): void;
   /** A pointer press on the row itself, the focus not in it: the row focused, its ring hidden (tree §1). */
   pressRow(row: HTMLElement): void;
+  /** The row's Move to… for its menu (tree §5), with a `move`. */
+  readonly moveItem?: (item: R) => ContextMenuItem;
   /** The scroll kept where the press began (tree §1). */
   keepScroll(): void;
   /**
@@ -67,14 +70,18 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
   const key = props.rowKey(item);
   const level = props.level(item);
   const v = props.render(item);
-  const opens = !!props.expanded && !!props.expandable?.(item);
+  const can = props.expandable?.(item);
+  const empty = can === 'empty';
+  // an empty row opens and closes as any group, holding nothing (tree §2)
+  const opens = !!props.expanded && (can === true || empty);
   const open = opens ? derive(props.expanded!, (s) => s.has(key)) : undefined;
   const place = props.place?.(item);
   const menu = (e: Event, el: HTMLElement, at?: { x: number; y: number }) => {
     if (!props.onMenu) return;
     e.preventDefault();
     const r = el.getBoundingClientRect();
-    props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el);
+    const move = ctx.moveItem?.(item);
+    props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el, move ? { move } : undefined);
   };
   ctx.keys(key, (e, row) => {
     if (e.key === 'Enter') {
@@ -110,16 +117,23 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
       icon={
         open ? (
           // One chevron, turned by the row's `aria-expanded` (tree.module.css), the row's toggle (`TreeNavigation`
-          // clicks it for Right and Left); a press on it opens or closes without picking the row.
+          // clicks it for Right and Left); a press on it opens or closes without picking the row. An empty row's
+          // dimmed (tree §2).
           <span
             class={classes.toggle}
             data-tree-toggle=""
+            data-tree-empty={empty ? '' : undefined}
             aria-hidden="true"
             onClick={(e: MouseEvent) => {
               e.stopPropagation();
               toggle(item, !open.value);
             }}
           >
+            <Icon name="chevron-down" class={classes.chevron} />
+          </span>
+        ) : empty ? (
+          // An empty row with no open state to follow: the chevron's slot kept, dimmed and inert (tree §2).
+          <span class={classes.toggle} data-tree-empty="" aria-hidden="true">
             <Icon name="chevron-down" class={classes.chevron} />
           </span>
         ) : (

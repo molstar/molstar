@@ -7,7 +7,7 @@
 import { applyPatch } from '@molstar/core/repr/patch';
 import { hashNode, type Node } from '@molstar/core/repr/tree';
 import { DataStore, openSeq, type Wanter } from '@molstar/seq-core/data';
-import { addRefPatch, checkSeqLang, SeqLanguage } from '@molstar/seq-core/lang';
+import { addRefPatch, checkSeqLang, refText, SeqLanguage } from '@molstar/seq-core/lang';
 import { resolveAddressIn } from '@molstar/seq-core/query';
 import { buildOverlay, overlayQueryModel, resolveSpec } from '@molstar/seq-core/resolve';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -106,7 +106,7 @@ describe('a bookmark on a streamed transcript', () => {
     expect(renamed.ok).toBe(true);
     if (!renamed.ok) return;
     const t3 = renamed.root.children?.find((c) => c.id === 'refs')?.children?.find((c) => c.id === 't3');
-    expect(t3?.params?.to).toBe('/data/tp53/(node :key T3)');
+    expect(refText(t3?.params?.to)).toBe('/data/tp53/(node :key T3)');
   });
 
   it('resolves again when the region is read again: the same node, under the same address (EC-176)', async () => {

@@ -58,7 +58,7 @@ export async function examplePluginInNode() {
   const stop = plugin.models.selection.summary.subscribe((s) => console.log(s.label));
 
   // Attach a canvas (browser; `domCanvasHost` is @molstar/struct-viewer's), or an offscreen renderer (Node, for images;
-  // `headlessCanvasHost`, imported from `@molstar/struct-plugin/engine/canvas-host`, not the root entry):
+  // `headlessCanvasHost`, imported from `@molstar/plugin-headless/headless-canvas-host`):
   // a view, 'main'. Before the first load until the engine's attach-after-load lands (Lifetime).
   const view = await plugin.attachCanvas(domCanvasHost(canvasElement));
   await plugin.commands.run('camera.reset', { view: view.id }); // `view` optional: the only one in v6

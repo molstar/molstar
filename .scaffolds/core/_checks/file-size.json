@@ -1,0 +1,4 @@
+{
+  "why": "The folders the module-size bound governs here: core's repr sources, the scaffold's first work. Another area of core joins when a work folder here builds in it.",
+  "checked": "^packages/core/src/repr/.*\\.ts$"
+}

@@ -5,7 +5,7 @@
  */
 
 // @molstar/core/data/msgpack: MessagePack's encoder and decoder with their extension hooks; the tree's codec on them is
-// `@molstar/core/repr/codecs/msgpack` (repr/_spec/README.md "Codecs", MessagePack).
+// `@molstar/core/repr/codecs/msgpack` (repr/_spec/codecs.md "Codecs", MessagePack).
 
 export {
   createMsgPackState,

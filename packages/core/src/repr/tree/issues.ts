@@ -32,7 +32,7 @@ export interface Issue {
   readonly path?: TreePath;
   /** Where in the tree, by address (`/data/p53`), when the place has one. */
   readonly address?: string;
-  /** How many times this code and cause occurred, when issues are deduplicated (dedupe is not built yet). */
+  /** How many times this code and cause occurred, when issues are deduplicated. */
   readonly count?: number;
   /** The first places of a deduplicated issue (at most ten). */
   readonly places?: readonly IssuePlace[];
@@ -127,6 +127,11 @@ export const TreeIssues = defineIssues('repr.tree', {
   'repr.tree.address.syntax': {
     severity: 'error',
     description: 'Not an address: /, then ids or query forms separated by /, optionally ending in /*',
+  },
+  'repr.tree.address.relative': {
+    severity: 'error',
+    description:
+      'A relative address (., ./a, ../c) with no holder to start from: read where an address from the root is, inside a form of another address, stepping above the root, in content with no address, or unresolved where a node is named',
   },
   'repr.tree.address.form': {
     severity: 'error',

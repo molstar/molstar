@@ -323,6 +323,7 @@ export function PlayButton(props: { playing: ReadonlyState<boolean>; labels: Pla
         </Show>
       }
       title={derive(props.playing, (p) => (p ? labels.pause : labels.play))}
+      data-play=""
       onClick={() => props.onClick()}
     />
   );
