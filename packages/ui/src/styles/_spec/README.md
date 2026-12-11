@@ -665,8 +665,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   width over its `offsetWidth` (`scaleOf`); a menu and its flyouts are placed in that frame: points, rects and the
   window over `s`, the levels' own sizes as laid out (`translate` in the frame lands on the anchor on screen). A popover
   (`Floating`, in the top layer: no wrapper) takes the same `s` on itself, from its corner, and places by its drawn size
-  (`s` times its layout's). Without a scale the wrapper stays `display: contents`. Why: a menu sent to the body to
-  escape the transform was on its anchor but at the page's size, larger than the app around it.
+  (`s` times its layout's). Without a scale the wrapper stays `display: contents`. A transform, `scale`, `translate` or
+  `rotate` on an ancestor sends the menu to the wrapper; the wrapper takes only the root's custom properties (its
+  tokens), never its position, size or transform. Why: a menu sent to the body to escape the transform was on its anchor
+  but at the page's size, larger than the app around it.
 - **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
   (`shell/view-frame`): a menu button whose slot stays when the row has no menu.
 - **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at

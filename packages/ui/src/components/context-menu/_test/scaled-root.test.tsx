@@ -109,6 +109,51 @@ describe('a context menu under a scaled root', () => {
     expect(translate(flyout)).toEqual([382, 134]);
   });
 
+  it('copies only the root’s custom properties to the wrapper, never its position, size or transform (a root that is itself scaled)', () => {
+    const root = document.createElement('div');
+    root.className = 'msui-root scaled-root';
+    root.setAttribute(
+      'style',
+      `--msui-accent: red; position: absolute; width: 400px; transform: scale(${Scale}); transform-origin: 10px 10px`,
+    );
+    document.body.append(root);
+    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
+    const wrap = document.querySelector<HTMLElement>('[role="menu"]')!.parentElement!;
+    expect(wrap.style.getPropertyValue('--msui-accent')).toBe('red');
+    expect(wrap.style.position).toBe('fixed');
+    expect(wrap.style.width).toBe('0px');
+    expect(wrap.style.transform).toBe('scale(0.5)');
+    expect(wrap.style.transformOrigin).toBe('0 0');
+  });
+
+  it('a root scaled by the CSS scale property is met as a transformed one', () => {
+    const frame = document.createElement('div');
+    frame.style.setProperty('scale', '0.5');
+    const root = document.createElement('div');
+    root.className = 'msui-root scaled-root';
+    frame.append(root);
+    document.body.append(frame);
+    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(root.contains(menu)).toBe(false);
+    expect(menu.parentElement!.style.transform).toBe('scale(0.5)');
+  });
+
+  it('an unscaled wrapper too copies custom properties only', () => {
+    const frame = document.createElement('div');
+    frame.style.transform = 'translate(10px, 10px)';
+    const root = document.createElement('div');
+    root.className = 'msui-root';
+    root.setAttribute('style', '--msui-accent: red; position: absolute; width: 400px');
+    frame.append(root);
+    document.body.append(frame);
+    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
+    const wrap = document.querySelector<HTMLElement>('[role="menu"]')!.parentElement!;
+    expect(wrap.style.getPropertyValue('--msui-accent')).toBe('red');
+    expect(wrap.style.position).toBe('');
+    expect(wrap.style.width).toBe('');
+  });
+
   it('under no scale it keeps the wrapper transparent (display: contents), as an offset-only ancestor', () => {
     const frame = document.createElement('div');
     frame.style.transform = 'translate(10px, 10px)';

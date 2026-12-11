@@ -399,6 +399,9 @@ function containsFixed(el: Element): boolean {
   const set = (v: string) => v !== '' && v !== 'none';
   return (
     set(get('transform')) ||
+    set(get('scale')) ||
+    set(get('translate')) ||
+    set(get('rotate')) ||
     set(get('filter')) ||
     set(get('perspective')) ||
     set(get('backdrop-filter')) ||
@@ -432,8 +435,12 @@ function mountFor(root: HTMLElement): { mount: HTMLElement; unmount: () => void;
   const theme = root.closest<HTMLElement>('[data-msui-theme]');
   if (ui) {
     wrap.className = ui.className;
-    // the host's token overrides on the root (custom properties inherit to the menu)
-    if (ui.getAttribute('style')) wrap.style.cssText += ui.getAttribute('style');
+    // the host's token overrides on the root (custom properties inherit to the menu): only those, never its position,
+    // size or transform, which are the root's own
+    for (let i = 0; i < ui.style.length; i++) {
+      const name = ui.style[i];
+      if (name.startsWith('--')) wrap.style.setProperty(name, ui.style.getPropertyValue(name));
+    }
   } else wrap.classList.add('msui-root');
   if (theme) wrap.setAttribute('data-msui-theme', theme.getAttribute('data-msui-theme') ?? '');
   const node = root.getRootNode();
