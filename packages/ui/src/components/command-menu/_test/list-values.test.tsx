@@ -10,6 +10,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandDefinition } from '../../../commands/types.js';
+import { sampleManager } from '../_stories/sample.js';
 import { manager, mount } from './fixture.js';
 
 // A command's values as rows (commands §5.6): `listValues` names a select param; the search lists a row per value.
@@ -144,5 +145,17 @@ describe('listValues', () => {
         .query('place gap')
         .matches.some((x) => x.preset),
     ).toBe(false);
+  });
+
+  it('the ValuesAsRows story’s sample: its values read as real ones', () => {
+    const t = mount({ manager: sampleManager({ loaded: true }).manager });
+    t.type('download sample archive');
+    const rows = t.rows().filter((r) => r.includes('Download sample ·'));
+    expect(rows.some((r) => r.includes('Download sample · Main archive'))).toBe(true);
+    t.type('download sample mirror');
+    expect(t.rows().some((r) => r.includes('Download sample · Mirror'))).toBe(true);
+    // no word said twice, none misspelt
+    for (const r of [...rows, ...t.rows()]) expect(r).not.toMatch(/Archive Archive|Archivee/);
+    t.dispose();
   });
 });

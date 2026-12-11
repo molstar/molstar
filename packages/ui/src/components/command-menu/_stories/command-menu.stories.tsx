@@ -118,7 +118,7 @@ export const AssistantNotSetUp = make({ menu: { assistant: fakeAssistant(false) 
 
 /**
  * A command's values as rows (commands §5.6): typed with the command's words, one row per value of its source select
- * ("Download sample · Archive Archive"; Model DB is a preset of its own, so it has no second row). Enter on one opens
+ * ("Download sample · Main archive"; Model DB is a preset of its own, so it has no second row). Enter on one opens
  * the command with that value, its form since a field is still required.
  */
 export const ValuesAsRows = make({ menu: { initial: 'download sample archive' } });
