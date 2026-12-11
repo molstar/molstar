@@ -12,6 +12,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
+import { ViewRow } from '../../../shell/view-frame.js';
 import { Button } from '../../button/button.js';
 import { paintToggles, Tree } from '../tree.js';
 
@@ -155,5 +156,71 @@ describe('paintToggles over a tree’s eyes', () => {
     expect(r.grown).toBe(0);
     expect(r.worked).toBe(true);
     t.dispose();
+  });
+});
+
+describe('paintToggles over a plain list of `ViewRow`s with eyes', () => {
+  it('a drag down the eyes sets each row crossed, keyed by its `data-key`; `set` once at the release', () => {
+    const shown = state<ReadonlySet<string>>(new Set());
+    const set = vi.fn((keys: readonly string[], on: boolean) => {
+      const next = new Set(shown.value);
+      for (const k of keys) {
+        if (on) next.add(k);
+        else next.delete(k);
+      }
+      shown.set(next);
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const ids = ['x', 'y', 'z'];
+    const dispose = render(
+      () => (
+        <div
+          role="list"
+          ref={(el: HTMLElement) =>
+            paintToggles(el, {
+              cell: '[data-eye]',
+              valueOf: (k) => shown.value.has(k),
+              set,
+              labels: { painted: (n, on) => `${on ? 'Shown' : 'Hidden'}: ${n}` },
+            })
+          }
+        >
+          {ids.map((id) => (
+            <ViewRow
+              role="listitem"
+              data-key={id}
+              label={`Layer ${id}`}
+              trailing={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  title={`Visibility of ${id}`}
+                  data-eye=""
+                  pressed={derive(shown, (s) => s.has(id))}
+                  onClick={() => set([id], !shown.value.has(id))}
+                />
+              }
+            />
+          ))}
+        </div>
+      ),
+      container,
+    );
+    flush();
+    const eyes = [...container.querySelectorAll<HTMLElement>('[data-eye]')];
+    eyes.forEach((eye, i) => {
+      eye.getBoundingClientRect = () =>
+        ({ top: i * 24, bottom: i * 24 + 24, height: 24, left: 170, right: 194, width: 24 }) as DOMRect;
+    });
+    eyes[0].dispatchEvent(pointer('pointerdown', { x: 180, y: 12 }));
+    document.dispatchEvent(pointer('pointermove', { x: 180, y: 60 }));
+    expect(eyes.map((e) => e.dataset.paint ?? '')).toEqual(['on', 'on', 'on']);
+    document.dispatchEvent(pointer('pointerup', { x: 180, y: 60 }));
+    flush();
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledWith(['x', 'y', 'z'], true);
+    expect(eyes.map((e) => e.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+    dispose();
   });
 });
