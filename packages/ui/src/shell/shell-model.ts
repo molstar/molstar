@@ -33,7 +33,7 @@ import { ShellChrome } from './shell-chrome.js';
 import { ShellPresentation } from './shell-presentation.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
-import { ViewRegistry } from './view-registry.js';
+import { reordered, ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
 import { ShellBands } from './bands.js';
@@ -165,6 +165,8 @@ export class ShellModel extends ShellPresentation {
     this.#registry = new ViewRegistry({
       place: (defs) => this.#setLayout(placeMissing(this.#placement, this.#layout.value, defs)),
       dropLayers: (removed) => this.#chrome.dropViews(removed),
+      // contributions by state (shell §2): an order that changes moves the view's tabs only
+      reorder: (id) => this.#setLayout(reordered(this.#layout.value, id, (r) => this.view(r))),
     });
     this.#views = this.#registry.views;
     this.#absent = this.#registry.absent;

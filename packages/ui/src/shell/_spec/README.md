@@ -105,15 +105,15 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 - **A view** (`ShellViewDef`): `id`, `title` (its name: the rail's tooltip, a tab's label, its header), `heading?`
   (shorter text or a view for its header), `kind?` (a muted word after the title, what the view shows now:
   `styles §8.3`), `icon`, `render` (a `ViewRenderer`: this runtime's, a custom element, React's), `actions?` (rendered
-  in its header), `order?` (among its group's views, across contributors), `place?` (`head` | `strip` | `foot` on the
-  rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`, `size?` (as a window; default
-  `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`, `region?` (§2.1), `placements?`
-  (§2.1, Placements), `canvas?` (§2.1), `instances?`, `remember?`, `persistent?` (a card that stays on a press outside),
-  `onDemand?` (a docked view hidden until asked for: hidden views, below), `fill?` (the content fills the body and
-  scrolls its own parts). `registerViews` returns its undo (an extension unloads); an unregistered view keeps its place
-  in the layout (it lands there when registered again) and leaves any layer it was open in. A view registered again
-  under its id replaces the one before (its `visible` flag followed instead, a new rail button); the undo of the one
-  before then does nothing. Why: an extension reloads.
+  in its header), `order?` (among its group's views, across contributors; a number or a state: Contributions by state),
+  `place?` (`head` | `strip` | `foot` on the rail), `visible?` (a reactive flag), `priority?` (More, §3.2),
+  `compactBar?`, `size?` (as a window; default `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it),
+  `home?`, `region?` (§2.1), `placements?` (§2.1, Placements), `canvas?` (§2.1), `instances?`, `remember?`,
+  `persistent?` (a card that stays on a press outside), `onDemand?` (a docked view hidden until asked for: hidden views,
+  below), `fill?` (the content fills the body and scrolls its own parts). `registerViews` returns its undo (an extension
+  unloads); an unregistered view keeps its place in the layout (it lands there when registered again) and leaves any
+  layer it was open in. A view registered again under its id replaces the one before (its `visible` flag followed
+  instead, a new rail button); the undo of the one before then does nothing. Why: an extension reloads.
 - **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `count?`,
   `render`): what extensions add to another view's slot instead of a view of their own (`registerSections`). A section
   shows while its `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched
@@ -301,6 +301,11 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   (`giveWay`): when the active view of a group is absent, the group shows the view it showed before it that is still
   there (not absent, not hidden: a short history per group, 8 views, kept for the session), else its first such view; a
   folded group stays folded, a group with none left is as it is. Followed on every layout write and every flag change.
+- **Contributions by state**: `order` may be a state, as `visible` is (`orderOf` reads it now): a change moves the
+  view's tab and rail button among its group's views (`reordered`, one layout write) and nothing else: the group's
+  active view, its fold and its size stay; a band (a group of one) does not move. A view whose `visible` turns false
+  comes back at its place, its fold, its size (a band's kept size) and its body (its scroll: the body is kept while it
+  is absent) kept. Why: parts that come and go with what is open come back in the same slot.
 - **Hidden views** (`hiddenViews`; `layout.hidden`): a placed view closed: out of view by the person's choice, without
   unregistering; its place kept; part of the layout, so a stored one keeps it hidden. `show` brings it back: asked for
   by name, it shows. **On demand** (`onDemand`): a docked view that starts hidden (a story, a plot, a form opened from

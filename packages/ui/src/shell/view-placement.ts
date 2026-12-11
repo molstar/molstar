@@ -36,6 +36,7 @@ import {
   UnmeasuredArea,
   type WindowCorners,
 } from './shell-types.js';
+import { orderOf } from './view-registry.js';
 
 /** What placing a view reads of the model: the view registry and the edge containers' sizes. */
 export interface PlacementHost {
@@ -103,10 +104,10 @@ export function placeAtHome(
   let l: ShellLayout;
   if (place) {
     const views = place.group.views;
-    const order = def.order ?? Number.POSITIVE_INFINITY;
+    const order = orderOf(def);
     let index = views.length;
     for (let i = 0; i < views.length; i++) {
-      const o = host.view(views[i])?.order ?? Number.POSITIVE_INFINITY;
+      const o = orderOf(host.view(views[i]));
       if (o > order) {
         index = i;
         break;

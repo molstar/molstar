@@ -164,8 +164,11 @@ export interface ShellViewDef {
   readonly kind?: string | ReadonlyState<string>;
   /** What goes in its header after the title (a page's own tabs, a view's actions). */
   readonly actions?: ViewRenderer<ShellViewContext>;
-  /** Its place among the views of its group (across contributors). */
-  readonly order?: number;
+  /**
+   * Its place among the views of its group (across contributors); a state is followed: a change moves its tab and rail
+   * button only (shell §2, Contributions by state).
+   */
+  readonly order?: MaybeReactive<number>;
   /** On a rail: its head (Home, a section of its own), the strip (default), or its foot (Settings, Help). */
   readonly place?: 'head' | 'strip' | 'foot';
   /** While false the view leaves its strip (it keeps its place and comes back there); a view that exists only sometimes. */
