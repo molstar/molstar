@@ -206,3 +206,21 @@ describe('a row whose clock comes and goes', () => {
     t.dispose();
   });
 });
+
+describe('a row as it stands (no marks, lanes or host columns)', () => {
+  it('is one group whose parts are its own children, in order: the name, the position, the scrubber, the buttons', () => {
+    const c = new Timeline({ count: 10 });
+    const el = mount(() => <TimelineRow model={c} label="Frames" />);
+    const row = el.querySelector<HTMLElement>('[data-row]')!;
+    expect(el.children).toHaveLength(1);
+    const parts = [...row.children].map(
+      (p) => p.tagName.toLowerCase() + (p.getAttribute('aria-label') ? `:${p.getAttribute('aria-label')}` : ''),
+    );
+    expect(parts.slice(0, 4)).toEqual(['span', 'span', 'span', 'input:Frame']);
+    expect(row.querySelector('input')!.parentElement).toBe(row);
+    // the scrubber, then previous, play, next: the Tab order
+    const stops = [...row.querySelectorAll<HTMLElement>('input, button')].map((b) => b.getAttribute('aria-label'));
+    expect(stops).toEqual(['Frame', 'Previous frame', 'Play', 'Next frame']);
+    c.dispose();
+  });
+});
