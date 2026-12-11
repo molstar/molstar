@@ -145,7 +145,7 @@ it. An app keeps its content, its tools, its views, its words and where it store
   `minWidth` (default 120 px) and no maximum: it takes the width the other items' current forms leave. Its content is
   the selection bar's (`count`, `label`, `focus`, `clear`, `actions`, `onMore`), both drawn by one part
   (`SelectionSummary`, `status/`) that has no surface of its own and takes its host's button size
-  (`--msui-button-height`: the line's 28 px, the bar's 24 px). Inside, the bar's fit: actions drop their words, then the
+  (`--msui-button-height`: the line's 28 px, the bar's 24 px) and type (`size`: the line's `sm`, the bar's `md`). Inside, the bar's fit: actions drop their words, then the
   label cuts in the middle keeping its head and the count; its priority (default 25) decides when it falls to
   `minWidth`, then to its `icon` form (the count a badge on one button, its menu the actions).
 - **A middle cut** (`CutText`, `cut: 'end' | 'middle'`, `components/cut-text/`): the end cut is CSS's ellipsis; the

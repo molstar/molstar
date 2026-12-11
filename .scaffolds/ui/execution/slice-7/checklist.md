@@ -24,7 +24,7 @@
 - [x] **FIXES** `fixes.md`'s open items after GATE 2 (merged `6c3f9c7fa`; reviewed, no confirmed bug; the authors' look after it fixed)
 
 <!-- Last stage: use, measure, finalize -->
-- [ ] **The novice pass** after stage 3, its bugs reproduced before they are placed
-- [ ] **The measurements**: the stage and shell views, headless models and commands alone, tabs, table and drawing, a table's scroll, a drawing's pan, the line's fit
+- [x] **The novice pass** after stage 3, its bugs reproduced before they are placed (two groups, 2026-12-11; placed in `fixes.md`)
+- [x] **The measurements**: the stage and shell views, headless models and commands alone, tabs, table and drawing, a table's scroll, a drawing's pan, the line's fit (perf rows 0 B each; the stage view 199.4 kB; the browser tier with the move's edge scroll)
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

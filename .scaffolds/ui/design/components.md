@@ -101,14 +101,17 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   the scrubber's edges, each a row of spans (bars) and instants (ticks), grouped as a tree whose folded group is one
   lane of its children's marks with a count, names where they fit and the rest in the tip, one playhead across every
   lane; `format` may be a state (the readout follows it: the clock it shows); `columns?: 'own' | 'host'` (`host`: the
-  row's parts laid on the host's grid columns, so lanes under it share the track's edges). Why the row's and not a
-  second component: the lanes share the row's scrubber (a video editor's timeline).
+  row's parts laid on the host's grid columns, so lanes under it share the track's edges; a row one line of that grid,
+  its play at the controls column's centre so every row's play is on one line); `lanesShown?` (a state, default shown)
+  and a button after the speed that shows and hides the lanes (`aria-expanded`). Why the row's and not a second
+  component: the lanes share the row's scrubber (a video editor's timeline).
 - **C19. Rows moved between rows of a tree** (`Tree`'s `move?`: `{ can(rows, target, where: 'before' | 'after' |
   'into'): string | undefined; move(rows, target, where): void }`): a row (or the selection) dragged over another
   shows the drop mark (a line before or after, a box into), or the refusal's reason in the tooltip layer at the pointer
   with the mark struck; a folded row hovered for 600 ms opens; the edges scroll; the target is read from the row under
   the pointer each frame, never cached. The drop is one call to `move`. The keyboard: the row's menu has Move to… (the
-  rows `can` accepts, `where` by its submenu), and Alt+↑ / Alt+↓ before and after a sibling. Built on `reorderRows`'s
+  rows `can` accepts, `where` by its submenu; built when it opens: a menu item's `items` may be a function, called
+  then), and Alt+↑ / Alt+↓ before and after a sibling. Built on `reorderRows`'s
   marks, for nested and virtualised rows (a file explorer's).
 - **C20. A toggle column painted by a drag** (`paintToggles(container, { cell; valueOf(key); set(keys, on); labels })`,
   `components/tree/`): a press on a toggle cell and a drag along the column sets every row crossed to the pressed row's
@@ -128,7 +131,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - **C23. Small parts**: `Meter`'s `mark?` (a tick on the track, its words in the tip and in `aria-valuetext`) and a value
   past `max` drawn past it (`data-over`, a notch; the same under `min`); `LegendItem.count?` (a muted figure on the
   entry's trailing column, C21's short form, the exact in the tip); `SwitchRow`'s `onChange` typed `(on: boolean) =>
-  void`; a `clock` glyph in the icon set.
+  void`; a `clock` glyph in the icon set; `MeterList`, meters one under another on shared label, track and value
+  columns (each a subgrid), so their tracks start and end on one line.
 - **C24. A history step for a change already made** (`HistoryModel.record(label, origin, checkpoint, options?)`): a step
   whose checkpoint (the state before) the caller gives for an edit it made at once outside `run`, queued in order with
   the runs, so it never lands between a run's checkpoint and its work; undo restores that checkpoint through the port
@@ -162,7 +166,7 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - C18: marks as 6 px ticks on the track; lanes 16 px each, a folded group's count at its lane's end; the playhead a
   1 px line in the accent across every lane.
 - C19, C22: the drop line 2 px in the accent; an empty row's chevron at the muted ink.
-- C23: the meter's mark a 1 px tick through the track, over-range a notch; a legend's count muted, right-aligned,
+- C23: the meter's mark a 1 px tick through the track with a 1 px gap of the surface each side, over-range a notch; a legend's count muted, right-aligned,
   tabular.
 
 **Mock**: none: each is a story of its own component (`Components/Legend/Acting`, `Components/List/Grouped`,

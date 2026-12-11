@@ -1,8 +1,8 @@
 ## @molstar/ui: what a dense app composes
 
 - The toolbar line yields by item: each item a priority and its forms (words, icon, a menu row), an activity after the
-  tools while held, tool groups, a stretching subject (`lineSubject`, the selection's words cut in the middle with its
-  count), compact keeping four controls; a line without priorities lays out as before
+  tools while held, tool groups, a stretching subject (`subject`, the selection's words at the line's size cut in the
+  middle with its count), compact keeping four controls; a line without priorities lays out as before
 - `CutText` (an end or a middle cut by measured widths, `measureText`), `SelectionSummary` (the selection bar's content
   without a surface), `Contributions<T>` (a registration that returns its undo, for every contribution point)
 - Placements: an over view as a raised card (`overFrame: 'card'`), its name, menu and close as a line item (`overItem`),
@@ -15,9 +15,10 @@
   as a state, views unregistered leave as hidden ones do
 - New parts: `TabStrip` (tabs with kept panels, overflow to a menu or one select), `Table` (a bounded, virtualised grid
   with sort, widths, keys and "First N of M"), `ZoomView` and `zoomModel` (an SVG drawing that pans, zooms and fits),
-  timeline rows with marks, lanes and the host's columns, a tree's rows moved by drag and keys (`move`), a toggle
-  column painted by a drag (`paintToggles`), `filterTree`
-- Smaller: a meter's mark and over-range, legend counts, an empty-openable tree row, `SwitchRow`'s boolean `onChange`,
-  a `clock` glyph, `HistoryModel.record`, a command's values as rows in the menu (`listValues`), a form row that wraps,
-  menus and popovers under a CSS-scaled root
+  timeline rows with marks, lanes (shown or hidden by a button: `lanesShown`) and the host's columns, a tree's rows
+  moved by drag and keys (`move`), a toggle column painted by a drag (`paintToggles`), `filterTree`
+- Smaller: a meter's mark and over-range, meters on shared columns (`MeterList`), legend counts, an empty-openable tree
+  row, `SwitchRow`'s boolean `onChange`, a `clock` glyph, `HistoryModel.record`, a command's values as rows in the menu
+  (`listValues`), a form row that wraps, menus and popovers under a CSS-scaled root, a submenu built when it opens
+  (`items` as a function, `submenuRows`)
 - `@molstar/core`: `formatCount` (counts in words: exact, short, "N of M", an estimate, by locale)
