@@ -6,9 +6,9 @@
 - `CutText` (an end or a middle cut by measured widths, `measureText`), `SelectionSummary` (the selection bar's content
   without a surface), `Contributions<T>` (a registration that returns its undo, for every contribution point)
 - Placements: an over view as a raised card (`overFrame: 'card'`), its name, menu and close as a line item (`overItem`),
-  a replace that keeps the content's chrome (`replaceKeeps: 'chrome'`), `contentInsets`, a grid over the free rectangle
-  in one call (`grid(refs, '2x2')`), a placed view's size by side or as a share, a marks layer under the chrome
-  (`Stage.marks`)
+  a replace that keeps the content's chrome (`replaceKeeps: 'chrome'`), `contentInsets` and a stage's slot insets
+  (`stageInsets`), a grid over the free rectangle in one call (`grid(refs, '2x2')`), a placed view's size by side or as
+  a share, a marks layer under the chrome (`Stage.marks`)
 - A view's handle (`viewHandle`) drags it or opens its places; Over and In place as drop targets for a view that opts in
   (`placements.drop: 'stage'`); a view's first placement; a docked home it returns to when closed
 - Bands: a cap of open bands per edge (`band.maxOpen`), a band's own header with its edge's bands in one menu, `order`

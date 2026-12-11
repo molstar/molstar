@@ -20,19 +20,9 @@ From the authors' GATE 2 answer, kept as built:
 
 ## Carried
 
-- From FIXES' review: the band cap's fast path still reads `viewIdOf` per open band per write (a string per write for
-  an instance ref, `id#key`): one perf row with an instance-ref band; the subject's part rebuilt on a line's remount
-  (its theme element read a microtask late).
-- A shell state for a stage's slot insets (`contentInsets` less the stage's own chrome): every stage under `over`
-  needs it, and the stories merged it by hand (`stageInsets` in `placements.tsx`): an API the design does not name, for
+- `PD.Vec3` has no axis names, so a vector's fields always show x, y, z (`labels.axis`): naming them is core's API, for
   the authors.
-- From the novice pass, not reproduced: a kept replace's pane vanishing on a drag to the centre (an instant drag); a
-  drag by handle to the compass (an instant drag sees no target); the summary story's narrow cut read as "ite." (not
-  reproduced by the orchestrator).
-- From the novice pass (components), for the authors: an empty group without `aria-expanded` (a reader cannot tell it
-  opens); a keyboard move said only by the focus on the moved row (no "moved"); the table's empty row out of the
-  arrows' reach; the params' vector fields named by tip only; the legend story's State segment changing the question
-  only; the command menu story's sample values ("Archive Archive").
+- The ~96 B a splitter frame while any band is open (`FreeRect`'s band reads, `besideIfBands`): a perf follow-up.
 
 ## Fixed
 
@@ -53,3 +43,10 @@ From the authors' GATE 2 answer, kept as built:
   the fold's room (`941ad9c8f`); a meter's mark readable on the fill (`afa1c627b`); `MeterList`, meters on shared
   columns (`bdd6d49ad`).
 - From the measurements: the tree move's edge scroll in Chromium (`95dcab107`).
+- The carried items, by the authors' word ("group these into 2 lanes and do them here", 2026-12-11): SHELL (merged
+  `d784c1b22`): `ShellModel.stageInsets`, the stories' hand merge gone; `viewIdOf` allocation-free for instance
+  refs (an instance band's splitter frame 5,105 → 5,033 B, the plain band's); the line measures nothing before it is
+  in the page, a host appending it later included; the two drags reproduced by stepped paths, not real. PARTS (merged
+  `cdd0a1650`): an empty group a group; a keyboard move said once it lands where it was moved; the table's empty line
+  the grid's one row; a vector's axes in its fields, room measured; the legend and command menu stories. The summary's
+  "ite.": a hidden pane's frame lag (the cut is set once a frame; settled, every cut fits its box).
