@@ -1,15 +1,14 @@
 # State: slice-7
 
-**Where it stands**: at GATE 2 (2026-12-11). Every lane of stages 1–3 merged and reviewed, its findings fixed: LINE,
-STAGE, STRIPS, COUNT, TABS, TABLE, ZOOM, SMALL, DOCK, TIMELINE, MOVE. The lane worktrees and branches removed. The
-changelog entry `.v6/changelogs/ui-dense-composition.md`; the spec map gains tabs, table, zoom and history, nothing
-pending.
+**Where it stands**: at FINALIZE's fold-back (2026-12-11). GATE 2 answered ("As recommended"), FIXES merged and
+reviewed, the authors' look after it fixed (the line's middle block, the clocks' grid and lanes' button, meters on
+shared columns), the novice pass in two groups placed, the measurements and the last gate green. Reconciled: the
+designs (C18, C19, C23, D3), `status.md`, the changelog entry; `fixes.md`'s Carried holds the open questions.
 
-**In progress**: nothing; GATE 2 waits on the authors' look.
+**In progress**: nothing; `foldback.md` waits on the authors' decision.
 
-**Next**: GATE 2 (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and
-touch); then FIXES, the novice pass, the measurements (a table's scroll, a drawing's pan, the line's fit as perf cases),
-the last gate, FINALIZE.
+**Next**: the authors decide on `foldback.md` (B1–B4) and the carried items; then the record, `state.md`'s closing
+line, `status.md`'s closing line and the next plan.
 
 **Blockers**: none.
 
@@ -18,8 +17,8 @@ the orchestrator's (the coordinating session, 2026-12-10/11); the authors' two a
 over and in place as drop targets opt-in by `placements.drop: 'stage'` (the default keeps the centre's Window); a size
 bound raised with headroom where a lane needs room, its reason recorded (2026-12-11).
 
-**Limits raised**: the stage view's bound 225 → 236 kB (`_measure/sizes.mjs`): the line's items by priority, its
-subject, the middle cut and the marks layer took it to 224.8 kB.
+**Limits**: the stage view's bound raised 225 → 236 kB for the line's parts, then lowered to 210 kB once a barrel
+import was found (199.4 kB).
 
 **Sizes at the slice's start** (2026-12-10): headless models 218.7 kB, commands alone 191.4 kB, shell view 274.1 kB,
 stage view 214.8 kB.
