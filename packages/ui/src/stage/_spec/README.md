@@ -153,10 +153,8 @@ spec's sections (`stage §2`). The code is the truth for how.
   nor do its marks, unless a mark sets `data-msui-hit` (it and what is in it take it). For what an act draws on the
   picture (a crop frame, a scale bar, labels at points); its children and where they lie are the app's. Why not
   `overlays`: it lies over the line and takes the pointer by its children.
-- **A press keeps the key context**: a press on the canvas focuses the canvas's group when the app names it
-  (`canvasLabel`; at `pointerdown`, without scrolling, unless the focus is in it already: an app's canvas may prevent
-  the browser's own focus), so its scope's keys run at once; a press elsewhere in the stage moves nothing (a control
-  takes its own focus). Why: keys bound to the canvas (Escape, the arrows) must reach it after a click on it.
+- **A press keeps the key context**: the shell's rule, not the stage's (shell §2.1, The press focuses the content:
+  `focusOnPress` focuses the canvas's group when it is labelled).
 - **What its chrome takes** (`onChrome`, `StageChrome`): the line's height and the bottom row's, each with the edge it
   keeps (0 while it draws nothing), measured once a resize and told when it changed; an app gives it to its shell
   (`setChrome`), which keeps the content's rectangle clear of them (shell §2.1, The content share's insets). Why: a

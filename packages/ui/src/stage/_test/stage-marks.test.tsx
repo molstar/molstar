@@ -7,7 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The stage's chrome told out, its marks layer and a press on its canvas (stage §2, A marks layer).
+// The stage's chrome told out and its marks layer (stage §2, A marks layer).
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -116,30 +116,11 @@ describe('the marks layer', () => {
   });
 });
 
-describe('a press keeps the key context', () => {
-  it('a press on the canvas focuses its group when it is named', () => {
+describe('a press on the canvas', () => {
+  it('moves no focus of the stage’s own, its canvas named or not (the press is the shell’s `focusOnPress`)', () => {
     const outside = document.createElement('button');
     document.body.append(outside);
-    const { q } = mount({ canvasLabel: '3D view', status: <span data-status="">Ready</span> });
-    const box = q('[data-msui-stage-canvas]')!;
-    outside.focus();
-    q('[data-test-canvas]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    expect(document.activeElement).toBe(box);
-  });
-
-  it('a press elsewhere in the stage leaves the focus where it is', () => {
-    const outside = document.createElement('button');
-    document.body.append(outside);
-    const { q } = mount({ canvasLabel: '3D view', status: <span data-status="">Ready</span> });
-    outside.focus();
-    q('[data-status]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    expect(document.activeElement).toBe(outside);
-  });
-
-  it('an unnamed canvas takes no focus', () => {
-    const outside = document.createElement('button');
-    document.body.append(outside);
-    const { q } = mount({});
+    const { q } = mount({ canvasLabel: '3D view' });
     outside.focus();
     q('[data-test-canvas]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     expect(document.activeElement).toBe(outside);
