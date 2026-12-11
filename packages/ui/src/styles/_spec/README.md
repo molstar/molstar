@@ -651,7 +651,9 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     exception for a caption that is a key let a control read only its keys, and the check never failed on it.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
-  `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A
+  `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop; a
+  `mark` is a 1px tick (its words in the track's tip and in `aria-valuetext`), a value past its bounds is drawn past the
+  end (`data-over`, `data-under`, a notch) with its fill clamped. A
   toolbar button holding a caption and a badge (`Toolbar`'s `caption` and `badge`) is one item: one Tab stop, one
   accessible name (the caption's words in it, the caption and the badge hidden from a reader), the badge on its icon's
   corner and the caption clear of it, beside or under the icon. A step's card reads at the UI's size or at reading size
