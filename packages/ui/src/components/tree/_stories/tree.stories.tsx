@@ -288,12 +288,19 @@ export const CascadingEye: StoryObj = {
 export const EmptyRow: StoryObj = {
   render: () =>
     story(() => {
-      const rows = state<readonly Row[]>([
+      const expanded = state<ReadonlySet<string>>(new Set());
+      // Group's two rows under it while it is open
+      const rows = derive(expanded, (open): readonly Row[] => [
         { id: 'a', node: { id: 'a', label: 'Group' }, depth: 0, place: [1, 3] },
+        ...(open.has('a')
+          ? [
+              { id: 'a1', node: { id: 'a1', label: 'First' }, depth: 1, place: [1, 2] as const },
+              { id: 'a2', node: { id: 'a2', label: 'Second' }, depth: 1, place: [2, 2] as const },
+            ]
+          : []),
         { id: 'b', node: { id: 'b', label: 'Empty group' }, depth: 0, place: [2, 3] },
         { id: 'c', node: { id: 'c', label: 'Leaf' }, depth: 0, place: [3, 3] },
       ]);
-      const expanded = state<ReadonlySet<string>>(new Set());
       return (
         <div style={page}>
           <Note>
@@ -304,7 +311,7 @@ export const EmptyRow: StoryObj = {
             {() => (
               <div
                 class="msui-surface"
-                style="display: flex; width: 240px; height: 120px; padding: var(--msui-space-1);"
+                style="display: flex; width: 240px; height: 160px; padding: var(--msui-space-1);"
               >
                 <Tree
                   rows={rows}
