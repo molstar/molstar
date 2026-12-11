@@ -96,30 +96,30 @@ right); the views are standalone.
 - **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it. `StatusChip` stays for one item; a
   selection of many is the selection bar's.
 - **`SelectionBar`** (`selection-bar.tsx`, a module of its own), for a stage's `row` slot (stage §2): the selection in
-  the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", plurals by `Intl.PluralRules`) with
-  its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the tip says what a press does
-  and the cut words before it); a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
-  shows), its clear `clear` (`square-dashed-x`, a dashed outline crossed out; a close or a dismissal stays `x`. Why: an
-  `x` on a clear reads as a close), past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind
-  with its count (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed
-  with their reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's
-  sentence, its reason while blocked, else its `hint`, is its accessible description, the tip kept); ⋯
-  (`onMore(anchor, { side, keyboard })`) for the selection's menu, which the app opens through its menu routes
-  (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side` (`menuSide`; default by the slot:
-  `above` in a stage's bottom row, `data-msui-stage-row`, else `below`), its first row ringed when `keyboard` (a key's
-  click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7),
-  the stop kept while the bar is hidden; a press that removes its own button (a Narrow to leaving one kind, an action
-  gone) gives the focus to the next, else the previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to
-  the app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so the stage's row holds no bar and
-  the status keeps its line. **One line**: a raised surface a header high that never wraps; short of room, its actions
-  drop their words first (icon only, `data-compact`: the label still its accessible name and its tip; an action without
-  an icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words before its count, clipped: never
-  over the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words whole and nothing past the bar's
-  width, with the actions' words): again when what it shows changes (a microtask), and when the room it has does, once a
-  frame (every box it sits in up to the page's is observed: a stage's row sizes to its content and never sees the room
-  it gains); one forced layout while its actions show their words, two while icon only. Why: the shell's slots yield by
-  cutting, never by wrapping or overlapping; the words carry the count (a count cut to "49 fi…" while the actions kept
-  their labels), and an action's icon and tip still say what it does.
+  the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", "24,512 items": `formatCount`, plurals
+  by `Intl.PluralRules`) with its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the
+  tip says what a press does and the cut words before it); a press on them runs the app's `focus` (none:
+  `aria-disabled`, so their tip still shows), its clear `clear` (`square-dashed-x`, a dashed outline crossed out; a
+  close or a dismissal stays `x`. Why: an `x` on a clear reads as a close), past one kind (`kinds`:
+  `{ id, label, count }`), a **Narrow to** button per kind with its count (`narrow(id)`); then the app's first actions
+  (`actions`, a state of `CommandItem`s, commands §7: greyed with their reason while blocked, made once per id so a
+  reason that clears keeps the button and its focus; an action's sentence, its reason while blocked, else its `hint`, is
+  its accessible description, the tip kept); ⋯ (`onMore(anchor, { side, keyboard })`) for the selection's menu, which
+  the app opens through its menu routes (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side`
+  (`menuSide`; default by the slot: `above` in a stage's bottom row, `data-msui-stage-row`, else `below`), its first row
+  ringed when `keyboard` (a key's click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping;
+  Home, End; `rovingFocus`, dom §7), the stop kept while the bar is hidden; a press that removes its own button (a
+  Narrow to leaving one kind, an action gone) gives the focus to the next, else the previous (`keepFocus`); the bar gone
+  with the focus (its ✕) gives it to the app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so
+  the stage's row holds no bar and the status keeps its line. **One line**: a raised surface a header high that never
+  wraps; short of room, its actions drop their words first (icon only, `data-compact`: the label still its accessible
+  name and its tip; an action without an icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words
+  before its count, clipped: never over the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words
+  whole and nothing past the bar's width, with the actions' words): again when what it shows changes (a microtask), and
+  when the room it has does, once a frame (every box it sits in up to the page's is observed: a stage's row sizes to its
+  content and never sees the room it gains); one forced layout while its actions show their words, two while icon only.
+  Why: the shell's slots yield by cutting, never by wrapping or overlapping; the words carry the count (a count cut to
+  "49 fi…" while the actions kept their labels), and an action's icon and tip still say what it does.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
   functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading file`): two running tasks'

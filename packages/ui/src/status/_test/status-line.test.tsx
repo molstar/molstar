@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
-import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
+import { DefaultStatusLabels, StatusChips, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
@@ -702,5 +702,12 @@ describe('StatusChips', () => {
     status.setChips([{ id: 'sel', label: '3 items', activate: () => {}, dismiss: () => {} }]);
     flush();
     expect(await axeViolations(host)).toBe('');
+  });
+});
+
+describe('default count words', () => {
+  it('writes a count with the locale separators and the plural', () => {
+    expect(DefaultStatusLabels.count(1)).toBe('1 item');
+    expect(DefaultStatusLabels.count(24512)).toBe('24,512 items');
   });
 });
