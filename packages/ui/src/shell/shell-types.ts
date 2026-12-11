@@ -70,6 +70,11 @@ export interface ViewPlacements {
    */
   readonly first?: Exclude<StagePlacement, 'off'>;
   /**
+   * What a drag of it onto the content's centre does (shell §3.10, Over and In place): `window` (default), a window at
+   * the pointer; `stage`, In place and Over (each still refusable). A handle's menu and Move to are the same either way.
+   */
+  readonly drop?: 'window' | 'stage';
+  /**
    * A docked home (shell §2.1, A view's handle): its tab (`ShellViewDef.home`, a docked group, at its `order`) is where
    * it lives; placed on the stage it leaves it (the group showing the next view), and `off` (or `place(ref, 'home')`)
    * returns it there, shown.

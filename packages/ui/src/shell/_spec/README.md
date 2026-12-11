@@ -553,14 +553,14 @@ two ways. Why: a drawing over the content whose marks never mix with the content
 
 **A view's handle** (`viewHandle(el, ref)`, `view-handle.ts`, or `data-msui-view-handle="<ref>"` on an element the app
 draws: a grip in a body, a chip on the line): a press on it moved past the slop starts the shell's drag of that view
-(§3.10, the content's Over and In place among its targets), a view in no place of the layout too (over the content, off,
-never shown); the drop is one undo step, Escape cancels. A press without a drag (a click, Enter or Space, Shift+F10)
-opens the view's places under it as a menu (`placementRows`), the focus in it when the keys opened it, back on the
-handle when it closes; a handle whose press is its own (`data-own-press`: a toolbar button whose menu is the places
-already) only drags. `viewHandle` makes an element that takes no focus a button in the tab order (`role`, `tabindex`,
-Enter and Space pressing it) and marks its menu (`aria-haspopup`); it returns what undoes it. The mark is read by the
-shell's press listener (`DockDrag`), so a handle's name, role and keys are in the first load, and the drag loads as any
-drag's (§3.10). Why: a view drawn by the app moves as one the shell frames.
+(§3.10; the content's Over and In place among its targets for a view with `placements.drop: 'stage'`), a view in no
+place of the layout too (over the content, off, never shown); the drop is one undo step, Escape cancels. A press without
+a drag (a click, Enter or Space, Shift+F10) opens the view's places under it as a menu (`placementRows`), the focus in
+it when the keys opened it, back on the handle when it closes; a handle whose press is its own (`data-own-press`: a
+toolbar button whose menu is the places already) only drags. `viewHandle` makes an element that takes no focus a button
+in the tab order (`role`, `tabindex`, Enter and Space pressing it) and marks its menu (`aria-haspopup`); it returns what
+undoes it. The mark is read by the shell's press listener (`DockDrag`), so a handle's name, role and keys are in the
+first load, and the drag loads as any drag's (§3.10). Why: a view drawn by the app moves as one the shell frames.
 
 - **A view's first placement** (`placements.first`, `firstOf`): the placement a press of its `placementItem` (and
   `pressTarget`) takes first, a band at its first edge, then its others in the order beside (its sides), over, replace;
@@ -1154,18 +1154,21 @@ person's.
   in a hidden or inert subtree are not read. Only guides move: hit areas and previews do not, and a guide is hit before
   any area. Why: a guide drawn on a control hid it and took its press (the novice pass: a guide over the stage's tool
   button at 800 px).
-- **Over and In place** (`DockContext.stageRefusal`, `placements.refusal` under the drag's rules): for a view's drag
-  whose placements allow either, the content's centre guide is In place (`replace`, its preview the content, "In place")
-  and Over a diagonal step beside it (up and toward the end: the cross's corners are free; its preview the content inset
-  by `--msui-stage-edge`, "Over the content"); the content's area away from its edges is Over's hit area (In place's
-  when Over is refused or is where the view is). Their target is a `StageDrop` (`{ kind: 'place', placement }`), not a
-  move: the drop is one `place` of the person's (one undo step), the view focused where it went. A refused one is greyed
-  with the view's reason (`notPlaced`), and the one it has with `dockUnchanged` (a view over the content dragged by its
-  handle), neither with an area. A view that allows neither, and a group, keep the centre's **Window** (a window at the
-  pointer); beside Over and In place the Window zone has no guide nor area (`DockZone.listed`: Move to still lists it),
-  and Move to lists no `place` zone (its Replace and Over rows are the placements'). Their pictograms: the whole filled
-  (In place), a raised frame inside (Over). Why: a view moved between over, beside and in place by its own grip is one
-  gesture, not a menu each time.
+- **Over and In place** (`placements.drop: 'window' | 'stage'`, default `window`; `DockContext.stageDrop`,
+  `stageRefusal`: `placements.refusal` under the drag's rules): for a view's drag whose drop is the stage's and whose
+  placements allow either, the content's centre guide is In place (`replace`, its preview the content, "In place") and
+  Over a diagonal step beside it (up and toward the end: the cross's corners are free; its preview the content inset by
+  `--msui-stage-edge`, "Over the content"); the content's area away from its edges is Over's hit area (In place's when
+  Over is refused or is where the view is). Their target is a `StageDrop` (`{ kind: 'place', placement }`), not a move:
+  the drop is one `place` of the person's (one undo step), the view focused where it went. A refused one is greyed with
+  the view's reason (`notPlaced`), and the one it has with `dockUnchanged` (a view over the content dragged by its
+  handle), neither with an area. A view whose drop is `window` (the default) or that allows neither, and a group, keep
+  the centre's **Window** (a window at the pointer); beside Over and In place the Window zone has no guide nor area
+  (`DockZone.listed`: Move to still lists it), and Move to lists no `place` zone (its Replace and Over rows are the
+  placements'). Their pictograms: the whole filled (In place), a raised frame inside (Over). Why: a view moved between
+  over, beside and in place by its own grip is one gesture, not a menu each time; opt-in, so a panel dropped on the
+  content's centre of an app that never asked still floats a window. A handle's menu and Move to offer the placements
+  either way.
 - **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
   only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
   the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the

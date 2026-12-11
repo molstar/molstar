@@ -159,6 +159,8 @@ export interface DockContext {
    * neither is a target (the content's centre is Window).
    */
   readonly stageRefusal?: (ref: ViewRef, placement: 'over' | 'replace') => string | undefined;
+  /** Whether a view's drop on the content's centre is the stage's (`placements.drop: 'stage'`); unset: none is. */
+  readonly stageDrop?: (ref: ViewRef) => boolean;
   /** Where a view is on the stage now (`placements.placementOf`): a drop onto its own placement changes nothing. */
   readonly placementOf?: (ref: ViewRef) => string;
 }
@@ -520,13 +522,13 @@ export function dockTargets(
   }
 
   /**
-   * Over and In place (shell §3.10), for a view that allows either: the centre guide In place, Over beside it (a
+   * Over and In place (shell §3.10), for a view whose drop is the stage's (`placements.drop`) and that allows either: the centre guide In place, Over beside it (a
    * diagonal step), the content's area away from its edges Over's (In place's when Over is refused); a refused one
    * greyed with its reason, no area. Whether they are offered.
    */
   function stageZones(c: Rect, ref: ViewRef): boolean {
     const ask = context.stageRefusal;
-    if (!ask) return false;
+    if (!ask || !context.stageDrop?.(ref)) return false;
     const now = context.placementOf?.(ref);
     const reasons = { replace: ask(ref, 'replace'), over: ask(ref, 'over') };
     if (reasons.replace !== undefined && reasons.over !== undefined) return false;

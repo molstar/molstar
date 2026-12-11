@@ -33,6 +33,10 @@ function mount(...args: Parameters<typeof mountDocked>): Mounted {
   return (mounted = mountDocked(...args));
 }
 
+/** Outline's drop on the content's centre is the stage's (`placements.drop`), with what else it says. */
+const staged = (placements: object = {}) =>
+  mount({ moves: 'all' }, { outline: { placements: { drop: 'stage', ...placements } } });
+
 function pointer(type: string, x: number, y: number): PointerEvent {
   return new PointerEvent(type, {
     bubbles: true,
@@ -65,13 +69,24 @@ function up(el: HTMLElement, at: [number, number]): void {
 }
 
 describe('the content’s compass: its centre', () => {
-  it('a view whose placements allow neither over nor in place: the centre floats a window at the pointer', () => {
-    const m = mount({ moves: 'all' }, { outline: { placements: { refuse: { over: 'No', replace: 'No' } } } });
+  it('a view whose drop is the stage’s but that allows neither over nor in place: the centre floats a window', () => {
+    const m = staged({ refuse: { over: 'No', replace: 'No' } });
     const b = m.railButton('Outline')!;
     start(b, [980, 50], [430, 300]);
     expect(overlay(m).getAttribute('data-zone')).toBe('float');
     expect(lit(m)).toBe('window');
     up(b, [430, 300]);
+    expect(findView(m.shell.layout.value, 'outline')!.window).toBeDefined();
+  });
+
+  it('by default (`placements.drop` unset: `window`) the centre floats a window, no In place nor Over', () => {
+    const m = mount();
+    const b = m.railButton('Outline')!;
+    start(b, [980, 50], [330, 450]);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    expect(lit(m)).toBe('window');
+    expect(overlay(m).querySelector('[data-pictogram="over"], [data-pictogram="replace"]')).toBeNull();
+    up(b, [330, 450]);
     expect(findView(m.shell.layout.value, 'outline')!.window).toBeDefined();
   });
 });
@@ -91,7 +106,7 @@ const status = () => {
 
 describe('the content’s compass: In place and Over', () => {
   it('the centre guide is In place, Over a diagonal step beside it; each its pictogram', () => {
-    const m = mount();
+    const m = staged();
     const b = m.railButton('Outline')!;
     start(b, [980, 50], [330, 450]);
     const replace = guide(m, 'replace');
@@ -108,7 +123,7 @@ describe('the content’s compass: In place and Over', () => {
   });
 
   it('the content’s area away from its edges is Over’s: a drop there lays the view over the content; one undo step', () => {
-    const m = mount();
+    const m = staged();
     const b = m.railButton('Outline')!;
     start(b, [980, 50], [330, 450]);
     expect(overlay(m).getAttribute('data-zone')).toBe('over');
@@ -126,7 +141,7 @@ describe('the content’s compass: In place and Over', () => {
   });
 
   it('the centre guide puts the view in the content’s place; one `place` call', () => {
-    const m = mount();
+    const m = staged();
     const b = m.railButton('Outline')!;
     start(b, [980, 50], [330, 450]);
     const c = at(guide(m, 'replace'));
@@ -140,7 +155,7 @@ describe('the content’s compass: In place and Over', () => {
   });
 
   it('the Over guide aimed at lays it over', () => {
-    const m = mount();
+    const m = staged();
     const b = m.railButton('Outline')!;
     start(b, [980, 50], [330, 450]);
     const o = at(guide(m, 'over'));
@@ -152,7 +167,7 @@ describe('the content’s compass: In place and Over', () => {
   });
 
   it('a refused one greyed with its reason, no area: the area falls to the other; a drop on it moves nothing', () => {
-    const m = mount({ moves: 'all' }, { outline: { placements: { refuse: { over: 'Too wide to lie over' } } } });
+    const m = staged({ refuse: { over: 'Too wide to lie over' } });
     const b = m.railButton('Outline')!;
     start(b, [980, 50], [330, 450]);
     expect(guide(m, 'over').hasAttribute('data-refused')).toBe(true);
@@ -172,7 +187,7 @@ describe('the content’s compass: In place and Over', () => {
   });
 
   it('a view over the content dragged by its handle: Over is where it is (greyed); a group’s centre docks it there', () => {
-    const m = mount();
+    const m = staged();
     m.shell.place('outline', 'over');
     flush();
     const h = document.createElement('button');
@@ -194,7 +209,7 @@ describe('the content’s compass: In place and Over', () => {
   });
 
   it('a group dragged by its header keeps Window', () => {
-    const m = mount();
+    const m = staged();
     m.shell.show('properties');
     flush();
     const header = m.q<HTMLElement>('[data-group="left"] header')!;

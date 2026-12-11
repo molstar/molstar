@@ -62,7 +62,7 @@ export const handleViews: readonly ShellViewDef[] = [
     icon: 'list-tree',
     home: 'left',
     order: 2,
-    placements: { home: true },
+    placements: { home: true, drop: 'stage' },
     render: gripView('outline', 'Move Outline', ['Chapter 1', 'Chapter 2', 'Chapter 3']),
   },
   {
@@ -70,7 +70,7 @@ export const handleViews: readonly ShellViewDef[] = [
     title: 'Crop',
     icon: 'crop',
     home: 'stage',
-    placements: { first: 'over', overFrame: 'card', cardMax: { width: 420, height: 260 } },
+    placements: { first: 'over', drop: 'stage', overFrame: 'card', cardMax: { width: 420, height: 260 } },
     render: gripView('crop', 'Move Crop', ['Width 1920', 'Height 1080']),
   },
   {
@@ -78,7 +78,7 @@ export const handleViews: readonly ShellViewDef[] = [
     title: 'Legend',
     icon: 'list',
     home: 'stage',
-    placements: { refuse: { over: 'Legend needs the content beside it' } },
+    placements: { drop: 'stage', refuse: { over: 'Legend needs the content beside it' } },
     render: gripView('legend', 'Move Legend', ['Low', 'Middle', 'High']),
   },
 ];

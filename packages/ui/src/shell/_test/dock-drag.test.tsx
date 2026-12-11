@@ -205,8 +205,8 @@ describe('dock-drag: a tab', () => {
     expect(inRegion(m.shell.layout.value, groupOf(m, 'files').id)).toBe(true);
   });
 
-  it('a window from the content’s centre, at the pointer (a view that may be neither over it nor in its place)', () => {
-    const m = mount({ moves: 'all' }, { outline: { placements: { refuse: { over: 'No', replace: 'No' } } } });
+  it('a window from the content’s centre, at the pointer', () => {
+    const m = mount();
     drag(m, railButton(m, 'Outline'), [980, 50], [430, 300], false);
     expect(overlay(m).getAttribute('data-zone')).toBe('float');
     up(m, railButton(m, 'Outline'), [430, 300]);
@@ -546,8 +546,8 @@ describe('dock-drag: the guides keep clear of the stage’s chrome', () => {
   it('the content’s compass lies clear of the tool’s chip at the top centre in this geometry: it stays', () => {
     const { m, dispose } = withStage(Real);
     drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
-    expect(shown(m, 'replace')[0]).toMatchObject({ x: 430 - 16, y: 300 - 16 });
-    for (const name of ['band-top', 'top', 'left', 'right', 'bottom', 'band-bottom', 'over'])
+    expect(shown(m, 'window')[0]).toMatchObject({ x: 430 - 16, y: 300 - 16 });
+    for (const name of ['band-top', 'top', 'left', 'right', 'bottom', 'band-bottom'])
       for (const g of shown(m, name)) expect(meets(g, Real.chip)).toBe(false);
     dispose();
   });
@@ -573,10 +573,8 @@ describe('dock-drag: the guides keep clear of the stage’s chrome', () => {
     expect(content.length).toBeGreaterThanOrEqual(9);
     for (const [, g] of content) expect(meets(g, chip)).toBe(false);
     const at = (name: string) => content.find(([n]) => n === name)![1];
-    expect(at('left').y).toBe(at('replace').y);
-    expect(at('replace').x - at('left').x).toBe(40);
-    expect(at('over').x - at('replace').x).toBe(40);
-    expect(at('replace').y - at('over').y).toBe(40);
+    expect(at('left').y).toBe(at('window').y);
+    expect(at('window').x - at('left').x).toBe(40);
     const top = at('band-top');
     tab(m, 'Files').dispatchEvent(pointer('pointermove', top.x + 16, top.y + 16));
     flushFrame();
@@ -596,13 +594,13 @@ describe('dock-drag: a band', () => {
     return { m, end, fold: end.querySelector<HTMLElement>('[data-band-fold="fold"] button')! };
   }
 
-  it('dragged by its end over the content: the same targets as a view’s; one undo step', () => {
+  it('dragged by its end to a window: the same targets as a view’s; one undo step', () => {
     const { m, end } = banded();
-    // the content's area away from its edges and the compass's guides
-    drag(m, end, [600, 10], [330, 450], false);
-    expect(overlay(m).getAttribute('data-zone')).toBe('over');
-    up(m, end, [330, 450]);
-    expect(m.shell.placements.placementOf('files')).toBe('over');
+    drag(m, end, [600, 10], [430, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    up(m, end, [430, 300]);
+    expect(findView(m.shell.layout.value, 'files')!.window).toBeDefined();
+    expect(m.shell.placements.placementOf('files')).not.toBe('band');
     m.shell.undoLayout();
     expect(m.shell.placements.placementOf('files')).toBe('band');
   });

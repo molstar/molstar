@@ -185,6 +185,7 @@ export function dockPlaces(
     bandRefusal: (r, edge) => shell.placements.refusal(r, 'band', edge, 'app'),
     // over the content and in its place (shell §3.10): under the same rules, the view's own reasons first
     stageRefusal: (r, placement) => shell.placements.refusal(r, placement, undefined, by),
+    stageDrop: (r) => shell.view(r)?.placements?.drop === 'stage',
     placementOf: (r) => shell.placements.placementOf(r),
   });
   return { boxes, zones };
