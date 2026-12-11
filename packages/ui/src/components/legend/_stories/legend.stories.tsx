@@ -192,7 +192,12 @@ export const Counts: StoryObj = {
                   { label: 'Not mapped', color: null },
                 ]}
               />
-              <ActingLegend items={kinds.map((k, i) => ({ ...k, count: 1000 * (i + 1) ** 3 }))} />
+              <ActingLegend
+                answers={{
+                  kind: answers.kind.map((k, i) => ({ ...k, count: 1000 * (i + 1) ** 3 })),
+                  state: answers.state.map((k, i) => ({ ...k, count: 40 * (i + 1) })),
+                }}
+              />
             </>
           )}
         </ThemePair>
