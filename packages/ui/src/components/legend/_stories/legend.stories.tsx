@@ -7,6 +7,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { derive } from '@molstar/core/reactive';
 import { Note, story, ThemePair } from '../../../_stories/support.js';
 import { onCleanup } from '../../../dom/index.js';
 import { state } from '../../../state.js';
@@ -62,19 +63,46 @@ export const Light: StoryObj = On('light', '#f4f5f7');
 /** The same over a dark canvas. */
 export const Dark: StoryObj = On('dark', '#1b1d22');
 
-const kinds: LegendItem[] = [
-  { id: 'open', label: 'Open', color: '#2c7bb6' },
-  { id: 'closed', label: 'Closed', color: '#d7191c', glyph: 'dot' },
-  { id: 'edge', label: 'Boundary', color: '#2c7bb6', glyph: 'outline' },
-  { id: 'unstated', label: 'Not stated', color: null, glyph: 'hatched' },
-  { id: 'long', label: 'A label far longer than the legend is wide', color: '#f2b53a' },
+/** A legend's question and its rows: each question colors by its own answers. */
+type Question = 'kind' | 'state';
+
+const answers: Readonly<Record<Question, readonly LegendItem[]>> = {
+  kind: [
+    { id: 'lake', label: 'Lake', color: '#2c7bb6' },
+    { id: 'town', label: 'Town', color: '#d7191c', glyph: 'dot' },
+    { id: 'edge', label: 'Boundary', color: '#2c7bb6', glyph: 'outline' },
+    { id: 'unstated', label: 'Not stated', color: null, glyph: 'hatched' },
+    { id: 'long', label: 'A kind named far longer than the legend is wide', color: '#f2b53a' },
+  ],
+  state: [
+    { id: 'open', label: 'Open', color: '#1a9641' },
+    { id: 'closed', label: 'Closed', color: '#d7191c', glyph: 'dot' },
+    { id: 'planned', label: 'Planned', color: '#1a9641', glyph: 'outline' },
+    { id: 'state-unstated', label: 'Not stated', color: null, glyph: 'hatched' },
+    { id: 'state-long', label: 'A state named far longer than the legend is wide', color: '#fdae61' },
+  ],
+};
+
+/** Each question's rows twice (a list longer than a narrow slot). */
+const twice = (rows: readonly LegendItem[]) => [
+  ...rows,
+  ...rows.map((k) => ({ ...k, id: `${k.id}2`, label: `${k.label} 2` })),
 ];
 
-/** A legend that acts, its state the story's (an app's): the eye, the selection, a menu per entry, a header. */
-function ActingLegend(props: { items: readonly LegendItem[] }) {
-  const shown = state<ReadonlySet<string>>(new Set(props.items.map((i) => i.id!).filter((id) => id !== 'closed')));
-  const selected = state<string | undefined>('open');
-  const question = state<'kind' | 'state'>('kind');
+/**
+ * A legend that acts, its state the story's (an app's): the eye, the selection, a menu per entry, a header whose
+ * question picks the rows (Kind: the kinds; State: the states).
+ */
+function ActingLegend(props: { answers: Readonly<Record<Question, readonly LegendItem[]>> }) {
+  const all = [...props.answers.kind, ...props.answers.state];
+  const shown = state<ReadonlySet<string>>(
+    new Set(all.map((i) => i.id!).filter((id) => id !== 'town' && id !== 'closed')),
+  );
+  const question = state<Question>('kind');
+  const items = derive(question, (q) => props.answers[q]);
+  // the selected entry per question, as an app keeps it
+  const picked = state<Readonly<Record<Question, string | undefined>>>({ kind: 'lake', state: 'open' });
+  const selected = derive([question, picked], (q, p) => p[q]);
   const toggle = (id: string) => {
     const next = new Set(shown.value);
     if (next.has(id)) next.delete(id);
@@ -94,18 +122,18 @@ function ActingLegend(props: { items: readonly LegendItem[] }) {
           ]}
         />
       }
-      items={props.items}
+      items={items}
       shown={shown}
       toggle={toggle}
       selected={selected}
-      select={(id) => selected.set(id)}
+      select={(id) => picked.set({ ...picked.value, [question.value]: id })}
       menu={(id, anchor, open) =>
         openMenuBelow(
           anchor.closest<HTMLElement>('.msui-root') ?? document.body,
           anchor,
           [
             { id: 'only', label: 'Show only this', run: () => shown.set(new Set([id])) },
-            { id: 'all', label: 'Show all', run: () => shown.set(new Set(props.items.map((i) => i.id!))) },
+            { id: 'all', label: 'Show all', run: () => shown.set(new Set(all.map((i) => i.id!))) },
           ],
           open.onClose,
           { pointer: !open.keyboard },
@@ -117,8 +145,8 @@ function ActingLegend(props: { items: readonly LegendItem[] }) {
 
 /**
  * A legend that acts: an eye per entry at its end (a hidden one's always shows), the label a button that selects (the
- * selected one bold in the accent), a ⋯ on hover and a right-click for the entry's menu, a header under the title; the
- * outline and hatched glyphs; a cut label whole on hover. Tab reaches the entries as one stop: ↑ ↓, Enter selects,
+ * selected one bold in the accent), a ⋯ on hover and a right-click for the entry's menu, a header under the title
+ * whose question (Kind, State) changes the rows to its answers; the outline and hatched glyphs; a cut label whole on hover. Tab reaches the entries as one stop: ↑ ↓, Enter selects,
  * Space shows or hides, the menu key or Shift+F10 opens the menu. Last, a narrow slot: bounded, the legend scrolls.
  */
 export const Acting: StoryObj = {
@@ -126,16 +154,15 @@ export const Acting: StoryObj = {
     story(() => (
       <div style="display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5);" ref={withTooltips}>
         <Note>
-          Hover an entry for its ⋯, a cut label for its whole text; Tab in, then ↑ ↓, Enter, Space, Shift+F10.
+          Hover an entry for its ⋯, a cut label for its whole text; Tab in, then ↑ ↓, Enter, Space, Shift+F10. Pick
+          State: the rows are the states.
         </Note>
         <ThemePair>
           {() => (
             <>
-              <ActingLegend items={kinds} />
+              <ActingLegend answers={answers} />
               <div style="width: 200px; height: 120px; display: grid; align-content: start; outline: 1px dashed var(--msui-border);">
-                <ActingLegend
-                  items={[...kinds, ...kinds.map((k) => ({ ...k, id: `${k.id}2`, label: `${k.label} 2` }))]}
-                />
+                <ActingLegend answers={{ kind: twice(answers.kind), state: twice(answers.state) }} />
               </div>
             </>
           )}
