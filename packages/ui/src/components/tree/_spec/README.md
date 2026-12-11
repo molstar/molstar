@@ -10,6 +10,7 @@ comments cite its sections (`tree §3`).
 | `fold.ts`         | `foldOf`: whether a change of the rows is one node's fold (pure)             |
 | `hover.ts`        | `RowHover`: the row under the pointer written to `hovered` (DOM-free)        |
 | `cascade.ts`      | `cascadeShown`: a tree's eyes as a cascade (states, DOM-free)                |
+| `move.ts`         | `TreeMove`, `treeMove`: rows moved between rows, by a drag and the keyboard  |
 | `tree.module.css` | the rows' placing, the fold's clip, the chevron, members, lit and muted rows |
 
 ## 1. The tree
@@ -175,3 +176,29 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
 - **It can be dismissed**: its ⋯ › Hide takes the row out of the view; a later load asks again (the dismissal goes with
   the document it was for).
 - Two consumers, so far: an app's rows that apply only to some sources.
+
+## 5. Move
+
+- **Move** (`move?: TreeMove<R>`: `can(rows, target, where)` a reason or undefined, `move(rows, target, where)`, `where`
+  one of `before`, `after`, `into`): a row pressed and dragged past the click slop (4 px) moves it, or the selection's
+  shown rows when it is in it; a press on a row's own control (its chevron, eye, ⋯), a link or a busy line starts none.
+  The row under the pointer is read from the rows each frame (its index by the content's box and the row height: a
+  virtualised row not made yet is a target too), never cached; the moving rows and their subtrees are no target. Where:
+  a row that holds rows (`expandable` true or `'empty'`) has before, into and after by its quarters, an open one into
+  for its lower half too (a line under it reads as its first child's place); a leaf before and after by its halves. The
+  mark is a list reorder's (styles §8.5): the moving rows dimmed (`data-dragging`), a 2 px line in the accent before or
+  after the target, a 2 px box round it for into (`data-drop`); a place `can` refuses has its mark struck (dashed, the
+  muted ink, `data-drop-refused`) and its reason in a tip of the tooltip layer's look at the pointer, said once as it
+  shows. A folded row rested on for 600 ms opens (`onToggle`, its fold played); the viewport's top and bottom 24 px
+  scroll it, faster nearer the edge, frame by frame while the pointer stays. A release on an accepted place is one call
+  to `move` (the host sets the rows), and the click it makes is the drag's; Escape, a cancel, a lost release, the
+  window's blur and the scope paused or ended leave the rows and clear every mark. Its document listeners attach once
+  with the tree (dom §6). Why: a file explorer's move, the target read each frame because the rows scroll and fold under
+  a still pointer.
+- **The keyboard's move**: Alt+↑ puts the row (or the selection's shown rows) before its sibling above, Alt+↓ after its
+  sibling below (that sibling's subtree skipped); at an end of its parent nothing moves and the focus stays; a refusal's
+  reason is said. The row's menu (`onMenu`'s `more.move`, for the host to place among its rows) has Move to…: a submenu
+  of the rows `can` takes, each with Before, Into and After as `can` takes them (greyed with "No row takes it" when none
+  does); the words are `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it (a
+  second later it no longer waits). Why: a drag is never the only way (WAI-ARIA), and a moved row keeps the person's
+  place.

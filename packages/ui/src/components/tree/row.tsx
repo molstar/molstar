@@ -10,6 +10,7 @@ import { derive } from '@molstar/core/reactive';
 import { deepActiveElement } from '../../dom/index.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { held } from '../../state.js';
+import type { ContextMenuItem } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/tree.module.css.js';
 import type { TreeProps } from './tree.js';
@@ -52,6 +53,8 @@ export interface RowContext<R> {
   pick(item: R, e: MouseEvent | KeyboardEvent): void;
   /** A pointer press on the row itself, the focus not in it: the row focused, its ring hidden (tree §1). */
   pressRow(row: HTMLElement): void;
+  /** The row's Move to… for its menu (tree §5), with a `move`. */
+  readonly moveItem?: (item: R) => ContextMenuItem;
   /** The scroll kept where the press began (tree §1). */
   keepScroll(): void;
   /**
@@ -76,7 +79,8 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
     if (!props.onMenu) return;
     e.preventDefault();
     const r = el.getBoundingClientRect();
-    props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el);
+    const move = ctx.moveItem?.(item);
+    props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el, move ? { move } : undefined);
   };
   ctx.keys(key, (e, row) => {
     if (e.key === 'Enter') {
