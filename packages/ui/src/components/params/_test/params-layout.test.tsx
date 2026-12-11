@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { flushFrame, render } from '../../../dom/index.js';
@@ -191,5 +193,27 @@ describe('a row that wraps (params §2)', () => {
     const container = mount(form);
     const inputs = [...container.querySelectorAll<HTMLInputElement>('[data-wide] input')];
     expect(inputs.map((i) => i.getAttribute('aria-label'))).toEqual(['Position x', 'Position y', 'Position z']);
+  });
+
+  it('each vector field shows its axis inside it, muted, at its start, hidden from the name; no tip repeats it', () => {
+    const form = new ParamsFormModel({ position: PD.Vec3([1, 2, 3] as any, {}, { label: 'Position' }) });
+    const container = mount(form);
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('[data-wide] input')];
+    const axes = inputs.map((i) => i.previousElementSibling as HTMLElement | null);
+    expect(axes.map((a) => a?.textContent)).toEqual(['x', 'y', 'z']);
+    for (const a of axes) expect(a!.getAttribute('aria-hidden')).toBe('true');
+    // inside the field: it and the input share one box
+    for (let i = 0; i < 3; i++) expect(axes[i]!.parentElement).toBe(inputs[i].parentElement);
+    expect(inputs.some((i) => i.hasAttribute('data-tip'))).toBe(false);
+    expect(inputs.map((i) => i.getAttribute('aria-label'))).toEqual(['Position x', 'Position y', 'Position z']);
+    // muted, at the field's start, the value's text after it
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/extra-controls.module.css.ts'), 'utf8');
+    const rule = (selector: string) => {
+      const at = css.slice(css.indexOf(`${selector} {`));
+      return at.slice(0, at.indexOf('}'));
+    };
+    expect(rule('.msui-params-extra-controls-axis')).toContain('color: var(--msui-text-muted)');
+    expect(rule('.msui-params-extra-controls-axis')).toContain('inset-inline-start: var(--msui-control-inset)');
+    expect(rule('& > input')).toContain('padding-inline-start');
   });
 });

@@ -87,6 +87,27 @@
   width: 100%;
 }
 
+/* A vector's field with its axis inside it, muted, at its start (params §2, a row that wraps); the value after it. */
+.axisField {
+  position: relative;
+  display: flex;
+  min-width: 0;
+
+  & > input {
+    padding-inline-start: calc(var(--msui-control-inset) + 1em);
+  }
+}
+
+.axis {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--msui-control-inset);
+  display: flex;
+  align-items: center;
+  color: var(--msui-text-muted);
+  pointer-events: none;
+}
+
 /* Mat4: its 16 numbers as a grid, by rows; each a control, the rows a unit apart (a list's rhythm). */
 .matrix {
   display: grid;
