@@ -263,6 +263,310 @@
   }
 }
 
+/* A scrubber with marks (playback §3, timeline rows): the track holds the scrubber and its marks over it, in the
+   scrubber's place; a position is drawn from the knob's centre at either end (half its 10 px from each edge). */
+.track {
+  --msui-knob-half: 5px;
+
+  position: relative;
+  display: flex;
+  flex: 1 1 96px;
+  align-items: center;
+  min-width: 40px;
+  margin: 0 var(--msui-space-2);
+
+  & > .scrubber {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+/* The marks over the track: the pointer reaches the scrubber between them. */
+.marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* A mark: a 6 px tick across the track, in a press target 8 px wide and 12 px high centred on its place. */
+.mark {
+  position: absolute;
+  top: calc(50% - 6px);
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 4px);
+  display: grid;
+  place-items: center;
+  width: 8px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &::before {
+    content: "";
+    width: 2px;
+    height: 6px;
+    border-radius: 1px;
+    background: var(--msui-text-muted);
+  }
+
+  &[data-glyph="dot"]::before {
+    width: 6px;
+    border-radius: 50%;
+  }
+
+  &[data-glyph="diamond"]::before {
+    width: 4px;
+    height: 4px;
+    rotate: 45deg;
+  }
+
+  &:hover::before,
+  &:focus-visible::before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    border-radius: var(--msui-radius-sm);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+/* A mark within the knob's reach: the pointer's press is the scrubber's (the knob drags); the keyboard still reaches it. */
+.mark[data-under-knob] {
+  pointer-events: none;
+}
+
+/* A row's lanes (playback §3, timeline rows): a grid under the row whose names column ends where the scrubber starts
+   and whose track column is the scrubber's (measured: `--msui-lanes-start`, `--msui-lanes-width`), a lane 16 px each;
+   a place on the track is from the knob's centre at either end, as a mark's. */
+.lanes {
+  --msui-knob-half: 5px;
+  --msui-lane: 16px;
+
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    [names-start] var(--msui-lanes-start, 0px)
+    [names-end track-start] var(--msui-lanes-width, 1fr)
+    [track-end] minmax(0, 1fr);
+  min-width: 0;
+  padding-block-end: var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* A lane: its name, its marks on the track; a folded group's count after the track. */
+.lane {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: var(--msui-lane);
+}
+
+/* A lane's name, indented by its depth; cut with the fade, whole on hover (styles §2). A group's is a button. */
+.laneName {
+  display: flex;
+  grid-column: names;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  height: var(--msui-lane);
+  padding: 0;
+  padding-inline: calc(var(--msui-lane-pad, var(--msui-surface-pad)) + var(--msui-depth, 0) * var(--msui-space-3))
+    var(--msui-space-1);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+
+  &:is(button) {
+    cursor: pointer;
+
+    &:hover {
+      color: var(--msui-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--msui-focus);
+      outline-offset: -2px;
+      border-radius: var(--msui-radius-sm);
+    }
+
+    & svg {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      transition: rotate var(--msui-motion-fast) var(--msui-ease);
+    }
+
+    &[aria-expanded="true"] svg {
+      rotate: 90deg;
+    }
+  }
+}
+
+.laneLabel {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The marks' track: the scrubber's edges (the lanes' track column). */
+.laneTrack {
+  position: relative;
+  grid-column: track;
+  height: var(--msui-lane);
+  margin-inline: var(--msui-lane-edge, 0px);
+}
+
+/* A span: a bar from its start to its end, its name inside only while it fits whole. */
+.laneSpan {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-from, 0) * (100% - 2 * var(--msui-knob-half)));
+  width: max(2px, calc((var(--msui-to, 0) - var(--msui-from, 0)) * (100% - 2 * var(--msui-knob-half))));
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-control-active);
+  color: var(--msui-text);
+  line-height: 12px;
+}
+
+.laneSpanName {
+  display: block;
+  padding-inline: var(--msui-space-1);
+  overflow: hidden;
+  white-space: nowrap;
+
+  &[data-cut] {
+    visibility: hidden;
+  }
+}
+
+/* An instant: a tick across the lane, in a 6 px target. */
+.laneInstant {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 3px);
+  display: grid;
+  place-items: center;
+  width: 6px;
+  height: 12px;
+
+  &::before {
+    content: "";
+    width: 2px;
+    height: 12px;
+    border-radius: 1px;
+    background: var(--msui-text-muted);
+  }
+}
+
+/* A lane's span or instant wholly out of the track: not there. */
+.laneSpan[hidden],
+.laneInstant[hidden] {
+  display: none;
+}
+
+/* A folded group's count, muted, after its track. */
+.laneCount {
+  grid-column: track-end / span 1;
+  padding-inline: var(--msui-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One playhead across every lane: a 1 px line in the accent at the row's position. */
+.playhead {
+  position: absolute;
+  grid-column: track;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: calc(
+    var(--msui-lane-edge, 0px) +
+    var(--msui-knob-half) +
+    var(--msui-at, 0) *
+    (100% - 2 * var(--msui-lane-edge, 0px) - 2 * var(--msui-knob-half)) -
+    0.5px
+  );
+  width: 1px;
+  background: var(--msui-accent);
+  pointer-events: none;
+}
+
+/* A row on the host's columns (`columns: 'host'`, playback §3, timeline rows): the row and its lanes are subgrids across
+   the host's grid, its parts in cells on the columns named by their lines (`names`, `track`, `readout`, `controls`), so
+   every row and lane in one grid shares the track's edges. Subgrid, not `display: contents`: the row keeps its box (its
+   group's role and name, its focus on a clock gone, its height and hairline). */
+.bar[data-columns="host"],
+.lanes[data-columns="host"] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.bar[data-columns="host"] {
+  align-items: center;
+
+  /* No clock: the line across what the row's controls would hold. */
+  & > .empty {
+    grid-column: track-start / controls-end;
+  }
+}
+
+/* The lanes take the row's padding; a lane's track the scrubber's margin in the track column. */
+.lanes[data-columns="host"] {
+  --msui-lane-pad: 0px;
+  --msui-lane-edge: var(--msui-space-2);
+
+  padding-inline: var(--msui-surface-pad);
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+
+  &[data-cell="names"] {
+    grid-column: names;
+  }
+
+  &[data-cell="track"] {
+    grid-column: track;
+
+    & > .scrubber,
+    & > .track {
+      flex: 1 1 auto;
+    }
+  }
+
+  &[data-cell="readout"] {
+    grid-column: readout;
+  }
+
+  &[data-cell="controls"] {
+    grid-column: controls;
+  }
+}
+
 .speed {
   display: inline-flex;
   flex: none;
@@ -452,7 +756,8 @@
 /* Its fixed parts (buttons, the speed, a scrubber's least width) are what a row cannot drop: a counted row, which has
    the most of them, makes room for them at the least width by a tighter scrubber, then by dropping the speed. */
 @container msui-row-content (width < 200px) {
-  .bar > .scrubber {
+  .bar > .scrubber,
+  .bar > .track {
     margin-inline: var(--msui-space-1);
   }
 }
