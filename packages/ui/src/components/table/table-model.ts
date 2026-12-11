@@ -107,13 +107,13 @@ export function tableModel<R, K>(options: {
     const compare = sort && byId.get(sort.id)?.sort;
     return compare ? sortRows(rows, compare, sort.dir) : rows;
   });
-  const window = listWindow({
+  const rowsWindow = listWindow({
     items: shown,
     rowHeight: options.rowHeight ?? TableRowHeight,
     onScroll: options.onScroll,
   });
   const range = derive(
-    [shown, window.range, window.rowHeight],
+    [shown, rowsWindow.range, rowsWindow.rowHeight],
     (rows, w: ListRange, rh) => ({
       rows,
       first: Math.min(w.first, rows.length),
@@ -135,7 +135,7 @@ export function tableModel<R, K>(options: {
   };
   return {
     shown,
-    window,
+    window: rowsWindow,
     range,
     keys: () => {
       sync();
