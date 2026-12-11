@@ -80,10 +80,12 @@ export interface LegendProps {
   /** The entries shown (by id); with `toggle`, an eye per entry at its end. */
   shown?: ReadonlyState<ReadonlySet<string>>;
   /**
-   * Show or hide an entry (its eye, Space on it; a drag down the eyes calls it once for each entry crossed that changes,
-   * at the release): the app's.
+   * Show or hide an entry (its eye, Space on it; a drag down the eyes, without `setShown`, calls it once for each entry
+   * crossed that changes, at the release): the app's.
    */
   toggle?(id: string): void;
+  /** Show or hide many entries in one step (a drag down the eyes, at the release: legend §1, Paint): the app's. */
+  setShown?(ids: readonly string[], show: boolean): void;
   /** The selected entry (by id): its label bold in the accent. */
   selected?: ReadonlyState<string | undefined>;
   /** Select an entry (its label, a button; Enter on it): the app's. */
@@ -329,14 +331,15 @@ export function Legend(props: LegendProps) {
         root = el;
         if (!acts) return;
         // the eyes painted by a drag down their column (legend §1, tree §6): each entry crossed set to the pressed one's
-        // new value, one toggle an entry that changes, at the release
+        // new value at the release, in one call (`setShown`), else one toggle an entry that changes
         if (eye)
           paintToggles(el, {
             cell: '[data-eye]',
             keyOf: (cell) => cell.closest<HTMLElement>('[data-legend-entry]')?.dataset.legendId,
             valueOf: (id) => props.shown!.value.has(id),
             set: (ids, on) => {
-              for (const id of ids) if (props.shown!.value.has(id) !== on) props.toggle!(id);
+              if (props.setShown) props.setShown(ids, on);
+              else for (const id of ids) if (props.shown!.value.has(id) !== on) props.toggle!(id);
             },
             labels: { painted: (n, on) => `${on ? 'Shown' : 'Hidden'}: ${n}` },
           });

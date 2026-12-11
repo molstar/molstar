@@ -174,7 +174,7 @@ export const Counts: StoryObj = {
 
 /**
  * Paint (legend §1, tree §6): press an eye and drag down the column: every entry crossed takes the pressed entry's new
- * value, drawn as it goes, set at the release; Escape puts them back. A press without a move is a press.
+ * value, drawn as it goes, set at the release in one call (`setShown`); Escape puts them back. A press without a move is a press.
  */
 export const Paint: StoryObj = {
   render: () =>
@@ -196,6 +196,11 @@ export const Paint: StoryObj = {
               const next = new Set(shown.value);
               if (next.has(id)) next.delete(id);
               else next.add(id);
+              shown.set(next);
+            }}
+            setShown={(ids, show) => {
+              const next = new Set(shown.value);
+              for (const id of ids) show ? next.add(id) : next.delete(id);
               shown.set(next);
             }}
           />

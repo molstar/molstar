@@ -32,8 +32,10 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
     color is set on the mark's slot, so the entry's rule can set the mark's own). Why: a hidden entry reads hidden at a
     glance, as a hidden layer does, not only by its eye.
   - **Paint**: the eyes are a column painted by a drag (`paintToggles`, tree §6): a press on an eye dragged along the
-    column sets each entry crossed to the pressed entry's new value, drawn as it goes; at the release `toggle` is called
-    once for each entry crossed whose state changes; Escape puts them back; said "Shown: n" or "Hidden: n".
+    column sets each entry crossed to the pressed entry's new value, drawn as it goes; at the release
+    `setShown(ids, show)` is called once with the entries crossed (one step), or without it `toggle` once for each entry
+    crossed whose state changes; Escape puts them back; said "Shown: n" or "Hidden: n". Why one call: an app's undo
+    takes the drag as one step.
   - `selected` with `select(id)`: the **label a button** that selects; the selected entry is `aria-current`, its label
     bold in the accent.
   - `menu(id, anchor, { keyboard, onClose })`: a **⋯** per entry on hover (`aria-haspopup="menu"`, its click never
