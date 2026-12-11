@@ -194,13 +194,14 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
   into (`data-drop`); a place `can` refuses has its mark struck (dashed, the muted ink, `data-drop-refused`) and its
   reason in a tip of the tooltip layer's look at the pointer, said once as it shows. A folded row rested on for 600 ms
   opens (`onToggle`, its fold played); the viewport's top and bottom 24 px scroll it, faster nearer the edge, frame by
-  frame while the pointer stays, and the scroll a press keeps (§1) is let go once the drag begins. While it drags no
-  text is selected (`user-select: none`, the selection the press began dropped). A release on an accepted place is one
-  call to `move` (the host sets the rows), and the click it makes is the drag's; Escape, a cancel, a lost release, the
-  window's blur and the scope paused or ended leave the rows and clear every mark. Its document listeners attach once
-  with the tree (dom §6). Touch: a finger's drag scrolls the list (the browser's pan, its `pointercancel` ending the
-  press), so a touch moves rows by Move to…. Why: a file explorer's move, the target read each frame because the rows
-  scroll and fold under a still pointer; a drag on a touch list is its scroll.
+  frame while the pointer stays (in Chromium: `_test/tree-focus.browser.ts`, by hand), and the scroll a press keeps (§1)
+  is let go once the drag begins. While it drags no text is selected (`user-select: none`, the selection the press began
+  dropped). A release on an accepted place is one call to `move` (the host sets the rows), and the click it makes is the
+  drag's; Escape, a cancel, a lost release, the window's blur and the scope paused or ended leave the rows and clear
+  every mark. Its document listeners attach once with the tree (dom §6). Touch: a finger's drag scrolls the list (the
+  browser's pan, its `pointercancel` ending the press), so a touch moves rows by Move to…. Why: a file explorer's move,
+  the target read each frame because the rows scroll and fold under a still pointer; a drag on a touch list is its
+  scroll.
 - **The keyboard's move**: Alt+↑ puts the row (or the selection's top-most shown rows) before its sibling above, Alt+↓
   after its sibling below (that sibling's subtree skipped, and a sibling that moves too passed over); at an end of its
   parent nothing moves, the key is taken (no plain arrow's move) and the focus stays; a refusal's reason is said. The

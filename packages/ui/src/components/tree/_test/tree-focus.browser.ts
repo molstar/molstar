@@ -7,7 +7,8 @@
 // A tree in Chromium (tree §1, styles §10, list §2, selection §1), by hand (`pnpm -C packages/ui test:browser`): a row's
 // focus to the frame drawn at most a plain button's plus 4 ms (the medians of 20); a cut row's whole text on hover, an
 // uncut one's none; a grouped list's head at the top while its group scrolls; Shift+↓ held through a virtual list keeps
-// the focused row in view and ranges over the rows scrolled in. The page is `tree-focus.fixture.tsx` (`openFixture`:
+// the focused row in view and ranges over the rows scrolled in; a row dragged to the tree's bottom edge scrolls the rows
+// under it (tree §5), its release one move past the first window. The page is `tree-focus.fixture.tsx` (`openFixture`:
 // built with Vite, loaded from `file://` in an installed Chromium). `tsconfig.browser.json` type-checks this tier (the
 // package's excludes `_test`); `test:browser` runs it first.
 
@@ -68,6 +69,33 @@ describe('a tree in Chromium', () => {
     const past = await page.evaluate(() => window.fixture.scrollGrouped(420));
     expect(past.scrollTop).toBe(420);
     if (past.headTop !== undefined) expect(past.headTop).toBeLessThan(past.viewTop - 1);
+  });
+});
+
+describe('a tree’s move in Chromium', () => {
+  it('a row dragged to the bottom edge scrolls the rows under a still pointer; its release is one move there', async () => {
+    await page.evaluate(() => window.fixture.resetTree());
+    const view = await page.evaluate(() => window.fixture.treeView());
+    const row = (await page.locator('[data-tree-key="r2"] [role="treeitem"]').boundingBox())!;
+    const x = row.x + 24;
+    await page.mouse.move(x, row.y + row.height / 2);
+    await page.mouse.down();
+    // past the click slop, then into the edge band (24 px) and held there
+    await page.mouse.move(x, row.y + row.height / 2 + 16, { steps: 4 });
+    await page.mouse.move(x, view.bottom - 6, { steps: 8 });
+    await page.waitForTimeout(500);
+    const scrolled = await page.evaluate(() => window.fixture.treeView());
+    // about 12 px a frame at the band's depth: half a second is well past 100 px
+    expect(scrolled.scrollTop).toBeGreaterThan(view.scrollTop + 100);
+    await page.mouse.up();
+    const moves = await page.evaluate(() => window.fixture.moves());
+    expect(moves).toHaveLength(1);
+    const [, where, target] = /^r2→(before|after|into) r(\d+)$/.exec(moves[0])!;
+    expect(where).toBeDefined();
+    // the target is among the rows scrolled in, past those the viewport first showed
+    const firstWindow = Math.ceil((view.bottom - view.top) / row.height);
+    expect(Number(target)).toBeGreaterThan(firstWindow);
+    await page.evaluate(() => window.fixture.resetTree());
   });
 });
 

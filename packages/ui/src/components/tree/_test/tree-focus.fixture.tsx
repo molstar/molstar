@@ -9,7 +9,7 @@
 // The page `tree-focus.browser.ts` builds and loads in Chromium (by hand, `test:browser`): a shell with a tree in a
 // docked view and, in the main area, two plain buttons (the baseline: a key moves the focus from one to the other), a
 // grouped list in a short box (its heads sticky) and a virtual list with a selection in another (Shift+↓ held through
-// it). `window.fixture` measures in the page.
+// it). The tree takes a move (its drops recorded, the rows kept). `window.fixture` measures in the page.
 
 import '../../../styles/base.js';
 import { domView, render } from '../../../dom/index.js';
@@ -21,7 +21,7 @@ import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
 import { GroupedList, type ListGroup } from '../../list/grouped-list.js';
 import { VirtualList } from '../../virtual-list/virtual-list.js';
-import { Tree } from '../tree.js';
+import { Tree, type TreeMove } from '../tree.js';
 
 interface Row {
   readonly id: string;
@@ -90,6 +90,13 @@ function Main() {
   );
 }
 
+/** The tree's drops, recorded (`r2→after r40`): the rows stay as they are. */
+const moves: string[] = [];
+const move: TreeMove<Row> = {
+  can: () => undefined,
+  move: (rs, target, where) => moves.push(`${rs.map((r) => r.id).join(',')}→${where} ${target.id}`),
+};
+
 adoptStyles(document);
 const shell = new ShellModel();
 shell.registerViews([
@@ -98,7 +105,14 @@ shell.registerViews([
     title: 'Layers',
     icon: 'file',
     render: domView(() => (
-      <Tree rows={rows} rowKey={(r) => r.id} level={() => 0} aria-label="Layers" render={(r) => ({ label: r.label })} />
+      <Tree
+        rows={rows}
+        rowKey={(r) => r.id}
+        level={() => 0}
+        aria-label="Layers"
+        render={(r) => ({ label: r.label })}
+        move={move}
+      />
     )),
   },
 ]);
@@ -190,9 +204,26 @@ declare global {
   }
 }
 
+/** The tree's viewport: the nearest box above its rows that scrolls. */
+function treeViewport(): HTMLElement {
+  let el = treeItem('r0')!.parentElement;
+  while (el && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)))
+    el = el.parentElement;
+  return el!;
+}
+
 const fixture = {
   lineState,
   frame,
+  moves: () => [...moves],
+  treeView(): { scrollTop: number; top: number; bottom: number } {
+    const v = treeViewport();
+    const r = v.getBoundingClientRect();
+    return { scrollTop: v.scrollTop, top: r.top, bottom: r.bottom };
+  },
+  resetTree(): void {
+    treeViewport().scrollTop = 0;
+  },
   async ready(): Promise<boolean> {
     for (let i = 0; i < 100 && !treeItem('r1'); i++) await frame();
     await frame();
