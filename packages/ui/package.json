@@ -255,6 +255,13 @@
       "types": "./lib/components/swatches/swatches.d.ts",
       "import": "./lib/components/swatches/swatches.js"
     },
+    "./components/table/_stories/*": null,
+    "./components/table/_test/*": null,
+    "./components/table/table": {
+      "molstar-src": "./src/components/table/table.tsx",
+      "types": "./lib/components/table/table.d.ts",
+      "import": "./lib/components/table/table.js"
+    },
     "./components/tabs/_stories/*": null,
     "./components/tabs/_test/*": null,
     "./components/tabs/tabs": {
