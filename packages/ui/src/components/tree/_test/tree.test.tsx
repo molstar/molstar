@@ -363,6 +363,20 @@ describe('an empty row (tree §2)', () => {
     t.dispose();
   });
 
+  it('without `expanded` it stays inert: no aria-expanded, no toggle for a press or Right', () => {
+    const t = mount({ extra: { ...extra, expanded: undefined } });
+    const c = t.item('c')!;
+    const slot = c.querySelector<HTMLElement>('[data-tree-empty]')!;
+    expect(slot).not.toBeNull();
+    expect(c.hasAttribute('aria-expanded')).toBe(false);
+    expect(c.querySelector('[data-tree-toggle]')).toBeNull();
+    slot.click();
+    c.focus();
+    key(c, 'ArrowRight');
+    expect(t.toggled).toEqual([]);
+    t.dispose();
+  });
+
   it('open, the next ↓ goes to the row after it', () => {
     // a key's move lands in the next frame (tree §1): frames run by hand
     const frames: FrameRequestCallback[] = [];

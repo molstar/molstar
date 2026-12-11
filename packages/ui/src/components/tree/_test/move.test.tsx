@@ -483,6 +483,26 @@ describe('Tree’s move: what a keyboard move says', () => {
     t.dispose();
   });
 
+  it('a host that never applies the move: nothing said, no focus jump on a later unrelated change of the rows', async () => {
+    const r = recorder();
+    const t = mount({ move: r.move });
+    // `can` allows; the host's `move` does nothing
+    r.move.move = (rows, target, where) =>
+      void r.calls.push(`${rows.map((x) => x.id).join(',')}→${where} ${target.id}`);
+    t.item('b').focus();
+    alt(t.item('b'), 'ArrowDown');
+    await Promise.resolve();
+    expect(r.calls).toEqual(['b→after c']);
+    // another row opened within the second: the rows change, b where it was
+    t.item('d').focus();
+    t.expanded.set(new Set(['a', 'c']));
+    flush();
+    await Promise.resolve();
+    expect(said()).toBe('');
+    expect(document.activeElement).toBe(t.item('d'));
+    t.dispose();
+  });
+
   it('a Move to… pick of several rows says their count and the target; the words are `labels.moved`', async () => {
     const r = recorder();
     let more: TreeMenuMore | undefined;

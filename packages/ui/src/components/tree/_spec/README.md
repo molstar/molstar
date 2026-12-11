@@ -210,11 +210,12 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
   (never for a menu only opened) of the rows `can` takes, each with Before, Into and After as `can` takes them ("No row
   takes it", greyed, when none does); a row's name is `labelOf(row)`, else the drawn row's label, else its key (a cheap
   read, never a row drawn for it), and names that repeat say their path (their ancestors' names, " › "); the words are
-  `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it, set at once or later (a
-  second later it no longer waits), and the move is said then (`announce`, `labels.moved(rows, target, where)` by their
-  names, read before the move: "Moved Page 2 after Page 3", several "Moved 3 rows before Notes"); a drag says nothing
-  (its marks showed it). Why: a drag is never the only way (WAI-ARIA), a moved row keeps the person's place, and a
-  reader hears where a move put it.
+  `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it in a new place (its
+  parent or its index among its siblings changed), set at once or later (a second later it no longer waits; rows changed
+  with it still in its old place end the wait: the host did not move it, and nothing is said or focused), and the move
+  is said then (`announce`, `labels.moved(rows, target, where)` by their names, read before the move: "Moved Page 2
+  after Page 3", several "Moved 3 rows before Notes"); a drag says nothing (its marks showed it). Why: a drag is never
+  the only way (WAI-ARIA), a moved row keeps the person's place, and a reader hears where a move put it.
 
 ## 6. Paint
 
