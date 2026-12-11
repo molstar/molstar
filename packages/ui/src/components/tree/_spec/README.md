@@ -10,6 +10,8 @@ comments cite its sections (`tree §3`).
 | `fold.ts`         | `foldOf`: whether a change of the rows is one node's fold (pure)             |
 | `hover.ts`        | `RowHover`: the row under the pointer written to `hovered` (DOM-free)        |
 | `cascade.ts`      | `cascadeShown`: a tree's eyes as a cascade (states, DOM-free)                |
+| `move.ts`         | `TreeMove`, `treeMove`: rows moved between rows, by a drag and the keyboard  |
+| `paint.ts`        | `paintToggles`: a toggle column painted by a drag                            |
 | `tree.module.css` | the rows' placing, the fold's clip, the chevron, members, lit and muted rows |
 
 ## 1. The tree
@@ -175,3 +177,52 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
 - **It can be dismissed**: its ⋯ › Hide takes the row out of the view; a later load asks again (the dismissal goes with
   the document it was for).
 - Two consumers, so far: an app's rows that apply only to some sources.
+
+## 5. Move
+
+- **Move** (`move?: TreeMove<R>`: `can(rows, target, where)` a reason or undefined, `move(rows, target, where)`, `where`
+  one of `before`, `after`, `into`; `labelOf?`, `labels?`): a row pressed and dragged past the click slop (4 px) moves
+  it, or the selection's shown rows when it is in it, the top-most only (a member under another member moves with it,
+  never twice); a press on a row's own control (its chevron, eye, ⋯), a link or a busy line starts none. The row under
+  the pointer is read from the rows each frame (its index by the content's box and the row height: a virtualised row not
+  made yet is a target too), never cached; the moving rows and their subtrees are no target, and outside the viewport's
+  box nothing is (a release there moves nothing). Where: a row that holds rows (`expandable` true or `'empty'`) has
+  before, into and after by its quarters, an open one into for its lower half too (a line under it reads as its first
+  child's place); a leaf before and after by its halves; below the last row, after the last top-level row (the end of an
+  open last group is its parent's place there, not its last child's). The mark is a list reorder's (styles §8.5): the
+  moving rows dimmed (`data-dragging`), a 2 px line in the accent before or after the target, a 2 px box round it for
+  into (`data-drop`); a place `can` refuses has its mark struck (dashed, the muted ink, `data-drop-refused`) and its
+  reason in a tip of the tooltip layer's look at the pointer, said once as it shows. A folded row rested on for 600 ms
+  opens (`onToggle`, its fold played); the viewport's top and bottom 24 px scroll it, faster nearer the edge, frame by
+  frame while the pointer stays, and the scroll a press keeps (§1) is let go once the drag begins. While it drags no
+  text is selected (`user-select: none`, the selection the press began dropped). A release on an accepted place is one
+  call to `move` (the host sets the rows), and the click it makes is the drag's; Escape, a cancel, a lost release, the
+  window's blur and the scope paused or ended leave the rows and clear every mark. Its document listeners attach once
+  with the tree (dom §6). Touch: a finger's drag scrolls the list (the browser's pan, its `pointercancel` ending the
+  press), so a touch moves rows by Move to…. Why: a file explorer's move, the target read each frame because the rows
+  scroll and fold under a still pointer; a drag on a touch list is its scroll.
+- **The keyboard's move**: Alt+↑ puts the row (or the selection's top-most shown rows) before its sibling above, Alt+↓
+  after its sibling below (that sibling's subtree skipped, and a sibling that moves too passed over); at an end of its
+  parent nothing moves, the key is taken (no plain arrow's move) and the focus stays; a refusal's reason is said. The
+  row's menu (`onMenu`'s `more.move`, for the host to place among its rows) has Move to…: a submenu built when it opens
+  (never for a menu only opened) of the rows `can` takes, each with Before, Into and After as `can` takes them ("No row
+  takes it", greyed, when none does); a row's name is `labelOf(row)`, else the drawn row's label, else its key (a cheap
+  read, never a row drawn for it), and names that repeat say their path (their ancestors' names, " › "); the words are
+  `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it, set at once or later (a
+  second later it no longer waits). Why: a drag is never the only way (WAI-ARIA), and a moved row keeps the person's
+  place.
+
+## 6. Paint
+
+- **Paint** (`paintToggles(container, { cell, valueOf(key), set(keys, on), keyOf?, labels? })`, exported beside the
+  tree): a press on a toggle cell (`cell`, a selector: an eye's `[data-eye]`) dragged past the click slop (4 px) along
+  the column sets every row crossed to the pressed row's new value (its value now, turned), drawn as it goes
+  (`data-paint` on or off: ringed in the accent, an off one's icon dimmed); `set` is called once at the release (one
+  step, the rows crossed in the order crossed, the pressed one first), and the release's click is the drag's. Escape
+  during the drag puts them back (as a cancel, a lost release, the window's blur, the scope's end), and its release's
+  click is no press. A press without a move is a press (the cell's own click). The rows crossed are read from the cells'
+  boxes at each move, between the pointer's last place and this one, so a fast move skips none and rows made or scrolled
+  meanwhile (a virtualised tree) are read as they are. A cell's key is its row's (`data-tree-key`, `data-key`,
+  `data-id`) unless `keyOf` says; `labels.painted(count, on)` is said at the release. Its listeners attach once with the
+  scope (dom §6). It takes any container: a tree's (the host's eyes), a legend's (legend §1), a plain list of `ViewRow`s
+  with eyes. Why: a column of eyes set in one gesture, as layer eyes in drawing apps, in one undo step.

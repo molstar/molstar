@@ -164,3 +164,51 @@
     transform: rotate(90deg);
   }
 }
+
+/* Rows moved (tree §5), the marks of a list's reorder (styles §8.5): the rows moved dimmed; where they would go a 2 px
+   line in the accent on the text column, before or after the row, or a 2 px box round it (into); a refused place's mark
+   struck: dashed, in the muted ink, its reason in a tip at the pointer. */
+.content[data-moving] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.row[data-dragging] {
+  opacity: 0.5;
+}
+
+.row[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--msui-inner);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--msui-accent);
+  pointer-events: none;
+}
+
+.row[data-drop="before"]::after {
+  top: -1px;
+}
+
+.row[data-drop="after"]::after {
+  bottom: -1px;
+}
+
+.row[data-drop="into"]::after {
+  inset: 0;
+  height: auto;
+  border: 2px solid var(--msui-accent);
+  border-radius: var(--msui-radius-md);
+  background: none;
+}
+
+.row[data-drop][data-drop-refused]::after {
+  background: repeating-linear-gradient(to right, var(--msui-text-muted) 0 4px, transparent 4px 7px);
+}
+
+.row[data-drop="into"][data-drop-refused]::after {
+  border-style: dashed;
+  border-color: var(--msui-text-muted);
+  background: none;
+}

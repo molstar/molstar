@@ -21,6 +21,7 @@ import {
 import { Button } from '../button/button.js';
 import { menuPressActive } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
+import { paintToggles } from '../tree/paint.js';
 import { classes } from './_generated/legend.module.css.js';
 
 /** One entry of a legend: what a color means. */
@@ -78,8 +79,13 @@ export interface LegendProps {
   folded?: State<boolean>;
   /** The entries shown (by id); with `toggle`, an eye per entry at its end. */
   shown?: ReadonlyState<ReadonlySet<string>>;
-  /** Show or hide an entry (its eye, Space on it): the app's. */
+  /**
+   * Show or hide an entry (its eye, Space on it; a drag down the eyes, without `setShown`, calls it once for each entry
+   * crossed that changes, at the release): the app's.
+   */
   toggle?(id: string): void;
+  /** Show or hide many entries in one step (a drag down the eyes, at the release: legend §1, Paint): the app's. */
+  setShown?(ids: readonly string[], show: boolean): void;
   /** The selected entry (by id): its label bold in the accent. */
   selected?: ReadonlyState<string | undefined>;
   /** Select an entry (its label, a button; Enter on it): the app's. */
@@ -238,6 +244,7 @@ export function Legend(props: LegendProps) {
         aria-label={item.count === undefined ? item.label : `${item.label}, ${formatCount(item.count)}`}
         aria-current={selected ? derive(selected, (s) => (s ? 'true' : undefined)) : undefined}
         data-legend-entry=""
+        data-legend-id={id}
         data-legend-hidden={hidden ? derive(hidden, (h) => (h ? '' : undefined)) : undefined}
         onKeyDown={(e: KeyboardEvent) => keys(item, e)}
         onFocusIn={(e: FocusEvent) => {
@@ -323,6 +330,19 @@ export function Legend(props: LegendProps) {
       ref={(el: HTMLElement) => {
         root = el;
         if (!acts) return;
+        // the eyes painted by a drag down their column (legend §1, tree §6): each entry crossed set to the pressed one's
+        // new value at the release, in one call (`setShown`), else one toggle an entry that changes
+        if (eye)
+          paintToggles(el, {
+            cell: '[data-eye]',
+            keyOf: (cell) => cell.closest<HTMLElement>('[data-legend-entry]')?.dataset.legendId,
+            valueOf: (id) => props.shown!.value.has(id),
+            set: (ids, on) => {
+              if (props.setShown) props.setShown(ids, on);
+              else for (const id of ids) if (props.shown!.value.has(id) !== on) props.toggle!(id);
+            },
+            labels: { painted: (n, on) => `${on ? 'Shown' : 'Hidden'}: ${n}` },
+          });
         // the entries one Tab stop (dom §7); their controls out of the Tab order, reached by the entry's keys
         rovingFocus(el, {
           items: '[data-legend-entry]',

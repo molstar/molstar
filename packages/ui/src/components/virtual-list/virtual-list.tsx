@@ -426,6 +426,8 @@ export function VirtualList<T, K = unknown>(props: {
   );
 }
 
+export { type FilteredNode, type FilterTreeOptions, filterTree } from './filter-tree.js';
+
 /** A shown node of a tree, flattened: its depth (0 at the roots) and its place among its siblings. */
 export interface FlatNode<N> {
   readonly node: N;

@@ -398,6 +398,18 @@
     bottom: -1px;
   }
 
+  /* A toggle column painted by a drag (`paintToggles`, tree §6): each cell crossed drawn as it will be before the
+     release sets it: ringed inside in the accent (an outline: an eye's own rule clears its fill and shadow), an off
+     one's icon dimmed. */
+  [data-paint] {
+    outline: 2px solid var(--msui-accent);
+    outline-offset: -2px;
+  }
+
+  [data-paint="off"] > * {
+    opacity: 0.4;
+  }
+
   /* A row's grip (`data-grip`, the handle in its slot) is an action: it shows on the row's hover or keyboard focus and
      while the row is dragged, its slot kept (opacity only, nothing moves); without hover (touch) always (styles §8.5). */
   .msui-reorder > * [data-grip] {

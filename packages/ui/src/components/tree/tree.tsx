@@ -31,10 +31,19 @@ import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '
 import { classes } from './_generated/tree.module.css.js';
 import { type Fold, foldOf } from './fold.js';
 import { RowHover } from './hover.js';
+import { type TreeMenuMore, type TreeMove, type TreeMoving, treeMove } from './move.js';
 import { type FocusAt, focusIn, RowControls, type RowContext, refocus, rowView } from './row.js';
 
 export { type CascadePress, type CascadeShown, cascadeShown } from './cascade.js';
 export { type Fold, foldOf } from './fold.js';
+export { DefaultPaintLabels, type PaintLabels, type PaintTogglesOptions, paintToggles } from './paint.js';
+export {
+  DefaultTreeMoveLabels,
+  type TreeDropWhere,
+  type TreeMenuMore,
+  type TreeMove,
+  type TreeMoveLabels,
+} from './move.js';
 
 /** What a row shows (tree §2): a `ViewRow`'s parts (styles §8.5), so a tree row and a list row match. */
 export interface TreeRowView {
@@ -112,8 +121,16 @@ export interface TreeProps<R> {
    * Shift+Enter only picks it (tree §1).
    */
   readonly onActivate?: (row: R) => void;
-  /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
-  readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement) => void;
+  /**
+   * Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). With `move`, `more.move` is the
+   * row's Move to… (tree §5), for the host to put among its rows.
+   */
+  readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement, more?: TreeMenuMore) => void;
+  /**
+   * Rows moved between rows (tree §5): a row, or the selection's shown rows, dragged onto another; Alt+↑ ↓ and the menu's
+   * Move to… from the keyboard. The app says where they may go (`can`) and moves them (`move`, one call a move).
+   */
+  readonly move?: TreeMove<R>;
   /** Its place among its siblings (`aria-posinset`, `aria-setsize`; `flattenTree` gives both). */
   readonly place?: (row: R) => readonly [posinset: number, setsize: number];
   readonly 'aria-label'?: string;
@@ -193,7 +210,7 @@ export function Tree<R>(props: TreeProps<R>) {
   // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).
   let pressing = false;
   let viewport: HTMLElement | undefined;
-  // The scroll where the press began, until its click is handled: the focus it moves keeps it (tree §1).
+  // The scroll where the press began, until its click is handled (tree §1), or a drag begins (§5): its focus keeps it.
   let pressTop: number | undefined;
   const press = () => {
     pressing = true;
@@ -268,10 +285,25 @@ export function Tree<R>(props: TreeProps<R>) {
   };
   // The rows' keys, by row key: the tree calls the one of the row a key is for (`TreeNavigation.keyRow`)
   const rowKeys = new Map<string, (e: KeyboardEvent, row: HTMLElement) => void>();
+  // Rows moved (tree §5)
+  const mover: TreeMoving<R> | undefined = props.move
+    ? treeMove<R>(props as TreeProps<R> & { move: TreeMove<R> }, {
+        rows: () => laid.value,
+        rowHeight: () => rowHeight.value,
+        elementOf: (key) => entries.get(key)?.el,
+        open: (item) => toggle(item, true),
+        focus: (i) => nav.focusIndex(i),
+        began: () => {
+          pressTop = undefined;
+        },
+      })
+    : undefined;
+  if (mover) bind(laid.asReadonly, () => DomHost.queueMicrotask(mover.rowsChanged));
   const row: RowContext<R> = {
     props,
     toggle,
     pick,
+    moveItem: mover ? (item) => mover.menuItem(item) : undefined,
     pressRow: (el) => {
       press();
       el.focus({ preventScroll: true });
@@ -661,6 +693,12 @@ export function Tree<R>(props: TreeProps<R>) {
           e.preventDefault();
           e.stopPropagation();
         });
+        // before the navigation's keys: Alt+↑ ↓ moves the row (tree §5)
+        mover?.attach(
+          el,
+          () => viewport,
+          (e) => nav.keyRow(e),
+        );
         on<PointerEvent>(el, 'pointerdown', (e) => {
           press();
           // a press on a row only: one on the scrollbar or between rows drags or does nothing to the focus

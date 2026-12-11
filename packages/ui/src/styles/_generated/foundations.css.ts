@@ -317,6 +317,15 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     bottom: -1px;
   }
 
+  [data-paint] {
+    outline: 2px solid var(--msui-accent);
+    outline-offset: -2px;
+  }
+
+  [data-paint="off"] > * {
+    opacity: .4;
+  }
+
   .msui-reorder > * [data-grip] {
     opacity: 0;
     transition: opacity var(--msui-motion-fast) var(--msui-ease);

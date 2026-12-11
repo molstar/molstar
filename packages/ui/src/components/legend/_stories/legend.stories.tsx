@@ -171,3 +171,40 @@ export const Counts: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * Paint (legend §1, tree §6): press an eye and drag down the column: every entry crossed takes the pressed entry's new
+ * value, drawn as it goes, set at the release in one call (`setShown`); Escape puts them back. A press without a move is a press.
+ */
+export const Paint: StoryObj = {
+  render: () =>
+    story(() => {
+      const many: LegendItem[] = Array.from({ length: 8 }, (_, i) => ({
+        id: `c${i}`,
+        label: `Class ${i + 1}`,
+        color: `hsl(${i * 45} 60% 50%)`,
+      }));
+      const shown = state<ReadonlySet<string>>(new Set(many.slice(0, 5).map((i) => i.id!)));
+      return (
+        <div style="display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5);" ref={withTooltips}>
+          <Note>Press an eye and drag down the eyes: the entries crossed show or hide together at the release.</Note>
+          <Legend
+            title="Classes"
+            items={many}
+            shown={shown}
+            toggle={(id) => {
+              const next = new Set(shown.value);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              shown.set(next);
+            }}
+            setShown={(ids, show) => {
+              const next = new Set(shown.value);
+              for (const id of ids) show ? next.add(id) : next.delete(id);
+              shown.set(next);
+            }}
+          />
+        </div>
+      );
+    }),
+};
