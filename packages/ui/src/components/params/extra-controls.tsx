@@ -26,6 +26,7 @@ import {
   watch,
 } from '../../dom/index.js';
 import { state } from '../../state.js';
+import { measureText } from '../../styles/measure.js';
 import { colorToHex } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
@@ -285,14 +286,18 @@ export function Vec3Control(props: {
   // a control of several fields: its row wraps under its label in a narrow form (params §2, a row that wraps)
   return (
     <div class={classes.vec} data-wide="">
-      {inputs.map((input, i) => (
-        <span class={classes.axisField}>
-          <span class={classes.axis} aria-hidden="true">
-            {props.labels.axis(undefined, axes[i])}
+      {inputs.map((input, i) => {
+        // the value starts after its axis's words, measured (an app's words may be longer than a letter)
+        const word = props.labels.axis(undefined, axes[i]);
+        return (
+          <span class={classes.axisField} style={`--msui-axis-width: ${Math.ceil(measureText(word, 'sm'))}px`}>
+            <span class={classes.axis} aria-hidden="true">
+              {word}
+            </span>
+            {input}
           </span>
-          {input}
-        </span>
-      ))}
+        );
+      })}
     </div>
   );
 }

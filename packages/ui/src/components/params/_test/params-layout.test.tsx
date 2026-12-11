@@ -15,6 +15,7 @@ import { flushFrame, render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { ParamsForm } from '../params-form.js';
 import { classes as helpClasses } from '../_generated/help.module.css.js';
+import { measureText } from '../../../styles/measure.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -215,5 +216,22 @@ describe('a row that wraps (params §2)', () => {
     expect(rule('.msui-params-extra-controls-axis')).toContain('color: var(--msui-text-muted)');
     expect(rule('.msui-params-extra-controls-axis')).toContain('inset-inline-start: var(--msui-control-inset)');
     expect(rule('& > input')).toContain('padding-inline-start');
+    expect(rule('& > input')).toContain('var(--msui-axis-width)');
+  });
+
+  it('the value starts past the axis’s words, measured: an app’s longer words get their room', () => {
+    const form = new ParamsFormModel({ position: PD.Vec3([1, 2, 3] as any, {}, { label: 'Position' }) });
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => <ParamsForm form={form} labels={{ axis: (l, a) => (l ? `${l} ${a}` : `axis ${a.toUpperCase()}`) }} />,
+      container,
+    );
+    const fields = [...container.querySelectorAll<HTMLElement>('[data-wide] > span')];
+    expect(fields.map((f) => f.firstElementChild?.textContent)).toEqual(['axis X', 'axis Y', 'axis Z']);
+    const room = (f: HTMLElement) => f.style.getPropertyValue('--msui-axis-width');
+    expect(room(fields[0])).toBe(`${Math.ceil(measureText('axis X', 'sm'))}px`);
+    // wider than a letter's room
+    expect(Number.parseFloat(room(fields[0]))).toBeGreaterThan(Math.ceil(measureText('x', 'sm')));
   });
 });

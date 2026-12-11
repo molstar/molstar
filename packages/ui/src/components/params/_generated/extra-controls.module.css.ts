@@ -118,7 +118,7 @@ defineStyles('components/params/extra-controls.module.css', `@layer msui.compone
   position: relative;
 
   & > input {
-    padding-inline-start: calc(var(--msui-control-inset) + 1em);
+    padding-inline-start: calc(var(--msui-control-inset) + var(--msui-axis-width) + var(--msui-space-1));
   }
 }
 
