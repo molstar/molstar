@@ -46,7 +46,12 @@ export interface BandBox {
   readonly size: number;
   /** What its content measures across its edge (px), or its default before it is measured. */
   readonly content: number;
+  /** Folded to its header line (a band with a header: shell §2.1, A band's header): its body away. */
+  readonly folded?: true;
 }
+
+/** A band's header line (px; shell §2.1, A band's header): its folded form too. */
+export const BandHeaderSize = 28;
 
 /**
  * Where the bands lie (shell §2.1, Bands): what the pushing bands take of each edge of the region's box (the main area
@@ -84,31 +89,36 @@ export function bandCap(edge: Side, area: Area, maxShare = BandMaxShare): number
 
 /**
  * The bands' boxes (shell §2.1, Bands), from the region's box `base` (the main area less the docked parts): the bands
- * that show (registered, not absent, not hidden, not folded), each its kept size or its content's, at most its cap.
+ * that show (registered, not absent, not hidden, not folded), each its kept size or its content's (and its header's
+ * line), at most its cap; a folded band with a header its header line alone.
  * Pushing bands first, from `base`'s edges inward (nearer the edge than the bands over the content), then the bands over
  * it from what they leave; at an edge in their order; top and bottom the whole width, the sides the height between.
  */
 export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSources): BandGeometry {
   const bands = bandsOf(l);
   if (!bands.length) return NoBands;
-  const shown: { band: BandNode; def: ShellViewDef; mode: BandMode }[] = [];
+  const shown: { band: BandNode; def: ShellViewDef; mode: BandMode; head: number }[] = [];
   for (const b of bands) {
     const ref = b.views[0];
     const def = src.views.get(viewIdOf(ref));
-    if (!def || b.folded || src.absent.has(def.id) || l.hidden.includes(ref)) continue;
-    shown.push({ band: b, def, mode: b.mode ?? def.band?.mode ?? 'over' });
+    if (!def || src.absent.has(def.id) || l.hidden.includes(ref)) continue;
+    const head = def.band?.header ? BandHeaderSize : 0;
+    if (b.folded && !head) continue;
+    shown.push({ band: b, def, mode: b.mode ?? def.band?.mode ?? 'over', head });
   }
   if (!shown.length) return NoBands;
   const boxes: BandBox[] = [];
   const stack = (mode: BandMode, within: Rect): Insets => {
     const inset = { top: 0, right: 0, bottom: 0, left: 0 };
     for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
-      for (const { band, def, mode: m } of shown) {
+      for (const { band, def, mode: m, head } of shown) {
         if (m !== mode || band.edge !== edge) continue;
         const ref = band.views[0];
         const content = src.content.get(ref) ?? def.region?.size ?? DefaultBandSize;
-        // one line at least, its cap at most (a stored size of any number: shell §2.1, Bands)
-        const size = Math.max(MinBandSize, Math.min(band.size ?? content, bandCap(edge, area, src.maxShare)));
+        // one line at least, its cap at most (a stored size of any number: shell §2.1, Bands); folded, its header line
+        const size = band.folded
+          ? head
+          : Math.max(MinBandSize, Math.min(band.size ?? content + head, bandCap(edge, area, src.maxShare)));
         const { x, y, width, height } = within;
         const at = inset[edge];
         const mid = Math.max(0, height - inset.top - inset.bottom);
@@ -120,7 +130,11 @@ export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSo
               : edge === 'left'
                 ? { x: x + at, y: y + inset.top, width: size, height: mid }
                 : { x: x + width - at - size, y: y + inset.top, width: size, height: mid };
-        boxes.push({ ref, edge, mode, rect, size, content });
+        boxes.push(
+          band.folded
+            ? { ref, edge, mode, rect, size, content, folded: true }
+            : { ref, edge, mode, rect, size, content },
+        );
         inset[edge] += size;
       }
     }
@@ -151,7 +165,8 @@ export function sameBands(a: BandGeometry, b: BandGeometry): boolean {
   for (let i = 0; i < a.boxes.length; i++) {
     const p = a.boxes[i];
     const q = b.boxes[i];
-    if (p.ref !== q.ref || p.mode !== q.mode || p.edge !== q.edge || p.content !== q.content) return false;
+    if (p.ref !== q.ref || p.mode !== q.mode || p.edge !== q.edge || p.content !== q.content || p.folded !== q.folded)
+      return false;
     const r = p.rect;
     const t = q.rect;
     if (r.x !== t.x || r.y !== t.y || r.width !== t.width || r.height !== t.height) return false;
@@ -222,7 +237,7 @@ export class ShellBands {
     this.#states.setContent(ref, px === undefined ? undefined : Math.max(0, Math.ceil(px)));
   }
 
-  /** The box of `ref`'s band, while it shows (not hidden, not folded). */
+  /** The box of `ref`'s band, while it shows (not hidden, not folded; folded to its header line, that line's). */
   boxOf(ref: ViewRef): BandBox | undefined {
     return this.#states.geometry.value.boxes.find((b) => b.ref === ref);
   }
@@ -289,9 +304,14 @@ export class ShellBands {
     this.#write(options, (l) => setBand(l, ref, { folded: folded ? true : undefined }));
   }
 
-  /** The folded bands that show (not hidden, not absent), in their order: their buttons in the corner stack. */
+  /**
+   * The folded bands that show (not hidden, not absent), in their order: their buttons in the corner stack. A band with
+   * a header folds to its header line, never to a button.
+   */
   folded(l: ShellLayout = this.#shell.layout.value): readonly ViewRef[] {
-    return bandsOf(l).flatMap((b) => (b.folded && this.#shell.shows(b.views[0]) ? [b.views[0]] : []));
+    return bandsOf(l).flatMap((b) =>
+      b.folded && this.#shell.shows(b.views[0]) && !this.#shell.view(b.views[0])?.band?.header ? [b.views[0]] : [],
+    );
   }
 
   /** Whether two bands stack together (shell §2.1, Bands: pushing bands lie nearer the edge than those over it). */

@@ -200,7 +200,13 @@ export interface ShellViewDef {
    * from the band's end corner (its top right; a band at the left or right, its bottom right) to its fold and menu, so
    * they line up with the view's own content (default 0, the corner).
    */
-  readonly band?: { readonly mode?: BandMode; readonly end?: { readonly x?: number; readonly y?: number } };
+  readonly band?: {
+    readonly mode?: BandMode;
+    readonly end?: { readonly x?: number; readonly y?: number };
+    // a band's header (shell §2.1, A band's header)
+    /** A 28 px line at the band's top (default none: its little chrome): its name, words and controls, its edge's menu. */
+    readonly header?: BandHeader;
+  };
   /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
   readonly instances?: 'single' | 'many';
   /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */
@@ -430,3 +436,16 @@ export function keyOf(ref: ViewRef): string | undefined {
 export const isLayerHome = (home: ViewHome | undefined) => home === 'card' || home === 'page' || home === 'modal';
 /** A home that places a view when it is shown, not when it is registered: a window, the main area's region, a band. */
 export const isShownHome = (home: ViewHome | undefined) => home === 'float' || home === 'stage' || home === 'band';
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A band's header (shell §2.1, A band's header)
+
+/**
+ * A band's header line (`ShellViewDef.band.header`): the view's icon and name, then `subtitle` (its words now: what it
+ * shows, a count), then `controls()` (the view's own, made once with the band), then the edge's bands as one menu, its
+ * fold and its close.
+ */
+export interface BandHeader {
+  readonly subtitle?: MaybeReactive<string | undefined>;
+  controls?(): Child;
+}

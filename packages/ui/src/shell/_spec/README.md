@@ -550,6 +550,17 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   (`{ ok: true, changed, folded }`); a lower cap folds the oldest at once, a higher one unfolds nothing. Kept by every
   layout write (`bands.capped`), so the person's opening and its fold are one undo step. Why: the person asked for the
   new one; folding the oldest keeps both one press away.
+- **A band's header** (`ShellViewDef.band.header?: BandHeader`, default none: the little chrome above): one 28 px line
+  (`BandHeaderSize`) at the band's top, the body under it: the view's icon and name, its words (`header.subtitle`, a
+  state), its own controls (`header.controls()`), then at its end the edge's bands as one icon menu (`edgeMenu`,
+  `bandsAt`: every band at that edge, shown, folded or hidden, and every view whose home is a band and that may lie
+  there; ticked while open; a row folds an open one, else opens it: unfolded, shown, or placed there), its fold
+  (`foldBand`, `unfoldBand`, `aria-expanded`) and its close (`close`, hidden in place; not for `removable: false`). Its
+  size is its content's and the line's. With a header the end chrome is not drawn (its menu stays on a right-click and
+  Shift+F10), and folded it is its header line alone (`BandBox.folded`, 28 px, the body hidden and kept), never a corner
+  button; folded with the focus in its body, the focus goes to its header's fold. Closed by its ✕, the focus goes to the
+  edge's next header (its menu button), else the main area. Why: a strip's name and controls on one line at its top, its
+  edge's strips in one menu.
 - **The content keeps its chrome past them**: the content's pane port (`panePort('content').insets`) has the bands over
   it as `top`, `right`, `bottom`, `left` (folded, hidden or pushing: none; a pushing band makes the content smaller
   instead), so a stage given those insets keeps its corners, its line and its hover label past them (stage §2).
@@ -1199,8 +1210,9 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
   `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"),
   an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`,
-  `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes
-  (`PaneLinks`), the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
+  `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`, its header's
+  menu of its edge's bands `bandsAt(edge)` ("Bands at the top"; its close `close(title)`); linked panes (`PaneLinks`),
+  the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

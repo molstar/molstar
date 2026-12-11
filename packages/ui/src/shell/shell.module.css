@@ -435,6 +435,57 @@
   }
 }
 
+/* A band with a header (shell §2.1, A band's header): the line over its body. */
+.band[data-header] {
+  flex-direction: column;
+}
+
+/* Its header: one 28 px line, the icon and name, the words, the view's controls, then the edge's menu, the fold and the
+   close at its end. */
+.bandHeader {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  height: 28px;
+  padding-inline: var(--msui-space-2) var(--msui-space-1);
+  font-size: var(--msui-text-sm);
+  box-shadow: inset 0 -1px 0 var(--msui-line);
+}
+
+.bandTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bandSubtitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bandControls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--msui-space-1);
+}
+
+.bandHeadEnd {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
 /* Its little chrome (no header): at its end its title, its menu and its fold, shown while the pointer is over the band
    or the focus in it; the end of a band across the content is its right end, of an upright one its bottom end. */
 .bandEnd {
