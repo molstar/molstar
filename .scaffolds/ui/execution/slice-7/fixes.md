@@ -29,6 +29,10 @@ From the authors' GATE 2 answer, kept as built:
 - From the novice pass, not reproduced: a kept replace's pane vanishing on a drag to the centre (an instant drag); a
   drag by handle to the compass (an instant drag sees no target); the summary story's narrow cut read as "ite." (not
   reproduced by the orchestrator).
+- From the novice pass (components), for the authors: an empty group without `aria-expanded` (a reader cannot tell it
+  opens); a keyboard move said only by the focus on the moved row (no "moved"); the table's empty row out of the
+  arrows' reach; the params' vector fields named by tip only; the legend story's State segment changing the question
+  only; the command menu story's sample values ("Archive Archive").
 
 ## Fixed
 
@@ -42,4 +46,10 @@ From the authors' GATE 2 answer, kept as built:
 - From the measurements: the stage view 236.2 → 199.4 kB, the canvas ink on core's `Color` module, not the barrel; its
   bound 210 kB (`412c43089`).
 - From the novice pass: the selection's ⋯ opens a menu in the stories (`2b4267c19`); a placements stage's slots inside
-  the content's clear rectangle (`e5900c7b0`); a band header's Add a row a button (`b9faa9996`).
+  the content's clear rectangle (`e5900c7b0`); a band header's Add a row a button (`b9faa9996`); the zoom view fills its
+  host's box (`1caeafc6a`); the empty row's Group opens onto rows (`65e4eb1ba`).
+- From the authors' look at the clocks and the meters (2026-12-11): a row on the host's columns one line, its play at
+  the controls' centre, lanes shown or hidden by a button after the speed (`lanesShown`), a lane without a fold keeping
+  the fold's room (`941ad9c8f`); a meter's mark readable on the fill (`afa1c627b`); `MeterList`, meters on shared
+  columns (`bdd6d49ad`).
+- From the measurements: the tree move's edge scroll in Chromium (`95dcab107`).
