@@ -1,0 +1,199 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A bounded table (table §1): a pinned header over a window of rows of one height, columns of the widths the grid's
+   custom properties hold (`--msui-table-w<i>`, one write a change). */
+.table {
+  flex: 1 1 0;
+}
+
+.content {
+  position: relative;
+}
+
+.grid {
+  position: relative;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* The header (table §1): 28 px, a hairline under it, pinned over the rows as they scroll. */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  height: calc(7 * var(--msui-unit));
+  border-bottom: 1px solid var(--msui-line);
+  background: var(--msui-surface);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+}
+
+.head {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  padding-inline: var(--msui-inner);
+  box-sizing: border-box;
+  cursor: default;
+
+  &[data-sortable]:hover {
+    color: var(--msui-text);
+  }
+
+  &[data-align="end"] {
+    justify-content: flex-end;
+  }
+
+  &[data-align="center"] {
+    justify-content: center;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The sort's arrow after the label: up ascending, turned down descending, none unsorted. */
+.arrow {
+  flex: none;
+  display: none;
+  --msui-icon-size: var(--msui-icon-sm);
+
+  .head[aria-sort] > & {
+    display: inline-block;
+  }
+
+  .head[aria-sort="descending"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+/* A column's edge: a drag sets its width (table §1). */
+.edge {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(-1 * var(--msui-space-1));
+  z-index: 1;
+  width: var(--msui-space-2);
+  cursor: col-resize;
+  touch-action: none;
+
+  &:hover {
+    background: linear-gradient(var(--msui-line-strong), var(--msui-line-strong)) center / 1px 100% no-repeat;
+  }
+}
+
+/* The header's trailing cell: "First 1K of 24.5K" when the rows are the first of more, muted, at the end. */
+.trail {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: var(--msui-inner);
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--msui-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* As tall as all the rows; only the window is in it, moved to where it shows. */
+.body {
+  position: relative;
+  contain: strict;
+  width: 100%;
+}
+
+.window {
+  position: absolute;
+  inset: 0 0 auto;
+  will-change: transform;
+  background-color: var(--msui-surface);
+}
+
+/* A row (table §1): 24 px; a member the selected fill and nothing else, members one block. */
+.row {
+  display: flex;
+  height: var(--msui-row);
+  border-radius: var(--msui-radius-md);
+  cursor: default;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
+  }
+
+  &[data-block="first"] {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  &[data-block="middle"] {
+    border-radius: 0;
+  }
+
+  &[data-block="last"] {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+}
+
+.cell {
+  flex: none;
+  min-width: 0;
+  line-height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  &[data-align="end"] {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &[data-align="center"] {
+    text-align: center;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* No rows: the caller's one line, a row high, muted. */
+.empty {
+  display: flex;
+  align-items: center;
+  height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  color: var(--msui-text-muted);
+}
+
+/* Fit measures a header with room for its arrow, sorted or not (table §1). */
+.grid[data-msui-fitting] .head:not([aria-sort]) > .arrow {
+  display: inline-block;
+  visibility: hidden;
+}
