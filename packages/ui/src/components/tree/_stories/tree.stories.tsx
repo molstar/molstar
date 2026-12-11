@@ -490,7 +490,8 @@ function MoveDemo() {
 
 // Rows moved and eyes painted (tree §5, §6): drag a row (or the selection) onto another: a line before or after it, a
 // box into a group; the locked row refuses, its reason at the pointer. Rest on Archive: it opens. Drag down the eyes:
-// every row crossed takes the pressed row's new value, set in one call at the release; Escape puts them back.
+// every row crossed takes the pressed row's new value, set in one call at the release; Escape puts them back. A
+// keyboard move is said once it lands.
 export const MoveAndPaint: StoryObj = {
   name: 'Move and paint',
   render: () =>
@@ -500,7 +501,9 @@ export const MoveAndPaint: StoryObj = {
           Drag a row onto another: a line before or after it, a box into a group (Empty group too). The locked row
           refuses, its reason beside the pointer, the mark dashed. Rest on Archive for a moment: it opens. Near the top
           or bottom edge the list scrolls. Escape cancels. From the keyboard: Alt+↑ and Alt+↓, or the row's menu
-          (right-click, Shift+F10) › Move to…. Drag down the eyes to show or hide a run of rows in one step.
+          (right-click, Shift+F10) › Move to…; a keyboard move is said to a screen reader once it lands ("Moved Page 2
+          after Page 3"; several: "Moved 3 rows before Notes"). Drag down the eyes to show or hide a run of rows in one
+          step.
         </Note>
         <ThemePair>{() => <MoveDemo />}</ThemePair>
       </div>

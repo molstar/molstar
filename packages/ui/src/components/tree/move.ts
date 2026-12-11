@@ -24,6 +24,8 @@ export interface TreeMoveLabels {
   after: string;
   /** Move to… greyed: no row takes the rows. */
   nowhere: string;
+  /** What a keyboard move says once it lands, by the moved rows' names and the target's ("Moved Page 2 after Page 3"). */
+  moved: (rows: readonly string[], target: string, where: TreeDropWhere) => string;
 }
 
 export const DefaultTreeMoveLabels: TreeMoveLabels = {
@@ -32,6 +34,7 @@ export const DefaultTreeMoveLabels: TreeMoveLabels = {
   into: 'Into',
   after: 'After',
   nowhere: 'No row takes it',
+  moved: (rows, target, where) => `Moved ${rows.length === 1 ? rows[0] : `${rows.length} rows`} ${where} ${target}`,
 };
 
 /** Rows moved between rows of a tree (tree §5): the app says where they may go and moves them. */
@@ -478,7 +481,7 @@ export function treeMove<R>(
   });
 
   // --- The keyboard: a move's row followed by the focus once the host moved it ---
-  let follow: { key: string; at: number; rows: readonly R[] } | undefined;
+  let follow: { key: string; at: number; rows: readonly R[]; said: string } | undefined;
   const rowsChanged = () => {
     const f = follow;
     if (!f) return;
@@ -494,9 +497,13 @@ export function treeMove<R>(
     if (i === rows.length) return;
     follow = undefined;
     c.focus(i);
+    // said once the move lands (tree §5), in the tree's scope (the host may set its rows outside it)
+    announce(f.said, { scope, from: content });
   };
   const act = (rows: readonly R[], target: R, where: TreeDropWhere, focusKey: string) => {
-    follow = { key: focusKey, at: DomHost.now(), rows: c.rows() };
+    // the names read before the move, while their rows are drawn
+    const said = labels.moved(rows.map(c.label), c.label(target), where);
+    follow = { key: focusKey, at: DomHost.now(), rows: c.rows(), said };
     c.move.move(rows, target, where);
     // the host may set its rows at once, or a little later
     rowsChanged();
