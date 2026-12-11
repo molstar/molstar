@@ -209,8 +209,9 @@ the focus on the page too when the shell was the last used. `over` and `replace`
 - **A view's first placement** (`placements.first?: StagePlacement`): the placement a press of its `placementItem` (and
   `pressTarget`) takes first, then its others in the order beside, over, replace. Why: a view whose first place is
   over.
-- **A docked home** (`placements.home?: true`, the view's def `home` its tab): a placed view keeps its tab's place;
-  `place(ref, 'home')` and `off` return it to its tab at its `order`, shown; while it is placed, its group shows the
+- **A docked home** (`placements.home?: true`): a placed view keeps its tab's place in the group it lives in (where
+  the person last put it, docking L2's "home follows a move"; else its def's `home`); `place(ref, 'home')`, `off` and
+  its pane's ✕ return it to that tab at its `order`, shown; while it is placed, its group shows the
   next view. Why: a part that lives in a column and is taken out over or beside the content goes back where it was.
 - **Motion** (styles › 7.1): to or from `off`, a cut; into or out of `over`, a fade (`--msui-motion-base`); between
   `beside` and `replace`, a slide; under reduced motion, a fade at most. The panes still show and hide at once where
