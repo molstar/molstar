@@ -162,6 +162,10 @@ export class StagePlacements {
     listen(shell.views, gone);
     listen(shell.absent, gone);
     listen(shell.area, () => this.#measured(shell.area.value.width));
+    // a maximize ends a replace that keeps the content's chrome (at most one replace: shell §2.1)
+    listen(shell.maximized, () => {
+      if (shell.maximized.value && this.#inPlace.value) this.#setInPlace(undefined);
+    });
   }
 
   /** A new `over` view, or none: the one before, in no place of the layout nor a layer, has what was kept for it go. */

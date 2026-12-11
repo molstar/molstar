@@ -519,10 +519,11 @@ two ways. Why: a drawing over the content whose marks never mix with the content
   rectangle clear of the stage's line and bottom row (as a card lies), over the content and under the bands
   (`OverHost`), so the line, the row and the bands stay live; the content pane is not maximized (`maximized` stays,
   `contentRect` and `contentInsets` unchanged). The view leaves its place for it (hidden there, saved shown there, as an
-  over view); at most one replace: a maximize ends it, it ends a maximized one (closed where it is); its other
-  placements, `off` and Escape (the over rung's, after an over view; the focus back on the content's group) give the
-  content back. A property of the view, not a placement of its own. The content keeps running under it (pausing it is
-  the app's). Why: a view put in the canvas's place keeps the line and the strips the person works with.
+  over view); at most one replace: a maximize (any pane's, `maximize`, `toggleMaximize`) ends it, it ends a maximized
+  one (closed where it is); its other placements, `off` and Escape (the over rung's, after an over view; the focus back
+  on the content's group) give the content back. A property of the view, not a placement of its own. The content keeps
+  running under it (pausing it is the app's). Why: a view put in the canvas's place keeps the line and the strips the
+  person works with.
 
 - **A grid over the free rectangle** (`arrangeGrid`, `grid(refs, shape)`): the cells are even over the region's box,
   under `over` the free rectangle the docked parts leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`

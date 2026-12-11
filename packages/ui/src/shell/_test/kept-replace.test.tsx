@@ -112,6 +112,24 @@ describe('a replace that keeps the content’s chrome', () => {
     expect(document.activeElement).toBe(m.q('[data-canvas]'));
   });
 
+  it('a maximize ends it (shell.maximize, toggleMaximize): no longer in place, no longer drawn', () => {
+    const m = mountKept();
+    m.shell.place('chart', 'beside', 'right');
+    m.shell.place('table', 'replace');
+    flush();
+    m.shell.maximize('chart');
+    flush();
+    expect(m.shell.placements.inPlace.value).toBeUndefined();
+    expect(kept(m)).toBeNull();
+    expect(m.shell.placements.placementOf('table')).toBe('off');
+    m.shell.maximize(undefined);
+    m.shell.place('table', 'replace');
+    m.shell.toggleMaximize('content');
+    flush();
+    expect(m.shell.placements.inPlace.value).toBeUndefined();
+    expect(kept(m)).toBeNull();
+  });
+
   it('a view without it is maximized as before', () => {
     const m = mountKept();
     m.shell.place('chart', 'replace');
