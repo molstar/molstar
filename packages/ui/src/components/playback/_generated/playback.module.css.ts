@@ -19,6 +19,7 @@ export const classes = {
   'barTime': 'msui-playback-barTime',
   'bare': 'msui-playback-bare',
   'card': 'msui-playback-card',
+  'cell': 'msui-playback-cell',
   'counter': 'msui-playback-counter',
   'deck': 'msui-playback-deck',
   'description': 'msui-playback-description',
@@ -385,7 +386,8 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   min-width: 0;
   height: var(--msui-lane);
   padding: 0;
-  padding-inline: calc(var(--msui-surface-pad) + var(--msui-depth, 0) * var(--msui-space-3)) var(--msui-space-1);
+  padding-inline: calc(var(--msui-lane-pad, var(--msui-surface-pad)) + var(--msui-depth, 0) * var(--msui-space-3))
+    var(--msui-space-1);
   color: inherit;
   font: inherit;
   white-space: nowrap;
@@ -432,6 +434,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 .msui-playback-laneTrack {
   height: var(--msui-lane);
+  margin-inline: var(--msui-lane-edge, 0px);
   grid-column: track;
   position: relative;
 }
@@ -492,7 +495,57 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   grid-column: track;
   width: 1px;
   position: absolute;
-  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - .5px);
+  inset-inline-start: calc(var(--msui-lane-edge, 0px) +
+    var(--msui-knob-half) +
+    var(--msui-at, 0) *
+    (100% - 2 * var(--msui-lane-edge, 0px) - 2 * var(--msui-knob-half)) -
+    .5px);
+}
+
+.msui-playback-bar[data-columns="host"], .msui-playback-lanes[data-columns="host"] {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  display: grid;
+}
+
+.msui-playback-bar[data-columns="host"] {
+  align-items: center;
+
+  & > .msui-playback-empty {
+    grid-column: track-start / controls-end;
+  }
+}
+
+.msui-playback-lanes[data-columns="host"] {
+  --msui-lane-pad: 0px;
+  --msui-lane-edge: var(--msui-space-2);
+  padding-inline: var(--msui-surface-pad);
+}
+
+.msui-playback-cell {
+  align-items: center;
+  min-width: 0;
+  display: flex;
+
+  &[data-cell="names"] {
+    grid-column: names;
+  }
+
+  &[data-cell="track"] {
+    grid-column: track;
+
+    & > .msui-playback-scrubber, & > .msui-playback-track {
+      flex: auto;
+    }
+  }
+
+  &[data-cell="readout"] {
+    grid-column: readout;
+  }
+
+  &[data-cell="controls"] {
+    grid-column: controls;
+  }
 }
 
 .msui-playback-speed {

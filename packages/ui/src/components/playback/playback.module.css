@@ -380,7 +380,8 @@
   min-width: 0;
   height: var(--msui-lane);
   padding: 0;
-  padding-inline: calc(var(--msui-surface-pad) + var(--msui-depth, 0) * var(--msui-space-3)) var(--msui-space-1);
+  padding-inline: calc(var(--msui-lane-pad, var(--msui-surface-pad)) + var(--msui-depth, 0) * var(--msui-space-3))
+    var(--msui-space-1);
   overflow: hidden;
   border: 0;
   background: none;
@@ -428,6 +429,7 @@
   position: relative;
   grid-column: track;
   height: var(--msui-lane);
+  margin-inline: var(--msui-lane-edge, 0px);
 }
 
 /* A span: a bar from its start to its end, its name inside only while it fits whole. */
@@ -487,10 +489,71 @@
   grid-column: track;
   top: 0;
   bottom: 0;
-  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 0.5px);
+  inset-inline-start: calc(
+    var(--msui-lane-edge, 0px) +
+    var(--msui-knob-half) +
+    var(--msui-at, 0) *
+    (100% - 2 * var(--msui-lane-edge, 0px) - 2 * var(--msui-knob-half)) -
+    0.5px
+  );
   width: 1px;
   background: var(--msui-accent);
   pointer-events: none;
+}
+
+/* A row on the host's columns (`columns: 'host'`, playback §3, timeline rows): the row and its lanes are subgrids across
+   the host's grid, its parts in cells on the columns named by their lines (`names`, `track`, `readout`, `controls`), so
+   every row and lane in one grid shares the track's edges. Subgrid, not `display: contents`: the row keeps its box (its
+   group's role and name, its focus on a clock gone, its height and hairline). */
+.bar[data-columns="host"],
+.lanes[data-columns="host"] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.bar[data-columns="host"] {
+  align-items: center;
+
+  /* No clock: the line across what the row's controls would hold. */
+  & > .empty {
+    grid-column: track-start / controls-end;
+  }
+}
+
+/* The lanes take the row's padding; a lane's track the scrubber's margin in the track column. */
+.lanes[data-columns="host"] {
+  --msui-lane-pad: 0px;
+  --msui-lane-edge: var(--msui-space-2);
+
+  padding-inline: var(--msui-surface-pad);
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+
+  &[data-cell="names"] {
+    grid-column: names;
+  }
+
+  &[data-cell="track"] {
+    grid-column: track;
+
+    & > .scrubber,
+    & > .track {
+      flex: 1 1 auto;
+    }
+  }
+
+  &[data-cell="readout"] {
+    grid-column: readout;
+  }
+
+  &[data-cell="controls"] {
+    grid-column: controls;
+  }
 }
 
 .speed {

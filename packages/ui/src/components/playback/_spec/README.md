@@ -114,6 +114,13 @@ story's scenes, a recording's frames, a spin) is the app's.
   label) as the lanes' state changes; a focused head found again by its path keeps the focus, else the lanes' group
   takes it (never the page). One playhead, a 1 px line in the accent, across every lane at the row's position. Why the
   row's and not a second component: the lanes share its scrubber (a video editor's timeline).
+- **Timeline rows' columns** (`columns`: `own`, default, the row lays out its parts; `host`): on the host's grid, its
+  columns named by their lines `names` (the icon and name), `track` (the scrubber and its marks), `readout` (where it
+  is), `controls` (its buttons, then the host's `actions`); the row and its lanes are subgrids across them
+  (`grid-column: 1 / -1`), its parts in cells on those columns, nothing measured. So rows of several clocks and their
+  lanes in one grid share one names column and one track. Subgrid, not `display: contents`: the row keeps its box (its
+  group's role and name, the focus target when its clock goes, its height and the deck's hairline). The Tab order stays
+  the row's.
 - **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
   the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
   `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote

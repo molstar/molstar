@@ -79,6 +79,25 @@ export interface TimelineRowProps {
    * folds to one lane of its lanes' marks and their count), one playhead across them (playback §3, timeline rows).
    */
   lanes?: ReadonlyState<readonly TimelineLane[]> | readonly TimelineLane[];
+  /**
+   * `own` (default): the row lays out its parts. `host`: its parts on the host's grid columns, named by their lines:
+   * `names` (its icon and name), `track` (the scrubber), `readout` (where it is), `controls` (its buttons and the
+   * host's `actions`); the row and its lanes are subgrids across them, so rows and lanes in one grid share the track's
+   * edges (playback §3, timeline rows).
+   */
+  columns?: 'own' | 'host';
+}
+
+/** A part of the row in one of the host's columns (`columns: 'host'`); in its own layout, the parts as they are. */
+type Cell = (name: 'names' | 'track' | 'readout' | 'controls', ...children: Child[]) => Child;
+
+function cellsOf(props: TimelineRowProps): Cell {
+  if (props.columns !== 'host') return (_, ...children) => children;
+  return (name, ...children) => (
+    <span class={classes.cell} data-cell={name}>
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -139,6 +158,7 @@ function Clocked(props: TimelineRowProps & { model: TimelineModel; timeline?: st
 function NoClock(props: TimelineRowProps & { timeline?: string; refocus?: () => boolean }) {
   const labels = labelsOf(props.labels);
   const label = held(props.label, labels.timeline);
+  const cell = cellsOf(props);
   return (
     <div
       class={classes.bar}
@@ -146,13 +166,14 @@ function NoClock(props: TimelineRowProps & { timeline?: string; refocus?: () => 
       aria-label={label}
       data-row=""
       data-timeline={props.timeline}
+      data-columns={props.columns === 'host' ? 'host' : undefined}
       tabIndex={-1}
       ref={(el: HTMLElement) => {
         // Where a removed control's focus goes (after it is in the page).
         if (props.refocus?.()) queueMicrotask(() => el.isConnected && el.focus());
       }}
     >
-      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
+      {cell('names', props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />)}
       <span class={classes.empty}>{labels.noClock}</span>
     </div>
   );
@@ -218,6 +239,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
         />
       </span>
     );
+  const cell = cellsOf(props);
   const bar = (
     <div
       class={classes.bar}
@@ -226,38 +248,48 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       data-row=""
       data-timeline={props.timeline}
       data-kind={timed ? 'timed' : 'counted'}
+      data-columns={props.columns === 'host' ? 'host' : undefined}
     >
-      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
-      {props.label === undefined ? null : (
-        <span class={classes.label} data-tip-overflow="">
-          {label}
-        </span>
+      {cell(
+        'names',
+        props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />,
+        props.label === undefined ? null : (
+          <span class={classes.label} data-tip-overflow="">
+            {label}
+          </span>
+        ),
       )}
-      <span class={classes.counter} data-tip-overflow="">
-        {position}
-      </span>
-      {track}
-      {timed ? null : (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="chevron-left" />}
-          title={labels.previousFrame}
-          onClick={() => step(-1)}
-        />
+      {cell(
+        'readout',
+        <span class={classes.counter} data-tip-overflow="">
+          {position}
+        </span>,
       )}
-      <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />
-      {timed ? null : (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="chevron-right" />}
-          title={labels.nextFrame}
-          onClick={() => step(1)}
-        />
+      {cell('track', track)}
+      {cell(
+        'controls',
+        timed ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="chevron-left" />}
+            title={labels.previousFrame}
+            onClick={() => step(-1)}
+          />
+        ),
+        <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />,
+        timed ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="chevron-right" />}
+            title={labels.nextFrame}
+            onClick={() => step(1)}
+          />
+        ),
+        <Speed model={model} labels={labels} />,
+        props.actions?.(),
       )}
-      <Speed model={model} labels={labels} />
-      {props.actions?.()}
     </div>
   );
   return props.lanes === undefined ? (
@@ -273,6 +305,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
         labels={labels}
         format={format}
         scrubber={scrubber}
+        host={props.columns === 'host'}
       />
     </>
   );
@@ -286,6 +319,7 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
   const format = formatOf(props.format);
   const position = derive([...sources, format], () => timelinePosition(model, labels, format.value));
   const valueText = derive([...sources, format], () => timelineValueText(model, labels, format.value));
+  const cell = cellsOf(props);
   return (
     <div
       class={classes.bar}
@@ -294,46 +328,56 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
       data-row=""
       data-timeline={props.timeline}
       data-kind="durationless"
+      data-columns={props.columns === 'host' ? 'host' : undefined}
     >
-      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
-      {props.label === undefined ? null : (
-        <span class={classes.label} data-tip-overflow="">
-          {label}
-        </span>
+      {cell(
+        'names',
+        props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />,
+        props.label === undefined ? null : (
+          <span class={classes.label} data-tip-overflow="">
+            {label}
+          </span>
+        ),
       )}
       {/* Indeterminate progress (no end): its value said as text, not live (it changes every step). */}
-      <span
-        class={classes.status}
-        role="progressbar"
-        aria-label={derive(label, labels.status)}
-        aria-valuetext={valueText}
-        data-playing={model.playing}
-        data-tip-overflow=""
-      >
-        {position}
-      </span>
-      <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />
-      {model.stepOnce ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="step-forward" />}
-          title={derive(model.playing, (p) => (p ? labels.stepOncePlaying : labels.stepOnce))}
-          disabled={model.playing}
-          onClick={() => model.stepOnce?.()}
-        />
-      ) : null}
-      {model.restart ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="rotate-ccw" />}
-          title={labels.restart}
-          onClick={() => model.restart?.()}
-        />
-      ) : null}
-      <Speed model={model} labels={labels} />
-      {props.actions?.()}
+      {cell(
+        'readout',
+        <span
+          class={classes.status}
+          role="progressbar"
+          aria-label={derive(label, labels.status)}
+          aria-valuetext={valueText}
+          data-playing={model.playing}
+          data-tip-overflow=""
+        >
+          {position}
+        </span>,
+      )}
+      {cell(
+        'controls',
+        <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />,
+        model.stepOnce ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="step-forward" />}
+            title={derive(model.playing, (p) => (p ? labels.stepOncePlaying : labels.stepOnce))}
+            disabled={model.playing}
+            onClick={() => model.stepOnce?.()}
+          />
+        ) : null,
+        model.restart ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="rotate-ccw" />}
+            title={labels.restart}
+            onClick={() => model.restart?.()}
+          />
+        ) : null,
+        <Speed model={model} labels={labels} />,
+        props.actions?.(),
+      )}
     </div>
   );
 }
@@ -439,7 +483,8 @@ interface Lanes {
 
 /**
  * The lanes under a row: a grid whose names column ends where the scrubber starts and whose track column is the
- * scrubber's (measured from it: `--msui-lanes-start`, `--msui-lanes-width`), a lane 16 px each; the playhead a 1 px line
+ * scrubber's (measured from it: `--msui-lanes-start`, `--msui-lanes-width`; on the host's columns, theirs), a lane 16 px
+ * each; the playhead a 1 px line
  * in the accent across them at `at` (0 to 1).
  */
 function TimelineLanes(props: {
@@ -451,6 +496,8 @@ function TimelineLanes(props: {
   format: ReadonlyState<PositionFormat>;
   /** The scrubber whose edges the lanes take. */
   scrubber: HTMLElement;
+  /** On the host's columns: the lanes a subgrid, nothing measured. */
+  host: boolean;
 }) {
   let root: HTMLElement | undefined;
   let fitting = false;
@@ -505,10 +552,12 @@ function TimelineLanes(props: {
       role="group"
       aria-label={props.labels.lanes}
       tabIndex={-1}
+      data-columns={props.host ? 'host' : undefined}
       ref={(el: HTMLElement) => {
         root = el;
-        const observer = observeResize(el, measure);
-        observer?.observe(props.scrubber);
+        // On its own columns the edges are the scrubber's, measured; on the host's they are its track column's.
+        const observer = observeResize(el, props.host ? fit : measure);
+        if (!props.host) observer?.observe(props.scrubber);
       }}
     >
       <Show when={props.lanes}>{(lanes) => <LaneList lanes={lanes} depth={0} path="" ctx={ctx} />}</Show>

@@ -23,7 +23,7 @@ import {
 import { TimelineRow } from '../timeline-row.js';
 
 // A timed row for several clocks (playback §3, timeline rows): marks on the track, the format a state, lanes
-// under the row.
+// under the row, its parts on the host's columns.
 
 let disposers: (() => void)[] = [];
 afterEach(() => {
@@ -337,6 +337,79 @@ describe('lanes', () => {
     const b = mount(() => <TimelineRow model={t} label="Simulation" lanes={Lanes} marks={Marks} />);
     expect(await axeViolations(b)).toBe('');
     d.dispose();
+    t.dispose();
+  });
+});
+
+describe('on the host’s columns', () => {
+  const cells = (row: Element) =>
+    [...row.children].map((c) => [
+      (c as HTMLElement).dataset.cell,
+      [...c.querySelectorAll('[aria-label], .msui-playback-label, .msui-playback-counter')].map(
+        (x) => x.getAttribute('aria-label') ?? x.textContent,
+      ),
+    ]);
+
+  it('a row’s parts are cells on the named columns; its Tab order is the row’s own', () => {
+    const c = new Timeline({ count: 10 });
+    const el = mount(() => (
+      <TimelineRow
+        model={c}
+        label="Frames"
+        columns="host"
+        marks={[{ at: 2, label: 'Contact' }]}
+        actions={() => <button type="button" aria-label="Mode" />}
+      />
+    ));
+    const row = el.querySelector<HTMLElement>('[data-row]')!;
+    expect(row.dataset.columns).toBe('host');
+    expect(cells(row)).toEqual([
+      ['names', ['Frames']],
+      ['readout', ['1 / 10']],
+      ['track', ['Frame', 'Marks', 'Contact, 3']],
+      ['controls', ['Previous frame', 'Play', 'Next frame', 'Mode']],
+    ]);
+    const stops = [...row.querySelectorAll<HTMLElement>('input, button')].map((b) => b.getAttribute('aria-label'));
+    expect(stops).toEqual(['Frame', 'Contact, 3', 'Previous frame', 'Play', 'Next frame', 'Mode']);
+    c.dispose();
+  });
+
+  it('a durationless row and a row with no clock take them too', () => {
+    const d = new Durationless();
+    const a = mount(() => <TimelineRow model={d} label="Spin" columns="host" />);
+    expect(cells(a.querySelector('[data-row]')!).map(([name]) => name)).toEqual(['names', 'readout', 'controls']);
+    const b = mount(() => <TimelineRow model={undefined} label="Spin" columns="host" />);
+    const row = b.querySelector<HTMLElement>('[data-row]')!;
+    expect(row.dataset.columns).toBe('host');
+    expect((row.children[0] as HTMLElement).dataset.cell).toBe('names');
+    expect(row.children[1].textContent).toBe('Nothing to play');
+    d.dispose();
+  });
+
+  it('the lanes are on them too: nothing measured', () => {
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(el: Element) {
+          observed.push(el);
+        }
+        disconnect() {}
+      },
+    );
+    const t = new Timeline({ duration: 4 });
+    const el = mount(() => <TimelineRow model={t} columns="host" lanes={Lanes} />);
+    const lanes = el.querySelector<HTMLElement>('[aria-label=Lanes]')!;
+    expect(lanes.dataset.columns).toBe('host');
+    expect(observed).toEqual([lanes]);
+    expect(lanes.style.getPropertyValue('--msui-lanes-start')).toBe('');
+    t.dispose();
+  });
+
+  it('by default, the row lays out its own parts (no cells)', () => {
+    const t = new Timeline({ duration: 4 });
+    const el = mount(() => <TimelineRow model={t} lanes={Lanes} />);
+    expect(el.querySelector('[data-cell], [data-columns]')).toBeNull();
     t.dispose();
   });
 });
