@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { formatCount } from '@molstar/core/util/number';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
@@ -52,7 +53,7 @@ export interface StatusLabels {
   clearTip: string;
   /** A task's progress as a share done (0..100), and while it is indeterminate. */
   progress: (percent: number) => string;
-  /** The selection bar's words for a count, when the app gives none (`SelectionBar`'s `label`): "3 items". */
+  /** The selection bar's words for a count, when the app gives none (`SelectionBar`'s `label`): "3 items", "24,512 items". */
   count: (n: number) => string;
   /** The selection bar's name (its toolbar). */
   selection: string;
@@ -76,7 +77,7 @@ export const DefaultStatusLabels: StatusLabels = {
   clear: (chip) => `Clear ${chip}`,
   clearTip: 'Clear',
   progress: (p) => `${p} %`,
-  count: (n) => `${n} ${EnglishPlural.select(n) === 'one' ? 'item' : 'items'}`,
+  count: (n) => `${formatCount(n)} ${EnglishPlural.select(n) === 'one' ? 'item' : 'items'}`,
   selection: 'Selection',
   focus: 'Focus the selection',
   clearSelection: 'Clear the selection',
