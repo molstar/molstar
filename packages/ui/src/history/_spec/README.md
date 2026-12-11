@@ -24,6 +24,12 @@ its sections (`history §3`).
   `{ discard }`.
 - **Top-level work is serialized** (one lock): each run has its checkpoint, so a failed one is restored without touching
   another's work. Work that passes its context back (`within`) is part of that step: no lock, no step.
+- **Record** (`record(label, origin, checkpoint, { target? })`): a step for a change the caller already made, outside
+  `run`, with the checkpoint (the state before) the caller took. It takes the lock as a run does, so it lands in order
+  and never between a run's checkpoint and its work; it joins a turn's open entry as a run does; Undo restores its
+  checkpoint through the port as a run's. Not recorded (`recording`), it is a change outside the history
+  (`not-recorded`); after a `clear` since the call it records nothing. Why: an edit made at once (a drag's end, a
+  gesture) has no work to hand to `run`, and a checkpoint taken after the lock could include a run's change.
 - **A step's `target`** (`run`'s option, text or a function of the value): what it changed, said beside its label (§4);
   a run joining a turn's entry adds none. Why: "Color" alone told two steps apart by nothing.
 - A failed run restores its checkpoint and records nothing. **`changed`** (a run's option) says it changes nothing the

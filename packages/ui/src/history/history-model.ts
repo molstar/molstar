@@ -551,6 +551,37 @@ export class HistoryModel<C = unknown> {
   }
 
   /**
+   * Records a step for a change the caller already made outside `run` (history §1, Record): `checkpoint` is the state
+   * before it, taken by the caller. Queued in order with the runs, so it never lands between a run's checkpoint and its
+   * work; not recorded (`recording`), it is a change outside the history, as a run's. Undo restores `checkpoint` through
+   * the port as a run's. The step, or undefined when nothing was recorded (a clear since the call).
+   */
+  async record(
+    label: string,
+    origin: HistoryOrigin,
+    checkpoint: C,
+    options: { readonly target?: string } = {},
+  ): Promise<HistoryStep | undefined> {
+    const epoch = this.#epoch;
+    this.#running.set(this.#running.value + 1);
+    this.#updateBlocked();
+    const release = await this.#acquire();
+    try {
+      if (!this.#records(origin, label)) {
+        this.#notRecorded();
+        return undefined;
+      }
+      const key = historyGroupKey(origin);
+      this.#closeOthers(key);
+      return this.#record(label, origin, [label], { value: checkpoint, epoch }, key, options.target);
+    } finally {
+      this.#running.set(this.#running.value - 1);
+      release();
+      this.#updateBlocked();
+    }
+  }
+
+  /**
    * Runs `work` as one step: one checkpoint (below the hard limit, even when per-step checkpoints are off), every run
    * inside it part of the step. It fails as a whole (its checkpoint restored) when the work throws, returns a value
    * `failed` says is one, or a run inside failed (unless `onFailure: 'continue'`). In an agent's turn it joins the
