@@ -43,6 +43,8 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane; `PaneLinks`: panes the app keeps in step; app side (§2.1)                                           |
 | `placements.ts`                       | `StagePlacements`, `motionOf`, `sideOf`, `overRung`: views placed on the stage, `place` (§2.1, Placements)                                   |
 | `placement-items.ts`                  | `placementRows`, `placementItem`, `paneToggle`: the placements as menu rows and toolbar items (§2.1, Placements)                             |
+| `view-handle.ts`                      | `viewHandle`, `ViewHandleAttr`: an element the app draws as a view's handle (§2.1, A view's handle)                                          |
+| `handle-menu.ts`                      | `handleMenus`: a handle's press opens its view's places, in every layout (§2.1, A view's handle)                                             |
 | `bands.ts`                            | `ShellBands` (`shell.bands`), `bandGeometry`, `bandCap`: the bands' geometry, size, mode, order and folds (§2.1, Bands)                      |
 | `band-view.tsx`                       | `BandsLayer`, `bandMenu`, `followBands`: the bands drawn, their resize bar, end, menu and folded stack (§2.1, Bands)                         |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                              |
@@ -464,13 +466,13 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
 - **The `over` home**: the view over the content's share (`contentRect`; the free rectangle under a `replace`) inset by
   `--msui-stage-edge` (8), a raised frame over the panes and the shell's chrome, under the windows (`OverHost`); the
   content dimmed to `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like
-  the maximize: never a place in the layout value nor a drop target (docking L2: a drag onto the content's centre makes
-  a window); the view placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is
-  back there and no longer over; `save()` writes it shown there (as a maximized view is saved shown;
-  `placements.saved`), and a view flagged off (`visible` false) or unregistered is no longer over. Its body and what is
-  kept for it (subject, port) stay while it is over (`ViewBodies`) and go when it leaves the placement for no place; a
-  view open in a layer (a card, a page, a modal) placed over leaves the layer, so its body is drawn once. Why a state: a
-  view over the content is a look at it for now, not an arrangement to keep; the stored layout stays one tree.
+  the maximize: never a place in the layout value (a drop on the content's Over, §3.10, is a `place` call); the view
+  placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is back there and no
+  longer over; `save()` writes it shown there (as a maximized view is saved shown; `placements.saved`), and a view
+  flagged off (`visible` false) or unregistered is no longer over. Its body and what is kept for it (subject, port) stay
+  while it is over (`ViewBodies`) and go when it leaves the placement for no place; a view open in a layer (a card, a
+  page, a modal) placed over leaves the layer, so its body is drawn once. Why a state: a view over the content is a look
+  at it for now, not an arrangement to keep; the stored layout stays one tree.
 - **Refusals**
   (`ShellViewDef.placements?: { sides?; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`,
   `placements.refusal(ref, placement, side?, by?)`): the view's own reason (read when asked: a state's reason comes and
@@ -489,15 +491,16 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   item.
 - **Toolbar items** (`placement-items.ts`, items only: the toolbar an app gives them to draws them):
   `placementItem(shell, ref, labels?)`, a press toggles the view (placed, off; off, to its last placement when it is
-  allowed now, else to the first it allows: `beside` at its sides, its first side first, then `over`, then `replace`;
-  `placements.pressTarget`), pressed while placed; off with every placement refused, the press does nothing and the item
-  is greyed with the last placement's reason (its tip, as `view.place` greys a row; following a reason that is a state);
-  a placement refused on the way (a move the refusals could not foresee) passes to the next it allows; a press refused
-  at the end (each refused so, or `off` for a view the person may not remove) moves nothing and says why in the item's
-  tip until the layout changes, the item not greyed (its menu stays open). Why: a press never silently does nothing (a
-  view refusing `beside`, its default). Its menu the placements as a choice (refused rows greyed; the rows made again
-  only when a placement or a reason changes, not at every layout write); `paneToggle(shell, ref)`, pressed while the
-  view shows (on screen where it is, or over), a press hides it where it is or shows it back there.
+  allowed now, else to the first it allows: its first (`placements.first`, below), `beside` at its sides, its first side
+  first, then `over`, then `replace`; `placements.pressTarget`), pressed while placed; off with every placement refused,
+  the press does nothing and the item is greyed with the last placement's reason (its tip, as `view.place` greys a row;
+  following a reason that is a state); a placement refused on the way (a move the refusals could not foresee) passes to
+  the next it allows; a press refused at the end (each refused so, or `off` for a view the person may not remove) moves
+  nothing and says why in the item's tip until the layout changes, the item not greyed (its menu stays open). Why: a
+  press never silently does nothing (a view refusing `beside`, its default). Its menu the placements as a choice
+  (refused rows greyed; the rows made again only when a placement or a reason changes, not at every layout write);
+  `paneToggle(shell, ref)`, pressed while the view shows (on screen where it is, or over), a press hides it where it is
+  or shows it back there.
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
   focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
   else the main area; then Expand, then a maximized pane (the shell's ladder, §4). With the focus on nothing (the body)
@@ -524,7 +527,8 @@ two ways. Why: a drawing over the content whose marks never mix with the content
 
 - **The over view's item** (`overItem(shell, labels?)`, `placement-items.ts`: a state of toolbar items, for a toolbar
   line's view segment): none while no view is over the content; else its face (its icon and title, a press opening its
-  menu: its placements, `placementRows`' order, the one it has checked) and a trailing ✕ placing it off ("Close
+  menu: its placements, `placementRows`' order, the one it has checked; the view's handle, below: a drag from it moves
+  the view, `ToolbarItem.attach` marking the button) and a trailing ✕ placing it off ("Close
   <title>", `ShellLabels.closeOver`; pressed with the focus on it, the focus goes to the content's group, else the main
   area). For a framed view too; the app puts it where it wants, as `placementItem`. Why: the thing in focus puts its
   name and close on the shared bar, one line over both.
@@ -548,6 +552,38 @@ two ways. Why: a drawing over the content whose marks never mix with the content
   `gridViews`), a view refusing `beside`, a view it would close that may not be closed (its own `off` reason, or
   `removable: false` for the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main
   area came out unequal under `over`.
+
+**A view's handle** (`viewHandle(el, ref)`, `view-handle.ts`, or `data-msui-view-handle="<ref>"` on an element the app
+draws: a grip in a body, a chip on the line): a press on it moved past the slop starts the shell's drag of that view
+(§3.10; the content's Over and In place among its targets for a view with `placements.drop: 'stage'`), a view in no
+place of the layout too (over the content, off, never shown); the drop is one undo step, Escape cancels. A view over the
+content or in its place dropped on the group its tab is hidden in goes back there (`StageDrop` `home`: its tab there is
+no place it is at, so never "already there"; one `place(ref, 'home')`). A press without a drag (a click, Enter or Space,
+Shift+F10) opens the view's places under it as a menu (`placementRows`), the focus in it when the keys opened it, back
+on the handle when it closes; a handle whose press is its own (`data-own-press`: a toolbar button whose menu is the
+places already) only drags. `viewHandle` makes an element that takes no focus a button in the tab order (`role`,
+`tabindex`, Enter and Space pressing it) and marks its menu (`aria-haspopup`); it returns what undoes it. The mark is
+read by the shell's press listener (`DockDrag`, the desktop's: the drag) and by `handleMenus` (`handle-menu.ts`, the
+shell's root in every layout: the menu, compact too), so a handle's name, role, keys and menu are in the first load, and
+the drag loads as any drag's (§3.10). Why: a view drawn by the app moves as one the shell frames.
+
+- **A view's first placement** (`placements.first`, `firstOf`): the placement a press of its `placementItem` (and
+  `pressTarget`) takes first, a band at its first edge, then its others in the order beside (its sides), over, replace;
+  default `beside`. Its last placement still comes back first once it had one. Why: a view whose first place is over (a
+  drawing laid over the canvas), not beside.
+- **A docked home** (`placements.home: true`, its def's `home` a docked group; `homeBound`, `inHomeGroup`): its home
+  follows where the person put it (docking L2): the docked group it lives in when it is placed (a column's, the
+  bottom's; that group gone, the edge it was in), its def's `home` only when it was never moved. Placed on the stage it
+  leaves its tab (beside, a band: out of its group; over, in place: hidden in its tab's place), its group showing the
+  next view; `off`, a close of it placed (its pane's ✕, a band's: one rule for closing it), and `place(ref, 'home')`
+  (any view with a group to go back to) return it there (out of over or in place, its maximize ended, `dock` at its
+  `order`), shown and active, one act (one undo step for the person). The way home is a move: under the lock the
+  person's `off` or close hides it where it is, the app's (`by` unset: the app's, as every act) still goes home. The
+  focus that left with the view (its frame, its pane, a menu's button gone with it) goes to its tab there; the focus
+  anywhere else stays. Undo of a return puts the layout back: from beside or a band the view is there again; over the
+  content, in its place and a maximize are states, not the layout (above), so undo of a return from them leaves the view
+  hidden in its tab (Put back shows it), or beside, not maximized. Why: a part that lives in a column and is taken out
+  over or beside the content goes back where it was.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
@@ -1109,14 +1145,14 @@ person's.
 - **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
   tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
   `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's
-  splits refused), the content's compass (four `region` sides and Window, a window at the pointer; for a view's drag,
-  its outer guide at each edge a band, `{ kind: 'band', edge }`, one step past the side's guide, a guide only, no area,
-  its preview a strip along that edge of the content, `DefaultBandSize` under the cap, "Band at the top"; an edge the
-  view may not lie at greyed with its reason, `notAtEdge`, from `DockContext.bandRefusal`: §2.1, Bands), the three edge
-  guides (the left, the right beside the rail, the bottom; their bands 32 px along the shell's edge, the right one under
-  the rail's buttons), each tab strip's carets, the rail's carets between its view buttons (its head's and its strip's)
-  and its slot under the last of them (the rail's words: "Into the rail, at the end", its column folded or not). A
-  target the rules refuse is a zone with its reason (`moveTarget` asked once a zone at the start: `cannotMove`,
+  splits refused), the content's compass (four `region` sides; its centre per **Over and In place**, below; for a view's
+  drag, its outer guide at each edge a band, `{ kind: 'band', edge }`, one step past the side's guide, a guide only, no
+  area, its preview a strip along that edge of the content, `DefaultBandSize` under the cap, "Band at the top"; an edge
+  the view may not lie at greyed with its reason, `notAtEdge`, from `DockContext.bandRefusal`: §2.1, Bands), the three
+  edge guides (the left, the right beside the rail, the bottom; their bands 32 px along the shell's edge, the right one
+  under the rail's buttons), each tab strip's carets, the rail's carets between its view buttons (its head's and its
+  strip's) and its slot under the last of them (the rail's words: "Into the rail, at the end", its column folded or
+  not). A target the rules refuse is a zone with its reason (`moveTarget` asked once a zone at the start: `cannotMove`,
   `standsAlone`, `layoutLocked`, and `tooSmall`: a group under `MinGroupSize` along a split, or under 48 px wide, offers
   no split); a caret that changes nothing is not offered; a refused guide takes no area, an edge band keeps its own.
   **The guides keep clear of the stage's chrome** (`dock-clear.ts`, `DockBoxes.avoid`): the boxes of what each stage
@@ -1129,6 +1165,21 @@ person's.
   in a hidden or inert subtree are not read. Only guides move: hit areas and previews do not, and a guide is hit before
   any area. Why: a guide drawn on a control hid it and took its press (the novice pass: a guide over the stage's tool
   button at 800 px).
+- **Over and In place** (`placements.drop: 'window' | 'stage'`, default `window`; `DockContext.stageDrop`,
+  `stageRefusal`: `placements.refusal` under the drag's rules): for a view's drag whose drop is the stage's and whose
+  placements allow either, the content's centre guide is In place (`replace`, its preview the content, "In place") and
+  Over a diagonal step beside it (up and toward the end: the cross's corners are free; its preview the content inset by
+  `--msui-stage-edge`, "Over the content"); the content's area away from its edges is Over's hit area (In place's when
+  Over is refused or is where the view is). Their target is a `StageDrop` (`{ kind: 'place', placement }`), not a move:
+  the drop is one `place` of the person's (one undo step), the view focused where it went. A refused one is greyed with
+  the view's reason (`notPlaced`), and the one it has with `dockUnchanged` (a view over the content dragged by its
+  handle), neither with an area. A view whose drop is `window` (the default) or that allows neither, and a group, keep
+  the centre's **Window** (a window at the pointer); beside Over and In place the Window zone has no guide nor area
+  (`DockZone.listed`: Move to still lists it), and Move to lists no `place` zone (its Replace and Over rows are the
+  placements'). Their pictograms: the whole filled (In place), a raised frame inside (Over). Why: a view moved between
+  over, beside and in place by its own grip is one gesture, not a menu each time; opt-in, so a panel dropped on the
+  content's centre of an app that never asked still floats a window. A handle's menu and Move to offer the placements
+  either way.
 - **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
   only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
   the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the
@@ -1295,10 +1346,10 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `noSuchView`; `layoutsTitle`, `layoutAppliedMessage(label)`, `noSuchLayout` (a named layout's own label is the app's),
   `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
 - **The drag's targets** (§3.10; Move to's rows are the same words): `dockSplit`, `dockJoin`, `dockJoinBefore`,
-  `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow`; a dragged group `dockGroup` ("Files and 2
-  more"); `dockTooSmall`, `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons beside `cannotMove`,
-  `standsAlone`, `layoutLocked`: every refused zone carries one); and what a drop says: `moved`, `windowMoved`,
-  `moveCancelled`, `dockNowhere`.
+  `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow` (In place and Over take `placeReplace`,
+  `placeOver`: one name a placement); a dragged group `dockGroup` ("Files and 2 more"); `dockTooSmall`,
+  `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons beside `cannotMove`, `standsAlone`, `layoutLocked`:
+  every refused zone carries one); and what a drop says: `moved`, `windowMoved`, `moveCancelled`, `dockNowhere`.
 
 ## 7. Configuration
 

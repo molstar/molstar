@@ -138,7 +138,7 @@ function StagedScene(props: { shell: ShellModel }) {
  * (`contentInsets`), its centre marked; a labelled focusable
  * group (a canvas box) that takes keys.
  */
-function Scene(props: { shell: ShellModel }) {
+export function Scene(props: { shell: ShellModel }) {
   const { shell } = props;
   return (
     <div

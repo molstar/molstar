@@ -1397,11 +1397,11 @@
 }
 
 /* The drag's sources while a long press can start a drag (`data-msui-drags` on the shell: desktop, not locked; here, not
-   in the drag's chunk, which loads after the press): the
-   browser takes no pan or zoom from a rail button, a folded edge's button or a frame's header, so a held touch stays
-   the drag's. A tab only pans along its strip (`pan-x`), so a scrolling tab strip still scrolls under a swipe before
+   in the drag's chunk, which loads after the press): the browser takes no pan or zoom from a rail button, a folded
+   edge's button, a frame's header or a view's handle, so a held touch stays the drag's. A tab only pans along its strip (`pan-x`), so a scrolling tab strip still scrolls under a swipe before
    the long press; once the drag started, it takes the touch's moves (`touchmove`, not passive). */
-[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header) {
+[data-msui-drags]
+:is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header, [data-msui-view-handle]) {
   touch-action: none;
 }
 

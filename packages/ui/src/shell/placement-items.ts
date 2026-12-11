@@ -17,6 +17,7 @@ import { type Side, type ViewRef, viewOpen } from './layout.js';
 import type { StagePlacement } from './placements.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
+import { viewHandle } from './view-handle.js';
 
 /** A row's placement and side, by id (`replace`, `beside-right` …, `over`, `off`). */
 export interface PlacementRow {
@@ -197,8 +198,8 @@ export function paneToggle(shell: ShellModel, ref: ViewRef): ToolbarItem {
 /**
  * The over view's items (shell §2.1, An over view as a card), for a toolbar line's view segment: none while no view is
  * over the content; else its face (its icon and title, a press opening its menu: its placements, `placementRows`'
- * order) and a trailing ✕ placing it off ("Close <title>", `ShellLabels.closeOver`; pressed with the focus on it, the
- * focus goes to the content's group). For a framed view and a card
+ * order; a drag from it moves the view: its handle) and a trailing ✕ placing it off ("Close <title>",
+ * `ShellLabels.closeOver`; pressed with the focus on it, the focus goes to the content's group). For a framed view and a card
  * alike: a card has no header, so its name, menu and close are here. Every act the person's.
  */
 export function overItem(
@@ -214,7 +215,9 @@ export function overItem(
     const close = derive(title, (t) => ({ icon: 'x' as const, title: labels.closeOver(t) }));
     const menu = derive(shownOf(shell, ref, placementSources(shell, ref)), () => placementMenu(shell, ref));
     return [
-      { id: `over:${ref}`, icon, title: title.value, face, menu },
+      // its face is the view's handle (shell §2.1, A view's handle): a drag from it moves the view; its press is its own
+      // (`data-own-press`: its menu, the places)
+      { id: `over:${ref}`, icon, title: title.value, face, menu, attach: (button) => viewHandle(button, ref) },
       {
         id: `over-close:${ref}`,
         icon: 'x',

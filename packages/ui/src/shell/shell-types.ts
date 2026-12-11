@@ -64,6 +64,22 @@ export interface ViewPlacements {
   readonly edges?: readonly StageSide[];
   readonly offEdge?: MaybeReactive<string | undefined>;
   readonly refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>>;
+  /**
+   * The placement a press of its item takes first (shell §2.1, A view's handle: its first placement; `pressTarget`),
+   * then its others in the order beside, over, replace; default `beside`. Its last placement comes back after.
+   */
+  readonly first?: Exclude<StagePlacement, 'off'>;
+  /**
+   * What a drag of it onto the content's centre does (shell §3.10, Over and In place): `window` (default), a window at
+   * the pointer; `stage`, In place and Over (each still refusable). A handle's menu and Move to are the same either way.
+   */
+  readonly drop?: 'window' | 'stage';
+  /**
+   * A docked home (shell §2.1, A view's handle): its tab (`ShellViewDef.home`, a docked group, at its `order`) is where
+   * it lives; placed on the stage it leaves it (the group showing the next view), and `off` (or `place(ref, 'home')`)
+   * returns it there, shown.
+   */
+  readonly home?: true;
   // How the view is drawn over or in place of the content (shell §2.1, An over view as a card)
   /**
    * Over the content (`frame`, default: its frame with a header and ✕; `card`: its body on a raised card, no header nor
@@ -74,7 +90,7 @@ export interface ViewPlacements {
   /** A card's largest size (px; default `CardMax`, 960 × 640). */
   readonly cardMax?: { readonly width: number; readonly height: number };
   /**
-   * In place of the content (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
+   * In place (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
    * line, status row and bands kept over it, the content pane not maximized).
    */
   readonly replaceKeeps?: 'none' | 'chrome';
@@ -487,6 +503,8 @@ export function keyOf(ref: ViewRef): string | undefined {
 export const isLayerHome = (home: ViewHome | undefined) => home === 'card' || home === 'page' || home === 'modal';
 /** A home that places a view when it is shown, not when it is registered: a window, the main area's region, a band. */
 export const isShownHome = (home: ViewHome | undefined) => home === 'float' || home === 'stage' || home === 'band';
+/** A home that is a docked group's tabs (a group's id, an edge's): not a window, a layer or the main area. */
+export const isDockedHome = (home: ViewHome | undefined) => !isLayerHome(home) && !isShownHome(home);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // A band's header (shell §2.1, A band's header)

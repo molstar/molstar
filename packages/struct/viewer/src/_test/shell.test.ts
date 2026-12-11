@@ -6,9 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isMac } from '@molstar/ui/commands/keys';
 import { DomCounts, domView, flush } from '@molstar/ui/dom';
+import { dockPlaces } from '@molstar/ui/shell/dock-read';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import { viewMenu } from '@molstar/ui/shell/view-menu';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -65,6 +66,33 @@ describe('the shell', () => {
     });
     expect(shell.move('ext.card.plot', { kind: 'edge', home: 'left' }, { by: 'person' })).toBeUndefined();
     expect(findView(shell.layout.value, 'ext.card.plot')!.group.id).not.toBe('right');
+  });
+
+  it('a panel dragged onto the content’s centre still floats a window (no In place nor Over: the stage drop is opt-in)', async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'card', id: 'ext.card.plot', label: 'Plot', icon: 'layout-grid', view: domView(() => null) },
+      ],
+    });
+    close = m.close;
+    const shell = m.viewer.shell;
+    shell.show('ext.card.plot');
+    flush();
+    // jsdom lays nothing out: every box the whole window, so the content has a centre
+    const whole = { x: 0, y: 0, left: 0, top: 0, width: 1000, height: 600, right: 1000, bottom: 600 };
+    const spy = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => ({ ...whole, toJSON() {} }) as DOMRect);
+    const root = m.el.querySelector<HTMLElement>('[data-msui-shell]')!;
+    const { zones } = dockPlaces(shell, root, { kind: 'view', ref: 'ext.card.plot' });
+    spy.mockRestore();
+    const centre = zones.filter((z) => z.owner === 'content' && z.target.kind !== 'region' && z.target.kind !== 'band');
+    expect(centre.map((z) => z.target.kind)).toEqual(['float']);
+    expect(centre[0].guide).toBeDefined();
+    expect(centre[0].pictogram).toBe('window');
   });
 
   it('the viewer’s own views cannot be removed by the person (no ✕, no Remove row); an extension’s card can', async () => {

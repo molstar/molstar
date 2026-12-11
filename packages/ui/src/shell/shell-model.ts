@@ -565,12 +565,24 @@ export class ShellModel extends ShellPresentation {
 
   /**
    * Closes a view where it is (shell §2, close; docking L2, one close rule): a card, page or modal leaves its layer; a
-   * placed view is hidden in its place, kept wherever it is (`show` puts it back there); an instance leaves the layout.
+   * placed view is hidden in its place, kept wherever it is (`show` puts it back there), one with a docked home placed on
+   * the stage goes home; an instance leaves the layout.
    * Refused for the person when the view is `removable: false` (`Refusal`).
    */
   close(ref: ViewRef, options?: ActOptions): Refusal | undefined {
     return batch(() => {
       if (this.#chrome.closeLayer(ref)) return undefined;
+      // placed with a docked home (shell §2.1, A docked home): closed, it goes home, as `off` does
+      const p = this.placements;
+      if (
+        p.homeBound(ref) &&
+        !p.holds(ref) &&
+        p.placementOf(ref) !== 'off' &&
+        !p.refusal(ref, 'home', undefined, options?.by ?? 'app')
+      ) {
+        this.place(ref, 'home', undefined, options);
+        return undefined;
+      }
       const refused = this.#acts.closeRefusal(ref, options?.by);
       const title = this.paneTitle(ref).value;
       if (!refused) this.#act(options, () => this.#moves.close(ref));
@@ -619,8 +631,11 @@ export class ShellModel extends ShellPresentation {
     this.#act(options, (rules) => batch(() => this.#moves.split(ref, side, of, size, rules)));
   }
 
-  /** Places a view on the stage (shell §2.1): `beside` the content at `side`, `replace` it, `over` it, or `off`. */
-  place(ref: ViewRef, placement: StagePlacement, side?: StageSide, options?: ActOptions): PlaceResult {
+  /**
+   * Places a view on the stage (shell §2.1): `beside` the content at `side`, `replace` it, `over` it, or `off`; `home`,
+   * back in its tab (A docked home).
+   */
+  place(ref: ViewRef, placement: StagePlacement | 'home', side?: StageSide, options?: ActOptions): PlaceResult {
     // the bands the edge's cap folded to make room said (shell §2.1, A cap per edge)
     const [r, folded] = this.#cap.collectFolds(
       () => this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!,
