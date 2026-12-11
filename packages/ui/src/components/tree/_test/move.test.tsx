@@ -483,7 +483,7 @@ describe('Tree’s move: what a keyboard move says', () => {
     t.dispose();
   });
 
-  it('a host that never applies the move: nothing said, no focus jump on a later unrelated change of the rows', async () => {
+  it('a host that never applies the move: nothing said, no focus jump on a later unrelated rows change', async () => {
     const r = recorder();
     const t = mount({ move: r.move });
     // `can` allows; the host's `move` does nothing

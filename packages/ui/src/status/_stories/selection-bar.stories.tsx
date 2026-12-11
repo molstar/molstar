@@ -103,17 +103,20 @@ export const Summary: StoryObj = {
       const width = new State(300);
       return (
         <div style={page}>
-          <label style="display: flex; align-items: center; gap: var(--msui-space-2);">
-            Host width
-            <input
-              type="range"
-              min="120"
-              max="520"
-              value="300"
-              onInput={(e) => width.set(Number((e.currentTarget as HTMLInputElement).value))}
-            />
-            <output>{derive(width, (w) => `${w} px`)}</output>
-          </label>
+          <div style="display: flex; align-items: center; gap: var(--msui-space-2);">
+            <label style="display: flex; align-items: center; gap: var(--msui-space-2);">
+              Host width
+              <input
+                type="range"
+                min="120"
+                max="520"
+                value="300"
+                onInput={(e) => width.set(Number((e.currentTarget as HTMLInputElement).value))}
+              />
+            </label>
+            {/* the value shown beside the slider, outside its label (its name stays "Host width" as it moves) */}
+            <output aria-hidden="true">{derive(width, (w) => `${w} px`)}</output>
+          </div>
           <ThemePair
             children={() => (
               <div style="--msui-button-height: 28px;">

@@ -146,8 +146,9 @@ function ActingLegend(props: { answers: Readonly<Record<Question, readonly Legen
 /**
  * A legend that acts: an eye per entry at its end (a hidden one's always shows), the label a button that selects (the
  * selected one bold in the accent), a ⋯ on hover and a right-click for the entry's menu, a header under the title
- * whose question (Kind, State) changes the rows to its answers; the outline and hatched glyphs; a cut label whole on hover. Tab reaches the entries as one stop: ↑ ↓, Enter selects,
- * Space shows or hides, the menu key or Shift+F10 opens the menu. Last, a narrow slot: bounded, the legend scrolls.
+ * whose question (Kind, State) changes the rows to its answers; the outline and hatched glyphs; a cut label whole on
+ * hover. Tab reaches the entries as one stop: ↑ ↓, Enter selects, Space shows or hides, the menu key or Shift+F10 opens
+ * the menu. Last, a narrow slot: bounded, the legend scrolls.
  */
 export const Acting: StoryObj = {
   render: () =>

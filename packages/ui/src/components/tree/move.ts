@@ -24,7 +24,9 @@ export interface TreeMoveLabels {
   after: string;
   /** Move to… greyed: no row takes the rows. */
   nowhere: string;
-  /** What a keyboard move says once it lands, by the moved rows' names and the target's ("Moved Page 2 after Page 3"). */
+  /**
+   * What a keyboard move says once it lands, by the moved rows' names and the target's ("Moved Page 2 after Page 3").
+   */
   moved: (rows: readonly string[], target: string, where: TreeDropWhere) => string;
 }
 

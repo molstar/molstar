@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CutSlack, cutMiddle } from '../../components/cut-text/cut-text.js';
 import { type Child, flush, render } from '../../dom/index.js';
 import { measureText } from '../../styles/measure.js';
@@ -173,17 +173,21 @@ describe('the Summary story’s middle cut at narrow widths', () => {
     expect(reported.some((c) => !c.includes('…') && c !== Label)).toBe(false);
   });
 
-  it('its width control is labelled (a visible label, its value shown)', () => {
+  it('its width control is labelled: its name "Host width" as it moves, its value shown beside it', () => {
     const el = (Stories.Summary as { render: () => HTMLElement }).render();
     document.body.append(el);
+    onTestFinished(() => el.remove());
     flush();
     const range = el.querySelector<HTMLInputElement>('input[type="range"]')!;
     const label = range.closest('label')!;
-    expect(label.textContent).toContain('Host width');
-    expect(label.querySelector('output')?.textContent).toBe('300 px');
+    expect(label.textContent?.trim()).toBe('Host width');
+    const output = el.querySelector('output')!;
+    expect(label.contains(output)).toBe(false);
+    expect(output.textContent).toBe('300 px');
     range.value = '160';
     range.dispatchEvent(new Event('input', { bubbles: true }));
     flush();
-    expect(label.querySelector('output')?.textContent).toBe('160 px');
+    expect(output.textContent).toBe('160 px');
+    expect(label.textContent?.trim()).toBe('Host width');
   });
 });
