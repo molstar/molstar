@@ -195,7 +195,8 @@ story's scenes, a recording's frames, a spin) is the app's.
 `_test/models.test.ts` (Node, fake timers: stepping, the three kinds, what is said, no timer while paused),
 `without-title.test.ts`, `playback.test.tsx` (jsdom: which rows show, presses and scrubs reach the model, axe),
 `timeline-clocks.test.tsx` (jsdom: a row's marks, their keys and focus, its format as a state, its lanes: folds, focus,
-the playhead, the measured edges, axe), `bar-model.test.ts` (Node, fake timers: shown, the clip's button by state, steps
-and clips, no timer while idle), `playback-bar.test.tsx` (jsdom: groups in order, presses and scrubs, disabled with why,
-loop mark or toggle, layouts, frames, axe). Stories: UI › Playback (Stepper, Timeline, Durationless, StepCard, Deck); UI
-› Playback bar (Full, Compact, States, Frames, InStage, InStagePhone, Folded, NoAnimation, InCard).
+the playhead, the measured edges, axe; the host's columns), `bar-model.test.ts` (Node, fake timers: shown, the clip's
+button by state, steps and clips, no timer while idle), `playback-bar.test.tsx` (jsdom: groups in order, presses and
+scrubs, disabled with why, loop mark or toggle, layouts, frames, axe). Stories: UI › Playback (Stepper, Timeline,
+Durationless, StepCard, Deck, Clocks: `clocks-story.test.tsx`, axe); UI › Playback bar (Full, Compact, States, Frames,
+InStage, InStagePhone, Folded, NoAnimation, InCard).
