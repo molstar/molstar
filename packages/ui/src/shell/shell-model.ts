@@ -619,8 +619,11 @@ export class ShellModel extends ShellPresentation {
     this.#act(options, (rules) => batch(() => this.#moves.split(ref, side, of, size, rules)));
   }
 
-  /** Places a view on the stage (shell §2.1): `beside` the content at `side`, `replace` it, `over` it, or `off`. */
-  place(ref: ViewRef, placement: StagePlacement, side?: StageSide, options?: ActOptions): PlaceResult {
+  /**
+   * Places a view on the stage (shell §2.1): `beside` the content at `side`, `replace` it, `over` it, or `off`; `home`,
+   * back in its tab (A docked home).
+   */
+  place(ref: ViewRef, placement: StagePlacement | 'home', side?: StageSide, options?: ActOptions): PlaceResult {
     // the bands the edge's cap folded to make room said (shell §2.1, A cap per edge)
     const [r, folded] = this.#cap.collectFolds(
       () => this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!,

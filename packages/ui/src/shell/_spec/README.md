@@ -566,6 +566,13 @@ view drawn by the app moves as one the shell frames.
   `pressTarget`) takes first, a band at its first edge, then its others in the order beside (its sides), over, replace;
   default `beside`. Its last placement still comes back first once it had one. Why: a view whose first place is over (a
   drawing laid over the canvas), not beside.
+- **A docked home** (`placements.home: true`, the view's `home` a docked group: its tab; `homeBound`, `atHome`): placed
+  on the stage the view leaves its tab (beside, a band: out of its group; over, in place: hidden in its tab's place),
+  its group showing the next view; `off`, and `place(ref, 'home')` for any view whose home is a docked group, return it
+  there (out of over or in place, its maximize ended, `dock` at its `order`), shown and active, one act of the person's
+  (one undo step). The way home is a move: refused by the lock, the person's `off` hides it where it is. The focus that
+  left with the view (its frame, its pane, a menu's button gone with it) goes to its tab there; the focus anywhere else
+  stays. Why: a part that lives in a column and is taken out over or beside the content goes back where it was.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).

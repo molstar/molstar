@@ -117,6 +117,17 @@ export function DockDrag(props: { shell: ShellModel }) {
     (tab ?? rail ?? first)?.focus({ preventScroll: true });
   };
 
+  // A view back in its docked home (shell §2.1, A docked home) from where the focus was (its frame over the content, its
+  // pane, its menu's button, gone with it): the focus on its tab there; the focus anywhere else stays.
+  follow(shell.placements.moved, (m, first) => {
+    if (first || !m || m.to.placement !== 'off' || !shell.view(m.ref)?.placements?.home) return;
+    if (!shell.placements.atHome(m.ref)) return;
+    DomHost.setTimeout(() => {
+      const a = doc.activeElement;
+      if (!disposed && (!a || a === doc.body || !a.isConnected)) focusView(m.ref);
+    }, 0);
+  });
+
   let disposed = false;
   /** The drag's session, made in this view's scope once the chunk is here (none before). */
   const ensure = (): DockSession | undefined => {

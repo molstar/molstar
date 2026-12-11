@@ -17,6 +17,7 @@ import {
   bandOf,
   containsLeaf,
   findView,
+  homeOf,
   inRegion,
   type LayoutNode,
   mainNode,
@@ -28,7 +29,15 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { DefaultBandEdges, type GridShape, keyOf, regionSizeOf, type StagePlacement, viewIdOf } from './shell-types.js';
+import {
+  DefaultBandEdges,
+  type GridShape,
+  isDockedHome,
+  keyOf,
+  regionSizeOf,
+  type StagePlacement,
+  viewIdOf,
+} from './shell-types.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
@@ -315,11 +324,18 @@ export class StagePlacements {
    * (`placements.refuse`, read now), a side it does not take; for the person, the lock, a view not chosen or kept out
    * of the region (docking L1), a view they cannot remove taken off.
    */
-  refusal(ref: ViewRef, placement: StagePlacement, side?: Side, by: 'person' | 'app' = 'person'): string | undefined {
+  refusal(
+    ref: ViewRef,
+    placement: StagePlacement | 'home',
+    side?: Side,
+    by: 'person' | 'app' = 'person',
+  ): string | undefined {
     const s = this.#shell;
     const def = s.view(ref);
     if (!def) return s.labels.noSuchView;
-    const own = reasonNow(def.placements?.refuse?.[placement]);
+    // its tab (shell §2.1, A docked home): a docked group's, under the rules of any move
+    if (placement === 'home' && !isDockedHome(def.home)) return s.labels.noSuchPlace;
+    const own = placement === 'home' ? undefined : reasonNow(def.placements?.refuse?.[placement]);
     if (own) return own;
     const sides = def.placements?.sides;
     if (placement === 'beside' && sides && !sides.includes(side ?? this.firstSide(ref))) {
@@ -343,11 +359,18 @@ export class StagePlacements {
     return moves && moves !== true && moves.region === false ? s.labels.cannotMove(title) : undefined;
   }
 
-  /** Places `ref` (shell §2.1, `ShellModel.place`), under `rules`. */
-  place(ref: ViewRef, placement: StagePlacement, side: Side | undefined, rules: MoveRules): PlaceResult {
+  /** Places `ref` (shell §2.1, `ShellModel.place`), under `rules`; `home`, back in its tab (A docked home). */
+  place(ref: ViewRef, placement: StagePlacement | 'home', side: Side | undefined, rules: MoveRules): PlaceResult {
     const s = this.#shell;
+    const by = rules.person ? 'person' : 'app';
+    // a view with a docked home: off is its way back to its tab, when the rules let it move (else a plain off)
+    if (placement === 'home') {
+      const no = this.refusal(ref, 'home', side, by);
+      return no ? { ok: false, reason: no } : this.#home(ref, by);
+    }
+    if (placement === 'off' && this.homeBound(ref) && !this.refusal(ref, 'home', side, by)) return this.#home(ref, by);
     // a refusal changes nothing (shell §2.1, Refusals)
-    const reason = this.refusal(ref, placement, side, rules.person ? 'person' : 'app');
+    const reason = this.refusal(ref, placement, side, by);
     if (reason) return { ok: false, reason };
     const before = this.placed(ref);
     const to: Placed =
@@ -357,7 +380,6 @@ export class StagePlacements {
           ? { placement, side: side ?? this.firstEdge(ref) }
           : { placement };
     if (motionOf(before, to) === 'none') return { ok: true, changed: false };
-    const by = rules.person ? 'person' : 'app';
     const refused = batch(() => {
       switch (placement) {
         case 'off': {
@@ -525,6 +547,49 @@ export class StagePlacements {
     this.#hidInPlace = findView(l, ref) && !l.hidden.includes(ref) ? ref : undefined;
     if (this.#hidInPlace) s.close(ref);
     return undefined;
+  }
+
+  /**
+   * Whether `ref` has a docked home it is away from (shell §2.1, A docked home): `placements.home`, and over the content,
+   * in its place, or in no place of its home group (beside, a band, a window).
+   */
+  homeBound(ref: ViewRef): boolean {
+    const def = this.#shell.view(ref);
+    if (!def?.placements?.home || !isDockedHome(def.home)) return false;
+    return this.holds(ref) || !this.atHome(ref);
+  }
+
+  /** Whether `ref` is in a group of its docked home (its tab there, shown or not). */
+  atHome(ref: ViewRef): boolean {
+    const s = this.#shell;
+    const def = s.view(ref);
+    const place = findView(s.layout.value, ref);
+    if (!def || !place || place.window || inRegion(s.layout.value, place.group.id)) return false;
+    if (bandOf(s.layout.value, ref)) return false;
+    const home = def.home ?? 'right';
+    return place.group.id === home || homeOf(s.layout.value, place.group.id) === home;
+  }
+
+  /**
+   * Back in its tab (shell §2.1, A docked home): out of over or in place, its pane's maximize ended, docked into its
+   * home at its `order` (`dock`), shown and active there. One act of `by`'s (one undo step for the person).
+   */
+  #home(ref: ViewRef, by: 'person' | 'app'): PlaceResult {
+    const s = this.#shell;
+    const before = this.placed(ref);
+    const was = this.atHome(ref) && !this.holds(ref) && !s.layout.value.hidden.includes(ref);
+    if (was && s.shows(ref) && findView(s.layout.value, ref)?.group.active === ref) return { ok: true, changed: false };
+    batch(() => {
+      if (this.#over.value === ref) this.#setOver(undefined);
+      if (this.#inPlace.value === ref) this.#setInPlace(undefined);
+      if (s.maximized.value === ref) s.maximize(undefined);
+      this.#bands.delete(ref);
+      if (!this.atHome(ref)) s.dock(ref, undefined, { by });
+      s.show(viewIdOf(ref), { key: keyOf(ref), by });
+    });
+    const after = this.placed(ref);
+    this.#moved.set({ ref, from: before, to: after, motion: motionOf(before, after) });
+    return { ok: true, changed: true };
   }
 
   /**
