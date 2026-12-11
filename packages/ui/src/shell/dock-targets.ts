@@ -35,6 +35,15 @@ import {
 import { clearGuides } from './dock-clear.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 
+/** A drop onto the content's compass that places the view (shell §3.10): over the content, or in its place. */
+export interface StageDrop {
+  readonly kind: 'place';
+  readonly placement: 'over' | 'replace';
+}
+
+/** Where a zone's drop goes: a move (`DockTarget`), or a placement on the stage (one `place` call). */
+export type DockZoneTarget = DockTarget | StageDrop;
+
 /** What a drag moves: a view (a tab, a header, a rail button) or a group (its header's empty part, a window's). */
 export type DockDragged =
   | { readonly kind: 'view'; readonly ref: ViewRef }
@@ -78,7 +87,8 @@ export interface DockBoxes {
 
 /**
  * Why a zone is refused: a `Refusal`'s key, or `tooSmall` (a group under `MinGroupSize`, or under 48 px wide: no
- * split), or `notAtEdge` (a band at an edge the view may not lie at). Each comes with its `reason`, in the shell's words.
+ * split), or `notAtEdge` (a band at an edge the view may not lie at), or `notPlaced` (over the content or in its place,
+ * refused: `placements.refusal`'s words). Each comes with its `reason`, in the shell's words (the view's own, for these).
  */
 export type DockRefusal =
   | 'layoutLocked'
@@ -88,7 +98,8 @@ export type DockRefusal =
   | 'unchanged'
   | 'nowhere'
   | 'tooSmall'
-  | 'notAtEdge';
+  | 'notAtEdge'
+  | 'notPlaced';
 
 /** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group, the rail's slot, a band. */
 export type DockPictogram =
@@ -102,10 +113,12 @@ export type DockPictogram =
   | 'band-left'
   | 'band-right'
   | 'band-top'
-  | 'band-bottom';
+  | 'band-bottom'
+  | 'over'
+  | 'replace';
 
 export interface DockZone {
-  readonly target: DockTarget;
+  readonly target: DockZoneTarget;
   /** Its guide: a 32 px button the pointer aims at, hit before any area. */
   readonly guide?: Rect;
   readonly pictogram?: DockPictogram;
@@ -127,6 +140,8 @@ export interface DockZone {
   readonly atPointer?: boolean;
   /** A place of a group with no box (folded): no guide, no area, no preview; only Move to offers it. */
   readonly unboxed?: boolean;
+  /** A place with no guide nor area that Move to still offers, with its preview (the content's Window beside Over). */
+  readonly listed?: boolean;
 }
 
 /** What words and rules the zones are made with. */
@@ -139,6 +154,13 @@ export interface DockContext {
   readonly windowSize?: (ref: ViewRef) => { readonly width: number; readonly height: number } | undefined;
   /** Why a view may not lie as a band at an edge (`placements.refusal`, shell §2.1, Bands); unset: it may. */
   readonly bandRefusal?: (ref: ViewRef, edge: Side) => string | undefined;
+  /**
+   * Why a view may not be put over the content or in its place (`placements.refusal`, shell §2.1), or undefined; unset:
+   * neither is a target (the content's centre is Window).
+   */
+  readonly stageRefusal?: (ref: ViewRef, placement: 'over' | 'replace') => string | undefined;
+  /** Where a view is on the stage now (`placements.placementOf`): a drop onto its own placement changes nothing. */
+  readonly placementOf?: (ref: ViewRef) => string;
 }
 
 /** A guide's size, the gap between a compass's guides, an edge guide's inset (docking Defaults). */
@@ -206,7 +228,8 @@ function compassGuide(b: Rect, at: Side | 'centre'): Rect {
 
 /**
  * Every zone the dragged view or group may be dropped on (docking L3): each group's compass (four splits and the join),
- * the content's compass (four sides of the region and Window), the shell's three edges, the tab strips' carets, the
+ * the content's compass (four sides of the region, its bands, and In place and Over for a view that allows them, else
+ * Window), the shell's three edges, the tab strips' carets, the
  * rail's carets and its slot. A target the rules refuse is a zone with its reason (`moveTarget` asked once a zone, here
  * at the drag's start); a caret that changes nothing is left out.
  */
@@ -250,7 +273,7 @@ export function dockTargets(
   };
   // A refused guide takes no area (a drop there falls to what is under it), but an edge band keeps its own: within it, a
   // drop is that edge's, refused, never the group under it.
-  const zone = (z: DockZone, refused = refusal(z.target)) =>
+  const zone = (z: DockZone & { readonly target: DockTarget }, refused = refusal(z.target)) =>
     zones.push(refused ? { ...z, ...refused, hit: z.rank === DockRank.band ? z.hit : None } : z);
   const name = (id: string) => {
     const g = findGroup(layout, id)?.group;
@@ -476,7 +499,9 @@ export function dockTargets(
       });
     }
     if (dragged.kind === 'view') bandZones(c, dragged.ref);
-    // Window (docking L2: over the content is not a drag target): a window at the pointer, its preview its size.
+    const staged = dragged.kind === 'view' && stageZones(c, dragged.ref);
+    // Window (a view that may be neither over the content nor in its place, a group): a window at the pointer, its
+    // preview its size. Beside Over and In place it has no guide nor area, and Move to still lists it.
     const ref = dragged.kind === 'view' ? dragged.ref : from?.group.active;
     const size = (ref && context.windowSize?.(ref)) || DefaultWindowSize;
     const w = Math.min(size.width, c.width);
@@ -485,15 +510,60 @@ export function dockTargets(
     const m = boxes.main;
     zone({
       target: { kind: 'float', rect: rect(mid.x - m.x, mid.y - m.y, w, h) },
-      guide: compassGuide(c, 'centre'),
-      pictogram: 'window',
-      hit: c,
+      ...(staged ? { hit: None, listed: true } : { guide: compassGuide(c, 'centre'), pictogram: 'window', hit: c }),
       preview: mid,
       label: t.dockWindow,
       rank: DockRank.contentCentre,
       owner: 'content',
       atPointer: true,
     });
+  }
+
+  /**
+   * Over and In place (shell §3.10), for a view that allows either: the centre guide In place, Over beside it (a
+   * diagonal step), the content's area away from its edges Over's (In place's when Over is refused); a refused one
+   * greyed with its reason, no area. Whether they are offered.
+   */
+  function stageZones(c: Rect, ref: ViewRef): boolean {
+    const ask = context.stageRefusal;
+    if (!ask) return false;
+    const now = context.placementOf?.(ref);
+    const reasons = { replace: ask(ref, 'replace'), over: ask(ref, 'over') };
+    if (reasons.replace !== undefined && reasons.over !== undefined) return false;
+    // the area: Over's, else In place's (one refused, or where the view is already)
+    const free = (p: 'over' | 'replace') => reasons[p] === undefined && now !== p;
+    const area = free('over') ? 'over' : free('replace') ? 'replace' : undefined;
+    const centre = compassGuide(c, 'centre');
+    const step = GuidePx + GuideGapPx;
+    const e = EdgeGuideInsetPx;
+    const places = [
+      { placement: 'replace', guide: centre, preview: c, label: t.dockInPlace },
+      {
+        placement: 'over',
+        guide: rect(centre.x + step, centre.y - step, GuidePx, GuidePx),
+        preview: rect(c.x + e, c.y + e, Math.max(0, c.width - 2 * e), Math.max(0, c.height - 2 * e)),
+        label: t.dockOver,
+      },
+    ] as const;
+    for (const p of places) {
+      const reason = reasons[p.placement];
+      const unchanged = reason === undefined && now === p.placement;
+      const refused = reason !== undefined || unchanged;
+      zones.push({
+        target: { kind: 'place', placement: p.placement },
+        guide: p.guide,
+        pictogram: p.placement,
+        hit: !refused && p.placement === area ? c : None,
+        preview: p.preview,
+        label: p.label,
+        rank: DockRank.contentCentre,
+        owner: 'content',
+        ...(refused
+          ? { refused: unchanged ? 'unchanged' : 'notPlaced', reason: unchanged ? t.dockUnchanged(title(ref)) : reason }
+          : {}),
+      });
+    }
+    return true;
   }
 
   /**

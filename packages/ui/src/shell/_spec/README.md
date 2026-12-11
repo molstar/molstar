@@ -464,13 +464,13 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
 - **The `over` home**: the view over the content's share (`contentRect`; the free rectangle under a `replace`) inset by
   `--msui-stage-edge` (8), a raised frame over the panes and the shell's chrome, under the windows (`OverHost`); the
   content dimmed to `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like
-  the maximize: never a place in the layout value nor a drop target (docking L2: a drag onto the content's centre makes
-  a window); the view placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is
-  back there and no longer over; `save()` writes it shown there (as a maximized view is saved shown;
-  `placements.saved`), and a view flagged off (`visible` false) or unregistered is no longer over. Its body and what is
-  kept for it (subject, port) stay while it is over (`ViewBodies`) and go when it leaves the placement for no place; a
-  view open in a layer (a card, a page, a modal) placed over leaves the layer, so its body is drawn once. Why a state: a
-  view over the content is a look at it for now, not an arrangement to keep; the stored layout stays one tree.
+  the maximize: never a place in the layout value (a drop on the content's Over, §3.10, is a `place` call); the view
+  placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is back there and no
+  longer over; `save()` writes it shown there (as a maximized view is saved shown; `placements.saved`), and a view
+  flagged off (`visible` false) or unregistered is no longer over. Its body and what is kept for it (subject, port) stay
+  while it is over (`ViewBodies`) and go when it leaves the placement for no place; a view open in a layer (a card, a
+  page, a modal) placed over leaves the layer, so its body is drawn once. Why a state: a view over the content is a look
+  at it for now, not an arrangement to keep; the stored layout stays one tree.
 - **Refusals**
   (`ShellViewDef.placements?: { sides?; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`,
   `placements.refusal(ref, placement, side?, by?)`): the view's own reason (read when asked: a state's reason comes and
@@ -1120,14 +1120,14 @@ person's.
 - **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
   tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
   `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's
-  splits refused), the content's compass (four `region` sides and Window, a window at the pointer; for a view's drag,
-  its outer guide at each edge a band, `{ kind: 'band', edge }`, one step past the side's guide, a guide only, no area,
-  its preview a strip along that edge of the content, `DefaultBandSize` under the cap, "Band at the top"; an edge the
-  view may not lie at greyed with its reason, `notAtEdge`, from `DockContext.bandRefusal`: §2.1, Bands), the three edge
-  guides (the left, the right beside the rail, the bottom; their bands 32 px along the shell's edge, the right one under
-  the rail's buttons), each tab strip's carets, the rail's carets between its view buttons (its head's and its strip's)
-  and its slot under the last of them (the rail's words: "Into the rail, at the end", its column folded or not). A
-  target the rules refuse is a zone with its reason (`moveTarget` asked once a zone at the start: `cannotMove`,
+  splits refused), the content's compass (four `region` sides; its centre per **Over and In place**, below; for a view's
+  drag, its outer guide at each edge a band, `{ kind: 'band', edge }`, one step past the side's guide, a guide only, no
+  area, its preview a strip along that edge of the content, `DefaultBandSize` under the cap, "Band at the top"; an edge
+  the view may not lie at greyed with its reason, `notAtEdge`, from `DockContext.bandRefusal`: §2.1, Bands), the three
+  edge guides (the left, the right beside the rail, the bottom; their bands 32 px along the shell's edge, the right one
+  under the rail's buttons), each tab strip's carets, the rail's carets between its view buttons (its head's and its
+  strip's) and its slot under the last of them (the rail's words: "Into the rail, at the end", its column folded or
+  not). A target the rules refuse is a zone with its reason (`moveTarget` asked once a zone at the start: `cannotMove`,
   `standsAlone`, `layoutLocked`, and `tooSmall`: a group under `MinGroupSize` along a split, or under 48 px wide, offers
   no split); a caret that changes nothing is not offered; a refused guide takes no area, an edge band keeps its own.
   **The guides keep clear of the stage's chrome** (`dock-clear.ts`, `DockBoxes.avoid`): the boxes of what each stage
@@ -1140,6 +1140,18 @@ person's.
   in a hidden or inert subtree are not read. Only guides move: hit areas and previews do not, and a guide is hit before
   any area. Why: a guide drawn on a control hid it and took its press (the novice pass: a guide over the stage's tool
   button at 800 px).
+- **Over and In place** (`DockContext.stageRefusal`, `placements.refusal` under the drag's rules): for a view's drag
+  whose placements allow either, the content's centre guide is In place (`replace`, its preview the content, "In place
+  of the content") and Over a diagonal step beside it (up and toward the end: the cross's corners are free; its preview
+  the content inset by `--msui-stage-edge`, "Over the content"); the content's area away from its edges is Over's hit
+  area (In place's when Over is refused or is where the view is). Their target is a `StageDrop`
+  (`{ kind: 'place', placement }`), not a move: the drop is one `place` of the person's (one undo step), the view
+  focused where it went. A refused one is greyed with the view's reason (`notPlaced`), and the one it has with
+  `dockUnchanged` (a view over the content dragged by its handle), neither with an area. A view that allows neither, and
+  a group, keep the centre's **Window** (a window at the pointer); beside Over and In place the Window zone has no guide
+  nor area (`DockZone.listed`: Move to still lists it), and Move to lists no `place` zone (its Replace and Over rows are
+  the placements'). Their pictograms: the whole filled (In place), a raised frame inside (Over). Why: a view moved
+  between over, beside and in place by its own grip is one gesture, not a menu each time.
 - **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
   only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
   the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the
@@ -1306,10 +1318,10 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `noSuchView`; `layoutsTitle`, `layoutAppliedMessage(label)`, `noSuchLayout` (a named layout's own label is the app's),
   `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
 - **The drag's targets** (§3.10; Move to's rows are the same words): `dockSplit`, `dockJoin`, `dockJoinBefore`,
-  `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow`; a dragged group `dockGroup` ("Files and 2
-  more"); `dockTooSmall`, `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons beside `cannotMove`,
-  `standsAlone`, `layoutLocked`: every refused zone carries one); and what a drop says: `moved`, `windowMoved`,
-  `moveCancelled`, `dockNowhere`.
+  `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow`, `dockInPlace`, `dockOver`; a dragged group
+  `dockGroup` ("Files and 2 more"); `dockTooSmall`, `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons
+  beside `cannotMove`, `standsAlone`, `layoutLocked`: every refused zone carries one); and what a drop says: `moved`,
+  `windowMoved`, `moveCancelled`, `dockNowhere`.
 
 ## 7. Configuration
 

@@ -196,6 +196,10 @@ export interface ShellLabels {
   readonly dockContent: (side: Side) => string;
   /** A window (a drop on the content's centre, or outside every target). */
   readonly dockWindow: string;
+  /** The content's centre: the view in the content's place (shell §3.10, `replace`). */
+  readonly dockInPlace: string;
+  /** Beside the content's centre and its area: the view over the content (shell §3.10, `over`). */
+  readonly dockOver: string;
   /** A group dragged by its header: its open view and how many more. */
   readonly dockGroup: (title: string, more: number) => string;
   /** Why a group offers no split: under its least size. */
@@ -359,6 +363,8 @@ export const DefaultShellLabels: ShellLabels = {
   dockContent: (side) =>
     side === 'top' ? 'Above the content' : side === 'bottom' ? 'Below the content' : `Split ${side} of the content`,
   dockWindow: 'Window',
+  dockInPlace: 'In place of the content',
+  dockOver: 'Over the content',
   dockGroup: (title, more) => (more > 0 ? `${title} and ${more} more` : title),
   dockTooSmall: (title) => `${title} is too small to split`,
   moved: (title, where) => `Moved ${title}: ${where}`,

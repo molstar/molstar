@@ -183,6 +183,9 @@ export function dockPlaces(
     windowSize: (r) => shell.view(r)?.size,
     // the view's own refusal of an edge (shell §2.1, Bands); the lock and the rules are the zone's own
     bandRefusal: (r, edge) => shell.placements.refusal(r, 'band', edge, 'app'),
+    // over the content and in its place (shell §3.10): under the same rules, the view's own reasons first
+    stageRefusal: (r, placement) => shell.placements.refusal(r, placement, undefined, by),
+    placementOf: (r) => shell.placements.placementOf(r),
   });
   return { boxes, zones };
 }

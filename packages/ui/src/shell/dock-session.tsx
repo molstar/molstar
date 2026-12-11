@@ -300,6 +300,7 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
       target = { kind: 'float', rect: { x: f.x - m.x, y: f.y - m.y, width: f.width, height: f.height } };
       where = t.dockWindow;
     } else if (z && !z.refused) {
+      if (z.target.kind === 'place') return dropPlace(d, z.target.placement, z.label);
       target = z.target;
       where = z.label;
     } else if (z?.refused) return say(z.reason ?? (z.refused === 'unchanged' ? t.layoutUnchanged : t.dockNowhere));
@@ -324,12 +325,25 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
     if (lead) hooks.focusView(lead);
   };
 
+  /**
+   * Over the content or in its place (shell §3.10): one `place` of the person's (one undo step); refused, its reason
+   * said and nothing moved.
+   */
+  const dropPlace = (d: Drag, placement: 'over' | 'replace', where: string) => {
+    const { dragged } = d.source;
+    if (dragged.kind !== 'view') return;
+    const r = shell.place(dragged.ref, placement, undefined, { by: 'person' });
+    if (!r.ok) return say(r.reason);
+    say(t.moved(d.title, where));
+    hooks.focusView(dragged.ref);
+  };
+
   /** A window's drop (docking L4): on a guide it docks there; elsewhere it stays where it was moved. One step. */
   const dropWindow = (d: Drag, w: WindowDrag, z: DockZone | undefined) => {
     const moved = windowMove.moved;
     const { x, y } = windowMove.rect;
     windowMove.end();
-    if (z && !z.refused) {
+    if (z && !z.refused && z.target.kind !== 'place') {
       const lead = findGroup(shell.layout.value, w.id)?.group.active;
       const refused = shell.moveGroup(w.id, z.target, { by: 'person' });
       if (!refused) {
