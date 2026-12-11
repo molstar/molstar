@@ -565,12 +565,24 @@ export class ShellModel extends ShellPresentation {
 
   /**
    * Closes a view where it is (shell §2, close; docking L2, one close rule): a card, page or modal leaves its layer; a
-   * placed view is hidden in its place, kept wherever it is (`show` puts it back there); an instance leaves the layout.
+   * placed view is hidden in its place, kept wherever it is (`show` puts it back there), one with a docked home placed on
+   * the stage goes home; an instance leaves the layout.
    * Refused for the person when the view is `removable: false` (`Refusal`).
    */
   close(ref: ViewRef, options?: ActOptions): Refusal | undefined {
     return batch(() => {
       if (this.#chrome.closeLayer(ref)) return undefined;
+      // placed with a docked home (shell §2.1, A docked home): closed, it goes home, as `off` does
+      const p = this.placements;
+      if (
+        p.homeBound(ref) &&
+        !p.holds(ref) &&
+        p.placementOf(ref) !== 'off' &&
+        !p.refusal(ref, 'home', undefined, options?.by)
+      ) {
+        this.place(ref, 'home', undefined, options);
+        return undefined;
+      }
       const refused = this.#acts.closeRefusal(ref, options?.by);
       const title = this.paneTitle(ref).value;
       if (!refused) this.#act(options, () => this.#moves.close(ref));

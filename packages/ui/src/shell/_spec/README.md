@@ -568,11 +568,12 @@ first load, and the drag loads as any drag's (§3.10). Why: a view drawn by the 
   drawing laid over the canvas), not beside.
 - **A docked home** (`placements.home: true`, the view's `home` a docked group: its tab; `homeBound`, `atHome`): placed
   on the stage the view leaves its tab (beside, a band: out of its group; over, in place: hidden in its tab's place),
-  its group showing the next view; `off`, and `place(ref, 'home')` for any view whose home is a docked group, return it
-  there (out of over or in place, its maximize ended, `dock` at its `order`), shown and active, one act of the person's
-  (one undo step). The way home is a move: refused by the lock, the person's `off` hides it where it is. The focus that
-  left with the view (its frame, its pane, a menu's button gone with it) goes to its tab there; the focus anywhere else
-  stays. Why: a part that lives in a column and is taken out over or beside the content goes back where it was.
+  its group showing the next view; `off`, a close of it placed (its pane's ✕, a band's: one rule for closing it), and
+  `place(ref, 'home')` for any view whose home is a docked group, return it there (out of over or in place, its maximize
+  ended, `dock` at its `order`), shown and active, one act of the person's (one undo step). The way home is a move:
+  refused by the lock, the person's `off` hides it where it is. The focus that left with the view (its frame, its pane,
+  a menu's button gone with it) goes to its tab there; the focus anywhere else stays. Why: a part that lives in a column
+  and is taken out over or beside the content goes back where it was.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).

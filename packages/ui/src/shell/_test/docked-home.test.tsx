@@ -96,6 +96,28 @@ describe('a docked home (`placements.home`)', () => {
     expect(groupOf(m, 'files')!.active).toBe('files');
   });
 
+  it('its pane’s ✕ beside the content returns it home, as off does; one undo step', () => {
+    const m = mount(true);
+    m.shell.place('files', 'beside', 'right', { by: 'person' });
+    flush();
+    const pane = m.frame('files')!;
+    expect(groupOf(m, 'files')!.id).not.toBe(groupOf(m, 'outline')!.id);
+    pane.querySelector<HTMLElement>('button[aria-label="Close Files"]')!.click();
+    flush();
+    expect(groupOf(m, 'files')!.views).toEqual(['files', 'outline', 'notes']);
+    expect(groupOf(m, 'files')!.active).toBe('files');
+    expect(m.shell.layout.value.hidden).not.toContain('files');
+    m.shell.undoLayout();
+    expect(m.shell.placements.placed('files')).toEqual({ placement: 'beside', side: 'right' });
+  });
+
+  it('a close at home hides it there, as for any view', () => {
+    const m = mount(true);
+    m.shell.close('files', { by: 'person' });
+    expect(m.shell.layout.value.hidden).toContain('files');
+    expect(m.shell.placements.atHome('files')).toBe(true);
+  });
+
   it('the toolbar item’s press takes it out and back', () => {
     const m = mount(true);
     const item = placementItem(m.shell, 'files');
