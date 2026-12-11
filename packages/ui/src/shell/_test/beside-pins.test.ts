@@ -70,7 +70,7 @@ describe('docked beside, as it stands', () => {
     const columns = root.children as (LayoutNode & { kind: 'split'; size?: number })[];
     // the node that takes the rest keeps no size: the second column, and the second cell of each
     expect(columns.map((c) => c.size)).toEqual([undefined, 500]);
-    expect(columns.map((c) => (c.children as { size?: number }[])[1].size)).toEqual([300, 300]);
+    expect(columns.map((c) => (c.children as readonly { size?: number }[])[1].size)).toEqual([300, 300]);
     expect(columns[0].children[0].kind).toBe('content');
   });
 
