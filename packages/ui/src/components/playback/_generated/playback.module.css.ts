@@ -35,6 +35,8 @@ export const classes = {
   'listRows': 'msui-playback-listRows',
   'listRowsContent': 'msui-playback-listRowsContent',
   'listTitle': 'msui-playback-listTitle',
+  'mark': 'msui-playback-mark',
+  'marks': 'msui-playback-marks',
   'plain': 'msui-playback-plain',
   'playbackBar': 'msui-playback-playbackBar',
   'position': 'msui-playback-position',
@@ -45,6 +47,7 @@ export const classes = {
   'stepFooter': 'msui-playback-stepFooter',
   'stepRow': 'msui-playback-stepRow',
   'title': 'msui-playback-title',
+  'track': 'msui-playback-track',
 } as const;
 
 defineStyles('components/playback/playback.module.css', `@layer msui.components {
@@ -270,6 +273,75 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   }
 }
 
+.msui-playback-track {
+  --msui-knob-half: 5px;
+  min-width: 40px;
+  margin: 0 var(--msui-space-2);
+  flex: 96px;
+  align-items: center;
+  display: flex;
+  position: relative;
+
+  & > .msui-playback-scrubber {
+    flex: auto;
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+.msui-playback-marks {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.msui-playback-mark {
+  top: calc(50% - 6px);
+  cursor: pointer;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  place-items: center;
+  width: 8px;
+  height: 12px;
+  padding: 0;
+  display: grid;
+  position: absolute;
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 4px);
+
+  &:before {
+    content: "";
+    background: var(--msui-text-muted);
+    border-radius: 1px;
+    width: 2px;
+    height: 6px;
+  }
+
+  &[data-glyph="dot"]:before {
+    border-radius: 50%;
+    width: 6px;
+  }
+
+  &[data-glyph="diamond"]:before {
+    width: 4px;
+    height: 4px;
+    rotate: 45deg;
+  }
+
+  &:hover:before, &:focus-visible:before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    border-radius: var(--msui-radius-sm);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
 .msui-playback-speed {
   flex: none;
   margin-inline-start: var(--msui-space-1);
@@ -443,7 +515,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 @container msui-row-content (width < 200px) {
-  .msui-playback-bar > .msui-playback-scrubber {
+  .msui-playback-bar > .msui-playback-scrubber, .msui-playback-bar > .msui-playback-track {
     margin-inline: var(--msui-space-1);
   }
 }

@@ -11,7 +11,7 @@
 
 import { derive, isState, State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { type Child, effect, frameState, Show, uniqueId } from '../../dom/index.js';
+import { type Child, effect, For, frameState, onCleanup, rovingFocus, Show, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
@@ -20,8 +20,11 @@ import { classes } from './_generated/playback.module.css.js';
 import type { PlaybackLabels } from './labels.js';
 import { Lead, labelsOf, None, PlayButton } from './playback.js';
 import {
+  clamped,
+  type TimelineMark,
   type TimelineModel,
   type PositionFormat,
+  formatPosition,
   timelineKind,
   timelinePosition,
   timelineShown,
@@ -45,6 +48,11 @@ export interface TimelineRowProps {
   format?: PositionFormat;
   /** The host's own controls at the row's end, after the speed (a playback mode's menu, a periodic box's). */
   actions?: () => Child;
+  /**
+   * Times worth going to (timed and counted rows): ticks on the scrubber's track, each a button that seeks to its `at`,
+   * its words in the tip; one Tab stop after the scrubber, the arrows between them (playback §3, timeline rows).
+   */
+  marks?: ReadonlyState<readonly TimelineMark[]> | readonly TimelineMark[];
 }
 
 /**
@@ -151,6 +159,39 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
     const i = at.value + by;
     model.seek?.(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
   };
+  const scrubber = (
+    <input
+      class={classes.scrubber}
+      type="range"
+      min="0"
+      max={max}
+      step={timed ? derive(model.step ?? None, (s) => (s && s > 0 ? String(s) : 'any')) : '1'}
+      value={derive(at, String)}
+      style={{ '--msui-progress': progress }}
+      aria-label={timed ? labels.time : labels.frame}
+      aria-valuetext={valueText}
+      disabled={!model.seek}
+      onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
+    />
+  ) as HTMLInputElement;
+  // With marks, the scrubber and its marks over it take its place in the row (the Tab order: the scrubber, the marks).
+  const track =
+    props.marks === undefined ? (
+      scrubber
+    ) : (
+      <span class={classes.track}>
+        {scrubber}
+        <Marks
+          marks={held(props.marks, [])}
+          model={model}
+          end={derive(length, (n) => (timed ? n : n - 1))}
+          timed={timed}
+          labels={labels}
+          format={props.format ?? formatPosition}
+          scrubber={scrubber}
+        />
+      </span>
+    );
   return (
     <div
       class={classes.bar}
@@ -169,19 +210,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       <span class={classes.counter} data-tip-overflow="">
         {position}
       </span>
-      <input
-        class={classes.scrubber}
-        type="range"
-        min="0"
-        max={max}
-        step={timed ? derive(model.step ?? None, (s) => (s && s > 0 ? String(s) : 'any')) : '1'}
-        value={derive(at, String)}
-        style={{ '--msui-progress': progress }}
-        aria-label={timed ? labels.time : labels.frame}
-        aria-valuetext={valueText}
-        disabled={!model.seek}
-        onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
-      />
+      {track}
       {timed ? null : (
         <Button
           variant="ghost"
@@ -280,6 +309,66 @@ function Speed(props: { model: TimelineModel; labels: PlaybackLabels }) {
         value={derive(model.speed, String)}
         onChange={(v) => model.setSpeed?.(Number(v))}
       />
+    </span>
+  );
+}
+
+/**
+ * A row's marks on its track (playback §3, timeline rows): a button each at its place, pressed to seek there, its words
+ * in the tip; out of the track's range, none. One Tab stop, ← → between them (stopping at the ends), Home and End. A
+ * mark removed with the focus gives it to the mark now in its place (else the last), and with none left to the scrubber.
+ */
+function Marks(props: {
+  marks: ReadonlyState<readonly TimelineMark[]>;
+  model: TimelineModel;
+  /** The track's last position (a timed model's duration, a counted model's last frame). */
+  end: ReadonlyState<number>;
+  timed: boolean;
+  labels: PlaybackLabels;
+  format: PositionFormat;
+  scrubber: HTMLElement;
+}) {
+  const { model, labels, end } = props;
+  const format = clamped(props.format);
+  const shown = derive([props.marks, end], (marks, e) => marks.filter((m) => m.at >= 0 && m.at <= e));
+  let group: HTMLElement | undefined;
+  // Read before the list changes (this effect is the list's elder): the focused mark's place, given back after.
+  effect(shown, () => {
+    const buttons = group ? [...group.querySelectorAll<HTMLElement>('button')] : [];
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    queueMicrotask(() => {
+      if (!group?.isConnected || group.contains(document.activeElement)) return;
+      const left = [...group.querySelectorAll<HTMLElement>('button')];
+      (left[Math.min(at, left.length - 1)] ?? props.scrubber).focus();
+    });
+  });
+  const place = (at: number) => derive(end, (e) => String(e > 0 ? at / e : 0));
+  const said = (at: number) => (props.timed ? format(at, 'seconds') : format(at + 1, 'frames'));
+  return (
+    <span
+      class={classes.marks}
+      role="group"
+      aria-label={labels.marks}
+      ref={(el: HTMLElement) => {
+        group = el;
+        onCleanup(rovingFocus(el, { items: 'button', axis: 'horizontal', wrap: false }));
+      }}
+    >
+      <For each={shown}>
+        {(mark) => (
+          <button
+            type="button"
+            class={classes.mark}
+            data-glyph={mark.glyph ?? 'tick'}
+            style={{ '--msui-at': place(mark.at) }}
+            data-tip={mark.label}
+            aria-label={labels.mark(mark.label, said(mark.at))}
+            disabled={!model.seek}
+            onClick={() => model.seek?.(mark.at)}
+          />
+        )}
+      </For>
     </span>
   );
 }

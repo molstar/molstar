@@ -55,6 +55,17 @@ export interface TimelineModel {
   setSpeed?(speed: number): void;
 }
 
+/**
+ * A time worth going to, drawn on a timed or counted row's track (playback §3, timeline rows): `at` in the model's own
+ * unit (a time in seconds, a 0-based frame: what `seek` takes), `label` its words (the tip, its name).
+ */
+export interface TimelineMark {
+  readonly at: number;
+  readonly label: string;
+  /** How it is drawn: a tick (default), a dot, a diamond. */
+  readonly glyph?: 'tick' | 'dot' | 'diamond';
+}
+
 export type TimelineKind = 'timed' | 'counted' | 'durationless';
 
 /** A model's kind: by what it knows, a duration first. */

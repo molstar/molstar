@@ -94,6 +94,14 @@ story's scenes, a recording's frames, a spin) is the app's.
   (Chromium, heavy lane: the components' markup and CSS in a page) and reads the boxes for every kind, speed and column
   width from 180 up, and the bar's layouts from 240 up (its least with every part; a narrower container takes
   `compact`).
+- **Timeline rows' marks** (`marks`, `TimelineMark`: `at` in the model's unit, what `seek` takes; `label`; `glyph` tick,
+  dot or diamond; a state or a list): drawn on a timed or counted row's track (none past its ends; a durationless row
+  has no track), each a button that seeks to `at`, a 6 px tick in an 8 × 12 px target, its words in the tip and its name
+  the words and the place ("Bound, 0.5 s", `labels.mark`). One Tab stop after the scrubber (`labels.marks` names the
+  group), ← → between them stopping at the ends, Home, End; a mark removed with the focus gives it to the mark in its
+  place, else the last, and with none left to the scrubber. Why one stop: a long run of marks is not a long run of Tabs,
+  and the scrubber comes first (it says where it is). A place is from the knob's centre at either end, so a mark at the
+  scrubber's value sits under the knob. With marks the scrubber and its marks are one track in its place.
 - **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
   the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
   `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote
@@ -164,7 +172,8 @@ story's scenes, a recording's frames, a spin) is the app's.
 
 `_test/models.test.ts` (Node, fake timers: stepping, the three kinds, what is said, no timer while paused),
 `without-title.test.ts`, `playback.test.tsx` (jsdom: which rows show, presses and scrubs reach the model, axe),
-`bar-model.test.ts` (Node, fake timers: shown, the clip's button by state, steps and clips, no timer while idle),
-`playback-bar.test.tsx` (jsdom: groups in order, presses and scrubs, disabled with why, loop mark or toggle, layouts,
-frames, axe). Stories: UI › Playback (Stepper, Timeline, Durationless, StepCard, Deck); UI › Playback bar (Full,
-Compact, States, Frames, InStage, InStagePhone, Folded, NoAnimation, InCard).
+`timeline-clocks.test.tsx` (jsdom: a row's marks, their keys and focus), `bar-model.test.ts` (Node, fake timers: shown,
+the clip's button by state, steps and clips, no timer while idle), `playback-bar.test.tsx` (jsdom: groups in order,
+presses and scrubs, disabled with why, loop mark or toggle, layouts, frames, axe). Stories: UI › Playback (Stepper,
+Timeline, Durationless, StepCard, Deck); UI › Playback bar (Full, Compact, States, Frames, InStage, InStagePhone,
+Folded, NoAnimation, InCard).

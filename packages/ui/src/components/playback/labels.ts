@@ -63,6 +63,10 @@ export interface PlaybackLabels {
   restart: string;
   /** The speed choice's name. */
   speed: string;
+  /** A timeline row's marks: their group's name. */
+  marks: string;
+  /** A mark's name, from its words and its formatted position: "Binding, 1.2 s". */
+  mark: (label: string, at: string) => string;
   /** A speed as a choice says it: "1×". */
   speedValue: (speed: number) => string;
   mute: string;
@@ -134,6 +138,8 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   stepOncePlaying: 'One step (pause first)',
   restart: 'Restart',
   speed: 'Speed',
+  marks: 'Marks',
+  mark: (label, at) => `${label}, ${at}`,
   speedValue: (speed) => `${speed}×`,
   mute: 'Mute',
   bar: 'Playback',

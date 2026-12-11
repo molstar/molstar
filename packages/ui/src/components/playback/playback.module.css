@@ -263,6 +263,81 @@
   }
 }
 
+/* A scrubber with marks (playback §3, timeline rows): the track holds the scrubber and its marks over it, in the
+   scrubber's place; a position is drawn from the knob's centre at either end (half its 10 px from each edge). */
+.track {
+  --msui-knob-half: 5px;
+
+  position: relative;
+  display: flex;
+  flex: 1 1 96px;
+  align-items: center;
+  min-width: 40px;
+  margin: 0 var(--msui-space-2);
+
+  & > .scrubber {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+/* The marks over the track: the pointer reaches the scrubber between them. */
+.marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* A mark: a 6 px tick across the track, in a press target 8 px wide and 12 px high centred on its place. */
+.mark {
+  position: absolute;
+  top: calc(50% - 6px);
+  inset-inline-start: calc(var(--msui-knob-half) + var(--msui-at, 0) * (100% - 2 * var(--msui-knob-half)) - 4px);
+  display: grid;
+  place-items: center;
+  width: 8px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &::before {
+    content: "";
+    width: 2px;
+    height: 6px;
+    border-radius: 1px;
+    background: var(--msui-text-muted);
+  }
+
+  &[data-glyph="dot"]::before {
+    width: 6px;
+    border-radius: 50%;
+  }
+
+  &[data-glyph="diamond"]::before {
+    width: 4px;
+    height: 4px;
+    rotate: 45deg;
+  }
+
+  &:hover::before,
+  &:focus-visible::before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    border-radius: var(--msui-radius-sm);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
 .speed {
   display: inline-flex;
   flex: none;
@@ -452,7 +527,8 @@
 /* Its fixed parts (buttons, the speed, a scrubber's least width) are what a row cannot drop: a counted row, which has
    the most of them, makes room for them at the least width by a tighter scrubber, then by dropping the speed. */
 @container msui-row-content (width < 200px) {
-  .bar > .scrubber {
+  .bar > .scrubber,
+  .bar > .track {
     margin-inline: var(--msui-space-1);
   }
 }
