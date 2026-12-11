@@ -523,6 +523,13 @@ two ways. Why: a drawing over the content whose marks never mix with the content
   content back. A property of the view, not a placement of its own. The content keeps running under it (pausing it is
   the app's). Why: a view put in the canvas's place keeps the line and the strips the person works with.
 
+- **A grid over the free rectangle** (`arrangeGrid`, `grid(refs, shape)`): the cells are even over the region's box,
+  under `over` the free rectangle the docked parts leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`
+  (columns × rows) places the content and `refs` as the cells in one call and one undo step, the content first, then
+  `refs` in their order (as many as the shape has cells), the other panes beside the content closed; a view refusing
+  `beside` refuses it and nothing changes. Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the
+  main area came out unequal under `over`.
+
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
 
@@ -684,9 +691,10 @@ into the other):
   only while the shape holds (normalize drops it when a pane is split or closed). A cell's splitter lights its line's
   others with it (hovered, focused, dragged: `data-linked`, `gridPeers`), so the line across reads as one.
   `arrangeGrid(columns?)` (the pane menu's Arrange as a grid, `view.grid-panes`): every pane that shows, the content
-  first, in columns filled top to bottom, equal sizes over the main area (asked before the main area is measured: again
-  at its first size, unless a reset or a restore came first); a full grid is lined up, one with a short column is not. A
-  group that does not show keeps a place after the grid's lines (no room; the grid is then not lined up).
+  first, in columns filled top to bottom, equal sizes over the region's box (the free rectangle under `over`) (asked
+  before the main area is measured: again at its first size, unless a reset or a restore came first); a full grid is
+  lined up, one with a short column is not. A group that does not show keeps a place after the grid's lines (no room;
+  the grid is then not lined up).
 - **A drag** moves a view beside the content, onto a pane's edge or into its tabs (§3.10), as the layout menu does.
 
 ## 3. The views

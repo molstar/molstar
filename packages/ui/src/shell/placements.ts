@@ -28,7 +28,7 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { DefaultBandEdges, keyOf, regionSizeOf, type StagePlacement, viewIdOf } from './shell-types.js';
+import { DefaultBandEdges, type GridShape, keyOf, regionSizeOf, type StagePlacement, viewIdOf } from './shell-types.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
@@ -428,6 +428,46 @@ export class StagePlacements {
     if (after.placement !== 'off') this.#last.set(ref, after);
     this.#moved.set({ ref, from: before, to: after, motion: motionOf(before, after) });
     return { ok: true, changed: true };
+  }
+
+  /**
+   * The content and `refs` as a grid's cells (`ShellModel.grid`, shell §2.1): each refused beside, nothing changes; the
+   * panes beside the content not among them closed, each placed beside, then the grid arranged in their order.
+   */
+  grid(
+    refs: readonly ViewRef[],
+    shape: GridShape,
+    rules: MoveRules,
+    arrange: (columns: number, order: readonly ViewRef[]) => void,
+  ): PlaceResult {
+    const s = this.#shell;
+    const cells = refs.slice(0, shape === '2x2' ? 3 : 1);
+    const by = rules.person ? 'person' : 'app';
+    for (const ref of cells) {
+      const reason = this.refusal(ref, 'beside', undefined, by);
+      if (reason) return { ok: false, reason };
+    }
+    return batch((): PlaceResult => {
+      for (const ref of this.#besideContent()) if (!cells.includes(ref)) s.close(ref, { by });
+      for (const ref of cells) {
+        const r = this.place(ref, 'beside', undefined, rules);
+        if (!r.ok) return r;
+      }
+      arrange(shape === '1x2' ? 1 : 2, cells);
+      return { ok: true, changed: true };
+    });
+  }
+
+  /** The views that show beside the content now (each region pane's view on screen). */
+  #besideContent(): ViewRef[] {
+    const s = this.#shell;
+    const out: ViewRef[] = [];
+    const walk = (n: LayoutNode | undefined) => {
+      if (n?.kind === 'split') for (const c of n.children) walk(c);
+      else if (n?.kind === 'group' && n.active && !n.fold && s.shows(n.active)) out.push(n.active);
+    };
+    walk(mainNode(s.layout.value).root);
+    return out;
   }
 
   /**

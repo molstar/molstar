@@ -104,6 +104,9 @@ export function regionSizeOf(
   return Math.round((share / 100) * (side === 'left' || side === 'right' ? free.width : free.height));
 }
 
+/** A grid's shape, columns × rows (`ShellModel.grid`; shell §2.1, A grid over the free rectangle). */
+export type GridShape = '2x1' | '1x2' | '2x2';
+
 /** A card's largest size when its view gives none (`ViewPlacements.cardMax`; shell §2.1). */
 export const CardMax = Object.freeze({ width: 960, height: 640 });
 

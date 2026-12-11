@@ -44,6 +44,7 @@ import { hasShown } from './view-helpers.js';
 import {
   type ActOptions,
   type Docking,
+  type GridShape,
   type Insets,
   isLayerHome,
   keyOf,
@@ -161,6 +162,8 @@ export class ShellModel extends ShellPresentation {
    * camera centres and a card lies.
    */
   readonly contentInsets: ReadonlyState<StageInsets>;
+  /** The part of the main area no docked part covers (the region's box: a grid is even over it). */
+  readonly #docked: ReadonlyState<Rect>;
   readonly #stageChrome = new State<StageChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
 
   constructor(options: ShellOptions = {}) {
@@ -211,6 +214,7 @@ export class ShellModel extends ShellPresentation {
       personAct: () => this.#acts?.inStep ?? false,
       desktop: () => this.#chrome.modeState.value === 'desktop',
       unmaximize: () => this.#maximized.set(undefined),
+      gridArea: () => this.#docked.value,
     });
     this.#panes = new PaneState({
       layout: this.#layout,
@@ -228,6 +232,7 @@ export class ShellModel extends ShellPresentation {
     this.#activePane = this.#panes.activeState;
     const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
+    this.#docked = f.docked;
     this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
     this.contentInsets = derive(
       [f.contentBoxInsets, this.#panes.insets('content'), this.#stageChrome],
@@ -772,6 +777,18 @@ export class ShellModel extends ShellPresentation {
   /** What the stage's line and bottom row take (`Stage`'s `onChrome`): `contentInsets` keeps clear of them. */
   setChrome(chrome: StageChrome): void {
     this.#stageChrome.set({ top: Math.max(0, chrome.top), bottom: Math.max(0, chrome.bottom) });
+  }
+
+  /**
+   * The content and `refs` as the cells of a grid (shell §2.1, A grid over the free rectangle), in one call and one undo
+   * step: `2x1` side by side, `1x2` one over the other, `2x2` four; the content first, then `refs` in their order (as
+   * many as the shape has cells). The other panes beside the content are closed. Refused (a view that may not lie beside
+   * the content), nothing changes.
+   */
+  grid(refs: readonly ViewRef[], shape: GridShape, options?: ActOptions): PlaceResult {
+    return this.#act(options, (rules) =>
+      this.placements.grid(refs, shape, rules, (columns, order) => this.#sizing.arrangeGrid(columns, order)),
+    )!;
   }
 
   /** The stage's chrome as last told (`setChrome`). */

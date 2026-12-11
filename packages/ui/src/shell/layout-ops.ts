@@ -349,8 +349,8 @@ export function gridPeers(layout: ShellLayout, id: string): readonly string[] {
 
 /**
  * The main area's region as a grid (shell §2.1): its panes that show (the app's content first, then the docked groups
- * in order; `shows`, default every group) in `columns` columns (default the square root, rounded up), filled top to
- * bottom; equal sizes over `area` (px). A full grid is lined up (`grid`); one with a short last column is not (its lines
+ * in order, or in `order` by their views; `shows`, default every group) in `columns` columns (default the square root,
+ * rounded up), filled top to bottom; equal sizes over `area` (px: the region's box, the free rectangle under `over`). A full grid is lined up (`grid`); one with a short last column is not (its lines
  * would not match). A group that does not show (its views flagged off) keeps a place after the grid, taking no room.
  */
 export function arrangeGrid(
@@ -358,6 +358,7 @@ export function arrangeGrid(
   area: { width: number; height: number },
   columns?: number,
   shows: (g: GroupNode) => boolean = () => true,
+  order?: readonly ViewRef[],
 ): ShellLayout {
   const main = mainNode(layout);
   if (!main.root) return layout;
@@ -369,6 +370,14 @@ export function arrangeGrid(
     else if (n.kind === 'group') (shows(n) ? panes : rest).push(withoutSize(n));
   };
   walk(main.root);
+  // the cells in `order` (shell §2.1, A grid over the free rectangle: `grid`), after the content, the rest after them
+  if (order) {
+    const at = (n: LayoutNode) => {
+      const i = n.kind === 'group' ? order.indexOf(n.active ?? n.views[0]) : -1;
+      return n.kind === 'content' ? -1 : i < 0 ? order.length : i;
+    };
+    panes.sort((a, b) => at(a) - at(b));
+  }
   const cols = Math.max(1, Math.min(panes.length, Math.round(columns ?? Math.ceil(Math.sqrt(panes.length)))));
   const rows = Math.ceil(panes.length / cols);
   const width = Math.round(area.width / cols) || DefaultGroupSize;
