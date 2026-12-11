@@ -26,7 +26,7 @@ import { classes } from './_generated/toolbar-line.module.css.js';
 import { ToolChip, type ToolChipProps } from './stage.js';
 import type { StageModel } from './stage-model.js';
 import { toolRow } from './toolbar.js';
-import { type LineFit, LineSizes, ToolbarLineModel } from './toolbar-line-model.js';
+import { type LineFit, LineSizes, plainItems, ToolbarLineModel } from './toolbar-line-model.js';
 
 // The toolbar line (stage §3.2): one line over the content, in the stage's `toolbar` slot. Its segments in one order:
 // the chip, the tools (a toggle group), the options, the view; an empty segment is not drawn, and nothing is drawn while
@@ -207,9 +207,11 @@ export function ToolbarLine(props: ToolbarLineProps) {
     derive([tools, options, view], (t, o, v) => [t, o, v] as const),
     ([t, o, v]) =>
       model.setItems(
-        t.length,
-        o.map((x) => x.width),
-        v.length,
+        plainItems(
+          t.length,
+          o.map((x) => x.width),
+          v.length,
+        ),
       ),
   );
   if (props.width) bind(props.width, (w) => model.setFree(w));

@@ -4,19 +4,50 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { type ReadonlyState, State, type Subscription } from '@molstar/core/reactive';
 import type { StageTimers } from './stage-model.js';
 
 // The toolbar line's state (stage §3.2), DOM-free: its fit, widths in and a fit out (`lineFit`, pure), refitted only
 // when a width or an item changes (a write or a resize), never per frame; and its idle hide, on injectable timers.
 
-/** How the line fits: every segment (`full`), the view as one menu (`view-menu`), or the whole line one menu. */
-export type LineFit = 'full' | 'view-menu' | 'one-menu';
+/**
+ * How the line fits: every item in its own form (`full`), some of the view in its one menu (`view-menu`), the tools
+ * folded into the line's one menu (`one-menu`), or compact with the items kept (`compact`: the active tool, the
+ * activity narrow, the subject's icon, the rest in the view's menu).
+ */
+export type LineFit = 'full' | 'view-menu' | 'one-menu' | 'compact';
 
-/** The line's fit and how many of the options' fields are on it (the rest under its ⋯). */
+/**
+ * An item's form: `full` (icon and words, or a field at its width), `icon` (its words the tip), `narrow` (an activity's
+ * icons), `min` (the subject at its least width), `menu` (a row of its segment's menu or of the line's one menu).
+ */
+export type LineForm = 'full' | 'icon' | 'narrow' | 'min' | 'menu';
+
+/** Where an item is drawn, in the line's order (the chip first, never an item). */
+export type LineSegment = 'tools' | 'activity' | 'subject' | 'option' | 'view';
+
+/** One item of the fit: its segment, its priority and its ladder of forms with their widths (px). */
+export interface LineItem {
+  readonly segment: LineSegment;
+  /** Higher yields later; ties go to the later item. */
+  readonly priority: number;
+  /** Its forms, widest first. */
+  readonly forms: readonly LineForm[];
+  /** Each form's width (px), declared or measured once; a `menu` form's is 0. */
+  readonly widths: readonly number[];
+  /** Kept on the line under compact, in its last form that is not `menu`. */
+  readonly keep?: boolean;
+}
+
+/** The items' default priorities (stage §3.2, Items yield by priority): the line's order without priorities. */
+export const LinePriority = { option: 10, view: 20, subject: 25, tools: 30, activity: 40 } as const;
+
+/** The line's fit, how many option fields are on it (the rest under its ⋯) and each item's form. */
 export interface LineLayout {
   readonly fit: LineFit;
   readonly shown: number;
+  /** Each item's form: an index into its `forms`, in the items' order. */
+  readonly steps: readonly number[];
 }
 
 /** Below this free width (px) the view segment is one menu (`ToolbarLineProps.viewMenuBelow`'s default). */
@@ -24,7 +55,8 @@ export const ToolbarLineViewMenuBelow = 800;
 
 /**
  * The line's declared sizes (px), as its styles draw them: the edge in from the free rectangle, the gap between
- * segments, a segment's pad, a button, the gap between fields, the options' ⋯ and the "View" menu's button.
+ * segments, a segment's pad, a button, the gap between fields, the options' ⋯, the "View" menu's button and a tool
+ * group's separator (a hairline a unit in on each side).
  */
 export const LineSizes = {
   edge: 8,
@@ -34,9 +66,10 @@ export const LineSizes = {
   fieldGap: 4,
   more: 28,
   viewMenu: 72,
+  separator: 9,
 } as const;
 
-/** What the fit reads: widths in px (declared or measured once), counts of buttons. */
+/** What the fit reads: widths in px (declared or measured once). */
 export interface LineWidths {
   /** The free width: the content's rectangle's (the line is `LineSizes.edge` in from each side); 0 while unknown. */
   readonly free: number;
@@ -44,71 +77,179 @@ export interface LineWidths {
   readonly compact: boolean;
   /** The chip's width (measured); 0 without one. */
   readonly chip: number;
-  /** The tool group's buttons. */
-  readonly tools: number;
-  /** The options' fields' declared widths, in order. */
-  readonly options: readonly number[];
-  /** The view segment's buttons. */
-  readonly view: number;
   readonly viewMenuBelow: number;
+  /** The items, in the line's order (`plainItems` for a line of plain tools, fields and view buttons). */
+  readonly items?: readonly LineItem[];
+  /** Without `items`: the tool group's buttons, the fields' declared widths and the view's buttons, at their defaults. */
+  readonly tools?: number;
+  readonly options?: readonly number[];
+  readonly view?: number;
 }
 
-/** The fields that fit in `room` px, in order, keeping room for the ⋯ while any is left out. */
-function fieldsIn(room: number, options: readonly number[]): number {
+const ToolForms: readonly LineForm[] = ['full', 'menu'];
+const FieldForms: readonly LineForm[] = ['full', 'menu'];
+const ViewForms: readonly LineForm[] = ['full', 'icon', 'menu'];
+
+/** A line of plain tools (`tools` buttons), fields (their widths) and view buttons (`view`), each at its defaults. */
+export function plainItems(tools: number, options: readonly number[], view: number): LineItem[] {
   const s = LineSizes;
-  let used = 0;
-  let shown = 0;
-  for (let i = 0; i < options.length; i++) {
-    const width = (i > 0 ? s.fieldGap : 0) + options[i];
-    const more = i + 1 < options.length ? s.fieldGap + s.more : 0;
-    if (used + width + more > room) break;
-    used += width;
-    shown++;
+  const items: LineItem[] = [];
+  if (tools > 0)
+    items.push({ segment: 'tools', priority: LinePriority.tools, forms: ToolForms, widths: [tools * s.button, 0] });
+  for (const w of options)
+    items.push({ segment: 'option', priority: LinePriority.option, forms: FieldForms, widths: [w, 0] });
+  for (let i = 0; i < view; i++)
+    items.push({ segment: 'view', priority: LinePriority.view, forms: ViewForms, widths: [s.button, s.button, 0] });
+  return items;
+}
+
+/** A fit being written (the model's scratch). */
+interface LayoutBuffer {
+  fit: LineFit;
+  shown: number;
+  steps: number[];
+}
+
+const last = (it: LineItem) => it.forms.length - 1;
+/** Its last form on the line (not `menu`). */
+const lastOnLine = (it: LineItem) => (it.forms[last(it)] === 'menu' ? last(it) - 1 : last(it));
+
+/**
+ * The line's width (px) with each item in its form `steps[i]`: the chip, the tools (or the one menu while they are
+ * folded), the activity, the options (the subject, the fields on the line, the ⋯ while some are under it), the view (its
+ * buttons, its menu while some are in it), a pad each side of a segment and a gap between.
+ */
+function lineWidth(items: readonly LineItem[], steps: readonly number[], chip: number): number {
+  const s = LineSizes;
+  let one = false;
+  let tools = 0;
+  let activity = 0;
+  let options = 0;
+  let fields = 0;
+  let below = 0;
+  let view = 0;
+  let viewMenu = false;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const menu = it.forms[steps[i]] === 'menu';
+    const w = it.widths[steps[i]];
+    switch (it.segment) {
+      case 'tools':
+        if (menu) one = true;
+        else tools += w;
+        break;
+      case 'activity':
+        activity += w;
+        break;
+      case 'subject':
+        options += w;
+        fields++;
+        break;
+      case 'option':
+        if (menu) below++;
+        else {
+          options += (fields > 0 ? s.fieldGap : 0) + w;
+          fields++;
+        }
+        break;
+      default:
+        if (menu) viewMenu = true;
+        else view += w;
+    }
   }
-  return shown;
+  if (one) tools = s.button;
+  if (below > 0 && !one) options += (fields > 0 ? s.fieldGap : 0) + s.more;
+  if (viewMenu && !one) view += s.viewMenu;
+  // each drawn segment its pads, a gap between (unrolled: a resize's refit allocates nothing)
+  const segments = (chip > 0 ? 1 : 0) + +(tools > 0) + +(activity > 0) + +(options > 0) + +(view > 0);
+  const pads = 2 * s.pad * (segments - (chip > 0 ? 1 : 0));
+  return chip + tools + activity + options + view + pads + Math.max(0, segments - 1) * s.gap;
 }
 
 /**
- * The line's fit (stage §3.2), pure: compact, one menu; else `full` from `viewMenuBelow` of free width up, `view-menu`
- * below it, the options' fields shrinking first under their ⋯ by their declared widths; a line where not even the ⋯
- * fits beside the chip, the tools and the view is one menu. The chip never yields. Unknown width: `full`, every field.
+ * The line's fit (stage §3.2, Items yield by priority), pure: each item starts in its first form (a view item in its
+ * menu below `viewMenuBelow` of free width); while the line does not fit, the item with the lowest priority that has a
+ * next form takes it, ties to the later item; a line that still does not fit is one menu. The chip never yields. The
+ * fit names the result: `one-menu` once the tools are folded, `view-menu` while some of the view is in its menu.
+ * Compact: the items kept (`keep`) in their last form on the line, the tools' active one, the rest in the view's menu
+ * (`compact`); with none kept, one menu. Unknown width: `full`, every item in its first form. Written into `out` when
+ * given (the model's scratch: a refit allocates nothing).
  */
-export function lineFit(w: LineWidths): LineLayout {
-  const all = w.options.length;
-  if (w.compact) return { fit: 'one-menu', shown: 0 };
-  if (w.free <= 0) return { fit: 'full', shown: all };
-  const s = LineSizes;
-  const line = w.free - 2 * s.edge;
-  const fits: readonly LineFit[] = w.free >= w.viewMenuBelow ? ['full', 'view-menu'] : ['view-menu'];
-  for (const fit of fits) {
-    let fixed = 0;
-    let segments = 0;
-    if (w.chip > 0) {
-      fixed += w.chip;
-      segments++;
-    }
-    if (w.tools > 0) {
-      fixed += 2 * s.pad + w.tools * s.button;
-      segments++;
-    }
-    if (w.view > 0) {
-      fixed += 2 * s.pad + (fit === 'full' ? w.view * s.button : s.viewMenu);
-      segments++;
-    }
-    if (all > 0) {
-      fixed += 2 * s.pad;
-      segments++;
-    }
-    const room = line - fixed - Math.max(0, segments - 1) * s.gap;
-    const shown = fieldsIn(room, w.options);
-    // only a fit that fits: with no fields, the segments in the room; else every field, or some with the ⋯ beside them
-    // (`fieldsIn` keeps its room), or none and the ⋯ alone
-    const fits = all === 0 ? room >= 0 : shown > 0 || room >= s.more;
-    if (fits) return { fit, shown };
+export function lineFit(w: LineWidths, out?: LineLayout): LineLayout {
+  const items = w.items ?? plainItems(w.tools ?? 0, w.options ?? [], w.view ?? 0);
+  const n = items.length;
+  const o = (out ?? { fit: 'full', shown: 0, steps: [] }) as LayoutBuffer;
+  const steps = o.steps;
+  if (steps.length !== n) steps.length = n;
+  let kept = false;
+  for (let i = 0; i < n; i++) {
+    steps[i] = 0;
+    if (items[i].keep) kept = true;
   }
-  return { fit: 'one-menu', shown: 0 };
+  o.shown = 0;
+  if (w.compact) {
+    for (let i = 0; i < n; i++) {
+      const it = items[i];
+      steps[i] = it.keep ? lastOnLine(it) : kept && it.segment === 'tools' ? 0 : last(it);
+    }
+    o.fit = kept ? 'compact' : 'one-menu';
+    return o;
+  }
+  if (w.free > 0) {
+    if (w.free < w.viewMenuBelow)
+      for (let i = 0; i < n; i++) if (items[i].segment === 'view') steps[i] = last(items[i]);
+    const line = w.free - 2 * LineSizes.edge;
+    let fits = false;
+    for (;;) {
+      if (lineWidth(items, steps, w.chip) <= line) {
+        fits = true;
+        break;
+      }
+      let pick = -1;
+      for (let i = 0; i < n; i++)
+        if (steps[i] < last(items[i]) && (pick < 0 || items[i].priority <= items[pick].priority)) pick = i;
+      if (pick < 0) break;
+      steps[pick]++;
+    }
+    // not even every item yielded fits: the line is one menu
+    if (!fits) {
+      for (let i = 0; i < n; i++) steps[i] = last(items[i]);
+      o.fit = 'one-menu';
+      return o;
+    }
+  }
+  // below `viewMenuBelow` the view is in its menu: so named with no view item too
+  o.fit = w.free > 0 && w.free < w.viewMenuBelow ? 'view-menu' : 'full';
+  for (let i = 0; i < n; i++) {
+    const it = items[i];
+    const menu = it.forms[steps[i]] === 'menu';
+    if (it.segment === 'tools' && menu) o.fit = 'one-menu';
+    else if (it.segment === 'view' && menu && o.fit === 'full') o.fit = 'view-menu';
+    if (it.segment === 'option' && !menu) o.shown++;
+  }
+  return o;
 }
 
+function sameLayout(a: LineLayout, b: LineLayout): boolean {
+  if (a.fit !== b.fit || a.shown !== b.shown || a.steps.length !== b.steps.length) return false;
+  for (let i = 0; i < a.steps.length; i++) if (a.steps[i] !== b.steps[i]) return false;
+  return true;
+}
+
+const sameList = <T>(a: readonly T[], b: readonly T[]) =>
+  a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
+
+const sameItems = (a: readonly LineItem[], b: readonly LineItem[]) =>
+  a === b ||
+  (a.length === b.length &&
+    a.every(
+      (x, i) =>
+        x.segment === b[i].segment &&
+        x.priority === b[i].priority &&
+        !x.keep === !b[i].keep &&
+        sameList(x.forms, b[i].forms) &&
+        sameList(x.widths, b[i].widths),
+    ));
 export interface ToolbarLineModelOptions {
   /** Whether the stage is compact (`StageModel.compact`). */
   compact: ReadonlyState<boolean>;
@@ -132,20 +273,20 @@ const GlobalTimers: StageTimers = {
   clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
 };
 
-const sameWidths = (a: readonly number[], b: readonly number[]) =>
-  a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
+type Widths = { -readonly [K in keyof LineWidths]: LineWidths[K] };
 
 /**
- * The toolbar line's state (stage §3.2): its widths (the free width and the chip's, measured by the view; the items'
- * counts and the fields' declared widths, written as they change) and the fit derived from them, refitted only when one
- * of them changes (`fits` counts them): never per frame.
+ * The toolbar line's state (stage §3.2): its widths (the free width and the chip's, measured by the view; the items,
+ * their forms' widths declared or measured once, written as they change) and the fit from them, refitted only when one
+ * of them changes (`fits` counts them): never per frame. The fit is written into a scratch, and copied out only when it
+ * changed: a resize within a fit allocates nothing.
  */
 export class ToolbarLineModel {
-  readonly #free = new State(0);
-  readonly #chip = new State(0);
-  readonly #tools = new State(0);
-  readonly #view = new State(0);
-  readonly #options = new State<readonly number[]>([], sameWidths);
+  readonly #w: Widths;
+  /** Where a refit is written: copied out only when it changed. */
+  readonly #scratch: LineLayout = { fit: 'full', shown: 0, steps: [] };
+  readonly #layout: State<LineLayout>;
+  readonly #compact: Subscription;
   #fits = 0;
   readonly #idle = new State(false);
   readonly #idleMs: number;
@@ -171,14 +312,10 @@ export class ToolbarLineModel {
 
   constructor(options: ToolbarLineModelOptions) {
     const below = (this.viewMenuBelow = options.viewMenuBelow ?? ToolbarLineViewMenuBelow);
-    this.layout = derive(
-      [this.#free, options.compact, this.#chip, this.#tools, this.#options, this.#view],
-      (free, compact, chip, tools, opts, view) => {
-        this.#fits++;
-        return lineFit({ free, compact, chip, tools, options: opts, view, viewMenuBelow: below });
-      },
-      (a, b) => a.fit === b.fit && a.shown === b.shown,
-    );
+    this.#w = { free: 0, compact: options.compact.value, chip: 0, viewMenuBelow: below, items: [] };
+    this.#fits++;
+    this.layout = this.#layout = new State(lineFit(this.#w));
+    this.#compact = options.compact.subscribe((c) => this.#set('compact', c));
     this.idle = this.#idle;
     this.#idleMs = options.idleHideMs ?? 0;
     this.#timers = options.timers ?? GlobalTimers;
@@ -205,10 +342,11 @@ export class ToolbarLineModel {
     } else this.activity();
   }
 
-  /** Stops the idle wait. */
+  /** Stops the idle wait and the compact flag's subscription. */
   dispose(): void {
     this.#disposed = true;
     this.#cancel();
+    this.#compact.unsubscribe();
   }
 
   #cancel(): void {
@@ -239,18 +377,35 @@ export class ToolbarLineModel {
 
   /** The free width (px), measured once a resize, or given. */
   setFree(px: number): void {
-    this.#free.set(Math.max(0, Math.round(px)));
+    this.#set('free', Math.max(0, Math.round(px)));
   }
 
   /** The chip's width (px), measured once a resize; 0 when it goes. */
   setChip(px: number): void {
-    this.#chip.set(Math.max(0, Math.round(px)));
+    this.#set('chip', Math.max(0, Math.round(px)));
   }
 
-  /** The items: the tools' and the view's buttons, the fields' declared widths. */
-  setItems(tools: number, options: readonly number[], view: number): void {
-    this.#tools.set(tools);
-    this.#options.set(options);
-    this.#view.set(view);
+  /** The items, in the line's order (`plainItems` for plain tools, fields and view buttons). */
+  setItems(items: readonly LineItem[]): void {
+    if (sameItems(items, this.#w.items ?? [])) return;
+    this.#w.items = items;
+    this.#refit();
+  }
+
+  #set<K extends 'free' | 'chip' | 'compact'>(key: K, value: Widths[K]): void {
+    if (this.#w[key] === value) return;
+    this.#w[key] = value;
+    this.#refit();
+  }
+
+  /**
+   * The fit again, into the scratch; a copy shown if it changed. Why a copy: a shown value is never written again (a
+   * batch compares a value set back with the one it started from).
+   */
+  #refit(): void {
+    this.#fits++;
+    const next = lineFit(this.#w, this.#scratch);
+    if (!sameLayout(next, this.#layout.value))
+      this.#layout.set({ fit: next.fit, shown: next.shown, steps: next.steps.slice() });
   }
 }

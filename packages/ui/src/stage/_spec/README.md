@@ -228,6 +228,17 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   mounted, shown or hidden (and inert) in one write; a focus in a part that goes moves to what replaces it (the one
   menu, the View menu, the tools), and the ⋯ keeps its button as its count changes. Why: a refit under the focus dropped
   it on the page's body.
+- **Items yield by priority, never a second line** (`lineFit`, pure, over `LineItem`s: `segment`, `priority`, `forms`,
+  `widths`; `plainItems` for plain tools, fields and view buttons): each item has a ladder of forms (`full`, `icon`,
+  `narrow`, `min`, `menu`: a row of its segment's ⋯, the View menu or the one menu), each form's width declared or
+  measured once and kept. While the line does not fit, the item with the lowest priority that has a next form takes it,
+  ties to the later item; a line that still does not fit is one menu. The defaults keep the line's order
+  (`LinePriority`: fields 10 under ⋯, last first; view 20 to `icon`, then the View menu; subject 25; tools 30 to the one
+  menu; activity 40): a line of plain tools, fields and view lays out as before items had priorities (a test at 13
+  widths); `viewMenuBelow` still sends the view to its menu below its width; the chip never yields. The fit is written
+  into a scratch and copied out only when it changed: a resize within a fit allocates nothing
+  (`_test/toolbar-line.quick.ts`). Why by item: an app keeps its most used items longest at every width, across
+  segments; why a copy: a batch compares a value set back with the one it started from.
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing
@@ -274,16 +285,16 @@ whether a toolbar is per stage or shared over the main area is the app's.
 
 ## API
 
-| Part                      | Props and members                                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)           |
-| `ToolbarLine`             | `stage`, `tools`, `tool`, `onTool`, `options`, `view`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels` |
-| `ToolbarLineModel`        | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`           |
-| `lineFit`                 | `LineWidths` in, `LineLayout` (`fit`, `shown`) out; `LineSizes`, `ToolbarLineViewMenuBelow` (800)               |
-| `CornerStack`             | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`            |
-| `relayHover(from, stage)` | returns its disposer                                                                                            |
-| `StageLabels`             | `more(n)` ("N more"), `fewer` ("Fewer"); `DefaultStageLabels`                                                   |
-| `ToolbarLineLabels`       | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options")                          |
+| Part                      | Props and members                                                                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                           |
+| `ToolbarLine`             | `stage`, `tools`, `tool`, `onTool`, `options`, `view`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`                                                 |
+| `ToolbarLineModel`        | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`                                                           |
+| `lineFit`                 | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800) |
+| `CornerStack`             | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`                                                            |
+| `relayHover(from, stage)` | returns its disposer                                                                                                                                            |
+| `StageLabels`             | `more(n)` ("N more"), `fewer` ("Fewer"); `DefaultStageLabels`                                                                                                   |
+| `ToolbarLineLabels`       | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options")                                                                          |
 
 ## Tests
 
@@ -294,4 +305,4 @@ through the keymap), `corner-stack`, `placeholders`; `components/splash/_test`, 
 stage's states (empty with the mark, loaded with the toolbar, a dark band, the label at the cursor); the CSS rules a
 test cannot see in jsdom read from the generated module. `test:perf`: `hover-label.quick.ts` (a cursor move and its
 frame, with the layer invalidated now and then; a corner move with holds: 0 B); `toolbar-line.quick.ts` (a pointer frame
-over the stage with the line's idle wait told: 0 B, no refit).
+over the stage with the line's idle wait told: 0 B, no refit; a resize within a fit: 0 B).
