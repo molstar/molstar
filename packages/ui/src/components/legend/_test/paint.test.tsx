@@ -61,3 +61,35 @@ describe('a legend’s eyes (what stands)', () => {
     l.dispose();
   });
 });
+
+describe('a legend’s eyes painted by a drag (legend §1, tree §6)', () => {
+  it('a drag down the eyes sets each entry crossed to the pressed one’s new value: one toggle an entry that changes, at the release', () => {
+    const l = mountLegend(['a', 'b', 'd']);
+    const at = (i: number) => ({ x: 160, y: i * 24 + 12 });
+    l.eyes[0].dispatchEvent(pointer('pointerdown', at(0)));
+    document.dispatchEvent(pointer('pointermove', at(3)));
+    expect(l.eyes.map((e) => e.dataset.paint ?? '')).toEqual(['off', 'off', 'off', 'off']);
+    expect(l.toggle).not.toHaveBeenCalled();
+    document.dispatchEvent(pointer('pointerup', at(3)));
+    l.eyes[3].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    // c was hidden already: not toggled
+    expect(l.toggle.mock.calls.map((c) => c[0])).toEqual(['a', 'b', 'd']);
+    expect([...l.shown.value]).toEqual([]);
+    expect(l.eyes.some((e) => e.hasAttribute('data-paint'))).toBe(false);
+    l.dispose();
+  });
+
+  it('Escape puts them back', () => {
+    const l = mountLegend();
+    const at = (i: number) => ({ x: 160, y: i * 24 + 12 });
+    l.eyes[1].dispatchEvent(pointer('pointerdown', at(1)));
+    document.dispatchEvent(pointer('pointermove', at(2)));
+    l.eyes[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    document.dispatchEvent(pointer('pointerup', at(2)));
+    flush();
+    expect(l.toggle).not.toHaveBeenCalled();
+    expect(l.eyes.some((e) => e.hasAttribute('data-paint'))).toBe(false);
+    l.dispose();
+  });
+});

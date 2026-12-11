@@ -11,6 +11,7 @@ comments cite its sections (`tree §3`).
 | `hover.ts`        | `RowHover`: the row under the pointer written to `hovered` (DOM-free)        |
 | `cascade.ts`      | `cascadeShown`: a tree's eyes as a cascade (states, DOM-free)                |
 | `move.ts`         | `TreeMove`, `treeMove`: rows moved between rows, by a drag and the keyboard  |
+| `paint.ts`        | `paintToggles`: a toggle column painted by a drag                            |
 | `tree.module.css` | the rows' placing, the fold's clip, the chevron, members, lit and muted rows |
 
 ## 1. The tree
@@ -202,3 +203,18 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
   does); the words are `labels`. After a keyboard move the focus goes to the moved row once the host's rows hold it (a
   second later it no longer waits). Why: a drag is never the only way (WAI-ARIA), and a moved row keeps the person's
   place.
+
+## 6. Paint
+
+- **Paint** (`paintToggles(container, { cell, valueOf(key), set(keys, on), keyOf?, labels? })`, exported beside the
+  tree): a press on a toggle cell (`cell`, a selector: an eye's `[data-eye]`) dragged past the click slop (4 px) along
+  the column sets every row crossed to the pressed row's new value (its value now, turned), drawn as it goes
+  (`data-paint` on or off: ringed in the accent, an off one's icon dimmed); `set` is called once at the release (one
+  step, the rows crossed in the order crossed, the pressed one first), and the release's click is the drag's. Escape
+  during the drag puts them back (as a cancel, a lost release, the window's blur, the scope's end), and its release's
+  click is no press. A press without a move is a press (the cell's own click). The rows crossed are read from the cells'
+  boxes at each move, between the pointer's last place and this one, so a fast move skips none and rows made or scrolled
+  meanwhile (a virtualised tree) are read as they are. A cell's key is its row's (`data-tree-key`, `data-key`,
+  `data-id`) unless `keyOf` says; `labels.painted(count, on)` is said at the release. Its listeners attach once with the
+  scope (dom §6). It takes any container: a tree's (the host's eyes), a legend's (legend §1), a plain list of `ViewRow`s
+  with eyes. Why: a column of eyes set in one gesture, as layer eyes in drawing apps, in one undo step.
