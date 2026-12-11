@@ -1,0 +1,374 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flush, flushFrame } from '../../../dom/index.js';
+import { state } from '../../../state.js';
+import { axeViolations } from '../../../testing/axe.js';
+import type { TableSort } from '../table.js';
+import { Columns, type Hit, hits, mountTable } from './mount.js';
+
+// The bounded table (table §1): its roles and counts, the sort, the widths, the keys and the focus, the menu, the
+// "First N of M" note, the empty line.
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+/** The viewport (what scrolls) of a mounted table, its scroll position settable in jsdom. */
+function scroller(grid: HTMLElement) {
+  let el: HTMLElement | null = grid.parentElement;
+  while (el && !el.className.includes('viewport')) el = el.parentElement;
+  const viewport = el!;
+  let top = 0;
+  Object.defineProperty(viewport, 'scrollTop', { get: () => top, set: (v) => (top = v), configurable: true });
+  return (to: number) => {
+    top = to;
+    viewport.dispatchEvent(new Event('scroll'));
+    flushFrame();
+    flush();
+  };
+}
+
+describe('Table: a grid', () => {
+  it('is a grid with the total in aria-rowcount (and the header), each row its index, the rows a window', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(1000)), total: state(50_000) });
+    expect(t.grid.getAttribute('role')).toBe('grid');
+    expect(t.grid.getAttribute('aria-rowcount')).toBe('50001');
+    expect(t.grid.getAttribute('aria-colcount')).toBe('3');
+    expect(t.header().getAttribute('aria-rowindex')).toBe('1');
+    expect(t.heads().map((h) => h.textContent)).toEqual(['Id', 'Name', 'Score']);
+    const made = t.made();
+    // a screenful and its margins, not a thousand
+    expect(made.length).toBeGreaterThan(30);
+    expect(made.length).toBeLessThan(120);
+    expect(made[0].getAttribute('aria-rowindex')).toBe('2');
+    expect(made[3].getAttribute('aria-rowindex')).toBe('5');
+    expect(made[0].querySelectorAll('[role="gridcell"]').length).toBe(3);
+    t.dispose();
+  });
+
+  it('without a total, aria-rowcount is the rows and the header', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(12)) });
+    expect(t.grid.getAttribute('aria-rowcount')).toBe('13');
+    t.dispose();
+  });
+
+  it('axe finds nothing on a capped table with a selection, nor on an empty one', async () => {
+    const selected = state<ReadonlySet<string>>(new Set(['r2']));
+    const t = mountTable({
+      rows: state<readonly Hit[]>(hits(40)),
+      total: state(5000),
+      selection: { value: selected, set: (k) => selected.set(new Set(k)), clear: () => selected.set(new Set()) },
+    });
+    expect(await axeViolations(t.container)).toBe('');
+    const e = mountTable({ rows: state<readonly Hit[]>([]), empty: 'No hits' });
+    expect(await axeViolations(e.container)).toBe('');
+    t.dispose();
+    e.dispose();
+  });
+});
+
+describe('Table: the sort', () => {
+  it('a header press cycles ascending, descending, none; the table sorts by the column, stable', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(20)) });
+    const score = t.heads()[2];
+    t.click(score);
+    expect(score.getAttribute('aria-sort')).toBe('ascending');
+    // scores repeat: equal ones keep their order (r0 before r10: both 0)
+    expect(t.ids().slice(0, 2)).toEqual(['r0', 'r10']);
+    expect(t.made()[0].getAttribute('aria-rowindex')).toBe('2');
+    t.click(score);
+    expect(score.getAttribute('aria-sort')).toBe('descending');
+    // descending reverses the comparison, not the result: equal rows still in their order
+    expect(t.ids().slice(0, 2)).toEqual(['r7', 'r17']);
+    t.click(score);
+    expect(score.hasAttribute('aria-sort')).toBe(false);
+    expect(t.ids().slice(0, 3)).toEqual(['r0', 'r1', 'r2']);
+    t.dispose();
+  });
+
+  it("the caller's sort: a column without `sort` cycles it and shows it, the rows as given", () => {
+    const sort = state<TableSort | undefined>(undefined);
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(20)), sort });
+    const name = t.heads()[1];
+    t.click(name);
+    expect(sort.value).toEqual({ id: 'name', dir: 'asc' });
+    expect(name.getAttribute('aria-sort')).toBe('ascending');
+    expect(t.ids().slice(0, 3)).toEqual(['r0', 'r1', 'r2']);
+    // set from outside: the header follows
+    sort.set({ id: 'score', dir: 'desc' });
+    flush();
+    expect(name.hasAttribute('aria-sort')).toBe(false);
+    expect(t.heads()[2].getAttribute('aria-sort')).toBe('descending');
+    t.dispose();
+  });
+
+  it('without a sort state, a column without `sort` is not sortable', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)) });
+    t.click(t.heads()[1]);
+    expect(t.heads()[1].hasAttribute('aria-sort')).toBe(false);
+    t.dispose();
+  });
+
+  it('Enter and Space on a focused header cycle the sort', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)) });
+    t.heads()[0].focus();
+    expect(t.key('Enter').defaultPrevented).toBe(true);
+    expect(t.heads()[0].getAttribute('aria-sort')).toBe('ascending');
+    t.key(' ');
+    expect(t.heads()[0].getAttribute('aria-sort')).toBe('descending');
+    t.dispose();
+  });
+});
+
+describe('Table: widths', () => {
+  const pointer = (el: Element, type: string, x: number) =>
+    el.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, button: 0, buttons: 1, pointerId: 1 }),
+    );
+
+  it("a drag on a header's edge sets the column's width in the caller's widths, its least kept; no sort", () => {
+    const widths = state<Readonly<Record<string, number>>>({});
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)), widths });
+    expect(t.width(1)).toBe('160px');
+    const edge = t.heads()[1].querySelector('[data-msui-edge]')!;
+    pointer(edge, 'pointerdown', 100);
+    pointer(edge, 'pointermove', 140);
+    flush();
+    expect(widths.value).toEqual({ name: 200 });
+    expect(t.width(1)).toBe('200px');
+    // under its least (60)
+    pointer(edge, 'pointermove', -100);
+    expect(widths.value).toEqual({ name: 60 });
+    pointer(edge, 'pointerup', -100);
+    // the press's click on a sortable column's edge sorts nothing
+    const scoreEdge = t.heads()[2].querySelector('[data-msui-edge]')!;
+    pointer(scoreEdge, 'pointerdown', 0);
+    pointer(scoreEdge, 'pointermove', 10);
+    pointer(scoreEdge, 'pointerup', 10);
+    t.click(scoreEdge);
+    expect(widths.value.score).toBe(130);
+    expect(t.heads()[2].hasAttribute('aria-sort')).toBe(false);
+    t.dispose();
+  });
+
+  it('a drag cancelled puts the width back', () => {
+    const widths = state<Readonly<Record<string, number>>>({ name: 120 });
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)), widths });
+    const edge = t.heads()[1].querySelector('[data-msui-edge]')!;
+    pointer(edge, 'pointerdown', 100);
+    pointer(edge, 'pointermove', 150);
+    expect(widths.value.name).toBe(170);
+    pointer(edge, 'pointercancel', 150);
+    expect(widths.value.name).toBe(120);
+    t.dispose();
+  });
+
+  /** The header's menu opened by the menu key on a header, a row of it run by its label. */
+  const runMenu = (t: ReturnType<typeof mountTable>, col: number, label: string) => {
+    t.heads()[col].focus();
+    expect(t.key('ContextMenu').defaultPrevented).toBe(true);
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) =>
+      i.textContent?.includes(label),
+    );
+    expect(item, label).toBeDefined();
+    item!.click();
+    flush();
+  };
+
+  it("the header's menu: Wider, Narrower (16 px), Narrower greyed at the least", () => {
+    const widths = state<Readonly<Record<string, number>>>({});
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)), widths });
+    runMenu(t, 0, 'Wider');
+    expect(widths.value.id).toBe(96);
+    runMenu(t, 0, 'Narrower');
+    runMenu(t, 0, 'Narrower');
+    expect(widths.value.id).toBe(64);
+    // the focus back on the header after the menu
+    expect(t.focused()).toEqual({ id: 'header', col: 0 });
+    widths.set({ id: 40 });
+    flush();
+    t.heads()[0].focus();
+    t.key('F10', { shiftKey: true });
+    const narrower = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) =>
+      i.textContent?.includes('Narrower'),
+    );
+    expect(narrower?.getAttribute('aria-disabled')).toBe('true');
+    t.dispose();
+  });
+
+  it('Fit: the widest of the header and the cells made, measured once', () => {
+    const widths = state<Readonly<Record<string, number>>>({});
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)), widths });
+    // jsdom lays nothing out: the widths fed
+    const fed = new Map<Element, number>([[t.heads()[1], 70]]);
+    t.made().forEach((r, i) => fed.set(r.children[1], 90 + i * 10.5));
+    // measured at the content's width: the column's property `max-content` while it is read
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return t.width(1) === 'max-content' ? (fed.get(this) ?? 0) : 0;
+    });
+    runMenu(t, 1, 'Fit');
+    expect(widths.value.name).toBe(Math.ceil(90 + 4 * 10.5));
+    // the column's property put back before the width is written
+    expect(t.width(1)).toBe(`${widths.value.name}px`);
+    spy.mockRestore();
+    t.dispose();
+  });
+
+  it('a right-click on a header opens its menu at the pointer', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)) });
+    t.heads()[2].dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 5 }),
+    );
+    expect(document.querySelectorAll('[role="menuitem"]').length).toBe(3);
+    t.dispose();
+  });
+});
+
+describe('Table: keys and focus', () => {
+  it("one Tab stop: the first row's cell, the grid itself never while it is made", () => {
+    const t = mountTable();
+    const stops = [...t.grid.querySelectorAll('[tabindex="0"]')];
+    expect(stops).toEqual([t.cell('r0', 0)]);
+    expect(t.grid.tabIndex).toBe(-1);
+    t.dispose();
+  });
+
+  it('↑ ↓ Home End PageUp PageDown move the row; ← → the cell; ↑ from the first row to the header, ↓ back', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(1000)) });
+    t.cell('r0', 0)!.focus();
+    expect(t.key('ArrowDown').defaultPrevented).toBe(true);
+    expect(t.focused()).toEqual({ id: 'r1', col: 0 });
+    t.key('ArrowRight');
+    t.key('ArrowRight');
+    t.key('ArrowRight');
+    expect(t.focused()).toEqual({ id: 'r1', col: 2 });
+    t.key('ArrowLeft');
+    expect(t.focused()).toEqual({ id: 'r1', col: 1 });
+    t.key('End');
+    expect(t.focused()).toEqual({ id: 'r999', col: 1 });
+    t.key('PageUp');
+    const up = t.focused()!;
+    expect(Number(up.id.slice(1))).toBeLessThan(990);
+    expect(Number(up.id.slice(1))).toBeGreaterThan(950);
+    t.key('Home');
+    expect(t.focused()).toEqual({ id: 'r0', col: 1 });
+    t.key('PageDown');
+    expect(Number(t.focused()!.id.slice(1))).toBeGreaterThan(10);
+    t.key('Home');
+    // Shift+↑ on the first row stays (no range to the header)
+    t.key('ArrowUp', { shiftKey: true });
+    expect(t.focused()).toEqual({ id: 'r0', col: 1 });
+    t.key('ArrowUp');
+    expect(t.focused()).toEqual({ id: 'header', col: 1 });
+    t.key('ArrowRight');
+    expect(t.focused()).toEqual({ id: 'header', col: 2 });
+    t.key('ArrowDown');
+    expect(t.focused()).toEqual({ id: 'r0', col: 2 });
+    // the one stop follows the cursor
+    expect([...t.grid.querySelectorAll('[tabindex="0"]')]).toEqual([document.activeElement]);
+    t.dispose();
+  });
+
+  it('a focused row scrolled away gives the focus to the grid; the next key moves from the cursor', async () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(1000)) });
+    const scroll = scroller(t.grid);
+    t.cell('r2', 1)!.focus();
+    scroll(20_000);
+    await Promise.resolve();
+    expect(t.row('r2')).toBeUndefined();
+    expect(document.activeElement).toBe(t.grid);
+    expect(t.grid.tabIndex).toBe(0);
+    t.key('ArrowDown');
+    expect(t.focused()).toEqual({ id: 'r3', col: 1 });
+    t.dispose();
+  });
+
+  it('a press focuses the cell pressed (the cursor there)', () => {
+    const t = mountTable();
+    t.click(t.cell('r4', 2)!);
+    expect(t.focused()).toEqual({ id: 'r4', col: 2 });
+    t.key('ArrowUp');
+    expect(t.focused()).toEqual({ id: 'r3', col: 2 });
+    t.dispose();
+  });
+
+  it("the menu key, Shift+F10 and a right-click open the row's menu, anchored on its cell", () => {
+    const menu = vi.fn();
+    const t = mountTable({ menu });
+    t.cell('r3', 1)!.focus();
+    expect(t.key('ContextMenu').defaultPrevented).toBe(true);
+    expect(menu).toHaveBeenLastCalledWith(t.rows.value[3], t.cell('r3', 1));
+    t.key('F10', { shiftKey: true });
+    expect(menu).toHaveBeenCalledTimes(2);
+    t.cell('r5', 2)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(menu).toHaveBeenLastCalledWith(t.rows.value[5], t.cell('r5', 2));
+    t.dispose();
+  });
+
+  it("Shift+↓ and Shift+End range the selection; Mod+A and Escape are the grammar's", () => {
+    const selected = state<ReadonlySet<string>>(new Set());
+    const t = mountTable({
+      rows: state<readonly Hit[]>(hits(10)),
+      selection: { value: selected, set: (k) => selected.set(new Set(k)), clear: () => selected.set(new Set()) },
+    });
+    t.click(t.cell('r2', 1)!);
+    t.key('ArrowDown', { shiftKey: true });
+    expect([...selected.value]).toEqual(['r2', 'r3']);
+    expect(t.row('r3')!.getAttribute('aria-selected')).toBe('true');
+    expect(t.row('r2')!.getAttribute('data-block')).toBe('first');
+    t.key('End', { shiftKey: true });
+    expect(selected.value.size).toBe(8);
+    t.key('Escape');
+    expect(selected.value.size).toBe(0);
+    t.dispose();
+  });
+});
+
+describe('Table: First N of M', () => {
+  it('says "First N of M" in the header\'s trailing cell by formatCount, the exact in its tip', () => {
+    const total = state(50_000);
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(1000)), total });
+    const note = t.header().lastElementChild as HTMLElement;
+    expect(note.textContent).toBe('First 1K of 50K');
+    expect(note.getAttribute('data-tip')).toBe('First 1,000 of 50,000');
+    expect(t.grid.getAttribute('aria-describedby')).toBe(note.id);
+    // all of them: nothing said
+    total.set(1000);
+    flush();
+    expect(note.textContent).toBe('');
+    expect(note.hasAttribute('data-tip')).toBe(false);
+    t.dispose();
+  });
+
+  it("in the app's words", () => {
+    const t = mountTable({
+      rows: state<readonly Hit[]>(hits(10)),
+      total: state(24_512),
+      labels: { first: (c) => `Showing ${c}` },
+    });
+    expect((t.header().lastElementChild as HTMLElement).textContent).toBe('Showing 10 of 24.5K');
+    t.dispose();
+  });
+});
+
+describe('Table: empty', () => {
+  it("no rows: the caller's empty line, the header kept", () => {
+    const rows = state<readonly Hit[]>([]);
+    const t = mountTable({ rows, empty: 'No hits' });
+    const line = [...t.container.querySelectorAll<HTMLElement>('div')].find((d) => d.textContent === 'No hits')!;
+    expect(line.style.display).toBe('');
+    expect(t.heads().length).toBe(Columns.length);
+    rows.set(hits(3));
+    flush();
+    expect(line.style.display).toBe('none');
+    t.dispose();
+  });
+});
