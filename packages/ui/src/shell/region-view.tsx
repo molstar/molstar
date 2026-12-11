@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, listen } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState } from '@molstar/core/reactive';
 import { effect, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import { findGroup, findView, layoutIndex, mainNode } from './layout.js';
@@ -19,6 +19,7 @@ import { linksOf, linksState } from './pane-map.js';
 import { Icon } from '../components/icon/icon.js';
 import type { Side } from './layout.js';
 import type { PlacementMotion } from './placements.js';
+import { CardMax } from './shell-types.js';
 import { milliseconds } from '../styles/transitions.js';
 
 /**
@@ -147,8 +148,12 @@ export function Region(props: {
     mark(tree);
   });
   onCleanup(() => unlisten?.());
-  // A view over the content (shell §2.1, Placements): the content dimmed under it (`--msui-stage-over-dim`).
-  watch([shell.placements.over], () => setAttr(props.content, 'data-dimmed', !!shell.placements.over.value));
+  // A view over the content (shell §2.1, Placements): the content dimmed under it (`--msui-stage-over-dim`); a card
+  // dims what lies under it only, its own scrim (the stage's line and status row stay as they are).
+  watch([shell.placements.over], () => {
+    const o = shell.placements.over.value;
+    setAttr(props.content, 'data-dimmed', !!o && !isCard(shell, o));
+  });
   return host;
 }
 
@@ -164,26 +169,65 @@ export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
     (c) =>
       `--msui-over-x: ${c.x}px; --msui-over-y: ${c.y}px; --msui-over-w: ${c.width}px; --msui-over-h: ${c.height}px;`,
   );
+  // A card (shell §2.1, An over view as a card): the content's rectangle clear of the stage's line and bottom row
+  // (`contentInsets`' chrome), the card centred in it at most its `cardMax`.
+  const clear = derive([shell.contentRect, shell.chrome], (c, k) => {
+    const h = Math.max(0, c.height - k.top - k.bottom);
+    return `--msui-over-x: ${c.x}px; --msui-over-y: ${c.y + k.top}px; --msui-over-w: ${c.width}px; --msui-over-h: ${h}px;`;
+  });
+  const card = derive(shell.placements.over, (o) => (o && isCard(shell, o) ? o : undefined));
+  const framed = derive(shell.placements.over, (o) => (o && !isCard(shell, o) ? o : undefined));
   return (
-    <Show when={shell.placements.over}>
-      {(ref) => (
-        <div
-          class={classes.overView}
-          data-over-view={ref}
-          style={box}
-          ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
-        >
-          <KeptFrame
-            shell={shell}
-            bodies={bodies}
-            ref={ref}
-            placement="stage"
-            head="header"
-            onClose={() => shell.place(ref, 'off', undefined, { by: 'person' })}
-          />
-        </div>
-      )}
-    </Show>
+    <>
+      <Show when={card}>
+        {(ref) => {
+          const max = shell.view(ref)?.placements?.cardMax ?? CardMax;
+          return (
+            <div
+              class={classes.overCard}
+              data-over-view={ref}
+              data-over-frame="card"
+              style={clear}
+              ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
+            >
+              <div
+                class={classes.overCardSurface}
+                style={`--msui-card-w: ${max.width}px; --msui-card-h: ${max.height}px;`}
+              >
+                <KeptFrame shell={shell} bodies={bodies} ref={ref} placement="stage" head="none" />
+              </div>
+            </div>
+          );
+        }}
+      </Show>
+      <Show when={framed}>{(ref) => framedOver(shell, bodies, ref, box)}</Show>
+    </>
+  );
+}
+
+/** Whether `ref` is drawn over the content as a card (`placements.overFrame`, shell §2.1). */
+function isCard(shell: ShellModel, ref: string): boolean {
+  return shell.view(ref)?.placements?.overFrame === 'card';
+}
+
+/** The framed over view (shell §2.1, Placements): its header and ✕, inset by the stage's edge. */
+function framedOver(shell: ShellModel, bodies: ViewBodies, ref: string, box: ReadonlyState<string>) {
+  return (
+    <div
+      class={classes.overView}
+      data-over-view={ref}
+      style={box}
+      ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
+    >
+      <KeptFrame
+        shell={shell}
+        bodies={bodies}
+        ref={ref}
+        placement="stage"
+        head="header"
+        onClose={() => shell.place(ref, 'off', undefined, { by: 'person' })}
+      />
+    </div>
   );
 }
 

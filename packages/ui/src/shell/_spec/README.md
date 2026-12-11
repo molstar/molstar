@@ -497,6 +497,15 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   its links, the view over the content keeps them. What is kept in step (a camera, a selection, a range) is the app's.
   Why: the shell knows panes, not what they show.
 
+**An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`; `placements.cardMax`, default
+`CardMax` 960 × 640 px; `OverHost`): with `card` the over host draws the view's body on a raised card (the surface, its
+line and shadow), no header (hidden) and no ✕, centred in the content's rectangle clear of the stage's line and bottom
+row (`contentRect` less `chrome`, as `contentInsets`), at most `cardMax` and `--msui-stage-edge` in from it; a scrim
+over that rectangle dims what lies under the card to `--msui-stage-over-dim` (the content not dimmed itself:
+`data-dimmed` only when framed, so the line and the row stay as they are). Escape removes it as it does a framed one,
+the focus back on the content's group. A property of the view, never of a `place` call: two calls never draw one view
+two ways. Why: a drawing over the content whose marks never mix with the content's, one line over both.
+
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
 
