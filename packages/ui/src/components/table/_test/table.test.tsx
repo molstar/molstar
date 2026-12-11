@@ -7,11 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flush, flushFrame } from '../../../dom/index.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DomHost, flush, flushFrame, timeSlicing } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { axeViolations } from '../../../testing/axe.js';
-import type { TableSort } from '../table.js';
+import type { TableLabels, TableSort } from '../table.js';
 import { Columns, type Hit, hits, mountTable } from './mount.js';
 
 // The bounded table (table §1): its roles and counts, the sort, the widths, the keys and the focus, the menu, the
@@ -129,6 +129,23 @@ describe('Table: the sort', () => {
 });
 
 describe('Table: widths', () => {
+  // the frames run by hand: a drag writes its width in the frame
+  const host = DomHost.requestAnimationFrame;
+  let frames: ((t: number) => void)[] = [];
+  beforeEach(() => {
+    frames = [];
+    DomHost.requestAnimationFrame = (f) => {
+      frames.push(f);
+      return frames.length;
+    };
+  });
+  afterEach(() => {
+    DomHost.requestAnimationFrame = host;
+  });
+  const runFrames = () => {
+    for (const f of frames.splice(0)) f(0);
+    flush();
+  };
   const pointer = (el: Element, type: string, x: number) =>
     el.dispatchEvent(
       new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, button: 0, buttons: 1, pointerId: 1 }),
@@ -141,11 +158,15 @@ describe('Table: widths', () => {
     const edge = t.heads()[1].querySelector('[data-msui-edge]')!;
     pointer(edge, 'pointerdown', 100);
     pointer(edge, 'pointermove', 140);
-    flush();
+    // nothing written until the frame: at most once a frame
+    expect(widths.value).toEqual({});
+    runFrames();
     expect(widths.value).toEqual({ name: 200 });
     expect(t.width(1)).toBe('200px');
     // under its least (60)
+    pointer(edge, 'pointermove', -120);
     pointer(edge, 'pointermove', -100);
+    runFrames();
     expect(widths.value).toEqual({ name: 60 });
     pointer(edge, 'pointerup', -100);
     // the press's click on a sortable column's edge sorts nothing
@@ -165,6 +186,7 @@ describe('Table: widths', () => {
     const edge = t.heads()[1].querySelector('[data-msui-edge]')!;
     pointer(edge, 'pointerdown', 100);
     pointer(edge, 'pointermove', 150);
+    runFrames();
     expect(widths.value.name).toBe(170);
     pointer(edge, 'pointercancel', 150);
     expect(widths.value.name).toBe(120);
@@ -352,7 +374,7 @@ describe('Table: First N of M', () => {
     const t = mountTable({
       rows: state<readonly Hit[]>(hits(10)),
       total: state(24_512),
-      labels: { first: (c) => `Showing ${c}` },
+      labels: { first: (n, total) => `Showing ${n} of ${total}` },
     });
     expect((t.header().lastElementChild as HTMLElement).textContent).toBe('Showing 10 of 24.5K');
     t.dispose();
@@ -372,3 +394,203 @@ describe('Table: empty', () => {
     t.dispose();
   });
 });
+
+describe('Table: review fixes', () => {
+  it('a reorder that moves the focused row keeps its focus: rows reversed, a sort set from outside', () => {
+    const sort = state<TableSort | undefined>(undefined);
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(20)), sort });
+    t.cell('r3', 1)!.focus();
+    t.rows.set([...t.rows.value].reverse());
+    flush();
+    expect(t.ids()[0]).toBe('r19');
+    expect(document.activeElement).toBe(t.cell('r3', 1));
+    sort.set({ id: 'score', dir: 'asc' });
+    flush();
+    // stable over the reversed rows: r10 before r0 (both 0)
+    expect(t.ids()[0]).toBe('r10');
+    expect(document.activeElement).toBe(t.cell('r3', 1));
+    t.dispose();
+  });
+
+  it('the focused row filtered out: the grid the one Tab stop; the next arrow moves from its place', async () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(10)) });
+    t.cell('r3', 2)!.focus();
+    t.rows.set(t.rows.value.filter((r) => r.id !== 'r3'));
+    flush();
+    await Promise.resolve();
+    flush();
+    expect(document.activeElement).toBe(t.grid);
+    const stops = [t.grid, ...t.grid.querySelectorAll<HTMLElement>('[tabindex]')].filter((e) => e.tabIndex === 0);
+    expect(stops).toEqual([t.grid]);
+    // ↓: the row now in its place
+    t.key('ArrowDown');
+    expect(t.focused()).toEqual({ id: 'r4', col: 2 });
+    // and ↑ the row before it
+    t.cell('r4', 2)!.focus();
+    t.rows.set(t.rows.value.filter((r) => r.id !== 'r4'));
+    flush();
+    await Promise.resolve();
+    t.key('ArrowUp');
+    expect(t.focused()).toEqual({ id: 'r2', col: 2 });
+    t.dispose();
+  });
+
+  it('right to left, a cell is brought into view by a negative scrollLeft, measured from the right edge', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)) });
+    const real = window.getComputedStyle;
+    const css = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((el: Element) =>
+        el === t.grid ? ({ direction: 'rtl', getPropertyValue: () => '' } as unknown as CSSStyleDeclaration) : real(el),
+      );
+    // the columns laid right to left in a grid 1,000 px wide: Id at 920, Name at 760, Score at 640
+    const lefts = [920, 760, 640];
+    const widthsOf = [80, 160, 120];
+    const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return lefts[Number(this.dataset.msuiCol)] ?? 0;
+    });
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this === t.grid ? 1000 : (widthsOf[Number(this.dataset.msuiCol)] ?? 0);
+    });
+    let viewport: HTMLElement | null = t.grid.parentElement;
+    while (viewport && !viewport.className.includes('viewport')) viewport = viewport.parentElement;
+    let scrollLeft = 0;
+    Object.defineProperty(viewport!, 'scrollLeft', { get: () => scrollLeft, set: (v) => (scrollLeft = v) });
+    Object.defineProperty(viewport!, 'clientWidth', { get: () => 300 });
+    t.cell('r1', 0)!.focus();
+    // ← moves on to the next column right to left
+    t.key('ArrowLeft');
+    expect(t.focused()).toEqual({ id: 'r1', col: 1 });
+    expect(scrollLeft).toBe(0);
+    t.key('ArrowLeft');
+    expect(t.focused()).toEqual({ id: 'r1', col: 2 });
+    // Score spans 240 to 360 from the right: the view (300 wide) moves 60 px leftward
+    expect(scrollLeft).toBe(-60);
+    css.mockRestore();
+    left.mockRestore();
+    width.mockRestore();
+    t.dispose();
+  });
+
+  it('"First N of M" in the app\'s word order and locale', () => {
+    const t = mountTableWith({ locale: 'de-DE', labels: { first: (n, total) => `${n} von ${total}` } });
+    expect((t.header().lastElementChild as HTMLElement).getAttribute('data-tip')).toBe('10 von 24.512');
+    t.dispose();
+  });
+
+  it('Fit that measures the width the column has writes nothing, and its property is put back', () => {
+    const widths = state<Readonly<Record<string, number>>>({ name: 160 });
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)), widths });
+    let fitting = false;
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      if (t.width(1) !== 'max-content') return 0;
+      // the header measured with room for its arrow
+      fitting ||= t.grid.hasAttribute('data-msui-fitting');
+      return this.dataset.msuiCol === '1' ? 160 : 0;
+    });
+    t.heads()[1].focus();
+    t.key('ContextMenu');
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((i) => i.textContent?.includes('Fit'))!
+      .click();
+    flush();
+    expect(widths.value).toEqual({ name: 160 });
+    expect(t.width(1)).toBe('160px');
+    expect(fitting).toBe(true);
+    expect(t.grid.hasAttribute('data-msui-fitting')).toBe(false);
+    spy.mockRestore();
+    t.dispose();
+  });
+
+  it('each row numbered from its own index, rows made in a later slice too', async () => {
+    timeSlicing(true);
+    const now = DomHost.now;
+    let clock = 0;
+    DomHost.now = () => (clock += 100);
+    try {
+      const t = mountTable({ rows: state<readonly Hit[]>(hits(500)) });
+      const before = t.made().length;
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 0));
+        flush();
+      }
+      const made = t.made();
+      expect(made.length).toBeGreaterThan(before);
+      for (const row of made)
+        expect(row.getAttribute('aria-rowindex'), row.firstElementChild!.textContent!).toBe(
+          String(Number(row.firstElementChild!.textContent!.slice(1)) + 2),
+        );
+      t.dispose();
+    } finally {
+      DomHost.now = now;
+      timeSlicing('auto');
+    }
+  });
+
+  it('a scroll walks no selection: the Tab stop is found once a change of the selection or the rows', () => {
+    let walks = 0;
+    class Counted<K> extends Set<K> {
+      override [Symbol.iterator]() {
+        walks++;
+        return super[Symbol.iterator]();
+      }
+      override values() {
+        walks++;
+        return super.values();
+      }
+    }
+    const selected = state<ReadonlySet<string>>(new Counted(['r5', 'r6']));
+    const t = mountTable({
+      rows: state<readonly Hit[]>(hits(2000)),
+      selection: {
+        value: selected,
+        set: (k) => selected.set(new Counted(k)),
+        clear: () => selected.set(new Counted()),
+      },
+    });
+    const scroll = scroller(t.grid);
+    const was = walks;
+    for (const y of [5000, 12_000, 30_000, 2000]) scroll(y);
+    expect(walks).toBe(was);
+    t.dispose();
+  });
+
+  it('a cancelled drag on a column with no kept width leaves none', () => {
+    const widths = state<Readonly<Record<string, number>>>({});
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(5)), widths });
+    const edge = t.heads()[1].querySelector('[data-msui-edge]')!;
+    const p = (type: string, x: number) =>
+      edge.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, button: 0, buttons: 1, pointerId: 1 }));
+    p('pointerdown', 0);
+    p('pointermove', 40);
+    p('pointercancel', 40);
+    expect(widths.value).toEqual({});
+    t.dispose();
+  });
+
+  it('PageDown moves a screen under the header as measured', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(500)) });
+    Object.defineProperty(t.header(), 'offsetHeight', { get: () => 100 });
+    t.cell('r0', 0)!.focus();
+    t.key('PageDown');
+    // (800 - 100) / 24, less one
+    expect(t.focused()).toEqual({ id: 'r28', col: 0 });
+    t.dispose();
+  });
+
+  it('the grid is described by the note only while it says something', () => {
+    const total = state(5000);
+    const t = mountTable({ rows: state<readonly Hit[]>(hits(10)), total });
+    expect(t.grid.hasAttribute('aria-describedby')).toBe(true);
+    total.set(10);
+    flush();
+    expect(t.grid.hasAttribute('aria-describedby')).toBe(false);
+    t.dispose();
+  });
+});
+
+function mountTableWith(o: { locale: string; labels: TableLabels }) {
+  return mountTable({ rows: state<readonly Hit[]>(hits(10)), total: state(24_512), ...o });
+}

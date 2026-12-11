@@ -48,6 +48,7 @@ export function mountTable(
     menu?: (row: Hit, anchor: HTMLElement) => void;
     empty?: string;
     labels?: TableLabels;
+    locale?: string;
   } = {},
 ) {
   const rows = options.rows ?? state<readonly Hit[]>(hits(100));
@@ -66,6 +67,7 @@ export function mountTable(
         menu={options.menu}
         empty={options.empty}
         labels={options.labels}
+        locale={options.locale}
         aria-label="Hits"
       />
     ),

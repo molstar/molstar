@@ -204,5 +204,10 @@ defineStyles('components/table/table.module.css', `@layer msui.components {
   align-items: center;
   display: flex;
 }
+
+.msui-table-grid[data-msui-fitting] .msui-table-head:not([aria-sort]) > .msui-table-arrow {
+  visibility: hidden;
+  display: inline-block;
+}
 }
 `);

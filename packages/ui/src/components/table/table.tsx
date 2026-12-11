@@ -9,8 +9,10 @@
 import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
 import {
+  bind,
   type Child,
   DomHost,
+  cancelFrameCallback,
   drag,
   For,
   flush,
@@ -19,6 +21,7 @@ import {
   observeResize,
   on,
   onCleanup,
+  requestFrameCallback,
   setAttr,
   setShown,
   uniqueId,
@@ -64,15 +67,18 @@ export interface TableColumn<R> extends ColumnShape<R> {
 
 /** The table's words (English by default): the header's count, the header menu's rows. */
 export interface TableLabels {
-  /** The header's trailing words when the rows are the first of more: `counts` is "1K of 24.5K". */
-  readonly first?: (counts: string) => string;
+  /**
+   * The header's trailing words when the rows are the first of more: the rows shown and the total, each written by
+   * `formatCount` in the table's `locale` (short in the cell, exact in its tip): "First 1K of 24.5K".
+   */
+  readonly first?: (shown: string, total: string) => string;
   readonly wider?: string;
   readonly narrower?: string;
   readonly fit?: string;
 }
 
 const DefaultLabels: Required<TableLabels> = {
-  first: (counts) => `First ${counts}`,
+  first: (shown, total) => `First ${shown} of ${total}`,
   wider: 'Wider',
   narrower: 'Narrower',
   fit: 'Fit',
@@ -96,6 +102,8 @@ export interface TableProps<R, K> {
   /** The one line shown when there are no rows. */
   readonly empty?: MaybeReactive<string>;
   readonly labels?: TableLabels;
+  /** The locale the counts are written in (`formatCount`); default `en-US`, the package's words. */
+  readonly locale?: string;
   /** The grid's name: required with a `selection` (a focusable widget). */
   readonly 'aria-label'?: string;
   readonly class?: string;
@@ -160,11 +168,14 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     const name = widthVar(i);
     const was = grid.style.getPropertyValue(name);
     grid.style.setProperty(name, 'max-content');
+    // the header with room for its sort arrow, sorted or not
+    grid.setAttribute('data-msui-fitting', '');
     const measured = [headerCells[i].offsetWidth];
     for (const row of windowEl?.children ?? []) {
       const cell = row.children[i];
       if (cell instanceof HTMLElement) measured.push(cell.offsetWidth);
     }
+    grid.removeAttribute('data-msui-fitting');
     grid.style.setProperty(name, was);
     setWidth(i, fitWidth(cols[i], measured));
   };
@@ -172,6 +183,8 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
 
   // --- The cursor and the one Tab stop ---
   let cursor: At<K> | undefined;
+  /** The cursor's row's index when last seen: where the keys go on from once that row is gone (filtered out). */
+  let cursorIndex = 0;
   let stopEl: HTMLElement | undefined;
   let pressing = false;
   const valid = (at: At<K> | undefined): at is At<K> =>
@@ -187,11 +200,21 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     return rowKeys.has(row) ? { row: rowKeys.get(row) as K, col: Number(col) } : undefined;
   };
   const focusWithin = () => !!grid?.contains(grid.ownerDocument.activeElement);
-  /** The last member among the rows shown, if any. */
+  /**
+   * The last member among the rows shown, if any: walked once a change of the selection or the rows shown, never a
+   * scroll (the stop is synced as the window moves).
+   */
+  let memberOf: [ReadonlySet<K>, readonly R[]] | undefined;
+  let member: K | undefined;
   const lastMember = (): K | undefined => {
-    let last: K | undefined;
-    if (selection) for (const k of selection.value.value) if (model.indexOf(k) !== undefined) last = k;
-    return last;
+    if (!selection) return undefined;
+    const members = selection.value.value;
+    const rows = shown.value;
+    if (memberOf && memberOf[0] === members && memberOf[1] === rows) return member;
+    memberOf = [members, rows];
+    member = undefined;
+    for (const k of members) if (model.indexOf(k) !== undefined) member = k;
+    return member;
   };
   /** The Tab stop: with the focus in, the cursor; from outside, the last member, else the cursor, else the first row. */
   const stopOf = (inside: boolean): At<K> => {
@@ -204,7 +227,9 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     return { row: keys.length ? keys[0] : HeaderRow, col };
   };
   const syncStop = (inside = focusWithin()) => {
-    const el = cellAt(stopOf(inside));
+    // the grid holding the focus (its row gone) stays the one stop until a key moves on
+    const holding = grid.ownerDocument.activeElement === grid;
+    const el = holding ? undefined : cellAt(stopOf(inside));
     if (el !== stopEl) {
       if (stopEl) stopEl.tabIndex = -1;
       if (el) el.tabIndex = 0;
@@ -232,16 +257,22 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   /** Brings a cell into view across (the columns wider than the view). */
   const revealAcross = (cell: HTMLElement) => {
     if (!viewport) return;
-    const left = cell.offsetLeft;
-    const right = left + cell.offsetWidth;
-    if (left < viewport.scrollLeft) viewport.scrollLeft = left;
-    else if (right > viewport.scrollLeft + viewport.clientWidth) viewport.scrollLeft = right - viewport.clientWidth;
+    const view = viewport.clientWidth;
+    let start = cell.offsetLeft;
+    let end = start + cell.offsetWidth;
+    // right to left, `scrollLeft` is 0 at the right edge and negative leftward: measured from the right edge
+    const sign = rtl() ? -1 : 1;
+    if (sign < 0) [start, end] = [grid.offsetWidth - end, grid.offsetWidth - start];
+    const at = sign * viewport.scrollLeft;
+    if (start < at) viewport.scrollLeft = sign * start;
+    else if (end > at + view) viewport.scrollLeft = sign * (end - view);
   };
   const focusAt = (at: At<K>) => {
     if (at.row !== HeaderRow) {
       const i = model.indexOf(at.row);
       if (i === undefined) return;
       reveal(i);
+      cursorIndex = i;
     }
     cursor = at;
     const cell = cellAt(at);
@@ -272,7 +303,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   const isMenuKey = (e: KeyboardEvent) => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
 
   /** A row's keys (table §1): the cursor's moves, with Shift the selection's range. True when taken. */
-  const move = (e: KeyboardEvent, at: At<K>): boolean => {
+  const move = (e: KeyboardEvent, at: At<K>, gone?: number): boolean => {
     if (e.altKey || e.ctrlKey || e.metaKey) return false;
     const keys = model.keys();
     const n = keys.length;
@@ -282,16 +313,18 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       if (col !== at.col) focusAt({ row: at.row, col });
       return true;
     }
-    const from = at.row === HeaderRow ? -1 : (model.indexOf(at.row) ?? -1);
-    const page = Math.max(1, Math.floor((viewHeight(win.height.value) - TableHeaderHeight) / win.rowHeight.value) - 1);
+    // the cursor's row gone: from its place, the row now there taken as the one below it
+    const from = gone ?? (at.row === HeaderRow ? -1 : (model.indexOf(at.row) ?? -1));
+    const head = header.offsetHeight || TableHeaderHeight;
+    const page = Math.max(1, Math.floor((viewHeight(win.height.value) - head) / win.rowHeight.value) - 1);
     let to: number;
     switch (e.key) {
       case 'ArrowDown':
-        to = from + 1;
+        to = gone ?? from + 1;
         break;
       case 'ArrowUp':
         // from the first row up to the header (not with Shift: no range there)
-        if (from === 0 && !e.shiftKey) {
+        if (from === 0 && gone === undefined && !e.shiftKey) {
           focusAt({ row: HeaderRow, col: at.col });
           return true;
         }
@@ -315,18 +348,27 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     const end = e.key === 'Home' || e.key === 'End';
     if (to < 0 || to >= n) return true;
     const key = keys[to];
-    const fromKey = at.row === HeaderRow ? undefined : at.row;
-    if (to !== from) focusAt({ row: key, col: at.col });
+    const fromKey = at.row === HeaderRow || gone !== undefined ? undefined : at.row;
+    if (to !== from || gone !== undefined) focusAt({ row: key, col: at.col });
     if (e.shiftKey && selection && (to !== from || end)) selection.extendFrom(fromKey, key, end);
     return true;
   };
 
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
-    const at = e.target === grid ? stopOf(true) : posOf(e.target);
+    let at = e.target === grid ? stopOf(true) : posOf(e.target);
+    let gone: number | undefined;
+    const was = cursor;
+    if (e.target === grid && was && was.row !== HeaderRow && model.indexOf(was.row) === undefined) {
+      const keys = model.keys();
+      if (keys.length) {
+        gone = Math.min(cursorIndex, keys.length - 1);
+        at = { row: keys[gone], col: was.col };
+      }
+    }
     // a key on a control in a cell is the control's
     if (!at) return;
-    if (move(e, at)) return e.preventDefault();
+    if (move(e, at, gone)) return e.preventDefault();
     if (isMenuKey(e)) {
       const cell = cellAt(at);
       if (!cell) return;
@@ -350,7 +392,10 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     const from = e.relatedTarget;
     const entering = e.target === grid && !(from instanceof Node && grid.contains(from)) && !pressing;
     const at = posOf(e.target);
-    if (at) cursor = at;
+    if (at) {
+      cursor = at;
+      if (at.row !== HeaderRow) cursorIndex = model.indexOf(at.row) ?? cursorIndex;
+    }
     if (entering) focusAt(stopOf(false));
     syncStop(true);
   };
@@ -384,9 +429,11 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
         });
       }
     });
-    if (!selection) return;
-    const members = selection.value;
-    watch([members, shown], () => {
+    // its place among the rows from its own index, whatever else the window holds (a slice still to come, a gap)
+    const members = selection?.value;
+    watch(members ? [members, shown] : [shown], () => {
+      setAttr(row, 'aria-rowindex', String((model.indexOf(key) ?? -1) + 2));
+      if (!members) return;
       setAttr(row, 'aria-selected', String(members.value.has(key)));
       setAttr(row, 'data-block', blockOf(members.value, key));
     });
@@ -429,30 +476,52 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   const rowCount = props.total
     ? derive([shown, props.total], (rows, total) => Math.max(rows.length, total))
     : derive(shown, (rows) => rows.length);
+  const locale = props.locale;
   const note = props.total
-    ? derive([shown, props.total], (rows, total) =>
-        total > rows.length
-          ? {
-              text: labels.first(formatCount(rows.length, { of: total, style: 'short' })),
-              tip: labels.first(formatCount(rows.length, { of: total })),
-            }
-          : undefined,
-      )
+    ? derive([shown, props.total], (rows, total) => {
+        if (total <= rows.length) return undefined;
+        const n = rows.length;
+        const short = { style: 'short', locale } as const;
+        return {
+          text: labels.first(formatCount(n, short), formatCount(total, short)),
+          tip: labels.first(formatCount(n, { locale }), formatCount(total, { locale })),
+        };
+      })
     : undefined;
 
   const headCell = (c: TableColumn<R>, i: number) => {
     const edge = (<div class={classes.edge} data-msui-edge="" aria-hidden="true" />) as HTMLElement;
-    drag<{ x: number; w: number; dir: number }>(edge, {
+    // a drag's width written at most once a frame; cancelled, the widths as they were (none kept stays none)
+    let pending: number | undefined;
+    let queued: number | undefined;
+    const write = () => {
+      queued = undefined;
+      if (pending !== undefined) setWidth(i, pending);
+      pending = undefined;
+    };
+    drag<{ x: number; w: number; dir: number; before: Readonly<Record<string, number>> }>(edge, {
       start: (e) => {
         if (e.button !== 0) return undefined;
         e.preventDefault();
         e.stopPropagation();
-        return { x: e.clientX, w: widthOf(i), dir: rtl() ? -1 : 1 };
+        return { x: e.clientX, w: widthOf(i), dir: rtl() ? -1 : 1, before: widths.value };
       },
-      move: (e, s) => setWidth(i, s.w + s.dir * (e.clientX - s.x)),
+      move: (e, s) => {
+        pending = s.w + s.dir * (e.clientX - s.x);
+        queued ??= requestFrameCallback(write);
+      },
       end: (s, how) => {
-        if (how === 'cancel') setWidth(i, s.w);
+        if (queued !== undefined) cancelFrameCallback(queued);
+        if (how === 'up') write();
+        else {
+          queued = undefined;
+          pending = undefined;
+          widths.set(s.before);
+        }
       },
+    });
+    onCleanup(() => {
+      if (queued !== undefined) cancelFrameCallback(queued);
     });
     const cell = (
       <div
@@ -486,6 +555,13 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     return cell;
   };
 
+  // A reorder moves the rows' nodes, and a moved node drops its focus: noted before the rows are placed (this binding is
+  // made before the rows' `For`'s), given back after (the grid's, made after it).
+  let refocus: At<K> | undefined;
+  bind(slice, () => {
+    refocus = focusWithin() && valid(cursor) && cursor.row !== HeaderRow ? cursor : undefined;
+  });
+
   return (
     <ScrollArea
       class={`${classes.table} ${props.class ?? ''}`}
@@ -504,7 +580,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
         aria-multiselectable={selection ? 'true' : undefined}
         aria-rowcount={derive(rowCount, (n) => String(n + 1))}
         aria-colcount={String(cols.length)}
-        aria-describedby={note ? noteId : undefined}
+        aria-describedby={note ? derive(note, (n) => (n ? noteId : undefined)) : undefined}
         ref={(el: HTMLElement) => {
           grid = el;
           for (let i = 0; i < cols.length; i++) el.style.setProperty(widthVar(i), `${widthOf(i)}px`);
@@ -519,7 +595,13 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
           on(el.ownerDocument, 'click', released, { capture: true });
           on(el, 'keydown', released, { capture: true });
           on(el.ownerDocument, 'pointercancel', released, { capture: true });
-          watch([slice, selection ? selection.value : shown], () => syncStop());
+          watch([slice, selection ? selection.value : shown], () => {
+            if (valid(cursor) && cursor.row !== HeaderRow) cursorIndex = model.indexOf(cursor.row) ?? cursorIndex;
+            const back = refocus && cellAt(refocus);
+            refocus = undefined;
+            if (back && el.ownerDocument.activeElement !== back) back.focus({ preventScroll: true });
+            syncStop();
+          });
         }}
       >
         <div
@@ -562,11 +644,6 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
                 const h = entries[entries.length - 1].contentRect.height;
                 const count = el.childElementCount;
                 if (count > 0 && h > 0) win.setRowHeight(h / count);
-              });
-              // Each row's place among the rows (`aria-rowindex`, the header 1), in window order.
-              watch([range, slice], () => {
-                let i = range.value.first + 1;
-                for (const row of el.children) setAttr(row, 'aria-rowindex', String(++i));
               });
             }}
           >

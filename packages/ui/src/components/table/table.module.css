@@ -191,3 +191,9 @@
   padding-inline: var(--msui-inner);
   color: var(--msui-text-muted);
 }
+
+/* Fit measures a header with room for its arrow, sorted or not (table §1). */
+.grid[data-msui-fitting] .head:not([aria-sort]) > .arrow {
+  display: inline-block;
+  visibility: hidden;
+}
