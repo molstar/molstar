@@ -85,7 +85,7 @@ export interface ViewPlacements {
   /** A card's largest size (px; default `CardMax`, 960 × 640). */
   readonly cardMax?: { readonly width: number; readonly height: number };
   /**
-   * In place of the content (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
+   * In place (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
    * line, status row and bands kept over it, the content pane not maximized).
    */
   readonly replaceKeeps?: 'none' | 'chrome';

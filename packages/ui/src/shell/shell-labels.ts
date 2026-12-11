@@ -363,7 +363,7 @@ export const DefaultShellLabels: ShellLabels = {
   dockContent: (side) =>
     side === 'top' ? 'Above the content' : side === 'bottom' ? 'Below the content' : `Split ${side} of the content`,
   dockWindow: 'Window',
-  dockInPlace: 'In place of the content',
+  dockInPlace: 'In place',
   dockOver: 'Over the content',
   dockGroup: (title, more) => (more > 0 ? `${title} and ${more} more` : title),
   dockTooSmall: (title) => `${title} is too small to split`,

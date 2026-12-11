@@ -69,8 +69,7 @@ interface Waiting {
 export const DockIdleMs = 200;
 
 /** What marks a header, a tab or a button of a frame that may be pressed on to drag or to open its menu. */
-const Pressable =
-  '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"], [data-band-end], [data-msui-view-handle]';
+const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"], [data-band-end]';
 
 /**
  * The drag's one listener (shell §3.10): made once with the desktop layout. Where a drop went is said by the announcer
@@ -123,7 +122,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     if (!first && m?.to.placement === 'off' && shell.view(m.ref)?.placements?.home && shell.placements.atHome(m.ref))
       DomHost.setTimeout(() => {
         const a = doc.activeElement;
-        if (!disposed && (!a?.isConnected || a === doc.body)) focusView(m.ref);
+        if (!a?.isConnected || a === doc.body) focusView(m.ref);
       }, 0);
   });
 

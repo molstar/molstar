@@ -133,10 +133,10 @@ describe('the content’s compass: In place and Over', () => {
     b.dispatchEvent(pointer('pointermove', ...c));
     flushFrame();
     expect(overlay(m).getAttribute('data-zone')).toBe('replace');
-    expect(pill(m)).toBe('In place of the content');
+    expect(pill(m)).toBe('In place');
     up(b, c);
     expect(m.shell.placements.placementOf('outline')).toBe('replace');
-    expect(status()).toBe('Moved Outline: In place of the content');
+    expect(status()).toBe('Moved Outline: In place');
   });
 
   it('the Over guide aimed at lays it over', () => {

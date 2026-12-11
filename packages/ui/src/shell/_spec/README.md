@@ -1155,17 +1155,17 @@ person's.
   any area. Why: a guide drawn on a control hid it and took its press (the novice pass: a guide over the stage's tool
   button at 800 px).
 - **Over and In place** (`DockContext.stageRefusal`, `placements.refusal` under the drag's rules): for a view's drag
-  whose placements allow either, the content's centre guide is In place (`replace`, its preview the content, "In place
-  of the content") and Over a diagonal step beside it (up and toward the end: the cross's corners are free; its preview
-  the content inset by `--msui-stage-edge`, "Over the content"); the content's area away from its edges is Over's hit
-  area (In place's when Over is refused or is where the view is). Their target is a `StageDrop`
-  (`{ kind: 'place', placement }`), not a move: the drop is one `place` of the person's (one undo step), the view
-  focused where it went. A refused one is greyed with the view's reason (`notPlaced`), and the one it has with
-  `dockUnchanged` (a view over the content dragged by its handle), neither with an area. A view that allows neither, and
-  a group, keep the centre's **Window** (a window at the pointer); beside Over and In place the Window zone has no guide
-  nor area (`DockZone.listed`: Move to still lists it), and Move to lists no `place` zone (its Replace and Over rows are
-  the placements'). Their pictograms: the whole filled (In place), a raised frame inside (Over). Why: a view moved
-  between over, beside and in place by its own grip is one gesture, not a menu each time.
+  whose placements allow either, the content's centre guide is In place (`replace`, its preview the content, "In place")
+  and Over a diagonal step beside it (up and toward the end: the cross's corners are free; its preview the content inset
+  by `--msui-stage-edge`, "Over the content"); the content's area away from its edges is Over's hit area (In place's
+  when Over is refused or is where the view is). Their target is a `StageDrop` (`{ kind: 'place', placement }`), not a
+  move: the drop is one `place` of the person's (one undo step), the view focused where it went. A refused one is greyed
+  with the view's reason (`notPlaced`), and the one it has with `dockUnchanged` (a view over the content dragged by its
+  handle), neither with an area. A view that allows neither, and a group, keep the centre's **Window** (a window at the
+  pointer); beside Over and In place the Window zone has no guide nor area (`DockZone.listed`: Move to still lists it),
+  and Move to lists no `place` zone (its Replace and Over rows are the placements'). Their pictograms: the whole filled
+  (In place), a raised frame inside (Over). Why: a view moved between over, beside and in place by its own grip is one
+  gesture, not a menu each time.
 - **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
   only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
   the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the

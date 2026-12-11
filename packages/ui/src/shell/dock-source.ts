@@ -55,7 +55,7 @@ export function dockSource(shell: ShellModel, root: Element, target: Element): D
   // A view's handle (shell §2.1): its view, registered, wherever it is (over the content, off, in a column)
   const handle = target.closest<HTMLElement>(`[${ViewHandleAttr}]`);
   const ref = handle?.getAttribute(ViewHandleAttr);
-  if (handle && ref) return shell.view(ref) ? { dragged: { kind: 'view', ref }, el: handle, header: false } : undefined;
+  if (ref) return shell.view(ref) ? { dragged: { kind: 'view', ref }, el: handle!, header: false } : undefined;
   const button = target.closest<HTMLElement>('[data-rail-button]');
   if (button) {
     // A view's button (its head, its strip, its foot): not a tool's, not More, not Hide.
