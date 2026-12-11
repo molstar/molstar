@@ -136,22 +136,6 @@ function ancestors<R>(rows: readonly R[], i: number, levelOf: (row: R) => number
   return out.reverse();
 }
 
-/**
- * A submenu's rows built when it opens: the menu reads `length` to draw its row's chevron (one, before it is built), and
- * the rows themselves only to open it; built once.
- */
-function lazyItems(build: () => ContextMenuItem[]): readonly ContextMenuItem[] {
-  let built: ContextMenuItem[] | undefined;
-  const get = () => {
-    built ??= build();
-    return built;
-  };
-  return new Proxy([] as ContextMenuItem[], {
-    get: (_, prop) => (prop === 'length' && !built ? 1 : Reflect.get(get(), prop)),
-    has: (_, prop) => Reflect.has(get(), prop),
-  });
-}
-
 interface Target<R> {
   readonly row: R;
   readonly key: string;
@@ -582,8 +566,8 @@ export function treeMove<R>(
     menuItem(row) {
       const key = c.keyOf(row);
       const item: ContextMenuItem = { id: 'msui-tree-move', label: labels.moveTo, run: () => {} };
-      // the targets built when the submenu opens (`lazyItems`), never for a menu only opened
-      item.items = lazyItems(() => {
+      // the targets built when the submenu opens, never for a menu only opened
+      item.items = () => {
         const rows = c.rows();
         const moving = c.moving(key);
         const out = movingOut(rows, moving, c.keyOf, c.levelOf);
@@ -612,7 +596,7 @@ export function treeMove<R>(
           items: f.items,
           run: () => {},
         }));
-      });
+      };
       return item;
     },
     rowsChanged,

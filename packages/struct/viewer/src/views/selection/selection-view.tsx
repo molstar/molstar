@@ -93,7 +93,7 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
   const press = (id: string) => (e: MouseEvent) => {
     const now = of(id);
     if (now.disabled) return;
-    if (now.items) openMenuAt(e, [...now.items]);
+    if (now.items) openMenuAt(e, [...(typeof now.items === 'function' ? now.items() : now.items)]);
     else now.run();
   };
   const actions: ToolbarAction[] = [

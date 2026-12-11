@@ -10,6 +10,7 @@
 import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomHost, flush, getScope, render, type ViewScope } from '../../../dom/index.js';
+import type { ContextMenuItem } from '../../context-menu/context-menu.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
@@ -33,6 +34,10 @@ beforeEach(() => {
     frames.push(f);
   };
 });
+/** A row's submenu rows, built now as its opening builds them. */
+const rowsOf = (item: ContextMenuItem): readonly ContextMenuItem[] =>
+  typeof item.items === 'function' ? item.items() : (item.items ?? []);
+
 afterEach(() => {
   DomHost.requestAnimationFrame = host;
   vi.useRealTimers();
@@ -397,13 +402,14 @@ describe('Tree’s move: the keyboard', () => {
     );
     const item = more!.move!;
     expect(item.label).toBe('Move to…');
-    const targets = item.items!;
+    // built when its submenu opens
+    expect(item.items).toBeTypeOf('function');
+    const targets = rowsOf(item);
     expect(targets.map((x) => x.label)).toEqual(['Row a', 'Row a1', 'Row a2', 'Row b', 'Row c']);
-    expect(targets.find((x) => x.label === 'Row c')!.items!.map((x) => x.label)).toEqual(['Before', 'Into', 'After']);
-    expect(targets.find((x) => x.label === 'Row b')!.items!.map((x) => x.label)).toEqual(['Before', 'After']);
-    targets
-      .find((x) => x.label === 'Row a1')!
-      .items!.find((x) => x.label === 'Before')!
+    expect(rowsOf(targets.find((x) => x.label === 'Row c')!).map((x) => x.label)).toEqual(['Before', 'Into', 'After']);
+    expect(rowsOf(targets.find((x) => x.label === 'Row b')!).map((x) => x.label)).toEqual(['Before', 'After']);
+    rowsOf(targets.find((x) => x.label === 'Row a1')!)
+      .find((x) => x.label === 'Before')!
       .run();
     flush();
     await Promise.resolve();
@@ -418,7 +424,7 @@ describe('Tree’s move: the keyboard', () => {
     let more: TreeMenuMore | undefined;
     const t = mount({ move: r.move, onMenu: (_row, _at, _anchor, m) => (more = m) });
     t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    const sub = more!.move!.items!;
+    const sub = rowsOf(more!.move!);
     expect(sub.map((x) => [x.label, x.disabled])).toEqual([['No row takes it', true]]);
     t.dispose();
     let none: TreeMenuMore | undefined = {};
@@ -595,8 +601,10 @@ describe('Tree’s move: the review’s cases', () => {
     t.item('r0').dispatchEvent(
       new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
     );
-    const to = more!.move!.items!.find((x) => x.id === 'to:r79')!;
-    to.items!.find((x) => x.id === 'after')!.run();
+    const to = rowsOf(more!.move!).find((x) => x.id === 'to:r79')!;
+    rowsOf(to)
+      .find((x) => x.id === 'after')!
+      .run();
     // the host's rows not set yet: the focus waits where it was
     expect(document.activeElement).toBe(t.item('r0'));
     await new Promise((done) => setTimeout(done, 40));
@@ -618,11 +626,10 @@ describe('Tree’s move: the review’s cases', () => {
     });
     const drawn = t.renders.mock.calls.length;
     t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    const items = more!.move!.items!;
     // the menu draws its row (a chevron): nothing built yet
-    expect(items.length).toBe(1);
+    expect(more!.move!.items).toBeTypeOf('function');
     expect(can).not.toHaveBeenCalled();
-    const labels = items.map((x) => x.label);
+    const labels = rowsOf(more!.move!).map((x) => x.label);
     expect(can).toHaveBeenCalled();
     expect(labels).toEqual(['Row a', 'Row a › Notes', 'Row a2', 'Notes', 'Row c']);
     expect(t.renders.mock.calls.length).toBe(drawn);
@@ -634,7 +641,7 @@ describe('Tree’s move: the review’s cases', () => {
     const t = mount({ move: recorder().move, onMenu: (_row, _at, _anchor, m) => (more = m) });
     const drawn = t.renders.mock.calls.length;
     t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    expect(more!.move!.items!.map((x) => x.label)).toEqual(['Row a', 'Row a1', 'Row a2', 'Row b', 'Row c']);
+    expect(rowsOf(more!.move!).map((x) => x.label)).toEqual(['Row a', 'Row a1', 'Row a2', 'Row b', 'Row c']);
     expect(t.renders.mock.calls.length).toBe(drawn);
     t.dispose();
   });
