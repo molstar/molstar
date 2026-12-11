@@ -1,0 +1,135 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A part's tabs over its panel (tabs §1): the strip, then the selected tab's panel, which takes the rest. */
+.tabs {
+  /* A tab's height, and an icon-only tab's side: between a row (24) and a header (32), as a header's tabs read. */
+  --msui-tabs-height: calc(7 * var(--msui-unit));
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The strip: one line, the strip's own width (what the overflow measures), the same height whatever it shows. */
+.bar {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  min-width: 0;
+  height: var(--msui-tabs-height);
+  overflow: hidden;
+}
+
+.list {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+
+  /* `select` below its width: the select takes the strip's place. */
+  [data-narrow] > & {
+    display: none;
+  }
+}
+
+/* A tab: its text muted, the selected one's in the ink, an accent line under it. Each at its own width. */
+.tab {
+  --msui-icon-size: var(--msui-icon);
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--msui-icon-gap);
+  padding-inline: var(--msui-space-2);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  font-weight: var(--msui-weight-title);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:not([aria-disabled="true"]) {
+    color: var(--msui-text);
+  }
+
+  &[aria-selected="true"] {
+    color: var(--msui-text);
+    box-shadow: inset 0 -2px 0 var(--msui-accent);
+  }
+
+  /* As a segment's: fainter than the muted others (a disabled control is exempt from the text contrast). */
+  &[aria-disabled="true"] {
+    color: color-mix(in oklab, var(--msui-text-subtle), transparent 50%);
+    cursor: default;
+  }
+
+  /* Behind the "More tabs" menu. */
+  &[data-overflow] {
+    display: none;
+  }
+
+  /* Icon only: a square a tab high. */
+  [data-icons] & {
+    width: var(--msui-tabs-height);
+    padding: 0;
+  }
+}
+
+.label {
+  min-width: 0;
+}
+
+/* The overflow's button at the strip's end: a square a tab high. */
+.more {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--msui-tabs-height);
+  color: var(--msui-text-muted);
+
+  &:hover {
+    color: var(--msui-text);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* `select` below the strip's width: one select at the strip's width, centered in its height. */
+.fallback {
+  display: none;
+  flex: 1 1 auto;
+  align-self: center;
+  min-width: 0;
+
+  & > * {
+    display: block;
+  }
+
+  [data-narrow] > & {
+    display: block;
+  }
+}
+
+.panels {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The "More tabs" menu's layer: the menu level in its flow. */
+.menu {
+  display: grid;
+}
