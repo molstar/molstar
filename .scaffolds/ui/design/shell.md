@@ -253,8 +253,9 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   (the stage's insets apply), taking no pointer unless a mark sets `data-msui-hit`; for what an act draws on the
   picture (a crop frame, a scale bar, labels at points). Its children and where a mark lies on the picture are the
   app's. Why not `overlays`: it lies over the line and takes the pointer by its children.
-- **A press keeps the key context**: a press on the canvas focuses the canvas's group when the app names it
-  (`canvasLabel`), so its scope's keys run at once; a press elsewhere in the stage leaves the focus where it is.
+- **A press keeps the key context**: a press on the canvas focuses the canvas's group (named by `canvasLabel`) by D1's
+  one rule, `focusOnPress` (on under `over`, an app's choice under `beside`; a focus the content's own handlers moved
+  stays theirs), never by a second handler in the stage; a press elsewhere in the stage leaves the focus where it is.
 - **Corner stacks** (`CornerStack`, `stage/`): a corner's contributed parts stacked after its own chrome, at most
   `max` shown (a state: the app gives 1 while compact), the rest behind "N more" and back with "Fewer"
   (`StageLabels.more(n)`, `fewer`); each part's own `when` decides whether it counts.
