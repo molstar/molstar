@@ -94,8 +94,8 @@ export const Narrow: StoryObj = {
  * Try: drag the host's width; hover the cut words.
  *
  * What should happen: no surface but the host's; the words, ✕ and ⋯ 28 px high. Narrowing, the words cut in their
- * middle ("40,000 items in…of folder B"), the count whole, the ✕ and ⋯ never cut; hovering the cut words shows them
- * whole after what a press does.
+ * middle ("40,000 items in…of folder B", narrower "40,000 ite… folder B", then "40,000…r B"), the count whole while it
+ * fits, every cut with its "…", the ✕ and ⋯ never cut; hovering the cut words shows them whole after what a press does.
  */
 export const Summary: StoryObj = {
   render: () =>
@@ -103,14 +103,17 @@ export const Summary: StoryObj = {
       const width = new State(300);
       return (
         <div style={page}>
-          <input
-            type="range"
-            min="120"
-            max="520"
-            value="300"
-            aria-label="Host width"
-            onInput={(e) => width.set(Number((e.currentTarget as HTMLInputElement).value))}
-          />
+          <label style="display: flex; align-items: center; gap: var(--msui-space-2);">
+            Host width
+            <input
+              type="range"
+              min="120"
+              max="520"
+              value="300"
+              onInput={(e) => width.set(Number((e.currentTarget as HTMLInputElement).value))}
+            />
+            <output>{derive(width, (w) => `${w} px`)}</output>
+          </label>
           <ThemePair
             children={() => (
               <div style="--msui-button-height: 28px;">
