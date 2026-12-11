@@ -168,7 +168,11 @@ export class ShellModel extends ShellPresentation {
     });
     this.#views = this.#registry.views;
     this.#absent = this.#registry.absent;
-    this.#placement = placementOf((id) => this.view(id), options);
+    this.#placement = placementOf(
+      (id) => this.view(id),
+      options,
+      () => this.free.value,
+    );
     this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
     if (this.#chrome.modeOptionState.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).

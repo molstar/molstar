@@ -453,6 +453,10 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   goes), a side it does not take (`notAtSide`), and for the person the lock, a view not chosen or kept out of the region
   (`moves.region` false), a view they cannot remove taken off. A refused placement changes nothing. Why: a view that
   cannot sit beside the content (too wide, lacking its data) says so where the person asked.
+- **A placed view's size by side** (`region.size?: RegionSize | Partial<Record<StageSide, RegionSize>>`, `RegionSize` px
+  as a number or a share of the free rectangle along that side as a string, `'40%'`; `regionSizeOf`): a side's size
+  where given, else the one size, else 40 % (`BesideShare`); a stage view shown at its home too. Why: a view short below
+  and wide at the right, a share that follows the window.
 - **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
   Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
   each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement

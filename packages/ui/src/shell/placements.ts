@@ -28,7 +28,7 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { DefaultBandEdges, keyOf, type StagePlacement, viewIdOf } from './shell-types.js';
+import { DefaultBandEdges, keyOf, regionSizeOf, type StagePlacement, viewIdOf } from './shell-types.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
@@ -404,7 +404,7 @@ export class StagePlacements {
 
   /**
    * Beside the content at `side`: in a pane at that side already (a background tab, hidden there), shown in it (its
-   * group's active view, open); else moved there at 40 % of the free rectangle along it, or the view's `region.size`.
+   * group's active view, open); else moved there at 40 % of the free rectangle along it, or the view's `region.size` at that side.
    */
   #beside(ref: ViewRef, side: Side, by: 'person' | 'app'): Refusal | undefined {
     const s = this.#shell;
@@ -412,7 +412,8 @@ export class StagePlacements {
       s.show(viewIdOf(ref), { key: keyOf(ref), by });
       return undefined;
     }
-    const own = s.view(ref)?.region?.size;
+    // a size by side or by share (shell §2.1, A placed view's size by side), else 40 %
+    const own = regionSizeOf(s.view(ref)?.region?.size, side, s.free.value);
     const no = s.move(ref, { kind: 'region', side, size: own ?? this.#share(side) }, { by });
     if (no?.refused === 'unchanged') return undefined;
     // asked before the main area was measured: its share again at the first size (shell §2.1)

@@ -31,6 +31,7 @@ import {
   type BandOptions,
   type ContentCorner,
   type Insets,
+  regionSizeOf,
   type ShellViewDef,
   UnmeasuredArea,
   viewIdOf,
@@ -105,7 +106,7 @@ export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSo
       for (const { band, def, mode: m } of shown) {
         if (m !== mode || band.edge !== edge) continue;
         const ref = band.views[0];
-        const content = src.content.get(ref) ?? def.region?.size ?? DefaultBandSize;
+        const content = src.content.get(ref) ?? regionSizeOf(def.region?.size, edge, within) ?? DefaultBandSize;
         // one line at least, its cap at most (a stored size of any number: shell §2.1, Bands)
         const size = Math.max(MinBandSize, Math.min(band.size ?? content, bandCap(edge, area, src.maxShare)));
         const { x, y, width, height } = within;
