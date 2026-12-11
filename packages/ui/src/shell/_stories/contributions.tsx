@@ -67,7 +67,7 @@ export interface ModuleDemoOptions {
 }
 
 /**
- * A module that comes and goes: Layers always; the module's Plot view, its Strip band (with a header) at the top and its
+ * A module that comes and goes: Layers always; the module's Plot view, its Ruler band (with a header) at the top and its
  * Tool rail item only while it is loaded. Unloaded, nothing of it is drawn (no greyed control); the Plot open, its
  * group shows the view before it.
  */
@@ -84,19 +84,19 @@ export function ModuleDemo(props: ModuleDemoOptions = {}) {
     const views = shell.registerViews([
       { id: 'plot', title: 'Plot', icon: 'chart-gantt', render: body('Plot') },
       {
-        id: 'strip',
-        title: 'Strip',
+        id: 'ruler',
+        title: 'Ruler',
         icon: 'ruler',
         home: 'band',
         region: { size: 32 },
         band: { header: { subtitle: 'from the module' } },
-        render: body('Strip'),
+        render: body('Ruler'),
       },
     ]);
     const items = shell.registerRailItems([
       { id: 'tool', icon: 'wrench', title: 'Tool', group: 'module', run: () => shell.show('plot') },
     ]);
-    shell.show('strip');
+    shell.show('ruler');
     unload = () => {
       views();
       items();

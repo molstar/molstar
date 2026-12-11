@@ -463,82 +463,67 @@ function BandHead(props: {
   const title = shell.paneTitle(ref);
   const edge = derive(box, (b) => b?.edge ?? 'top');
   const folded = derive(box, (b) => !!b?.folded);
-  let menu!: HTMLElement;
   const close = (from: Element) => {
-    const at = edge.value;
-    const root = from.getRootNode() as ParentNode;
-    const next =
-      shell.bands.list
-        .filter((b) => b.edge === at && b.views[0] !== ref && shell.shows(b.views[0]))
-        .map((b) => root.querySelector<HTMLElement>(`[data-band="${CSS.escape(b.views[0])}"] [data-band-edges] button`))
-        .find((x) => !!x) ?? from.closest<HTMLElement>('[data-msui-shell-main]');
-    next?.focus({ preventScroll: true });
+    // the edge's next header (another band there, drawn), else the main area
+    const band = from.closest(`[data-band]`)!;
+    (
+      band.parentElement!.querySelector<HTMLElement>(
+        `[data-band][data-edge="${edge.value}"]:not([data-band="${CSS.escape(ref)}"]) [data-band-edges] button`,
+      ) ?? band.closest<HTMLElement>('[data-msui-shell-main]')
+    )?.focus({ preventScroll: true });
     shell.close(ref, P);
   };
   return (
     <div class={classes.bandHeader} data-band-header="">
       <Icon name={def?.icon ?? 'panel-top'} />
-      <span class={classes.bandTitle}>{title}</span>
-      {header.subtitle === undefined ? null : (
-        <span class={classes.bandSubtitle} data-band-subtitle="">
-          {header.subtitle}
-        </span>
-      )}
-      {header.controls ? (
-        <span class={classes.bandControls} data-band-controls="">
-          {header.controls()}
-        </span>
-      ) : null}
-      <span class={classes.bandHeadEnd}>
-        <span
-          data-band-edges=""
-          ref={(e: HTMLElement) => {
-            menu = e;
-            e.firstElementChild?.setAttribute('aria-haspopup', 'menu');
-          }}
-        >
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Show when={derive(edge, (e) => EdgeIcons[e])}>{(n) => <Icon name={n} />}</Show>}
-            title={derive(edge, (e) => t.bandsAt(e))}
-            onClick={() => {
-              const items = edgeMenu(shell, edge.value);
-              if (items.length) openMenuBelow(menu.closest<HTMLElement>('.msui-root') ?? document.body, menu, items);
-            }}
-          />
-        </span>
-        <span data-band-fold="header">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={
-              <Show when={derive([edge, folded], (e, f) => foldIconOf(f ? Opposite[e] : e))}>
-                {(n) => <Icon name={n} />}
-              </Show>
-            }
-            title={derive([title, folded], (x, f) => (f ? t.unfoldBand(x) : t.foldBand(x)))}
-            aria-expanded={derive(folded, (f) => !f)}
-            onClick={() => shell.bands.fold(ref, !folded.value, P)}
-          />
-        </span>
-        {def?.removable === false ? null : (
-          <span data-band-close="">
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Icon name="x" />}
-              title={derive(title, (x) => t.close(x))}
-              onClick={(e: MouseEvent) => close(e.currentTarget as Element)}
-            />
+      <span>{title}</span>
+      {header.subtitle === undefined ? null : <span data-band-subtitle="">{header.subtitle}</span>}
+      {header.controls ? <span data-band-controls="">{header.controls()}</span> : null}
+      <Show when={edge}>
+        {(e) => (
+          <span data-band-head-end="">
+            <span
+              data-band-edges=""
+              ref={(x: HTMLElement) => x.firstElementChild?.setAttribute('aria-haspopup', 'menu')}
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Icon name={EdgeIcons[e]} />}
+                title={t.bandsAt(e)}
+                onClick={(ev: MouseEvent) => {
+                  const at = ev.currentTarget as HTMLElement;
+                  openMenuBelow(at.closest<HTMLElement>('.msui-root') ?? document.body, at, edgeMenu(shell, e));
+                }}
+              />
+            </span>
+            <span data-band-fold="header">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Icon name={foldIconOf(e)} />}
+                title={derive([title, folded], (x, f) => (f ? t.unfoldBand(x) : t.foldBand(x)))}
+                aria-expanded={derive(folded, (f) => !f)}
+                onClick={() => shell.bands.fold(ref, !folded.value, P)}
+              />
+            </span>
+            {def?.removable === false ? null : (
+              <span data-band-close="">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon name="x" />}
+                  title={derive(title, (x) => t.close(x))}
+                  onClick={(ev: MouseEvent) => close(ev.currentTarget as Element)}
+                />
+              </span>
+            )}
           </span>
         )}
-      </span>
+      </Show>
     </div>
   );
 }
-
-const Opposite: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 
 /**
  * An edge's bands (shell §2.1, A band's header): every view that may lie there as a band (a band there now, shown,

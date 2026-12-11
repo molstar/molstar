@@ -23,7 +23,7 @@ export default meta;
 export const OrderByState: StoryObj = { render: () => story(() => <OrderDemo height="100vh" />) };
 
 /**
- * Come and go. Load the module: its Plot view and Tool item join the rail, its Strip lies at the top with its header.
+ * Come and go. Load the module: its Plot view and Tool item join the rail, its Ruler lies at the top with its header.
  * Open the Plot, then Unload: the rail is as before, no band, nothing greyed, and the column shows Layers again. Load
  * it again: everything is back where it was.
  */

@@ -14,15 +14,11 @@ export const classes = {
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
   'bandButton': 'msui-shell-bandButton',
-  'bandControls': 'msui-shell-bandControls',
   'bandEnd': 'msui-shell-bandEnd',
   'bandFade': 'msui-shell-bandFade',
-  'bandHeadEnd': 'msui-shell-bandHeadEnd',
   'bandHeader': 'msui-shell-bandHeader',
   'bandResize': 'msui-shell-bandResize',
   'bandStack': 'msui-shell-bandStack',
-  'bandSubtitle': 'msui-shell-bandSubtitle',
-  'bandTitle': 'msui-shell-bandTitle',
   'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
   'busy': 'msui-shell-busy',
@@ -465,45 +461,36 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 .msui-shell-bandHeader {
   align-items: center;
   gap: var(--msui-space-1);
-  min-width: 0;
-  height: 28px;
   padding-inline: var(--msui-space-2) var(--msui-space-1);
   font-size: var(--msui-text-sm);
+  white-space: nowrap;
   box-shadow: inset 0 -1px 0 var(--msui-line);
   flex: 0 0 28px;
   display: flex;
-}
 
-.msui-shell-bandTitle {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  flex: 0 auto;
-  min-width: 0;
-  font-weight: 600;
-  overflow: hidden;
-}
+  & > span {
+    text-overflow: ellipsis;
+    min-width: 0;
+    overflow: hidden;
+  }
 
-.msui-shell-bandSubtitle {
-  min-width: 0;
-  color: var(--msui-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  flex: 0 auto;
-  overflow: hidden;
-}
+  & > [data-band-subtitle] {
+    color: var(--msui-text-muted);
+  }
 
-.msui-shell-bandControls {
-  align-items: center;
-  gap: var(--msui-space-1);
-  flex: none;
-  display: flex;
-}
+  & > [data-band-controls], & > :last-child {
+    flex: none;
+    display: flex;
+    overflow: visible;
+  }
 
-.msui-shell-bandHeadEnd {
-  flex: none;
-  align-items: center;
-  margin-inline-start: auto;
-  display: flex;
+  & > :last-child {
+    margin-inline-start: auto;
+  }
+
+  & [aria-expanded="false"] svg {
+    rotate: 180deg;
+  }
 }
 
 .msui-shell-bandEnd {

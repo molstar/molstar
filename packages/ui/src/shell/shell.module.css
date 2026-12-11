@@ -444,50 +444,43 @@
   color: var(--msui-text);
 }
 
-/* Its header: one 28 px line, the icon and name, the words, the view's controls, then the edge's menu, the fold and the
-   close at its end. */
+/* Its header: one 28 px line, the icon and name, the words (muted), the view's controls, then the edge's menu, the
+   fold and the close at its end. */
 .bandHeader {
   display: flex;
   flex: 0 0 28px;
   align-items: center;
   gap: var(--msui-space-1);
-  min-width: 0;
-  height: 28px;
   padding-inline: var(--msui-space-2) var(--msui-space-1);
   font-size: var(--msui-text-sm);
+  white-space: nowrap;
   box-shadow: inset 0 -1px 0 var(--msui-line);
-}
 
-.bandTitle {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+  & > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-.bandSubtitle {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--msui-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+  & > [data-band-subtitle] {
+    color: var(--msui-text-muted);
+  }
 
-.bandControls {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--msui-space-1);
-}
+  & > [data-band-controls],
+  & > :last-child {
+    display: flex;
+    flex: none;
+    overflow: visible;
+  }
 
-.bandHeadEnd {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  margin-inline-start: auto;
+  & > :last-child {
+    margin-inline-start: auto;
+  }
+
+  /* folded: its fold points away from the edge */
+  & [aria-expanded="false"] svg {
+    rotate: 180deg;
+  }
 }
 
 /* Its little chrome (no header): at its end its title, its menu and its fold, shown while the pointer is over the band

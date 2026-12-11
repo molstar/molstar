@@ -31,11 +31,11 @@ const railTitles = (m: Mounted) => m.qa('nav button[aria-label]').map((b) => b.g
 function loadModule(m: Mounted): () => void {
   const views = m.shell.registerViews([
     probeView('plot').def,
-    probeView('strip', { home: 'band', region: { size: 40 }, moves: true }).def,
+    probeView('ruler', { home: 'band', region: { size: 40 }, moves: true }).def,
   ]);
   const item: RailItem = { id: 'tool', icon: 'wrench', title: 'Tool', group: 'tools', run: () => {} };
   const items = m.shell.registerRailItems([item]);
-  m.shell.show('strip');
+  m.shell.show('ruler');
   flush();
   return () => {
     views();
@@ -52,8 +52,8 @@ describe('contributions that come and go', () => {
     expect(m.q('[data-band]')).toBeNull();
     const unload = loadModule(m);
     expect(railTitles(m)).toEqual(expect.arrayContaining(['Plot', 'Tool']));
-    expect(m.q('[data-band="strip"] [data-probe="strip"]')).not.toBeNull();
-    expect(m.shell.bands.boxOf('strip')).toBeDefined();
+    expect(m.q('[data-band="ruler"] [data-probe="ruler"]')).not.toBeNull();
+    expect(m.shell.bands.boxOf('ruler')).toBeDefined();
     unload();
     expect(railTitles(m)).toEqual(bare);
     expect(m.q('[data-band]')).toBeNull();
@@ -120,7 +120,7 @@ describe('the Come and go story', () => {
       container.querySelector<HTMLButtonElement>('[data-module]')!.click();
       flush();
       expect(rail()).toEqual(expect.arrayContaining(['Plot', 'Tool']));
-      expect(container.querySelector('[data-band="strip"] [data-band-header]')).not.toBeNull();
+      expect(container.querySelector('[data-band="ruler"] [data-band-header]')).not.toBeNull();
       shell.show('plot');
       flush();
       container.querySelector<HTMLButtonElement>('[data-module]')!.click();

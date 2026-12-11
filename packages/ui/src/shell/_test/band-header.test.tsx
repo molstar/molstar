@@ -203,7 +203,7 @@ describe('over a dark stage', () => {
 });
 
 describe('the Headers story', () => {
-  it('three strips at the top, a cap of two: the first folded to its header; its menu opens it and folds the oldest', () => {
+  it('three tracks at the top, a cap of two: the first folded to its header; its menu opens it and folds the oldest', () => {
     let shell!: ShellModel;
     const container = document.createElement('div');
     container.className = 'msui-root';
@@ -213,21 +213,21 @@ describe('the Headers story', () => {
     try {
       const heads = [...container.querySelectorAll('[data-band-header]')].map((h) => h.textContent);
       expect(heads.map((t) => t?.slice(0, t.indexOf('rows') + 4))).toEqual([
-        'Genes2 rows',
-        'Variants2 rows',
-        'Coverage2 rows',
+        'Marks2 rows',
+        'Ranges2 rows',
+        'Levels2 rows',
       ]);
-      expect(shell.bands.boxOf('genes')).toMatchObject({ folded: true, size: 28 });
-      container.querySelector<HTMLButtonElement>('[data-band="genes"] [data-band-edges] button')!.click();
+      expect(shell.bands.boxOf('marks')).toMatchObject({ folded: true, size: 28 });
+      container.querySelector<HTMLButtonElement>('[data-band="marks"] [data-band-edges] button')!.click();
       flush();
       rows()[0].click();
       flush();
-      expect(shell.bands.boxOf('genes')!.folded).toBeUndefined();
-      expect(shell.bands.boxOf('variants')).toMatchObject({ folded: true });
+      expect(shell.bands.boxOf('marks')!.folded).toBeUndefined();
+      expect(shell.bands.boxOf('ranges')).toMatchObject({ folded: true });
       // its own control: Add a row grows its words
-      container.querySelector<HTMLButtonElement>('[data-add-row="genes"]')!.click();
+      container.querySelector<HTMLButtonElement>('[data-add-row="marks"]')!.click();
       flush();
-      expect(container.querySelector('[data-band="genes"] [data-band-subtitle]')!.textContent).toBe('3 rows');
+      expect(container.querySelector('[data-band="marks"] [data-band-subtitle]')!.textContent).toBe('3 rows');
     } finally {
       dispose();
       container.remove();
