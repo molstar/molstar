@@ -61,10 +61,11 @@ that says when it shows the first of them. Code comments cite its sections (`tab
   and the grid is described by it (`aria-describedby`, only while it says something). The words are `labels.first`'s,
   given both counts written (a language orders them its own way). Why: a capped result must say it is capped.
 - **Empty**: no rows, the header kept and the caller's `empty` line under it (muted, a row high), the grid's one row
-  (`aria-rowindex` 2, counted in `aria-rowcount`): one `gridcell` across the columns (`aria-colspan`). ↓ from the header
-  reaches it, ↑ goes back to the header's column it came from; the other arrows go nowhere. Rows coming while it holds
-  the focus give the focus to the grid (its next key moves from the header). The Tab stop stays the header's. Why: a
-  reader walking the grid hears why it holds nothing, not an empty grid.
+  (`aria-rowindex` 2, counted in `aria-rowcount`): one `gridcell` across the columns (`aria-colspan`); `''` (or no
+  `empty`) draws none. ↓ from the header reaches it, ↑ goes back to the header at the cursor's column; the other arrows
+  go nowhere. While it holds the focus it is the one Tab stop (Shift+Tab leaves the grid); out, the header's again. Rows
+  coming while it holds the focus give the focus to the grid (its next key moves from the header). Why: a reader walking
+  the grid hears why it holds nothing, not an empty grid.
 
 ## Configuration
 

@@ -28,7 +28,7 @@ import {
   watch,
 } from '../../dom/index.js';
 import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
-import { state } from '../../state.js';
+import { held, state } from '../../state.js';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
@@ -152,9 +152,8 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   let header!: HTMLElement;
   let viewport: HTMLElement | undefined;
   let windowEl: HTMLElement | undefined;
-  /** The empty line's cell, while it shows; the header's column ↓ came from, for ↑ back. */
+  /** The empty line's cell, while it shows. */
   let emptyCell: HTMLElement | undefined;
-  let emptyFrom = 0;
   const headerCells: HTMLElement[] = [];
   const rowEls = new Map<K, HTMLElement>();
   const rowKeys = new WeakMap<Element, K>();
@@ -231,8 +230,10 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   };
   const syncStop = (inside = focusWithin()) => {
     // the grid holding the focus (its row gone) stays the one stop until a key moves on
-    const holding = grid.ownerDocument.activeElement === grid;
-    const el = holding ? undefined : cellAt(stopOf(inside));
+    const active = grid.ownerDocument.activeElement;
+    const holding = active === grid;
+    // the empty line holding the focus is the stop: Shift+Tab leaves the grid, not back to the header (table §1)
+    const el = holding ? undefined : emptyCell && active === emptyCell ? emptyCell : cellAt(stopOf(inside));
     if (el !== stopEl) {
       if (stopEl) stopEl.tabIndex = -1;
       if (el) el.tabIndex = 0;
@@ -312,7 +313,6 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     const n = keys.length;
     // no rows: ↓ from the header reaches the empty line (table §1)
     if (at.row === HeaderRow && n === 0 && emptyCell && e.key === 'ArrowDown') {
-      emptyFrom = at.col;
       emptyCell.focus({ preventScroll: true });
       return true;
     }
@@ -368,7 +368,8 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     // the empty line (table §1): ↑ back to the header; the other arrows go nowhere
     if (emptyCell && e.target === emptyCell) {
       if (e.altKey || e.ctrlKey || e.metaKey || !e.key.startsWith('Arrow')) return;
-      if (e.key === 'ArrowUp') focusAt({ row: HeaderRow, col: emptyFrom });
+      // to the cursor's column: the header's ↓ came from, or the last one used before a press on the line
+      if (e.key === 'ArrowUp') focusAt({ row: HeaderRow, col: cursor?.col ?? 0 });
       return e.preventDefault();
     }
     let at = e.target === grid ? stopOf(true) : posOf(e.target);
@@ -489,10 +490,12 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   };
 
   // the empty line is a row (table §1)
-  const line = props.empty !== undefined;
+  // the empty line is a row while it has words ('' none)
+  const emptyText = held(props.empty, '');
+  const line = derive([shown, emptyText], (rows, t) => rows.length === 0 && t !== '');
   const rowCount = props.total
-    ? derive([shown, props.total], (rows, total) => Math.max(rows.length, total, line ? 1 : 0))
-    : derive(shown, (rows) => Math.max(rows.length, line ? 1 : 0));
+    ? derive([shown, props.total, line], (rows, total, l) => Math.max(rows.length, total, l ? 1 : 0))
+    : derive([shown, line], (rows, l) => Math.max(rows.length, l ? 1 : 0));
   const locale = props.locale;
   const note = props.total
     ? derive([shown, props.total], (rows, total) => {
@@ -689,33 +692,32 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
             </For>
           </div>
         </div>
-        {line ? (
-          <Show when={derive(shown, (rows) => rows.length === 0)}>
-            {() => (
-              <div role="row" class={classes.emptyRow} aria-rowindex="2">
-                <div
-                  role="gridcell"
-                  class={classes.empty}
-                  tabIndex={-1}
-                  aria-colspan={String(cols.length)}
-                  ref={(el: HTMLElement) => {
-                    emptyCell = el;
-                    onCleanup(() => {
-                      if (emptyCell === el) emptyCell = undefined;
-                      // rows came while it held the focus: the grid takes it, its next key moves from the header
-                      if (el.contains(el.ownerDocument.activeElement)) {
-                        grid.tabIndex = 0;
-                        grid.focus({ preventScroll: true });
-                      }
-                    });
-                  }}
-                >
-                  {props.empty}
-                </div>
+        <Show when={line}>
+          {() => (
+            <div role="row" class={classes.emptyRow} aria-rowindex="2">
+              <div
+                role="gridcell"
+                class={classes.empty}
+                tabIndex={-1}
+                aria-colspan={String(cols.length)}
+                ref={(el: HTMLElement) => {
+                  emptyCell = el;
+                  onCleanup(() => {
+                    if (emptyCell === el) emptyCell = undefined;
+                    if (stopEl === el) stopEl = undefined;
+                    // rows came while it held the focus: the grid takes it, its next key moves from the header
+                    if (el.contains(el.ownerDocument.activeElement)) {
+                      grid.tabIndex = 0;
+                      grid.focus({ preventScroll: true });
+                    }
+                  });
+                }}
+              >
+                {emptyText}
               </div>
-            )}
-          </Show>
-        ) : null}
+            </div>
+          )}
+        </Show>
       </div>
     </ScrollArea>
   );

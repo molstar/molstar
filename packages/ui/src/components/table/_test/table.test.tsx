@@ -424,6 +424,48 @@ describe('Table: empty', () => {
   });
 });
 
+describe('Table: the empty line, review fixes', () => {
+  /** The grid's tab order: its elements a Tab reaches (tabindex 0), in document order. */
+  const tabbable = (grid: HTMLElement) => [
+    ...(grid.tabIndex === 0 ? [grid] : []),
+    ...grid.querySelectorAll<HTMLElement>('[tabindex="0"]'),
+  ];
+
+  it('the empty line holding the focus is the one stop: Shift+Tab leaves the grid; out, the header’s again', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>([]), empty: 'No hits' });
+    const cell = t.grid.querySelector<HTMLElement>('[aria-colspan]')!;
+    t.heads()[0].focus();
+    t.key('ArrowDown');
+    expect(document.activeElement).toBe(cell);
+    expect(tabbable(t.grid)).toEqual([cell]);
+    const out = document.createElement('button');
+    document.body.append(out);
+    out.focus();
+    expect(tabbable(t.grid)).toEqual([t.heads()[0]]);
+    t.dispose();
+  });
+
+  it('↑ after a press on the empty line: the cursor’s column, not the first', () => {
+    const t = mountTable({ rows: state<readonly Hit[]>([]), empty: 'No hits' });
+    const cell = t.grid.querySelector<HTMLElement>('[aria-colspan]')!;
+    t.heads()[2].focus();
+    const out = document.createElement('button');
+    document.body.append(out);
+    out.focus();
+    cell.focus();
+    t.key('ArrowUp');
+    expect(document.activeElement).toBe(t.heads()[2]);
+    t.dispose();
+  });
+
+  it("no words ('') draw no empty row", () => {
+    const empty = mountTable({ rows: state<readonly Hit[]>([]), empty: '' });
+    expect(empty.grid.querySelector('[aria-colspan]')).toBeNull();
+    expect(empty.grid.getAttribute('aria-rowcount')).toBe('1');
+    empty.dispose();
+  });
+});
+
 describe('Table: review fixes', () => {
   it('a reorder that moves the focused row keeps its focus: rows reversed, a sort set from outside', () => {
     const sort = state<TableSort | undefined>(undefined);
