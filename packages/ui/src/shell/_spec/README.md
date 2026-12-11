@@ -414,9 +414,14 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   bottom covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the
   content port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it
   lies in that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a
-  card, not a stage's slot insets: a stage keeps its slots by its port's insets, and in `over` by `freeInsets` too (its
-  own line would count twice). Why: every app merged `freeInsets`, `contentRect` and the port's covers by hand to centre
-  a camera.
+  card, not a stage's slot insets (next). Why: every app merged `freeInsets`, `contentRect` and the port's covers by
+  hand to centre a camera.
+- **A stage's slot insets** (`ShellModel.stageInsets: ReadonlyState<StageInsets>`): `contentInsets` less the stage's own
+  line and bottom row (`stageChrome`), the value a stage on the content takes as its `insets`: its slots inside the
+  content's clear rectangle, its own chrome not counted twice, under `beside` (the content port's insets) and `over`
+  (the docked parts and the panes beside the content too) alike. One value, a new one only when an edge moves (a change
+  of the stage's chrome moves none). Why: under `over` a stage given its port's insets lays its chrome under the docked
+  parts, and every app merged the two by hand.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay

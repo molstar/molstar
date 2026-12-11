@@ -65,3 +65,35 @@ describe('the content share’s insets', () => {
     expect(s.contentInsets.value).toEqual(before);
   });
 });
+
+// A stage's slot insets (shell §2.1): the content's clear rectangle less the stage's own line and bottom row.
+describe('a stage’s slot insets', () => {
+  it('over, a pane docked right: its right the pane’s width, its top without the stage’s line', () => {
+    const s = shell({ docking: 'over' });
+    s.place('plot', 'beside', 'right');
+    s.show('track');
+    s.setStageChrome({ top: 44, bottom: 40 });
+    expect(s.contentInsets.value).toEqual({ ...none, top: 48 + 44, right: 320, bottom: 40, left: 200 });
+    expect(s.stageInsets.value).toEqual({ ...none, top: 48, right: 320, left: 200 });
+  });
+
+  it('beside: the content port’s insets', () => {
+    const s = shell();
+    s.show('track');
+    s.setOverChrome({ bottomLeft: 120, bottomRight: 0 });
+    s.setStageChrome({ top: 44, bottom: 40 });
+    expect(s.stageInsets.value).toEqual({ ...none, top: 48, bottomLeft: 120 });
+  });
+
+  it('one value: a change of the stage’s chrome or a write that moves no edge keeps it', () => {
+    const s = shell({ docking: 'over' });
+    s.place('plot', 'beside', 'right');
+    const before = s.stageInsets.value;
+    s.setStageChrome({ top: 44, bottom: 40 });
+    s.setStageChrome({ top: 30, bottom: 0 });
+    expect(s.stageInsets.value).toBe(before);
+    s.place('plot', 'beside', 'left');
+    expect(s.stageInsets.value).not.toBe(before);
+    expect(s.stageInsets.value.left).toBe(200 + 320);
+  });
+});
