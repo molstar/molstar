@@ -99,6 +99,11 @@
   &[hidden] {
     display: none;
   }
+
+  /* It points along the strip: the other way right to left. */
+  [dir="rtl"] & > svg {
+    transform: scaleX(-1);
+  }
 }
 
 /* `select` below the strip's width: one select at the strip's width, centered in its height. */

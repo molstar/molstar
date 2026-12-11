@@ -27,18 +27,23 @@ or the strip one select. Code comments cite its sections (`tabs §1`).
   Why reached: a reason no one can reach says nothing.
 - **Hidden** (`hidden`, a value or a state): the tab takes no place and moves no other (the others keep their order and
   their panels); the arrows, the menu and the select skip it. A hidden tab's panel never shows.
-- **A selection that names no shown tab** (the selected tab hidden, or a value of no tab's): the first shown tab not
-  disabled is selected and written to `value`; with none, the value stays and no panel shows. A tab hidden with the
-  focus gives it to the selected tab. Why written: the caller's value says what shows, never a tab that is not there.
+- **A selection that names no shown tab not disabled** (the selected tab hidden, a disabled tab's value, a value of no
+  tab's): the first shown tab not disabled is selected and written to `value`; with none, the value stays (a hidden
+  tab's: no panel shows). A tab hidden with the focus, or with the focus in its panel, gives it to the tab selected in
+  its place; a tab the focus left for the page pulls nothing back. Why written: the caller's value says what shows,
+  never a tab that is not there or cannot be chosen.
 - **Overflow** (`overflow`): `menu` (default): the tabs that do not fit the strip's width go behind a "More tabs" button
   at its end (`labels.more`, an icon with its name in the tip), in their order; the selected tab never goes (its room
   taken first), the run of tabs before it shortened; the strip shows a run from the first tab, then the selected. A pick
   in the menu selects the tab, brought into the strip with the focus; a tab that goes with the focus gives it to the
-  selected tab; the arrows skip the tabs that went. `select`: below the width of its shown tabs the whole strip is one
-  select of them (its module loaded on first need, the tabs until then), named by the strip's name; the focus follows it
-  there and back. The widths are measured once per resize (every tab laid out once, the button too); a pick or a tab
-  shown again fits from them. The fit is a pure function (`overflowTabs`, `tabsFit`), tested with fed widths. Why not a
-  scrolled strip: a tab past the edge is found by no one.
+  selected tab; the arrows skip the tabs that went. The open menu closes on a resize and when a tab hides or shows (its
+  rows would be stale), the focus it held back on its button, or on the selected tab when the button went. Its "»"
+  points along the strip: mirrored right to left. `select`: below the width of its shown tabs the whole strip is one
+  select of them (its module loaded on first need, the tabs until then), named by the strip's name only (none: its value
+  alone, never a tab's label that goes stale); the focus follows it there and back. The widths are measured once per
+  resize (every tab laid out once, the button too); a pick or a tab shown again fits from them. The fit is a pure
+  function (`overflowTabs`, `tabsFit`), tested with fed widths. Why not a scrolled strip: a tab past the edge is found
+  by no one.
 - **Distinct from the shell's group tabs**: those are bound to views; these are a part's own.
 
 ## Configuration

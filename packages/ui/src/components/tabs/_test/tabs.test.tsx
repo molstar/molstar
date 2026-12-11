@@ -9,9 +9,11 @@
 
 import type { State } from '@molstar/core/reactive';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import path from 'node:path';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { showPopovers } from '../../../testing/popovers.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { selectLoader } from '../../segmented/select-load.js';
 import { type TabItem, TabStrip, type TabStripProps } from '../tabs.js';
 
@@ -193,6 +195,36 @@ describe('TabStrip', () => {
     expect(document.activeElement).toBe(els[2]);
   });
 
+  it('the selected tab hidden with the focus in its panel: the focus goes to the tab selected in its place', () => {
+    const value = state('b');
+    const gone = state(false);
+    const { tabs, container } = mount({ tabs: [three[0], { ...three[1], hidden: gone }, three[2]], value });
+    container.querySelector<HTMLElement>('[data-body="b"] button')!.focus();
+    gone.set(true);
+    flush();
+    expect(value.value).toBe('a');
+    expect(document.activeElement).toBe(tabs[0]);
+  });
+
+  it('a tab the focus left for the page, then hidden, does not pull the focus back into the strip', () => {
+    const value = state('a');
+    const gone = state(false);
+    const { tabs } = mount({ tabs: [three[0], { ...three[1], hidden: gone }, three[2]], value });
+    tabs[1].focus();
+    tabs[1].blur();
+    expect(document.activeElement).toBe(document.body);
+    gone.set(true);
+    flush();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a disabled value is never the selection: the first shown tab not disabled is', () => {
+    const value = state('a');
+    const { tabs } = mount({ tabs: [{ ...three[0], disabled: 'Not yet' }, three[1], three[2]], value });
+    expect(value.value).toBe('b');
+    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+  });
+
   it('a value naming no shown tab at the start is the first shown one', () => {
     const value = state('nothing');
     mount({ tabs: [{ ...three[0], hidden: true }, three[1], three[2]], value });
@@ -317,6 +349,51 @@ describe('TabStrip overflow: menu', () => {
     expect(document.activeElement).toBe(more);
   });
 
+  it('a resize while its menu holds the focus closes it, the focus back on its button', async () => {
+    const value = state('one');
+    const { more, resize } = measured({ tabs: eight, value });
+    resize(300);
+    more.click();
+    await Promise.resolve();
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
+    resize(280);
+    expect(document.querySelector('[role=menu]')).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
+  it('a tab hidden or shown while its menu is open closes it (its rows would be stale), the focus back on its button', async () => {
+    const value = state('one');
+    const five = state(false);
+    const { more, resize } = measured({
+      tabs: eight.map((t) => (t.id === 'five' ? { ...t, hidden: five } : t)),
+      value,
+    });
+    resize(300);
+    more.click();
+    await Promise.resolve();
+    expect(document.querySelector('[role=menu]')?.textContent).toContain('Five');
+    five.set(true);
+    flush();
+    expect(document.querySelector('[role=menu]')).toBeNull();
+    expect(document.activeElement).toBe(more);
+    more.click();
+    expect(document.querySelector('[role=menu]')?.textContent).not.toContain('Five');
+  });
+
+  it('its icon points the other way right to left', () => {
+    const remove = applyGeneratedSheet(path.join(import.meta.dirname, '../_generated/tabs.module.css.ts'));
+    try {
+      const value = state('one');
+      const { more, container } = measured({ tabs: eight, value });
+      const svg = more.querySelector('svg')!;
+      expect(getComputedStyle(svg).transform).not.toBe('scaleX(-1)');
+      container.setAttribute('dir', 'rtl');
+      expect(getComputedStyle(svg).transform).toBe('scaleX(-1)');
+    } finally {
+      remove();
+    }
+  });
+
   it('a tab gone behind the menu with the focus gives it to the selected tab', () => {
     const value = state('one');
     const { tabs, resize } = measured({ tabs: eight, value });
@@ -375,5 +452,19 @@ describe('TabStrip overflow: select', () => {
     expect(bar.hasAttribute('data-narrow')).toBe(false);
     await Promise.resolve();
     expect(document.activeElement).toBe(tabs[5]);
+  });
+
+  it('with no strip name, the select has none beyond its value (never a tab’s label gone stale)', async () => {
+    await selectLoader.load();
+    const value = state('two');
+    const { bar, resize } = measured({ tabs: eight, value, overflow: 'select', 'aria-label': undefined });
+    resize(500);
+    await Promise.resolve();
+    const button = bar.querySelector<HTMLElement>('[aria-expanded]:not([aria-haspopup=menu])')!;
+    expect(button.hasAttribute('aria-label')).toBe(false);
+    expect(button.textContent).toContain('Two');
+    value.set('four');
+    flush();
+    expect(button.textContent).toContain('Four');
   });
 });

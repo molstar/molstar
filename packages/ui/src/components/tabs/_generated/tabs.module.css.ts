@@ -106,6 +106,10 @@ defineStyles('components/tabs/tabs.module.css', `@layer msui.components {
   &[hidden] {
     display: none;
   }
+
+  [dir="rtl"] & > svg {
+    transform: scaleX(-1);
+  }
 }
 
 .msui-tabs-fallback {

@@ -38,7 +38,7 @@ export interface TabItem {
   icon?: IconRef;
   /** Not there now: it takes no place and moves no other tab; a selected one gives the selection away (tabs §1). */
   hidden?: MaybeReactive<boolean>;
-  /** Not available now: greyed, reached by the arrows, never selected; a string says why (its tip). */
+  /** Not available now: greyed, reached by the arrows, never selected (a value naming it settles past it); a string says why (its tip). */
   disabled?: boolean | string;
 }
 
@@ -93,12 +93,20 @@ export function TabStrip(props: TabStripProps) {
     return i >= 0 && shown(i) ? i : -1;
   };
 
-  // A value that names no shown tab (its tab hidden, or no tab's): the first shown tab that is not disabled, written to
-  // the caller's value (tabs §1). None such: the value stays, no panel shows.
+  // The tab the selection is (tabs §1): the value's when it names a shown tab not disabled, else the first such; none
+  // such, the value's if shown (-1: none). What `settle` writes, and where the focus goes before it is written (a panel
+  // hidden with the focus, as its tab hides, asks before the value is settled).
+  const current = () => {
+    const i = selected();
+    if (i >= 0 && !tabs[i].disabled) return i;
+    const first = tabs.findIndex((t, j) => shown(j) && !t.disabled);
+    return first >= 0 ? first : i;
+  };
+  // A value that names no shown tab not disabled (its tab hidden or disabled, or no tab's): the first shown tab that is
+  // not disabled, written to the caller's value. None such: the value stays.
   const settle = () => {
-    if (selected() >= 0) return;
-    const first = tabs.findIndex((t, i) => shown(i) && !t.disabled);
-    if (first >= 0) value.set(tabs[first].id);
+    const i = current();
+    if (i >= 0 && tabs[i].id !== value.value) value.set(tabs[i].id);
   };
   settle();
 
@@ -135,7 +143,11 @@ export function TabStrip(props: TabStripProps) {
         focused = (e.target as Element).closest<HTMLElement>('[role="tab"]') ?? undefined;
       }}
       onFocusOut={(e: FocusEvent) => {
-        if (e.relatedTarget) focused = undefined;
+        const to = e.relatedTarget as Node | null;
+        if (to && list.contains(to)) return;
+        // lost with its tab (hidden, gone behind the menu): kept, so the focus is given back; left for the page: cleared
+        const from = e.target as HTMLElement;
+        if (to || !(from.hidden || from.hasAttribute('data-overflow'))) focused = undefined;
       }}
     >
       {buttons}
@@ -181,7 +193,7 @@ export function TabStrip(props: TabStripProps) {
               value={value}
               onChange={(v) => value.set(v)}
               disabled={reasons}
-              aria-label={props['aria-label'] ?? tabs[selected()]?.label}
+              aria-label={props['aria-label']}
             />
           );
         }}
@@ -199,7 +211,17 @@ export function TabStrip(props: TabStripProps) {
 
   /** Where the focus goes for the selected tab: its tab, or the select that stands for the strip. */
   const selectedTarget = () =>
-    narrow.value ? fallback.querySelector<HTMLElement>('button') : (buttons[selected()] as HTMLElement | undefined);
+    narrow.value ? fallback.querySelector<HTMLElement>('button') : (buttons[current()] as HTMLElement | undefined);
+
+  // The open menu closed under the person (a resize, a tab hidden or shown: its rows would be stale): returns whether
+  // it held the focus, which `refocusMore` then gives to its button, or to the selected tab when the button went.
+  const closeMore = () => {
+    if (!menuOpen.value) return false;
+    const inMenu = !!deepActiveElement()?.closest('[role="menu"]');
+    menuOpen.set(false);
+    return inMenu;
+  };
+  const refocusMore = () => (more.hidden ? selectedTarget() : more)?.focus();
 
   const pick = (i: number, focus: boolean) => {
     if (tabs[i].disabled || !shown(i)) return;
@@ -225,13 +247,14 @@ export function TabStrip(props: TabStripProps) {
     room = bar.clientWidth;
     if (!(room > 0)) return;
     // the rows of an open menu would be the tabs that went before
-    menuOpen.set(false);
+    const inMenu = closeMore();
     for (const b of buttons) b.removeAttribute('data-overflow');
     more.hidden = false;
     bar.removeAttribute('data-narrow');
     for (let i = 0; i < tabs.length; i++) if (shown(i)) widths.set(i, buttons[i].getBoundingClientRect().width);
     moreWidth = overflow === 'menu' ? more.getBoundingClientRect().width : 0;
     apply(true);
+    if (inMenu) refocusMore();
   };
 
   /** The strip at its width (tabs §1, Overflow): from the widths measured, or measured first for a tab never seen. */
@@ -275,9 +298,11 @@ export function TabStrip(props: TabStripProps) {
     const now = hiddenAll.value;
     const at = focused ? buttons.indexOf(focused as HTMLButtonElement) : -1;
     const lost = at >= 0 && now[at] && !was[at];
+    const inMenu = now !== was && closeMore();
     was = now;
     settle();
     apply();
+    if (inMenu) refocusMore();
     // a tab hidden with the focus (still on it, or lost with it): the focus to the selected tab
     const active = deepActiveElement();
     if (lost && (!active || active === focused)) selectedTarget()?.focus();
