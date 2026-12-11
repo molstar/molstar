@@ -185,4 +185,11 @@ describe('a row that wraps (params §2)', () => {
     expect(wide('Size')).toBe(false);
     expect(wide('Name')).toBe(false);
   });
+
+  it('a vector’s fields are named by the row’s label and their axis (Position x, y, z)', () => {
+    const form = new ParamsFormModel({ position: PD.Vec3([1, 2, 3] as any, {}, { label: 'Position' }) });
+    const container = mount(form);
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('[data-wide] input')];
+    expect(inputs.map((i) => i.getAttribute('aria-label'))).toEqual(['Position x', 'Position y', 'Position z']);
+  });
 });
