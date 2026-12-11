@@ -7,6 +7,7 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
+import { Button } from '../../components/button/button.js';
 import type { IconName } from '../../components/icon/icon.js';
 import { domView, For, onCleanup } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
@@ -53,9 +54,9 @@ function track(id: string, title: string, hue: number, icon: IconName): ShellVie
       header: {
         subtitle: derive(rows, (n) => `${n} rows`),
         controls: () => (
-          <button type="button" data-add-row={id} onClick={() => rows.set(rows.value + 1)}>
+          <Button variant="ghost" size="xs" icon="plus" data-add-row={id} onClick={() => rows.set(rows.value + 1)}>
             Add a row
-          </button>
+          </Button>
         ),
       },
     },
