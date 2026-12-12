@@ -114,9 +114,12 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
 - **Slot lists** (`model/particles/particle-slots.ts`, `.v6/plans/particle-slots.md`): `ParticleList.pages` set, a
   particle's index its slot (kept while it lives), `count` the slots, a page a slot range with a flat list of its own,
   the slots no page holds gaps; its own per-particle fields empty (read its pages: `ParticleSlots.forEachPage`); a
-  version's changes from the one before (`pagesFrom`: pages added and removed, the earlier version known by its pages
-  object, not its list: a list holds its own `pagesFrom`, a chain keeping every version and removed page). A flat list
-  (no pages) as it is; a consumer that does not read pages takes `ParticleSlots.flatten`. A tile set's slot view
+  version's changes from the one before (`pagesFrom`, classed once here so every consumer reads the same: a page
+  replaced at its start by one of the same particles posed otherwise `posed`, whatever its targets; by its particles
+  where they were with other targets alone, `Particle.withTargets`, `retargeted`, what is kept by slot still valid; any
+  other added and removed; by identity, no pass over particles; the earlier version known by its pages object, not its
+  list: a list holds its own `pagesFrom`, a chain keeping every version and removed page). A flat list (no pages) as it
+  is; a consumer that does not read pages takes `ParticleSlots.flatten`. A tile set's slot view
   (`ParticleTileView.createSlots`): a tile's list its page at its base, a particle's slot its key; a tile added or let
   go a page.
 - **Nested lists** (`model/particles/particle-nesting.ts`, `.v6/plans/particle-nesting.md`): a target of kind

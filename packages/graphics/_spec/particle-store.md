@@ -6,8 +6,8 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 ## 1. The store
 
 - **Pages by start**: a page of the slot list is a block of store pages, added and let go by the list's changes
-  (`ParticleSlots`' `pagesFrom`: added, removed, posed); a posed page is let go and added again in place. Why: a view's
-  step writes what it changed.
+  (`ParticleSlots`' `pagesFrom`: added, removed, posed, retargeted); a posed page is let go and added again in place; a
+  retargeted page keeps its block (its slots, poses and target ids the same). Why: a view's step writes what it changed.
 - **Layers by store index**: colors, markers and the overpaint family are textures indexed by a particle's store index;
   a page written uploads its ranges alone. Why: a layer of millions is never uploaded whole for a page.
 

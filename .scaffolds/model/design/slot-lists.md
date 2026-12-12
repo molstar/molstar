@@ -21,27 +21,40 @@ consumer (a page store, a theme) updates by the change, not by the list.
   pages added and removed by identity, and a page replaced at the same start by one of the same particles posed
   otherwise (`Particle.isSamePoses`) `posed`, neither added nor removed. `ParticleSlots.getChanges` returns it where the
   list is the next version, else nothing (built again).
+- **A page given other targets alone is retargeted**: replaced at the same start by its particles where they were (the
+  same coordinates and rotations, one line of moves) with another `targetMapping` (`Particle.withTargets`). What a
+  consumer keeps by slot (store blocks, layers, marks) stays valid; only what it keys by target may change.
+
+| Replacement at the same start | Class |
+|---|---|
+| the same page object | none |
+| the same poses' line (`withPoses`), with or without other targets | `posed` (written again whole) |
+| the same particles where they were, other targets (`withTargets`) | `retargeted` |
+| anything else (moved, other particles) | `removed` and `added` |
 
 ## Rejected alternatives
 
 - A consumer diffing two versions itself: every consumer pays it and they may disagree.
 
+- Classes judged by each consumer: two consumers would class one change two ways.
+- A retargeted page by comparing every particle's position: a pass of the page per step, where identity answers it.
+
 ## Consequences
 
-- A page rebuilt with other targets alone (`ParticleList.withTargets`) is removed and added: a consumer writes it again
-  and drops what it held by its slots.
+- A consumer reads four classes; one that keys nothing by target takes `retargeted` as no change.
 
 ## Tensions
 
-- Identity is cheap and exact; a change that keeps the particles but makes a new page object is seen as a new page.
+- Identity is cheap and exact; a page of the same particles rebuilt otherwise (new arrays, equal values) is seen as a
+  new page.
 
 ## Self-check
 
 The claim: a version's change by identity is what consumers need. Negated: consumers need the kind of a replacement.
-That world explains a page given other targets read as removed and added; `posed` answers it for poses alone.
+Both hold: the classes are the kinds, each by identity.
 
 ## In the specs
 
 | Decision | Where |
 |---|---|
-| Slots and pages; a version's changes by identity | model › 5. Other models › Slot lists |
+| Slots and pages; a version's changes by identity; retargeted | model › 5. Other models › Slot lists |
