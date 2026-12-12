@@ -56,5 +56,13 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 
 ## 5. State
 
-- **Visibility and pickability** are the representation's, set on the object after every update. The representation's
-  transform is not applied to the store's object.
+- **Visibility and pickability** are the representation's, set on the object after every update.
+- **The transform** places the object as `Visual.setTransform` places a visual. Its poses stay in the list's frame (the
+  cull composes them as a translation, a uniform scale and a rotation, which a general matrix is not), so the placement
+  is drawn by the object's `uObjectTransform`, the transient transform after it: the vertex stages, the paged cull and
+  the sphere raster apply it, the spheres' radii scaled with the centers. Its bounds (the last member's) are placed:
+  what fits the camera reads them; the drawn bounds apply the transient part alone (`objectPlacement`,
+  `getDrawnBoundingSphere`). Picks and marks go by slot, unchanged. The store keeps it for the objects it makes later (a
+  reset); the identity by default.
+- **Its occluder grid** is in the list's frame: an object whose `uObjectTransform` is not the identity primes no depth
+  pyramid from it.
