@@ -30,8 +30,9 @@ wheel event's own `ctrlKey`, `metaKey`, `shiftKey`, `altKey` are its modifiers.
 ## I2: a pixel delta's size
 
 `normalizeWheel` (`:1403–1468`) falls back to a spin of ±1 for any delta where no legacy `wheelDelta` gave one, so a
-4 px trackpad event spins a whole notch. A pixel delta (`deltaMode` 0) gives a spin of `delta / 100`, the pixels of a
-notch where browsers send both; line and page deltas and legacy events as today.
+4 px trackpad event spins a whole notch. The spin stays as it is (its readers unchanged); the wheel input gains
+`pixelSpinX`, `pixelSpinY`: a pixel delta (`deltaMode` 0) as `delta / 100`, the pixels of a notch where browsers send
+both; line, page and legacy events as their spin. A reader that wants a trackpad's size reads them.
 
 ## I3: the pinch's centre in element pixels
 

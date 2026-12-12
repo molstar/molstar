@@ -37,7 +37,7 @@ Core's other areas join the scaffold's checks for this work (manifest, the check
 - BYTES: `ReadonlyUint8Array.is` true for a `Uint8Array` of another realm (a jsdom test and a `vm` context in Node),
   false for other typed arrays and strings; the CIF parser reads bytes from another realm as bytes (an `@molstar/io`
   test).
-- INPUT: the wheel's modifiers from the event; a pixel delta's size kept as Gate 0 answers; the pinch's centre in element
+- INPUT: the wheel's modifiers from the event; a pixel delta's size in an additive `pixelSpinX`/`pixelSpinY`; the pinch's centre in element
   pixels; jsdom tests for each; every composer of `WheelInput` and `PinchInput` found and unchanged in behaviour unless
   the answer says otherwise.
 - The checks pass: the repository's and the instance's; the manifest's checks' scope line updated.
@@ -114,3 +114,9 @@ SPHERE, BYTES, INPUT written; re-read at GATE 0.
 Gate 0, question 1 answered 2026-12-12 (the author: "instead of this, maybe add another option to \"boundary helper\""):
 Ritter's sphere is a mode of `BoundaryHelper` (`new BoundaryHelper('ritter')`, beside `'6' | '14' | '26' | '98'`), not
 a `Sphere3D` function; no new export, `EposQuality` widened. The other questions open.
+
+Gate 0, question 4 answered 2026-12-12 (the author: "here maybe i would go with the additive field?", on the spin
+becoming `delta / 100` as a v6 break or an additive `pixelSpin`): additive. `normalizeWheel`'s `spinX`/`spinY` unchanged
+(every reader as today); `WheelInput` gains `pixelSpinX`/`pixelSpinY`, a pixel delta's spin at its size
+(`delta / 100`; line, page and legacy events as their spin); no break, nothing in `breaking-v6-changes.md`. The
+trackball's zoom reads it in graphics' slice-4 where it lands.

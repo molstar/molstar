@@ -13,12 +13,11 @@
 
 1. **I1**: modifiers from the wheel event. Proof: a jsdom case, a wheel with `ctrlKey` and no key event reads
    `control: true`; fails on the parent.
-2. **I2**: as Gate 0 answered. Proof: cases of 4 px and 100 px without `wheelDelta`, a line delta, a legacy event; the
-   expected spins; the 4 px case fails on the parent.
+2. **I2**: `pixelSpinX`/`pixelSpinY` on the wheel input, `spinX`/`spinY` unchanged. Proof: cases of 4 px and 100 px
+   without `wheelDelta`, a line delta, a legacy event; the expected pixel spins (0.04, 1, their spin, their spin) and
+   the spins as today.
 3. **I3**: `centerX`, `centerY`. Proof: a two-touch pinch on an element offset by (40, 30): the centre in its pixels.
-4. **The readers**: each named in the report with what changes there (the trackball's zoom per trackpad event if I2's
-   spin changes); a line in `.v6/plans/breaking-v6-changes.md` drafted for the orchestrator where the answer is a
-   change.
+4. **The readers**: each named in the report (none changes: the fields are additive).
 
 **Where**: a worktree on `core/slice-5-input`. Touches `input-observer.ts`, its test. Hot files never staged. Never
 touch the network.
@@ -28,5 +27,4 @@ reader); the type check, lint, format, workspace and instance checks.
 
 **Commit as you go.** **Stop when** green, or the same check failed twice, or a step is refused.
 
-**Report** (under 400 words): commits; items with proofs; the readers and what changes; the breaking-change line; the
-changelog text; followups.
+**Report** (under 400 words): commits; items with proofs; the readers; the changelog text; followups.
