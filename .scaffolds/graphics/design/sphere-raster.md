@@ -51,5 +51,5 @@ the buffers left after a page store drops its object without marking it.
 
 | Decision | Where |
 |---|---|
-| Eligible objects | sphere-raster › Eligible objects |
-| Kernels by object; bound objects; released by the owner's flag; held objects | sphere-raster › Kernels |
+| Eligible objects | sphere-raster › 1. Eligible objects |
+| Kernels by object; bound objects; released by the owner's flag; held objects | sphere-raster › 2. Kernels |

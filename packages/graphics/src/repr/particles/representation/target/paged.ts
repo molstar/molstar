@@ -426,7 +426,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   }
 
   /**
-   * The object let go: disposed, so the passes holding buffers for it release them (particle-store.md, Resets); its
+   * The object let go: disposed, so the passes holding buffers for it release them (particle-store.md §3); its
    * state its own (a copy of its first member's, made with it), so no member is
    */
   function dropObject() {

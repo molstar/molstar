@@ -79,8 +79,8 @@ That world explains a reset on a changed target and a marker average over every 
 
 | Decision | Where |
 |---|---|
-| Pages by start; layers by store index | particle-store › The store |
-| Members and the pool; a slot given another target | particle-store › Members |
-| What makes it all again; what the store drops is disposed | particle-store › Resets |
-| Markers by store index | particle-store › Marking |
-| The object's state | particle-store › State |
+| Pages by start; layers by store index | particle-store › 1. The store |
+| Members and the pool; a slot given another target | particle-store › 2. Members |
+| What makes it all again; what the store drops is disposed | particle-store › 3. Resets |
+| Markers by store index | particle-store › 4. Marking |
+| The object's state | particle-store › 5. State |

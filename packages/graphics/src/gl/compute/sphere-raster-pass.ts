@@ -49,8 +49,8 @@ export const UnlistedPrepareLimit = 60;
 
 /**
  * The bound objects that no view listed for `limit` prepares and that are not disposed, each reported once: an owner
- * that let its object go without `state.disposed`, whose buffers the pass keeps for its life (sphere-raster.md,
- * Kernels). Not a release: a view may draw an object another view does not list
+ * that let its object go without `state.disposed`, whose buffers the pass keeps for its life (sphere-raster.md
+ * §2). Not a release: a view may draw an object another view does not list
  */
 export function createUnlistedWatch<T extends { readonly state: { readonly disposed: boolean } }>(
   limit = UnlistedPrepareLimit,

@@ -4,6 +4,8 @@
 WebGPU). This spec is for working on the code without reading all of it: the decisions, each a rule and its reason. Code
 comments cite sections (`effects.md §1`). The code is the truth for how. Open items: [../TODO.md](../TODO.md).
 
-| File                     | What it covers                                                        |
-| ------------------------ | --------------------------------------------------------------------- |
-| [effects.md](effects.md) | the post-processing effects and screen effects: what their params are |
+| File                                   | What it covers                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| [effects.md](effects.md)               | the post-processing effects and screen effects: what their params are  |
+| [particle-store.md](particle-store.md) | the particle page store: pages, members, resets, marking, state        |
+| [sphere-raster.md](sphere-raster.md)   | the sphere raster: the objects it draws, its kernels and their release |

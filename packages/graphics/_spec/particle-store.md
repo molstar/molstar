@@ -1,0 +1,40 @@
+# Particle page store
+
+A slot list's targets drawn as one merged object by store pages (`repr/particles/representation/target/paged.ts`,
+`page-store.ts`), culled and composed on the GPU: a step of the view costs the pages it changes, not the list.
+
+## 1. The store
+
+- **Pages by start**: a page of the slot list is a block of store pages, added and let go by the list's changes
+  (`ParticleSlots`' `pagesFrom`: added, removed, posed); a posed page is let go and added again in place. Why: a view's
+  step writes what it changed.
+- **Layers by store index**: colors, markers and the overpaint family are textures indexed by a particle's store index;
+  a page written uploads its ranges alone. Why: a layer of millions is never uploaded whole for a page.
+
+## 2. Members
+
+- **A target a member**: a pool of records, one a target, the last of no geometry, made with headroom (half again the
+  store's members, at least 16, at least the catalog's targets). Why: the object is made once, not as targets arrive.
+- **A member made once a target**, kept by its id; a slot given another target fills its member's record again and
+  replaces its geometry in place (`Merged.replaceGeometry`), the object kept.
+
+## 3. Resets
+
+- **What makes it all again**: changed props, size theme or coloring mode, a known target id given another
+  `ParticleTarget`, or a list that is not the next version of the last one; a new store, its pages, pool and object. The
+  object is made again too where the pool grows past its room.
+- **What the store drops is disposed**: the object a reset, a grown pool or `destroy` drops is marked disposed
+  (`state.disposed`) when dropped, and nothing draws it after. Why: the passes that hold buffers for an object (the
+  sphere raster's kernels, [sphere-raster.md](sphere-raster.md) §2) release them by that flag alone.
+- **Its state its own**: the object's state is a copy of its first member's (`RenderableState.create`), never the
+  member's object. Why: disposing the object must leave the kept members, and the objects made later from them, live.
+
+## 4. Marking
+
+- **Markers by store index**, marked through `Visual.mark` on the store's own cells (the markers, their average and
+  status, one group an instance); the object's marker aggregates follow the store's and its template copies'.
+
+## 5. State
+
+- **Visibility and pickability** are the representation's, set on the object after every update. The representation's
+  transform is not applied to the store's object.

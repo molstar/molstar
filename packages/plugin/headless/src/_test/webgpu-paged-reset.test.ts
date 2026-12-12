@@ -22,7 +22,7 @@ import { WebGPU } from './webgpu-module.js';
 
 // A page store's object drawn by the sphere raster, its list replaced in turn (a document opened after another): the
 // object each replacement drops is disposed, so the raster releases its buffers; the buffers alive stay as many
-// (particle-store.md, Resets; sphere-raster.md, Kernels).
+// (particle-store.md §3, sphere-raster.md §2).
 
 const Size = 48;
 const Count = 16;

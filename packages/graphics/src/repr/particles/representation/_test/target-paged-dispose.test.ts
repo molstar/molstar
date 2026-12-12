@@ -17,7 +17,7 @@ import { createGl } from '../../../../gl/_test/gl.shim.js';
 import { createContext } from '../../../../gl/webgl/context.js';
 
 // The object a page store drops (a reset, the pool made again) is disposed, so the passes that hold buffers for it
-// release them; its state its own, so the members and the objects made after it are not (particle-store.md, Resets).
+// release them; its state its own, so the members and the objects made after it are not (particle-store.md §3).
 
 const Count = 12;
 

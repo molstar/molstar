@@ -9,7 +9,7 @@ import { createUnlistedWatch } from '../sphere-raster-pass.js';
 
 // The sphere raster releases a bound object's buffers by its owner's flag alone (a view may draw what another does not
 // list); in debug mode a bound object that no view listed for a while and that is not disposed is reported, once
-// (sphere-raster.md, Kernels).
+// (sphere-raster.md §2).
 
 type O = { name: string; state: { disposed: boolean } };
 const object = (name: string): O => ({ name, state: { disposed: false } });

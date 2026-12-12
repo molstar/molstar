@@ -10,5 +10,10 @@
     "controls": "packages/graphics/_spec/controls.md",
     "interaction": "packages/graphics/_spec/interaction.md"
   },
-  "pending": ["page-store", "sphere-raster", "marking", "text", "trackball", "interaction-picks"]
+  "pending": [
+    "marking",
+    "text",
+    "trackball",
+    "interaction-picks"
+  ]
 }
