@@ -66,6 +66,13 @@ export function getMarkersAverage(array: Uint8Array, count: number): number {
   return sum / count;
 }
 
+/** The entries of `[start, end)` of `array` with any marker flag set. Reads the range alone */
+export function getMarkedCount(array: Uint8Array, start: number, end: number): number {
+  let n = 0;
+  for (let i = start; i < end; ++i) if (array[i] !== 0) n += 1;
+  return n;
+}
+
 /**
  * Adds `sign` times the marked entries of `[start, end)` of `array` to the counts of their instances (`groupCount`
  * entries an instance), `sign` -1 before an action changes the range and 1 after; returns the change of the number of
