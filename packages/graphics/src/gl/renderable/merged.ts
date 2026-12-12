@@ -34,6 +34,9 @@ import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { createEmptyInstanceGrid } from '@molstar/core/math/geometry/instance-grid';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { createDataArray, type DataArray, type DrawnBoundsValues, getDrawnBoundingSphere } from './util.js';
+import { getMergeLodKey } from './merge-lod-key.js';
+
+export { getMergeLodKey, withMergeLodKey } from './merge-lod-key.js';
 import { SegmentedArray, type SegmentedArrayType } from '../segmented-array.js';
 import {
   GlobalUniformSchema,
@@ -713,27 +716,6 @@ function getArenaKey(values: MergeableValues | MergeRecord) {
   let key = arenaKeys.get(arena);
   if (key === undefined) arenaKeys.set(arena, (key = nextArenaKey++));
   return key;
-}
-
-/**
- * The part of the merge key of `lodLevels`, a member's levels (`getMergeKey`): their ranges and pixel size, not their
- * scales (per member, in the segment data)
- */
-export function getMergeLodKey(lodLevels: ValueCell<unknown> | undefined) {
-  const levels = lodLevels?.ref.value as LodLevelsValue | undefined;
-  return (
-    `lod${levels?.pixelSize ? `px${levels.pixelSize}` : ''}:` +
-    (levels ? levels.map((l) => `${l[0]},${l[1]}`).join(';') : '')
-  );
-}
-
-/**
- * `key` (`getMergeKey`) with the levels `lodLevels` in place of its own (its last part, `computeMergeKey`): the key of
- * a member of the values `key` is of with levels of its own
- */
-export function withMergeLodKey(key: string, lodLevels: ValueCell<unknown> | undefined) {
-  const i = key.lastIndexOf('|lod');
-  return `${i < 0 ? key : key.slice(0, i)}|${getMergeLodKey(lodLevels)}`;
 }
 
 const SupportedSizeTypes = ['uniform', 'object', 'instance', 'group', 'groupInstance', 'vertex', 'siteType'];

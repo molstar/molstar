@@ -71,7 +71,6 @@ import {
   writeLayerItems,
 } from './copy-layers.js';
 import { getTemplateWideLocals } from './expanded.js';
-import { CopyLayerBlock, CopyLayerKinds, CopyLayerValue } from '@molstar/graphics/gl/instance-expansion';
 import { getTransparencyAverage } from '@molstar/graphics/geo/geometry/transparency-data';
 import { getEmissiveAverage } from '@molstar/graphics/geo/geometry/emissive-data';
 import { getWiggleAverage } from '@molstar/graphics/geo/geometry/wiggle-data';
@@ -102,6 +101,7 @@ import {
   writeCopyPose,
 } from './page-store.js';
 import { getChangedTargets, hasNewTargets, SlotsGeometry } from './paged-targets.js';
+import { encodeCopyLayers, forEachRangeIn, getCopyLayerSpan, pushBlockRanges, StoreLayers } from './store-layers.js';
 
 // A slot list's targets as one object of a page store (`ParticlePageStore`): a page a block of
 // store pages, added and let go by the list's changes, its instances culled and composed on the GPU
@@ -134,16 +134,6 @@ export interface TargetSlotsObject {
   setLayers(layers: TargetLayers): void;
   destroy(): void;
 }
-
-/** The layers a store holds by store index: its texture, define and type cells, a kind's bytes an item */
-const StoreLayers = [
-  { key: 'overpaint', tex: 'tOverpaint', define: 'dOverpaint', type: 'overpaintType' },
-  { key: 'transparency', tex: 'tTransparency', define: 'dTransparency', type: 'transparencyType' },
-  { key: 'clipping', tex: 'tClipping', define: 'dClipping', type: 'clippingType' },
-  { key: 'emissive', tex: 'tEmissive', define: 'dEmissive', type: 'emissiveType' },
-  { key: 'substance', tex: 'tSubstance', define: 'dSubstance', type: 'substanceType' },
-  { key: 'wiggle', tex: 'tWiggle', define: 'dWiggle', type: 'wiggleType' },
-] as const;
 
 /** The pool's members past the store's (the room it is made with), and its least */
 const PoolHeadroom = 1.5;
@@ -650,16 +640,6 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       grown = true;
     }
     return grown;
-  }
-
-  /** `block`'s store pages' texel ranges (its markers', colors by member) */
-  function pushBlockRanges(block: StoreBlock, ranges: number[]) {
-    for (let k = 0; k < block.pages.length; ++k) {
-      const lo = k << StorePageBits;
-      const hi = Math.min(block.count, lo + StorePageSize);
-      const at = block.pages[k] << StorePageBits;
-      ranges.push(at, at + hi - lo);
-    }
   }
 
   let colorScratch = new Uint8Array(0);
@@ -1325,7 +1305,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         if (layers[key]) continue;
         const size = getCopyLayerSize(key);
         for (const [of, byCopy] of byTemplate) {
-          const span = getCopyLayerSpan(of);
+          const span = getCopyLayerSpan(templateBlocks.get(of));
           for (const st of byCopy.values()) if (st.block) room.bytes -= span * size;
         }
       }
@@ -1367,7 +1347,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         for (const t of store.templates) {
           const template = templateLists.get(t.key);
           if (!template) continue;
-          const blockBytes = getCopyLayerSpan(t.key) * size;
+          const blockBytes = getCopyLayerSpan(templateBlocks.get(t.key)) * size;
           const states = getCopyLayerStates(list, template, t.copies.tops, l.key, value, room, blockBytes);
           if (states.size > 0) byTemplate.set(t.key, states);
         }
@@ -1376,7 +1356,14 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       copyLayerStates.set(l.key, byTemplate);
     }
     if (!copyLayersWarned) copyLayersWarned = warnCopyLayerRoom(room, budget);
-    if (copiesChanged) writeCopyLayers();
+    if (copiesChanged) {
+      copyLayerBuffer = encodeCopyLayers(store.templates, copyLayerStates, {
+        templateOf,
+        levelOf: (key) => coarse.get(key),
+        countOf: (key) => pages.get(key)?.list.count ?? 0,
+      });
+      copyLayerVersion += 1;
+    }
     // the averages: the store's texels', at least a half where a copy has its own
     const average = (key: CopyLayerKey, get: (array: Uint8Array, count: number) => number) => {
       const cell = layerCells.get(StoreLayers.find((l) => l.key === key)!.tex)!;
@@ -1395,106 +1382,6 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         changedMembers.add(m);
       }
     }
-  }
-
-  /** a template's copy's block of layers in store indices (`writeCopyLayers`): its blocks' pages' spans, its levels' */
-  function getCopyLayerSpan(of: number) {
-    let span = 0;
-    for (const { pages: p } of templateBlocks.get(of) ?? []) {
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (let i = 0; i < p.length; ++i) {
-        lo = Math.min(lo, p[i]);
-        hi = Math.max(hi, p[i] + 1);
-      }
-      if (p.length > 0) span += (hi - lo) << StorePageBits;
-    }
-    return span;
-  }
-
-  /** the parts of `[start, end)` within sorted disjoint `ranges` (pairs) to `f` */
-  function forEachRangeIn(ranges: readonly number[], start: number, end: number, f: (s: number, e: number) => void) {
-    // the first range ending past start
-    let lo = 0;
-    let hi = ranges.length / 2;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (ranges[2 * mid + 1] <= start) lo = mid + 1;
-      else hi = mid;
-    }
-    for (let k = 2 * lo; k < ranges.length && ranges[k] < end; k += 2) {
-      f(Math.max(start, ranges[k]), Math.min(end, ranges[k + 1]));
-    }
-  }
-
-  /**
-   * The copies' own layers as the GPU reads them (`sCopyLayers`): per copy (the copy markers', a template's at each
-   * level) `CopyLayerKinds` pairs of words, none, a value (`CopyLayerValue`, its first byte) or a block
-   * (`CopyLayerBlock`, its first byte less its first store index times the size: by store index over its pages' span),
-   * then their bytes
-   */
-  function writeCopyLayers() {
-    let copyCount = 0;
-    for (const t of store.templates) copyCount += t.copies.tops.length;
-    const any = [...copyLayerStates.values()].some((m) => m.size > 0);
-    if (!any) {
-      copyLayerBuffer = new Uint32Array(0);
-      copyLayerVersion += 1;
-      return;
-    }
-    const wordCount = copyCount * CopyLayerKinds * 2;
-    const words: number[] = new Array(wordCount).fill(0);
-    const chunks: Uint8Array[] = [];
-    let at = wordCount * 4;
-    let c = 0;
-    for (const t of store.templates) {
-      const of = templateOf(t.key);
-      const level = coarse.get(t.key);
-      const count = pages.get(t.key)?.list.count ?? 0;
-      // the block's span of store indices
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (let i = 0; i < t.pages.length; ++i) {
-        lo = Math.min(lo, t.pages[i] << StorePageBits);
-        hi = Math.max(hi, (t.pages[i] + 1) << StorePageBits);
-      }
-      for (let k = 0; k < t.copies.tops.length; ++k, ++c) {
-        StoreLayers.forEach((l, kind) => {
-          const state = copyLayerStates.get(l.key)?.get(of)?.get(k);
-          if (!state) return;
-          const size = getCopyLayerSize(l.key);
-          const o = 2 * (c * CopyLayerKinds + kind);
-          let bytes: Uint8Array;
-          if (state.value) {
-            bytes = state.value;
-            words[o] = CopyLayerValue;
-            words[o + 1] = at;
-          } else {
-            bytes = new Uint8Array((hi - lo) * size);
-            const block = state.block!;
-            for (let i = 0; i < count; ++i) {
-              const local = level ? level.indices[i] : i;
-              const index = (t.pages[i >> StorePageBits] << StorePageBits) + (i & (StorePageSize - 1));
-              bytes.set(block.subarray(local * size, local * size + size), (index - lo) * size);
-            }
-            words[o] = CopyLayerBlock;
-            words[o + 1] = (at - lo * size) | 0;
-          }
-          chunks.push(bytes);
-          at += (bytes.length + 3) & ~3;
-        });
-      }
-    }
-    const buffer = new Uint8Array(at);
-    const head = new Uint32Array(buffer.buffer, 0, wordCount);
-    for (let i = 0; i < wordCount; ++i) head[i] = words[i] >>> 0;
-    let offset = wordCount * 4;
-    for (const bytes of chunks) {
-      buffer.set(bytes, offset);
-      offset += (bytes.length + 3) & ~3;
-    }
-    copyLayerBuffer = new Uint32Array(buffer.buffer);
-    copyLayerVersion += 1;
   }
 
   /** the store's marked entries changed by `delta` (a writer of its markers other than `Visual.mark`) */
