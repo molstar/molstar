@@ -38,3 +38,8 @@ file records the rules the code relies on, each with its reason.
   `y` of every other input (under a pointer lock, the locked viewport's centre, as theirs); `centerPageX` and
   `centerPageY` stay in page pixels. Why: a reader that zooms or pans about the pinch works in the element's pixels and
   would otherwise subtract the element's offset itself. Tests: `input-observer.test.ts` (quick, jsdom).
+- **A trackpad's pinch on the wheel** (`WheelInput.isPinch`, optional): a wheel event whose `ctrlKey` is set while no
+  Control key is held, as Chrome, Firefox and Edge send a pinch. `modifiers` stay the held keys, so a pinch matches the
+  bindings a plain wheel does (the trackball's zoom binds no modifier, and bindings match exactly). Why a flag, not the
+  event's `ctrlKey` in `modifiers`: that would make a pinch match no zoom binding. A Control key pressed while the page
+  had no focus reads as a pinch. Tests: `input-observer.test.ts` (quick, jsdom).

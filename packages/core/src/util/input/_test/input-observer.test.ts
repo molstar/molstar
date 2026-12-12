@@ -207,6 +207,31 @@ describe('input-observer wheel', () => {
     ]);
     observer.dispose();
   });
+
+  it('says a Ctrl wheel with no Control key held a pinch, its modifiers the held keys', () => {
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const observer = InputObserver.fromElement(element);
+    const wheels: WheelInput[] = [];
+    observer.wheel.subscribe((w) => wheels.push(w));
+    const wheel = (ctrlKey: boolean) =>
+      element.dispatchEvent(new WheelEvent('wheel', { clientX: 10, clientY: 10, deltaY: 4, ctrlKey }));
+    // a trackpad's pinch: Ctrl on the wheel event alone
+    wheel(true);
+    // a plain scroll
+    wheel(false);
+    // Control held, then a Ctrl wheel: no pinch
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    wheel(true);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    expect(wheels.map((w) => [w.isPinch, w.modifiers.control])).toEqual([
+      [true, false],
+      [false, false],
+      [false, true],
+    ]);
+    observer.dispose();
+  });
 });
 
 describe('input-observer pinch', () => {
