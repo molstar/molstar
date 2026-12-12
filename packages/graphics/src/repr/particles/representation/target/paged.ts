@@ -250,6 +250,8 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   let poolCounts = new Int32Array(0);
   let poolBounds = new Float64Array(0);
   let changedMembers = new Set<number>();
+  /** the members made by the update running (`getMember`): yielded between */
+  let membersMade = 0;
   let countedMembers = new Set<number>();
   /** the store's changes since the culler's last sync (merged across updates) */
   let pending = emptyChanges();
@@ -498,6 +500,12 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   ) {
     const kept = byTarget.get(target);
     if (kept) return kept;
+    // a yield between the members an update makes (`particle-store.md` §2): many new targets several tasks, a frame
+    // waiting on one member's span, not all of them
+    if (membersMade > 0 && ctx.runtime.shouldUpdate) {
+      await ctx.runtime.update({ message: 'Creating target members', current: membersMade });
+    }
+    membersMade += 1;
     const t = targets.get(target)!;
     const member = await createTargetMember(
       ctx,
@@ -692,6 +700,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   ) {
     // a list with templates: its targets by the flattened list's ids (its templates' moved past the top list's), what
     // its themes and members are keyed by
+    membersMade = 0;
     const nested = ParticleNesting.hasTemplates(next);
     const targets = nested
       ? (ParticleNesting.getIdSpace(next).targetMapping as ReadonlyMap<number, ParticleTarget>)
