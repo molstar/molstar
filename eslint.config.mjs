@@ -10,6 +10,9 @@ export default defineConfig([{
         "deploy/*",
         "docs/site/*",
         "lib/*",
+        ".claude/*",
+        ".cache/*",
+        ".benchmark/*",
         "eslint.config.mjs",
         "build.mjs",
     ]
