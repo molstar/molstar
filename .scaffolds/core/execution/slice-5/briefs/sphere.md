@@ -1,4 +1,4 @@
-# Lane SPHERE: a Ritter bounding sphere
+# Lane SPHERE: a Ritter mode of the boundary helper
 
 **Model**: fast (one function, property-tested). **Base**: this slice's branch at the orchestrator's head. Branch
 `core/slice-5-sphere`. BYTES and INPUT run beside you; no file is shared.
@@ -10,11 +10,11 @@
 
 **Items**, a commit at each:
 
-1. **B1**: the function. Proof: `sphere3d-ritter.test.ts` (quick): containment over seeded clouds (box, slab, ball,
+1. **B1**: the `'ritter'` mode of `BoundaryHelper`. Proof: `boundary-helper-ritter.test.ts` (quick): containment over seeded clouds (box, slab, ball,
    one point, collinear, duplicates, with and without radii); the radius within 20 % of `BoundaryHelper('98')`'s.
 2. **The rate**: `itWithin` at 100 k positions under 2 ms (heavy). Proof: the bound and its figure.
 
-**Where**: a worktree on `core/slice-5-sphere`. Touches `sphere3d.ts`, the test. Hot files never staged. Never touch the
+**Where**: a worktree on `core/slice-5-sphere`. Touches `boundary-helper.ts`, the test. Hot files never staged. Never touch the
 network.
 
 **Checks**: `pnpm test:unit packages/core/src/math`; `pnpm test:heavy packages/core/src/math/geometry`; the type check,

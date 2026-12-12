@@ -31,7 +31,7 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 | `slice-4` | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
 | `slice-5` | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
 
-Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter sphere, C2 bytes across
+Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across
 realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `../core/execution/slice-5/`;
 `@molstar/ui`'s `slice-8` (U1 the status's words, the stage's compact area, the cut-text tip),
 `../ui/execution/slice-8/`.

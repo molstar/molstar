@@ -8,8 +8,10 @@ Each becomes a design of core's at GATE 0 (`design/bounds.md`, `design/input.md`
 is tight and slow; `Sphere3D.computeBounding` (`primitives/sphere3d.ts:104`) is fast and loose (the centroid and the
 farthest point). Ritter's two passes (an extreme pair's sphere, grown to every point outside it; "An efficient bounding
 sphere", Graphics Gems, 1990) sit between: measured on 10 k and 100 k positions in a box, a slab and a ball, 0.4–0.9 ms
-against 4.5–5 ms for `BoundaryHelper('6')`, the radius equal or 2–9 % tighter. Added as `Sphere3D.fromPositionsRitter`,
-radii included where `PositionData` has them; nothing switched to it in this work.
+against 4.5–5 ms for `BoundaryHelper('6')`, the radius equal or 2–9 % tighter. Added as a mode of the helper,
+`new BoundaryHelper('ritter')`: the include pass keeps the extreme points on the three axes, `finishedIncludeStep`
+takes the sphere of the farthest pair, the radius pass grows it to each point (and ball) outside; the box as the
+helper's. Its callers' two passes unchanged; nothing switched to it in this work.
 
 ## B2: bytes across realms
 

@@ -30,7 +30,8 @@ Core's other areas join the scaffold's checks for this work (manifest, the check
 
 ## Done when
 
-- SPHERE: `Sphere3D.fromPositionsRitter` (name per question 1) on `PositionData` (radii optional); contains every point
+- SPHERE: a `'ritter'` mode of `BoundaryHelper` (question 1), the same two passes (include, `finishedIncludeStep`,
+  radius) its callers make today, radii included; its sphere contains every point
   (a seeded property test over box, slab and ball clouds and degenerate ones: one point, collinear, duplicates); its
   radius within 20 % of `BoundaryHelper`'s on the same clouds; a heavy `itWithin` at 100 k positions.
 - BYTES: `ReadonlyUint8Array.is` true for a `Uint8Array` of another realm (a jsdom test and a `vm` context in Node),
@@ -86,7 +87,7 @@ Core's other areas join the scaffold's checks for this work (manifest, the check
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|
-| a Ritter sphere of 100 k positions | `sphere3d-ritter.test.ts` (heavy `itWithin`) | under 2 ms | 1 |
+| a Ritter sphere of 100 k positions | `boundary-helper-ritter.test.ts` (heavy `itWithin`) | under 2 ms | 1 |
 
 ## Order and parallelism
 
@@ -109,3 +110,7 @@ Three lanes at once. The graphics scaffold's `slice-4` ZOOM gains from INPUT whe
 ## Briefs to write
 
 SPHERE, BYTES, INPUT written; re-read at GATE 0.
+
+Gate 0, question 1 answered 2026-12-12 (the author: "instead of this, maybe add another option to \"boundary helper\""):
+Ritter's sphere is a mode of `BoundaryHelper` (`new BoundaryHelper('ritter')`, beside `'6' | '14' | '26' | '98'`), not
+a `Sphere3D` function; no new export, `EposQuality` widened. The other questions open.
