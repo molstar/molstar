@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { createRequire } from 'node:module';
@@ -20,6 +21,7 @@ import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import type { ExternalModules } from '@molstar/plugin-headless/screenshot';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { MarkerAction } from '@molstar/core/util/marker-action';
+import { ValueCell } from '@molstar/core/util/value-cell';
 import { WebGPU } from './webgpu-module.js';
 
 const require = createRequire(import.meta.url);
@@ -401,6 +403,47 @@ for (const [backend, modules] of Backends) {
         await settle();
       }
       expect([camera.near, camera.far]).toEqual(fitted);
+    });
+
+    it('draws a value written by `update` in `frameStarted` in that frame, and forces no frame after the last', async () => {
+      const { canvas, repr, settle } = ctx;
+      await settle();
+      // the canvas's own loop (not `manualDraw`), on its clock
+      let time = now() + 10_000;
+      const loopTick = () => canvas.tick((time += 16) as now.Timestamp, { isSynchronous: true });
+      const ro = repr.renderObjects[0];
+      let writes = 5;
+      let wrote: number | undefined;
+      /** each scene frame drawn: the value written in its `frameStarted` (if any), the value its draw read */
+      const frames: { wrote: number | undefined; drew: number }[] = [];
+      const subs = [
+        canvas.frameStarted.subscribe((frame) => {
+          wrote = undefined;
+          if (frame.kind !== 'scene' || writes === 0) return;
+          writes -= 1;
+          wrote = 0.5 + 0.05 * writes;
+          ValueCell.update(ro.values.uRoughness, wrote);
+          canvas.update(repr, true);
+        }),
+        canvas.frameDrawn.subscribe((frame) => {
+          if (frame.kind === 'scene') frames.push({ wrote, drew: ro.values.uRoughness.ref.value });
+        }),
+      ];
+      try {
+        // the frames asked for while values are written (an animation driving them), then left to the canvas
+        for (let i = 0; i < 20; ++i) {
+          if (writes > 0) canvas.requestDraw();
+          loopTick();
+          await canvas.graphics.resources.pending.whenReady();
+        }
+      } finally {
+        for (const s of subs) s.unsubscribe();
+      }
+      const last = frames.findLastIndex((f) => f.wrote !== undefined);
+      expect(frames.filter((f) => f.wrote !== undefined).length).toBe(5);
+      for (const f of frames) if (f.wrote !== undefined) expect(f.drew).toBe(f.wrote);
+      expect(frames.length - 1 - last).toBe(0);
+      await settle();
     });
 
     it("tells marking's redraws over the last scene frame", async () => {

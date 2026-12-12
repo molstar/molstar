@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Subject } from 'rxjs';
@@ -120,6 +121,8 @@ export function createCanvas3DFrameEvents() {
 
   /** `started` filled the frame for `drawn` (a subscriber added between them gets no half-filled frame) */
   let filled = false;
+  /** a scene frame's `frameStarted` being emitted */
+  let startingScene = false;
 
   return {
     frameStarted,
@@ -139,7 +142,17 @@ export function createCanvas3DFrameEvents() {
       filled = frameStarted.observed || frameDrawn.observed;
       if (!filled) return;
       fill(kind, frameId, time, camera, pixelRatio, output);
-      if (frameStarted.observed) frameStarted.next(frame);
+      if (!frameStarted.observed) return;
+      startingScene = kind === 'scene';
+      try {
+        frameStarted.next(frame);
+      } finally {
+        startingScene = false;
+      }
+    },
+    /** while a scene frame's `frameStarted` is emitted: what is written then, its passes draw (canvas.md §1) */
+    get startingScene() {
+      return startingScene;
     },
     /** after the frame's passes (recorded, not completed on the GPU): what the scene frame drew */
     drawn(products: FrameProducts | undefined) {

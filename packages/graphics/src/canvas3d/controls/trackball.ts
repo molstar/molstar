@@ -10,6 +10,7 @@
  */
 
 import { Quat, Vec2, Vec3, EPSILON } from '@molstar/core/math/linear-algebra';
+import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { Viewport } from '../camera/util.js';
 import {
   type InputObserver,
@@ -76,6 +77,9 @@ export const DefaultTrackballBindings = {
 export const TrackballControlsParams = {
   rotateSpeed: PD.Numeric(5.0, { min: 1, max: 10, step: 1 }),
   zoomSpeed: PD.Numeric(7.0, { min: 1, max: 15, step: 1 }),
+  zoomAbout: PD.Select('target', PD.arrayToOptions(['target', 'pointer'] as const), {
+    description: 'What the wheel and the pinch zoom about: the camera target, or the point under the pointer',
+  }),
   panSpeed: PD.Numeric(1.0, { min: 0.1, max: 5, step: 0.1 }),
   moveSpeed: PD.Numeric(0.75, { min: 0.1, max: 3, step: 0.1 }),
   boostMoveFactor: PD.Numeric(5.0, { min: 0.1, max: 10, step: 0.1 }),
@@ -208,6 +212,9 @@ namespace TrackballControls {
 
     const _zoomStart = Vec2();
     const _zoomEnd = Vec2();
+    /** window coordinates (top-left origin, y down) of the last wheel or pinch zoom, for `zoomAbout: 'pointer'` */
+    const _zoomPointer = Vec2();
+    let _hasZoomPointer = false;
 
     const _focusStart = Vec2();
     const _focusEnd = Vec2();
@@ -402,7 +409,11 @@ namespace TrackballControls {
 
       const factor = 1.0 + (_zoomEnd[1] - _zoomStart[1]) * p.zoomSpeed;
       if (factor !== 1.0 && factor > 0.0) {
-        Vec3.scale(_eye, _eye, factor);
+        if (p.zoomAbout === 'pointer' && _hasZoomPointer) {
+          zoomAboutPointer(factor);
+        } else {
+          Vec3.scale(_eye, _eye, factor);
+        }
       }
 
       if (p.staticMoving) {
@@ -410,6 +421,36 @@ namespace TrackballControls {
       } else {
         _zoomStart[1] += (_zoomEnd[1] - _zoomStart[1]) * lagFactor(deltaT);
       }
+    }
+
+    const zoomRay = Ray3D();
+    const zoomNormal = Vec3();
+    const zoomPoint = Vec3();
+    const zoomOffset = Vec3();
+
+    /**
+     * Scales the view about the point P where the pointer's ray meets the plane through the target facing the camera:
+     * the eye's distance and the target's offset from P by the same factor, so P stays under the pointer
+     * (controls.md §2). The factor is clamped to the distances `checkDistances` keeps, so a clamp does not move P.
+     */
+    function zoomAboutPointer(factor: number) {
+      const distance = Vec3.magnitude(_eye);
+      if (distance === 0) return;
+      const maxDistance = Math.min(Math.max(camera.state.radiusMax * 1000, 0.01), p.maxDistance);
+      const clamped = Math.min(Math.max(distance * factor, p.minDistance), maxDistance);
+      const f = clamped / distance;
+
+      camera.getRay(zoomRay, _zoomPointer[0], _zoomPointer[1]);
+      Vec3.normalize(zoomNormal, _eye);
+      const denom = Vec3.dot(zoomRay.direction, zoomNormal);
+      if (Math.abs(denom) > EPSILON) {
+        const t = Vec3.dot(Vec3.sub(zoomOffset, camera.target, zoomRay.origin), zoomNormal) / denom;
+        Vec3.scaleAndAdd(zoomPoint, zoomRay.origin, zoomRay.direction, t);
+        // target' = P + (target - P) * f
+        Vec3.sub(zoomOffset, camera.target, zoomPoint);
+        Vec3.scaleAndAdd(camera.target, zoomPoint, zoomOffset, f);
+      }
+      Vec3.scale(_eye, _eye, f);
     }
 
     function focusCamera(deltaT: number) {
@@ -695,6 +736,7 @@ namespace TrackballControls {
         if (dragZoom || dragFocusZoom) {
           Vec2.copy(_zoomStart, mouseOnScreenVec2);
           Vec2.copy(_zoomEnd, _zoomStart);
+          _hasZoomPointer = false; // a drag zooms about the target
         }
         if (dragFocus) {
           Vec2.copy(_focusStart, mouseOnScreenVec2);
@@ -721,6 +763,12 @@ namespace TrackballControls {
       _isInteracting = false;
     }
 
+    /** `x`, `y` in the element's CSS pixels, as the input observer gives them */
+    function setZoomPointer(x: number, y: number) {
+      Vec2.set(_zoomPointer, x * input.pixelRatio, y * input.pixelRatio);
+      _hasZoomPointer = true;
+    }
+
     function onWheel({ x, y, spinX, spinY, dz, buttons, modifiers }: WheelInput) {
       if (outsideViewport(x, y)) return;
 
@@ -730,6 +778,7 @@ namespace TrackballControls {
 
       if (Binding.match(b.scrollZoom, buttons, modifiers)) {
         _zoomEnd[1] += delta;
+        setZoomPointer(x, y);
       }
       if (Binding.match(b.scrollFocus, buttons, modifiers)) {
         _focusEnd[1] += delta;
@@ -763,6 +812,8 @@ namespace TrackballControls {
       }
       if (zoom) {
         _zoomEnd[1] += p.gestureScaleFactor * fractionDelta;
+        // the pinch's start, in the element's pixels: its centre where both touches land at once
+        setZoomPointer(startX, startY);
       }
     }
 
