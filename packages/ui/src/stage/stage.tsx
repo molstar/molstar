@@ -383,9 +383,20 @@ export function Stage(props: StageProps) {
       bind(props.canvasKeys, (k) => setAttr(canvasBox, 'aria-keyshortcuts', k || false));
   }
   bind(model.compact, (c) => setAttr(root, 'data-compact', c));
+  // The size the model is told (stage §1): the stage's box, its width less what covers its left and right edges, so a
+  // stage beside a docked column is compact by the room it has (under a shell, the free rectangle's width), not by its
+  // whole width; with no insets, its box. Written at each resize and each change of the insets.
+  let boxWidth = 0;
+  let boxHeight = 0;
+  let covered = 0;
+  const tellSize = () => model.setSize(boxWidth > 0 ? Math.max(1, boxWidth - covered) : 0, boxHeight);
   // Every slot keeps to the insets (stage §2): written as custom properties, the slots' rules add them.
   bind(props.insets ?? {}, (i) => {
     for (const [key, name] of InsetProps) setStyle(root, name, `${Math.max(0, i[key] ?? 0)}px`);
+    const c = Math.max(0, i.left ?? 0) + Math.max(0, i.right ?? 0);
+    if (c === covered) return;
+    covered = c;
+    tellSize();
   });
   bind(props.reserve ?? 0, (px) => setStyle(root, '--msui-stage-reserve', `${px}px`));
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
@@ -397,7 +408,11 @@ export function Stage(props: StageProps) {
   // observer each, its entries' sizes read (no layout forced).
   observeResize(root, (entries) => {
     const r = entries[entries.length - 1]?.contentRect;
-    if (r) model.setSize(r.width, r.height);
+    if (r) {
+      boxWidth = r.width;
+      boxHeight = r.height;
+      tellSize();
+    }
     share();
     if (unresolved) resolve();
   });
