@@ -101,7 +101,7 @@ import {
   type StorePlacement,
   writeCopyPose,
 } from './page-store.js';
-import { hasNewTargets, isSameTargets, SlotsGeometry } from './paged-targets.js';
+import { getChangedTargets, hasNewTargets, SlotsGeometry } from './paged-targets.js';
 
 // A slot list's targets as one object of a page store (`ParticlePageStore`): a page a block of
 // store pages, added and let go by the list's changes, its instances culled and composed on the GPU
@@ -397,15 +397,21 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       if (cell) ValueCell.update(cell, object[k].ref.value);
     }
   }
-  /** whether `theme` gives each of `targets` its color (`known`: those of them it gave one already, not asked again) */
+  /**
+   * whether `theme` gives each of `targets` its color (`known`: those of them it gave one already, not asked again,
+   * but those `replaced`)
+   */
   function isByMember(
     theme: Theme,
     targets: ReadonlyMap<number, ParticleTarget>,
     known?: ReadonlyMap<number, ParticleTarget>,
+    replaced?: ReadonlySet<number>,
   ) {
     const targetColor = (theme.color as ColorTheme<any>).targetColor;
     if (!targetColor) return false;
-    for (const t of targets.keys()) if (!known?.has(t) && targetColor(t) === undefined) return false;
+    for (const t of targets.keys()) {
+      if ((!known?.has(t) || replaced?.has(t)) && targetColor(t) === undefined) return false;
+    }
     return true;
   }
 
@@ -435,6 +441,11 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     poolBounds = new Float64Array(0);
   }
 
+  /** whether the store draws `target` (`SlotsGeometry`), else it is left out of the store's runs */
+  function isDrawn(target: ParticleTarget, targetProps: ReturnType<typeof createParticleTargetPropsProvider>) {
+    return getTargetGeometryChoice(target, targetProps(target), graphics) === SlotsGeometry;
+  }
+
   function placementOf(targets: ReadonlyMap<number, ParticleTarget>, props: ParticleTargetRepresentationProps) {
     const targetProps = createParticleTargetPropsProvider(props);
     const accepted = acceptedByTarget;
@@ -444,12 +455,35 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         let a = accepted.get(t);
         if (a === undefined) {
           const target = targets.get(t);
-          a = !!target && getTargetGeometryChoice(target, targetProps(target), graphics) === SlotsGeometry;
+          a = !!target && isDrawn(target, targetProps);
           if (target) accepted.set(t, a);
         }
         return a;
       },
     };
+  }
+
+  /**
+   * whether the known ids `changed` given other targets are replaced in place (particle-store.md §3): each drawn by
+   * the store before and now (its runs those of its member), or never asked (none of its particles written); else
+   * all made again. Where replaced, their members and acceptance forgotten, the latter the new targets'
+   */
+  function replacesInPlace(
+    changed: readonly number[],
+    targets: ReadonlyMap<number, ParticleTarget>,
+    props: ParticleTargetRepresentationProps,
+  ) {
+    const targetProps = createParticleTargetPropsProvider(props);
+    const drawn = changed.map((t) => isDrawn(targets.get(t)!, targetProps));
+    for (let i = 0; i < changed.length; ++i) {
+      const before = acceptedByTarget.get(changed[i]);
+      if (before !== undefined && before !== drawn[i]) return false;
+    }
+    for (let i = 0; i < changed.length; ++i) {
+      byTarget.delete(changed[i]);
+      if (acceptedByTarget.has(changed[i])) acceptedByTarget.set(changed[i], drawn[i]);
+    }
+    return true;
   }
 
   async function getMember(
@@ -673,7 +707,15 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       });
     const sizeChanged = !currentTheme || !SizeTheme.areEqual(theme.size, currentTheme.size);
     const colorChanged = !currentTheme || !ColorTheme.areEqual(theme.color, currentTheme.color);
-    const newMembers = propsChanged || sizeChanged || !currentTargets || !isSameTargets(currentTargets, targets);
+    // known ids given other targets: their members replaced in place where the store draws them as before (a list
+    // with templates: its templates' copies composed with their targets, all made again)
+    const changedTargets = currentTargets ? getChangedTargets(currentTargets, targets) : [];
+    const kept = !propsChanged && !sizeChanged && !!currentTargets;
+    const replaced =
+      kept && changedTargets.length > 0 && !nested && replacesInPlace(changedTargets, targets, props)
+        ? new Set(changedTargets)
+        : undefined;
+    const newMembers = !kept || (changedTargets.length > 0 && !replaced);
     // an id mapped now that was not: a retargeted page's particles of it have no run in its block, written again
     const gainedTargets = !!currentTargets && hasNewTargets(currentTargets, targets);
     if (newMembers) {
@@ -683,7 +725,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     // the same colors and by member before: the targets new since alone asked (a step's view: thousands of targets)
     const known = !colorChanged && byMember && !newMembers ? currentTargets : undefined;
     // a slot list of no pages (an empty view) keeps the mode: its theme colors no target, made again for the next
-    const memberColors = next.pages?.pages.length === 0 ? byMember : isByMember(theme, targets, known);
+    const memberColors = next.pages?.pages.length === 0 ? byMember : isByMember(theme, targets, known, replaced);
     const modeChanged = memberColors !== byMember;
     byMember = memberColors;
     // the same pages again (a theme, props or clipping changed): no page changed, not all of them written again
@@ -705,6 +747,23 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       written.push(store.add(page.start, page.list, page.start, placement, known?.box));
     };
     UserTiming.span('store: pages', () => {
+      // a replaced target's member filled again (`poolTargets` its no more, a free member's at its return); where its
+      // center moved, the blocks holding it written again (their poses composed with the center)
+      const recentered = new Set<number>();
+      if (changes && replaced) {
+        const moved = new Set<number>();
+        for (const t of replaced) if (store.pool.renew(t, placement.centerOf)) moved.add(store.pool.get(t));
+        for (let m = 0; m < poolTargets.length; ++m) if (replaced.has(poolTargets[m])) poolTargets[m] = -1;
+        if (moved.size > 0) {
+          for (const block of store.blockList) {
+            for (let i = 0; i < block.members.length; i += 2) {
+              if (!moved.has(block.members[i])) continue;
+              recentered.add(block.key);
+              break;
+            }
+          }
+        }
+      }
       if (changes) {
         for (const p of changes.removed) {
           store.remove(p.start);
@@ -716,13 +775,22 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         }
         for (const p of changes.added) add(p);
         // other targets alone (`Particle.withTargets`): its slots, poses and target ids the same, its block kept where no
-        // id is newly mapped (else written again, as posed); a known target given another `ParticleTarget` reset above
+        // id is newly mapped (else written again, as posed); a known target given another `ParticleTarget` replaced
+        // above (its member, its blocks where its center moved) or all made again
         for (const p of changes.retargeted) {
           if (gainedTargets) {
             store.remove(p.start);
             add(p);
           } else {
             pages.set(p.start, p);
+          }
+        }
+        if (recentered.size > 0) {
+          for (const block of written) recentered.delete(block.key);
+          for (const key of recentered) {
+            if (!store.getBlock(key)) continue;
+            store.remove(key);
+            add(pages.get(key)!);
           }
         }
       } else if (nested) {
