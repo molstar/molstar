@@ -190,6 +190,11 @@ function hasNewTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<nu
   return false;
 }
 
+/** a yield to `ctx`'s runtime where it asks for one */
+async function yieldTo(ctx: VisualContext, message: string, current: number, max?: number) {
+  if (ctx.runtime.shouldUpdate) await ctx.runtime.update({ message, current, max });
+}
+
 /** the entries of `array` at `indices` with any marker flag set */
 function getMarkedCountAt(array: Uint8Array, indices: ArrayLike<number>) {
   let n = 0;
@@ -500,11 +505,9 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   ) {
     const kept = byTarget.get(target);
     if (kept) return kept;
-    // a yield between the members an update makes (`particle-store.md` §2): many new targets several tasks, a frame
-    // waiting on one member's span, not all of them
-    if (membersMade > 0 && ctx.runtime.shouldUpdate) {
-      await ctx.runtime.update({ message: 'Creating target members', current: membersMade });
-    }
+    // a yield between the members made while nothing of the store is drawn (`particle-store.md` §2): many new targets
+    // several tasks, a frame waiting on one member's span, not all of them
+    if (!object && membersMade > 0) await yieldTo(ctx, 'Creating target members', membersMade);
     membersMade += 1;
     const t = targets.get(target)!;
     const member = await createTargetMember(
@@ -768,10 +771,18 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         }
       } else if (nested) {
         addNested(next, placement, written);
-      } else {
-        ParticleSlots.forEachPage(next, add);
       }
     });
+    if (!changes && !nested) {
+      // all written (the first update, a reset): nothing of the store drawn, a yield between its pages
+      // (`particle-store.md` §2)
+      const all: ParticlePage[] = [];
+      ParticleSlots.forEachPage(next, (p) => all.push(p));
+      for (let k = 0; k < all.length; ++k) {
+        if (k > 0) await yieldTo(ctx, 'Writing particle pages', k, all.length);
+        UserTiming.span('store: pages', () => add(all[k]));
+      }
+    }
     const storeChanges = store.takeChanges();
     // appended one by one: a spread of a store's every page (a reset of a large view) is past the arguments' limit
     arrayExtend(pending.written, storeChanges.written);

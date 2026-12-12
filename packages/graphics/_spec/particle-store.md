@@ -18,9 +18,10 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
   store's members, at least 16, at least the catalog's targets). Why: the object is made once, not as targets arrive.
 - **A member made once a target**, kept by its id; a slot given another target fills its member's record again and
   replaces its geometry in place (`Merged.replaceGeometry`), the object kept.
-- **A yield between members made**: an update yields to its runtime (`shouldUpdate`, then `update`) before each member
-  it makes after its first. Why: a frame waits on the longest synchronous span, not on the update's total; an update of
-  many new targets is several tasks, each one member's.
+- **Yields while nothing is drawn**: an update that writes every page (the first, a reset) yields to its runtime
+  (`shouldUpdate`, then `update`) between the pages it writes, and an update with no object yet between the members it
+  makes. Why: a frame waits on the longest synchronous span, not on the update's total. Never while the object is drawn:
+  a frame between would draw pages written before their colors and markers.
 
 ## 3. Resets
 
