@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { createInstanceStorage, usesInstanceStorage, withInstanceStorage } from '../instance-storage.js';
@@ -25,9 +26,8 @@ import {
 } from '../transform-parts.js';
 import { OctNormalItemSize } from '../oct-normals.js';
 import { ValueCell } from '@molstar/core/util';
-import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
-import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import type { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import { Mat4, type Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { UserTiming } from '@molstar/core/task/util/user-timing';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
@@ -2848,7 +2848,7 @@ export function MergedRenderable(
   // the records written since the last sync (a layer set before a scene adds the object): synced first, the program's
   // defines and the shared data then theirs; without an owner's version to tell (`recordsUnchanged`: the particle
   // targets' merged objects) synced whatever
-  if (!merged.recordsUnchanged?.()) merged.sync();
+  if (!merged.recordsUnchanged?.()) UserTiming.span('renderable: sync', () => merged.sync());
   const members = merged.records;
   const renderValues: MergeableValues & SegmentValues & InternalValues & GlobalDefineValues = {
     ...merged.values,
