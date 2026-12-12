@@ -59,8 +59,10 @@ One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README s
   number, a path, a tightening), within the rule budget; the evidence is in its records. Updates re-sync the package
   from upstream, never fork it; a rule dropped at a re-sync names the package clause that covers it
   ([_method/README.md](_method/README.md), "An instance and its package").
-- **The method learns from every close.** A fold-back's loop changes go into the next loop and into `_method/`'s
-  templates, in words with no scaffold in them.
+- **The method learns from every close, and is collected.** A fold-back's loop changes go into the next loop and into
+  `_method/`, in words with no scaffold in them, each into its rule's home, rewriting it, never appended beside it.
+  After three fold-backs, or when `_method/loop.md` passes 250 lines, the next close collects the method
+  ([_method/README.md](_method/README.md), "The method is collected"). Why: fold-backs add, and nothing else removes.
 - **Agent context**: never auto-formatted (`.prettierignore`, `biome.json`), machine-invariant (no local paths).
 - **`.v6/` is not a scaffold yet**: it moves to `.scaffolds/v6/` in later work, not now (the author, 2026-11-23: "Moves
   later").

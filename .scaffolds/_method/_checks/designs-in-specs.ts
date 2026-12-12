@@ -9,8 +9,7 @@
 // `design-only: <reason>`. Designs with no decision heading (plans, catalogs, the vision) are not checked.
 // A plain bullet (no bold lead) is a section too, by the start of its text, read only when no heading or bold lead
 // matches: a rule kept in a list of plain bullets is pointed at by its words, not by the heading above it, so a row
-// fails until the bullet is written (slice-3's fold-back of the core scaffold: a row at a heading passed before its
-// lane wrote anything).
+// fails until the bullet is written (a row at a heading passes before its lane writes anything).
 // A pointer must be unambiguous: when its text starts more than one heading or bold lead of the spec, it fails and
 // names the candidates with their headings, unless exactly one of them is the pointer's whole text (and its immediate
 // heading the pointer's last heading's whole text, when it names one); a heading above it in the pointer settles it,

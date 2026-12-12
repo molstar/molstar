@@ -15,7 +15,7 @@ Each proposed change is one item the author decides: "Proposed: … Why: … Whe
 | **D** | a design |
 | **S** | a package `_spec` |
 | **C** | a check |
-| **L** | the next loop file (and `_method/`) |
+| **L** | the next loop file and `_method/`: the rule it rewrites and that rule's home, or a new rule and its home |
 
 ## A. What each gate, lane and use found, by kind
 
@@ -41,7 +41,9 @@ Each proposed change is one item the author decides: "Proposed: … Why: … Whe
 
 ## C. The earlier fold-backs' rules, checked against this work
 
-<!-- Every rule the earlier fold-backs added, one line each: held, amended (by which B) or dropped, with the evidence. -->
+<!-- Every rule the earlier fold-backs added, one line each: held, amended (by which B) or dropped, with the evidence;
+     the method's next collection marks from it. Past the trigger in the method's README, the collection is an item of B:
+     the rules swept, compacted and settled, each dropped one with what covers it. -->
 
 ## D. Not proposed
 

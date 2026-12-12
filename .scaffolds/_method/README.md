@@ -1,9 +1,11 @@
 # The method
 
 How a development scaffold's work is run, written once without any one scaffold in it: templates for the files of a
-work folder and a design, and the checks every scaffold runs on itself. It was written from Seq\*'s slices (the
-fifth's loop with its fold-back, and the rules the earlier fold-backs added); a scaffold adapts a template where its
-work differs, and says so in its loop.
+work folder and a design, and the checks every scaffold runs on itself. It is learned from the scaffolds' closes: their
+fold-backs hold the evidence, a rule here keeps a one-line why. A scaffold adapts a template where its work differs, and
+says so in its loop.
+
+**Last collected**: 2026-12-12; 0 fold-backs since ([The method is collected](#the-method-is-collected)).
 
 The rules behind it are the principles package's ([`_core`](../principles/_core/README.md), the work-folder files in
 [workflow-files](../principles/_core/patterns/workflow-files.md), drift in
@@ -14,7 +16,7 @@ The rules behind it are the principles package's ([`_core`](../principles/_core/
 
 | File | For | Copied to |
 |---|---|---|
-| [loop.md](loop.md) | how the orchestrator runs a work: lanes at once, each step from brief to record, pausing, running alone, gates, checks, stop and ask, finalize | `execution/<work-id>/loop.md` |
+| [loop.md](loop.md) | how the orchestrator runs a work: lanes at once, design lanes, each step from brief to record, seeing it, measuring, gates, checks, merging another line, pausing, stop and ask, finalize | `execution/<work-id>/loop.md` |
 | [plan.md](plan.md) | what and why, written once: stages and lanes, gates, the designs and their lanes, measurements as budgets; a re-plan a dated line; no status, no ticks | `execution/<work-id>/plan.md` |
 | [checklist.md](checklist.md) | one line per item (lanes, gates, fix lanes, the novice pass, the measurements, FINALIZE), ticked with its commit | `execution/<work-id>/checklist.md` |
 | [state.md](state.md) | the current state only, rewritten in place, about a screen: where it stands, in progress, owners, next, blockers, verify | `execution/<work-id>/state.md` |
@@ -22,12 +24,19 @@ The rules behind it are the principles package's ([`_core`](../principles/_core/
 | [status.md](status.md) | optional, an instance's routing page: built and open now, edited in place | `status.md` |
 | [brief.md](brief.md) | one lane's whole instructions: model, base, numbered items with their proof, where, checks, report | `execution/<work-id>/briefs/<lane>.md` |
 | [fixes.md](fixes.md) | the fix phase's queue of small findings that need no design | `execution/<work-id>/fixes.md` |
+| none | the open questions for the next gate, each with a recommendation, a line each | `execution/<work-id>/gaps.md` |
+| none | out-of-scope work to file at the close (§followups), a line each | `execution/<work-id>/followups.md` |
 | [drift-note.md](drift-note.md) | a disagreement between code, spec and design, with options and a recommendation | `execution/<work-id>/drift/<topic>.md` |
 | [foldback.md](foldback.md) | what the work taught, the earlier rules checked, the self-check, the author's decision line | `execution/<work-id>/foldback.md` |
 | [record.md](record.md) | the permanent record: asked, decided, delivered, learned, left open | `records/<work-id>/<date>-<name>.md` |
 | [design.md](design.md) | an agreed design: intent, precedents, decision, defaults with a mock, configuration, consequences, tensions, in the specs | `design/<topic>.md` |
 
 A template's comments say what goes in each section and why; delete them as the section is filled.
+
+**A rule has one home**, and the others cite it: how work is run in `loop.md` (drawn work in Seeing it; runs, times,
+flakes and bounds in Measuring), what one lane does in `brief.md`, an app's use of a shared part in `plan.md`'s Gate 0,
+budgets in its Measurements, and what the principles state in the principles, cited by id. Why: a rule stated twice is
+changed once, and the two then disagree.
 
 The work folder's files follow the package's (§plan-and-checklist, §state-file; the templates in
 [workflow-files](../principles/_core/patterns/workflow-files.md)): the plan says what and why and is not edited for
@@ -73,10 +82,27 @@ takes no instance, imports the package's directly.
    [state.md](state.md) and [findings.md](findings.md); a brief per lane; the loop runs until its checklist is ticked.
 4. **Close**: the loop's Finalize: reconcile, `foldback.md` with the author's decision, the gate, the record, the
    closing line of `state.md`, the next plan. The work folder stays, never moved or deleted unless the author says so.
+   What the fold-back merges into the method goes by the next section.
 5. **Re-sync**: when the package changes upstream, see below.
 6. **Keep**: when the governed packages stand on their own, the scaffold stays, closed and editable. What the code
    follows has moved into the packages' `_spec/`; the scaffold keeps the reasons, the history and the work, and is
    never cited by code, comments, tests or specs.
+
+## The method is collected
+
+The method is collected as memory is: fold-backs allocate, and nothing frees. Why: rules appended where they were found
+come to have several homes, and then disagree.
+
+- **A merged item goes into its rule's home, rewriting it**, never appended beside it: in words with no scaffold in
+  them, with a one-line why, its evidence left in the fold-back. A lesson about one product stays in that product's
+  specs. The close that merges it raises the count in the "Last collected" line above.
+- **The trigger**: after three fold-backs, or when `loop.md` passes 250 lines, the next close collects the method, as an
+  item of its own fold-back that the author decides.
+- **Mark** what still earns its place: a rule some work leaned on (the fold-backs' section C says which held), or one a
+  check enforces. **Sweep** what nothing reaches: a rule no work used, evidence, a name, what the principles now say.
+  **Compact** each rule into one home, the others citing it. **Settle** what disagrees, by one stated rule.
+- **Nothing is lost silently**: the collection lists each rule dropped and what covers it, or why it goes; the date and
+  "0 fold-backs since" are then written above.
 
 ## An instance and its package
 

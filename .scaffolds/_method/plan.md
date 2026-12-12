@@ -41,14 +41,16 @@ it.>
 ## Gate 0
 
 <!-- The decisions asked before stage 1, each a question with a recommendation. The answers, with the author's words,
-     go into the designs or this plan's dated lines, never into the checklist. An app moved onto a shared part keeps its
-     behaviour: the plan states it as it is now (measured), never picks the app's mode for it. Each design API an app
-     could take (a menu by selection, a focus target, an overlay box) names the app that takes it in this work and its
-     test, or "none this work" (slice-3: a selection's menu built in the package was never wired in the app). A need
-     an application brought is shown beside its composition at the application (the public surface, views laid out and
-     linked by the application): only what that composition cannot do is the package's to build, and a feature tying
-     two views together says why they are not composed (a ring beside its region, built and cut). A new param or field
-     is listed beside its node's existing ones, so a name clash is seen at Gate 0, not at the brief. -->
+     go into the designs or this plan's dated lines, never into the checklist. What it settles for an app and a shared
+     part (the home of these rules; a brief's item cites them):
+     - an app moved onto a shared part keeps its behaviour: the plan states it as it is now, measured, for every mode the
+       part offers; a different mode is the author's word. Why: a mode picked by the plan changes the app unasked;
+     - each design API an app could take (a menu by selection, a focus target, an overlay box) names the app that takes
+       it in this work and its test, or "none this work". Why: else it is built and never wired;
+     - a need an application brought is shown beside its composition at the application (the public surface, views laid
+       out and linked by it): only what that cannot do is the package's to build, and a feature tying two views together
+       says why they are not composed;
+     - a new param or field is listed beside its node's existing ones, so a name clash is seen here, not at the brief. -->
 
 ## Testing strategy
 
@@ -63,7 +65,8 @@ it.>
 
 ### Stage 0: designs
 
-<The drafts; the component patterns, then the view mocks composed from them; the code mocks (the API as types,
+<A survey of what already works, for what is drawn (loop, Design lanes); the drafts, the foundational ones marked for
+two reviews; the component patterns, then the view mocks composed from them; the code mocks (the API as types,
 every draft's examples compiled); their reviews; the gate sheet and the gate where the author agrees them.>
 
 ### Stage <n>: <name>
@@ -72,26 +75,22 @@ every draft's examples compiled); their reviews; the gate sheet and the gate whe
 
 ### Last stage: use, measure, finalize
 
-<Before a stage that moves mocks onto the built code, each mock's commands listed against the built API: one that runs
-what is not built stays on its stand-in. The novice pass after the last lane that draws; the measurements at full size
+<Before a stage that moves mocks onto the built code, each mock's commands listed against the built API: one that runs what is not built stays on its stand-in. The novice pass, its fix lane and the novice again (loop, Seeing it); the measurements at full size
 against their budgets; Finalize (the
 loop's).>
 
 ## Measurements
 
-<!-- Budgets, not wishes: each bundle's expected growth a stage, as a number from its designs ("not grown" only where
-     nothing is added); each time and allocation target with its path and its test, measured at the stage that builds
-     the path. Each row names a runnable command; where none exists, writing it is an item of this plan, before the
-     lane that grows the number. A lane adding code on a budgeted path has its size estimated in its brief and its raise
-     asked at the gate before it, never after the code (slice-6). Before a bound is raised, the entry's largest contributors
-     are read and what the entry does not need is named (a barrel import, a module loaded for one constant); the raise
-     is asked only for what remains (slice-7: 36.8 kB of a raised entry was one barrel import). A bundle's budget is set from its design (the mock's parts) at the design gate, or
-     re-set, measured, at the first drawing lane's merge; never carried from a guess made before the design (a +8 kB
-     guess met +60 kB). A budget names what it counts (a call's arguments, a result the caller keeps), so the API the
-     design agreed can meet it (slice-3: "0 B a row" for an extend whose ids array is its argument), and a raise names
-     the figure it counts from, the work's start kept beside it (slice-4: two raises counted from a later figure than
-     the table's). The gate is each bundle's target; a stage's expected delta is an estimate, reported when passed and
-     asked before code when larger, never a stop while the target holds. -->
+<!-- Budgets, not wishes (§performance-tested); how they are read and raised is the loop's Measuring.
+     - A row names its path, its test and a runnable command, measured at the stage that builds the path; a command that
+       does not exist is an item of this plan, before the lane that grows the number.
+     - A bundle's target is set from its design (the mock's parts) at the design gate, or re-set, measured, at the first
+       drawing lane's merge, never from a guess made before the design. The target is the gate; a stage's growth is an
+       estimate, reported when passed, never a stop while the target holds.
+     - Code on a budgeted path has its size estimated in its brief, and a raise of the target is asked before the code.
+     - A budget names what it counts (a call's arguments, a result the caller keeps), so the agreed API can meet it.
+     - A raise names the figure it counts from, the work's start kept beside it, and what the entry loads without need (a
+       barrel import, a module loaded for one constant) is removed first. -->
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|
