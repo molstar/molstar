@@ -29,9 +29,13 @@ export interface ReadonlyUint8Array
 }
 
 export namespace ReadonlyUint8Array {
-  /** Whether `x` is bytes (a `Uint8Array`): narrows `StringLike | ReadonlyUint8Array`, which `instanceof` does not. */
+  /**
+   * Whether `x` is bytes (a `Uint8Array`): narrows `StringLike | ReadonlyUint8Array`, which `instanceof` does not. By
+   * its tag, not `instanceof`: a `Uint8Array` of another realm (a window, a `vm` context) is bytes too (util `_spec`,
+   * Bytes across realms).
+   */
   export function is(x: unknown): x is ReadonlyUint8Array {
-    return x instanceof Uint8Array;
+    return Object.prototype.toString.call(x) === '[object Uint8Array]';
   }
 }
 

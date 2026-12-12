@@ -16,3 +16,25 @@ file records the rules the code relies on, each with its reason.
   written as `Intl` writes it. `en-US` by default, because the packages' words are English; an app passes its own
   locale. One `Intl.NumberFormat` per locale and style is cached, never one per call. Why in core: a tree, a table, a
   legend, a status line and the layers below the UI say counts alike, and a formatter per call allocates in a hot row.
+
+## Bytes across realms
+
+- **Bytes are told by their tag** (`ReadonlyUint8Array.is`, `util/type-helpers.ts`):
+  `Object.prototype.toString.call(x) === '[object Uint8Array]'`, never `instanceof Uint8Array`. Why: a `Uint8Array` made
+  in another realm (a window or an iframe, a `vm` context) fails `instanceof`, and a reader that takes
+  `StringLike | ReadonlyUint8Array` would read its bytes as text. The tag is the same in every realm and is false for
+  every other typed array (`Uint8ClampedArray` included), a `DataView` and an `ArrayBuffer`. Tests:
+  `type-helpers.test.ts` (a `vm` realm, quick); `@molstar/io`'s `cif-realm.test.ts` (an iframe's realm in jsdom, quick).
+
+## Wheel and pinch input
+
+- **A wheel's pixel spin** (`WheelInput.pixelSpinX`/`pixelSpinY`, `normalizeWheel`, `util/input/input-observer.ts`): a
+  pixel delta (`deltaMode` 0) over 100, the pixels of one notch where a browser sends both a pixel delta and a legacy
+  `wheelDelta`; a line, page or legacy event's spin. `spinX`/`spinY` stay as they were: a pixel delta with no legacy
+  `wheelDelta` is a whole notch (±1). Why both: a trackpad sends many small pixel deltas, which the spin rounds up to a
+  notch each; a reader that wants a delta's size reads the pixel spin, and the spin's readers keep their behaviour.
+  Tests: `input-observer.test.ts` (quick, jsdom).
+- **A pinch's centre** (`PinchInput.centerX`/`centerY`): the middle of its two touches in the element's pixels, as `x`,
+  `y` of every other input (under a pointer lock, the locked viewport's centre, as theirs); `centerPageX` and
+  `centerPageY` stay in page pixels. Why: a reader that zooms or pans about the pinch works in the element's pixels and
+  would otherwise subtract the element's offset itself. Tests: `input-observer.test.ts` (quick, jsdom).

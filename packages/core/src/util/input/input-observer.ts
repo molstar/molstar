@@ -171,6 +171,12 @@ export type WheelInput = {
   dz: number;
   spinX: number;
   spinY: number;
+  /**
+   * The spin at a pixel delta's size: a pixel delta (`deltaMode` 0) over 100, the pixels of one notch where a browser
+   * sends both; a line, page or legacy event's spin as `spinX`/`spinY`, which round a small pixel delta up to a notch
+   */
+  pixelSpinX: number;
+  pixelSpinY: number;
 } & BaseInput;
 
 export type ClickInput = {
@@ -205,6 +211,9 @@ export type PinchInput = {
   startY: number;
   centerPageX: number;
   centerPageY: number;
+  /** The centre of the two touches in the element's pixels, as `x`, `y` of the other inputs */
+  centerX: number;
+  centerY: number;
 } & BaseInput;
 
 export type GestureInput = {
@@ -940,6 +949,7 @@ namespace InputObserver {
     }
 
     const firstTouchStart = Vec2();
+    const pinchCenter = Vec2();
     let firstTouchStartSet = false;
     let initialTouchDistance = 0,
       lastTouchFraction = 1;
@@ -967,6 +977,7 @@ namespace InputObserver {
         lastTouchFraction = 1;
         initialTouchDistance = getTouchDistance(ev);
         const { pageX: centerPageX, pageY: centerPageY } = getPagePosition(getCenterTouch(ev));
+        const [centerX, centerY] = eventOffset(pinchCenter, getCenterTouch(ev));
         if (!firstTouchStartSet) {
           eventOffset(firstTouchStart, getCenterTouch(ev));
           firstTouchStartSet = true;
@@ -982,6 +993,8 @@ namespace InputObserver {
           startY: firstTouchStart[1],
           centerPageX,
           centerPageY,
+          centerX,
+          centerY,
           buttons,
           button,
           modifiers: getModifierKeys(),
@@ -1033,6 +1046,7 @@ namespace InputObserver {
         updateModifierKeys(ev);
 
         const { pageX: centerPageX, pageY: centerPageY } = getPagePosition(getCenterTouch(ev));
+        const [centerX, centerY] = eventOffset(pinchCenter, getCenterTouch(ev));
         const distance = getTouchDistance(ev);
         const delta = initialTouchDistance - distance;
         const fraction = initialTouchDistance / distance;
@@ -1049,6 +1063,8 @@ namespace InputObserver {
           startY: firstTouchStart[1],
           centerPageX,
           centerPageY,
+          centerX,
+          centerY,
           buttons,
           button,
           modifiers: getModifierKeys(),
@@ -1398,6 +1414,9 @@ namespace InputObserver {
   }
 }
 
+/** The pixel delta of one wheel notch, where a browser sends both (`wheelDelta` 120 with `deltaY` 100) */
+const PIXELS_PER_NOTCH = 100;
+
 // Adapted from https://stackoverflow.com/a/30134826
 // License: https://creativecommons.org/licenses/by-sa/3.0/
 export function normalizeWheel(event: any) {
@@ -1466,7 +1485,12 @@ export function normalizeWheel(event: any) {
     spinY = dy < 0 ? -1 : 1;
   }
 
-  return { spinX, spinY, dx, dy, dz };
+  // a pixel delta at its size: the spin's fall-back above makes a trackpad's 4 px a whole notch
+  const pixels = !event.deltaMode;
+  const pixelSpinX = pixels && 'deltaX' in event ? event.deltaX / PIXELS_PER_NOTCH : spinX;
+  const pixelSpinY = pixels && 'deltaY' in event ? event.deltaY / PIXELS_PER_NOTCH : spinY;
+
+  return { spinX, spinY, pixelSpinX, pixelSpinY, dx, dy, dz };
 }
 
 export { InputObserver };
