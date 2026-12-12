@@ -48,27 +48,19 @@ describe('text sized on screen', () => {
     expect(hasCameraBounds(asRenderable(v))).toBe(false);
   });
 
-  it('keeps its depth in its bounds, not its glyphs, sized on screen', () => {
+  it('keeps its bounds in world units, sized on screen', () => {
     const text = glyph();
-    // in world units: the glyph's corner, times the size factor 3
+    // the glyph's corner times the size factor 3: what the scene's planes and a camera's fit hold, with screen-sized
+    // text too (its quads face the camera at their labels' depths; it is not culled by its bounds)
     const world = Math.sqrt(2 * 2 + 1 * 1) * 3;
     const v = Text.Utils.createValuesSimple(text, { sizeFactor: 3 }, ColorNames.orange, 1);
     expect(v.invariantBoundingSphere.ref.value.radius).toBeCloseTo(world, 6);
-
-    // on screen: the glyph's size in the world depends on the camera; its quad faces the camera at the label's depth
     const props = { ...PD.getDefaultValues(Text.Params), sizeFactor: 3, screenSize: 12 };
     Text.Utils.updateValues(v, props);
-    expect(v.invariantBoundingSphere.ref.value.radius).toBeCloseTo(1, 6);
-    expect(v.boundingSphere.ref.value.radius).toBeCloseTo(1, 6);
-    expect(v.padding.ref.value).toBeCloseTo(1, 6);
     Text.Utils.updateBoundingSphere(v, text);
-    expect(v.boundingSphere.ref.value.radius).toBeCloseTo(1, 6);
+    expect(v.boundingSphere.ref.value.radius).toBeCloseTo(world, 6);
     expect(
       Text.Utils.createValuesSimple(text, props, ColorNames.orange, 1).boundingSphere.ref.value.radius,
-    ).toBeCloseTo(1, 6);
-
-    // back in world units
-    Text.Utils.updateValues(v, { ...props, screenSize: 0 });
-    expect(v.boundingSphere.ref.value.radius).toBeCloseTo(world, 6);
+    ).toBeCloseTo(world, 6);
   });
 });
