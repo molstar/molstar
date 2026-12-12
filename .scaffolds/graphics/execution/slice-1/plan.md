@@ -103,3 +103,8 @@ The page store's other paths (slice-2, slice-3); a general audit of every pass's
 ## Briefs to write
 
 RELEASE, written ([briefs/release.md](briefs/release.md)); re-read at GATE 0.
+
+Gate 0 answered 2026-12-12 (the author: "start with the first slice", on the question "agree slice-1's Gate 0 as
+recommended"): questions 1–4 as recommended. Re-planned 2026-12-12: D1 also gives the store's object a state of its
+own (a copy of its first member's); read in the code at the gate, the object shared that member's state object
+(`paged.ts:519`, `:817`), so marking it disposed would have marked the member and the next object made from it.

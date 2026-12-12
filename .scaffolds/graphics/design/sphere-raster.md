@@ -22,6 +22,9 @@ cost of its pixels.
 - **Bound objects**: an object the pass wrote its buffers into is in `bound`. At each `prepare` the pass releases the
   kernels of a bound object whose `state.disposed` is set (`raster.release`). `destroy` clears what is bound and frees
   every kernel.
+- **Released by the owner's flag alone**: a renderable missing from one `prepare` may be drawn by another view of the
+  same canvas, so the pass never releases by absence. In debug mode, a bound object that no view listed for 60
+  prepares and that is not disposed is logged with its id, so an owner that forgets the flag is found.
 - **Held objects**: merged objects culled on the GPU keep their values while drawn by the last views (`held`),
   released when no longer drawn (`release`: the impostors draw all their spheres again).
 
@@ -31,8 +34,8 @@ cost of its pixels.
 
 ## Consequences
 
-- An object that leaves the scene without being marked disposed keeps its kernels until the pass is destroyed. The
-  owners of render objects mark them disposed (`Visual.destroy` does).
+- An object that leaves the scene without being marked disposed keeps its kernels until the pass is destroyed: the
+  owners of render objects mark them disposed (`Visual.destroy` does, a page store for what it drops).
 
 ## Tensions
 
@@ -49,4 +52,4 @@ the buffers left after a page store drops its object without marking it.
 | Decision | Where |
 |---|---|
 | Eligible objects | sphere-raster › Eligible objects |
-| Kernels by object; bound objects; held objects | sphere-raster › Kernels |
+| Kernels by object; bound objects; released by the owner's flag; held objects | sphere-raster › Kernels |

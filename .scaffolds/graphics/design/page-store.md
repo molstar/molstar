@@ -39,6 +39,11 @@ object culled and composed on the GPU, so a step of the view writes the pages it
   theme, the coloring mode or a known target's `ParticleTarget` changed (`isSameTargets`), or where the list is not the
   next version of the last one.
 - **The object made again** where the pool grows past its capacity (`createPool`).
+- **What the store drops is disposed**: the object a reset or a grown pool drops is marked disposed when dropped
+  (`state.disposed`), as a visual's object is on its destroy, and nothing draws it after. The object has a state of its
+  own, a copy of its first member's made with it, so disposing it leaves the members and the objects made after it as
+  they were; the representation sets its visibility and pickability after every update. Why: the passes that hold
+  buffers for an object release them by that flag.
 
 ### Marking
 
@@ -58,7 +63,7 @@ object culled and composed on the GPU, so a step of the view writes the pages it
 
 - A step of the view costs the pages it adds and lets go; a reset costs every page.
 - A pass that holds buffers for the object (the sphere raster, the culler) is told it is gone by its `state.disposed`
-  ([sphere-raster](sphere-raster.md)).
+  ([sphere-raster](sphere-raster.md)); a reset leaves no buffer of the dropped object behind.
 
 ## Tensions
 
@@ -76,6 +81,6 @@ That world explains a reset on a changed target and a marker average over every 
 |---|---|
 | Pages by start; layers by store index | particle-store › The store |
 | Members and the pool; a slot given another target | particle-store › Members |
-| What makes it all again | particle-store › Resets |
+| What makes it all again; what the store drops is disposed | particle-store › Resets |
 | Markers by store index | particle-store › Marking |
 | The object's state | particle-store › State |

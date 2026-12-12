@@ -1,9 +1,9 @@
 # Checklist: slice-1
 
 <!-- Stage 0: designs -->
-- [ ] `loop.md` filled from the method's template for this work
-- [ ] [drafts/dispose-on-drop.md](drafts/dispose-on-drop.md) and its review
-- [ ] GATE 0: the draft agreed, the plan agreed, questions 1–4 answered (the author's words in the tick's commit)
+- [x] `loop.md` filled from the method's template for this work
+- [x] [drafts/dispose-on-drop.md](drafts/dispose-on-drop.md) and its review
+- [x] GATE 0: the draft agreed, the plan agreed, questions 1–4 answered (the author's words in the tick's commit)
 
 <!-- Stage 1 -->
 - [ ] **RELEASE** (`briefs/release.md`, strong) the store disposes what it drops; the quick and Dawn tests; the spec sections

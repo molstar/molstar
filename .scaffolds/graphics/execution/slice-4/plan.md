@@ -110,3 +110,6 @@ is and gains from G8 when it lands.
 ## Briefs to write
 
 PLACE, PICKS, ZOOM, FRAME written; re-read at GATE 0.
+
+Gate 0, question 4 answered 2026-12-12 (the author: "ok, add it as recommended"): `zoomAbout: 'target' | 'pointer'`,
+default `'target'`, optional (callers that set nothing keep today's zoom); the other questions open.

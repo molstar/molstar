@@ -11,6 +11,10 @@ pool), as `Visual.destroy` does for a visual's object (`particles/visual.ts:462�
 buffers for an object (the sphere raster's kernels, `sphere-raster-pass.ts:185–189`) release them by that flag; an
 object dropped unmarked keeps them for the pass's life.
 
+The object has a state of its own, a copy of its first member's made with it: the member's state object is not the
+object's, so disposing the one leaves the other (and every object made later from the member) as it was. The
+representation sets the object's visibility and pickability after every update, so nothing it set is lost.
+
 A rule for the spec (particle-store › Resets): "an object the store drops is disposed when dropped; nothing draws it
 after".
 
