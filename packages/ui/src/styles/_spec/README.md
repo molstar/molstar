@@ -616,9 +616,12 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   inside a `data-tip`: a toolbar button's caption, past 240px, alone and away from its menu on a menu button, which has
   no title tip; a selection bar's words, whose title says what a press does) with its title, never a word twice: the
   title alone when it has every cut word, the cut words alone when they have every word of the title, else the cut
-  words, " · ", the title (`titleWithCut`). Never over a native `title` the element has, or that an element under the
-  pointer inside it has (a summary's in a cut header). Why: a name is data a person needs whole, and a tip over text
-  that is whole only repeats it; a native `title` shows always, ignores the group and is not the package's look.
+  words, " · ", the title (`titleWithCut`). The words are the element's shown text: two child elements that touch (a
+  label and its words) are joined by a space, a text's own spaces kept, text beside an element run on as written. Why:
+  parts laid out apart by a gap read run together ("labelwords") in one line of text. Never over a native `title` the
+  element has, or that an element under the pointer inside it has (a summary's in a cut header). Why: a name is data a
+  person needs whole, and a tip over text that is whole only repeats it; a native `title` shows always, ignores the
+  group and is not the package's look.
   - **A caption kept whole**: a toolbar button's caption can say it is never cut (`captionWhole`): no 240px bound, no
     fade and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
     what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.
