@@ -216,7 +216,9 @@ export namespace ParticleSlots {
 
   /**
    * Whether `b` is `a`'s particles where they were with other targets alone (`Particle.withTargets`): one line of moves
-   * (`Particle.getMove`), the move the identity by the arrays they share (no matrix compared), another `targetMapping`
+   * (`Particle.getMove`), the move the identity by the arrays they share (no matrix compared), another `targetMapping`.
+   * Meant for `withTargets`' lists: by identity alone, a list built by hand keeping those arrays with other targets ids
+   * would pass
    */
   function isRetargeted(a: ParticleList, b: ParticleList) {
     return (

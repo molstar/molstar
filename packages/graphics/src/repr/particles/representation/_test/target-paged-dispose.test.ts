@@ -162,7 +162,7 @@ describe('a page store disposes what it drops', () => {
 });
 
 // A page given other targets alone is `retargeted` by the slot list's next version: its slots, poses and target ids the
-// same, the store keeps its block and its object (particle-store.md §3).
+// same, the store keeps its block and its object where no id is newly mapped (particle-store.md §1).
 describe('a page store keeps a page given other targets alone', () => {
   it('writes no page and keeps its object', async () => {
     const paged = createTargetPagedObject(0, graphics);
@@ -176,16 +176,38 @@ describe('a page store keeps a page given other targets alone', () => {
     await paged.update(ctx, before, theme, props);
     const object = paged.renderObject!;
 
-    // the known targets the same objects, one more: no member changes
-    const more = new Map([...targets, [3, site()]]);
-    const retargeted = { start: 0, list: Particle.withTargets(page.list, more) };
-    const next = ParticleSlots.create({ ...list, targetMapping: more }, 64, [retargeted], before);
-    const add = vi.spyOn(ParticlePageStore.prototype, 'add');
-    const remove = vi.spyOn(ParticlePageStore.prototype, 'remove');
+    // another mapping of the same targets (no id new, none given another target): no member changes
+    const same = new Map(targets);
+    const retargeted = { start: 0, list: Particle.withTargets(page.list, same) };
+    const next = ParticleSlots.create({ ...list, targetMapping: same }, 64, [retargeted], before);
+    const add = vi.spyOn(ParticlePageStore.prototype, 'add').mockClear();
+    const remove = vi.spyOn(ParticlePageStore.prototype, 'remove').mockClear();
     await paged.update(ctx, next, theme, props);
     expect(add).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     expect(paged.renderObject).toBe(object);
     expect(object.state.disposed ?? false).toBe(false);
+  });
+
+  it('writes it again where an id it holds is newly mapped: its particles drawn', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const one = site();
+    // target 2 not mapped yet: its particles skipped by the store
+    const list = createList(new Map([[1, one]]));
+    const page = pageOf(list, 0, 0, 12);
+    const before = ParticleSlots.create(list, 64, [page]);
+    await paged.update(ctx, before, theme, props);
+    const loaded = new Map([
+      [1, one],
+      [2, site()],
+    ]);
+    const retargeted = { start: 0, list: Particle.withTargets(page.list, loaded) };
+    const next = ParticleSlots.create({ ...list, targetMapping: loaded }, 64, [retargeted], before);
+    expect(ParticleSlots.getChanges(before, next)!.retargeted).toEqual([retargeted]);
+    // a spy of this file's earlier case where one is: its calls cleared
+    const add = vi.spyOn(ParticlePageStore.prototype, 'add').mockClear();
+    await paged.update(ctx, next, theme, props);
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add.mock.calls[0][1]).toBe(retargeted.list);
   });
 });

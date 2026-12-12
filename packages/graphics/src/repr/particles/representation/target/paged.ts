@@ -183,6 +183,13 @@ function isSameTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<nu
   return true;
 }
 
+/** Whether `b` maps an id `a` does not: a particle of it skipped where `a` was written (`accepts`), drawn now */
+function hasNewTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<number, ParticleTarget>) {
+  if (a === b) return false;
+  for (const k of b.keys()) if (!a.has(k)) return true;
+  return false;
+}
+
 function emptyChanges() {
   return {
     written: [] as number[],
@@ -685,6 +692,8 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     const sizeChanged = !currentTheme || !SizeTheme.areEqual(theme.size, currentTheme.size);
     const colorChanged = !currentTheme || !ColorTheme.areEqual(theme.color, currentTheme.color);
     const newMembers = propsChanged || sizeChanged || !currentTargets || !isSameTargets(currentTargets, targets);
+    // an id mapped now that was not: a retargeted page's particles of it have no run in its block, written again
+    const gainedTargets = !!currentTargets && hasNewTargets(currentTargets, targets);
     if (newMembers) {
       byTarget = new Map();
       acceptedByTarget = new Map();
@@ -724,9 +733,16 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
           add(p);
         }
         for (const p of changes.added) add(p);
-        // other targets alone (`Particle.withTargets`): its slots, poses and target ids the same, its block kept; a
-        // known target given another `ParticleTarget` reset above (`newMembers`)
-        for (const p of changes.retargeted) pages.set(p.start, p);
+        // other targets alone (`Particle.withTargets`): its slots, poses and target ids the same, its block kept where no
+        // id is newly mapped (else written again, as posed); a known target given another `ParticleTarget` reset above
+        for (const p of changes.retargeted) {
+          if (gainedTargets) {
+            store.remove(p.start);
+            add(p);
+          } else {
+            pages.set(p.start, p);
+          }
+        }
       } else if (nested) {
         addNested(next, placement, written);
       } else {

@@ -23,7 +23,8 @@ consumer (a page store, a theme) updates by the change, not by the list.
   list is the next version, else nothing (built again).
 - **A page given other targets alone is retargeted**: replaced at the same start by its particles where they were (the
   same coordinates and rotations, one line of moves) with another `targetMapping` (`Particle.withTargets`). What a
-  consumer keeps by slot (store blocks, layers, marks) stays valid; only what it keys by target may change.
+  consumer keeps by slot of the particles (poses, marks) stays valid; what it derived from the targets (a target newly
+  mapped, a target's own color) is its own to check.
 
 | Replacement at the same start | Class |
 |---|---|
