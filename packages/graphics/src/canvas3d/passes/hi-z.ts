@@ -39,6 +39,27 @@ import type { TextureReader } from '@molstar/graphics/gl/texture-reader';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 
+/** The first level's size: the power of two below the viewport's larger side (`setViewport`) */
+export function getHiZLevelZeroSize(width: number, height: number) {
+  const levels = Math.ceil(Math.log(Math.max(width, height, 2)) / Math.log(2));
+  return Math.pow(2, levels - 1);
+}
+
+/**
+ * The first level's texel in the drawing buffer's uv (`uInvSize` of the level shaders), of a level `size` across: the
+ * level spans the viewport alone, as the tests read it (a rectangle in [0, 1] of the viewport: `occludedIn`,
+ * `isOccluded`). Why: stepped by the drawing buffer's size, a viewport framed in it (a panel docked beside the view)
+ * had its levels span the drawing buffer, and a sphere was tested against the depth of another part of the screen
+ */
+export function getHiZLevelZeroInvSize(
+  out: Vec2,
+  viewport: Viewport,
+  drawingBuffer: { readonly width: number; readonly height: number },
+  size: number,
+) {
+  return Vec2.set(out, viewport.width / drawingBuffer.width / size, viewport.height / drawingBuffer.height / size);
+}
+
 /**
  * Where a stereo camera's right eye begins, in [0, 1] of `viewport`'s width: both eyes enabled, side by side, each of
  * the whole height, together the viewport; undefined otherwise (XR's views laid out another way)
@@ -452,7 +473,13 @@ export class HiZPass {
 
     const v = this.renderable.values;
     const drawingBuffer = graphics.getDrawingBufferSize();
-    const s = Math.pow(2, Math.ceil(Math.log(Math.max(drawingBuffer.width, drawingBuffer.height)) / Math.log(2)) - 1);
+    // the first level's texel, its span the viewport's (`getHiZLevelZeroInvSize`)
+    const levelZeroInvSize = getHiZLevelZeroInvSize(
+      this.levelZeroInvSize,
+      this.viewport,
+      drawingBuffer,
+      this.levelData[0]?.size[0] ?? 1,
+    );
 
     const levels = b.drawing ? this.levelData.length : Math.min(this.levelData.length, 2);
     // the first level primed from the occluder grid where there is one (one view: not a stereo pair's)
@@ -481,15 +508,15 @@ export class HiZPass {
       const lv = i === 0 && occluder ? occluder.values : v;
       if (lv !== v) {
         ValueCell.update(lv.uTexSize, td.size);
-        ValueCell.update(lv.uInvSize, Vec2.set(this.levelZeroInvSize, 1 / s, 1 / s));
+        ValueCell.update(lv.uInvSize, levelZeroInvSize);
         ValueCell.update(
           lv.uRect,
           Vec4.set(
             lv.uRect.ref.value,
             this.viewport.x / drawingBuffer.width,
             this.viewport.y / drawingBuffer.height,
-            td.size[0] / s,
-            td.size[1] / s,
+            this.viewport.width / drawingBuffer.width,
+            this.viewport.height / drawingBuffer.height,
           ),
         );
         ValueCell.update(lv.tPreviousLevel, this.drawPass.depthTextureOpaque);
@@ -512,16 +539,16 @@ export class HiZPass {
         ValueCell.update(v.tPreviousLevel, this.levelData[i - 1].texture);
       } else {
         // a vector of its own: the cell holds a level's `invSize` after that level, set in place it would change it
-        ValueCell.update(v.uInvSize, Vec2.set(this.levelZeroInvSize, 1 / s, 1 / s));
-        // the level covers `td.size / s` of the drawing buffer from the top-left corner of the viewport
+        ValueCell.update(v.uInvSize, levelZeroInvSize);
+        // the level covers the viewport, from its corner in the drawing buffer
         ValueCell.update(
           v.uRect,
           Vec4.set(
             v.uRect.ref.value,
             this.viewport.x / drawingBuffer.width,
             this.viewport.y / drawingBuffer.height,
-            td.size[0] / s,
-            td.size[1] / s,
+            this.viewport.width / drawingBuffer.width,
+            this.viewport.height / drawingBuffer.height,
           ),
         );
         ValueCell.update(v.tPreviousLevel, this.drawPass.depthTextureOpaque);
