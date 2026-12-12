@@ -4,9 +4,8 @@ Branch: `claude/upstream-needs-179c8b`   Head: the scaffold's commit
 
 ## Where it stands
 
-GATE 0 as recommended (question 1 moved to the model scaffold, answered there); TEXT merged (`b8cce5eb5`), its
-design folded; question 4 departed from (bounds stay in world units: findings). Left: TARGETS (after slice-2), the
-review, the look with glyphs, the measurement, the close.
+GATE 0 as recommended; TEXT and TARGETS merged (`b8cce5eb5`, `1cc80007f`); question 4 departed from (findings).
+Left: the reviews, GATE 1, the look with glyphs, the close.
 
 ## In progress
 
@@ -31,6 +30,8 @@ The plan's Gate 0.
 
 ## Followups
 
+- A target whose center moved rewrites whole blocks; recomposing only their poses would be cheaper.
+- Lists with templates still reset on a changed target.
 - Screen-sized objects with an instance grid culled per instance by world spheres.
 - Points could share `cssPixelSize`.
 - The TEXT drawing case on native GL where `gl` is installed.
