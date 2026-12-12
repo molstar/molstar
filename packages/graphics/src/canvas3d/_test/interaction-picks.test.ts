@@ -63,6 +63,7 @@ describe('the interaction helper picks on a move and a click', () => {
     for (const e of [...hovers, ...clicks]) {
       expect(Representation.Loci.isEmpty(e.current)).toBe(true);
       expect(e.position).toBeUndefined();
+      expect(e.pickingId).toBeUndefined();
       expect(Array.from(e.page!)).toEqual([100, 120]);
     }
     helper.dispose();
@@ -80,6 +81,8 @@ describe('the interaction helper picks on a move and a click', () => {
     for (const e of [...hovers, ...clicks]) {
       expect(e.current.loci).toBe(pickedLoci.loci);
       expect(e.position).toBe(picked.position);
+      // the id the loci was made from: a host reading ids its own way needs no second pick
+      expect(e.pickingId).toBe(id);
     }
     helper.dispose();
     input.dispose();

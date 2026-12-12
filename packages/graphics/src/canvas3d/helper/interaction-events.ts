@@ -18,9 +18,38 @@ import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import type { AsyncPickData, PickData } from '../passes/pick.js';
 
 type Canvas3D = import('../canvas3d.js').Canvas3D;
-type HoverEvent = import('../canvas3d.js').Canvas3D.HoverEvent;
-type DragEvent = import('../canvas3d.js').Canvas3D.DragEvent;
-type ClickEvent = import('../canvas3d.js').Canvas3D.ClickEvent;
+
+/** `Canvas3D.HoverEvent`: what is under the pointer after a move (interaction.md §1) */
+export interface Canvas3dHoverEvent {
+  current: Representation.Loci;
+  buttons: ButtonsType;
+  button: ButtonsType.Flag;
+  modifiers: ModifiersKeys;
+  page?: Vec2;
+  position?: Vec3;
+  /** the id `current` was made from, where a pick found one */
+  pickingId?: PickingId;
+}
+/** `Canvas3D.DragEvent` */
+export interface Canvas3dDragEvent {
+  current: Representation.Loci;
+  buttons: ButtonsType;
+  button: ButtonsType.Flag;
+  modifiers: ModifiersKeys;
+  pageStart: Vec2;
+  pageEnd: Vec2;
+}
+/** `Canvas3D.ClickEvent`: what is under the pointer at a click (interaction.md §1) */
+export interface Canvas3dClickEvent {
+  current: Representation.Loci;
+  buttons: ButtonsType;
+  button: ButtonsType.Flag;
+  modifiers: ModifiersKeys;
+  page?: Vec2;
+  position?: Vec3;
+  /** the id `current` was made from, where a pick found one */
+  pickingId?: PickingId;
+}
 
 const tmpPosA = Vec3();
 const tmpPos = Vec3();
@@ -45,9 +74,9 @@ export class Canvas3dInteractionHelper {
   private ev = RxEventHelper.create();
 
   readonly events = {
-    hover: this.ev<HoverEvent>(),
-    drag: this.ev<DragEvent>(),
-    click: this.ev<ClickEvent>(),
+    hover: this.ev<Canvas3dHoverEvent>(),
+    drag: this.ev<Canvas3dDragEvent>(),
+    click: this.ev<Canvas3dClickEvent>(),
   };
 
   private startX = -1;
@@ -121,6 +150,7 @@ export class Canvas3dInteractionHelper {
       modifiers: this.modifiers,
       page: Vec2.create(this.endX, this.endY),
       position: pickData?.position,
+      pickingId: pickData?.id,
     });
     this.prevLoci = loci;
   }
@@ -160,6 +190,7 @@ export class Canvas3dInteractionHelper {
       modifiers,
       page: Vec2.create(x, y),
       position: pickData?.position,
+      pickingId: pickData?.id,
     });
     this.prevLoci = loci;
   }
