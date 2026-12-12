@@ -101,3 +101,6 @@ smaller change.
 Re-planned 2026-12-13 (the author, asked whether a setting turns the new marking off: "yes, add them with defaults
 off"): D1 and D2 behind `occluderEdges` and `closeGaps`, off by default, compiled in by defines; off, the shaders are
 the plain edge's.
+
+Re-planned 2026-12-13 (the author, after trying them on: "actually, make the new outlines on by default"): both
+options on by default, each switchable; the Dawn off case sets them off itself.

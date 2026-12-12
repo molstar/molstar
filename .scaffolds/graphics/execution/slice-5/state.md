@@ -24,7 +24,8 @@ None yet.
 
 ## Blockers and open questions
 
-- Answered 2026-12-13: both rules opt-in, off by default (`occluderEdges`, `closeGaps`), built (`530067836`).
+- Answered 2026-12-13: both rules behind `occluderEdges` and `closeGaps` (`530067836`), then on by default (the
+  author, after trying them).
 - Two of the three reported shortfalls did not reproduce in isolated cases: the struct viewer's look checks a part
   drawn twice or a second representation.
 The plan's Gate 0.

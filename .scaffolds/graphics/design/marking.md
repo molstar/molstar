@@ -34,14 +34,14 @@ can follow.
 - **Gaps narrower than the edge close**: each sample's coverage is closed (marked coverage within two edge steps on
   both sides, along either axis) before the edge is read, only where the raw coverage differs across the samples; the
   fill is not closed. Why: two edges across a gap narrower than one merge into a lattice, not a boundary.
-- **Both opt-in, off by default** (`occluderEdges`, `closeGaps`), compiled in by defines: off, the shaders are the
-  plain edge's. Why: a visible change to every viewer's highlight is taken by those who want it.
+- **Both on by default, each switchable** (`occluderEdges`, `closeGaps`), compiled in by defines: off, the shaders are
+  the plain edge's. Why: a closed, single outline is what a highlight should draw; a viewer may keep the plain edge.
 
 ## Defaults
 
 As built: edges 0.0019 of the image's height (2 px at 1080), highlight pink and select green at strength 1, ghost edges
 at 0.3, inner edges ×1.5, transparent objects below 0.4 opacity hiding marked ones behind them, marked invisible parts
-outlined; occluder edges and closed gaps off. **Mock**: none (a design of what stands). **Precedent**: the editors' selection outline.
+outlined; occluder edges and closed gaps on. **Mock**: none (a design of what stands). **Precedent**: the editors' selection outline.
 
 ## Configuration
 
@@ -49,8 +49,8 @@ outlined; occluder edges and closed gaps off. **Mock**: none (a design of what s
 |---|---|---|---|
 | `edgeWidth` | 0.0019 | 2 px at 1080, a size of the image | CSS pixels (master's `edgeScale`) |
 | `ghostEdgeStrength` | 0.3 | what is behind seen, faint | 0 (none), 1 (one pass less) |
-| `occluderEdges` | off | every viewer's highlight as it was | on: the outline of what is seen of a mark closed |
-| `closeGaps` | off | every viewer's highlight as it was | on: no lattice across gaps narrower than an edge |
+| `occluderEdges` | on | the outline of what is seen of a mark closed | off: the plain edge, open where an occluder crosses |
+| `closeGaps` | on | no lattice across gaps narrower than an edge | off: an edge each side of every gap; thin unmarked parts outlined |
 
 ## Rejected alternatives
 

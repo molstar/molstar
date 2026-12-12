@@ -97,13 +97,13 @@ export const MarkingParams = {
   markInvisible: PD.Boolean(true, {
     description: 'Outline marked parts that are fully transparent (opacity 0). Off: a hidden part shows no mark.',
   }),
-  // off by default: each changes every viewer's highlight and selection (graphics spec, marking.md §2)
-  occluderEdges: PD.Boolean(false, {
+  // on by default: the outline of what is seen of a mark closed, no lattice across narrow gaps (marking.md §2)
+  occluderEdges: PD.Boolean(true, {
     label: 'Occluder edges',
     description:
       'Draw an edge where an unmarked object in front crosses a highlighted or selected part, closing the outline of what is seen of it.',
   }),
-  closeGaps: PD.Boolean(false, {
+  closeGaps: PD.Boolean(true, {
     label: 'Close gaps',
     description:
       'Draw no edge across a gap between highlighted or selected parts narrower than about one edge, instead of a line between them.',

@@ -147,7 +147,7 @@ async function withAtoms(
   }
 }
 
-/** the edge rule's options (`MarkingParams.occluderEdges`, `closeGaps`), both off by default */
+/** the edge rule's options (`MarkingParams.occluderEdges`, `closeGaps`), both on by default */
 function setEdges(canvas: Canvas, on: boolean) {
   canvas.setProps({ marking: { ...canvas.props.marking, occluderEdges: on, closeGaps: on } });
 }
@@ -207,13 +207,14 @@ const Light = Color(0xffffff);
 const Dark = Color(0x000000);
 
 describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
-  // both off (the default): the edges as before the options, a line across the narrow gap and none where the occluders
+  // both off (on by default): the edges as before the options, a line across the narrow gap and none where the occluders
   // cross the mark; each option alone draws its own rule only
   it('draws the edges as before with both options off, each rule with its option only', async () => {
     const narrow = columnOf(2.95, GapsDistance);
     const NarrowRows = [Height / 2 - 4, Height / 2 + 4] as const;
     await withAtoms(Gaps, GapsDistance, Light, async (canvas, frame) => {
-      expect(canvas.props.marking.closeGaps).toBe(false);
+      expect(canvas.props.marking.closeGaps).toBe(true);
+      setEdges(canvas, false);
       for (let i = 0; i < 3; ++i) mark(canvas, i, MarkerAction.Select);
       const off = await frame();
       save('gaps-selected-off', off);
@@ -226,7 +227,8 @@ describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
       expect(edgesIn(await frame(), narrow - 3, narrow + 3, ...NarrowRows), 'the narrow gap, closed').toBe(0);
     });
     await withAtoms(Behind, 30, Light, async (canvas, frame) => {
-      expect(canvas.props.marking.occluderEdges).toBe(false);
+      expect(canvas.props.marking.occluderEdges).toBe(true);
+      setEdges(canvas, false);
       mark(canvas, 2, MarkerAction.Select);
       canvas.setProps({ marking: { ...canvas.props.marking, ghostEdgeStrength: 0 } });
       const left = columnOf(1 + 3.4, 30);

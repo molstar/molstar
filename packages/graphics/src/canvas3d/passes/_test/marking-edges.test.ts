@@ -153,10 +153,10 @@ const Options = [
 ] as const;
 
 describe('the marking overlay shaders', () => {
-  it('have both edge options off by default', () => {
+  it('have both edge options on by default', () => {
     const defaults = PD.getDefaultValues(MarkingParams);
-    expect(defaults.occluderEdges).toBe(false);
-    expect(defaults.closeGaps).toBe(false);
+    expect(defaults.occluderEdges).toBe(true);
+    expect(defaults.closeGaps).toBe(true);
   });
 
   it('compile the edge rule on WebGPU by its defines only', () => {
