@@ -189,6 +189,13 @@ vec2 unpack2x4(float f) {
     return vec2(lo, hi) / 15.0;
 }
 
+// the view size of one CSS pixel at view depth \`depth\` (at any depth when orthographic), \`projectionYY\` the
+// projection's [1][1], \`cssHeight\` the viewport's height in CSS pixels: what screen-sized geometry (\`uScreenSize\`)
+// is scaled by
+float cssPixelSize(const in float depth, const in bool ortho, const in float projectionYY, const in float cssHeight) {
+    return (ortho ? 2.0 : 2.0 * max(depth, 0.0)) / (projectionYY * cssHeight);
+}
+
 // window depth of a clip z / w, and back: the clip depth range is [0, 1] with \`clipZeroToOne\`, [-1, 1] otherwise
 float clipZToDepth(const in float z) {
     #ifdef clipZeroToOne

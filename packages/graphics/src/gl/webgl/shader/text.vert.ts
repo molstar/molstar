@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { common } from './chunks/common.glsl.js';
@@ -66,24 +67,18 @@ void main(void){
 
     float scale = uModelScale;
 
-    float offsetX = uOffsetX * scale;
-    float offsetY = uOffsetY * scale;
-    float offsetZ = (uOffsetZ + textFlags.x * 0.95) * scale;
-
     // the position transformed, not the matrices multiplied first
     vec4 world = uObjectTransform * (aTransform * vec4(textPosition.xyz, 1.0));
     vec4 mvPosition = uHasEyeCamera ? uModelViewEye * world : uModelView * world;
 
     vModelPosition = (uModel * world).xyz; // for clipping in frag shader
 
-    // TODO
-    // #ifdef FIXED_SIZE
-    //     if (ortho) {
-    //         scale /= pixelRatio * ((uViewport.w / 2.0) / -uCameraPosition.z) * 0.1;
-    //     } else {
-    //         scale /= pixelRatio * ((uViewport.w / 2.0) / -mvPosition.z) * 0.1;
-    //     }
-    // #endif
+    // a unit of the text's size and offsets in view units: the world's, or constant on screen (\`uScreenSize\` CSS
+    // pixels) by the size of a CSS pixel at the label's depth; the item's depth (\`textFlags.x\`) stays in world
+    // units (text.md §1)
+    bool screenSized = uScreenSize > 0.0;
+    float sizeScale = screenSized ? uScreenSize * cssPixelSize(-mvPosition.z, uIsOrtho == 1.0, uProjection[1][1], uCssHeight) : scale;
+    float offsetZ = uOffsetZ * sizeScale + textFlags.x * 0.95 * scale;
 
     vec4 mvCenter = vec4(mvPosition.xyz, 1.0);
 
@@ -108,10 +103,13 @@ void main(void){
     // project center to clip space
     vec4 clip = uProjection * mvCenter;
 
+    // on screen: at the depth the label is drawn at (moved by its offset), its pixels exact
+    if (screenSized) sizeScale = uScreenSize * cssPixelSize(-mvCenter.z, uIsOrtho == 1.0, uProjection[1][1], uCssHeight);
+
     // compute corner offset in screen-space units
-    vec2 cornerOffset = mapping * size * scale;
-    cornerOffset.x += offsetX;
-    cornerOffset.y += offsetY;
+    vec2 cornerOffset = mapping * size * sizeScale;
+    cornerOffset.x += uOffsetX * sizeScale;
+    cornerOffset.y += uOffsetY * sizeScale;
 
     if (uHasHeadRotation) {
         vec3 rotatedOffset = (uInvHeadRotation * vec4(cornerOffset, 0.0, 0.0)).xyz;

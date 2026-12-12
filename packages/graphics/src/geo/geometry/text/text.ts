@@ -5,6 +5,7 @@
  * @author Adam Midlik <midlik@gmail.com>
  * @author Gianluca Tomasello <giagitom@gmail.com>
  * @author Ivan Niukanen <57656076+niukanen1@users.noreply.github.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { getDataWords } from '../center-group.js';
@@ -155,6 +156,14 @@ export namespace Text {
     ...BaseGeometry.Params,
     ...FontAtlasParams,
     sizeFactor: PD.Numeric(1, { min: 0, max: 10, step: 0.1 }),
+    screenSize: PD.Numeric(
+      0,
+      { min: 0, max: 1000, step: 1 },
+      {
+        description:
+          'CSS pixels per unit of the text, constant on screen at any zoom (as `Mesh.Params.screenSize`); 0: world units.',
+      },
+    ),
 
     borderWidth: PD.Numeric(0, { min: 0, max: 0.5, step: 0.01 }),
     borderColor: PD.Color(ColorNames.grey),
@@ -274,6 +283,7 @@ export namespace Text {
 
       ...BaseGeometry.createValues(props, counts),
       uSizeFactor: ValueCell.create(props.sizeFactor),
+      uScreenSize: ValueCell.create(props.screenSize),
 
       uBorderWidth: ValueCell.create(clamp(props.borderWidth, 0, 0.5)),
       uBorderColor: ValueCell.create(Color.toArrayNormalized(props.borderColor, Vec3.zero(), 0)),
@@ -300,6 +310,7 @@ export namespace Text {
   function updateValues(values: TextValues, props: PD.Values<Params>) {
     BaseGeometry.updateValues(values, props);
     ValueCell.updateIfChanged(values.uSizeFactor, props.sizeFactor);
+    ValueCell.updateIfChanged(values.uScreenSize, props.screenSize);
 
     ValueCell.updateIfChanged(values.uBorderWidth, props.borderWidth);
     if (Color.fromNormalizedArray(values.uBorderColor.ref.value, 0) !== props.borderColor) {
