@@ -10,6 +10,7 @@ comments cite sections (`effects.md §1`). The code is the truth for how. Open i
 | [controls.md](controls.md)             | the trackball: the input it reads, zoom about the target or the pointer |
 | [effects.md](effects.md)               | the post-processing effects and screen effects: what their params are   |
 | [interaction.md](interaction.md)       | the canvas's interaction events: picks on hover and click, optional     |
+| [marking.md](marking.md)               | markers and their aggregates: what a mark reads                         |
 | [particle-store.md](particle-store.md) | the particle page store: pages, members, resets, marking, state         |
 | [sphere-raster.md](sphere-raster.md)   | the sphere raster: the objects it draws, its kernels and their release  |
 | [text.md](text.md)                     | text: its sizes in world units or on screen, its bounds                 |

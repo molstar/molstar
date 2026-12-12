@@ -63,7 +63,8 @@ import {
 import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { getSitesSignatureDefines } from './sites.js';
 import { getStructureSignatureDefines, type SiteColorProps } from './site-color.js';
-import { createTargetPagedObject, isNestedPagedDrawable, type TargetSlotsObject } from './paged.js';
+import { createTargetPagedObject, type TargetSlotsObject } from './paged.js';
+import { isNestedPagedDrawable } from './paged-targets.js';
 import {
   canExpandTemplates,
   getExpandedInstance,

@@ -18,6 +18,10 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
   store's members, at least 16, at least the catalog's targets). Why: the object is made once, not as targets arrive.
 - **A member made once a target**, kept by its id; a slot given another target fills its member's record again and
   replaces its geometry in place (`Merged.replaceGeometry`), the object kept.
+- **Yields while nothing is drawn**: an update that writes every page (the first, a reset) yields to its runtime
+  (`shouldUpdate`, then `update`) between the pages it writes, and an update with no object yet between the members it
+  makes. Why: a frame waits on the longest synchronous span, not on the update's total. Never while the object is drawn:
+  a frame between would draw pages written before their colors and markers.
 
 ## 3. Resets
 
@@ -36,6 +40,10 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 
 - **Markers by store index**, marked through `Visual.mark` on the store's own cells (the markers, their average and
   status, one group an instance); the object's marker aggregates follow the store's and its template copies'.
+- **A marked count kept by every writer**: the store's cells carry `markedCount` ([marking.md](marking.md) §1), kept by
+  `Visual.mark` and by every other writer of the store's markers (their clears, the pages written while marked, a
+  template's marks made each copy's or marked template-wide); the store's average is that count's share. Why: a hover of
+  a few slots costs what it marks, not the store's size.
 
 ## 5. State
 
