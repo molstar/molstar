@@ -16,6 +16,7 @@ speak about the same thing (package rules, tests, headers, the changelog) the ro
 | [_method/](_method/README.md) | the method: templates for a work folder's files and a design, and the checks every scaffold runs on itself (`--instance .scaffolds/<name>`) |
 | [core/](core/AGENTS.md) | `@molstar/core`'s scaffold (`packages/core`), first its `repr` tree core: its manifest, sources, designs, records and work folders |
 | [graphics/](graphics/AGENTS.md) | `@molstar/graphics`' scaffold (`packages/graphics`), partial: the areas its works touch (the particle page store, the sphere raster, marking, text, the trackball, interaction picks); its manifest, sources, designs and work folders |
+| [model/](model/AGENTS.md) | `@molstar/model`'s scaffold (`packages/model`), partial: the particle slot lists so far; its manifest, sources, designs, records and work folders |
 | [seq/](seq/AGENTS.md) | Seq\*'s scaffold (`packages/seq`): its manifest and own modules, sources, designs, records, work folders and its own check |
 | [struct/](struct/AGENTS.md) | Struct\*'s scaffold (`packages/struct`, `apps/struct-viewer`): its manifest, sources, designs, records and work folders |
 | [ui/](ui/AGENTS.md) | `@molstar/ui`'s scaffold (`packages/ui`): its manifest, sources, designs, records and work folders |

@@ -4,8 +4,8 @@
 WebGPU), geometries, renderables and representations. `.scaffolds/graphics/` is its instance of the principles package,
 and this README is the manifest the `principles-router` skill reads. It governs `packages/graphics/` (its code, `_spec/`
 and tests) and `.scaffolds/graphics/`; the rest of the repository follows its root `AGENTS.md` and `.v6/`, which win
-where both speak about the same thing. Where a work here changes `@molstar/model` (no scaffold of its own), that change
-follows `packages/model/_spec/` and the root rules, and this manifest's adaptations.
+where both speak about the same thing. A change a work here needs in `@molstar/model` is built in that package's scaffold
+(`.scaffolds/model/`), and the work here waits for its merge.
 
 **`.scaffolds/graphics/` is a development scaffold**, kept, and never cited by code ([../../AGENTS.md](../../AGENTS.md)).
 

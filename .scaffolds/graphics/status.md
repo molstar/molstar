@@ -27,7 +27,7 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 | Work | Items | Folder |
 |---|---|---|
 | `slice-2` | a mark without a pass over every slot (G2); the first members and merged renderable paced (G3) | `execution/slice-2/` |
-| `slice-3` | a target's geometry replaced in place (G4, with M1 in `@molstar/model`); text sized in screen pixels (G5) | `execution/slice-3/` |
+| `slice-3` | a target's geometry replaced in place (G4, after the model scaffold's `slice-1`, M1); text sized in screen pixels (G5) | `execution/slice-3/` |
 | `slice-4` | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
 | `slice-5` | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
 

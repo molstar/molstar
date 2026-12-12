@@ -1,0 +1,9 @@
+{
+  "why": "The package's specs a design's In the specs rows name by key, one file an area in packages/model/_spec/. pending: designs whose spec sections are written by the lanes that build them (only shrinks).",
+  "specs": {
+    "model-spec": "packages/model/_spec/README.md",
+    "model": "packages/model/_spec/model.md",
+    "formats": "packages/model/_spec/formats.md"
+  },
+  "pending": []
+}

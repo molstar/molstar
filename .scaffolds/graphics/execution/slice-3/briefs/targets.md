@@ -12,19 +12,17 @@ merge. Branch `graphics/slice-3-targets`. TEXT runs beside you; no file is share
 
 **Items**, a commit at each:
 
-1. **T1** (`@molstar/model`): `retargeted` in `ParticlePagesChange`, set by `create`. Proof: `particle-slots.test.ts`
-   cases (withTargets retargeted, withPoses posed, new added/removed); fails on the parent. Every consumer of the type
-   found and named in the report (each must ignore or take `retargeted`).
+1. **T1**: built by the model scaffold's `slice-1` (`retargeted` in `ParticlePagesChange`); this lane starts after its
+   merge and reads it.
 2. **T2** (`@molstar/graphics`): the store replaces changed members in place. Proof: `target-paged-retarget.test.ts`
    (quick): pages written 0, resets 0, `replaceGeometry` once, the object the same, the member's values the new
    target's; a target turned to another geometry resets; fails on the parent.
-3. **The specs**: `packages/model/_spec/` (the slot list's changes: retargeted) and `particle-store.md` › Resets (what
-   replaces in place). Proof: the sections.
+3. **The spec**: `particle-store.md` › Resets (what replaces in place). Proof: the sections.
 
 **How**: **minimal code**: the slot-given-another-target path reused, not a second; **its performance representative**:
 the counts (quick) and `itWithin` on a 2 M-particle synthetic store (heavy).
 
-**Where**: a worktree on `graphics/slice-3-targets`. Touches `packages/model/src/model/particles/particle-slots.ts`,
+**Where**: a worktree on `graphics/slice-3-targets`. Touches
 `target/paged.ts`, the tests, the specs. Hot files never staged (the plan's list). Never touch the network.
 
 **Checks**: `pnpm test:unit packages/model packages/graphics`; `pnpm test:heavy packages/graphics/src/repr/particles`;
