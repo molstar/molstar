@@ -5,7 +5,8 @@ work folder and a design, and the checks every scaffold runs on itself. It is le
 fold-backs hold the evidence, a rule here keeps a one-line why. A scaffold adapts a template where its work differs, and
 says so in its loop.
 
-**Last collected**: 2026-12-12, `loop.md` at 3365 words; 0 fold-backs since ([The method is collected](#the-method-is-collected)).
+**Last collected**: 2026-12-12, `loop.md` at 3365 words; since then 0 fold-backs merged,
+0 defects found ([The method is collected](#the-method-is-collected)).
 
 The rules behind it are the principles package's ([`_core`](../principles/_core/README.md), the work-folder files in
 [workflow-files](../principles/_core/patterns/workflow-files.md), drift in
@@ -65,8 +66,8 @@ that scaffold's `_checks/`.
 | [links.ts](_checks/links.ts) | a relative link or a `node .scaffolds/…` command in `.scaffolds/` that does not resolve | none (closed work folders and records reported, not failed) |
 
 They read tracked files (the git index): stage first. They import [`_checks/lib.ts`](_checks/lib.ts), which wraps the
-principles package's `lib.ts` (its arguments with `--instance` required, the instance's files); only `links.ts`, which
-takes no instance, imports the package's directly.
+principles package's `lib.ts` (its arguments with `--instance` required, the instance's files); `links.ts` and
+`rule-budget.ts` take no instance, and `links.ts` imports the package's directly.
 
 ## A scaffold's life
 
@@ -100,16 +101,17 @@ come to have several homes, and then disagree.
 - **A rule keeps within §rule-budget**, checked by `rule-budget.ts` at the close that merges it: a fold-back that would
   push it past condenses it, splits it or moves its how out.
 - **A defect is fixed where it is found**: a close that finds a rule with two homes, or two rules that disagree, settles
-  it in that close.
+  it in that close and raises the line's count of defects.
 - **The trigger**: a second such defect since the last collection, or three fold-backs merged since, whichever comes
   first; that close collects the method, as an item of its own fold-back that the author decides. Why: defects are what
   a collection is for, and the count is the backstop, since a duplicate is easily missed by whoever adds it. The size of
   `loop.md` is no trigger: its words are written above at each collection, as a trend to read.
 - **Mark** what still earns its place: a rule some work leaned on (the fold-backs' section C says which held), or one a
-  check enforces. **Sweep** what nothing reaches: evidence, a name, what the principles now say, and a rule that three closes in a row
-  had no use for, unless the author keeps it with a reason (a guard against something rare).
+  check enforces. **Sweep** what nothing reaches: evidence, a name, what the principles now say, and a rule
+  that three closes in a row had no use for, unless the author keeps it with a reason (a guard against something rare).
   **Compact** each rule into one home, the others citing it. **Settle** what disagrees, by one stated rule.
-- **Nothing is lost silently**: the collection lists each rule dropped and what covers it, or why it goes; the date, `loop.md`'s words and "0 fold-backs since" are then written above.
+- **Nothing is lost silently**: the collection lists each rule dropped and what covers it, or why it goes; the date, `loop.md`'s
+  words and both counts at 0 are then written above.
 
 ## An instance and its package
 

@@ -41,8 +41,8 @@ Each proposed change is one item the author decides: "Proposed: … Why: … Whe
 
 ## C. The earlier fold-backs' rules, checked against this work
 
-<!-- Every rule the earlier fold-backs added, one line each: held, amended (by which B), dropped, or not used, with the evidence. Then the method's rules this work
-     had no use for, each with the closes in a row it has gone unused, and any found with two homes or disagreeing: the
+<!-- Every rule the earlier fold-backs added, one line each: held, amended (by which B), dropped, or not used, with
+     the evidence. Then the method's rules this work had no use for, each with the closes in a row it has gone unused, and any found with two homes or disagreeing: the
      method's next collection marks from it. At the trigger in the method's README, the collection is an item of B:
      the rules swept, compacted and settled, each dropped one with what covers it. -->
 
