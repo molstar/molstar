@@ -5,7 +5,7 @@ work folder and a design, and the checks every scaffold runs on itself. It is le
 fold-backs hold the evidence, a rule here keeps a one-line why. A scaffold adapts a template where its work differs, and
 says so in its loop.
 
-**Last collected**: 2026-12-12; 0 fold-backs since ([The method is collected](#the-method-is-collected)).
+**Last collected**: 2026-12-12, `loop.md` at 3365 words; 0 fold-backs since ([The method is collected](#the-method-is-collected)).
 
 The rules behind it are the principles package's ([`_core`](../principles/_core/README.md), the work-folder files in
 [workflow-files](../principles/_core/patterns/workflow-files.md), drift in
@@ -61,6 +61,7 @@ that scaffold's `_checks/`.
 | [no-design-citations.ts](_checks/no-design-citations.ts) | code naming a design or source file of the scaffold, a `.scaffolds/` path or a principle `§<id>` | `no-design-citations.json` (the scaffold's packages, the pointer files) |
 | [file-size.ts](_checks/file-size.ts) | a source file past §module-size's bound, or past its baseline | `file-size.json` (the folders), `file-size-baseline.json` |
 | [features-planned.ts](_checks/features-planned.ts) | a features row still planned when every lane of its design is merged in the plan; a brief's item its findings row leaves unanswered | none (`--plan`, the features table at `design/features.md`; or `--brief`/`--findings`: a brief's items against its findings row's Items or Notes cell) |
+| [rule-budget.ts](_checks/rule-budget.ts) | a rule of the method (a list item or a paragraph, in a template's comments too) past §rule-budget's 180 words; prints `loop.md`'s words (`--self-check`) | none (it reads the method only; run by a change to the method) |
 | [links.ts](_checks/links.ts) | a relative link or a `node .scaffolds/…` command in `.scaffolds/` that does not resolve | none (closed work folders and records reported, not failed) |
 
 They read tracked files (the git index): stage first. They import [`_checks/lib.ts`](_checks/lib.ts), which wraps the
@@ -96,13 +97,19 @@ come to have several homes, and then disagree.
 - **A merged item goes into its rule's home, rewriting it**, never appended beside it: in words with no scaffold in
   them, with a one-line why, its evidence left in the fold-back. A lesson about one product stays in that product's
   specs. The close that merges it raises the count in the "Last collected" line above.
-- **The trigger**: after three fold-backs, or when `loop.md` passes 250 lines, the next close collects the method, as an
-  item of its own fold-back that the author decides.
+- **A rule keeps within §rule-budget**, checked by `rule-budget.ts` at the close that merges it: a fold-back that would
+  push it past condenses it, splits it or moves its how out.
+- **A defect is fixed where it is found**: a close that finds a rule with two homes, or two rules that disagree, settles
+  it in that close.
+- **The trigger**: a second such defect since the last collection, or three fold-backs merged since, whichever comes
+  first; that close collects the method, as an item of its own fold-back that the author decides. Why: defects are what
+  a collection is for, and the count is the backstop, since a duplicate is easily missed by whoever adds it. The size of
+  `loop.md` is no trigger: its words are written above at each collection, as a trend to read.
 - **Mark** what still earns its place: a rule some work leaned on (the fold-backs' section C says which held), or one a
-  check enforces. **Sweep** what nothing reaches: a rule no work used, evidence, a name, what the principles now say.
+  check enforces. **Sweep** what nothing reaches: evidence, a name, what the principles now say, and a rule that three closes in a row
+  had no use for, unless the author keeps it with a reason (a guard against something rare).
   **Compact** each rule into one home, the others citing it. **Settle** what disagrees, by one stated rule.
-- **Nothing is lost silently**: the collection lists each rule dropped and what covers it, or why it goes; the date and
-  "0 fold-backs since" are then written above.
+- **Nothing is lost silently**: the collection lists each rule dropped and what covers it, or why it goes; the date, `loop.md`'s words and "0 fold-backs since" are then written above.
 
 ## An instance and its package
 

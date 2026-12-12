@@ -61,7 +61,7 @@ One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README s
   ([_method/README.md](_method/README.md), "An instance and its package").
 - **The method learns from every close, and is collected.** A fold-back's loop changes go into the next loop and into
   `_method/`, in words with no scaffold in them, each into its rule's home, rewriting it, never appended beside it.
-  After three fold-backs, or when `_method/loop.md` passes 250 lines, the next close collects the method
+  A second rule found duplicated or contradicted, or three fold-backs merged, makes that close collect the method
   ([_method/README.md](_method/README.md), "The method is collected"). Why: fold-backs add, and nothing else removes.
 - **Agent context**: never auto-formatted (`.prettierignore`, `biome.json`), machine-invariant (no local paths).
 - **`.v6/` is not a scaffold yet**: it moves to `.scaffolds/v6/` in later work, not now (the author, 2026-11-23: "Moves

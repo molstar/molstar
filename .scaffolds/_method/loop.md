@@ -238,8 +238,8 @@ unticked items, each run, cut or carried, and ticked so ([checklist.md](checklis
    the features rows, the edge cases' outcomes; the tests pruned (§tests-replace).
 2. **Fold back**: `foldback.md` ([foldback.md](foldback.md)), decided by the author, what was decided applied and
    committed before the record. An item merged into the method rewrites its rule in that rule's home, never a line
-   appended beside it, and raises the README's count of fold-backs. Past the trigger there, this close collects the
-   method ([README](README.md), The method is collected).
+   appended beside it, raises the README's count of fold-backs, and passes `rule-budget.ts`. At the trigger there, this
+   close collects the method ([README](README.md), The method is collected).
 3. **Run the gate** once more.
 4. **Write the record** ([record.md](record.md)), tick FINALIZE, end `state.md` with "Closed <date>: <record file>" in
    the same commit, and edit nothing in this folder after that.
