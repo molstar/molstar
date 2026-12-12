@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { CustomProperties } from '@molstar/model/model/custom-property';
@@ -12,6 +12,7 @@ import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model
 import { type ParticlePage, ParticleSlots } from '@molstar/model/model/particles/particle-slots';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { ParticleTargetRepresentationParams } from '../target/common.js';
+import { ParticlePageStore } from '../target/page-store.js';
 import { createTargetPagedObject } from '../target/paged.js';
 import { createGl } from '../../../../gl/_test/gl.shim.js';
 import { createContext } from '../../../../gl/webgl/context.js';
@@ -157,5 +158,34 @@ describe('a page store disposes what it drops', () => {
     paged.destroy();
     expect(paged.renderObject).toBeUndefined();
     expect(object.state.disposed).toBe(true);
+  });
+});
+
+// A page given other targets alone is `retargeted` by the slot list's next version: its slots, poses and target ids the
+// same, the store keeps its block and its object (particle-store.md §3).
+describe('a page store keeps a page given other targets alone', () => {
+  it('writes no page and keeps its object', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const targets = new Map([
+      [1, site()],
+      [2, site()],
+    ]);
+    const list = createList(targets);
+    const page = pageOf(list, 0, 0, 12);
+    const before = ParticleSlots.create(list, 64, [page]);
+    await paged.update(ctx, before, theme, props);
+    const object = paged.renderObject!;
+
+    // the known targets the same objects, one more: no member changes
+    const more = new Map([...targets, [3, site()]]);
+    const retargeted = { start: 0, list: Particle.withTargets(page.list, more) };
+    const next = ParticleSlots.create({ ...list, targetMapping: more }, 64, [retargeted], before);
+    const add = vi.spyOn(ParticlePageStore.prototype, 'add');
+    const remove = vi.spyOn(ParticlePageStore.prototype, 'remove');
+    await paged.update(ctx, next, theme, props);
+    expect(add).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(paged.renderObject).toBe(object);
+    expect(object.state.disposed ?? false).toBe(false);
   });
 });

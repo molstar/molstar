@@ -699,7 +699,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     const changes =
       !newMembers && !modeChanged && list
         ? list.pages && list.pages === next.pages
-          ? { from: list.pages, added: [], removed: [], posed: [] }
+          ? { from: list.pages, added: [], removed: [], posed: [], retargeted: [] }
           : ParticleSlots.getChanges(list, next)
         : undefined;
     // all made again (its pages, members and object): counted in timing mode, a cost of every page's
@@ -724,6 +724,9 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
           add(p);
         }
         for (const p of changes.added) add(p);
+        // other targets alone (`Particle.withTargets`): its slots, poses and target ids the same, its block kept; a
+        // known target given another `ParticleTarget` reset above (`newMembers`)
+        for (const p of changes.retargeted) pages.set(p.start, p);
       } else if (nested) {
         addNested(next, placement, written);
       } else {
