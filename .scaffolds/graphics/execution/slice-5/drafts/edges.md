@@ -57,7 +57,7 @@ marked parts nearly touch.
   selection, a hidden part through what is in front only as an x-ray option); not taken, an edge per object id (the
   mask holds a marker, not an object: a pass of its own).
 - Morphological closing of a mask before its edge (image processing, a gap narrower than the structuring element
-  filled): taken, with a reach of the edge's own width, along the two axes the edge is read on.
+  filled): taken, with a reach of the edge's own width, along the two axes the edge is read on, at the edge's samples.
 
 ## Decision
 
@@ -73,11 +73,14 @@ is seen, as today. Why: the outline of what is seen of a mark is closed; the hid
 
 ### D2: gaps narrower than the edge close
 
-The coverage read at each of the four samples is closed along its axis with a reach of twice `uEdgeScale` (the edge's
-width): a sample is marked where it is, or where marked coverage lies within the reach on both sides of it (two more
-reads an axis, `±3 uEdgeScale`). A gap narrower than the edge's width draws no edge; a wider one keeps both. The fill is
-not closed (the gap stays the scene's). Why: two edges across a gap narrower than one merge into a line that reads as a
-lattice between marked parts, not as a boundary of either.
+Each of the four samples' coverage is closed before the edge is read: a sample counts as marked where marked coverage
+(half covered counts) lies within two `uEdgeScale` steps on both sides of it, along either axis. A gap narrower than
+about the edge's width draws no edge; the outline goes around the closed region; a wider gap keeps an edge on each side.
+The closing is read only where the raw coverage differs across the samples (eight reads a sample there, none
+elsewhere). The fill is not closed (the gap stays the scene's). Why: two edges across a gap narrower than one merge into
+a line that reads as a lattice between marked parts, not as a boundary of either. A closing along the sample's own axis
+alone (two reads an axis) was tried first: the mask's antialiased silhouettes are half covered, and the gap's ends and
+the perpendicular axis kept the line.
 
 ### D3: what stays
 
@@ -106,8 +109,9 @@ None added.
 
 ## Consequences
 
-- The marking overlay (WebGL and WebGPU) reads four more mask texels a pixel (the closing), and the hidden share of
-  the four it reads; the frame time of the marking pass within the plan's budget.
+- The marking overlay (WebGL and WebGPU) reads up to 32 more mask texels at a pixel whose samples straddle a
+  boundary (the closing), none elsewhere, and the hidden share of the four it reads; the frame time of the marking pass
+  within the plan's budget (to be measured).
 - Images change where a mark is crossed by an unmarked occluder (an edge more) and where marked parts are within an edge
   of each other (edges less); the existing marking tests' cases (overlapping grids) keep their images up to notches
   between spheres on the outline.
