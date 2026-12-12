@@ -221,6 +221,38 @@ export const TaskPills: StoryObj = {
     }),
 };
 
+/**
+ * A task in a narrow line (status §2): its label cut to its first word, then its words ending in an ellipsis; nothing
+ * cut mid-glyph by the line's clip. Its whole text is the tip's.
+ */
+export const TaskPillsNarrow: StoryObj = {
+  render: () =>
+    story(() => {
+      const status = new StatusModel();
+      onCleanup(() => status.retire());
+      status.setTasks([
+        {
+          id: 'download',
+          label: 'Loading the archive of notes',
+          progress: 0.4,
+          detail: '1.2 of 3.4 MB',
+          abort() {},
+        },
+        { id: 'save', label: 'Saving the summary', progress: 0.25 },
+      ]);
+      return (
+        <div style={page}>
+          {[360, 240, 200].map((width) => (
+            <div style={`width: ${width}px;`}>
+              <Stage>{(box) => <Line status={status} returnFocus={box} />}</Stage>
+            </div>
+          ))}
+          <Note>Three widths: the label cuts first, to its first word; then the words shrink to an ellipsis.</Note>
+        </div>
+      );
+    }),
+};
+
 /** What the person works on: chips at the stage's bottom right; a click activates one, its ✕ clears it. */
 export const Chips: StoryObj = {
   render: () =>

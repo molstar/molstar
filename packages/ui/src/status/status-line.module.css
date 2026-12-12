@@ -96,7 +96,8 @@
 }
 
 .text {
-  /* The label keeps its first word before the words repeat what it says (the words never shrink). */
+  /* The label keeps its first word: a task's words after it shrink once it is cut to that (status §2). */
+  flex-shrink: 1000;
   min-width: min(8ch, 100%);
   overflow: hidden;
   /* Cut off: it fades out (styles §2). */
@@ -113,12 +114,16 @@
   color: var(--msui-status-muted, var(--msui-text-muted));
 }
 
-/* What a message offers (Retry, Show): a quiet button each, after the body, before the ✕; its label is never cut
-   (styles §2). The message's ink, the weight of an action. */
+/* A task's progress in words after its label (status §2): muted; short of room it shrinks after the label's first
+   word, ending in an ellipsis, never cut mid-glyph by the line's clip. The label is cut first, to its first word: its
+   shrink weighs far more (a flex item shrinks by its weight times its width; a weight below 1 would leave room unshared). */
 .words {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--msui-status-muted, var(--msui-text-muted));
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. */
