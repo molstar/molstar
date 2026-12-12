@@ -198,7 +198,7 @@ namespace Visual {
    * is, `mark` keeps it by the ranges it applies and takes the average from it (`marking.md §1`); its owner sets
    * it wherever it writes the markers otherwise
    */
-  export type MarkedCountValues = { markedCount?: ValueCell<number> };
+  type MarkedCountValues = { markedCount?: ValueCell<number> };
 
   /**
    * Applies `action` to `loci`'s entries of the object's marker layer and updates its aggregates (`markerAverage`,

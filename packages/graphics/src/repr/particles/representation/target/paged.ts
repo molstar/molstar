@@ -54,7 +54,7 @@ import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { createDataArray, type DataArray } from '@molstar/graphics/gl/renderable/util';
 import { TextureChanges } from '@molstar/graphics/gl/renderable/texture-changes';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
-import { getMarkedCount } from '@molstar/graphics/geo/geometry/marker-data';
+import { getMarkedCount, getMarkedCountAt } from '@molstar/graphics/geo/geometry/marker-data';
 import { createObjectColor } from '@molstar/graphics/geo/geometry/color-data';
 import { Color } from '@molstar/core/util/color';
 import { ColorTheme } from '@molstar/graphics/theme/color';
@@ -101,6 +101,7 @@ import {
   type StorePlacement,
   writeCopyPose,
 } from './page-store.js';
+import { hasNewTargets, isSameTargets, SlotsGeometry } from './paged-targets.js';
 
 // A slot list's targets as one object of a page store (`ParticlePageStore`): a page a block of
 // store pages, added and let go by the list's changes, its instances culled and composed on the GPU
@@ -146,60 +147,15 @@ const MinPoolMembers = 16;
 /** a pool member's color before its target's (colors by member: drawn by none till then) */
 const DefaultMemberColor = Color(0xcccccc);
 
-/** The geometry a slot object's targets are drawn with */
-const SlotsGeometry = 'structure-spheres';
-
-/**
- * Whether a list with templates is drawn by a store's object (`addNested`): every leaf target of it (its own and its
- * templates', in the flattened list's ids) drawn as the store draws (`SlotsGeometry`); else flattened (a target the
- * store does not draw would be left out)
- */
-export function isNestedPagedDrawable(
-  list: ParticleList,
-  props: ParticleTargetRepresentationProps,
-  graphics: GraphicsContext | undefined,
-) {
-  if (!ParticleNesting.hasTemplates(list)) return false;
-  const targetProps = createParticleTargetPropsProvider(props);
-  for (const target of ParticleNesting.getIdSpace(list).targetMapping.values()) {
-    if (getTargetGeometryChoice(target, targetProps(target), graphics) !== SlotsGeometry) return false;
-  }
-  return true;
-}
-
 /** a target's center where it has none */
 const Origin = Vec3();
 
 /** a member's bounds none of its own (the last member's the object's): skipped where the object's are made */
 const NoBounds = Sphere3D.create(Vec3.create(NaN, NaN, NaN), NaN);
 
-/** whether the targets `b` holds of `a`'s ids are `a`'s */
-function isSameTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<number, ParticleTarget>) {
-  if (a === b) return true;
-  for (const [k, v] of b) {
-    const before = a.get(k);
-    if (before !== undefined && before !== v) return false;
-  }
-  return true;
-}
-
-/** Whether `b` maps an id `a` does not: a particle of it skipped where `a` was written (`accepts`), drawn now */
-function hasNewTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<number, ParticleTarget>) {
-  if (a === b) return false;
-  for (const k of b.keys()) if (!a.has(k)) return true;
-  return false;
-}
-
 /** a yield to `ctx`'s runtime where it asks for one */
 async function yieldTo(ctx: VisualContext, message: string, current: number, max?: number) {
   if (ctx.runtime.shouldUpdate) await ctx.runtime.update({ message, current, max });
-}
-
-/** the entries of `array` at `indices` with any marker flag set */
-function getMarkedCountAt(array: Uint8Array, indices: ArrayLike<number>) {
-  let n = 0;
-  for (let k = 0; k < indices.length; ++k) if (array[indices[k]] !== 0) n += 1;
-  return n;
 }
 
 function emptyChanges() {
