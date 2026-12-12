@@ -97,6 +97,17 @@ export const MarkingParams = {
   markInvisible: PD.Boolean(true, {
     description: 'Outline marked parts that are fully transparent (opacity 0). Off: a hidden part shows no mark.',
   }),
+  // on by default: the outline of what is seen of a mark closed, no lattice across narrow gaps (marking.md §2)
+  occluderEdges: PD.Boolean(true, {
+    label: 'Occluder edges',
+    description:
+      'Draw an edge where an unmarked object in front crosses a highlighted or selected part, closing the outline of what is seen of it.',
+  }),
+  closeGaps: PD.Boolean(true, {
+    label: 'Close gaps',
+    description:
+      'Draw no edge across a gap between highlighted or selected parts narrower than about one edge, instead of a line between them.',
+  }),
 };
 export type MarkingProps = PD.Values<typeof MarkingParams>;
 
@@ -314,6 +325,8 @@ export class MarkingPass {
       ghostEdgeStrength,
       highlightEdgeStrength,
       selectEdgeStrength,
+      occluderEdges,
+      closeGaps,
     } = props.marking;
 
     const { values: overlayValues } = this.overlay;
@@ -420,6 +433,15 @@ export class MarkingPass {
     const shadedLinear = markingShading === 'traced' && colorSpace === 'linear';
     if (overlayValues.dShadedLinear.ref.value !== shadedLinear) {
       ValueCell.update(overlayValues.dShadedLinear, shadedLinear);
+      needsUpdate = true;
+    }
+    // the edge rule's options compiled in or out (graphics spec, marking.md §2)
+    if (overlayValues.dMarkingOccluderEdges.ref.value !== occluderEdges) {
+      ValueCell.update(overlayValues.dMarkingOccluderEdges, occluderEdges);
+      needsUpdate = true;
+    }
+    if (overlayValues.dMarkingCloseGaps.ref.value !== closeGaps) {
+      ValueCell.update(overlayValues.dMarkingCloseGaps, closeGaps);
       needsUpdate = true;
     }
     if (needsUpdate) this.overlay.update();
@@ -999,6 +1021,10 @@ export const OverlaySchema = {
   uHasSsaoTransparent: UniformSpec('b'),
   tTransparentDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   uHasTransparentDepth: UniformSpec('b'),
+  /** an edge where an unmarked occluder crosses a mark (`MarkingParams.occluderEdges`) */
+  dMarkingOccluderEdges: DefineSpec('boolean'),
+  /** no edge across a gap narrower than about one edge (`MarkingParams.closeGaps`) */
+  dMarkingCloseGaps: DefineSpec('boolean'),
 };
 export const OverlayShaderCode = ShaderCode('overlay');
 type OverlayRenderable = ComputeRenderable<Values<typeof OverlaySchema>>;
@@ -1053,6 +1079,8 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     uHasSsaoTransparent: ValueCell.create(false),
     tTransparentDepth: ValueCell.create(maskTexture),
     uHasTransparentDepth: ValueCell.create(false),
+    dMarkingOccluderEdges: ValueCell.create(false),
+    dMarkingCloseGaps: ValueCell.create(false),
   };
 
   const schema = { ...OverlaySchema };

@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 export const assign_position = `
@@ -22,8 +23,8 @@ export const assign_position = `
     if (uScreenSize > 0.0) {
         // constant on screen: scaled about the instance's origin by the world size of a CSS pixel there, as
         // \`OverlayCamera\` bounds it
-        float originDepth = max(-(uModelView * (uObjectTransform * transform[3])).z, 0.0);
-        float pixelSize = (uIsOrtho == 1.0 ? 2.0 : 2.0 * originDepth) / (uProjection[1][1] * uCssHeight);
+        float originDepth = -(uModelView * (uObjectTransform * transform[3])).z;
+        float pixelSize = cssPixelSize(originDepth, uIsOrtho == 1.0, uProjection[1][1], uCssHeight);
         position *= uScreenSize * pixelSize / uModelScale;
     }
 #endif

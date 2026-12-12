@@ -44,6 +44,7 @@ import type { Clipping } from '@molstar/graphics/theme/clipping';
 import { createClipping, applyClippingGroups, clearClipping } from '@molstar/graphics/geo/geometry/clipping-data';
 import {
   addMarkerInstanceCounts,
+  getMarkedCount,
   getMarkersAverage,
   updateMarkerInstanceCounts,
   setMarkerInstanceCounts,
@@ -192,6 +193,18 @@ namespace Visual {
 
   const isRemoving = MarkerActions.isRemoving;
 
+  /**
+   * The values `mark` reads beside the render object's: the count of the layer's marked entries, where kept. Where it
+   * is, `mark` keeps it by the ranges it applies and takes the average from it (`marking.md §1`); its owner sets
+   * it wherever it writes the markers otherwise
+   */
+  type MarkedCountValues = { markedCount?: ValueCell<number> };
+
+  /**
+   * Applies `action` to `loci`'s entries of the object's marker layer and updates its aggregates (`markerAverage`,
+   * `markerStatus`, `uMarker`); with `markedCount` (`MarkedCountValues`) the average is that count's share, else known
+   * from the action where it tells it, else counted over the layer
+   */
   export function mark(
     renderObject: GraphicsRenderObject | undefined,
     loci: Loci,
@@ -212,6 +225,7 @@ namespace Visual {
       markerInstanceCounts,
       markedInstanceCount,
     } = renderObject.values;
+    const { markedCount } = renderObject.values as MarkedCountValues;
     const instances = instanceCount.ref.value;
     const groups = instanceGranularity.ref.value ? 1 : uGroupCount.ref.value;
     const count = groups * instances;
@@ -247,6 +261,9 @@ namespace Visual {
       }
     };
 
+    /** the layer's marked entries, kept by range where its count is (`markedCount`) */
+    let entries = markedCount ? markedCount.ref.value : -1;
+
     let changed = false;
     let average = -1;
     let status: MarkerInfo['status'] = -1;
@@ -257,8 +274,11 @@ namespace Visual {
       if (info.status !== -1) {
         changed = currentStatus !== info.status;
         if (changed) setMarkerValue(array, info.status, count);
+        if (markedCount) entries = info.status === 0 ? 0 : count;
       } else {
         changed = applyMarkerAction(array, Interval.ofLength(count), action);
+        // the layer applied whole: counted whole
+        if (markedCount && changed) entries = getMarkedCount(array, 0, count);
       }
       if (changed) setCounts(info.status);
       average = info.average;
@@ -274,8 +294,10 @@ namespace Visual {
           const start = Interval.start(interval);
           const end = Interval.end(interval);
           if (counts) marked += addMarkerInstanceCounts(array, start, end, groups, counts, -1);
+          if (markedCount) entries -= getMarkedCount(array, start, end);
           if (applyMarkerAction(array, interval, action)) changed = true;
           if (counts) marked += addMarkerInstanceCounts(array, start, end, groups, counts, 1);
+          if (markedCount) entries += getMarkedCount(array, start, end);
           ranges!.push(start, end);
           return true;
         },
@@ -310,7 +332,9 @@ namespace Visual {
       }
     }
     if (changed) {
-      if (average === -1) average = getMarkersAverage(array, count);
+      // the count's share is exact: never a pass over the layer where it is kept
+      if (markedCount) average = count === 0 ? 0 : entries / count;
+      else if (average === -1) average = getMarkersAverage(array, count);
       // nothing marked: the status says so, whichever way the average was found (a partial average can be 0)
       if (average === 0) status = 0;
       if (previous) {
@@ -327,6 +351,7 @@ namespace Visual {
       ValueCell.updateIfChanged(markerStatus, status);
     }
     if (counts) ValueCell.updateIfChanged(markedInstanceCount, marked);
+    if (markedCount) ValueCell.updateIfChanged(markedCount, entries);
     return changed;
   }
 

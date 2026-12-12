@@ -36,7 +36,7 @@ import { shallowEqual } from '@molstar/core/util';
 import type { AssetManager } from '@molstar/core/util/assets';
 import { isMobileBrowser } from '@molstar/core/util/browser';
 import { addConsoleStatsProvider, isDebugMode, removeConsoleStatsProvider } from '@molstar/core/util/debug';
-import { type ButtonsType, InputObserver, type ModifiersKeys } from '@molstar/core/util/input/input-observer';
+import { InputObserver } from '@molstar/core/util/input/input-observer';
 import type { MarkerAction } from '@molstar/core/util/marker-action';
 import { now } from '@molstar/core/util/now';
 import { deepClone } from '@molstar/core/util/object';
@@ -52,7 +52,13 @@ import { CameraHelperParams, isCameraAxesLoci } from './helper/camera-helper.js'
 import type { DebugRegistry } from './helper/debug-registry.js';
 
 import { Helper } from './helper/helper.js';
-import { Canvas3dInteractionHelper, Canvas3dInteractionHelperParams } from './helper/interaction-events.js';
+import {
+  type Canvas3dClickEvent,
+  type Canvas3dDragEvent,
+  type Canvas3dHoverEvent,
+  Canvas3dInteractionHelper,
+  Canvas3dInteractionHelperParams,
+} from './helper/interaction-events.js';
 import { PointerHelperParams } from './helper/pointer-helper.js';
 import { DefaultXRManagerAttribs, XRManager, XRManagerParams } from './helper/xr-manager.js';
 import { HiZParams } from './passes/hi-z.js';
@@ -1227,6 +1233,7 @@ interface Canvas3D {
     t: now.Timestamp,
     options?: { isSynchronous?: boolean; manualDraw?: boolean; updateControls?: boolean; xrFrame?: XRFrame },
   ): void;
+  /** in a fresh scene frame's `frameStarted` with `keepBoundingSphere`: drawn by that frame, no frame forced after */
   update(repr?: Representation.Any, keepBoundingSphere?: boolean): void;
   clear(): void;
   syncVisibility(): void;
@@ -1468,30 +1475,9 @@ namespace Canvas3D {
     readonly reason: 'context';
   }
 
-  export interface HoverEvent {
-    current: Representation.Loci;
-    buttons: ButtonsType;
-    button: ButtonsType.Flag;
-    modifiers: ModifiersKeys;
-    page?: Vec2;
-    position?: Vec3;
-  }
-  export interface DragEvent {
-    current: Representation.Loci;
-    buttons: ButtonsType;
-    button: ButtonsType.Flag;
-    modifiers: ModifiersKeys;
-    pageStart: Vec2;
-    pageEnd: Vec2;
-  }
-  export interface ClickEvent {
-    current: Representation.Loci;
-    buttons: ButtonsType;
-    button: ButtonsType.Flag;
-    modifiers: ModifiersKeys;
-    page?: Vec2;
-    position?: Vec3;
-  }
+  export type HoverEvent = Canvas3dHoverEvent;
+  export type DragEvent = Canvas3dDragEvent;
+  export type ClickEvent = Canvas3dClickEvent;
 
   export function create(
     ctx: Canvas3DContext,
@@ -2621,6 +2607,8 @@ namespace Canvas3D {
       commit,
       update: (repr, keepSphere) => {
         if (!reprs.update(repr, !!keepSphere)) return;
+        // in a fresh scene frame's `frameStarted`, its passes draw the values: no frame forced after (canvas.md §1)
+        if (keepSphere && frameEvents.startingFreshScene) return;
         forceDrawAfterAllCommited = true;
         busy();
       },

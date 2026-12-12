@@ -118,6 +118,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-text {
   min-width: min(8ch, 100%);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  flex-shrink: 1000;
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
@@ -130,9 +131,12 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-words {
+  min-width: 0;
   color: var(--msui-status-muted, var(--msui-text-muted));
   white-space: nowrap;
-  flex: none;
+  text-overflow: ellipsis;
+  flex: 0 auto;
+  overflow: hidden;
 }
 
 .msui-status-status-line-parts {
@@ -140,7 +144,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   min-width: 0;
   color: var(--msui-status-muted, var(--msui-text-muted));
   white-space: nowrap;
-  flex: 0 auto;
+  flex: 0 1000 auto;
   display: flex;
   overflow: hidden;
 }

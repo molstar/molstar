@@ -1,0 +1,7 @@
+{
+  "why": "graphics' code, specs and tests are held to their own documents. No pointer file yet: packages/graphics/AGENTS.md does not exist (the root AGENTS.md's table is the scaffold's one pointer, outside the checked code).",
+  "code": "^packages/graphics/",
+  "own": "^packages/graphics/",
+  "pointers": [],
+  "pending": []
+}

@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type ReadonlyVec3, Vec3 } from '../linear-algebra/3d/vec3.js';
@@ -17,11 +18,24 @@ const v3copy = Vec3.copy;
 const v3scaleAndSub = Vec3.scaleAndSub;
 const v3scaleAndAdd = Vec3.scaleAndAdd;
 
-// implementing http://www.ep.liu.se/ecp/034/009/ecp083409.pdf
+// implementing http://www.ep.liu.se/ecp/034/009/ecp083409.pdf; the 'ritter' mode: J. Ritter, "An efficient bounding
+// sphere", Graphics Gems (1990)
 
+/**
+ * A bounding sphere and box in two passes over the positions (and balls): `include*`, `finishedIncludeStep`, then
+ * `radius*`. The quality `'6' | '14' | '26' | '98'` takes the extreme points in that many directions and the sphere
+ * about their centroid: tighter with more directions, slower. `'ritter'` takes the extreme points on the three axes,
+ * the sphere of the farthest pair of them, grown in the radius pass to each point (and ball) outside it: about as
+ * tight as `'6'` and faster (no dot products, no refinement of the extrema, a square root only for a point outside).
+ * Every mode's sphere holds every point and ball of the radius pass; its box is the box of its extrema.
+ */
 export class BoundaryHelper {
   private readonly dir: ReadonlyArray<Vec3>;
   private readonly dirLength: number;
+  private readonly ritter: boolean;
+  /** The 'ritter' mode's sphere: set by `finishedIncludeStep`, grown by the radius pass */
+  private readonly ritterCenter = Vec3();
+  private ritterRadius = 0;
 
   private minDist: number[] = [];
   private maxDist: number[] = [];
@@ -69,18 +83,30 @@ export class BoundaryHelper {
   }
 
   includePosition(p: Vec3) {
+    if (this.ritter) {
+      this.ritterIncludeAxes(p, 0);
+      return;
+    }
     for (let i = 0; i < this.dirLength; ++i) {
       this.computeExtrema(i, p);
     }
   }
 
   includePositionRadius(center: Vec3, radius: number) {
+    if (this.ritter) {
+      this.ritterIncludeAxes(center, radius);
+      return;
+    }
     for (let i = 0; i < this.dirLength; ++i) {
       this.computeSphereExtrema(i, center, radius);
     }
   }
 
   finishedIncludeStep() {
+    if (this.ritter) {
+      this.ritterInitialSphere();
+      return;
+    }
     if (this.dirLength < 49) {
       this.refineExtrema();
     }
@@ -89,6 +115,68 @@ export class BoundaryHelper {
       this.centroidHelper.includeStep(this.extrema[i]);
     }
     this.centroidHelper.finishedIncludeStep();
+  }
+
+  /** `computeSphereExtrema` on the axes (the directions of `'6'`), without the dot products: half the include pass */
+  private ritterIncludeAxes(p: Vec3, radius: number) {
+    const { minDist, maxDist, extrema } = this;
+    for (let i = 0; i < 3; ++i) {
+      const d = p[i];
+      if (d - radius < minDist[i]) {
+        minDist[i] = d - radius;
+        v3copy(extrema[i * 2], p);
+        extrema[i * 2][i] -= radius;
+      }
+      if (d + radius > maxDist[i]) {
+        maxDist[i] = d + radius;
+        v3copy(extrema[i * 2 + 1], p);
+        extrema[i * 2 + 1][i] += radius;
+      }
+    }
+  }
+
+  /** The sphere of the farthest pair of axis extrema (the pair of an axis is its minimum and maximum) */
+  private ritterInitialSphere() {
+    let best = 0;
+    let bestDist = -1;
+    for (let i = 0; i < this.dirLength; ++i) {
+      const d = this.maxDist[i] - this.minDist[i];
+      if (d > bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    const a = this.extrema[best * 2];
+    const b = this.extrema[best * 2 + 1];
+    Vec3.scale(this.ritterCenter, Vec3.add(this.ritterCenter, a, b), 0.5);
+    this.ritterRadius = Vec3.distance(a, b) / 2;
+  }
+
+  /** Grows the 'ritter' sphere to hold the ball of `radius` (0: a point) about `p`, keeping what it held */
+  private ritterGrow(p: Vec3, radius: number) {
+    const c = this.ritterCenter;
+    const dx = p[0] - c[0];
+    const dy = p[1] - c[1];
+    const dz = p[2] - c[2];
+    const r = this.ritterRadius;
+    const dSq = dx * dx + dy * dy + dz * dz;
+    // the common case, inside: no square root
+    if (radius === 0 ? dSq <= r * r : radius <= r && dSq <= (r - radius) * (r - radius)) return;
+    const d = Math.sqrt(dSq);
+    if (d + radius <= r) return;
+    if (radius >= d + r) {
+      // the ball holds the sphere: it is the sphere
+      v3copy(c, p);
+      this.ritterRadius = radius;
+      return;
+    }
+    // the smallest sphere holding the sphere and the ball: its center on the line between theirs
+    const grown = (r + d + radius) / 2;
+    const t = (grown - r) / d;
+    c[0] += dx * t;
+    c[1] += dy * t;
+    c[2] += dz * t;
+    this.ritterRadius = grown;
   }
 
   private refineExtrema() {
@@ -136,14 +224,21 @@ export class BoundaryHelper {
   }
 
   radiusPosition(p: Vec3) {
-    this.centroidHelper.radiusStep(p);
+    if (this.ritter) this.ritterGrow(p, 0);
+    else this.centroidHelper.radiusStep(p);
   }
 
   radiusPositionRadius(center: Vec3, radius: number) {
-    this.centroidHelper.radiusSphereStep(center, radius);
+    if (this.ritter) this.ritterGrow(center, radius);
+    else this.centroidHelper.radiusSphereStep(center, radius);
   }
 
   getSphere(sphere?: Sphere3D) {
+    if (this.ritter) {
+      if (!sphere) sphere = Sphere3D();
+      Sphere3D.set(sphere, this.ritterCenter, this.ritterRadius);
+      return Sphere3D.setExtrema(sphere, getDistinct(this.extrema));
+    }
     return Sphere3D.setExtrema(this.centroidHelper.getSphere(sphere), getDistinct(this.extrema));
   }
 
@@ -162,10 +257,13 @@ export class BoundaryHelper {
       this.extrema[i * 2 + 1] = Vec3();
     }
     this.centroidHelper.reset();
+    Vec3.set(this.ritterCenter, 0, 0, 0);
+    this.ritterRadius = 0;
   }
 
   constructor(quality: EposQuality) {
-    this.dir = getEposDir(quality);
+    this.ritter = quality === 'ritter';
+    this.dir = getEposDir(quality === 'ritter' ? '6' : quality);
     this.dirLength = this.dir.length;
     this.reset();
   }
@@ -215,9 +313,9 @@ function coordBits(v: number) {
   return bitsInt[0] ^ bitsInt[1];
 }
 
-type EposQuality = '6' | '14' | '26' | '98';
+type EposQuality = '6' | '14' | '26' | '98' | 'ritter';
 
-const getEposDir = memoize1((quality: EposQuality): ReadonlyArray<ReadonlyVec3> => {
+const getEposDir = memoize1((quality: Exclude<EposQuality, 'ritter'>): ReadonlyArray<ReadonlyVec3> => {
   let dir: number[][];
   switch (quality) {
     case '6':

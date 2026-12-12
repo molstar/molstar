@@ -1,0 +1,5 @@
+{
+  "why": "drawn: what a graphics design adds that a reader sees (an edge, an outline, a label, a glyph, something on screen). exempt: none; only shrinks.",
+  "drawn": "\\b(on screen|edges?|outlines?|labels?|glyphs?)\\b",
+  "exempt": []
+}

@@ -318,13 +318,26 @@ function cutWords(el: HTMLElement): string {
 
 /**
  * An element's shown words: its text, a key drawn as a hint (`data-key-hint`, generated content: no text of its own,
- * styles §10) in its place, so a cut caption that is a key is said whole.
+ * styles §10) in its place, so a cut caption that is a key is said whole. Two child elements that touch are joined by a
+ * space (styles §10, cut text); text beside an element runs on as written.
  */
 function shownWords(el: Element): string {
   let out = '';
+  let afterPart = false;
   for (const n of el.childNodes) {
-    if (n.nodeType === 3) out += n.textContent ?? '';
-    else if (n.nodeType === 1) out += (n as Element).getAttribute('data-key-hint') ?? shownWords(n as Element);
+    if (n.nodeType === 3) {
+      const text = n.textContent ?? '';
+      if (!text) continue;
+      out += text;
+      afterPart = false;
+    } else if (n.nodeType === 1) {
+      const words = (n as Element).getAttribute('data-key-hint') ?? shownWords(n as Element);
+      if (!words) continue;
+      // two parts that touch (a label and its words, each an element) read as two words, never run together
+      if (afterPart && !/\s$/.test(out) && !/^\s/.test(words)) out += ' ';
+      out += words;
+      afterPart = true;
+    }
   }
   return el.getAttribute('data-key-hint') ?? out;
 }

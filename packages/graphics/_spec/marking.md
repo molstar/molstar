@@ -1,0 +1,43 @@
+# Marking
+
+Hover and selection mark parts of what is drawn: a marker an element, an object's aggregates standing for its layer
+(`repr/visual.ts` `Visual.mark`, `geo/geometry/marker-data.ts`), edges drawn by the marking pass
+([effects.md](effects.md) §1).
+
+## 1. Markers
+
+- **A marker an element** (`tMarker`, a byte an element or an instance); an object's `markerAverage` (the share of
+  marked entries) and `markerStatus` (0 none, a bit pattern everywhere, -1 mixed) stand for the layer where they can
+  (`uMarker`). Why: the scene reads only whether the average is above 0 (the pass) and whether it is 1 (dimming).
+- **A mark costs what it marks**: `Visual.mark` applies an action by ranges and reads the ranges alone; it counts the
+  marked instances by range where the layer has `markerInstanceCounts`.
+- **The average from a count where kept**: a layer that carries `markedCount` (its marked entries) has it kept by
+  `Visual.mark` (each range read before and after the action) and its average that count's share, exact; its owner keeps
+  the count wherever it writes the markers otherwise. Without it, the average is the action's where it tells it, else
+  counted over the layer (`getMarkersAverage`). Why: a mark of a few entries of a layer of millions is otherwise a pass
+  over all of them.
+- **Status from the count**: a count of 0 is status 0; a known status where the action tells it, else -1.
+
+## 2. Edges
+
+- **An edge where the marked coverage changes**: the marking pass's overlay reads the mask (red 0 where marked) at four
+  texels `uEdgeScale` apart; marked parts that touch are one region, with no edge between them, and a mark's kind
+  colours an edge but makes none. Why: the outline is of what is marked, not of each part.
+- **A gap narrower than the edge is closed** (`MarkingParams.closeGaps`, on by default): a sample is marked where marked
+  coverage lies within two `uEdgeScale` steps on both sides of it, along either axis (half covered counts), before the
+  edge is read; wider gaps keep an edge on each side, and the fill is not closed. It reads up to three `uEdgeScale`
+  steps out of the pixel: past the target's border the reads clamp, and in a target shared by views a neighbouring
+  view's mask may be read. Why: two edges across a narrower gap merge into one line, a lattice between marked parts.
+- **An edge where an unmarked occluder crosses a mark** (`MarkingParams.occluderEdges`, on by default): where two
+  opposite samples are both marked and one is hidden (the mask's green) and the other not, an edge of the visible
+  sample's kind, at full strength, its inner side the visible mark's (`innerEdgeFactor`). Why: the outline of what is
+  seen of a mark is closed.
+- **Hidden edges at `ghostEdgeStrength`**: a mark's silhouette behind other geometry; without the depth test
+  (`ghostEdgeStrength` 1, no dimming) every marked texel reads hidden, so no occluder edge is drawn and the whole
+  silhouette is; the closing still applies. Why: what is behind is seen only as much as asked.
+- **The two options are on by default, each can be turned off**: off, the overlay is compiled without them (the defines
+  `dMarkingCloseGaps`, `dMarkingOccluderEdges`), the edges as the coverage alone draws them; a change rebuilds the
+  overlay's program. They are marking params, so the canvas settings list them with the other marking params (the
+  classic UI's settings panel, Marking). Why on: the outline of what is seen of a mark is closed and single; why
+  switchable: a viewer may keep the plain edge (a thin unmarked part between marked ones, outlined only without the
+  closing).

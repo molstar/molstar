@@ -489,29 +489,48 @@ export interface DrawnBoundsValues {
   readonly boundingSphere: ValueCell<Sphere3D>;
   /** the identity where missing */
   readonly uObjectTransform?: ValueCell<Mat4>;
+  /**
+   * the placement of an object whose instances do not carry it (a page store's object: its poses composed on the GPU,
+   * particle-store.md §5): `uObjectTransform` applies it before the transient transform, `boundingSphere` is placed by
+   * it already; the identity where missing
+   */
+  readonly objectPlacement?: ValueCell<Mat4>;
 }
 
-const drawnBounds = new WeakMap<DrawnBoundsValues, { bounds: number; transform: number; sphere: Sphere3D }>();
+const drawnBounds = new WeakMap<
+  DrawnBoundsValues,
+  { bounds: number; transform: number; placement: number; sphere: Sphere3D; transient: Mat4 }
+>();
 
 /**
  * The bounds of an object as drawn: `boundingSphere` (its instances as placed) with its transient transform
- * (`uObjectTransform`) applied, `boundingSphere` itself at rest. What culls and bounds the scene while drawing reads
- * this; what fits the camera to the data reads `boundingSphere`
+ * (`uObjectTransform`, without the placement it applies where the object has one: `objectPlacement`) applied,
+ * `boundingSphere` itself at rest. What culls and bounds the scene while drawing reads this; what fits the camera to the
+ * data reads `boundingSphere`
  */
 export function getDrawnBoundingSphere(values: DrawnBoundsValues): Sphere3D {
   const cell = values.uObjectTransform;
   if (!cell || Mat4.isIdentity(cell.ref.value)) return values.boundingSphere.ref.value;
-  const transform = cell.ref.value;
+  const placement = values.objectPlacement;
   let e = drawnBounds.get(values);
   const bounds = values.boundingSphere.ref.version;
   const version = cell.ref.version;
-  if (e && e.bounds === bounds && e.transform === version) return e.sphere;
+  const placementVersion = placement ? placement.ref.version : -1;
+  if (e && e.bounds === bounds && e.transform === version && e.placement === placementVersion) return e.sphere;
   if (!e) {
-    e = { bounds, transform: version, sphere: Sphere3D() };
+    e = { bounds, transform: version, placement: placementVersion, sphere: Sphere3D(), transient: Mat4() };
     drawnBounds.set(values, e);
   }
   e.bounds = bounds;
   e.transform = version;
+  e.placement = placementVersion;
+  // the transient part alone: the transform after the placement (a singular placement drawn as at rest)
+  let transform = cell.ref.value;
+  if (placement && !Mat4.isIdentity(placement.ref.value)) {
+    transform = Mat4.tryInvert(e.transient, placement.ref.value)
+      ? Mat4.mul(e.transient, cell.ref.value, e.transient)
+      : Mat4.setIdentity(e.transient);
+  }
   // center and radius only: the extrema transformed are allocations per call, and every union of them (the scene's
   // bounds, a merged object's) costs per point; a transient view's bounds need not be tight
   const s = values.boundingSphere.ref.value;

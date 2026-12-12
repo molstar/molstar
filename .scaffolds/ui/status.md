@@ -18,7 +18,9 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Open
 
-- None planned: slice-7's carried items (a vector's axis names, an open band's cost a splitter frame) are in
+- `slice-8` built and merged, at its last gate (the author's end review) (`execution/slice-8/plan.md`): a task's words that shrink, the stage compact by the
+  area beside a docked column, a tip's words spaced (from the graphics scaffold's needs); at its Gate 0.
+- Carried: slice-7's carried items (a vector's axis names, an open band's cost a splitter frame) are in
   `execution/slice-7/fixes.md` (Carried).
 
 `foundations` closed 2026-12-05 ([its record](records/foundations/2026-12-05-designs-agreed.md)); `slice-1` closed
@@ -32,4 +34,4 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Next
 
-None planned; a next work starts from new feedback or a new design.
+`slice-8`'s last gate: the author's end review (its look in the stories and the struct viewer).

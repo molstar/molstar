@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -62,7 +63,8 @@ import {
 import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { getSitesSignatureDefines } from './sites.js';
 import { getStructureSignatureDefines, type SiteColorProps } from './site-color.js';
-import { createTargetPagedObject, isNestedPagedDrawable, type TargetSlotsObject } from './paged.js';
+import { createTargetPagedObject, type TargetSlotsObject } from './paged.js';
+import { isNestedPagedDrawable } from './paged-targets.js';
 import {
   canExpandTemplates,
   getExpandedInstance,
@@ -242,6 +244,8 @@ export function ParticleTargetRepresentation(
         mergedByType.clear();
         if (!slots) {
           slots = createTargetPagedObject(materialId, graphics);
+          // placed as the visuals are (particle-store.md §5): kept for its objects to come
+          slots.setTransform(_state.transform, _state.previewTransform);
           // the state's layers: applied by its update, as it lays out its texels
           const layers = getStateLayers(_state);
           if (layers) slots.setLayers(layers);
@@ -259,7 +263,6 @@ export function ParticleTargetRepresentation(
         const object = slots.renderObject;
         if (object) {
           slots.applyState((ro) => applyState(ro, _state));
-          if (_state.previewTransform) Visual.setPreviewTransform(object, _state.previewTransform);
           renderObjects.push(object);
           geometryState.add(object.id, slotsVersion++);
         }
@@ -602,11 +605,16 @@ export function ParticleTargetRepresentation(
         visual.setTransform(state.transform);
       }
     }
-    // a slot list's object: its members' state (its own their first's); no transform of its own yet
+    // a slot list's object: its state its own, placed by the transform, the transient one after it (particle-store.md §5)
     slots?.applyState((ro) => applyState(ro, state));
+    if (state.transform !== undefined || state.previewTransform !== undefined) {
+      slots?.setTransform(_state.transform, _state.previewTransform);
+    }
     // on what is drawn: a merged object moves as one, its members' are not read (`mergeRenderObjectsByType`)
     const preview = state.previewTransform;
-    if (preview !== undefined) for (const ro of renderObjects) Visual.setPreviewTransform(ro, preview);
+    if (preview !== undefined) {
+      for (const ro of renderObjects) if (ro !== slots?.renderObject) Visual.setPreviewTransform(ro, preview);
+    }
     if (state.transform !== undefined && targetVisuals.size > 0) void setOccluder();
   }
 

@@ -10,7 +10,7 @@ import { UserTiming } from '@molstar/core/task/util/user-timing';
 import { Interval, OrderedSet, SortedArray } from '@molstar/core/data/int';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import type { Boundary } from '@molstar/core/math/geometry/boundary';
-import { Quat, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { applyMarkerAction, MarkerAction, MarkerActions } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
@@ -50,11 +50,11 @@ import {
   type MergedType,
   type MergeRecord,
 } from '@molstar/graphics/gl/renderable/merged';
-import type { RenderableState } from '@molstar/graphics/gl/renderable';
+import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { createDataArray, type DataArray } from '@molstar/graphics/gl/renderable/util';
 import { TextureChanges } from '@molstar/graphics/gl/renderable/texture-changes';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
-import { getMarkersAverage } from '@molstar/graphics/geo/geometry/marker-data';
+import { getMarkedCount, getMarkedCountAt } from '@molstar/graphics/geo/geometry/marker-data';
 import { createObjectColor } from '@molstar/graphics/geo/geometry/color-data';
 import { Color } from '@molstar/core/util/color';
 import { ColorTheme } from '@molstar/graphics/theme/color';
@@ -71,7 +71,6 @@ import {
   writeLayerItems,
 } from './copy-layers.js';
 import { getTemplateWideLocals } from './expanded.js';
-import { CopyLayerBlock, CopyLayerKinds, CopyLayerValue } from '@molstar/graphics/gl/instance-expansion';
 import { getTransparencyAverage } from '@molstar/graphics/geo/geometry/transparency-data';
 import { getEmissiveAverage } from '@molstar/graphics/geo/geometry/emissive-data';
 import { getWiggleAverage } from '@molstar/graphics/geo/geometry/wiggle-data';
@@ -101,6 +100,8 @@ import {
   type StorePlacement,
   writeCopyPose,
 } from './page-store.js';
+import { getChangedTargets, hasNewTargets, SlotsGeometry } from './paged-targets.js';
+import { encodeCopyLayers, forEachRangeIn, getCopyLayerSpan, pushBlockRanges, StoreLayers } from './store-layers.js';
 
 // A slot list's targets as one object of a page store (`ParticlePageStore`): a page a block of
 // store pages, added and let go by the list's changes, its instances culled and composed on the GPU
@@ -117,6 +118,11 @@ export interface TargetSlotsObject {
   /** the state of what is drawn and of its members (visible, pickable) */
   applyState(apply: (renderObject: GraphicsRenderObject) => void): void;
   /**
+   * placed by `transform` (the representation's), `preview` (its transient one) after it: drawn, culled and bounded
+   * there, its picks by slot as before; kept for the objects to come (particle-store.md §5)
+   */
+  setTransform(transform: Mat4, preview: Mat4): void;
+  /**
    * `clip` set on what is drawn, nothing else changed (a clip object moved: a clipping gizmo's drag; its defines the
    * same, `BaseGeometry.isSameClipDefines`): its uniforms, the cull's clip objects; no page written again
    */
@@ -129,16 +135,6 @@ export interface TargetSlotsObject {
   destroy(): void;
 }
 
-/** The layers a store holds by store index: its texture, define and type cells, a kind's bytes an item */
-const StoreLayers = [
-  { key: 'overpaint', tex: 'tOverpaint', define: 'dOverpaint', type: 'overpaintType' },
-  { key: 'transparency', tex: 'tTransparency', define: 'dTransparency', type: 'transparencyType' },
-  { key: 'clipping', tex: 'tClipping', define: 'dClipping', type: 'clippingType' },
-  { key: 'emissive', tex: 'tEmissive', define: 'dEmissive', type: 'emissiveType' },
-  { key: 'substance', tex: 'tSubstance', define: 'dSubstance', type: 'substanceType' },
-  { key: 'wiggle', tex: 'tWiggle', define: 'dWiggle', type: 'wiggleType' },
-] as const;
-
 /** The pool's members past the store's (the room it is made with), and its least */
 const PoolHeadroom = 1.5;
 const MinPoolMembers = 16;
@@ -146,41 +142,16 @@ const MinPoolMembers = 16;
 /** a pool member's color before its target's (colors by member: drawn by none till then) */
 const DefaultMemberColor = Color(0xcccccc);
 
-/** The geometry a slot object's targets are drawn with */
-const SlotsGeometry = 'structure-spheres';
-
-/**
- * Whether a list with templates is drawn by a store's object (`addNested`): every leaf target of it (its own and its
- * templates', in the flattened list's ids) drawn as the store draws (`SlotsGeometry`); else flattened (a target the
- * store does not draw would be left out)
- */
-export function isNestedPagedDrawable(
-  list: ParticleList,
-  props: ParticleTargetRepresentationProps,
-  graphics: GraphicsContext | undefined,
-) {
-  if (!ParticleNesting.hasTemplates(list)) return false;
-  const targetProps = createParticleTargetPropsProvider(props);
-  for (const target of ParticleNesting.getIdSpace(list).targetMapping.values()) {
-    if (getTargetGeometryChoice(target, targetProps(target), graphics) !== SlotsGeometry) return false;
-  }
-  return true;
-}
-
 /** a target's center where it has none */
 const Origin = Vec3();
 
 /** a member's bounds none of its own (the last member's the object's): skipped where the object's are made */
 const NoBounds = Sphere3D.create(Vec3.create(NaN, NaN, NaN), NaN);
+const tmpTransform = Mat4();
 
-/** whether the targets `b` holds of `a`'s ids are `a`'s */
-function isSameTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<number, ParticleTarget>) {
-  if (a === b) return true;
-  for (const [k, v] of b) {
-    const before = a.get(k);
-    if (before !== undefined && before !== v) return false;
-  }
-  return true;
+/** a yield to `ctx`'s runtime where it asks for one */
+async function yieldTo(ctx: VisualContext, message: string, current: number, max?: number) {
+  if (ctx.runtime.shouldUpdate) await ctx.runtime.update({ message, current, max });
 }
 
 function emptyChanges() {
@@ -236,10 +207,18 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   let poolCounts = new Int32Array(0);
   let poolBounds = new Float64Array(0);
   let changedMembers = new Set<number>();
+  /** the members made by the update running (`getMember`): yielded between */
+  let membersMade = 0;
   let countedMembers = new Set<number>();
   /** the store's changes since the culler's last sync (merged across updates) */
   let pending = emptyChanges();
   const objectSphere = Sphere3D();
+  /**
+   * the object's placement and transient transform (`setTransform`): its poses composed on the GPU, in the list's frame,
+   * so placed by its `uObjectTransform` (the transient one after the placement), its bounds by `objectPlacement`
+   */
+  const placement = Mat4.identity();
+  const preview = Mat4.identity();
 
   // the layers by store index (a texel a store page's particle: its `aInstance`), the merged object's own cells
   const colors = ValueCell.create(createDataArray(StorePageSize, 4, Uint8Array));
@@ -280,9 +259,16 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     markerStatus: ValueCell.create(0),
     uMarker: ValueCell.create(0),
   };
+  /**
+   * the store's marked entries, kept by every writer of its markers (`Visual.mark` by the ranges it marks, the
+   * clears and a template's marks here): its aggregates by this count, never a pass over the markers
+   * (`particle-store.md` §4)
+   */
+  const markedCount = ValueCell.create(0);
   const markValues = {
     tMarker: markers,
     ...storeCells,
+    markedCount,
     uGroupCount: ValueCell.create(1),
     instanceCount: ValueCell.create(0),
     uInstanceGranularity: ValueCell.create(true),
@@ -413,16 +399,31 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       if (cell) ValueCell.update(cell, object[k].ref.value);
     }
   }
-  /** whether `theme` gives each of `targets` its color (`known`: those of them it gave one already, not asked again) */
+  /**
+   * whether `theme` gives each of `targets` its color (`known`: those of them it gave one already, not asked again,
+   * but those `replaced`)
+   */
   function isByMember(
     theme: Theme,
     targets: ReadonlyMap<number, ParticleTarget>,
     known?: ReadonlyMap<number, ParticleTarget>,
+    replaced?: ReadonlySet<number>,
   ) {
     const targetColor = (theme.color as ColorTheme<any>).targetColor;
     if (!targetColor) return false;
-    for (const t of targets.keys()) if (!known?.has(t) && targetColor(t) === undefined) return false;
+    for (const t of targets.keys()) {
+      if ((!known?.has(t) || replaced?.has(t)) && targetColor(t) === undefined) return false;
+    }
     return true;
+  }
+
+  /**
+   * The object let go: disposed, so the passes holding buffers for it release them (particle-store.md §3); its
+   * state its own (a copy of its first member's, made with it), so no member is
+   */
+  function dropObject() {
+    if (object) object.state.disposed = true;
+    object = undefined;
   }
 
   function reset() {
@@ -430,7 +431,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     pages.clear();
     coarse.clear();
     templateLists.clear();
-    object = undefined;
+    dropObject();
     pool = [];
     shared = undefined;
     poolTargets = [];
@@ -442,6 +443,11 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     poolBounds = new Float64Array(0);
   }
 
+  /** whether the store draws `target` (`SlotsGeometry`), else it is left out of the store's runs */
+  function isDrawn(target: ParticleTarget, targetProps: ReturnType<typeof createParticleTargetPropsProvider>) {
+    return getTargetGeometryChoice(target, targetProps(target), graphics) === SlotsGeometry;
+  }
+
   function placementOf(targets: ReadonlyMap<number, ParticleTarget>, props: ParticleTargetRepresentationProps) {
     const targetProps = createParticleTargetPropsProvider(props);
     const accepted = acceptedByTarget;
@@ -451,12 +457,35 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         let a = accepted.get(t);
         if (a === undefined) {
           const target = targets.get(t);
-          a = !!target && getTargetGeometryChoice(target, targetProps(target), graphics) === SlotsGeometry;
+          a = !!target && isDrawn(target, targetProps);
           if (target) accepted.set(t, a);
         }
         return a;
       },
     };
+  }
+
+  /**
+   * whether the known ids `changed` given other targets are replaced in place (particle-store.md §3): each drawn by
+   * the store before and now (its runs those of its member), or never asked (none of its particles written); else
+   * all made again. Where replaced, their members and acceptance forgotten, the latter the new targets'
+   */
+  function replacesInPlace(
+    changed: readonly number[],
+    targets: ReadonlyMap<number, ParticleTarget>,
+    props: ParticleTargetRepresentationProps,
+  ) {
+    const targetProps = createParticleTargetPropsProvider(props);
+    const drawn = changed.map((t) => isDrawn(targets.get(t)!, targetProps));
+    for (let i = 0; i < changed.length; ++i) {
+      const before = acceptedByTarget.get(changed[i]);
+      if (before !== undefined && before !== drawn[i]) return false;
+    }
+    for (let i = 0; i < changed.length; ++i) {
+      byTarget.delete(changed[i]);
+      if (acceptedByTarget.has(changed[i])) acceptedByTarget.set(changed[i], drawn[i]);
+    }
+    return true;
   }
 
   async function getMember(
@@ -468,6 +497,10 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   ) {
     const kept = byTarget.get(target);
     if (kept) return kept;
+    // a yield between the members made while nothing of the store is drawn (`particle-store.md` §2): many new targets
+    // several tasks, a frame waiting on one member's span, not all of them
+    if (!object && membersMade > 0) await yieldTo(ctx, 'Creating target members', membersMade);
+    membersMade += 1;
     const t = targets.get(target)!;
     const member = await createTargetMember(
       ctx,
@@ -504,7 +537,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       const t = store.pool.targets[m];
       if (t >= 0) like = await getMember(ctx, t, targets, theme, props);
     }
-    object = undefined;
+    dropObject();
     pool = [];
     shared = undefined;
     poolTargets = [];
@@ -561,6 +594,9 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     let scale = 0;
     for (const block of store.blockList) if (!coarse.has(block.key)) scale = Math.max(scale, block.maxScale);
     objectSphere.radius += reach * (scale || store.maxScale);
+    // placed: what fits the camera reads it, what culls and draws it the transient transform after it
+    // (`getDrawnBoundingSphere`)
+    if (!Mat4.isIdentity(placement)) Sphere3D.transform(objectSphere, objectSphere, placement);
     const o = last * 4;
     const b = poolBounds;
     const c = objectSphere.center;
@@ -571,6 +607,24 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     b[o + 3] = objectSphere.radius;
     ValueCell.update(pool[last].boundingSphere, Sphere3D.clone(objectSphere));
     countedMembers.add(last);
+  }
+
+  /**
+   * the object placed (`setTransform`): its `uObjectTransform` the transient transform after the placement (what the
+   * vertex stages, the cull and the sphere raster apply), its placement on it (`objectPlacement`)
+   */
+  function placeObject() {
+    if (!object) return;
+    const values = object.values as unknown as {
+      uObjectTransform: ValueCell<Mat4>;
+      objectPlacement: ValueCell<Mat4>;
+    };
+    const drawn = values.uObjectTransform;
+    if (!Mat4.areEqual(values.objectPlacement.ref.value, placement, 0)) {
+      ValueCell.update(values.objectPlacement, Mat4.copy(values.objectPlacement.ref.value, placement));
+    }
+    const transform = Mat4.mul(tmpTransform, preview, placement);
+    if (!Mat4.areEqual(drawn.ref.value, transform, 0)) ValueCell.update(drawn, Mat4.copy(drawn.ref.value, transform));
   }
 
   /** the layers for the store's pages (made again where they grew: all written) */
@@ -586,16 +640,6 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       grown = true;
     }
     return grown;
-  }
-
-  /** `block`'s store pages' texel ranges (its markers', colors by member) */
-  function pushBlockRanges(block: StoreBlock, ranges: number[]) {
-    for (let k = 0; k < block.pages.length; ++k) {
-      const lo = k << StorePageBits;
-      const hi = Math.min(block.count, lo + StorePageSize);
-      const at = block.pages[k] << StorePageBits;
-      ranges.push(at, at + hi - lo);
-    }
   }
 
   let colorScratch = new Uint8Array(0);
@@ -662,6 +706,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   ) {
     // a list with templates: its targets by the flattened list's ids (its templates' moved past the top list's), what
     // its themes and members are keyed by
+    membersMade = 0;
     const nested = ParticleNesting.hasTemplates(next);
     const targets = nested
       ? (ParticleNesting.getIdSpace(next).targetMapping as ReadonlyMap<number, ParticleTarget>)
@@ -675,7 +720,17 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       });
     const sizeChanged = !currentTheme || !SizeTheme.areEqual(theme.size, currentTheme.size);
     const colorChanged = !currentTheme || !ColorTheme.areEqual(theme.color, currentTheme.color);
-    const newMembers = propsChanged || sizeChanged || !currentTargets || !isSameTargets(currentTargets, targets);
+    // known ids given other targets: their members replaced in place where the store draws them as before (a list
+    // with templates: its templates' copies composed with their targets, all made again)
+    const changedTargets = currentTargets ? getChangedTargets(currentTargets, targets) : [];
+    const kept = !propsChanged && !sizeChanged && !!currentTargets;
+    const replaced =
+      kept && changedTargets.length > 0 && !nested && replacesInPlace(changedTargets, targets, props)
+        ? new Set(changedTargets)
+        : undefined;
+    const newMembers = !kept || (changedTargets.length > 0 && !replaced);
+    // an id mapped now that was not: a retargeted page's particles of it have no run in its block, written again
+    const gainedTargets = !!currentTargets && hasNewTargets(currentTargets, targets);
     if (newMembers) {
       byTarget = new Map();
       acceptedByTarget = new Map();
@@ -683,14 +738,14 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     // the same colors and by member before: the targets new since alone asked (a step's view: thousands of targets)
     const known = !colorChanged && byMember && !newMembers ? currentTargets : undefined;
     // a slot list of no pages (an empty view) keeps the mode: its theme colors no target, made again for the next
-    const memberColors = next.pages?.pages.length === 0 ? byMember : isByMember(theme, targets, known);
+    const memberColors = next.pages?.pages.length === 0 ? byMember : isByMember(theme, targets, known, replaced);
     const modeChanged = memberColors !== byMember;
     byMember = memberColors;
     // the same pages again (a theme, props or clipping changed): no page changed, not all of them written again
     const changes =
       !newMembers && !modeChanged && list
         ? list.pages && list.pages === next.pages
-          ? { from: list.pages, added: [], removed: [], posed: [] }
+          ? { from: list.pages, added: [], removed: [], posed: [], retargeted: [] }
           : ParticleSlots.getChanges(list, next)
         : undefined;
     // all made again (its pages, members and object): counted in timing mode, a cost of every page's
@@ -705,6 +760,23 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       written.push(store.add(page.start, page.list, page.start, placement, known?.box));
     };
     UserTiming.span('store: pages', () => {
+      // a replaced target's member filled again (`poolTargets` its no more, a free member's at its return); where its
+      // center moved, the blocks holding it written again (their poses composed with the center)
+      const recentered = new Set<number>();
+      if (changes && replaced) {
+        const moved = new Set<number>();
+        for (const t of replaced) if (store.pool.renew(t, placement.centerOf)) moved.add(store.pool.get(t));
+        for (let m = 0; m < poolTargets.length; ++m) if (replaced.has(poolTargets[m])) poolTargets[m] = -1;
+        if (moved.size > 0) {
+          for (const block of store.blockList) {
+            for (let i = 0; i < block.members.length; i += 2) {
+              if (!moved.has(block.members[i])) continue;
+              recentered.add(block.key);
+              break;
+            }
+          }
+        }
+      }
       if (changes) {
         for (const p of changes.removed) {
           store.remove(p.start);
@@ -715,12 +787,39 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
           add(p);
         }
         for (const p of changes.added) add(p);
+        // other targets alone (`Particle.withTargets`): its slots, poses and target ids the same, its block kept where no
+        // id is newly mapped (else written again, as posed); a known target given another `ParticleTarget` replaced
+        // above (its member, its blocks where its center moved) or all made again
+        for (const p of changes.retargeted) {
+          if (gainedTargets) {
+            store.remove(p.start);
+            add(p);
+          } else {
+            pages.set(p.start, p);
+          }
+        }
+        if (recentered.size > 0) {
+          for (const block of written) recentered.delete(block.key);
+          for (const key of recentered) {
+            if (!store.getBlock(key)) continue;
+            store.remove(key);
+            add(pages.get(key)!);
+          }
+        }
       } else if (nested) {
         addNested(next, placement, written);
-      } else {
-        ParticleSlots.forEachPage(next, add);
       }
     });
+    if (!changes && !nested) {
+      // all written (the first update, a reset): nothing of the store drawn, a yield between its pages
+      // (`particle-store.md` §2)
+      const all: ParticlePage[] = [];
+      ParticleSlots.forEachPage(next, (p) => all.push(p));
+      for (let k = 0; k < all.length; ++k) {
+        if (k > 0) await yieldTo(ctx, 'Writing particle pages', k, all.length);
+        UserTiming.span('store: pages', () => add(all[k]));
+      }
+    }
     const storeChanges = store.takeChanges();
     // appended one by one: a spread of a store's every page (a reset of a large view) is past the arguments' limit
     arrayExtend(pending.written, storeChanges.written);
@@ -800,25 +899,38 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     if (clearMarkers || storeChanges.copies.length > 0 || written.some((b) => b.template)) layoutCopyMarkers();
     if (clearMarkers) {
       markers.ref.value.array.fill(0);
-      setStoreMarkers(0);
+      ValueCell.updateIfChanged(markedCount, 0);
+      setStoreMarkers();
       TextureChanges.update(markers, undefined);
     } else if (written.length > 0 && storeCells.markerStatus.ref.value !== 0) {
       const writtenRanges: number[] = [];
       for (const block of written) pushBlockRanges(block, writtenRanges);
       const array = markers.ref.value.array;
-      for (let k = 0; k < writtenRanges.length; k += 2) array.fill(0, writtenRanges[k], writtenRanges[k + 1]);
-      setStoreMarkers(getMarkersAverage(array, store.pageCapacity * StorePageSize));
+      for (let k = 0; k < writtenRanges.length; k += 2) {
+        addMarkedCount(-getMarkedCount(array, writtenRanges[k], writtenRanges[k + 1]));
+        array.fill(0, writtenRanges[k], writtenRanges[k + 1]);
+      }
+      setStoreMarkers();
       TextureChanges.update(markers, writtenRanges);
     }
     // the copies' markers laid out again (cleared) or the store's changed
     setObjectMarkers(false);
 
     if (!object && pool.length > 0 && shared && poolState) {
-      object = createMergedRecordsRenderObject(poolType, shared as never, pool, poolState, materialId, {
-        gpuCulling: true,
-        source: createSource(),
-      });
+      // a state of its own, not its first member's: disposed when dropped, the members and later objects not
+      object = createMergedRecordsRenderObject(
+        poolType,
+        shared as never,
+        pool,
+        RenderableState.create(poolState),
+        materialId,
+        {
+          gpuCulling: true,
+          source: createSource(),
+        },
+      );
       occluderTiles = undefined;
+      placeObject();
     }
     // what its shown tiles hide (their opacities): the depth pyramid primed from it (`HiZPass.setOccluder`); a view's
     // step the last grid updated in place by the tiles it added and let go, not made again
@@ -1000,7 +1112,12 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     if (!marked) return false;
     for (const { copy } of templateCopies.get(of) ?? []) copyMarkers.include(copy, array);
     for (const { pages } of templateBlocks.get(of) ?? []) {
-      for (let i = 0; i < pages.length; ++i) array.fill(0, pages[i] << StorePageBits, (pages[i] + 1) << StorePageBits);
+      for (let i = 0; i < pages.length; ++i) {
+        const lo = pages[i] << StorePageBits;
+        const hi = (pages[i] + 1) << StorePageBits;
+        addMarkedCount(-getMarkedCount(array, lo, hi));
+        array.fill(0, lo, hi);
+      }
     }
     return true;
   }
@@ -1055,7 +1172,10 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       if (whole && action !== MarkerAction.Toggle) {
         for (const { key, pages } of blocks) {
           const indices = storeIndicesOf(key, pages, locals);
-          if (indices.length > 0) applyMarkerAction(array, SortedArray.ofSortedArray(indices), action);
+          if (indices.length === 0) continue;
+          addMarkedCount(-getMarkedCountAt(array, indices));
+          applyMarkerAction(array, SortedArray.ofSortedArray(indices), action);
+          addMarkedCount(getMarkedCountAt(array, indices));
         }
         storeChanged = true;
         // taken away: from a copy's own marks of them too
@@ -1103,10 +1223,10 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     const byCopies = markCopies(loci, action);
     const copiesChanged = byCopies.copies;
     // a template's marks in the store's markers: uploaded whole (a template's pages, its levels' too), its aggregates
-    // counted (`Visual.mark` not told)
+    // by the marked count its writers kept (`Visual.mark` not told)
     if (byCopies.store) {
       TextureChanges.update(markers, undefined);
-      setStoreMarkers(getMarkersAverage(markers.ref.value.array, capacity));
+      setStoreMarkers();
     }
     const storeChanged = markStore(loci, action, capacity) || byCopies.store;
     if (!copiesChanged && !storeChanged) return false;
@@ -1185,7 +1305,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         if (layers[key]) continue;
         const size = getCopyLayerSize(key);
         for (const [of, byCopy] of byTemplate) {
-          const span = getCopyLayerSpan(of);
+          const span = getCopyLayerSpan(templateBlocks.get(of));
           for (const st of byCopy.values()) if (st.block) room.bytes -= span * size;
         }
       }
@@ -1227,7 +1347,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         for (const t of store.templates) {
           const template = templateLists.get(t.key);
           if (!template) continue;
-          const blockBytes = getCopyLayerSpan(t.key) * size;
+          const blockBytes = getCopyLayerSpan(templateBlocks.get(t.key)) * size;
           const states = getCopyLayerStates(list, template, t.copies.tops, l.key, value, room, blockBytes);
           if (states.size > 0) byTemplate.set(t.key, states);
         }
@@ -1236,7 +1356,14 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       copyLayerStates.set(l.key, byTemplate);
     }
     if (!copyLayersWarned) copyLayersWarned = warnCopyLayerRoom(room, budget);
-    if (copiesChanged) writeCopyLayers();
+    if (copiesChanged) {
+      copyLayerBuffer = encodeCopyLayers(store.templates, copyLayerStates, {
+        templateOf,
+        levelOf: (key) => coarse.get(key),
+        countOf: (key) => pages.get(key)?.list.count ?? 0,
+      });
+      copyLayerVersion += 1;
+    }
     // the averages: the store's texels', at least a half where a copy has its own
     const average = (key: CopyLayerKey, get: (array: Uint8Array, count: number) => number) => {
       const cell = layerCells.get(StoreLayers.find((l) => l.key === key)!.tex)!;
@@ -1257,108 +1384,15 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     }
   }
 
-  /** a template's copy's block of layers in store indices (`writeCopyLayers`): its blocks' pages' spans, its levels' */
-  function getCopyLayerSpan(of: number) {
-    let span = 0;
-    for (const { pages: p } of templateBlocks.get(of) ?? []) {
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (let i = 0; i < p.length; ++i) {
-        lo = Math.min(lo, p[i]);
-        hi = Math.max(hi, p[i] + 1);
-      }
-      if (p.length > 0) span += (hi - lo) << StorePageBits;
-    }
-    return span;
+  /** the store's marked entries changed by `delta` (a writer of its markers other than `Visual.mark`) */
+  function addMarkedCount(delta: number) {
+    if (delta !== 0) ValueCell.update(markedCount, markedCount.ref.value + delta);
   }
 
-  /** the parts of `[start, end)` within sorted disjoint `ranges` (pairs) to `f` */
-  function forEachRangeIn(ranges: readonly number[], start: number, end: number, f: (s: number, e: number) => void) {
-    // the first range ending past start
-    let lo = 0;
-    let hi = ranges.length / 2;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (ranges[2 * mid + 1] <= start) lo = mid + 1;
-      else hi = mid;
-    }
-    for (let k = 2 * lo; k < ranges.length && ranges[k] < end; k += 2) {
-      f(Math.max(start, ranges[k]), Math.min(end, ranges[k + 1]));
-    }
-  }
-
-  /**
-   * The copies' own layers as the GPU reads them (`sCopyLayers`): per copy (the copy markers', a template's at each
-   * level) `CopyLayerKinds` pairs of words, none, a value (`CopyLayerValue`, its first byte) or a block
-   * (`CopyLayerBlock`, its first byte less its first store index times the size: by store index over its pages' span),
-   * then their bytes
-   */
-  function writeCopyLayers() {
-    let copyCount = 0;
-    for (const t of store.templates) copyCount += t.copies.tops.length;
-    const any = [...copyLayerStates.values()].some((m) => m.size > 0);
-    if (!any) {
-      copyLayerBuffer = new Uint32Array(0);
-      copyLayerVersion += 1;
-      return;
-    }
-    const wordCount = copyCount * CopyLayerKinds * 2;
-    const words: number[] = new Array(wordCount).fill(0);
-    const chunks: Uint8Array[] = [];
-    let at = wordCount * 4;
-    let c = 0;
-    for (const t of store.templates) {
-      const of = templateOf(t.key);
-      const level = coarse.get(t.key);
-      const count = pages.get(t.key)?.list.count ?? 0;
-      // the block's span of store indices
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (let i = 0; i < t.pages.length; ++i) {
-        lo = Math.min(lo, t.pages[i] << StorePageBits);
-        hi = Math.max(hi, (t.pages[i] + 1) << StorePageBits);
-      }
-      for (let k = 0; k < t.copies.tops.length; ++k, ++c) {
-        StoreLayers.forEach((l, kind) => {
-          const state = copyLayerStates.get(l.key)?.get(of)?.get(k);
-          if (!state) return;
-          const size = getCopyLayerSize(l.key);
-          const o = 2 * (c * CopyLayerKinds + kind);
-          let bytes: Uint8Array;
-          if (state.value) {
-            bytes = state.value;
-            words[o] = CopyLayerValue;
-            words[o + 1] = at;
-          } else {
-            bytes = new Uint8Array((hi - lo) * size);
-            const block = state.block!;
-            for (let i = 0; i < count; ++i) {
-              const local = level ? level.indices[i] : i;
-              const index = (t.pages[i >> StorePageBits] << StorePageBits) + (i & (StorePageSize - 1));
-              bytes.set(block.subarray(local * size, local * size + size), (index - lo) * size);
-            }
-            words[o] = CopyLayerBlock;
-            words[o + 1] = (at - lo * size) | 0;
-          }
-          chunks.push(bytes);
-          at += (bytes.length + 3) & ~3;
-        });
-      }
-    }
-    const buffer = new Uint8Array(at);
-    const head = new Uint32Array(buffer.buffer, 0, wordCount);
-    for (let i = 0; i < wordCount; ++i) head[i] = words[i] >>> 0;
-    let offset = wordCount * 4;
-    for (const bytes of chunks) {
-      buffer.set(bytes, offset);
-      offset += (bytes.length + 3) & ~3;
-    }
-    copyLayerBuffer = new Uint32Array(buffer.buffer);
-    copyLayerVersion += 1;
-  }
-
-  /** the store's markers' aggregates by their average (`storeCells`; a status of 0 or -1) */
-  function setStoreMarkers(average: number) {
+  /** the store's markers' aggregates by their marked count (`storeCells`; a status of 0 or -1) */
+  function setStoreMarkers() {
+    const capacity = store.pageCapacity * StorePageSize;
+    const average = capacity === 0 ? 0 : markedCount.ref.value / capacity;
     const status = average === 0 ? 0 : -1;
     ValueCell.updateIfChanged(storeCells.markerAverage, average);
     ValueCell.updateIfChanged(storeCells.markerStatus, status);
@@ -1425,6 +1459,14 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     update,
     applyState(apply) {
       if (object) apply(object);
+    },
+    setTransform(transform, transient) {
+      const placed = !Mat4.areEqual(placement, transform, 0);
+      Mat4.copy(placement, transform);
+      Mat4.copy(preview, transient);
+      placeObject();
+      // its bounds placed again (the last member's: read at the object's next sync)
+      if (placed && list && object) setObjectBounds(list);
     },
     updateClip(clip) {
       // the object's alone (what draws and what the cull reads; its clip cells the shared values'): the members' records
