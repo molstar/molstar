@@ -30,3 +30,8 @@ background plane and tethers, drawn by the text renderable in WebGL (`gl/webgl/s
 - **The overlay's planes** fit screen-sized text at its bounds grown by its depth offset at the size a unit has at the
   bounds' far side (`overlay-helper.ts`): its quads face the camera at their labels' depths, so only that offset reaches
   further in depth on screen.
+- **The main scene's planes do not hold the depth offset of screen-sized text**: there it is `offsetZ` times the view
+  size of a CSS pixel at the label's depth, unbounded as the view zooms out, and the planes are fitted from the world
+  bounds alone (only the overlay adds the offset). So a label drawn in the main scene with `offsetZ` > 0 can pass the
+  near plane and be cut zoomed out. Why: the scene's bounds stay independent of the camera (a camera's fit and the
+  culling read them). A label that must not be cut is drawn in the overlay, or with `offsetZ` 0.

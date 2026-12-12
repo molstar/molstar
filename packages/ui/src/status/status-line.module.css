@@ -126,10 +126,11 @@
   text-overflow: ellipsis;
 }
 
-/* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. */
+/* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. They shrink with
+   the label, by the same weight (as both did before the words shrank): only the words wait for the label's cut. */
 .parts {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 1000 auto;
   gap: var(--msui-space-2);
   min-width: 0;
   overflow: hidden;
@@ -144,6 +145,8 @@
   text-overflow: ellipsis;
 }
 
+/* What a message offers (Retry, Show): a quiet button each, after the body, before the ✕; its label is never cut
+   (styles §2). The message's ink, the weight of an action. */
 .action {
   flex: none;
   height: var(--msui-row);

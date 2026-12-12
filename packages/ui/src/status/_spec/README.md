@@ -86,8 +86,8 @@ right); the views are standalone.
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
   shows (hidden by its attribute; the click reads the latest `abort`); its parts after its label, muted, each its label
   and progress (`labels.progress`), one made per id. **Short of room**, the label is cut first, to its first word
-  (`8ch`, a fade); then its words shrink, ending in an ellipsis inside the line. Why: left whole, the line's clip cut
-  them mid-glyph; the whole text is the tip's (styles §10).
+  (`8ch`, a fade), its parts with it (by the same weight); then its words shrink, ending in an ellipsis inside the line.
+  Why: left whole, the line's clip cut them mid-glyph; the whole text is the tip's (styles §10).
 - **`StatusTask.listOnly`**: a part for the tasks list only, not a part in its root's pill (an engine step); the pill's
   words are an element of their own, so the label is cut first.
 - **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list
