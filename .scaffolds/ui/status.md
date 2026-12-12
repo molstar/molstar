@@ -18,7 +18,7 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Open
 
-- `slice-8` planned (`execution/slice-8/plan.md`): a task's words that shrink, the stage compact by the
+- `slice-8` built and merged, at its last gate (the author's end review) (`execution/slice-8/plan.md`): a task's words that shrink, the stage compact by the
   area beside a docked column, a tip's words spaced (from the graphics scaffold's needs); at its Gate 0.
 - Carried: slice-7's carried items (a vector's axis names, an open band's cost a splitter frame) are in
   `execution/slice-7/fixes.md` (Carried).
@@ -34,4 +34,4 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Next
 
-`slice-8`'s Gate 0, then its one lane.
+`slice-8`'s last gate: the author's end review (its look in the stories and the struct viewer).

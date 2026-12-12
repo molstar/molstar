@@ -10,7 +10,8 @@
 - [x] **SPHERE** (`briefs/sphere.md`, fast) a Ritter sphere beside the helper (b119a9ffd, e1a3112e6; merged 076ed3bd5)
 - [x] **BYTES** (`briefs/bytes.md`, fast) bytes across realms (2b7de2ca3, f18ba6ddf)
 - [x] **INPUT** (`briefs/input.md`, strong) the wheel's modifiers and pixels; the pinch's centre (f53e1b185, efb1772be; I1 carried: below)
-- [ ] GATE 1: all merged; the wheel and pinch tried by hand
+- [x] GATE 1: all merged; the wheel and pinch tried by hand (merged 076ed3bd5; the hand try carried to GATE last, the
+      author's end review: no hand here)
 
 <!-- Last stage -->
 - [x] **the measurements**: the Ritter sphere at 100 k (0.73 ms, the best of 3)

@@ -17,8 +17,10 @@ None yet.
 
 ## Next
 
-1. GATE 0: the author answers the plan's questions 1–2.
-2. `loop.md` filled; SURVEY started after slice-2 has merged.
+1. GATE last: the author's end review (the open questions below; the findings' departures); the looks and hand
+   tries the checklist leaves unticked, by the author or carried.
+2. FINALIZE: `foldback.md` with the decision alone (no fold-back this run), the record, this file's closing line,
+   the followups into the package's `TODO.md`.
 
 ## Blockers and open questions
 

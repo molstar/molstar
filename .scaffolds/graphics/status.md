@@ -2,7 +2,8 @@
 
 `@molstar/graphics` is Mol\*'s drawing layer, specified in `packages/graphics/_spec/` (today its README and
 `effects.md`). This scaffold is partial and new: its designs describe the areas the first works touch, as they stand on
-`master`. `slice-1` closed (the page store's leak); four works are planned. Each starts at its Gate 0, where the author answers the plan's
+`master`. `slice-1` closed (the page store's leak); `slice-2` to `slice-5` built, reviewed and merged on the integration branch,
+each at its last gate: the author's end review. Each starts at its Gate 0, where the author answers the plan's
 questions (the public API ones among them).
 
 ## Built
@@ -26,10 +27,10 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 
 | Work | Items | Folder |
 |---|---|---|
-| `slice-2` | a mark without a pass over every slot (G2); the first members and merged renderable paced (G3) | `execution/slice-2/` |
-| `slice-3` | a target's geometry replaced in place (G4, after the model scaffold's `slice-1`, M1); text sized in screen pixels (G5) | `execution/slice-3/` |
-| `slice-4` | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
-| `slice-5` | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
+| `slice-2` (built; last gate) | a mark without a pass over every slot (G2); the first members and merged renderable paced (G3) | `execution/slice-2/` |
+| `slice-3` (built; last gate) | a target's geometry replaced in place (G4, after the model scaffold's `slice-1`, M1); text sized in screen pixels (G5) | `execution/slice-3/` |
+| `slice-4` (built; last gate) | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
+| `slice-5` (built; last gate) | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
 
 Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across
 realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `../core/execution/slice-5/`;
@@ -38,5 +39,5 @@ realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `..
 
 ## Next
 
-`slice-2`'s Gate 0, then MARK and PACE; core's
-`slice-5` and ui's `slice-8` may run beside any of these (no shared file). `slice-4`'s zoom reads the wheel as it is and gains from core's G8 when both land; neither waits.
+The author's end review of `slice-2` to `slice-5` (each `state.md`: its open questions, departures and looks); then
+each closes. Core's `slice-5` I1 (the wheel's modifiers) waits on a decision with the trackball's zoom binding.

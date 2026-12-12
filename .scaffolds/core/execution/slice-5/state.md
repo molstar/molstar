@@ -17,8 +17,10 @@ None yet.
 
 ## Next
 
-1. GATE 0: the authors answer the plan's questions 1–5 and agree the draft.
-2. `loop.md` filled; the checks' scope widened; SPHERE, BYTES and INPUT started, each on its own branch.
+1. GATE last: the author's end review (the open questions below; the findings' departures); the looks and hand
+   tries the checklist leaves unticked, by the author or carried.
+2. FINALIZE: `foldback.md` with the decision alone (no fold-back this run), the record, this file's closing line,
+   the followups into the package's `TODO.md`.
 
 ## Blockers and open questions
 

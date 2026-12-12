@@ -8,7 +8,7 @@
 <!-- Stage 1 -->
 - [x] **TARGETS** (`briefs/targets.md`, strong) the model's `retargeted`; members replaced in place, no reset (T1 the model scaffold's `slice-1`; 95ab873e5, 593eab641; merged 1cc80007f)
 - [x] **TEXT** (`briefs/text.md`, strong) `screenSize` on both backends; bounds; the drawing cases (993de6798..5d912ca5f; merged b8cce5eb5)
-- [ ] GATE 1: both merged; the drawing cases seen; the workspace's quick lane
+- [x] GATE 1: both merged; the drawing cases seen; the workspace's quick lane (a5f33a7ee: the Dawn images read; the quick lane green)
 
 <!-- Last stage -->
 - [ ] **the look**: a label at three zooms in the struct viewer, light and dark
