@@ -78,7 +78,11 @@ function createGraphics(): GraphicsContext {
 function create() {
   const provider = ParticleTargetRepresentationProvider;
   return provider.factory(
-    { graphics: createGraphics(), colorThemeRegistry: ColorTheme.createRegistry(), sizeThemeRegistry: SizeTheme.createRegistry() },
+    {
+      graphics: createGraphics(),
+      colorThemeRegistry: ColorTheme.createRegistry(),
+      sizeThemeRegistry: SizeTheme.createRegistry(),
+    },
     provider.getParams,
   );
 }
