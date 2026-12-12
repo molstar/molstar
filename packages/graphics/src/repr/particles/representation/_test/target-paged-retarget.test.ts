@@ -11,6 +11,7 @@ import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { type ParticlePage, ParticleSlots } from '@molstar/model/model/particles/particle-slots';
 import { Theme } from '@molstar/graphics/theme/theme';
+import { Color } from '@molstar/core/util/color';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { ParticleTargetRepresentationParams } from '../target/common.js';
 import { ParticlePageStore } from '../target/page-store.js';
@@ -76,6 +77,15 @@ function retarget(before: ParticleList, list: ParticleList, mapping: ReadonlyMap
 function memberSphere(paged: TargetSlotsObject, target: number) {
   const m = paged.store.pool.get(target);
   return paged.renderObject!.merged.records[m].invariantBoundingSphere.ref.value;
+}
+
+/** the color of `target`'s member's record (its object color, `setMemberColor`), rgb */
+function memberColor(paged: TargetSlotsObject, target: number) {
+  const m = paged.store.pool.get(target);
+  const record = paged.renderObject!.merged.records[m] as unknown as {
+    tColor: { ref: { value: { array: Uint8Array } } };
+  };
+  return Array.from(record.tColor.ref.value.array.subarray(0, 3));
 }
 
 /** `target`'s member's sphere in a store made with `mapping` from the start */
@@ -184,6 +194,102 @@ describe('a page store given another target for a known id', () => {
     expect(paged.store.pool.get(3)).toBe(m);
     expect(memberSphere(paged, 3)).toEqual(await freshSphere(mapping, 3));
     expect(Array.from(paged.store.pool.centers.subarray(m * 3, m * 3 + 3))).toEqual([5, 0, 0]);
+  });
+
+  it('colors a replaced member by its target again where the theme colors by member, the others kept', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const targets = new Map([
+      [1, site()],
+      [2, site()],
+      [3, site()],
+    ]);
+    // colors by member (`targetColor`), read again for a replaced target
+    const colors = new Map([
+      [1, Color(0xff0000)],
+      [2, Color(0x00ff00)],
+      [3, Color(0x0000ff)],
+    ]);
+    const byTarget: Theme = { ...theme, color: { ...theme.color, targetColor: (t: number) => colors.get(t) } as never };
+    const list = createList(targets);
+    const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
+    await paged.update(ctx, before, byTarget, props);
+    const object = paged.renderObject!;
+    expect(memberColor(paged, 2)).toEqual([0, 255, 0]);
+
+    colors.set(2, Color(0xffff00));
+    await paged.update(ctx, retarget(before, list, new Map(targets).set(2, site(3))), byTarget, props);
+    expect(paged.renderObject).toBe(object);
+    expect(memberColor(paged, 2)).toEqual([255, 255, 0]);
+    expect(memberColor(paged, 1)).toEqual([255, 0, 0]);
+    expect(memberColor(paged, 3)).toEqual([0, 0, 255]);
+  });
+
+  it('replaces several targets in one update: each member, the pages of those whose center moved alone', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const targets = new Map([
+      [1, site()],
+      [2, site()],
+      [3, site()],
+    ]);
+    const list = createList(targets);
+    const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
+    await paged.update(ctx, before, theme, props);
+    const store = paged.store;
+    const object = paged.renderObject!;
+    const m1 = store.pool.get(1);
+    const m3 = store.pool.get(3);
+
+    // target 1 spread wider (its center kept), target 3 moved
+    const mapping = new Map(targets).set(1, site(3)).set(3, site(1, 5));
+    const next = retarget(before, list, mapping);
+    const add = vi.spyOn(ParticlePageStore.prototype, 'add').mockClear();
+    const replace = vi.spyOn(object.merged, 'replaceGeometry');
+    await paged.update(ctx, next, theme, props);
+    expect(paged.store).toBe(store);
+    expect(paged.renderObject).toBe(object);
+    expect(replace.mock.calls.map((c) => c[0]).sort()).toEqual([m1, m3].sort());
+    expect(add.mock.calls.map((c) => c[0])).toEqual([8]);
+    expect(memberSphere(paged, 1)).toEqual(await freshSphere(mapping, 1));
+    expect(memberSphere(paged, 3)).toEqual(await freshSphere(mapping, 3));
+  });
+
+  it('replaces a target in place while another is gained in the same update', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const targets = new Map([
+      [1, site()],
+      [2, site()],
+      [3, site()],
+    ]);
+    /** 16 particles, 12–15 of target 4 (in the catalog from the start, mapped once gained) */
+    const listOf = (mapping: ReadonlyMap<number, ParticleTarget>): ParticleList => ({
+      ...createList(mapping),
+      count: 16,
+      targets: Int32Array.from({ length: 16 }, (_, i) => 1 + Math.floor(i / 4)),
+      targetInfo: new Map([1, 2, 3, 4].map((id) => [id, { name: `${id}` }])),
+      coordinates: Float32Array.from({ length: 16 * 3 }, (_, k) => k * 4),
+    });
+    const list = listOf(targets);
+    const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
+    await paged.update(ctx, before, theme, props);
+    const store = paged.store;
+    const object = paged.renderObject!;
+    const m2 = store.pool.get(2);
+
+    // target 2 spread wider, target 4 gained with a page of its own
+    const mapping = new Map(targets).set(2, site(3)).set(4, site());
+    const after = listOf(mapping);
+    const pages = before.pages!.pages.map((p) => ({ start: p.start, list: Particle.withTargets(p.list, mapping) }));
+    const next = ParticleSlots.create(after, 64, [...pages, pageOf(after, 12, 16)], before);
+    const replace = vi.spyOn(object.merged, 'replaceGeometry');
+    await paged.update(ctx, next, theme, props);
+    expect(paged.store).toBe(store);
+    expect(paged.renderObject).toBe(object);
+    expect(store.pool.get(2)).toBe(m2);
+    expect(replace.mock.calls.map((c) => c[0])).toContain(m2);
+    expect(memberSphere(paged, 2)).toEqual(await freshSphere(mapping, 2));
+    // the gained target drawn: its member and its page's particles in the store
+    expect(store.pool.get(4)).toBeGreaterThanOrEqual(0);
+    expect(store.getBlock(12)).toBeDefined();
   });
 
   it('makes all again where the target is turned to a geometry the store does not draw', async () => {

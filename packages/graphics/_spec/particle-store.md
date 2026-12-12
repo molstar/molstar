@@ -33,10 +33,10 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 - **What replaces in place**: a known target id given another `ParticleTarget` the store draws as before (a flat
   list's): its member made again from the new target, its record filled again and its geometry replaced
   (`Merged.replaceGeometry`), as a slot given another target; the store, its pages and the object kept. Where the new
-  target's center is another, the member's center is set and the blocks holding it are written again; a free member it
-  had is filled and centered again at its return. Why: a block's poses are composed about its members' centers, and a
-  free member keeps its last target's values for that target's return. A list with templates makes all again: its copies
-  are composed with their templates' targets.
+  target's center is another, the member's center is set and the blocks holding it are written again, their marks there
+  cleared as a page's written again; a free member it had is filled and centered again at its return. Why: a block's
+  poses are composed about its members' centers, and a free member keeps its last target's values for that target's
+  return. A list with templates makes all again: its copies are composed with their templates' targets.
 - **What the store drops is disposed**: the object a reset, a grown pool or `destroy` drops is marked disposed
   (`state.disposed`) when dropped, and nothing draws it after. Why: the passes that hold buffers for an object (the
   sphere raster's kernels, [sphere-raster.md](sphere-raster.md) §2) release them by that flag alone. An update
@@ -60,9 +60,10 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 - **The transform** places the object as `Visual.setTransform` places a visual. Its poses stay in the list's frame (the
   cull composes them as a translation, a uniform scale and a rotation, which a general matrix is not), so the placement
   is drawn by the object's `uObjectTransform`, the transient transform after it: the vertex stages, the paged cull and
-  the sphere raster apply it, the spheres' radii scaled with the centers. Its bounds (the last member's) are placed:
-  what fits the camera reads them; the drawn bounds apply the transient part alone (`objectPlacement`,
-  `getDrawnBoundingSphere`). Picks and marks go by slot, unchanged. The store keeps it for the objects it makes later (a
-  reset); the identity by default.
+  the sphere raster apply it, the spheres' radii scaled with the centers by the transform's x axis, as the shaders read
+  an instance's scale. A non-uniform scale is not supported: the radii follow its x axis, the cull its largest
+  (conservative). Its bounds (the last member's) are placed: what fits the camera reads them; the drawn bounds apply the
+  transient part alone (`objectPlacement`, `getDrawnBoundingSphere`). Picks and marks go by slot, unchanged. The store
+  keeps it for the objects it makes later (a reset); the identity by default.
 - **Its occluder grid** is in the list's frame: an object whose `uObjectTransform` is not the identity primes no depth
   pyramid from it.
