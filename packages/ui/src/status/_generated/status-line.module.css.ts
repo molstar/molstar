@@ -144,7 +144,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   min-width: 0;
   color: var(--msui-status-muted, var(--msui-text-muted));
   white-space: nowrap;
-  flex: 0 auto;
+  flex: 0 1000 auto;
   display: flex;
   overflow: hidden;
 }

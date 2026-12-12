@@ -6,7 +6,8 @@
 
 // A task's words in a narrow line in Chromium (status §2), by hand (`pnpm -C packages/ui test:browser`): roomy, the
 // label and its words whole; narrow, the label cut first, to its first word, then the words shrinking to an ellipsis;
-// nothing runs past the line (its clip never cuts a glyph). The page is `task-words.fixture.tsx` (`openFixture`).
+// nothing runs past the line (its clip never cuts a glyph); a task's parts shrink with its label. The page is
+// `task-words.fixture.tsx` (`openFixture`).
 
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -48,4 +49,11 @@ describe('a task’s words in a line in Chromium', () => {
       expect(m.wordsWidth).toBeGreaterThan(0);
       expect(m.past).toBeLessThanOrEqual(0.5);
     });
+
+  it('narrow, a task with parts: its label and its parts shrink together, the label not cut to its minimum first', async () => {
+    const m = await page.evaluate(() => window.taskWords.measureParts());
+    console.log(`parts: ${JSON.stringify(m)}`);
+    expect(m.partsWidth).toBeLessThan(m.partsWhole - 1);
+    expect(m.labelWidth).toBeGreaterThan(m.labelMin + 1);
+  });
 });

@@ -11,6 +11,7 @@
 
 import '../../styles/base.js';
 import { render } from '../../dom/index.js';
+import type { ReadonlyState } from '@molstar/core/reactive';
 import { state } from '../../state.js';
 import { adoptStyles } from '../../styles/registry.js';
 import { TaskPill } from '../status-line.js';
@@ -22,6 +23,15 @@ const Widths = [480, 200, 180];
 
 const task = state<StatusTask | undefined>({ id: 'download', label: Label, progress: 0.4, detail: Words, abort() {} });
 
+// a task with parts and no words of its own (indeterminate): its label and its parts shrink together
+const PartsWidth = 300;
+const partTasks: Record<string, ReadonlyState<StatusTask | undefined>> = {
+  download: state<StatusTask | undefined>({ id: 'download', label: 'Download', progress: 0.4 }),
+  parse: state<StatusTask | undefined>({ id: 'parse', label: 'Parse', progress: 0.1 }),
+};
+const withParts = state<StatusTask | undefined>({ id: 'load', label: Label, abort() {} });
+const partIds = state<readonly string[] | undefined>(['download', 'parse']);
+
 function Page() {
   return (
     <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px;">
@@ -30,6 +40,9 @@ function Page() {
           <TaskPill task={task} />
         </div>
       ))}
+      <div id="parts" style={`width: ${PartsWidth}px; overflow: hidden;`}>
+        <TaskPill task={withParts} parts={partIds} part={(id) => partTasks[id]} />
+      </div>
     </div>
   );
 }
@@ -84,6 +97,33 @@ function measure(w: number): {
   };
 }
 
+/** The width (px) `el` takes unshrunk: a copy of it laid out alone, as wide as its content. */
+function wholeWidth(el: HTMLElement): number {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.style.cssText = 'position: absolute; visibility: hidden; width: max-content;';
+  el.parentElement!.append(copy);
+  const w = copy.getBoundingClientRect().width;
+  copy.remove();
+  return w;
+}
+
+/**
+ * The pill with parts in its narrow line: its label's box and its minimum (8ch), its parts' box and their whole width.
+ */
+function measureParts(): { labelWidth: number; labelMin: number; partsWidth: number; partsWhole: number } {
+  const line = document.getElementById('parts');
+  const pill = line?.querySelector<HTMLElement>('[data-task]');
+  const parts = pill?.querySelector<HTMLElement>('[role="progressbar"]')?.previousElementSibling;
+  const label = parts?.previousElementSibling?.previousElementSibling;
+  if (!(parts instanceof HTMLElement) || !(label instanceof HTMLElement)) throw new Error('no task pill with parts');
+  return {
+    labelWidth: label.getBoundingClientRect().width,
+    labelMin: textWidth(label, '00000000'),
+    partsWidth: parts.getBoundingClientRect().width,
+    partsWhole: wholeWidth(parts),
+  };
+}
+
 declare global {
   interface Window {
     taskWords: typeof taskWords;
@@ -97,5 +137,6 @@ const taskWords = {
     return !!document.querySelector('[data-task]');
   },
   measure,
+  measureParts,
 };
 window.taskWords = taskWords;
