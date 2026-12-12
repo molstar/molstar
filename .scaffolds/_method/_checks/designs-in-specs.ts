@@ -9,8 +9,7 @@
 // `design-only: <reason>`. Designs with no decision heading (plans, catalogs, the vision) are not checked.
 // A plain bullet (no bold lead) is a section too, by the start of its text, read only when no heading or bold lead
 // matches: a rule kept in a list of plain bullets is pointed at by its words, not by the heading above it, so a row
-// fails until the bullet is written (slice-3's fold-back of the core scaffold: a row at a heading passed before its
-// lane wrote anything).
+// fails until the bullet is written (a row at a heading passes before its lane writes anything).
 // A pointer must be unambiguous: when its text starts more than one heading or bold lead of the spec, it fails and
 // names the candidates with their headings, unless exactly one of them is the pointer's whole text (and its immediate
 // heading the pointer's last heading's whole text, when it names one); a heading above it in the pointer settles it,
@@ -20,7 +19,8 @@
 // The method's, not an instance's: the rule holds for every scaffold that governs code. The instance's part is
 // `<instance>/_checks/designs-in-specs.json`, required: `{ "specs": { "<key>": "<path of a _spec file>" },
 // "pending": ["<design file name without .md>"] }`; `pending` lists the designs not yet reconciled and only shrinks.
-// A spec that does not exist yet reads as one with no sections.
+// A spec that does not exist yet reads as one with no sections. A key is one spec file, of letters, digits, `-` and `/`
+// (`lang`, `lang/identity`): a module whose rules sit in several files keys each, so a row names the file it is in.
 // Usage: designs-in-specs.ts [root] --instance .scaffolds/<name> [--worklist] [--self-check]
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -232,7 +232,7 @@ for (const f of trackedFiles(ROOT)) {
       const cells = row.split("|").slice(1, -1).map((c) => c.trim());
       const where = cells[1] ?? "";
       if (/^design-only:\s*\S/.test(where)) continue;
-      const m = /^`?([a-z-]+)`?\s*›\s*(.+)$/.exec(where);
+      const m = /^`?([a-z0-9/-]+)`?\s*›\s*(.+)$/.exec(where);
       if (!m || !((m[1] as string) in SPECS)) {
         own.push(`${f}: "${cells[0]}": where is neither "<spec> › <section>" nor "design-only: <reason>"`);
         continue;
