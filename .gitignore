@@ -20,3 +20,20 @@ dev.pem
 dev-key.pem
 
 data/sym/syminfo.lib
+
+# Local artifacts of the v6 branch, ignored here so switching between v5 and v6 leaves a clean tree
+apps/docs/dist/
+apps/docs/.astro/
+.pnpm-store/
+.vitest/
+.cache/
+.benchmark/
+storybook-static/
+debug-storybook.log
+mise.local.toml
+.env.local
+data/large/
+**/*.tsbuildinfo
+.scaffolds/**/tmp/
+.scaffolds/**/shots/
+.scaffolds/struct/execution/foundations/references/
