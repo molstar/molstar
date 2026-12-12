@@ -1,9 +1,9 @@
 # Checklist: slice-4
 
 <!-- Stage 0: designs -->
-- [ ] `loop.md` filled from the method's template for this work
+- [x] `loop.md` filled from the method's template for this work
 - [ ] [drafts/options.md](drafts/options.md) and its review
-- [ ] GATE 0: the draft agreed, the plan agreed, questions 1–5 answered (the author's words in the tick's commit)
+- [x] GATE 0: the draft agreed, the plan agreed, questions 1–5 answered (the author's words in the tick's commit)
 
 <!-- Stage 1 -->
 - [ ] **PLACE** (`briefs/place.md`, strong) the store placed by the representation's transform

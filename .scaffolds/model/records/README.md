@@ -15,4 +15,4 @@ edited afterwards. The work folder stays in `execution/` after its close.
 
 | Work | Record |
 |---|---|
-| none yet | |
+| slice-1 | [2026-12-12-retargeted-pages.md](slice-1/2026-12-12-retargeted-pages.md) |

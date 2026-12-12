@@ -123,3 +123,8 @@ trackball's zoom reads it in graphics' slice-4 where it lands.
 
 Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
 "i think we can skip foldbacks for this run; this is fairly routine stuff").
+
+Gate 0 answered 2026-12-12 as recommended, questions 2, 3 and 5 (1 and 4 answered before), the drafts agreed: the author, 2026-12-12: "yes, continue with all the work planned here; this should not need my supervision; i will go
+though it in the end"). Each answer stands for the
+author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
+smaller change.

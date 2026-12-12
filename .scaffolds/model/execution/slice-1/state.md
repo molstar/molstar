@@ -4,8 +4,7 @@ Branch: `claude/upstream-needs-179c8b`   Head: the slice's records commit, after
 
 ## Where it stands
 
-GATE 0 agreed; RETARGET built, reviewed and merged on the integration branch (run in place); GATE 1 ticked. Left:
-GATE last and FINALIZE (no fold-back this run, the author's word).
+Closed: RETARGET merged, every gate ticked, no fold-back; the followup in `packages/model/TODO.md`.
 
 ## In progress
 
@@ -17,9 +16,7 @@ Nothing.
 
 ## Next
 
-1. GATE last: the author reads the slice (the changelog entry `.v6/changelogs/model-retargeted-pages.md`).
-2. FINALIZE: `foldback.md` with the decision alone; the record; this file's closing line. Then the graphics
-   scaffold's `slice-3` may start its TARGETS lane.
+None here: the graphics scaffold's `slice-3` TARGETS may start.
 
 ## Followups
 
@@ -35,3 +32,5 @@ None.
 
 `pnpm test:unit packages/model/src/model/particles packages/graphics/src/repr/particles`; the instance's checks.
 Green on 2026-12-12.
+
+Closed 2026-12-12: records/slice-1/2026-12-12-retargeted-pages.md

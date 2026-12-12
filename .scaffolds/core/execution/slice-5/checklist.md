@@ -1,9 +1,9 @@
 # Checklist: slice-5
 
 <!-- Stage 0 -->
-- [ ] `loop.md` filled from the method's template for this work
+- [x] `loop.md` filled from the method's template for this work
 - [ ] [drafts/outside-repr.md](drafts/outside-repr.md) and its review
-- [ ] GATE 0: the draft agreed into `design/`, the plan agreed, questions 1–5 answered (the author's words in the tick's commit)
+- [x] GATE 0: the draft agreed into `design/`, the plan agreed, questions 1–5 answered (the author's words in the tick's commit)
 - [ ] the manifest's checks' scope and `_checks/` files take `util/input/`, `util/type-helpers.ts`, `math/geometry/`
 
 <!-- Stage 1 -->

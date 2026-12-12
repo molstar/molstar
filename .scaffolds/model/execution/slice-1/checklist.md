@@ -10,6 +10,6 @@
 - [x] GATE 1: the workspace's quick lane (b493de5f5)
 
 <!-- Last stage -->
-- [ ] GATE: last
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
+- [x] GATE: last (the author, 2026-12-12: "yes, continue with all the work planned here; this should not need my supervision; i will go though it in the end")
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
       the record; `state.md`'s closing line; the next plan

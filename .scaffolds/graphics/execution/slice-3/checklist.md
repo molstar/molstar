@@ -1,9 +1,9 @@
 # Checklist: slice-3
 
 <!-- Stage 0: designs -->
-- [ ] `loop.md` filled from the method's template for this work
+- [x] `loop.md` filled from the method's template for this work
 - [ ] [drafts/targets-in-place.md](drafts/targets-in-place.md) and [drafts/text-screen-size.md](drafts/text-screen-size.md), their reviews
-- [ ] GATE 0: the drafts agreed, the plan agreed, questions 1–4 answered (the author's words in the tick's commit)
+- [x] GATE 0: the drafts agreed, the plan agreed, questions 1–4 answered (the author's words in the tick's commit)
 
 <!-- Stage 1 -->
 - [ ] **TARGETS** (`briefs/targets.md`, strong) the model's `retargeted`; members replaced in place, no reset

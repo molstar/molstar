@@ -1,8 +1,8 @@
 # Checklist: slice-5
 
 <!-- Stage 0: designs -->
-- [ ] `loop.md` filled from the method's template for this work
-- [ ] GATE 0: the plan agreed, questions 1–2 answered (the author's words in the tick's commit)
+- [x] `loop.md` filled from the method's template for this work
+- [x] GATE 0: the plan agreed, questions 1–2 answered (the author's words in the tick's commit)
 - [ ] **SURVEY** (`briefs/survey.md`, strong) the cases drawn as the pass stands; the code behind each edge
 - [ ] `drafts/edges.md` with the survey's images as its mock, and its review
 - [ ] GATE 0b: the draft agreed

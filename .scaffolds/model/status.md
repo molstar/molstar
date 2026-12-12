@@ -1,7 +1,7 @@
 # @molstar/model: status
 
 `@molstar/model` is Mol\*'s molecular data without graphics, specified in `packages/model/_spec/`. This scaffold is
-partial and new: its one design describes the particle slot lists as they stand on `master`; one work is planned.
+partial and new: its one design describes the particle slot lists. `slice-1` closed (retargeted pages); no work is open.
 
 ## Built
 
@@ -9,6 +9,7 @@ partial and new: its one design describes the particle slot lists as they stand 
 |---|---|---|
 | scaffold | the instance, its manifest, its checks | [principles/README.md](principles/README.md), [AGENTS.md](AGENTS.md) |
 | sources | the code read, one need restated (M1) | [sources/README.md](sources/README.md) |
+| retargeted pages | a page given other targets alone kept by the next version (`slice-1`) | `packages/model/_spec/model.md` section 5 |
 | designs | slot lists and a version's changes, as they stand | [design/README.md](design/README.md) |
 
 ## Covered and not covered
@@ -22,9 +23,8 @@ queries, volumes, sequences, custom properties, formats, the particle tiles, vie
 
 | Work | Items | Folder |
 |---|---|---|
-| `slice-1` | a page whose targets alone changed kept by a slot list's next version (M1) | `execution/slice-1/` |
+| none | | |
 
 ## Next
 
-`slice-1`'s Gate 0, then its one lane. The graphics scaffold's `slice-3` (a target's geometry replaced in place) builds
-on it: its TARGETS lane waits for this slice's merge.
+None planned here; a work joins with a need in the package.
