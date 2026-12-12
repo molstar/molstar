@@ -21,6 +21,7 @@ type PixelSize = (depth: number, ortho: boolean, projectionYY: number, cssHeight
 function evaluate(source: string, signature: RegExp): PixelSize {
   const m = source.match(signature);
   if (!m) throw new Error('no cssPixelSize');
+  // biome-ignore lint/nursery/noImpliedEval: the shader's own expression, run as the shader would
   const f = new Function('max', 'select', 'depth', 'ortho', 'projectionYY', 'cssHeight', `return ${m[1]};`);
   const select = (a: number, b: number, c: boolean) => (c ? b : a);
   return (depth, ortho, projectionYY, cssHeight) => f(Math.max, select, depth, ortho, projectionYY, cssHeight);
