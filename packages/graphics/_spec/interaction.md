@@ -13,5 +13,6 @@ click events with the loci under the pointer, so a host reacts to what is pointe
   from (absent where nothing was picked). Why: a host with its own reading of ids needs no second pick.
 - **Picks optional** (`interaction.picking`, `'on'` by default): `'off'`, a move or a click runs no identify, and the
   hover and click events still fire, with an empty loci and no position or id; a hover pick under way when picks turn
-  off is dropped. Why: a host that picks its own way would pay twice, and a click's synchronous read stalls the frame;
-  the events still give the pointer's page position and buttons.
+  off is dropped, and the last pick's loci, position and id are forgotten (a modifier's hover or a drag would emit them
+  again). Why: a host that picks its own way would pay twice, and a click's synchronous read stalls the frame; the
+  events still give the pointer's page position and buttons.

@@ -92,6 +92,29 @@ describe('the interaction helper picks on a move and a click', () => {
     input.dispose();
   });
 
+  it('forgets what the last pick found when picks turn off: a modifier or a drag emits no stale loci or id', () => {
+    const { input, helper, hovers } = setup({});
+    const drags: Canvas3D.DragEvent[] = [];
+    helper.events.drag.subscribe((e) => drags.push(e));
+    input.move.next({ ...base, x: 100, y: 120, pageX: 100, pageY: 120, inside: true, onElement: true });
+    helper.tick(100);
+    helper.tick(101);
+    expect(hovers[0].pickingId).toBe(id);
+    helper.setProps({ picking: 'off' });
+    input.modifiers.next(ModifiersKeys.create({ shift: true }));
+    expect(hovers.length).toBe(2);
+    expect(Representation.Loci.isEmpty(hovers[1].current)).toBe(true);
+    expect(hovers[1].pickingId).toBeUndefined();
+    expect(hovers[1].position).toBeUndefined();
+    const drag = { ...base, buttons: ButtonsType.Flag.Primary, button: ButtonsType.Flag.Primary, dx: 0, dy: 0 };
+    input.drag.next({ ...drag, x: 100, y: 120, pageX: 100, pageY: 120, isStart: true });
+    input.drag.next({ ...drag, x: 130, y: 120, pageX: 130, pageY: 120, isStart: false });
+    expect(drags.length).toBeGreaterThan(0);
+    for (const d of drags) expect(Representation.Loci.isEmpty(d.current)).toBe(true);
+    helper.dispose();
+    input.dispose();
+  });
+
   it('drops a hover pick under way when picks turn off', () => {
     const { input, helper, hovers } = setup({});
     input.move.next({ ...base, x: 100, y: 120, pageX: 100, pageY: 120, inside: true, onElement: true });

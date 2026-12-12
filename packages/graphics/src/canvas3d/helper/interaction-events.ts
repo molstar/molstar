@@ -116,8 +116,14 @@ export class Canvas3dInteractionHelper {
 
   setProps(props: Partial<Canvas3dInteractionHelperProps>) {
     Object.assign(this.props, props);
-    // a hover pick under way when picks turn off is dropped (interaction.md §1)
-    if (this.props.picking === 'off') this.pickData = undefined;
+    // picks off: a hover pick under way dropped, and what the last pick found forgotten, which a modifier's hover or a
+    // drag would emit again (interaction.md §1)
+    if (this.props.picking === 'off') {
+      this.pickData = undefined;
+      this.position = undefined;
+      this.pickingId = undefined;
+      this.prevLoci = Representation.Loci.Empty;
+    }
   }
 
   private getTarget(): Vec2 | Ray3D {
