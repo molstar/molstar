@@ -6,11 +6,11 @@
 - [x] GATE 0: the draft agreed, the plan agreed, questions 1–4 answered (the author's words in the tick's commit)
 
 <!-- Stage 1 -->
-- [ ] **RELEASE** (`briefs/release.md`, strong) the store disposes what it drops; the quick and Dawn tests; the spec sections
-- [ ] GATE 1: the Dawn count in the WebGPU job; the workspace's quick lane
+- [x] **RELEASE** (`briefs/release.md`, strong) the store disposes what it drops; the quick and Dawn tests; the spec sections (4689a2726, 5287c3bd1, 743d042dc, e6dab381b, a6d25efeb)
+- [x] GATE 1: the Dawn count in the WebGPU job; the workspace's quick lane (a6d25efeb)
 
 <!-- Last stage -->
-- [ ] **the measurements**: the buffers alive over three cycles, before and after
+- [x] **the measurements**: the buffers alive over three cycles, before and after (5287c3bd1)
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
       the record; `state.md`'s closing line; the next plan
