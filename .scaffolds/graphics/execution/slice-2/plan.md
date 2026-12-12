@@ -105,3 +105,6 @@ The copies' markers (`copy-markers.ts`: already counted, `markedCount`); marking
 ## Briefs to write
 
 MARK and PACE written; PACE's P3 written into its brief at GATE 1b.
+
+Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+"i think we can skip foldbacks for this run; this is fairly routine stuff").

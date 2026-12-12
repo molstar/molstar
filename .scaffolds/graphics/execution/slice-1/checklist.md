@@ -11,6 +11,6 @@
 
 <!-- Last stage -->
 - [x] **the measurements**: the buffers alive over three cycles, before and after (5287c3bd1)
-- [ ] GATE: last
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
+- [x] GATE: last (the author: "skip foldbacks for this run")
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
       the record; `state.md`'s closing line; the next plan

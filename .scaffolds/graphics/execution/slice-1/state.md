@@ -4,8 +4,8 @@ Branch: `claude/upstream-needs-179c8b`   Head: the slice's records commit, after
 
 ## Where it stands
 
-GATE 0 agreed; RELEASE built, reviewed and merged on the integration branch (no lane branch: the loop runs it in
-place); GATE 1 and the measurements ticked. Left: GATE last and FINALIZE (the fold-back needs the author's decision).
+Closed. RELEASE built, reviewed and merged on the integration branch; every gate ticked; no fold-back (the author's
+word for this run); the followups in `packages/graphics/TODO.md`.
 
 ## In progress
 
@@ -17,9 +17,7 @@ Nothing.
 
 ## Next
 
-1. GATE last: the author reads the slice (the changelog entry `.v6/changelogs/graphics-page-store-release.md`).
-2. FINALIZE: `foldback.md` with the author's decision; the record; this file's closing line; the followups into
-   `packages/graphics/TODO.md`.
+None in this folder: `slice-2` is next.
 
 ## Followups
 
@@ -38,3 +36,5 @@ None.
 
 `pnpm test:unit packages/graphics/src/repr/particles packages/graphics/src/gl/compute`; the Dawn case with `NODE_PATH`
 to a native cache (`loop.md`, Checks); the instance's checks. Green on 2026-12-12.
+
+Closed 2026-12-12: records/slice-1/2026-12-12-the-leak.md

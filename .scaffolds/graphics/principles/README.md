@@ -78,7 +78,8 @@ them.
 - **Lane models** (§model-per-task): the strong model for the page store, the sphere raster, marking and shaders and
   their reviews; the fast model for params, events and spec folds.
 - **A fold-back at every close** (tightens §reconcile-before-merge): every close writes `foldback.md` with the author's
-  decision on its own line.
+  decision on its own line. This run's slices close without one (the author, 2026-12-12: "i think we can skip foldbacks
+  for this run; this is fairly routine stuff"): their `foldback.md` records that decision alone, as "not merged".
 
 ## Open items
 

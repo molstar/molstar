@@ -108,3 +108,6 @@ Gate 0 answered 2026-12-12 (the author: "start with the first slice", on the que
 recommended"): questions 1–4 as recommended. Re-planned 2026-12-12: D1 also gives the store's object a state of its
 own (a copy of its first member's); read in the code at the gate, the object shared that member's state object
 (`paged.ts:519`, `:817`), so marking it disposed would have marked the member and the next object made from it.
+
+Re-planned 2026-12-12: closed without a fold-back (the author: "i think we can skip foldbacks for this run; this is
+fairly routine stuff").

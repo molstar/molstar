@@ -120,3 +120,6 @@ becoming `delta / 100` as a v6 break or an additive `pixelSpin`): additive. `nor
 (every reader as today); `WheelInput` gains `pixelSpinX`/`pixelSpinY`, a pixel delta's spin at its size
 (`delta / 100`; line, page and legacy events as their spin); no break, nothing in `breaking-v6-changes.md`. The
 trackball's zoom reads it in graphics' slice-4 where it lands.
+
+Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+"i think we can skip foldbacks for this run; this is fairly routine stuff").

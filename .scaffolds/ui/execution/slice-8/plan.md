@@ -91,3 +91,6 @@ The status line's layout beyond the task's words.
 ## Briefs to write
 
 FIXES written; re-read at GATE 0.
+
+Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+"i think we can skip foldbacks for this run; this is fairly routine stuff").

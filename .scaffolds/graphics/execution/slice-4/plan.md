@@ -113,3 +113,6 @@ PLACE, PICKS, ZOOM, FRAME written; re-read at GATE 0.
 
 Gate 0, question 4 answered 2026-12-12 (the author: "ok, add it as recommended"): `zoomAbout: 'target' | 'pointer'`,
 default `'target'`, optional (callers that set nothing keep today's zoom); the other questions open.
+
+Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+"i think we can skip foldbacks for this run; this is fairly routine stuff").
