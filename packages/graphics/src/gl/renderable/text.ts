@@ -39,6 +39,8 @@ export const TextSchema = {
   // one font atlas per font, shared by the texts
   tFont: TextureSpec('image-uint8', 'r', 'ubyte', 'linear', undefined, { shared: true }),
   padding: ValueSpec('number'),
+  /** CSS pixels a unit of the text's size at any zoom (`Text.Params.screenSize`); 0: world units */
+  uScreenSize: UniformSpec('f'),
 
   uBorderWidth: UniformSpec('f', 'material'),
   uBorderColor: UniformSpec('v3', 'material'),
