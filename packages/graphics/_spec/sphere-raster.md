@@ -17,9 +17,9 @@ opaque pass, their impostors skipping what it drew (`gl/compute/sphere-raster-pa
   dispatch; transforms and instances where not culled) are made when it is first drawn, keyed by its render item, grown
   in place.
 - **Released by its owner's flag**: at each prepare the pass releases the kernels of a bound object marked disposed
-  (`state.disposed`), and only those. Why: one view's list is no proof an object is gone; another view may draw it. So
-  an owner that lets an object go marks it disposed, or its buffers stay for the pass's life.
+  (`state.disposed`), and no other object's kernels. Why: one view's list is no proof an object is gone; another view
+  may draw it. So an owner that lets an object go marks it disposed, or its buffers stay for the pass's life.
 - **Reported when forgotten**: in debug mode, a bound object no view listed for 60 prepares and not disposed is reported
   once with its id.
-- **Held objects**: merged objects culled on the GPU keep the raster's values while the last views draw them, released
-  when no longer drawn (their impostors draw every sphere again).
+- **Held objects**: merged objects culled on the GPU keep the raster's values (not its kernels) while the last views
+  draw them, those values released when no longer drawn (their impostors draw every sphere again).

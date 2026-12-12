@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -602,7 +603,7 @@ export function ParticleTargetRepresentation(
         visual.setTransform(state.transform);
       }
     }
-    // a slot list's object: its members' state (its own their first's); no transform of its own yet
+    // a slot list's object: its state its own (particle-store.md §5); no transform of its own yet
     slots?.applyState((ro) => applyState(ro, state));
     // on what is drawn: a merged object moves as one, its members' are not read (`mergeRenderObjectsByType`)
     const preview = state.previewTransform;

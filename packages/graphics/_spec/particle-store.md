@@ -25,7 +25,9 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
   object is made again too where the pool grows past its room.
 - **What the store drops is disposed**: the object a reset, a grown pool or `destroy` drops is marked disposed
   (`state.disposed`) when dropped, and nothing draws it after. Why: the passes that hold buffers for an object (the
-  sphere raster's kernels, [sphere-raster.md](sphere-raster.md) §2) release them by that flag alone.
+  sphere raster's kernels, [sphere-raster.md](sphere-raster.md) §2) release them by that flag alone. An update
+  interrupted after the drop (a member that fails to build, a cancelled task) leaves nothing of the store drawn until
+  the next update completes, never a dropped object drawn on reset values.
 - **Its state its own**: the object's state is a copy of its first member's (`RenderableState.create`), never the
   member's object. Why: disposing the object must leave the kept members, and the objects made later from them, live.
 

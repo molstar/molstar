@@ -87,7 +87,7 @@ describe.skipIf(!WebGPU.module)('a page store replaced on WebGPU', () => {
   it(
     "releases the sphere raster's buffers of the object each replacement drops",
     { tags: ['medium'] },
-    async () => {
+    async (ctx) => {
       const spec = DefaultPluginSpec();
       const plugin = await createWebGPUPlugin(
         { ...spec, registry: [...(spec.registry ?? []), ...ParticlesRegistry] },
@@ -97,7 +97,8 @@ describe.skipIf(!WebGPU.module)('a page store replaced on WebGPU', () => {
         await plugin.init();
         const canvas = plugin.canvas3d!;
         const graphics = canvas.graphics as WebGPUContext;
-        if (!graphics.capabilities.atomicMinMax64) return;
+        // shown skipped, not passed, where the device cannot run the raster
+        if (!graphics.capabilities.atomicMinMax64) ctx.skip('no 64-bit atomics: no sphere raster');
         canvas.setProps({
           cameraFog: { name: 'off', params: {} },
           multiSample: { mode: 'off' } as never,
