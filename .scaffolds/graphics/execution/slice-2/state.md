@@ -4,7 +4,8 @@ Branch: `claude/upstream-needs-179c8b`   Head: the scaffold's commit
 
 ## Where it stands
 
-Planned. The plan, the draft and the brief are written; nothing of the checklist is ticked.
+GATE 0 as recommended; MARK and PACE merged (`0c754f6a1`), GATE 1b decided on the profile (the plan's re-plan
+line). Left: the review, the close.
 
 ## In progress
 
@@ -26,3 +27,10 @@ The plan's Gate 0.
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks (`../../AGENTS.md`), green on 2026-12-12.
+
+## Followups
+
+- The runtime yields only after its update interval (250 ms): real tasks are longer than the stub's spans.
+- An update while the object is drawn does not yield: the colors would have to be written before the pending changes
+  are published.
+- `visual.ts` 968 lines, over the 800 note (before this slice).

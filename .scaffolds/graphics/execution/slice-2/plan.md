@@ -113,3 +113,7 @@ Gate 0 answered 2026-12-12 as recommended, questions 1–4, the drafts agreed: t
 though it in the end"). Each answer stands for the
 author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
 smaller change.
+
+Re-planned 2026-12-12 at GATE 1b (the profile read, under the author's standing word): the longest span was the
+page writes (79 ms of 84 at 2M particles, 50 targets), not the first renderable (47 ms on Dawn, under 50): P3 yields
+between pages while nothing of the store is drawn; `merged.ts` grows no logic.
