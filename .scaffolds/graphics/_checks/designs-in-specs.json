@@ -11,7 +11,6 @@
     "interaction": "packages/graphics/_spec/interaction.md"
   },
   "pending": [
-    "marking",
-    "text"
+    "marking"
   ]
 }

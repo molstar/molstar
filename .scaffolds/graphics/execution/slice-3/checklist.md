@@ -7,7 +7,7 @@
 
 <!-- Stage 1 -->
 - [ ] **TARGETS** (`briefs/targets.md`, strong) the model's `retargeted`; members replaced in place, no reset
-- [ ] **TEXT** (`briefs/text.md`, strong) `screenSize` on both backends; bounds; the drawing cases
+- [x] **TEXT** (`briefs/text.md`, strong) `screenSize` on both backends; bounds; the drawing cases (993de6798..5d912ca5f; merged b8cce5eb5)
 - [ ] GATE 1: both merged; the drawing cases seen; the workspace's quick lane
 
 <!-- Last stage -->

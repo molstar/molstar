@@ -18,33 +18,43 @@ WebGL (`gl/webgl/shader/text.vert.ts`) and WebGPU (`gl/webgpu/shader/text.wgsl.t
   (`offsetX`, `offsetY`, `offsetZ`) in the same units; a label grows and shrinks with zoom.
 - **The same layout on both backends**: the WebGL and WebGPU shaders place the quad, the background plane and the
   offsets identically.
-- **No screen-constant size**: WebGL keeps a commented `FIXED_SIZE` sketch; WebGPU has none.
+- **Sizes on screen, by choice**: `screenSize` (CSS pixels; 0, the default, sizes in world units), the same name,
+  unit and meaning as the mesh's: the glyphs' corners and offsets scaled by one CSS pixel's size at the item's depth,
+  one formula (`cssPixelSize`) shared by the mesh and the text, WebGL and WebGPU. The depth of what a label labels
+  stays in world units. Why: a label reads at any zoom without its caller rewriting sizes each frame.
+- **Bounds stay in world units**: a screen-sized text keeps its world-unit bounds and is not culled by them; the
+  overlay's camera grows them by its depth offset at the far side. Why: a label of no extent would close the scene's
+  planes about itself and cut its quads.
 
 ## Defaults
 
-As built: the size theme's size in Å, a label scaling with the camera's distance; no minimum or maximum on screen.
+`screenSize` 0: the size theme's size in Å, a label scaling with the camera's distance, as before. Set, a label keeps
+its height in CSS pixels at every distance and pixel ratio; no minimum or maximum on screen.
 **Mock**: none (a design of what stands). **Precedent**: map labels in world units.
 
 ## Rejected alternatives
 
 - DOM labels over the canvas: one element a label does not reach thousands.
+- Bounds without the glyphs' corners (grown at the camera's near distance): a lone label's bounds of no extent, its
+  quads cut by the planes fitted to them.
 
 ## Consequences
 
-- A label meant to read at a fixed size on screen is resized by its caller each frame (a value written per frame,
-  committed through `Canvas3D.update`).
+- A label sized on screen draws at its pixels with no per-frame write; its bounds are larger than it draws far away.
+- Screen-sized objects with an instance grid are still culled per instance by their world spheres.
 
 ## Tensions
 
-- One size space for every label, against labels that should stay readable at any zoom.
+- Sizes on screen, bounds in the world: culling by bounds that do not shrink with the label.
 
 ## Self-check
 
-The claim: text in world units suffices. Negated: a label must keep its pixels at any zoom. That world explains
-callers rewriting sizes every frame; the mesh already answers it, text does not.
+The claim: text in world units suffices. Negated: a label must keep its pixels at any zoom. Both hold: the option
+serves the second, the default the first.
 
 ## In the specs
 
 | Decision | Where |
 |---|---|
-| Sizes in world units; the same layout on both backends | text › Sizes |
+| Sizes in world units or on screen; the same layout on both backends | text › 1. Sizes |
+| Bounds in world units | text › 2. Bounds |
