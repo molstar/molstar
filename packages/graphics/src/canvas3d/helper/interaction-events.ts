@@ -34,6 +34,9 @@ export const Canvas3dInteractionHelperParams = {
     { description: 'Number of extra pixels at which to prefer atoms over bonds.' },
   ),
   convertCoordsToRay: PD.Boolean(false, { description: 'Convert screen coordinates to ray for picking.' }),
+  picking: PD.Select('on', PD.arrayToOptions(['on', 'off'] as const), {
+    description: 'Identify what is under the pointer on a move and a click; off, the events carry an empty loci.',
+  }),
 };
 export type Canvas3dInteractionHelperParams = typeof Canvas3dInteractionHelperParams;
 export type Canvas3dInteractionHelperProps = PD.Values<Canvas3dInteractionHelperParams>;
@@ -83,6 +86,8 @@ export class Canvas3dInteractionHelper {
 
   setProps(props: Partial<Canvas3dInteractionHelperProps>) {
     Object.assign(this.props, props);
+    // a hover pick under way when picks turn off is dropped (interaction.md §1)
+    if (this.props.picking === 'off') this.pickData = undefined;
   }
 
   private getTarget(): Vec2 | Ray3D {
@@ -99,15 +104,34 @@ export class Canvas3dInteractionHelper {
     const xyChanged =
       this.startX !== this.endX || this.startY !== this.endY || (this.input.pointerLock && !this.controls.isMoving);
     if (xyChanged) {
-      this.pickData = this.canvasAsyncIdentify(this.getTarget());
+      if (this.props.picking === 'off') this.emitHover(undefined);
+      else this.pickData = this.canvasAsyncIdentify(this.getTarget());
       this.startX = this.endX;
       this.startY = this.endY;
     }
   }
 
+  private emitHover(pickData: PickData | undefined) {
+    this.position = pickData?.position;
+    const loci = this.getLoci(pickData?.id, pickData?.position);
+    this.events.hover.next({
+      current: loci,
+      buttons: this.buttons,
+      button: this.button,
+      modifiers: this.modifiers,
+      page: Vec2.create(this.endX, this.endY),
+      position: pickData?.position,
+    });
+    this.prevLoci = loci;
+  }
+
   private handleClick() {
-    const target = this.getTarget();
     const { buttons, button, modifiers, endX: x, endY: y } = this;
+    if (this.props.picking === 'off') {
+      this.emitClick(undefined, buttons, button, modifiers, x, y);
+      return;
+    }
+    const target = this.getTarget();
     // without synchronous reads the click waits for the read
     const pickData = this.synchronousIdentify ? this.canvasIdentify(target) : 'pending';
     if (pickData === 'pending') {
@@ -187,19 +211,7 @@ export class Canvas3dInteractionHelper {
     if (this.pickData) {
       const pickData = this.pickData.tryGet();
       if (pickData !== 'pending') {
-        this.position = pickData?.position;
-        if (this.inside) {
-          const loci = this.getLoci(pickData?.id, pickData?.position);
-          this.events.hover.next({
-            current: loci,
-            buttons: this.buttons,
-            button: this.button,
-            modifiers: this.modifiers,
-            page: Vec2.create(this.endX, this.endY),
-            position: pickData?.position,
-          });
-          this.prevLoci = loci;
-        }
+        this.emitHover(pickData);
         this.pickData = undefined;
       }
     }
