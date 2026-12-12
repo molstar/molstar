@@ -33,7 +33,7 @@ import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { createEmptyInstanceGrid } from '@molstar/core/math/geometry/instance-grid';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
-import { createDataArray, type DataArray, getDrawnBoundingSphere } from './util.js';
+import { createDataArray, type DataArray, type DrawnBoundsValues, getDrawnBoundingSphere } from './util.js';
 import { SegmentedArray, type SegmentedArrayType } from '../segmented-array.js';
 import {
   GlobalUniformSchema,
@@ -1191,6 +1191,9 @@ export function createMergedValues(
     uInvariantBoundingSphere: ValueCell.create(Vec4()),
     // the transient transform of the whole object, not a member's: a merged object moves as one (`Merged`)
     uObjectTransform: ValueCell.create(Mat4.identity()),
+    // a placement its instances do not carry (a page store's: its poses composed on the GPU), the members' bounds
+    // placed by it (`getDrawnBoundingSphere`)
+    objectPlacement: ValueCell.create(Mat4.identity()),
     uMarker: ValueCell.create(0),
     markerAverage: ValueCell.create(0),
     markerStatus: ValueCell.create(-1),
@@ -3127,6 +3130,7 @@ export function MergedRenderable(
     invariantBoundingSphere: v.invariantBoundingSphere,
     // the object's transient transform, not the member's: its grid moved by it (`getCullGrid`)
     uObjectTransform: merged.values.uObjectTransform,
+    objectPlacement: (merged.values as DrawnBoundsValues).objectPlacement,
   }));
 
   /**

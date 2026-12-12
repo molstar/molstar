@@ -860,7 +860,9 @@ export const BaseSchema = {
   /**
    * transient transform of an object shown moved (a drag before its release), after `aTransform`: applied by the vertex
    * stages and the culling, not baked; the identity at rest, see `TransformData`. A merged object's is its own, the
-   * whole object's: its members' are not read (a merged object moves as one)
+   * whole object's: its members' are not read (a merged object moves as one). An object whose instances do not carry
+   * its placement (a page store's: its poses composed on the GPU) has it here before the transient one, its bounds
+   * placed (`DrawnBoundsValues.objectPlacement`)
    */
   uObjectTransform: ObjectUniformSpec('m4'),
   /** base per-instance transform, see aTransform */
