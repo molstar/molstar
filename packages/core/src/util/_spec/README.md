@@ -16,3 +16,12 @@ file records the rules the code relies on, each with its reason.
   written as `Intl` writes it. `en-US` by default, because the packages' words are English; an app passes its own
   locale. One `Intl.NumberFormat` per locale and style is cached, never one per call. Why in core: a tree, a table, a
   legend, a status line and the layers below the UI say counts alike, and a formatter per call allocates in a hot row.
+
+## Bytes across realms
+
+- **Bytes are told by their tag** (`ReadonlyUint8Array.is`, `util/type-helpers.ts`):
+  `Object.prototype.toString.call(x) === '[object Uint8Array]'`, never `instanceof Uint8Array`. Why: a `Uint8Array` made
+  in another realm (a window or an iframe, a `vm` context) fails `instanceof`, and a reader that takes
+  `StringLike | ReadonlyUint8Array` would read its bytes as text. The tag is the same in every realm and is false for
+  every other typed array (`Uint8ClampedArray` included), a `DataView` and an `ArrayBuffer`. Tests:
+  `type-helpers.test.ts` (a `vm` realm, quick); `@molstar/io`'s `cif-realm.test.ts` (an iframe's realm in jsdom, quick).
