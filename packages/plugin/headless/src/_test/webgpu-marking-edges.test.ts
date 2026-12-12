@@ -92,6 +92,7 @@ type Canvas = NonNullable<HeadlessPluginContext['canvas3d']>;
 async function withAtoms(
   atoms: readonly Atom[],
   distance: number,
+  background: Color,
   run: (canvas: Canvas, frame: () => Promise<Uint8ClampedArray>) => Promise<void>,
 ) {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Width, height: Height });
@@ -114,7 +115,7 @@ async function withAtoms(
     canvas.setProps({
       multiSample: { ...canvas.props.multiSample, mode: 'off' },
       marking: { ...canvas.props.marking, enabled: true },
-      renderer: { ...canvas.props.renderer, backgroundColor: Color(0xffffff), dimStrength: 0 },
+      renderer: { ...canvas.props.renderer, backgroundColor: background, dimStrength: 0 },
     });
     let time = now();
     const frame = async () => {
@@ -158,89 +159,83 @@ function mark(canvas: Canvas, index: number, action: MarkerAction) {
   canvas.mark(canvas.getLoci({ objectId: objects[index].id, instanceId: 0, groupId: 0 }), action);
 }
 
+/** the select edge's colour (bright green), not the fill's or the background's */
+function isEdge(px: Uint8ClampedArray, x: number, y: number) {
+  const o = (y * Width + x) * 4;
+  return px[o + 1] > 180 && px[o] < 90 && px[o + 2] < 90;
+}
+
+/** edge pixels in the columns `x0` to `x1` and the rows `y0` to `y1` (inclusive) */
+function edgesIn(px: Uint8ClampedArray, x0: number, x1: number, y0: number, y1: number) {
+  let n = 0;
+  for (let y = y0; y <= y1; ++y) for (let x = x0; x <= x1; ++x) if (isEdge(px, x, y)) n += 1;
+  return n;
+}
+
+/** the pixel column of `x` (Å) at the camera's `distance` (orthographic, the view `Height` pixels tall) */
+function columnOf(x: number, distance: number) {
+  const pixelsPerUnit = Height / (2 * Math.tan(Math.PI / 20) * distance);
+  return Math.round(Width / 2 + (x - 6) * pixelsPerUnit);
+}
+
+/** the middle rows: away from the spheres' tops and bottoms */
+const Mid0 = Height / 2 - 12;
+const Mid1 = Height / 2 + 12;
+
 /** a row of five touching spheres */
 const Row: Atom[] = [0, 3, 6, 9, 12].map((x) => [x, 0, 0] as const);
-/** one sphere behind two in front of it, partly hidden on both sides */
+/** one sphere behind two in front of it, its middle seen between them, its sides hidden */
 const Behind: Atom[] = [
   [1, 0, 0],
   [11, 0, 0],
   [6, 0, -8],
 ];
+/** three spheres, gaps of about 1 and 4 pixels between them at `GapsDistance` */
+const Gaps: Atom[] = [
+  [-0.5, 0, 0],
+  [6.4, 0, 0],
+  [13.6, 0, 0],
+];
+const GapsDistance = 40;
 
-describe.skipIf(!WebGPU.module)('marking edges on WebGPU (survey)', () => {
-  it('draws the cases as the pass stands', async () => {
-    await withAtoms(Row, 30, async (canvas, frame) => {
-      save('a-row-plain', await frame());
-      for (let i = 0; i < 5; ++i) mark(canvas, i, MarkerAction.Select);
-      save('a-row-all-selected', await frame());
-      for (let i = 0; i < 5; ++i) if (i !== 2) mark(canvas, i, MarkerAction.Highlight);
-      save('a-row-highlight-around-selected', await frame());
-      for (let i = 0; i < 5; ++i) mark(canvas, i, MarkerAction.RemoveHighlight);
-      for (let i = 3; i < 5; ++i) mark(canvas, i, MarkerAction.Deselect);
-      canvas.setProps({ renderer: { ...canvas.props.renderer, dimStrength: 0.6, dimColor: Color(0xffffff) } });
-      save('d-row-three-selected-dimmed', await frame());
-    });
-    await withAtoms(Behind, 30, async (canvas, frame) => {
-      save('b-behind-plain', await frame());
-      mark(canvas, 2, MarkerAction.Select);
-      for (const ghost of [0, 0.3, 1]) {
-        canvas.setProps({ marking: { ...canvas.props.marking, ghostEdgeStrength: ghost } });
-        save(`c-behind-selected-ghost-${ghost}`, await frame());
-      }
-      for (let i = 0; i < 2; ++i) mark(canvas, i, MarkerAction.Highlight);
-      for (const ghost of [0, 0.3]) {
-        canvas.setProps({ marking: { ...canvas.props.marking, ghostEdgeStrength: ghost } });
-        save(`e-behind-selected-front-highlighted-ghost-${ghost}`, await frame());
-      }
-    });
-    // gaps between marked neighbours: about 1 and 4 pixels
-    await withAtoms(
-      [
-        [-0.5, 0, 0],
-        [6.4, 0, 0],
-        [13.6, 0, 0],
-      ],
-      40,
-      async (canvas, frame) => {
-        for (let i = 0; i < 3; ++i) mark(canvas, i, MarkerAction.Select);
-        save('f-gaps-selected', await frame());
-      },
-    );
-    const diff = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
-      let n = 0;
-      for (let o = 0; o < a.length; o += 4)
-        if (Math.abs(a[o] - b[o]) + Math.abs(a[o + 1] - b[o + 1]) + Math.abs(a[o + 2] - b[o + 2]) > 6) n += 1;
-      return n;
-    };
-    for (const mode of ['off', 'on', 'temporal'] as const) {
-      for (const dim of [0, 0.6]) {
-        await withAtoms(Behind, 30, async (canvas, frame) => {
-          canvas.setProps({
-            multiSample: { ...canvas.props.multiSample, mode },
-            renderer: { ...canvas.props.renderer, dimStrength: dim },
-          });
-          // dimming needs something unmarked and something marked
-          mark(canvas, 2, MarkerAction.Select);
-          const images: Uint8ClampedArray[] = [];
-          for (const ghost of [0, 0.3, 1]) {
-            canvas.setProps({ marking: { ...canvas.props.marking, ghostEdgeStrength: ghost } });
-            for (let i = 0; i < 8; ++i) await frame();
-            const px = await frame();
-            images.push(px);
-            save(`v-${mode}-dim${dim}-ghost-${ghost}`, px);
-          }
-          console.log(
-            'VARIANT',
-            mode,
-            dim,
-            'ghost0 vs 0.3',
-            diff(images[0], images[1]),
-            '0.3 vs 1',
-            diff(images[1], images[2]),
-          );
-        });
-      }
+const Light = Color(0xffffff);
+const Dark = Color(0x000000);
+
+describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
+  // the visible part of a mark is outlined where an unmarked occluder crosses it, at any `ghostEdgeStrength`; its
+  // hidden silhouette only by that strength (graphics spec, marking.md §2)
+  it('outlines a mark where an unmarked occluder crosses it, its hidden part by `ghostEdgeStrength`', async () => {
+    for (const [name, background] of [
+      ['light', Light],
+      ['dark', Dark],
+    ] as const) {
+      await withAtoms(Behind, 30, background, async (canvas, frame) => {
+        mark(canvas, 2, MarkerAction.Select);
+        const images: Uint8ClampedArray[] = [];
+        for (const ghost of [0, 0.3, 1]) {
+          canvas.setProps({ marking: { ...canvas.props.marking, ghostEdgeStrength: ghost } });
+          const px = await frame();
+          save(`behind-selected-ghost-${ghost}-${name}`, px);
+          images.push(px);
+        }
+        // the occluders' inner silhouettes over the mark, in the middle rows (the mark's own silhouette is hidden there)
+        const left = columnOf(1 + 3.4, 30);
+        const right = columnOf(11 - 3.4, 30);
+        for (const px of images.slice(0, 2)) {
+          expect(edgesIn(px, left - 4, left + 4, Mid0, Mid1), 'left occluder').toBeGreaterThan(Mid1 - Mid0);
+          expect(edgesIn(px, right - 4, right + 4, Mid0, Mid1), 'right occluder').toBeGreaterThan(Mid1 - Mid0);
+        }
+        // nothing behind the occluders at 0: the mark's hidden silhouette (x 2.6 and 9.4)
+        const hiddenLeft = columnOf(6 - 3.4, 30);
+        expect(edgesIn(images[0], hiddenLeft - 2, hiddenLeft + 2, Mid0, Mid1), 'hidden at 0').toBe(0);
+        // ... drawn by `ghostEdgeStrength`: fainter at 0.3, full at 1
+        let changed = 0;
+        for (let o = 0; o < images[0].length; o += 4) {
+          if (Math.abs(images[0][o + 1] - images[1][o + 1]) > 6) changed += 1;
+        }
+        expect(changed, '0 against 0.3').toBeGreaterThan(0);
+        expect(edgesIn(images[2], hiddenLeft - 2, hiddenLeft + 2, Mid0, Mid1), 'hidden at 1').toBeGreaterThan(0);
+      });
     }
-    expect(true).toBe(true);
   }, 120_000);
 });

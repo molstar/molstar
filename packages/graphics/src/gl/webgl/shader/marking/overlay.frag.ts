@@ -68,8 +68,14 @@ float resolveKind(const in float k, const in vec4 n) {
     return any(lessThan(abs(n - 0.08), vec4(0.09))) ? 0.0 : k;
 }
 
+// the hidden share of a marked sample (the mask's green recovered from its coverage, its opacity's quarter undone)
+float hiddenAt(const in vec4 m) {
+    return clamp(((m.g - m.r) / max(1.0 - m.r, 0.001) - 0.25) * 2.0, 0.0, 1.0);
+}
+
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), kind
+// single texels, \`uEdgeScale\` texels apart; and where both samples are marked and one hidden, an
+// unmarked occluder crosses the mark; rgb: hidden, outer, kind
 vec4 getEdge(const in vec2 coords) {
     vec4 offset = vec4(uEdgeScale, 0.0, 0.0, uEdgeScale) * vec4(uTexSizeInv, uTexSizeInv);
 
@@ -78,8 +84,23 @@ vec4 getEdge(const in vec2 coords) {
     vec4 m3 = texture2D(tMaskTexture, coords + offset.yw);
     vec4 m4 = texture2D(tMaskTexture, coords - offset.yw);
 
-    float edge = max(abs(m1.r - m2.r), abs(m3.r - m4.r));
-    if (edge <= 0.0) return vec4(0.0);
+    vec4 c = 1.0 - vec4(m1.r, m2.r, m3.r, m4.r);
+    float edge = max(abs(c.x - c.y), abs(c.z - c.w));
+
+    vec4 h = vec4(hiddenAt(m1), hiddenAt(m2), hiddenAt(m3), hiddenAt(m4));
+    float occX = abs(h.x - h.y) * min(c.x, c.y);
+    float occY = abs(h.z - h.w) * min(c.z, c.w);
+    float occ = max(occX, occY);
+    if (edge <= 0.0 && occ <= 0.0) return vec4(0.0);
+
+    vec4 kinds = vec4(kindAt(m1), kindAt(m2), kindAt(m3), kindAt(m4));
+    vec4 center = texture2D(tMaskTexture, coords);
+    if (occ > edge) {
+        // the visible sample's kind and fog, at full strength; outer on the occluder (the center hidden)
+        vec4 mv = occX >= occY ? (h.x < h.y ? m1 : m2) : (h.z < h.w ? m3 : m4);
+        vec3 visible = clamp((mv.gba - mv.r) / max(1.0 - mv.r, 0.001), 0.0, 1.0);
+        return vec4(0.0, max(center.r, hiddenAt(center)), resolveKind(visible.y, kinds), occ * visible.z);
+    }
 
     // the sample covering the most of the marked region, mask values are 0.0 where marked
     vec4 mx = m1.r < m2.r ? m1 : m2;
@@ -91,9 +112,8 @@ vec4 getEdge(const in vec2 coords) {
     vec3 marked = clamp((m.gba - m.r) / max(1.0 - m.r, 0.001), 0.0, 1.0);
 
     float visibility = marked.x > 0.5 ? 1.0 : 0.0;
-    float mask = texture2D(tMaskTexture, coords).r;
     float fogAlpha = marked.z;
-    return vec4(visibility, mask, resolveKind(marked.y, vec4(kindAt(m1), kindAt(m2), kindAt(m3), kindAt(m4))), edge * fogAlpha);
+    return vec4(visibility, center.r, resolveKind(marked.y, kinds), edge * fogAlpha);
 }
 
 void main() {
