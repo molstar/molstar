@@ -6,8 +6,8 @@
 - [x] GATE 0: the draft agreed, the plan agreed, questions 1–2 answered (the author's words in the tick's commit)
 
 <!-- Stage 1 -->
-- [ ] **RETARGET** (`briefs/retarget.md`, strong) a retargeted page; its consumer; the spec
-- [ ] GATE 1: the workspace's quick lane
+- [x] **RETARGET** (`briefs/retarget.md`, strong) a retargeted page; its consumer; the spec (995179c19, f00217f1f, 84280054e, b493de5f5)
+- [x] GATE 1: the workspace's quick lane (b493de5f5)
 
 <!-- Last stage -->
 - [ ] GATE: last
