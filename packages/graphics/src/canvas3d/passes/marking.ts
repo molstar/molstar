@@ -99,12 +99,12 @@ export const MarkingParams = {
   }),
   // off by default: each changes every viewer's highlight and selection (graphics spec, marking.md §2)
   occluderEdges: PD.Boolean(false, {
-    label: 'Occluder Edges',
+    label: 'Occluder edges',
     description:
       'Draw an edge where an unmarked object in front crosses a highlighted or selected part, closing the outline of what is seen of it.',
   }),
   closeGaps: PD.Boolean(false, {
-    label: 'Close Gaps',
+    label: 'Close gaps',
     description:
       'Draw no edge across a gap between highlighted or selected parts narrower than about one edge, instead of a line between them.',
   }),
