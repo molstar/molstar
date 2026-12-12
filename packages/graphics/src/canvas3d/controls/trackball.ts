@@ -431,7 +431,7 @@ namespace TrackballControls {
     /**
      * Scales the view about the point P where the pointer's ray meets the plane through the target facing the camera:
      * the eye's distance and the target's offset from P by the same factor, so P stays under the pointer
-     * (controls.md › Zoom). The factor is clamped to the distances `checkDistances` keeps, so a clamp does not move P.
+     * (controls.md §2). The factor is clamped to the distances `checkDistances` keeps, so a clamp does not move P.
      */
     function zoomAboutPointer(factor: number) {
       const distance = Vec3.magnitude(_eye);
