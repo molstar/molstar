@@ -10,7 +10,5 @@
     "controls": "packages/graphics/_spec/controls.md",
     "interaction": "packages/graphics/_spec/interaction.md"
   },
-  "pending": [
-    "marking"
-  ]
+  "pending": []
 }

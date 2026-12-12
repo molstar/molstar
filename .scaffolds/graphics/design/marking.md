@@ -28,6 +28,13 @@ can follow.
 - **Edges in heights of the image** (`edgeWidth`, `effects.md`, section 1); highlight and select colors and strengths;
   `innerEdgeFactor`; `ghostEdgeStrength` the opacity of edges behind other geometry, a depth-tested pass where it is
   below 1 or dimming.
+- **An edge where an unmarked occluder crosses a mark**: where two opposite samples are both marked and one is hidden,
+  an edge of the visible sample's kind at full strength (not `ghostEdgeStrength`: it bounds what is seen). Why: the
+  outline of what is seen of a mark is closed.
+- **Gaps narrower than the edge close**: each sample's coverage is closed (marked coverage within two edge steps on
+  both sides, along either axis) before the edge is read, only where the raw coverage differs across the samples; the
+  fill is not closed. Why: two edges across a gap narrower than one merge into a lattice, not a boundary.
+- **No param for either**: one rule for every caller.
 
 ## Defaults
 
@@ -44,12 +51,16 @@ outlined. **Mock**: none (a design of what stands). **Precedent**: the editors' 
 
 ## Rejected alternatives
 
+- Edges by object (an id an object in the mask): a seam between marked objects is no boundary of the mark; the mask's
+  channels are full.
+- A wider closing: fills real gaps between separate marks.
+
 - An average kept per action without the layer: right for `EveryLoci` and known statuses, wrong after mixed actions.
 
 ## Consequences
 
 - A mark falls to a pass over the object's whole marker layer where no partial average applies and no counts are kept.
-- Edges are found in the marker image: where many marked parts touch, their shared borders are edges too.
+- Edges are found in the marker image: touching marked parts share no edge, nor parts nearer than an edge's width.
 
 ## Tensions
 
@@ -64,5 +75,6 @@ costing a long task on a store of millions.
 
 | Decision | Where |
 |---|---|
-| Markers and their aggregates | marking › Markers |
-| Edges | effects › 1. Params are physical |
+| Markers and their aggregates | marking › 1. Markers |
+| Edges: widths, colors, strengths | effects › 1. Params are physical |
+| Edges along occluders; narrow gaps closed | marking › 2. Edges |
