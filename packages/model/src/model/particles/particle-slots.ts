@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { CustomProperties } from '../custom-property.js';
@@ -56,8 +57,9 @@ export interface ParticlePages {
 
 /**
  * What changed from the version whose pages are `from` to the version that holds this: the pages added and removed (by
- * identity), and those posed otherwise (a page at the same slots of the same particles, `Particle.isSamePoses`: a frame
- * step; the new page). By the earlier version's pages, not its list: a list would hold its own `pagesFrom`, every
+ * identity), those posed otherwise (a page at the same slots of the same particles, `Particle.isSamePoses`: a frame
+ * step; the new page), and those given other targets alone (a page at the same slots of the same particles where they
+ * were, another `targetMapping`: `Particle.withTargets`; the new page). By the earlier version's pages, not its list: a list would hold its own `pagesFrom`, every
  * version since the first reachable from the last (their removed pages' particles never collected)
  */
 export interface ParticlePagesChange {
@@ -65,6 +67,8 @@ export interface ParticlePagesChange {
   readonly added: readonly ParticlePage[];
   readonly removed: readonly ParticlePage[];
   readonly posed: readonly ParticlePage[];
+  /** pages whose particles are where they were and whose targets alone changed: what is kept by slot stays valid */
+  readonly retargeted: readonly ParticlePage[];
 }
 
 /** What a slot list shares across its pages (a tile set's catalog: one object each for all) */
@@ -172,20 +176,25 @@ export namespace ParticleSlots {
       const now = new Set(sorted);
       const added = sorted.filter((p) => !before.has(p));
       const removed = from.pages.pages.filter((p) => !now.has(p));
-      // a page replaced by one of the same particles posed otherwise: posed, neither added nor removed
+      // a page replaced by one of the same particles posed otherwise: posed, neither added nor removed (given other
+      // targets too: posed, written again whole); where they were with other targets alone: retargeted
       const removedAt = new Map(removed.map((p) => [p.start, p]));
       const posed: ParticlePage[] = [];
+      const retargeted: ParticlePage[] = [];
       const newPages: ParticlePage[] = [];
       for (const p of added) {
         const old = removedAt.get(p.start);
         if (old && old.list.count === p.list.count && Particle.isSamePoses(old.list, p.list)) {
           posed.push(p);
           removedAt.delete(p.start);
+        } else if (old && isRetargeted(old.list, p.list)) {
+          retargeted.push(p);
+          removedAt.delete(p.start);
         } else {
           newPages.push(p);
         }
       }
-      pagesFrom = { from: from.pages, added: newPages, removed: [...removedAt.values()], posed };
+      pagesFrom = { from: from.pages, added: newPages, removed: [...removedAt.values()], posed, retargeted };
     }
     const slot: ParticleSlot = { list: undefined as unknown as ParticleList, index: 0 };
     const list: ParticleList = {
@@ -203,6 +212,20 @@ export namespace ParticleSlots {
       _propertyData: Object.create(null),
     };
     return list;
+  }
+
+  /**
+   * Whether `b` is `a`'s particles where they were with other targets alone (`Particle.withTargets`): one line of moves
+   * (`Particle.getMove`), the move the identity by the arrays they share (no matrix compared), another `targetMapping`
+   */
+  function isRetargeted(a: ParticleList, b: ParticleList) {
+    return (
+      a.count === b.count &&
+      a.targetMapping !== b.targetMapping &&
+      a.coordinates === b.coordinates &&
+      a.rotations === b.rotations &&
+      (a.movedFrom?.particles ?? a) === (b.movedFrom?.particles ?? b)
+    );
   }
 
   /** The next version of slot list `list`: `add` pages added, those of `remove` (by start) removed */

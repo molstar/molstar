@@ -2,12 +2,14 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
 import { OrderedSet } from '@molstar/core/data/int';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
+import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { CustomProperties } from '../../custom-property.js';
 import { Particle, type ParticleList, ParticleValues } from '../particle-list.js';
@@ -154,6 +156,42 @@ describe('particle slots', () => {
     expect(ParticleSlots.getChanges(v2, v3)!.added).toEqual([a]);
     expect(ParticleSlots.getChanges(v1, v3)).toBeUndefined();
     expect(ParticleSlots.getLiveCount(v3)).toBe(30);
+  });
+
+  it('says a page given other targets alone retargeted, kept by slot; any other replacement as before', () => {
+    const b = pageOf(40, 10, 20);
+    const v1 = ParticleSlots.create(list, 100, [b]);
+    const step = (page: ParticlePage) => ParticleSlots.getChanges(v1, ParticleSlots.update(v1, [page], [40]))!;
+    const classes = (c: ReturnType<typeof step>) => ({
+      added: c.added.length,
+      removed: c.removed.length,
+      posed: c.posed.length,
+      retargeted: c.retargeted.length,
+    });
+    const targets = new Map([[1, { kind: 'shape' as const }]]) as never;
+    // other targets alone: retargeted, the new page
+    const retargeted = { start: 40, list: Particle.withTargets(b.list, targets) };
+    const changes = step(retargeted);
+    expect(classes(changes)).toEqual({ added: 0, removed: 0, posed: 0, retargeted: 1 });
+    expect(changes.retargeted[0]).toBe(retargeted);
+    // of a moved page, still where it was: retargeted
+    const moved = Particle.transform(b.list, Mat4.fromTranslation(Mat4(), Vec3.create(1, 2, 3)));
+    const v2 = ParticleSlots.update(v1, [{ start: 40, list: moved }], [40]);
+    const again = ParticleSlots.update(v2, [{ start: 40, list: Particle.withTargets(moved, targets) }], [40]);
+    expect(ParticleSlots.getChanges(v2, again)!.retargeted.length).toBe(1);
+    // posed otherwise, with or without other targets: posed (written again whole)
+    const posed = Particle.withPoses(b.list, new Float32Array(b.list.count * 3));
+    expect(classes(step({ start: 40, list: posed }))).toEqual({ added: 0, removed: 0, posed: 1, retargeted: 0 });
+    const both = ParticleSlots.update(v1, [{ start: 40, list: posed }], [40]);
+    const bothNext = ParticleSlots.update(both, [{ start: 40, list: Particle.withTargets(posed, targets) }], [40]);
+    expect(ParticleSlots.getChanges(both, bothNext)!.posed.length).toBe(1);
+    // moved: the particles elsewhere, added and removed as before
+    expect(classes(step({ start: 40, list: moved }))).toEqual({ added: 1, removed: 1, posed: 0, retargeted: 0 });
+    // other particles at the same slots: added and removed
+    expect(classes(step(pageOf(40, 0, 10)))).toEqual({ added: 1, removed: 1, posed: 0, retargeted: 0 });
+    // the same targets on a copy of the same particles: not retargeted
+    const copy = { start: 40, list: Particle.withTargets(b.list, b.list.targetMapping as never) };
+    expect(classes(step(copy)).retargeted).toBe(0);
   });
 
   it('holds no earlier version of itself: a version reaches one step back, not every version and page since the first', () => {
