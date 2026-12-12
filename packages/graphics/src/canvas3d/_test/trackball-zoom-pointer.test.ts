@@ -58,6 +58,24 @@ function wheel(input: InputObserver, x: number, y: number, spinY: number) {
   });
 }
 
+function pinch(input: InputObserver, startX: number, startY: number, fractionDelta: number, isStart: boolean) {
+  input.pinch.next({
+    isStart,
+    distance: 100,
+    delta: 0,
+    fraction: 1,
+    fractionDelta,
+    startX,
+    startY,
+    centerPageX: startX,
+    centerPageY: startY,
+    // zoom alone: a pinch matching `dragPan` would pan too
+    buttons: ButtonsType.Flag.Auxilary,
+    button: ButtonsType.Flag.Auxilary,
+    modifiers: ModifiersKeys.None,
+  });
+}
+
 function expectUnder(camera: Camera, point: Vec3, x: number, y: number) {
   const projected = camera.project(Vec4(), point);
   expect(Math.abs(projected[0] - x)).toBeLessThan(0.5);
@@ -87,6 +105,23 @@ describe('the trackball zooms about the pointer', () => {
       input.dispose();
     });
   }
+
+  it('keeps the point under the pinch about its start', () => {
+    const { camera, input, controls } = setup('perspective', { zoomAbout: 'pointer' });
+    const [x, y] = [150, 420];
+    const point = pointUnder(camera, x, y);
+    pinch(input, x, y, 0, true);
+    let t = 16;
+    for (const fd of [-0.05, -0.05, 0.02]) {
+      pinch(input, x, y, fd, false);
+      controls.update(t);
+      camera.update();
+      t += 16;
+      expectUnder(camera, point, x, y);
+    }
+    controls.dispose();
+    input.dispose();
+  });
 
   it('keeps the point under the pointer where the distance is clamped', () => {
     const { camera, input, controls } = setup('perspective', { zoomAbout: 'pointer', minDistance: 49.5 });

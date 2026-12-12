@@ -812,6 +812,8 @@ namespace TrackballControls {
       }
       if (zoom) {
         _zoomEnd[1] += p.gestureScaleFactor * fractionDelta;
+        // the pinch's start, in the element's pixels: its centre where both touches land at once
+        setZoomPointer(startX, startY);
       }
     }
 
