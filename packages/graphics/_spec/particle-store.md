@@ -36,6 +36,10 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 
 - **Markers by store index**, marked through `Visual.mark` on the store's own cells (the markers, their average and
   status, one group an instance); the object's marker aggregates follow the store's and its template copies'.
+- **A marked count kept by every writer**: the store's cells carry `markedCount` ([marking.md](marking.md) §1), kept by
+  `Visual.mark` and by every other writer of the store's markers (their clears, the pages written while marked, a
+  template's marks made each copy's or marked template-wide); the store's average is that count's share. Why: a hover of
+  a few slots costs what it marks, not the store's size.
 
 ## 5. State
 

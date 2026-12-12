@@ -7,5 +7,6 @@ comments cite sections (`effects.md §1`). The code is the truth for how. Open i
 | File                                   | What it covers                                                         |
 | -------------------------------------- | ---------------------------------------------------------------------- |
 | [effects.md](effects.md)               | the post-processing effects and screen effects: what their params are  |
+| [marking.md](marking.md)               | markers and their aggregates: what a mark reads                        |
 | [particle-store.md](particle-store.md) | the particle page store: pages, members, resets, marking, state        |
 | [sphere-raster.md](sphere-raster.md)   | the sphere raster: the objects it draws, its kernels and their release |

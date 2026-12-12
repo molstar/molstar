@@ -195,7 +195,7 @@ namespace Visual {
 
   /**
    * The values `mark` reads beside the render object's: the count of the layer's marked entries, where kept. Where it
-   * is, `mark` keeps it by the ranges it applies and takes the average from it (`marking.md` § Markers); its owner sets
+   * is, `mark` keeps it by the ranges it applies and takes the average from it (`marking.md §1`); its owner sets
    * it wherever it writes the markers otherwise
    */
   export type MarkedCountValues = { markedCount?: ValueCell<number> };

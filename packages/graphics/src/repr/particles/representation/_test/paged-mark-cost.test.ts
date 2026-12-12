@@ -26,7 +26,7 @@ import { createGl } from '../../../../gl/_test/gl.shim.js';
 import { createContext } from '../../../../gl/webgl/context.js';
 
 // A mark of the page store costs what it marks: the store keeps its marked count by every writer of its markers, its
-// average that count's share, never a pass over its markers (particle-store.md §4, marking.md § Markers).
+// average that count's share, never a pass over its markers (particle-store.md §4, marking.md §1).
 
 /** the marker entries read by the marker helpers (a pass over the layer: its whole count) */
 const read = vi.hoisted(() => ({ entries: 0 }));
