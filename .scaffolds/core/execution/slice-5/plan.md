@@ -128,3 +128,7 @@ Gate 0 answered 2026-12-12 as recommended, questions 2, 3 and 5 (1 and 4 answere
 though it in the end"). Each answer stands for the
 author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
 smaller change.
+
+Re-planned 2026-12-13 (the author: "ok, add separate optional \"is pinch\" flag makes most sense"): I1 built as an
+optional `WheelInput.isPinch` (a wheel with `ctrlKey` while no Control key is held), `modifiers` left the held keys;
+the event's modifiers in `modifiers` and a Ctrl binding of the zoom not taken (a pinch would match no zoom binding).

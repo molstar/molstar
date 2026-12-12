@@ -4,8 +4,8 @@ Branch: `claude/upstream-needs-179c8b`   Head: the scaffold's commit
 
 ## Where it stands
 
-GATE 0 as recommended (questions 1 and 4 by the author's words); SPHERE, BYTES, INPUT merged (`076ed3bd5`) but I1.
-Left: the review, GATE 1 (the wheel and pinch by hand), I1's decision, the close.
+GATE 0 as recommended (questions 1 and 4 by the author's words); SPHERE, BYTES, INPUT merged (`076ed3bd5`); I1 as the author answered, an `isPinch` flag.
+Left: the wheel and pinch by hand, the close (the author's end review).
 
 ## In progress
 
@@ -24,10 +24,7 @@ None yet.
 
 ## Blockers and open questions
 
-- **I1, for the author**: the wheel's modifiers from the event would make a trackpad pinch (a Ctrl wheel) match no
-  binding: the trackball's `scrollZoom` binds none and `Binding.match` is exact, so pinch zoom stops in Chrome and
-  Firefox. The change is one line in `onMouseWheel`; it lands with a graphics change (`scrollZoom` also on Ctrl), or
-  not at all. Recommended: both together, in the graphics scaffold's `slice-4` ZOOM lane's area.
+- I1 answered 2026-12-13: an optional `WheelInput.isPinch`, built (`modifiers` unchanged).
 - `mvs/runtime/src/_test/registry.test.ts` failed once in the whole quick lane, passes alone: checked at the gate.
 
 ## Verify
