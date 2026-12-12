@@ -137,6 +137,11 @@ describe('a page store disposes what it drops', () => {
     expect(first.state.disposed).toBe(true);
     expect(second.state).not.toBe(first.state);
     expect(second.state.disposed ?? false).toBe(false);
+    // a whole state, read through its fields (an observable state's are accessors): drawn as the member's
+    for (const k of ['visible', 'pickable', 'opaque', 'writeDepth', 'colorOnly'] as const) {
+      expect(second.state[k], k).toBe(first.state[k]);
+    }
+    expect(second.state.opaque).toBe(true);
   });
 
   it('disposes its object when destroyed', async () => {

@@ -50,7 +50,7 @@ import {
   type MergedType,
   type MergeRecord,
 } from '@molstar/graphics/gl/renderable/merged';
-import type { RenderableState } from '@molstar/graphics/gl/renderable';
+import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { createDataArray, type DataArray } from '@molstar/graphics/gl/renderable/util';
 import { TextureChanges } from '@molstar/graphics/gl/renderable/texture-changes';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
@@ -824,10 +824,17 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
 
     if (!object && pool.length > 0 && shared && poolState) {
       // a state of its own, not its first member's: disposed when dropped, the members and later objects not
-      object = createMergedRecordsRenderObject(poolType, shared as never, pool, { ...poolState }, materialId, {
-        gpuCulling: true,
-        source: createSource(),
-      });
+      object = createMergedRecordsRenderObject(
+        poolType,
+        shared as never,
+        pool,
+        RenderableState.create(poolState),
+        materialId,
+        {
+          gpuCulling: true,
+          source: createSource(),
+        },
+      );
       occluderTiles = undefined;
     }
     // what its shown tiles hide (their opacities): the depth pyramid primed from it (`HiZPass.setOccluder`); a view's
