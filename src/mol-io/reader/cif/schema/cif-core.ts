@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2017-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Code-generated 'CifCore' schema file. Dictionary versions: CifCore 3.4.0.
+ * Code-generated 'CifCore' schema file. Dictionary versions: CifCore 3.4.0-dev.
  *
  * @author molstar/ciftools package
  */
@@ -17,20 +17,35 @@ const Matrix = Schema.Matrix;
 
 export const CifCore_Schema = {
     /**
-     * The category of data items used to describe the parameters of
-     * the crystal unit cell.
+     * Data items in the CELL category record details about the
+     * crystal unit-cell parameters.
      */
     cell: {
         /**
-         * The angle between the bounding cell axes.
+         * Unit-cell angle of the reported structure.
+         * The values of _refln.index_h, *_k, *_l must correspond to the
+         * cell defined by these values and _cell.length_a, *_b and *_c.
+         * The values of _diffrn_refln.index_h, *_k, *_l may not correspond
+         * to these values if a cell transformation took place following the
+         * measurement of the diffraction intensities.
          */
         angle_alpha: float,
         /**
-         * The angle between the bounding cell axes.
+         * Unit-cell angle of the reported structure.
+         * The values of _refln.index_h, *_k, *_l must correspond to the
+         * cell defined by these values and _cell.length_a, *_b and *_c.
+         * The values of _diffrn_refln.index_h, *_k, *_l may not correspond
+         * to these values if a cell transformation took place following the
+         * measurement of the diffraction intensities.
          */
         angle_beta: float,
         /**
-         * The angle between the bounding cell axes.
+         * Unit-cell angle of the reported structure.
+         * The values of _refln.index_h, *_k, *_l must correspond to the
+         * cell defined by these values and _cell.length_a, *_b and *_c.
+         * The values of _diffrn_refln.index_h, *_k, *_l may not correspond
+         * to these values if a cell transformation took place following the
+         * measurement of the diffraction intensities.
          */
         angle_gamma: float,
         /**
@@ -44,26 +59,52 @@ export const CifCore_Schema = {
          */
         formula_units_z: float,
         /**
-         * The length of each cell axis.
+         * Unit-cell length along a cell axis for the reported structure.
+         * The values of _refln.index_h, *_k, *_l must correspond to the
+         * cell defined by these values and _cell.angle_alpha, *_beta and
+         * *_gamma. The values of _diffrn_refln.index_h, *_k, *_l may not
+         * correspond to these values if a cell transformation took place
+         * following the measurement of the diffraction intensities.
          */
         length_a: float,
         /**
-         * The length of each cell axis.
+         * Unit-cell length along a cell axis for the reported structure.
+         * The values of _refln.index_h, *_k, *_l must correspond to the
+         * cell defined by these values and _cell.angle_alpha, *_beta and
+         * *_gamma. The values of _diffrn_refln.index_h, *_k, *_l may not
+         * correspond to these values if a cell transformation took place
+         * following the measurement of the diffraction intensities.
          */
         length_b: float,
         /**
-         * The length of each cell axis.
+         * Unit-cell length along a cell axis for the reported structure.
+         * The values of _refln.index_h, *_k, *_l must correspond to the
+         * cell defined by these values and _cell.angle_alpha, *_beta and
+         * *_gamma. The values of _diffrn_refln.index_h, *_k, *_l may not
+         * correspond to these values if a cell transformation took place
+         * following the measurement of the diffraction intensities.
          */
         length_c: float,
         /**
          * Volume of the crystal unit cell.
+         *
+         * V = a b c [1 - cos^2^(alpha) - cos^2^(beta) - cos^2^(gamma)
+         * + 2 cos(alpha) cos(beta) cos(gamma) ] ^1/2^
+         *
+         * a     = _cell.length_a
+         * b     = _cell.length_b
+         * c     = _cell.length_c
+         * alpha = _cell.angle_alpha
+         * beta  = _cell.angle_beta
+         * gamma = _cell.angle_gamma
          */
         volume: float,
     },
     /**
-     * The category of data items which describe the composition and
-     * chemical properties of the compound under study. The formula data
-     * items must be consistent with the density, unit-cell and Z values.
+     * Data items in the CHEMICAL category record details about the
+     * composition and chemical properties of the compound. The
+     * formula data items must be consistent with those that specify the
+     * density, unit-cell and Z values.
      */
     chemical: {
         /**
@@ -75,39 +116,39 @@ export const CifCore_Schema = {
          */
         name_common: str,
         /**
-         * IUPAC or Chemical Abstracts full name of compound.
+         * IUPAC or Chemical Abstracts full name of the compound.
          */
         name_systematic: str,
     },
     /**
-     * The category of data items which specify the composition and chemical
-     * properties of the compound. The formula data items must agree
+     * Data items in the CHEMICAL_FORMULA category specify the composition and
+     * chemical properties of the compound. The formula data items must agree
      * with those that specify the density, unit-cell and Z values.
      *
      * The following rules apply to the construction of the data items
      * _chemical_formula.analytical, *.structural and *.sum. For the
      * data item *.moiety the formula construction is broken up into
      * residues or moieties, i.e. groups of atoms that form a molecular
-     * unit or molecular ion. The rules given below apply within each
+     * unit or molecular ion. The general rules given below apply within each
      * moiety, but different requirements apply to the way that moieties
      * are connected (see _chemical_formula.moiety).
      *
-     * 1. Only recognized element symbols may be used.
+     * (1) Only recognized element symbols may be used.
      *
-     * 2. Each element symbol is followed by a 'count' number. A count of
+     * (2) Each element symbol is followed by a 'count' number. A count of
      * '1' may be omitted.
      *
-     * 3. A space or parenthesis must separate each cluster of (element
+     * (3) A space or parenthesis must separate each cluster of (element
      * symbol + count).
      *
-     * 4. Where a group of elements is enclosed in parentheses, the
+     * (4) Where a group of elements is enclosed in parentheses, the
      * multiplier for the group must follow the closing parentheses.
      * That is, all element and group multipliers are assumed to be
      * printed as subscripted numbers. [An exception to this rule
      * exists for *.moiety formulae where pre- and post-multipliers
      * are permitted for molecular units].
      *
-     * 5. Unless the elements are ordered in a manner that corresponds to
+     * (5) Unless the elements are ordered in a manner that corresponds to
      * their chemical structure, as in _chemical_formula.structural,
      * the order of the elements within any group or moiety
      * depends on whether or not carbon is present. If carbon is
@@ -117,36 +158,31 @@ export const CifCore_Schema = {
      * of their symbol. This is the 'Hill' system used by Chemical
      * Abstracts. This ordering is used in _chemical_formula.moiety
      * and _chemical_formula.sum.
-     *
-     * _chemical_formula.IUPAC      '[Mo (C O)4 (C18 H33 P)2]'
-     * _chemical_formula.moiety     'C40 H66 Mo O4 P2'
-     * _chemical_formula.structural '((C O)4 (P (C6 H11)3)2)Mo'
-     * _chemical_formula.sum         'C40 H66 Mo O4 P2'
-     * _chemical_formula.weight      768.81
      */
     chemical_formula: {
         /**
          * Formula expressed in conformance with IUPAC rules for inorganic
          * and metal-organic compounds where these conflict with the rules
-         * for any other chemical_formula entries. Typically used for
+         * for any other CHEMICAL_FORMULA entries. Typically used for
          * formatting a formula in accordance with journal rules. This
          * should appear in the data block in addition to the most
-         * appropriate of the other chemical_formula data names.
-         * Ref: IUPAC (1990). Nomenclature of Inorganic Chemistry.
+         * appropriate of the other CHEMICAL_FORMULA data names.
+         *
+         * Reference: IUPAC (1990). Nomenclature of Inorganic Chemistry.
          * Oxford: Blackwell Scientific Publications.
          */
         iupac: str,
         /**
          * Formula with each discrete bonded residue or ion shown as a
-         * separate moiety. See above CHEMICAL_FORMULA for rules
-         * for writing chemical formulae. In addition to the general
-         * formulae requirements, the following rules apply:
-         * 1. Moieties are separated by commas ','.
-         * 2. The order of elements within a moiety follows general rule
-         * 5 in CHEMICAL_FORMULA.
-         * 3. Parentheses are not used within moieties but may surround
+         * separate moiety. See the CHEMICAL_FORMULA category description
+         * for rules for writing chemical formulae. In addition to the
+         * general formulae requirements, the following rules apply:
+         * (1) Moieties are separated by commas ','.
+         * (2) The order of elements within a moiety follows general rule
+         * (5) in CHEMICAL_FORMULA.
+         * (3) Parentheses are not used within moieties but may surround
          * a moiety. Parentheses may not be nested.
-         * 4. Charges should be placed at the end of the moiety. The
+         * (4) Charges should be placed at the end of the moiety. The
          * charge '+' or '-' may be preceded by a numerical multiplier
          * and should be separated from the last (element symbol +
          * count) by a space. Pre- or post-multipliers may be used for
@@ -154,20 +190,22 @@ export const CifCore_Schema = {
          */
         moiety: str,
         /**
-         * Chemical formulae in which all discrete bonded residues and ions are
+         * Formula in which all discrete bonded residues and ions are
          * summed over the constituent elements, following the ordering given
-         * in rule 5 of the category description. Parentheses normally not used.
+         * in general rule (5) of the CHEMICAL_FORMULA category description.
+         * Parentheses are not normally used.
          */
         sum: str,
         /**
-         * Mass corresponding to the formulae _chemical_formula.structural,
-         * *.IUPAC, *.moiety or *.sum and, together with the Z value and cell
-         * parameters yield the density given as _exptl_crystal.density_diffrn.
+         * This mass should correspond to the formulae given under
+         * _chemical_formula.structural, *.IUPAC, *.moiety or *.sum and,
+         * together with the Z value and cell parameters, should yield
+         * the density given as _exptl_crystal.density_diffrn.
          */
         weight: float,
     },
     /**
-     * The category of data items used to specify space group
+     * Data items in the SPACE_GROUP category are used to specify space-group
      * information about the crystal used in the diffraction measurements.
      *
      * Space-group types are identified by their number as listed in
@@ -185,7 +223,7 @@ export const CifCore_Schema = {
      * Hermann-Mauguin symbol contains information on the choice of
      * the basis, but not on the choice of origin.
      *
-     * Ref: International Tables for Crystallography (2016). Volume A,
+     * Reference: International Tables for Crystallography (2016). Volume A,
      * Space-group symmetry, edited by M. I. Aroyo, 6th ed.
      * Chichester: John Wiley & Sons.
      */
@@ -199,10 +237,15 @@ export const CifCore_Schema = {
         crystal_system: str,
         /**
          * The number as assigned in International Tables for Crystallography
-         * Vol. A, specifying the proper affine class (i.e. the orientation
-         * preserving affine class) of space groups (crystallographic space
-         * group type) to which the space group belongs. This number defines
-         * the space group type but not the coordinate system expressed.
+         * Vol. A (2016), specifying the proper affine class (i.e. the
+         * orientation-preserving affine class) of space groups
+         * (crystallographic space-group type) to which the space group
+         * belongs. This number defines the space-group type but not the
+         * coordinate system in which it is expressed.
+         *
+         * Reference: International Tables for Crystallography (2016). Volume A,
+         * Space-group symmetry, edited by M. I. Aroyo, 6th ed.
+         * Chichester: John Wiley & Sons.
          */
         it_number: int,
         /**
@@ -210,38 +253,45 @@ export const CifCore_Schema = {
          * to be given. The way in which this item is used is determined
          * by the user and in general is not intended to be interpreted by
          * computer. It may, for example, be used to give one of the
-         * extended Hermann-Mauguin symbols given in Table 4.3.1 of
-         * International Tables for Crystallography Vol. A (1995) or
+         * extended Hermann-Mauguin symbols given in Table 1.5.4.4 of
+         * International Tables for Crystallography Vol. A (2016) or
          * a Hermann-Mauguin symbol for a conventional or unconventional
          * setting.
-         * Each component of the space group name is separated by a
-         * space or underscore. The use of space is strongly
+         *
+         * Each component of the space-group name is separated by a
+         * space or an underscore. The use of a space is strongly
          * recommended. The underscore is only retained because it
          * was used in earlier archived files. It should not be
          * used in new CIFs. Subscripts should appear without special
          * symbols. Bars should be given as negative signs before the
          * numbers to which they apply.
-         * The commonly used Hermann-Mauguin symbol determines the space
-         * group type uniquely, but a given space group type may be
-         * described by more than one Hermann-Mauguin symbol. The space
-         * group type is best described using _space_group.IT_number.
+         *
+         * The commonly used Hermann-Mauguin symbol determines the space-group
+         * type uniquely, but a given space-group type may be
+         * described by more than one Hermann-Mauguin symbol. The space-group
+         * type is best described using _space_group.IT_number.
          * The Hermann-Mauguin symbol may contain information on the
-         * choice of basis though not on the choice of origin. To
+         * choice of basis, but not on the choice of origin. To
          * define the setting uniquely use _space_group.name_Hall or
          * list the symmetry operations.
+         *
+         * Reference: International Tables for Crystallography (2016). Volume A,
+         * Space-group symmetry, edited by M. I. Aroyo, 6th ed.
+         * Chichester: John Wiley & Sons.
          */
         'name_h-m_alt': str,
         /**
          * The full international Hermann-Mauguin space-group symbol as
-         * defined in Section 2.1.3.3 and given as the second item of the
-         * second line of each of the space-group tables of Chapter 2.3 of
-         * International Tables for Crystallography Volume A (2016).
+         * defined in Section 2.1.3.3 of International Tables for
+         * Crystallography Volume A (2016) and given as the second item of
+         * the second line of each of the space-group tables of Chapter 2.3
+         * of that volume.
          *
          * Each component of the space-group name is separated by a
          * space or an underscore character. The use of a space is
          * strongly recommended.  The underscore is only retained
-         * because it was used in old CIFs. It should not be used in
-         * new CIFs.
+         * because it was used in earlier archived files. It should not
+         * be used in new CIFs.
          *
          * Subscripts should appear without special symbols. Bars should
          * be given as negative signs before the numbers to which they
@@ -257,27 +307,33 @@ export const CifCore_Schema = {
          * _space_group.name_Hall, or list the symmetry operations
          * or generators.
          *
-         * Ref: International Tables for Crystallography (2016). Volume A,
+         * Reference: International Tables for Crystallography (2016). Volume A,
          * Space-group symmetry, edited by M. I. Aroyo, 6th ed.
          * Chichester: John Wiley & Sons.
          */
         'name_h-m_full': str,
         /**
-         * Space group symbol defined by Hall. Each component of the
-         * space group name is separated by a space or an underscore.
-         * The use of space is strongly recommended because it specifies
+         * Space-group symbol defined by Hall. Each component of the
+         * space-group name is separated by a space or an underscore.
+         * The use of a space is strongly recommended because it specifies
          * the coordinate system. The underscore in the name is only
          * retained because it was used in earlier archived files. It
          * should not be used in new CIFs.
-         * Ref: Hall, S. R. (1981). Acta Cryst. A37, 517-525
-         * [See also International Tables for Crystallography,
-         * Vol. B (1993) 1.4 Appendix B]
+         *
+         * See Hall (1991) and International Tables for Crystallography
+         * Volume B (2008), Appendix A1.4.2.
+         *
+         * References:
+         * Hall, S. R. (1981). Acta Cryst. A37, 517-525;
+         * International Tables for Crystallography (2008). Volume B,
+         * Reciprocal space, edited by U. Shmueli, 3rd ed.
+         * Chichester: John Wiley & Sons.
          */
         name_hall: str,
     },
     /**
-     * The category of data items used to describe symmetry equivalent sites
-     * in the crystal unit cell.
+     * Data items in the SPACE_GROUP_SYMOP category are used to describe
+     * symmetry-equivalent sites in the crystal unit cell.
      */
     space_group_symop: {
         /**
@@ -290,8 +346,8 @@ export const CifCore_Schema = {
          *
          * X' = WX + w.
          *
-         * (Note: X is used to represent bold_italics_x in International
-         * Tables for Crystallography Vol. A, Part 5.)
+         * (Note: X is used to represent the bold italic x in International
+         * Tables for Crystallography Volume A, Chapter 1.5.)
          *
          * When a list of symmetry operations is given, it must contain
          * a complete set of coordinate representatives which generates
@@ -299,18 +355,22 @@ export const CifCore_Schema = {
          * all primitive translations of the space group. Such
          * representatives are to be found as the coordinates of
          * the general-equivalent position in International Tables for
-         * Crystallography Vol. A (2002), to which it is necessary to
+         * Crystallography Volume A (2016), to which it is necessary to
          * add any centring translations shown above the
          * general-equivalent position.
          *
          * That is to say, it is necessary to list explicitly all the
          * symmetry operations required to generate all the atoms in
          * the unit cell defined by the setting used.
+         *
+         * Reference: International Tables for Crystallography (2016). Volume A,
+         * Space-group symmetry, edited by M. I. Aroyo, 6th ed.
+         * Chichester: John Wiley & Sons.
          */
         operation_xyz: str,
     },
     /**
-     * The category of data items used to specify the geometry bonds in the
+     * Data items in the GEOM_BOND category specify the geometry bonds in the
      * structural model as derived from the atomic sites.
      */
     geom_bond: {
@@ -325,13 +385,12 @@ export const CifCore_Schema = {
          */
         atom_site_label_2: str,
         /**
-         * Intramolecular bond distance between the sites identified
-         * by _geom_bond.id
+         * The intramolecular bond distance defined by the listed sites.
          */
         distance: float,
         /**
-         * This code signals whether the angle is referred to in a
-         * publication or should be placed in a table of significant angles.
+         * This code signals whether the bond is referred to in a
+         * publication or should be placed in a table of significant bonds.
          */
         publ_flag: str,
         /**
@@ -385,17 +444,17 @@ export const CifCore_Schema = {
          */
         site_symmetry_2: str,
         /**
-         * Valence assigned to the bond between the sites identified by
-         * _geom_bond.id calculated according to the bond-valence model
+         * Valence assigned to the bond between the listed sites
+         * calculated according to the bond-valence model
          * (Brown, 2002) from the bond distance.
          *
-         * Ref: Brown, I. D. (2002). The Chemical Bond in Inorganic Chemistry:
+         * Reference: Brown, I. D. (2002). The Chemical Bond in Inorganic Chemistry:
          * the Bond-Valence Model, eq. (3.1). Oxford: Oxford University Press.
          */
         valence: float,
     },
     /**
-     * The category of data items used to record details about the
+     * Data items in the AUDIT category record details about the
      * creation and subsequent updating of the data block.
      */
     audit: {
@@ -415,16 +474,16 @@ export const CifCore_Schema = {
          * and permits the association of related current data in a
          * structured extensible way. A DOI is an implementation
          * of the Internet concepts of Uniform Resource Name and
-         * Universal Resource Locator managed according to the
+         * Uniform Resource Locator managed according to the
          * specifications of the International DOI Foundation
          * (see https://www.doi.org/).
          */
         block_doi: str,
     },
     /**
-     * The category of data items recording database deposition. These data items
-     * are assigned by database managers and should only appear in a CIF if they
-     * originate from that source.
+     * Data items in the DATABASE_CODE category record database deposition
+     * identifiers. These data items are assigned by database managers
+     * and should only be used if they originate from that source.
      */
     database_code: {
         /**
@@ -456,17 +515,19 @@ export const CifCore_Schema = {
          */
         mdf: str,
         /**
-         * Code assigned by the NBS (NIST) Crystal Data Database.
+         * Code assigned by the NBS (NIST) Crystal Data database.
          */
         nbs: str,
     },
     /**
-     * The category of data items used to describe atom site information
-     * used in crystallographic structure studies.
+     * Data items in the ATOM_SITE category record details about
+     * the atom sites in a crystal structure, such as the positional
+     * coordinates and atomic displacement parameters.
      */
     atom_site: {
         /**
-         * Code for type of atomic displacement parameters used for the site.
+         * A standard code used to describe the type of atomic displacement
+         * parameters used for the site.
          */
         adp_type: str,
         /**
@@ -476,25 +537,27 @@ export const CifCore_Schema = {
          */
         calc_flag: str,
         /**
-         * A code which identifies a cluster of atoms that show long range disorder
-         * but are locally ordered. Within each such cluster of atoms,
+         * A code which identifies a cluster of atoms that show long-range positional
+         * disorder but are locally ordered. Within each such cluster of atoms,
          * _atom_site.disorder_group is used to identify the sites that are
          * simultaneously occupied. This field is only needed if there is more than
          * one cluster of disordered atoms showing independent local order.
          */
         disorder_assembly: str,
         /**
-         * A code that identifies a group of disordered atom sites that are locally
-         * simultaneously occupied. Atoms that are positionally disordered over two or
-         * more sites (e.g. the H atoms of a methyl group that exists in two
-         * orientations) should be assigned to two or more groups. Similarly, atoms
-         * that describe a specific alternative composition of a compositionally
-         * disordered site should be assigned to a distinct disorder group (e.g. a site
-         * that is partially occupied by Mg and Mn atoms should be described by
-         * assigning the Mg atom to one group and the Mn atom to another group). Sites
-         * belonging to the same group are simultaneously occupied, but those belonging
-         * to different groups are not. A minus prefix (e.g. "-1") is used to indicate
-         * sites disordered about a special position.
+         * A code which identifies a group of positionally disordered atom sites
+         * that are locally simultaneously occupied. Atoms that are
+         * positionally disordered over two or more sites (e.g. the hydrogen
+         * atoms of a methyl group that exists in two orientations) should be
+         * assigned to two or more groups. Similarly, atoms that describe a
+         * specific alternative composition of a compositionally disordered
+         * site should be assigned to a distinct disorder group (e.g. a site
+         * that is partially occupied by Mg and Mn atoms should be described
+         * by assigning the Mg atom to one group and the Mn atom to another
+         * group). Sites belonging to the same group are simultaneously
+         * occupied, but those belonging to different groups are not. A minus
+         * prefix (e.g. "-1") is used to indicate sites disordered about a
+         * special position.
          */
         disorder_group: str,
         /**
@@ -539,10 +602,12 @@ export const CifCore_Schema = {
          */
         occupancy: float,
         /**
+         * **DEPRECATED**
+         *
          * A concatenated series of single-letter codes which indicate the
          * refinement restraints or constraints applied to this site. This
          * item should not be used. It has been replaced by
-         * _atom_site.refinement_flags_posn, _ADP and _occupancy. It is
+         * _atom_site.refinement_flags_posn, *_ADP and *_occupancy. It is
          * retained in this dictionary only to provide compatibility with
          * legacy CIFs.
          */
@@ -551,21 +616,25 @@ export const CifCore_Schema = {
          * The number of different sites that are generated by the
          * application of the space-group symmetry to the coordinates
          * given for this site. It is equal to the multiplicity given
-         * for this Wyckoff site in International Tables for Cryst.
-         * Vol. A (2002). It is equal to the multiplicity of the general
+         * for this Wyckoff site in International Tables for Crystallography
+         * Vol. A (2016). It is equal to the multiplicity of the general
          * position divided by the order of the site symmetry given in
          * _atom_site.site_symmetry_order.
          *
          * The _atom_site_symmetry_multiplicity form of this data name is
          * deprecated because of historical inconsistencies in practice among
          * structure refinement software packages and should not be used.
+         *
+         * Reference: International Tables for Crystallography (2016). Volume A,
+         * Space-group symmetry, edited by M. I. Aroyo, 6th ed.
+         * Chichester: John Wiley & Sons.
          */
         site_symmetry_multiplicity: int,
         /**
-         * A code to identify the atom specie(s) occupying this site.
-         * This code must match a corresponding _atom_type.symbol. The
-         * specification of this code is optional if component_0 of the
-         * _atom_site.label is used for this purpose. See _atom_type.symbol.
+         * A code to identify the atom species occupying this site.
+         * This code must match a corresponding _atom_type.symbol. If
+         * absent, component 0 of the _atom_site.label must be used to
+         * specify atomic type. See _atom_type.symbol.
          */
         type_symbol: str,
         /**
@@ -577,13 +646,15 @@ export const CifCore_Schema = {
          *
          * a  = the real-space cell vectors
          * a* = the reciprocals of the direct-space cell lengths
-         * Ref: Fischer, R. X. & Tillmanns, E. (1988). Acta Cryst. C44, 775-776.
+         *
+         * Reference: Fischer, R. X. & Tillmanns, E. (1988). Acta Cryst. C44, 775-776.
          */
         u_iso_or_equiv: float,
     },
     /**
-     * The category of data items used to describe the anisotropic atomic
-     * displacement parameters of the atomic sites in a crystal structure.
+     * Data items in the ATOM_SITE_ANISO category are used to describe the
+     * anisotropic atomic displacement parameters of the atomic sites in a
+     * crystal structure.
      */
     atom_site_aniso: {
         /**
@@ -728,8 +799,8 @@ export const CifCore_Schema = {
         u_33: float,
     },
     /**
-     * The category of data items used to describe atomic type information
-     * used in crystallographic structure studies.
+     * Data items in the ATOM_TYPE category record details about the
+     * properties of the atoms that occupy the atom sites.
      */
     atom_type: {
         /**
@@ -740,31 +811,36 @@ export const CifCore_Schema = {
          */
         description: str,
         /**
-         * The identity of the atom specie(s) representing this atom type.
+         * The identity of the atom species representing this atom type.
          * Normally this code is the element symbol followed by the charge
          * if there is one. The symbol may be composed of any character except
-         * an underline or a blank, with the proviso that digits designate an
-         * oxidation state and must be followed by a + or - character.
+         * an underline or a blank, with the proviso that digits designate a
+         * charge and must be followed by a + or - character.
+         *
+         * Use _atom_type.oxidation_number to indicate the oxidation state.
          */
         symbol: str,
     },
     /**
-     * The category of data items used to describe atomic scattering
+     * Data items in the ATOM_TYPE_SCAT category describe atomic scattering
      * information used in crystallographic structure studies.
      */
     atom_type_scat: {
         /**
-         * The imaginary component of the anomalous dispersion scattering factors
-         * for this atom type and radiation by _diffrn_radiation_wavelength.value
+         * The imaginary component of the anomalous-dispersion scattering factor
+         * for this atom type and the radiation specified by
+         * _diffrn_radiation_wavelength.value.
          */
         dispersion_imag: float,
         /**
-         * The real component of the anomalous dispersion scattering factors
-         * for this atom type and radiation by _diffrn_radiation_wavelength.value
+         * The real component of the anomalous-dispersion scattering factor
+         * for this atom type and the radiation specified by
+         * _diffrn_radiation_wavelength.value.
          */
         dispersion_real: float,
         /**
-         * Reference to source of scattering factors used for this atom type.
+         * Reference to the source of scattering factors or scattering lengths used
+         * for this atom type.
          */
         source: str,
     },
