@@ -20,7 +20,8 @@
 // The method's, not an instance's: the rule holds for every scaffold that governs code. The instance's part is
 // `<instance>/_checks/designs-in-specs.json`, required: `{ "specs": { "<key>": "<path of a _spec file>" },
 // "pending": ["<design file name without .md>"] }`; `pending` lists the designs not yet reconciled and only shrinks.
-// A spec that does not exist yet reads as one with no sections.
+// A spec that does not exist yet reads as one with no sections. A key is one spec file, of letters, digits, `-` and `/`
+// (`lang`, `lang/identity`): a module whose rules sit in several files keys each, so a row names the file it is in.
 // Usage: designs-in-specs.ts [root] --instance .scaffolds/<name> [--worklist] [--self-check]
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -232,7 +233,7 @@ for (const f of trackedFiles(ROOT)) {
       const cells = row.split("|").slice(1, -1).map((c) => c.trim());
       const where = cells[1] ?? "";
       if (/^design-only:\s*\S/.test(where)) continue;
-      const m = /^`?([a-z-]+)`?\s*›\s*(.+)$/.exec(where);
+      const m = /^`?([a-z0-9/-]+)`?\s*›\s*(.+)$/.exec(where);
       if (!m || !((m[1] as string) in SPECS)) {
         own.push(`${f}: "${cells[0]}": where is neither "<spec> › <section>" nor "design-only: <reason>"`);
         continue;

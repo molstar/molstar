@@ -60,12 +60,17 @@ the rule sections by id>.
 - **its performance representative**: <one quick case; a bound under the heavy lane for a time; an allocation case
   when it adds to a frame's path>;
 - **lazy parts awaited**: a test over a view with lazy parts awaits them before the gesture it checks;
+- **the caller's calls**: <when the lane adds public API> the plan's case, written as the calls a caller makes from the
+  entries alone; wherever a caller would copy steps from the tests, the lane adds a helper (a try script copied twenty
+  lines from the tests to check a reading, and six helpers followed, slice-5);
 - **the mock**: <the design's mock, when the lane draws a new part>; the built view matches it gesture by gesture;
 - **a rewrite keeps its identifiers**: <when the lane rewrites text across many files (citations, ids, links)> list
   the identifiers the files cite (`EC-<n>`, rule ids, spec sections) at the base and at your head, and name each one
   gone with why; <the scaffold's id check in its compare mode, against the base, where it has one>.
 
-**Where**: a worktree on `<prefix>/<lane>`. Touches <files>; out of scope <files, parts>. Headers <the repository's
+**Where**: a worktree on `<prefix>/<lane>`. Touches <files>; out of scope <files, parts>. <The entries the lane fills,
+already registered in its base with a stub (export, `_test` null, lint block, references): it imports them as a
+caller does.> Headers <the repository's
 rule>. Hot files never staged: <the lockfile, manifests, configs, the work folder, the changelog folder, the TODO>;
 declare what you need in the report. <What stops the lane: a change past the agreed surface of a base library.> Write
 only in your worktree and your own temporary space. Never touch the network.
@@ -89,7 +94,8 @@ system (report the action and why; don't work around it).
 **Report** (under <n> words): commits; each item with its proof; each check with its exit code and test count;
 every allocation or size row that moved past its baseline (a "moved" row is a finding even at exit 0: a re-set
 baseline only with its cause; slice-2's layout write grew 296 B unseen until the close);
-every composition site of a shared part whose behaviour changed, and what changes there; assertions deleted,
+every composition site of a shared part whose behaviour changed, and what changes there; for a lane that adds public
+API, the plan's case done with the calls from the entries alone, shown; assertions deleted,
 skipped or weakened, and every changed expectation with why; what you left out, refused or fell
 back on; drift, gaps and followups (you don't write the work folder); the changelog text; what to look at; for a
 rewrite across many files, the identifiers before and after and each one gone.

@@ -10,6 +10,10 @@ orchestrator is the session that runs this loop; lanes are subagents it starts. 
 every step. <!-- Name the loop this one descends from and the
 fold-back it applies ("the <previous> slice's loop with its fold-back, B1–Bn, applied"), so the rules have a source. -->
 
+A work that runs on the author's word, step by step, with no Gate 0, still writes `plan.md` from the author's brief
+and `checklist.md` before its first item, each new step adding its line as it is decided. Why: a work whose plan and
+checklist were written at its end from its commits left nothing to pick from or check against (Meso\* slice-6).
+
 ## Lanes at once
 
 <!-- How many lanes run together, and who set it: the author changes this line, the loop never does. -->
@@ -52,6 +56,14 @@ full runs nearly exhausted the machine).
   than a resume, and a cold resume more than a fresh read.
 - **Nothing left running**: a look's server stops when the look ends, one at a time; each merge sweeps stray dev
   servers and watchers. Why: background processes piled up (a Storybook ran four days).
+
+## Design lanes
+
+A design that the plan marks foundational (what every later lane builds on) gets two independent reviews: lane →
+fresh review → revision → fresh re-review of the revision only (its diff and the machinery it adds) → a final round
+with no further review. Each reviewer reads the drafts and their mock, never the lane's report or an earlier review's
+verdict. Why: the first review found six must-changes the lane missed, the re-review three the revision itself
+introduced; a third round was not needed (Meso\* slice-6).
 
 ## Each step
 
@@ -198,6 +210,21 @@ line's breaking entries for what an app must now compose (a registry entry, an o
 searches each app's composition sites for it, and opens each app at its real content before the merge is recorded.
 Why: a main-line change made a canvas's effects opt-in; an app passed none and drew without them for a day, unseen by
 every check (slice-5).
+
+A squash-merged main line replaces the local base branch; it is not merged into it: check that nothing on the local
+base is missing from the remote (the files the remote lacks), keep the old tip as a named branch, reset the base to
+the remote, and let the work branch merge the remote, taking the remote's side in packages the work never edits.
+Why: merging a squashed line into a base holding its pre-squash history conflicted on every file it touched (Meso\*
+slice-6). After any such merge every type-check runs before the tests, the Storybook's included: a shared package's
+change broke only a Storybook's types (Meso\* slice-6). A test or fixture held apart for another package's gap names
+that package's item (its TODO line or need), and the merge greps for those names, so a fixed gap is found by name, not
+by a failing test (Meso\* slice-6).
+
+## Sessions
+
+A session that starts work on another session's say names that session and quotes the author's words that allowed it;
+"presumably via" is not a go-ahead, and a session never reports a go-ahead it did not relay. Why: two lanes were
+reported as started "presumably via" a session that had relayed nothing about them (Meso\* slice-6).
 
 ## Gates
 

@@ -18,7 +18,11 @@
 - [ ] **<fix lane>** (`briefs/<fix lane>.md`, fast) `fixes.md`'s open items after stage <n>
 
 <!-- Last stage: use, measure, finalize -->
-- [ ] **<the novice pass>** after the last lane that draws, its bugs reproduced before they are placed
+- [ ] **<the novice pass>** after the last lane that draws (from the docs alone where nothing is drawn), its bugs
+      reproduced before they are placed
+- [ ] **<fix lane>** the novice pass's items
+- [ ] **<the novice again>** a fresh agent, the same tasks, after the fix lane; again until a pass finds no bug and no
+      missing helper
 - [ ] **<the measurements>** <the representatives at full size, the bundles against their budgets>
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
