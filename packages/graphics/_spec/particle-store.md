@@ -25,9 +25,18 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 
 ## 3. Resets
 
-- **What makes it all again**: changed props, size theme or coloring mode, a known target id given another
-  `ParticleTarget`, or a list that is not the next version of the last one; a new store, its pages, pool and object. The
-  object is made again too where the pool grows past its room.
+- **What makes it all again**: changed props, size theme or coloring mode, a list that is not the next version of the
+  last one, or a known target id given another `ParticleTarget` that the store draws now and did not, or drew and does
+  not (another geometry kind); a new store, its pages, pool and object. The object is made again too where the pool
+  grows past its room. Why: a target the store did not draw has no runs in the blocks written, one it no longer draws
+  still has.
+- **What replaces in place**: a known target id given another `ParticleTarget` the store draws as before (a flat
+  list's): its member made again from the new target, its record filled again and its geometry replaced
+  (`Merged.replaceGeometry`), as a slot given another target; the store, its pages and the object kept. Where the new
+  target's center is another, the member's center is set and the blocks holding it are written again; a free member it
+  had is filled and centered again at its return. Why: a block's poses are composed about its members' centers, and a
+  free member keeps its last target's values for that target's return. A list with templates makes all again: its copies
+  are composed with their templates' targets.
 - **What the store drops is disposed**: the object a reset, a grown pool or `destroy` drops is marked disposed
   (`state.disposed`) when dropped, and nothing draws it after. Why: the passes that hold buffers for an object (the
   sphere raster's kernels, [sphere-raster.md](sphere-raster.md) §2) release them by that flag alone. An update
