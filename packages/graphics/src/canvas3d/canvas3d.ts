@@ -1233,7 +1233,7 @@ interface Canvas3D {
     t: now.Timestamp,
     options?: { isSynchronous?: boolean; manualDraw?: boolean; updateControls?: boolean; xrFrame?: XRFrame },
   ): void;
-  /** in a scene frame's `frameStarted` with `keepBoundingSphere`: drawn by that frame, no frame forced after */
+  /** in a fresh scene frame's `frameStarted` with `keepBoundingSphere`: drawn by that frame, no frame forced after */
   update(repr?: Representation.Any, keepBoundingSphere?: boolean): void;
   clear(): void;
   syncVisibility(): void;
@@ -2607,8 +2607,8 @@ namespace Canvas3D {
       commit,
       update: (repr, keepSphere) => {
         if (!reprs.update(repr, !!keepSphere)) return;
-        // in a scene frame's `frameStarted`, its passes draw the values: no frame forced after (canvas.md §1)
-        if (keepSphere && frameEvents.startingScene) return;
+        // in a fresh scene frame's `frameStarted`, its passes draw the values: no frame forced after (canvas.md §1)
+        if (keepSphere && frameEvents.startingFreshScene) return;
         forceDrawAfterAllCommited = true;
         busy();
       },

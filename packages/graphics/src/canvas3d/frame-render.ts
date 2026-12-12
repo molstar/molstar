@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { isTimingMode } from '@molstar/core/util/debug';
@@ -349,7 +350,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           effects,
           view: viewOf(true, camera),
         };
-        host.events.started('scene', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
+        host.events.started('scene', frameId, host.time(), camera, graphics.pixelRatio, parts.output, shouldRender);
         // the first iteration draws the inputs: the tracing input's depth is the opaque depth the levels are built from
         const inputDrawn = illumination.getIteration(history) === 0;
         const skippedDraws = graphics.stats.skippedDraws;
@@ -412,7 +413,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
           effects,
           view: viewOf(cam === camera && !xrFrame, camera),
         };
-        host.events.started('scene', frameId, host.time(), cam, graphics.pixelRatio, parts.output);
+        host.events.started('scene', frameId, host.time(), cam, graphics.pixelRatio, parts.output, shouldRender);
         // the levels need the frame's depth complete, not every pending work done (a pick's readback would skip them)
         const skippedDraws = graphics.stats.skippedDraws;
         let products: FrameProducts;

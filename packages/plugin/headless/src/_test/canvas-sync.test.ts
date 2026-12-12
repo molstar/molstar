@@ -446,6 +446,46 @@ for (const [backend, modules] of Backends) {
       await settle();
     });
 
+    it('forces a frame for a value written in the `frameStarted` of a further sample: the accumulation restarts', async () => {
+      const { canvas, repr, settle } = ctx;
+      canvas.setProps((p) => ({ multiSample: { ...p.multiSample, mode: 'temporal', sampleLevel: 2 } }));
+      const ro = repr.renderObjects[0];
+      const roughness = ro.values.uRoughness.ref.value;
+      let sceneFrames = 0;
+      let counting = false;
+      const sub = canvas.frameStarted.subscribe((frame) => {
+        if (!counting) return;
+        if (frame.kind !== 'scene') return;
+        sceneFrames += 1;
+        // the second frame: a sample added over the first, not drawn anew
+        if (sceneFrames !== 2) return;
+        ValueCell.update(ro.values.uRoughness, roughness + 0.1);
+        canvas.update(repr, true);
+      });
+      try {
+        await settle();
+        counting = true;
+        let time = now() + 20_000;
+        canvas.requestDraw();
+        const done: number[] = [];
+        for (let i = 0; i < 8; ++i) {
+          canvas.tick((time += 16) as now.Timestamp, { isSynchronous: true });
+          await canvas.graphics.resources.pending.whenReady();
+          done.push(canvas.accumulation?.done ?? -1);
+        }
+        // converged, every one of its samples (4) drawn after the write: the accumulation started again, not finished
+        // over the old value
+        expect(done.at(-1)).toBe(-1);
+        expect(sceneFrames - 2).toBeGreaterThanOrEqual(4);
+      } finally {
+        sub.unsubscribe();
+        ValueCell.update(ro.values.uRoughness, roughness);
+        canvas.update(repr, true);
+        canvas.setProps((p) => ({ multiSample: { ...p.multiSample, mode: 'off' } }));
+        await settle();
+      }
+    });
+
     it("tells marking's redraws over the last scene frame", async () => {
       const { canvas, repr, tick, settle } = ctx;
       // the marking pass (not the material's color marker, which draws the scene again)
