@@ -1,5 +1,5 @@
 {
   "packages/graphics/src/canvas3d/canvas3d.ts": 3056,
-  "packages/graphics/src/gl/renderable/merged.ts": 3570,
+  "packages/graphics/src/gl/renderable/merged.ts": 3556,
   "packages/graphics/src/repr/particles/representation/target/common.ts": 1525
 }
