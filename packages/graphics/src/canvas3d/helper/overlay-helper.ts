@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
@@ -22,6 +23,8 @@ const tmpCenter = Vec3();
 const tmpOrigin = Vec3();
 const tmpTransform = Mat4();
 const tmpInvariantCenter = Vec3();
+const tmpFar = Vec3();
+const tmpToward = Vec3();
 
 /** What the overlay camera's planes fit: the visible objects' bounds, screen-sized ones (`uScreenSize`) at its scale */
 export type OverlayObject = Pick<GraphicsRenderable, 'state' | 'values'>;
@@ -114,7 +117,8 @@ function addSphere(camera: ICamera, center: Vec3, radius: number) {
 
 /**
  * Near and far planes that hold the visible `objects` in the view of `camera`: their bounding spheres, a screen-sized
- * one's per instance at the size the camera gives it (its bounds are of world units); the camera's own when empty
+ * mesh's per instance at the size the camera gives it (its bounds are of world units), screen-sized text's grown by its
+ * depth offset at that size; the camera's own when empty
  */
 function getPlanes(
   camera: ICamera,
@@ -126,9 +130,21 @@ function getPlanes(
   for (let i = 0, il = objects.length; i < il; ++i) {
     const { state, values } = objects[i];
     if (!state.visible) continue;
-    const v = values as { uScreenSize?: { ref: { value: number } } };
+    const v = values as {
+      uScreenSize?: { ref: { value: number } };
+      uOffsetZ?: { ref: { value: number } };
+      dGeometryType?: { ref: { value: string } };
+    };
     const screenSize = v.uScreenSize?.ref.value ?? 0;
-    if (screenSize > 0) {
+    if (screenSize > 0 && v.dGeometryType?.ref.value === 'text') {
+      // screen-sized text: its quads face the camera at their labels' depths (its bounds of world units), its depth
+      // offset (`uOffsetZ`) on screen: at the size a unit has at the bounds' far side, where it is largest
+      const sphere = getDrawnBoundingSphere(values);
+      const toward = Vec3.sub(tmpToward, camera.state.target, camera.state.position);
+      Vec3.scaleAndAdd(tmpFar, sphere.center, Vec3.normalize(toward, toward), sphere.radius);
+      const s = getScreenSizeScale(camera, tmpFar, screenSize, pixelRatio);
+      addSphere(camera, sphere.center, sphere.radius + Math.abs(v.uOffsetZ?.ref.value ?? 0) * s);
+    } else if (screenSize > 0) {
       const invariant = values.invariantBoundingSphere.ref.value;
       const transforms = values.aTransform.ref.value;
       const objectTransform = values.uObjectTransform?.ref.value;

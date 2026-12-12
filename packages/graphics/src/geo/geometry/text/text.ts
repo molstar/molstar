@@ -251,7 +251,7 @@ export namespace Text {
     const counts = { drawCount: text.charCount * 2 * 3, vertexCount: text.charCount, groupCount, instanceCount };
 
     const scale = getMaxSize(size) * props.sizeFactor;
-    const padding = getPadding(text.textData.ref.value.array, text.charCount, scale);
+    const padding = getPadding(text.textData.ref.value.array, text.charCount, scale, props.screenSize > 0);
     const invariantBoundingSphere = Sphere3D.expand(Sphere3D(), text.boundingSphere, padding);
     const boundingSphere = calculateTransformBoundingSphere(
       invariantBoundingSphere,
@@ -310,7 +310,13 @@ export namespace Text {
   function updateValues(values: TextValues, props: PD.Values<Params>) {
     BaseGeometry.updateValues(values, props);
     ValueCell.updateIfChanged(values.uSizeFactor, props.sizeFactor);
+    const screenSized = values.uScreenSize.ref.value > 0;
     ValueCell.updateIfChanged(values.uScreenSize, props.screenSize);
+    if (screenSized !== props.screenSize > 0) {
+      // the bounds' padding by the size space: the labels' sphere is the invariant one without its padding
+      const labels = Sphere3D.expand(Sphere3D(), values.invariantBoundingSphere.ref.value, -values.padding.ref.value);
+      setBounds(values, labels, values.uVertexCount.ref.value);
+    }
 
     ValueCell.updateIfChanged(values.uBorderWidth, props.borderWidth);
     if (Color.fromNormalizedArray(values.uBorderColor.ref.value, 0) !== props.borderColor) {
@@ -328,9 +334,14 @@ export namespace Text {
   }
 
   function updateBoundingSphere(values: TextValues, text: Text) {
+    setBounds(values, text.boundingSphere, text.charCount);
+  }
+
+  /** The bounds of `values` from the sphere of the labels' positions (`Text.boundingSphere`) and their padding */
+  function setBounds(values: TextValues, labels: Sphere3D, charCount: number) {
     const scale = getMaxSize(values) * values.uSizeFactor.ref.value;
-    const padding = getPadding(values.tText.ref.value.array, text.charCount, scale);
-    const invariantBoundingSphere = Sphere3D.expand(Sphere3D(), text.boundingSphere, padding);
+    const padding = getPadding(values.tText.ref.value.array, charCount, scale, values.uScreenSize.ref.value > 0);
+    const invariantBoundingSphere = Sphere3D.expand(Sphere3D(), labels, padding);
     const boundingSphere = calculateTransformBoundingSphere(
       invariantBoundingSphere,
       values.aTransform.ref.value,
@@ -365,8 +376,12 @@ export namespace Text {
   }
 }
 
-/** the largest corner offset (times `scale`) or depth of the `charCount` items of `data` (`TextStride`) */
-function getPadding(data: Float32Array, charCount: number, scale: number) {
+/**
+ * the largest corner offset (times `scale`) or depth of the `charCount` items of `data` (`TextStride`); the depth alone
+ * where `screenSized` (`uScreenSize`): the corners' size in the world depends on the camera (the object is not culled
+ * by its bounds), and the quads face the camera at their label's depth, so they do not reach the scene's planes
+ */
+function getPadding(data: Float32Array, charCount: number, scale: number, screenSized: boolean) {
   let maxOffsetX = 0;
   let maxOffsetY = 0;
   let maxDepth = 0;
@@ -374,6 +389,7 @@ function getPadding(data: Float32Array, charCount: number, scale: number) {
     const o = i * TextStride;
     const d = Math.abs(data[o + 4]);
     if (d > maxDepth) maxDepth = d;
+    if (screenSized) continue;
     // the corners' x at 8, 10, 12, 14 and y at 9, 11, 13, 15 (a glyph's or background's texture coordinates are not
     // corners: its rectangle is left, top, right, bottom)
     const tether = data[o + 5] > 0.5;
