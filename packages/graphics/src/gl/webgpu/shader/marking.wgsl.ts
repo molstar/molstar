@@ -183,9 +183,23 @@ fn hiddenAt(m: vec4<f32>) -> f32 {
     return clamp(((m.g - m.r) / max(1.0 - m.r, 0.001) - 0.25) * 2.0, 0.0, 1.0);
 }
 
+fn coverageAt(coords: vec2<f32>) -> f32 {
+    return 1.0 - read_tMaskTexture(coords).r;
+}
+// whether marked coverage lies within two \`d\` steps on both sides of \`coords\` (half covered counts)
+fn bridged(coords: vec2<f32>, d: vec2<f32>) -> f32 {
+    let before = max(coverageAt(coords - d), coverageAt(coords - 2.0 * d));
+    let after = max(coverageAt(coords + d), coverageAt(coords + 2.0 * d));
+    return clamp(2.0 * min(before, after), 0.0, 1.0);
+}
+// the coverage at \`coords\` closed: a gap narrower than the edge (\`d\` its half) is covered
+fn closedAt(coords: vec2<f32>, c: f32, d: vec4<f32>) -> f32 {
+    return max(c, max(bridged(coords, d.xy), bridged(coords, d.zw)));
+}
+
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; and where both samples are marked and one hidden, an
-// unmarked occluder crosses the mark; rgb: hidden, outer, kind
+// single texels, \`uEdgeScale\` texels apart, closed (\`closedAt\`); and where both samples are marked and one hidden,
+// an unmarked occluder crosses the mark; rgb: hidden, outer, kind
 fn getEdge(coords: vec2<f32>) -> vec4<f32> {
     let texSizeInv = uObject.uTexSizeInv;
     let edgeScale = uObject.uEdgeScale;
@@ -197,7 +211,11 @@ fn getEdge(coords: vec2<f32>) -> vec4<f32> {
     let m4 = read_tMaskTexture(coords - offset.yw);
 
     let c = vec4<f32>(1.0) - vec4<f32>(m1.r, m2.r, m3.r, m4.r);
-    let edge = max(abs(c.x - c.y), abs(c.z - c.w));
+    var edge = max(abs(c.x - c.y), abs(c.z - c.w));
+    if (edge > 0.0) {
+        let closed = vec4<f32>(closedAt(coords + offset.xy, c.x, offset), closedAt(coords - offset.xy, c.y, offset), closedAt(coords + offset.yw, c.z, offset), closedAt(coords - offset.yw, c.w, offset));
+        edge = max(abs(closed.x - closed.y), abs(closed.z - closed.w));
+    }
 
     let h = vec4<f32>(hiddenAt(m1), hiddenAt(m2), hiddenAt(m3), hiddenAt(m4));
     let occX = abs(h.x - h.y) * min(c.x, c.y);

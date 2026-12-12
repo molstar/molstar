@@ -73,9 +73,23 @@ float hiddenAt(const in vec4 m) {
     return clamp(((m.g - m.r) / max(1.0 - m.r, 0.001) - 0.25) * 2.0, 0.0, 1.0);
 }
 
+float coverageAt(const in vec2 coords) {
+    return 1.0 - texture2D(tMaskTexture, coords).r;
+}
+// whether marked coverage lies within two \`d\` steps on both sides of \`coords\` (half covered counts)
+float bridged(const in vec2 coords, const in vec2 d) {
+    float before = max(coverageAt(coords - d), coverageAt(coords - 2.0 * d));
+    float after = max(coverageAt(coords + d), coverageAt(coords + 2.0 * d));
+    return clamp(2.0 * min(before, after), 0.0, 1.0);
+}
+// the coverage at \`coords\` closed: a gap narrower than the edge (\`d\` its half) is covered
+float closedAt(const in vec2 coords, const in float c, const in vec4 d) {
+    return max(c, max(bridged(coords, d.xy), bridged(coords, d.zw)));
+}
+
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; and where both samples are marked and one hidden, an
-// unmarked occluder crosses the mark; rgb: hidden, outer, kind
+// single texels, \`uEdgeScale\` texels apart, closed (\`closedAt\`); and where both samples are marked and one hidden,
+// an unmarked occluder crosses the mark; rgb: hidden, outer, kind
 vec4 getEdge(const in vec2 coords) {
     vec4 offset = vec4(uEdgeScale, 0.0, 0.0, uEdgeScale) * vec4(uTexSizeInv, uTexSizeInv);
 
@@ -86,6 +100,10 @@ vec4 getEdge(const in vec2 coords) {
 
     vec4 c = 1.0 - vec4(m1.r, m2.r, m3.r, m4.r);
     float edge = max(abs(c.x - c.y), abs(c.z - c.w));
+    if (edge > 0.0) {
+        vec4 closed = vec4(closedAt(coords + offset.xy, c.x, offset), closedAt(coords - offset.xy, c.y, offset), closedAt(coords + offset.yw, c.z, offset), closedAt(coords - offset.yw, c.w, offset));
+        edge = max(abs(closed.x - closed.y), abs(closed.z - closed.w));
+    }
 
     vec4 h = vec4(hiddenAt(m1), hiddenAt(m2), hiddenAt(m3), hiddenAt(m4));
     float occX = abs(h.x - h.y) * min(c.x, c.y);

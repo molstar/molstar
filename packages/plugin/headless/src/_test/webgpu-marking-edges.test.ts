@@ -202,6 +202,32 @@ const Light = Color(0xffffff);
 const Dark = Color(0x000000);
 
 describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
+  // marked neighbours that touch share no edge; nor do they where a gap narrower than the edge parts them, a wider gap
+  // keeps both (graphics spec, marking.md §2)
+  it('draws no edge between marked neighbours, touching or within an edge of each other', async () => {
+    await withAtoms(Row, 30, Light, async (canvas, frame) => {
+      for (let i = 0; i < 5; ++i) mark(canvas, i, MarkerAction.Select);
+      const px = await frame();
+      save('row-selected', px);
+      expect(edgesIn(px, columnOf(0, 30), columnOf(12, 30), Mid0, Mid1)).toBe(0);
+    });
+    for (const [name, background] of [
+      ['light', Light],
+      ['dark', Dark],
+    ] as const) {
+      await withAtoms(Gaps, GapsDistance, background, async (canvas, frame) => {
+        for (let i = 0; i < 3; ++i) mark(canvas, i, MarkerAction.Select);
+        const px = await frame();
+        save(`gaps-selected-${name}`, px);
+        const narrow = columnOf(2.95, GapsDistance);
+        const wide = columnOf(10, GapsDistance);
+        // where the spheres are nearest (the gap widens above and below, and the outline goes around where it closes)
+        expect(edgesIn(px, narrow - 3, narrow + 3, Height / 2 - 4, Height / 2 + 4), 'the narrow gap').toBe(0);
+        expect(edgesIn(px, wide - 3, wide + 3, Mid0, Mid1), 'the wide gap').toBeGreaterThan(Mid1 - Mid0);
+      });
+    }
+  }, 120_000);
+
   // the visible part of a mark is outlined where an unmarked occluder crosses it, at any `ghostEdgeStrength`; its
   // hidden silhouette only by that strength (graphics spec, marking.md §2)
   it('outlines a mark where an unmarked occluder crosses it, its hidden part by `ghostEdgeStrength`', async () => {
