@@ -58,17 +58,20 @@ function wheel(input: InputObserver, x: number, y: number, spinY: number) {
   });
 }
 
-function pinch(input: InputObserver, startX: number, startY: number, fractionDelta: number, isStart: boolean) {
+/** a pinch whose first touch landed at (40, 50), its centre at `centerX`, `centerY` (page offset by 1000) */
+function pinch(input: InputObserver, centerX: number, centerY: number, fractionDelta: number, isStart: boolean) {
   input.pinch.next({
     isStart,
     distance: 100,
     delta: 0,
     fraction: 1,
     fractionDelta,
-    startX,
-    startY,
-    centerPageX: startX,
-    centerPageY: startY,
+    startX: 40,
+    startY: 50,
+    centerPageX: centerX + 1000,
+    centerPageY: centerY + 1000,
+    centerX,
+    centerY,
     // zoom alone: a pinch matching `dragPan` would pan too
     buttons: ButtonsType.Flag.Auxilary,
     button: ButtonsType.Flag.Auxilary,
@@ -106,7 +109,7 @@ describe('the trackball zooms about the pointer', () => {
     });
   }
 
-  it('keeps the point under the pinch about its start', () => {
+  it('keeps the point under the pinch about its centre', () => {
     const { camera, input, controls } = setup('perspective', { zoomAbout: 'pointer' });
     const [x, y] = [150, 420];
     const point = pointUnder(camera, x, y);
