@@ -99,6 +99,7 @@ export class Canvas3dInteractionHelper {
       }
     | undefined = void 0;
   private position: Vec3 | undefined = void 0;
+  private pickingId: PickingId | undefined = void 0;
 
   private isInteracting = false;
 
@@ -142,6 +143,7 @@ export class Canvas3dInteractionHelper {
 
   private emitHover(pickData: PickData | undefined) {
     this.position = pickData?.position;
+    this.pickingId = pickData?.id;
     const loci = this.getLoci(pickData?.id, pickData?.position);
     this.events.hover.next({
       current: loci,
@@ -323,6 +325,7 @@ export class Canvas3dInteractionHelper {
       modifiers: this.modifiers,
       page: Vec2.create(this.endX, this.endY),
       position: this.position,
+      pickingId: this.pickingId,
     });
   }
 

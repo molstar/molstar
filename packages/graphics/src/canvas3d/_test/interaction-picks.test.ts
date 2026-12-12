@@ -84,6 +84,10 @@ describe('the interaction helper picks on a move and a click', () => {
       // the id the loci was made from: a host reading ids its own way needs no second pick
       expect(e.pickingId).toBe(id);
     }
+    // a modifier pressed: the hover again, with its id
+    input.modifiers.next(ModifiersKeys.create({ shift: true }));
+    expect(hovers.length).toBe(2);
+    expect(hovers[1].pickingId).toBe(id);
     helper.dispose();
     input.dispose();
   });
