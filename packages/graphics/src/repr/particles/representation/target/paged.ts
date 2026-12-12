@@ -425,12 +425,21 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     return true;
   }
 
+  /**
+   * The object let go: disposed, so the passes holding buffers for it release them (particle-store.md, Resets); its
+   * state its own (a copy of its first member's, made with it), so no member is
+   */
+  function dropObject() {
+    if (object) object.state.disposed = true;
+    object = undefined;
+  }
+
   function reset() {
     store = new ParticlePageStore();
     pages.clear();
     coarse.clear();
     templateLists.clear();
-    object = undefined;
+    dropObject();
     pool = [];
     shared = undefined;
     poolTargets = [];
@@ -504,7 +513,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       const t = store.pool.targets[m];
       if (t >= 0) like = await getMember(ctx, t, targets, theme, props);
     }
-    object = undefined;
+    dropObject();
     pool = [];
     shared = undefined;
     poolTargets = [];
@@ -814,7 +823,8 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     setObjectMarkers(false);
 
     if (!object && pool.length > 0 && shared && poolState) {
-      object = createMergedRecordsRenderObject(poolType, shared as never, pool, poolState, materialId, {
+      // a state of its own, not its first member's: disposed when dropped, the members and later objects not
+      object = createMergedRecordsRenderObject(poolType, shared as never, pool, { ...poolState }, materialId, {
         gpuCulling: true,
         source: createSource(),
       });

@@ -1,0 +1,156 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { describe, expect, it } from 'vitest';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { CustomProperties } from '@molstar/model/model/custom-property';
+import { Particle, type ParticleList, type ParticleTarget } from '@molstar/model/model/particles/particle-list';
+import { type ParticlePage, ParticleSlots } from '@molstar/model/model/particles/particle-slots';
+import { Theme } from '@molstar/graphics/theme/theme';
+import { ParticleTargetRepresentationParams } from '../target/common.js';
+import { createTargetPagedObject } from '../target/paged.js';
+import { createGl } from '../../../../gl/_test/gl.shim.js';
+import { createContext } from '../../../../gl/webgl/context.js';
+
+// The object a page store drops (a reset, the pool made again) is disposed, so the passes that hold buffers for it
+// release them; its state its own, so the members and the objects made after it are not (particle-store.md, Resets).
+
+const Count = 12;
+
+const site = (): ParticleTarget => ({
+  kind: 'sites',
+  sites: { count: 1, positions: new Float32Array(3), radii: Float32Array.of(1) },
+});
+
+function createList(targetMapping: ReadonlyMap<number, ParticleTarget>): ParticleList {
+  return {
+    label: 'list',
+    count: Count,
+    targets: Int32Array.from({ length: Count }, (_, i) => (i < Count / 2 ? 1 : 2)),
+    targetInfo: new Map([
+      [1, { name: 'one' }],
+      [2, { name: 'two' }],
+    ]),
+    targetMapping,
+    coordinates: Float32Array.from({ length: Count * 3 }, (_, k) => k * 4),
+    getParticleLabel: (i) => `particle ${i}`,
+    sourceData: { kind: 'test', name: 'test', data: {} },
+    customProperties: new CustomProperties(),
+    _propertyData: Object.create(null),
+  };
+}
+
+/** particles `[a, b)` of `list` as a page at slot `start` */
+const pageOf = (list: ParticleList, start: number, a: number, b: number): ParticlePage => ({
+  start,
+  list: Particle.subset(
+    list,
+    Int32Array.from({ length: b - a }, (_, i) => a + i),
+  ),
+});
+
+const ctx = { runtime: SyncRuntimeContext };
+const props = PD.getDefaultValues(ParticleTargetRepresentationParams);
+const theme = Theme.createEmpty();
+/** a context the store draws its targets as spheres in (`checkSphereImpostorSupport`) */
+const graphics = createContext(createGl(32, 32, {}));
+
+function slotsOf(list: ParticleList, pages: [number, number, number][], from?: ParticleList) {
+  return ParticleSlots.create(
+    list,
+    64,
+    pages.map(([start, a, b]) => pageOf(list, start, a, b)),
+    from,
+  );
+}
+
+describe('a page store disposes what it drops', () => {
+  it('disposes its object on a reset, the next object not', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const targets = new Map([
+      [1, site()],
+      [2, site()],
+    ]);
+    await paged.update(ctx, slotsOf(createList(targets), [[0, 0, 12]]), theme, props);
+    const first = paged.renderObject!;
+    expect(first).toBeDefined();
+    expect(first.state.disposed ?? false).toBe(false);
+
+    // a known target given another `ParticleTarget`: the store made again
+    const changed = new Map([
+      [1, site()],
+      [2, targets.get(2)!],
+    ]);
+    await paged.update(ctx, slotsOf(createList(changed), [[0, 0, 12]]), theme, props);
+    const second = paged.renderObject!;
+    expect(second).not.toBe(first);
+    expect(first.state.disposed).toBe(true);
+    expect(second.state.disposed ?? false).toBe(false);
+  });
+
+  it('keeps its object on a next version of the list', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const list = createList(
+      new Map([
+        [1, site()],
+        [2, site()],
+      ]),
+    );
+    const before = slotsOf(list, [[0, 0, 6]]);
+    await paged.update(ctx, before, theme, props);
+    const first = paged.renderObject!;
+    await paged.update(
+      ctx,
+      slotsOf(
+        list,
+        [
+          [0, 0, 6],
+          [20, 6, 12],
+        ],
+        before,
+      ),
+      theme,
+      props,
+    );
+    expect(paged.renderObject).toBe(first);
+    expect(first.state.disposed ?? false).toBe(false);
+  });
+
+  it('gives its object a state of its own: a reset keeping its members makes a live object', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const list = createList(
+      new Map([
+        [1, site()],
+        [2, site()],
+      ]),
+    );
+    await paged.update(ctx, slotsOf(list, [[0, 0, 12]]), theme, props);
+    const first = paged.renderObject!;
+    // the same targets, a list not the next version: reset, the members kept (their states those the objects copy)
+    await paged.update(ctx, slotsOf(list, [[8, 0, 12]]), theme, props);
+    const second = paged.renderObject!;
+    expect(second).not.toBe(first);
+    expect(first.state.disposed).toBe(true);
+    expect(second.state).not.toBe(first.state);
+    expect(second.state.disposed ?? false).toBe(false);
+  });
+
+  it('disposes its object when destroyed', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const list = createList(
+      new Map([
+        [1, site()],
+        [2, site()],
+      ]),
+    );
+    await paged.update(ctx, slotsOf(list, [[0, 0, 12]]), theme, props);
+    const object = paged.renderObject!;
+    paged.destroy();
+    expect(paged.renderObject).toBeUndefined();
+    expect(object.state.disposed).toBe(true);
+  });
+});
