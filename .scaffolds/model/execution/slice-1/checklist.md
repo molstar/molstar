@@ -1,9 +1,9 @@
 # Checklist: slice-1
 
 <!-- Stage 0 -->
-- [ ] `loop.md` filled from the method's template for this work
-- [ ] [drafts/retargeted-pages.md](drafts/retargeted-pages.md) and its review
-- [ ] GATE 0: the draft agreed, the plan agreed, questions 1–2 answered (the author's words in the tick's commit)
+- [x] `loop.md` filled from the method's template for this work
+- [x] [drafts/retargeted-pages.md](drafts/retargeted-pages.md) and its review
+- [x] GATE 0: the draft agreed, the plan agreed, questions 1–2 answered (the author's words in the tick's commit)
 
 <!-- Stage 1 -->
 - [ ] **RETARGET** (`briefs/retarget.md`, strong) a retargeted page; its consumer; the spec

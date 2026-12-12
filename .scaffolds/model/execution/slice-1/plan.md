@@ -97,3 +97,7 @@ RETARGET written; re-read at GATE 0.
 
 Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
 "i think we can skip foldbacks for this run; this is fairly routine stuff").
+
+Gate 0 answered 2026-12-12 (the author: "Yes, as recommended"): questions 1–2 as recommended; the draft agreed.
+Question 2 built by identity of the arrays the move line keeps (a page by `withTargets` shares its coordinates and
+rotations with the page it replaces): the identity move without a matrix compared.
