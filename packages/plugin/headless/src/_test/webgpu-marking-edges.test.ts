@@ -254,13 +254,27 @@ describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
         // nothing behind the occluders at 0: the mark's hidden silhouette (x 2.6 and 9.4)
         const hiddenLeft = columnOf(6 - 3.4, 30);
         expect(edgesIn(images[0], hiddenLeft - 2, hiddenLeft + 2, Mid0, Mid1), 'hidden at 0').toBe(0);
-        // ... drawn by `ghostEdgeStrength`: fainter at 0.3, full at 1
-        let changed = 0;
-        for (let o = 0; o < images[0].length; o += 4) {
-          if (Math.abs(images[0][o + 1] - images[1][o + 1]) > 6) changed += 1;
-        }
-        expect(changed, '0 against 0.3').toBeGreaterThan(0);
+        // ... drawn by `ghostEdgeStrength`: at 0.3 the pixels that change from 0 are the hidden silhouette's, not the
+        // visible mark's
+        const changedIn = (x0: number, x1: number) => {
+          let n = 0;
+          for (let y = Mid0; y <= Mid1; ++y) {
+            for (let x = x0; x <= x1; ++x) {
+              const o = (y * Width + x) * 4;
+              if (Math.abs(images[0][o + 1] - images[1][o + 1]) > 6) n += 1;
+            }
+          }
+          return n;
+        };
+        const hiddenRight = columnOf(6 + 3.4, 30);
+        expect(changedIn(hiddenLeft - 2, hiddenLeft + 2), 'hidden left, 0 against 0.3').toBeGreaterThan(Mid1 - Mid0);
+        expect(changedIn(hiddenRight - 2, hiddenRight + 2), 'hidden right, 0 against 0.3').toBeGreaterThan(Mid1 - Mid0);
+        expect(changedIn(left + 5, right - 5), 'the visible mark, 0 against 0.3').toBe(0);
+        expect(changedIn(0, hiddenLeft - 12), 'the left occluder, 0 against 0.3').toBe(0);
         expect(edgesIn(images[2], hiddenLeft - 2, hiddenLeft + 2, Mid0, Mid1), 'hidden at 1').toBeGreaterThan(0);
+        // at 1 without dimming the depth test is off: every marked texel reads hidden, no occluder edge
+        expect(edgesIn(images[2], left - 4, left + 4, Mid0, Mid1), 'left occluder at 1').toBe(0);
+        expect(edgesIn(images[2], right - 4, right + 4, Mid0, Mid1), 'right occluder at 1').toBe(0);
       });
     }
   }, 120_000);
