@@ -78,9 +78,6 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     out.vTexCoord = texCoord;
 
     let scale = uGlobal.uModelScale;
-    let offsetX = uMaterial.uOffsetX * scale;
-    let offsetY = uMaterial.uOffsetY * scale;
-    var offsetZ = (uMaterial.uOffsetZ + textFlags.x * 0.95) * scale;
 
     let aTransform = affineTransform(in.aTransform0, in.aTransform1, in.aTransform2);
     // the position transformed, not the matrices multiplied first
@@ -92,6 +89,16 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     }
 
     out.vModelPosition = (uGlobal.uModel * world).xyz;
+
+    // a unit of the text's size and offsets in view units: the world's, or constant on screen (\`uScreenSize\` CSS
+    // pixels) by the size of a CSS pixel at the label's depth; the item's depth (\`textFlags.x\`) stays in world units
+    let screenSized = uObject.uScreenSize > 0.0;
+    let ortho = uGlobal.uIsOrtho == 1.0;
+    var sizeScale = scale;
+    if (screenSized) {
+        sizeScale = uObject.uScreenSize * cssPixelSize(-mvPosition.z, ortho, uGlobal.uProjection[1][1], uGlobal.uCssHeight);
+    }
+    var offsetZ = uMaterial.uOffsetZ * sizeScale + textFlags.x * 0.95 * scale;
 
     var mvCenter = vec4<f32>(mvPosition.xyz, 1.0);
 
@@ -118,10 +125,15 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     // project center to clip space
     var clip = uGlobal.uProjection * mvCenter;
 
+    // on screen: at the depth the label is drawn at (moved by its offset), its pixels exact
+    if (screenSized) {
+        sizeScale = uObject.uScreenSize * cssPixelSize(-mvCenter.z, ortho, uGlobal.uProjection[1][1], uGlobal.uCssHeight);
+    }
+
     // compute corner offset in screen-space units
-    var cornerOffset = mapping * size * scale;
-    cornerOffset.x += offsetX;
-    cornerOffset.y += offsetY;
+    var cornerOffset = mapping * size * sizeScale;
+    cornerOffset.x += uMaterial.uOffsetX * sizeScale;
+    cornerOffset.y += uMaterial.uOffsetY * sizeScale;
 
     if (uGlobal.uHasHeadRotation != 0u) {
         let rotatedOffset = (uGlobal.uInvHeadRotation * vec4<f32>(cornerOffset, 0.0, 0.0)).xyz;

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { animation_wgsl, assign_wiggle_wgsl } from './chunks/animation.wgsl.js';
@@ -100,9 +101,8 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         if (uObject.uScreenSize > 0.0) {
             // constant on screen: scaled about the instance's origin by the world size of a CSS pixel there, as
             // \`OverlayCamera\` bounds it
-            let originDepth = max(-(uGlobal.uModelView * (uObject.uObjectTransform * transform[3])).z, 0.0);
-            let pixelDistance = select(2.0 * originDepth, 2.0, uGlobal.uIsOrtho == 1.0);
-            let pixelSize = pixelDistance / (uGlobal.uProjection[1][1] * uGlobal.uCssHeight);
+            let originDepth = -(uGlobal.uModelView * (uObject.uObjectTransform * transform[3])).z;
+            let pixelSize = cssPixelSize(originDepth, uGlobal.uIsOrtho == 1.0, uGlobal.uProjection[1][1], uGlobal.uCssHeight);
             position4 = vec4<f32>(position4.xyz * (uObject.uScreenSize * pixelSize / uGlobal.uModelScale), 1.0);
         }
     #endif
