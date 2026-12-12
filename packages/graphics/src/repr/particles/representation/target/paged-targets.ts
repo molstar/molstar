@@ -37,14 +37,15 @@ export function isNestedPagedDrawable(
   return true;
 }
 
-/** whether the targets `b` holds of `a`'s ids are `a`'s */
-export function isSameTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<number, ParticleTarget>) {
-  if (a === b) return true;
+/** the ids `a` and `b` both map, `b` to another target (`ParticleTarget`) */
+export function getChangedTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<number, ParticleTarget>) {
+  const changed: number[] = [];
+  if (a === b) return changed;
   for (const [k, v] of b) {
     const before = a.get(k);
-    if (before !== undefined && before !== v) return false;
+    if (before !== undefined && before !== v) changed.push(k);
   }
-  return true;
+  return changed;
 }
 
 /** Whether `b` maps an id `a` does not: a particle of it skipped where `a` was written (`accepts`), drawn now */

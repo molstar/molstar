@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
@@ -112,6 +113,27 @@ export class TargetMemberPool {
     }
     this.onAssign?.(m);
     return m;
+  }
+
+  /**
+   * `target` given another (its member's values replaced in place): its member's center `centerOf`'s, a free member it
+   * had asked again on its return. Whether its member's center moved (the poses composed with it then stale)
+   */
+  renew(target: number, centerOf: (target: number) => Vec3) {
+    const m = this.getOf(target);
+    if (m === undefined) {
+      const d = this.dormant.get(target);
+      if (d !== undefined) this.centerTargets[d] = -1;
+      return false;
+    }
+    const c = centerOf(target);
+    const o = m * 3;
+    const centers = this.centers;
+    if (centers[o] === c[0] && centers[o + 1] === c[1] && centers[o + 2] === c[2]) return false;
+    centers[o] = c[0];
+    centers[o + 1] = c[1];
+    centers[o + 2] = c[2];
+    return true;
   }
 
   /** Member `m` freed (its instances none): kept for its target's return, given to another where the pool is full */
