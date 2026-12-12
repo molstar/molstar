@@ -97,3 +97,7 @@ Gate 0 answered 2026-12-12 as recommended, questions 1–2, and GATE 0b (the sur
 though it in the end"). Each answer stands for the
 author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
 smaller change.
+
+Re-planned 2026-12-13 (the author, asked whether a setting turns the new marking off: "yes, add them with defaults
+off"): D1 and D2 behind `occluderEdges` and `closeGaps`, off by default, compiled in by defines; off, the shaders are
+the plain edge's.

@@ -1,4 +1,5 @@
 ## Graphics
 
-- Marking edges: an edge where an unmarked object in front crosses a highlighted or selected part; marked parts nearer
-  than an edge's width share no edge (no lattice between them).
+- Marking: two opt-in options, off by default: `occluderEdges` (an edge where an unmarked object in front crosses a
+  highlighted or selected part) and `closeGaps` (no edge across gaps narrower than about one edge between marked
+  parts).

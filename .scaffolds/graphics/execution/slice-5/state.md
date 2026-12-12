@@ -24,8 +24,7 @@ None yet.
 
 ## Blockers and open questions
 
-- **For the author**: no param for the closing's reach (fixed at about an edge's width); the default look changes
-  for every caller (an edge more along occluders, edges less across narrow gaps). Recommended: as built.
+- Answered 2026-12-13: both rules opt-in, off by default (`occluderEdges`, `closeGaps`), built (`530067836`).
 - Two of the three reported shortfalls did not reproduce in isolated cases: the struct viewer's look checks a part
   drawn twice or a second representation.
 The plan's Gate 0.

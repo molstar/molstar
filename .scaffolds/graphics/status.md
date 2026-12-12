@@ -40,4 +40,4 @@ realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `..
 ## Next
 
 The author's end review of `slice-2` to `slice-5` (each `state.md`: its open questions, departures and looks); then
-each closes. The marking edges' default look (`slice-5`) waits on the author.
+each closes.
