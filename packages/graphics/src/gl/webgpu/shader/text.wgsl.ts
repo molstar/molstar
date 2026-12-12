@@ -91,7 +91,8 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     out.vModelPosition = (uGlobal.uModel * world).xyz;
 
     // a unit of the text's size and offsets in view units: the world's, or constant on screen (\`uScreenSize\` CSS
-    // pixels) by the size of a CSS pixel at the label's depth; the item's depth (\`textFlags.x\`) stays in world units
+    // pixels) by the size of a CSS pixel at the label's depth; the item's depth (\`textFlags.x\`) stays in world
+    // units (text.md §1)
     let screenSized = uObject.uScreenSize > 0.0;
     let ortho = uGlobal.uIsOrtho == 1.0;
     var sizeScale = scale;

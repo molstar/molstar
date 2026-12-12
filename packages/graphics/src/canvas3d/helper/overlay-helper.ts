@@ -138,7 +138,7 @@ function getPlanes(
     const screenSize = v.uScreenSize?.ref.value ?? 0;
     if (screenSize > 0 && v.dGeometryType?.ref.value === 'text') {
       // screen-sized text: its quads face the camera at their labels' depths (its bounds of world units), its depth
-      // offset (`uOffsetZ`) on screen: at the size a unit has at the bounds' far side, where it is largest
+      // offset (`uOffsetZ`) on screen: at the size a unit has at the bounds' far side, where it is largest (text.md §2)
       const sphere = getDrawnBoundingSphere(values);
       const toward = Vec3.sub(tmpToward, camera.state.target, camera.state.position);
       Vec3.scaleAndAdd(tmpFar, sphere.center, Vec3.normalize(toward, toward), sphere.radius);
