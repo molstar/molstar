@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { pack_int_wgsl } from './chunks/common.wgsl.js';
@@ -484,13 +485,15 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
     // the instance's own scale (a pose's: a coarse node's particles drawn larger), its spheres' radii with it
     let rows = slotRows(e.x);
     let poseScale = length(vec3<f32>(rows[0].x, rows[1].x, rows[2].x));
+    // and the object's (its transform scales the centers, the radii with them), as the vertex stage's
+    let objectScale = length(uParams.uObjectTransform[0].xyz);
 
     let clipped = uParams.uClipObjectCount > 0;
     var flag = 0;
     if (valid && clipped) { flag = clipFlag(group, instance); }
     if (valid && clipped && uParams.uClipPrimitive != 0 && clipTest(model, flag)) { valid = false; }
     var radius = 0.0;
-    if (valid) { radius = sphereSize(i, group, instance, e.x) * poseScale * uParams.uModelScale; }
+    if (valid) { radius = sphereSize(i, group, instance, e.x) * poseScale * objectScale * uParams.uModelScale; }
     let scale = bitcast<f32>(instance.w);
     if (valid && levelActive(level)) {
         let l = lodAt(cameraDistance(model), uParams.uLevels[level].xyz, scale);

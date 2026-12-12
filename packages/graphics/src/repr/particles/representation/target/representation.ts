@@ -244,6 +244,8 @@ export function ParticleTargetRepresentation(
         mergedByType.clear();
         if (!slots) {
           slots = createTargetPagedObject(materialId, graphics);
+          // placed as the visuals are (particle-store.md §5): kept for its objects to come
+          slots.setTransform(_state.transform, _state.previewTransform);
           // the state's layers: applied by its update, as it lays out its texels
           const layers = getStateLayers(_state);
           if (layers) slots.setLayers(layers);
@@ -261,7 +263,6 @@ export function ParticleTargetRepresentation(
         const object = slots.renderObject;
         if (object) {
           slots.applyState((ro) => applyState(ro, _state));
-          if (_state.previewTransform) Visual.setPreviewTransform(object, _state.previewTransform);
           renderObjects.push(object);
           geometryState.add(object.id, slotsVersion++);
         }
@@ -604,11 +605,16 @@ export function ParticleTargetRepresentation(
         visual.setTransform(state.transform);
       }
     }
-    // a slot list's object: its state its own (particle-store.md §5); no transform of its own yet
+    // a slot list's object: its state its own, placed by the transform, the transient one after it (particle-store.md §5)
     slots?.applyState((ro) => applyState(ro, state));
+    if (state.transform !== undefined || state.previewTransform !== undefined) {
+      slots?.setTransform(_state.transform, _state.previewTransform);
+    }
     // on what is drawn: a merged object moves as one, its members' are not read (`mergeRenderObjectsByType`)
     const preview = state.previewTransform;
-    if (preview !== undefined) for (const ro of renderObjects) Visual.setPreviewTransform(ro, preview);
+    if (preview !== undefined) {
+      for (const ro of renderObjects) if (ro !== slots?.renderObject) Visual.setPreviewTransform(ro, preview);
+    }
     if (state.transform !== undefined && targetVisuals.size > 0) void setOccluder();
   }
 

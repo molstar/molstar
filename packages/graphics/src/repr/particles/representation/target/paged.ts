@@ -10,7 +10,7 @@ import { UserTiming } from '@molstar/core/task/util/user-timing';
 import { Interval, OrderedSet, SortedArray } from '@molstar/core/data/int';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import type { Boundary } from '@molstar/core/math/geometry/boundary';
-import { Quat, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { applyMarkerAction, MarkerAction, MarkerActions } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
@@ -118,6 +118,11 @@ export interface TargetSlotsObject {
   /** the state of what is drawn and of its members (visible, pickable) */
   applyState(apply: (renderObject: GraphicsRenderObject) => void): void;
   /**
+   * placed by `transform` (the representation's), `preview` (its transient one) after it: drawn, culled and bounded
+   * there, its picks by slot as before; kept for the objects to come (particle-store.md §5)
+   */
+  setTransform(transform: Mat4, preview: Mat4): void;
+  /**
    * `clip` set on what is drawn, nothing else changed (a clip object moved: a clipping gizmo's drag; its defines the
    * same, `BaseGeometry.isSameClipDefines`): its uniforms, the cull's clip objects; no page written again
    */
@@ -152,6 +157,7 @@ const Origin = Vec3();
 
 /** a member's bounds none of its own (the last member's the object's): skipped where the object's are made */
 const NoBounds = Sphere3D.create(Vec3.create(NaN, NaN, NaN), NaN);
+const tmpTransform = Mat4();
 
 /** a yield to `ctx`'s runtime where it asks for one */
 async function yieldTo(ctx: VisualContext, message: string, current: number, max?: number) {
@@ -217,6 +223,12 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   /** the store's changes since the culler's last sync (merged across updates) */
   let pending = emptyChanges();
   const objectSphere = Sphere3D();
+  /**
+   * the object's placement and transient transform (`setTransform`): its poses composed on the GPU, in the list's frame,
+   * so placed by its `uObjectTransform` (the transient one after the placement), its bounds by `objectPlacement`
+   */
+  const placement = Mat4.identity();
+  const preview = Mat4.identity();
 
   // the layers by store index (a texel a store page's particle: its `aInstance`), the merged object's own cells
   const colors = ValueCell.create(createDataArray(StorePageSize, 4, Uint8Array));
@@ -592,6 +604,9 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     let scale = 0;
     for (const block of store.blockList) if (!coarse.has(block.key)) scale = Math.max(scale, block.maxScale);
     objectSphere.radius += reach * (scale || store.maxScale);
+    // placed: what fits the camera reads it, what culls and draws it the transient transform after it
+    // (`getDrawnBoundingSphere`)
+    if (!Mat4.isIdentity(placement)) Sphere3D.transform(objectSphere, objectSphere, placement);
     const o = last * 4;
     const b = poolBounds;
     const c = objectSphere.center;
@@ -602,6 +617,24 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     b[o + 3] = objectSphere.radius;
     ValueCell.update(pool[last].boundingSphere, Sphere3D.clone(objectSphere));
     countedMembers.add(last);
+  }
+
+  /**
+   * the object placed (`setTransform`): its `uObjectTransform` the transient transform after the placement (what the
+   * vertex stages, the cull and the sphere raster apply), its placement on it (`objectPlacement`)
+   */
+  function placeObject() {
+    if (!object) return;
+    const values = object.values as unknown as {
+      uObjectTransform: ValueCell<Mat4>;
+      objectPlacement: ValueCell<Mat4>;
+    };
+    const drawn = values.uObjectTransform;
+    if (!Mat4.areEqual(values.objectPlacement.ref.value, placement, 0)) {
+      ValueCell.update(values.objectPlacement, Mat4.copy(values.objectPlacement.ref.value, placement));
+    }
+    const transform = Mat4.mul(tmpTransform, preview, placement);
+    if (!Mat4.areEqual(drawn.ref.value, transform, 0)) ValueCell.update(drawn, Mat4.copy(drawn.ref.value, transform));
   }
 
   /** the layers for the store's pages (made again where they grew: all written) */
@@ -917,6 +950,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
         },
       );
       occluderTiles = undefined;
+      placeObject();
     }
     // what its shown tiles hide (their opacities): the depth pyramid primed from it (`HiZPass.setOccluder`); a view's
     // step the last grid updated in place by the tiles it added and let go, not made again
@@ -1538,6 +1572,14 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     update,
     applyState(apply) {
       if (object) apply(object);
+    },
+    setTransform(transform, transient) {
+      const placed = !Mat4.areEqual(placement, transform, 0);
+      Mat4.copy(placement, transform);
+      Mat4.copy(preview, transient);
+      placeObject();
+      // its bounds placed again (the last member's: read at the object's next sync)
+      if (placed && list && object) setObjectBounds(list);
     },
     updateClip(clip) {
       // the object's alone (what draws and what the cull reads; its clip cells the shared values'): the members' records
