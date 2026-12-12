@@ -2,14 +2,14 @@
 
 <!-- Stage 0: designs -->
 - [x] `loop.md` filled from the method's template for this work
-- [ ] [drafts/options.md](drafts/options.md) and its review
+- [x] [drafts/options.md](drafts/options.md) and its review (agreed at Gate 0)
 - [x] GATE 0: the draft agreed, the plan agreed, questions 1–5 answered (the author's words in the tick's commit)
 
 <!-- Stage 1 -->
 - [ ] **PLACE** (`briefs/place.md`, strong) the store placed by the representation's transform
-- [ ] **ZOOM** (`briefs/zoom.md`, fast) zoom about the pointer
-- [ ] **PICKS** (`briefs/picks.md`, fast) picks optional; the `PickingId` on the events
-- [ ] **FRAME** (`briefs/frame.md`, strong) a value written in `frameStarted` drawn that frame
+- [x] **ZOOM** (`briefs/zoom.md`, fast) zoom about the pointer (11a1c0acb, d91e7ea4f, cd8af82e6; merged e0bf2694a)
+- [x] **PICKS** (`briefs/picks.md`, fast) picks optional; the `PickingId` on the events (63fe00aef, 9f7a42415, a74ef6a12, 75600fd63)
+- [x] **FRAME** (`briefs/frame.md`, strong) a value written in `frameStarted` drawn that frame (639fc02ae, 0e9b962a9)
 - [ ] GATE 1: all merged; the zoom tried by hand with a wheel and a pinch
 
 <!-- Last stage -->

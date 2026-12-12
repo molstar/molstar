@@ -12,8 +12,6 @@
   },
   "pending": [
     "marking",
-    "text",
-    "trackball",
-    "interaction-picks"
+    "text"
   ]
 }

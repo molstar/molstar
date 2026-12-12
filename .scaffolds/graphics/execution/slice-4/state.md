@@ -4,7 +4,8 @@ Branch: `claude/upstream-needs-179c8b`   Head: the scaffold's commit
 
 ## Where it stands
 
-Planned. The plan, the draft and the brief are written; nothing of the checklist is ticked.
+GATE 0 as recommended (question 4 by the author's words); ZOOM, PICKS, FRAME merged (`e0bf2694a`), the designs
+folded. Left: PLACE (after slice-3's TARGETS), the review, GATE 1 and the look by hand, the close.
 
 ## In progress
 
@@ -26,3 +27,10 @@ The plan's Gate 0.
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks (`../../AGENTS.md`), green on 2026-12-12.
+
+## Followups
+
+- The core slice-5's `PinchInput.centerX/Y` (element pixels) and `WheelInput.pixelSpinX/Y` are on the integration
+  branch now: a pinch may zoom about its live centre, and a trackpad's wheel at its size (the design's consequence, a
+  notch an event), each a small change with a case.
+- The FRAME case on WebGL (native GL) where `gl` is installed.
