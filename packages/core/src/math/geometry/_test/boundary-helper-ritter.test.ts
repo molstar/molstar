@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { Vec3 } from '../../linear-algebra/3d/vec3.js';
 import { BoundaryHelper } from '../boundary-helper.js';
 import type { Sphere3D } from '../primitives/sphere3d.js';
@@ -205,5 +206,14 @@ describe("BoundaryHelper('ritter')", () => {
 
     bound(ritter, cloud('ball', 100, 11, true));
     expect(bound(ritter, cloud('one', 1, 11, false)).sphere.radius).toBe(0);
+  });
+
+  itWithin('bounds 100 k positions in under 2 ms', (within) => {
+    const data = cloud('box', 100_000, 17, false);
+    const helper = new BoundaryHelper('ritter');
+    // the paths warmed up before the timed run
+    if (isBounded(within)) for (let i = 0; i < 5; ++i) bound(helper, data);
+    const { sphere } = within(2, () => bound(helper, data));
+    expect(overreach(sphere, data)).toBeLessThan(Eps);
   });
 });
