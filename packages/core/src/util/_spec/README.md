@@ -25,3 +25,12 @@ file records the rules the code relies on, each with its reason.
   `StringLike | ReadonlyUint8Array` would read its bytes as text. The tag is the same in every realm and is false for
   every other typed array (`Uint8ClampedArray` included), a `DataView` and an `ArrayBuffer`. Tests:
   `type-helpers.test.ts` (a `vm` realm, quick); `@molstar/io`'s `cif-realm.test.ts` (an iframe's realm in jsdom, quick).
+
+## Wheel and pinch input
+
+- **A wheel's pixel spin** (`WheelInput.pixelSpinX`/`pixelSpinY`, `normalizeWheel`, `util/input/input-observer.ts`): a
+  pixel delta (`deltaMode` 0) over 100, the pixels of one notch where a browser sends both a pixel delta and a legacy
+  `wheelDelta`; a line, page or legacy event's spin. `spinX`/`spinY` stay as they were: a pixel delta with no legacy
+  `wheelDelta` is a whole notch (±1). Why both: a trackpad sends many small pixel deltas, which the spin rounds up to a
+  notch each; a reader that wants a delta's size reads the pixel spin, and the spin's readers keep their behaviour.
+  Tests: `input-observer.test.ts` (quick, jsdom).
