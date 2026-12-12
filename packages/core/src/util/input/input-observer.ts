@@ -211,6 +211,9 @@ export type PinchInput = {
   startY: number;
   centerPageX: number;
   centerPageY: number;
+  /** The centre of the two touches in the element's pixels, as `x`, `y` of the other inputs */
+  centerX: number;
+  centerY: number;
 } & BaseInput;
 
 export type GestureInput = {
@@ -946,6 +949,7 @@ namespace InputObserver {
     }
 
     const firstTouchStart = Vec2();
+    const pinchCenter = Vec2();
     let firstTouchStartSet = false;
     let initialTouchDistance = 0,
       lastTouchFraction = 1;
@@ -973,6 +977,7 @@ namespace InputObserver {
         lastTouchFraction = 1;
         initialTouchDistance = getTouchDistance(ev);
         const { pageX: centerPageX, pageY: centerPageY } = getPagePosition(getCenterTouch(ev));
+        const [centerX, centerY] = eventOffset(pinchCenter, getCenterTouch(ev));
         if (!firstTouchStartSet) {
           eventOffset(firstTouchStart, getCenterTouch(ev));
           firstTouchStartSet = true;
@@ -988,6 +993,8 @@ namespace InputObserver {
           startY: firstTouchStart[1],
           centerPageX,
           centerPageY,
+          centerX,
+          centerY,
           buttons,
           button,
           modifiers: getModifierKeys(),
@@ -1039,6 +1046,7 @@ namespace InputObserver {
         updateModifierKeys(ev);
 
         const { pageX: centerPageX, pageY: centerPageY } = getPagePosition(getCenterTouch(ev));
+        const [centerX, centerY] = eventOffset(pinchCenter, getCenterTouch(ev));
         const distance = getTouchDistance(ev);
         const delta = initialTouchDistance - distance;
         const fraction = initialTouchDistance / distance;
@@ -1055,6 +1063,8 @@ namespace InputObserver {
           startY: firstTouchStart[1],
           centerPageX,
           centerPageY,
+          centerX,
+          centerY,
           buttons,
           button,
           modifiers: getModifierKeys(),

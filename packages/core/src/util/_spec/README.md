@@ -34,3 +34,7 @@ file records the rules the code relies on, each with its reason.
   `wheelDelta` is a whole notch (±1). Why both: a trackpad sends many small pixel deltas, which the spin rounds up to a
   notch each; a reader that wants a delta's size reads the pixel spin, and the spin's readers keep their behaviour.
   Tests: `input-observer.test.ts` (quick, jsdom).
+- **A pinch's centre** (`PinchInput.centerX`/`centerY`): the middle of its two touches in the element's pixels, as `x`,
+  `y` of every other input (under a pointer lock, the locked viewport's centre, as theirs); `centerPageX` and
+  `centerPageY` stay in page pixels. Why: a reader that zooms or pans about the pinch works in the element's pixels and
+  would otherwise subtract the element's offset itself. Tests: `input-observer.test.ts` (quick, jsdom).

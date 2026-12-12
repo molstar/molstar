@@ -6,7 +6,14 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { DefaultClickSlop, InputObserver, isClickMove, normalizeWheel, type WheelInput } from '../input-observer.js';
+import {
+  DefaultClickSlop,
+  InputObserver,
+  isClickMove,
+  normalizeWheel,
+  type PinchInput,
+  type WheelInput,
+} from '../input-observer.js';
 
 function setup() {
   const host = document.createElement('div');
@@ -197,6 +204,41 @@ describe('input-observer wheel', () => {
     expect(wheels.map((w) => [w.spinY, w.pixelSpinY])).toEqual([
       [1, 0.04],
       [1, 1],
+    ]);
+    observer.dispose();
+  });
+});
+
+describe('input-observer pinch', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it("gives the centre of a two-touch pinch in the element's pixels", () => {
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    // the element at (40, 30) in the viewport, the page scrolled by (5, 7)
+    element.getBoundingClientRect = () => ({ left: 40, top: 30, width: 200, height: 100 }) as DOMRect;
+    const observer = InputObserver.fromElement(element);
+    const pinches: PinchInput[] = [];
+    observer.pinch.subscribe((p) => pinches.push(p));
+    const touchEvent = (type: string, at: readonly (readonly [number, number])[]) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      const touches = at.map(([x, y]) => ({ clientX: x, clientY: y, pageX: x + 5, pageY: y + 7, target: element }));
+      Object.defineProperty(e, 'touches', { value: touches });
+      element.dispatchEvent(e);
+    };
+    touchEvent('touchstart', [
+      [60, 50],
+      [100, 70],
+    ]);
+    touchEvent('touchmove', [
+      [50, 40],
+      [130, 80],
+    ]);
+    expect(pinches.map((p) => [p.isStart, p.centerX, p.centerY, p.centerPageX, p.centerPageY])).toEqual([
+      [true, 40, 30, 85, 67],
+      [false, 50, 30, 95, 67],
     ]);
     observer.dispose();
   });
