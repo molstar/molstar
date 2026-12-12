@@ -12,7 +12,7 @@
 - [x] GATE 1: the images seen, light and dark (the orchestrator, the Dawn images)
 
 <!-- Last stage -->
-- [ ] **the look**: in the struct viewer, many parts marked, one selected behind others
+- [x] **the look**: in the struct viewer, many parts marked, one selected behind others (the author, 2026-12-13: "i looked at these, seems fine")
 - [ ] **the measurements**: the pass's frame time
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;

@@ -11,7 +11,7 @@
 - [x] GATE 1: both merged; the drawing cases seen; the workspace's quick lane (a5f33a7ee: the Dawn images read; the quick lane green)
 
 <!-- Last stage -->
-- [ ] **the look**: a label at three zooms in the struct viewer, light and dark
+- [x] **the look**: a label at three zooms in the struct viewer, light and dark (the author, 2026-12-13: "i looked at these, seems fine")
 - [x] **the measurements**: a changed target on a 2 M-particle store (3.7 ms; the parent's reset 49–55 ms)
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
