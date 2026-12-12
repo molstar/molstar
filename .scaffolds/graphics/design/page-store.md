@@ -1,0 +1,81 @@
+# Page store: a slot list's targets drawn as one object by store pages
+
+## Intent
+
+A slot list (`ParticleSlots`, `@molstar/model`) holds millions of particles in pages that come and go as a view moves.
+The paged target object (`repr/particles/representation/target/paged.ts`) draws all of them as one merged render
+object culled and composed on the GPU, so a step of the view writes the pages it changed, not the list.
+
+## Precedents
+
+- Virtual texturing and sparse page tables (a page table maps a logical page to a physical one, pages streamed by
+  demand): taken, store pages written by a page's arrival and freed by its leaving; not taken, eviction by use.
+- Mol\*'s merged renderables (`gl/renderable/merged.ts`): taken, members as records of one object, a member's geometry
+  replaced in place (`Merged.replaceGeometry`).
+
+## Decision
+
+### The store
+
+- **Pages by start**: a page of the list is a block of store pages (`ParticlePageStore`, `page-store.ts`), added and let
+  go by the list's changes (`ParticleSlots`' `pagesFrom`: added, removed, posed). A posed page is removed and added
+  again at the same place.
+- **Layers by store index**: colors, markers and the overpaint family are textures indexed by a particle's store index;
+  a page written rewrites its ranges alone (`TextureChanges` by range).
+
+### Members and the pool
+
+- **A target a member**: a pool of records (`MergeRecord`), one a target, the last of no geometry; the pool made with
+  headroom (`PoolHeadroom` 1.5, at least `MinPoolMembers` 16, at least the catalog's targets) so the object is made
+  once, not as targets arrive.
+- **A member made once a target** (`getMember`, kept in `byTarget`) by `createTargetMember` (`target/common.ts`): its
+  geometry, values and state, instance granularity, its bounds and markers set by the store.
+- **A slot given another target**: the member's record filled again and its geometry replaced in place
+  (`Merged.replaceGeometry`), the object kept.
+
+### What makes it all again
+
+- **A reset** (`reset()`): a new store, the pages, the pool, the object dropped. It happens where the props, the size
+  theme, the coloring mode or a known target's `ParticleTarget` changed (`isSameTargets`), or where the list is not the
+  next version of the last one.
+- **The object made again** where the pool grows past its capacity (`createPool`).
+
+### Marking
+
+- **Markers by store index**, marked through `Visual.mark` on the store's own cells (`markValues`: the markers, their
+  average and status, one group an instance); the object's aggregates by the store's and the copies' (`setObjectMarkers`).
+
+### State
+
+- **The object's state**: visibility and pickability set by the representation (`applyState`); the representation's
+  transform is not applied to it.
+
+## Rejected alternatives
+
+- An object a page: thousands of draw calls a view, and the cull no longer one dispatch.
+
+## Consequences
+
+- A step of the view costs the pages it adds and lets go; a reset costs every page.
+- A pass that holds buffers for the object (the sphere raster, the culler) is told it is gone by its `state.disposed`
+  ([sphere-raster](sphere-raster.md)).
+
+## Tensions
+
+- The store keeps one object for its life; what makes it all again (a reset, a grown pool) is rare by design and costs
+  a whole open's work when it happens.
+
+## Self-check
+
+The claim: a step costs its changes. Negated: a change of one target or a mark of a few slots costs the whole store.
+That world explains a reset on a changed target and a marker average over every slot, carried as the tension above.
+
+## In the specs
+
+| Decision | Where |
+|---|---|
+| Pages by start; layers by store index | particle-store › The store |
+| Members and the pool; a slot given another target | particle-store › Members |
+| What makes it all again | particle-store › Resets |
+| Markers by store index | particle-store › Marking |
+| The object's state | particle-store › State |

@@ -1,0 +1,14 @@
+{
+  "why": "The package's specs a design's In the specs rows name by key, one file an area in packages/graphics/_spec/ (effects.md stands; the others are written by the lanes that build them). pending: designs whose spec sections are written by the lanes that build them (only shrinks: a design leaves it when its lane folds its decisions into the spec).",
+  "specs": {
+    "graphics": "packages/graphics/_spec/README.md",
+    "effects": "packages/graphics/_spec/effects.md",
+    "particle-store": "packages/graphics/_spec/particle-store.md",
+    "sphere-raster": "packages/graphics/_spec/sphere-raster.md",
+    "marking": "packages/graphics/_spec/marking.md",
+    "text": "packages/graphics/_spec/text.md",
+    "controls": "packages/graphics/_spec/controls.md",
+    "interaction": "packages/graphics/_spec/interaction.md"
+  },
+  "pending": ["page-store", "sphere-raster", "marking", "text", "trackball", "interaction-picks"]
+}
