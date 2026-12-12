@@ -142,6 +142,24 @@ describe('an element that takes `data-tip-overflow`', () => {
   });
 });
 
+describe('an element’s words over its parts', () => {
+  it('a label and its words in two parts that touch read as two words; their own spaces kept, text runs on', () => {
+    const host = mount(() => (
+      <span data-tip-overflow="">
+        <span>Loading the notes</span>
+        <span>1.2 of 3.4 MB</span>
+        <span> spaced</span>
+        <span />
+        <span>after</span>, H<sub>2</sub>O
+      </span>
+    ));
+    const el = host.firstElementChild!;
+    box(el, 300, 80);
+    hover(el);
+    expect(shown()).toBe('Loading the notes 1.2 of 3.4 MB spaced after, H2O');
+  });
+});
+
 describe('a row’s card joins its parts', () => {
   it('the label and the description with " · "', () => {
     const host = mount(() => <ViewRow label="A long name of a thing" description="what it holds" />);

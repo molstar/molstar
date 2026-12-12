@@ -33,6 +33,11 @@ spec's sections (`stage §2`). The code is the truth for how.
   agent drives the stage with no document (headless: `src/_test/headless.test.ts`).
 - **What the view measures is an input with a default**: `setTopInset` and `setSize` are written by the view's
   observers; headless, `topInset` is 0 and the size unknown (0: not compact). Nothing waits on a measurement.
+- **The size is the room the chrome has**: the view writes the stage's box, its width less its left and right `insets`
+  (§2), at each resize and each change of the insets; with none, the box. So a stage under a column docked over it is
+  compact (and its `auto` hover label narrow) by the room its slots have (a shell's `stageInsets`: the free rectangle,
+  less a pane placed beside the content, shell §2.1), not its whole width. Why: the toolbar line and the corners lay out
+  in that room; a wide stage with a narrow free area would keep the desktop layout where it does not fit.
 - **Its sizes are options**: `compactWidth` (`StageCompactWidth`, 480) and `shortHeight` (`StageShortHeight`, 360);
   `compact` and `hoverAt` read them, and the view's compact layout follows `compact` (`data-compact`), not a fixed
   container query. Why: what is narrow is the app's (a dense toolbar folds sooner).

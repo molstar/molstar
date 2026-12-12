@@ -91,6 +91,19 @@ export const Grid: StoryObj = {
 };
 
 /**
+ * A stage compact by the room it has (stage §1): under `over`, Files at the left and Chart beside the content at the
+ * right, the stage's box the whole main area.
+ *
+ * Try: at 800 px wide, then at 1440; fold Files; take Chart away.
+ *
+ * What should happen: at 800 the stage is compact (`data-compact`: its line keeps four) though the stage's box is wider than 480:
+ * the room its slots have (the dashed outline's width) is less. At 1440, or with Chart away, the desktop line.
+ */
+export const CompactByRoom: StoryObj = {
+  render: () => story(() => <PlacementsDemo height="100vh" stage setup={(s) => s.place('chart', 'beside', 'right')} />),
+};
+
+/**
  * The content share's insets as the docking changes: a band at the top, Chart beside the content, a stage with its line
  * and status row.
  *

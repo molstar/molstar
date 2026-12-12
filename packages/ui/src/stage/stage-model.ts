@@ -156,7 +156,7 @@ export class StageModel {
   /** Whether the band (the `top` slot) shows. */
   readonly band: ReadonlyState<boolean>;
   readonly size: ReadonlyState<StageSize>;
-  /** Narrower than `compactWidth` (false while the width is unknown). */
+  /** Narrower than `compactWidth` (false while the width is unknown): the size's width, the room the chrome has. */
   readonly compact: ReadonlyState<boolean>;
   /** Below this width (px) the stage is compact (`StageModelOptions.compactWidth`). */
   readonly compactWidth: number;
@@ -271,7 +271,10 @@ export class StageModel {
     if (!on) this.#topInset.set(0);
   }
 
-  /** The stage's size (px), as measured by the view. */
+  /**
+   * The stage's size (px), as measured by the view (stage §1): its box, the width less what covers its left and right
+   * edges (its `insets`).
+   */
   setSize(width: number, height: number): void {
     this.#size.set({ width: Math.round(width), height: Math.round(height) });
   }

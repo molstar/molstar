@@ -18,7 +18,7 @@ import { classes } from '../_generated/stage.module.css.js';
 import type { EmptyMark } from '../empty-stage.js';
 import { GlassEmptyMark } from '../glass-empty-mark.js';
 import { BandPlaceholder, standInLines, StagePlaceholder } from '../placeholders.js';
-import { Stage } from '../stage.js';
+import { Stage, type StageInsets } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 
@@ -76,6 +76,7 @@ function mount(
     canvasLabel?: string | State<string>;
     canvasScope?: string;
     canvasKeys?: string;
+    insets?: StageInsets | State<StageInsets>;
   } = () => ({}),
   scope = new ViewScope(),
 ) {
@@ -319,6 +320,26 @@ describe('Stage', () => {
     expect(root.hasAttribute('data-compact')).toBe(true);
     resize(root, 600, 900);
     expect(root.hasAttribute('data-compact')).toBe(false);
+  });
+
+  it('is compact by the room its insets leave (a docked column over it), not its whole width; none, its box', () => {
+    const insets = new State<StageInsets>({ left: 400 });
+    const stage = new StageModel({ empty: false });
+    const { root } = mount(stage, () => ({ insets }));
+    // 800 wide, 400 of it under a docked column: the free rectangle is 400, below 480
+    resize(root, 600, 800);
+    expect(stage.size.value).toEqual({ width: 400, height: 600 });
+    expect(stage.compact.value).toBe(true);
+    expect(root.hasAttribute('data-compact')).toBe(true);
+    // the column folded: the whole width again, at the change of the insets (no resize)
+    insets.set({ left: 28, right: 0 });
+    flush();
+    expect(stage.size.value.width).toBe(772);
+    expect(root.hasAttribute('data-compact')).toBe(false);
+    // the top and bottom edges leave the width as it is
+    insets.set({ top: 300, bottom: 200 });
+    flush();
+    expect(stage.size.value).toEqual({ width: 800, height: 600 });
   });
 
   it('shows the mark after the wait, quiets the canvas, and takes it out when something comes', () => {
