@@ -54,7 +54,7 @@ import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { createDataArray, type DataArray } from '@molstar/graphics/gl/renderable/util';
 import { TextureChanges } from '@molstar/graphics/gl/renderable/texture-changes';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
-import { getMarkersAverage } from '@molstar/graphics/geo/geometry/marker-data';
+import { getMarkedCount } from '@molstar/graphics/geo/geometry/marker-data';
 import { createObjectColor } from '@molstar/graphics/geo/geometry/color-data';
 import { Color } from '@molstar/core/util/color';
 import { ColorTheme } from '@molstar/graphics/theme/color';
@@ -190,6 +190,13 @@ function hasNewTargets(a: ReadonlyMap<number, ParticleTarget>, b: ReadonlyMap<nu
   return false;
 }
 
+/** the entries of `array` at `indices` with any marker flag set */
+function getMarkedCountAt(array: Uint8Array, indices: ArrayLike<number>) {
+  let n = 0;
+  for (let k = 0; k < indices.length; ++k) if (array[indices[k]] !== 0) n += 1;
+  return n;
+}
+
 function emptyChanges() {
   return {
     written: [] as number[],
@@ -287,9 +294,16 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     markerStatus: ValueCell.create(0),
     uMarker: ValueCell.create(0),
   };
+  /**
+   * the store's marked entries, kept by every writer of its markers (`Visual.mark` by the ranges it marks, the
+   * clears and a template's marks here): its aggregates by this count, never a pass over the markers
+   * (`particle-store.md` §4)
+   */
+  const markedCount = ValueCell.create(0);
   const markValues = {
     tMarker: markers,
     ...storeCells,
+    markedCount,
     uGroupCount: ValueCell.create(1),
     instanceCount: ValueCell.create(0),
     uInstanceGranularity: ValueCell.create(true),
@@ -828,14 +842,18 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     if (clearMarkers || storeChanges.copies.length > 0 || written.some((b) => b.template)) layoutCopyMarkers();
     if (clearMarkers) {
       markers.ref.value.array.fill(0);
-      setStoreMarkers(0);
+      ValueCell.updateIfChanged(markedCount, 0);
+      setStoreMarkers();
       TextureChanges.update(markers, undefined);
     } else if (written.length > 0 && storeCells.markerStatus.ref.value !== 0) {
       const writtenRanges: number[] = [];
       for (const block of written) pushBlockRanges(block, writtenRanges);
       const array = markers.ref.value.array;
-      for (let k = 0; k < writtenRanges.length; k += 2) array.fill(0, writtenRanges[k], writtenRanges[k + 1]);
-      setStoreMarkers(getMarkersAverage(array, store.pageCapacity * StorePageSize));
+      for (let k = 0; k < writtenRanges.length; k += 2) {
+        addMarkedCount(-getMarkedCount(array, writtenRanges[k], writtenRanges[k + 1]));
+        array.fill(0, writtenRanges[k], writtenRanges[k + 1]);
+      }
+      setStoreMarkers();
       TextureChanges.update(markers, writtenRanges);
     }
     // the copies' markers laid out again (cleared) or the store's changed
@@ -1036,7 +1054,12 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     if (!marked) return false;
     for (const { copy } of templateCopies.get(of) ?? []) copyMarkers.include(copy, array);
     for (const { pages } of templateBlocks.get(of) ?? []) {
-      for (let i = 0; i < pages.length; ++i) array.fill(0, pages[i] << StorePageBits, (pages[i] + 1) << StorePageBits);
+      for (let i = 0; i < pages.length; ++i) {
+        const lo = pages[i] << StorePageBits;
+        const hi = (pages[i] + 1) << StorePageBits;
+        addMarkedCount(-getMarkedCount(array, lo, hi));
+        array.fill(0, lo, hi);
+      }
     }
     return true;
   }
@@ -1091,7 +1114,10 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       if (whole && action !== MarkerAction.Toggle) {
         for (const { key, pages } of blocks) {
           const indices = storeIndicesOf(key, pages, locals);
-          if (indices.length > 0) applyMarkerAction(array, SortedArray.ofSortedArray(indices), action);
+          if (indices.length === 0) continue;
+          addMarkedCount(-getMarkedCountAt(array, indices));
+          applyMarkerAction(array, SortedArray.ofSortedArray(indices), action);
+          addMarkedCount(getMarkedCountAt(array, indices));
         }
         storeChanged = true;
         // taken away: from a copy's own marks of them too
@@ -1139,10 +1165,10 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     const byCopies = markCopies(loci, action);
     const copiesChanged = byCopies.copies;
     // a template's marks in the store's markers: uploaded whole (a template's pages, its levels' too), its aggregates
-    // counted (`Visual.mark` not told)
+    // by the marked count its writers kept (`Visual.mark` not told)
     if (byCopies.store) {
       TextureChanges.update(markers, undefined);
-      setStoreMarkers(getMarkersAverage(markers.ref.value.array, capacity));
+      setStoreMarkers();
     }
     const storeChanged = markStore(loci, action, capacity) || byCopies.store;
     if (!copiesChanged && !storeChanged) return false;
@@ -1393,8 +1419,15 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     copyLayerVersion += 1;
   }
 
-  /** the store's markers' aggregates by their average (`storeCells`; a status of 0 or -1) */
-  function setStoreMarkers(average: number) {
+  /** the store's marked entries changed by `delta` (a writer of its markers other than `Visual.mark`) */
+  function addMarkedCount(delta: number) {
+    if (delta !== 0) ValueCell.update(markedCount, markedCount.ref.value + delta);
+  }
+
+  /** the store's markers' aggregates by their marked count (`storeCells`; a status of 0 or -1) */
+  function setStoreMarkers() {
+    const capacity = store.pageCapacity * StorePageSize;
+    const average = capacity === 0 ? 0 : markedCount.ref.value / capacity;
     const status = average === 0 ? 0 : -1;
     ValueCell.updateIfChanged(storeCells.markerAverage, average);
     ValueCell.updateIfChanged(storeCells.markerStatus, status);
