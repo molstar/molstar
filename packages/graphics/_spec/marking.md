@@ -23,14 +23,20 @@ Hover and selection mark parts of what is drawn: a marker an element, an object'
 - **An edge where the marked coverage changes**: the marking pass's overlay reads the mask (red 0 where marked) at four
   texels `uEdgeScale` apart; marked parts that touch are one region, with no edge between them, and a mark's kind
   colours an edge but makes none. Why: the outline is of what is marked, not of each part.
-- **A gap narrower than the edge is closed**: a sample is marked where marked coverage lies within two `uEdgeScale`
-  steps on both sides of it, along either axis (half covered counts), before the edge is read; wider gaps keep an edge
-  on each side, and the fill is not closed. It reads up to three `uEdgeScale` steps out of the pixel: past the target's
-  border the reads clamp, and in a target shared by views a neighbouring view's mask may be read. Why: two edges across
-  a narrower gap merge into one line, a lattice between marked parts.
-- **An edge where an unmarked occluder crosses a mark**: where two opposite samples are both marked and one is hidden
-  (the mask's green) and the other not, an edge of the visible sample's kind, at full strength, its inner side the
-  visible mark's (`innerEdgeFactor`). Why: the outline of what is seen of a mark is closed.
+- **A gap narrower than the edge is closed** (`MarkingParams.closeGaps`, off by default): a sample is marked where
+  marked coverage lies within two `uEdgeScale` steps on both sides of it, along either axis (half covered counts),
+  before the edge is read; wider gaps keep an edge on each side, and the fill is not closed. It reads up to three
+  `uEdgeScale` steps out of the pixel: past the target's border the reads clamp, and in a target shared by views a
+  neighbouring view's mask may be read. Why: two edges across a narrower gap merge into one line, a lattice between
+  marked parts.
+- **An edge where an unmarked occluder crosses a mark** (`MarkingParams.occluderEdges`, off by default): where two
+  opposite samples are both marked and one is hidden (the mask's green) and the other not, an edge of the visible
+  sample's kind, at full strength, its inner side the visible mark's (`innerEdgeFactor`). Why: the outline of what is
+  seen of a mark is closed.
 - **Hidden edges at `ghostEdgeStrength`**: a mark's silhouette behind other geometry; without the depth test
   (`ghostEdgeStrength` 1, no dimming) every marked texel reads hidden, so no occluder edge is drawn and the whole
   silhouette is; the closing still applies. Why: what is behind is seen only as much as asked.
+- **The two options are opt-in**: off, the overlay is compiled without them (the defines `dMarkingCloseGaps`,
+  `dMarkingOccluderEdges`), the edges as the coverage alone draws them; a change rebuilds the overlay's program. They
+  are marking params, so the canvas settings list them with the other marking params (the classic UI's settings panel,
+  Marking). Why: each changes every viewer's highlight and selection; a viewer takes them by choice.
