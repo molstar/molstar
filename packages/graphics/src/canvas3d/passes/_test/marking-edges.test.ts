@@ -9,7 +9,14 @@ import { createGl } from '../../../gl/_test/gl.shim.js';
 import { createContext } from '../../../gl/webgl/context.js';
 import { overlay_frag } from '../../../gl/webgl/shader/marking/overlay.frag.js';
 import { overlay_wgsl } from '../../../gl/webgpu/shader/marking.wgsl.js';
-import { MarkingPass } from '../marking.js';
+import { ValueCell } from '@molstar/core/util';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { ComputeRenderable } from '../../../gl/renderable.js';
+import type { Values } from '../../../gl/renderable/schema.js';
+import type { DefineValues } from '../../../gl/shader-code.js';
+import { preprocessShader } from '../../../gl/shader-preprocessor.js';
+import { getWgslDefineLookup, getWgslDefines } from '../../../gl/webgpu/program.js';
+import { MarkingParams, MarkingPass, type OverlaySchema } from '../marking.js';
 import { PassTargets } from '../pass-targets.js';
 
 // The marking overlay's edge rule (graphics spec, marking.md §2) evaluated on the CPU over a small mask, as the
@@ -101,11 +108,19 @@ describe('the marking edge rule', () => {
   });
 });
 
-/** the edge rule's steps, as both shaders write them */
-const Steps = [
+type OverlayRenderable = ComputeRenderable<Values<typeof OverlaySchema>>;
+
+/** the occluder edge's steps (`MarkingParams.occluderEdges`), as both shaders write them */
+const OccluderSteps = [
   // the hidden share recovered from the coverage
   '(m.g - m.r) / max(1.0 - m.r, 0.001) - 0.25) * 2.0',
-  // the closing: marked coverage within two steps on both sides, half covered counts
+  'abs(h.x - h.y) * min(c.x, c.y)',
+  'abs(h.z - h.w) * min(c.z, c.w)',
+  'if (occ > edge)',
+  'max(center.r, hiddenAt(center))',
+];
+/** the closing's steps (`MarkingParams.closeGaps`): marked coverage within two steps on both sides, half covered counts */
+const CloseSteps = [
   'coverageAt(coords - 2.0 * d)',
   'coverageAt(coords + 2.0 * d)',
   '2.0 * min(before, after)',
@@ -113,24 +128,52 @@ const Steps = [
   'closedAt(coords + offset.xy, c.x, offset)',
   'closedAt(coords - offset.yw, c.w, offset)',
   'edge = max(abs(closed.x - closed.y), abs(closed.z - closed.w))',
-  // the occluder edge
-  'abs(h.x - h.y) * min(c.x, c.y)',
-  'abs(h.z - h.w) * min(c.z, c.w)',
-  'if (occ > edge)',
-  'max(center.r, hiddenAt(center))',
 ];
+/** the edge as before the options: the raw coverage's difference */
+const PlainEdge = 'edge = max(abs(m1.r - m2.r), abs(m3.r - m4.r))';
+
+function expectSteps(code: string, occluder: boolean, close: boolean, at: string) {
+  for (const step of OccluderSteps) {
+    if (occluder) expect(code, `${at}: ${step}`).toContain(step);
+    else expect(code, `${at}: ${step}`).not.toContain(step);
+  }
+  for (const step of CloseSteps) {
+    if (close) expect(code, `${at}: ${step}`).toContain(step);
+    else expect(code, `${at}: ${step}`).not.toContain(step);
+  }
+  if (occluder || close) expect(code, at).not.toContain(PlainEdge);
+  else expect(code, at).toContain(PlainEdge);
+}
+
+const Options = [
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+] as const;
 
 describe('the marking overlay shaders', () => {
-  it('carry the edge rule on WebGPU and WebGL alike', () => {
-    const wgsl = overlay_wgsl(() => false);
-    for (const step of Steps) {
-      expect(wgsl, step).toContain(step);
-      expect(overlay_frag, step).toContain(step);
+  it('have both edge options off by default', () => {
+    const defaults = PD.getDefaultValues(MarkingParams);
+    expect(defaults.occluderEdges).toBe(false);
+    expect(defaults.closeGaps).toBe(false);
+  });
+
+  it('compile the edge rule on WebGPU by its defines only', () => {
+    for (const [occluder, close] of Options) {
+      const values: DefineValues = {
+        dMarkingShading: ValueCell.create('off'),
+        dMarkingOccluderEdges: ValueCell.create(occluder),
+        dMarkingCloseGaps: ValueCell.create(close),
+      };
+      const defines = getWgslDefines(values);
+      const code = preprocessShader(overlay_wgsl(getWgslDefineLookup(defines)), defines);
+      expectSteps(code, occluder, close, `wgsl ${occluder} ${close}`);
     }
   });
 
-  // the fragment source the WebGL context compiles for the overlay, assembled with its defines and chunks
-  it('compiles the overlay with the edge rule on WebGL', () => {
+  // the fragment sources the WebGL context compiles for the overlay, its conditionals resolved with its defines
+  it('compile the edge rule on WebGL by its defines only, the program rebuilt when they change', () => {
     const gl = createGl(64, 64, { preserveDrawingBuffer: true });
     const sources: string[] = [];
     const shaderSource = gl.shaderSource;
@@ -141,12 +184,28 @@ describe('the marking overlay shaders', () => {
     const ctx = createContext(gl);
     const pass = new MarkingPass(new PassTargets(ctx), 64, 64, ctx.resources.renderbuffer('depth16', 'depth', 64, 64));
     try {
-      const overlay = sources.filter((s) => s.includes('vec4 getEdge('));
-      expect(overlay.length).toBeGreaterThan(0);
-      for (const step of Steps) expect(overlay[0], step).toContain(step);
+      const overlaySources = () => sources.filter((s) => s.includes('vec4 getEdge('));
+      expect(overlaySources().length).toBe(1);
+      expectSteps(overlaySources()[0], false, false, 'glsl, the defaults');
+      const overlay = (pass as unknown as { overlay: OverlayRenderable }).overlay;
+      for (const [occluder, close] of Options.slice(1)) {
+        ValueCell.update(overlay.values.dMarkingOccluderEdges, occluder);
+        ValueCell.update(overlay.values.dMarkingCloseGaps, close);
+        overlay.update();
+        const all = overlaySources();
+        expectSteps(all[all.length - 1], occluder, close, `glsl ${occluder} ${close}`);
+      }
     } finally {
       pass.destroy();
       ctx.destroy();
+    }
+  });
+
+  it('write the same steps in GLSL and WGSL', () => {
+    const wgsl = overlay_wgsl(() => false);
+    for (const step of [...OccluderSteps, ...CloseSteps, PlainEdge]) {
+      expect(wgsl, step).toContain(step);
+      expect(overlay_frag, step).toContain(step);
     }
   });
 });

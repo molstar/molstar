@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -485,6 +486,7 @@ describe('compute wgsl', () => {
     ['overlay', overlay_wgsl, { dMarkingShading: 'ssao' }],
     ['overlay', overlay_wgsl, { dMarkingShading: 'ssao', dOcclusionUpsample: true }],
     ['overlay', overlay_wgsl, { dMarkingShading: 'off' }],
+    ['overlay', overlay_wgsl, { dMarkingShading: 'off', dMarkingOccluderEdges: true, dMarkingCloseGaps: true }],
     ['overlay', overlay_wgsl, { dMarkingShading: 'traced' }],
     ['overlay', overlay_wgsl, { dMarkingShading: 'traced', dShadedLinear: true }],
     [
