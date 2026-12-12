@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { animation_wgsl, assign_wiggle_wgsl } from './chunks/animation.wgsl.js';
@@ -97,8 +98,9 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     ${assign_size_wgsl}
 
     let modelScale = uGlobal.uModelScale;
-    // the instance's own scale (a pose's: a coarse node's particles drawn larger), as the raster's (\`sphere-raster\`)
-    var radius = size * length(aTransform[0].xyz) * modelScale;
+    // the instance's own scale (a pose's: a coarse node's particles drawn larger) and the object's (its transform
+    // scales the centers, the radii with them: a page store's placement), as the raster's (\`sphere-raster\`)
+    var radius = size * length(aTransform[0].xyz) * length(uObject.uObjectTransform[0].xyz) * modelScale;
 
     // the position transformed, not the matrices multiplied first (three 4x4 products a vertex): the instance's
     // transform, the object's transient one, then the model and view
@@ -268,8 +270,9 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     // the center as the raster transforms it: the instance's transform first
     let placed = transform * vec4<f32>(positionGroup.xyz, 1.0);
     out.vModelPosition = (uGlobal.uModel * placed).xyz;
-    // scaled by the instance's pose, as the raster's
-    var radius = size * length(vec3<f32>(rows[0].x, rows[1].x, rows[2].x)) * uGlobal.uModelScale;
+    // scaled by the instance's pose and the object's transform, as the raster's
+    let objectScale = length(uObject.uObjectTransform[0].xyz);
+    var radius = size * length(vec3<f32>(rows[0].x, rows[1].x, rows[2].x)) * objectScale * uGlobal.uModelScale;
 
     // the chunk's level at its scale, as \`assign_lod_factor\`
     let lod = uObject.uRasterLevels[e.w & 3u];
