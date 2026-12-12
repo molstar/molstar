@@ -147,6 +147,11 @@ async function withAtoms(
   }
 }
 
+/** the edge rule's options (`MarkingParams.occluderEdges`, `closeGaps`), both off by default */
+function setEdges(canvas: Canvas, on: boolean) {
+  canvas.setProps({ marking: { ...canvas.props.marking, occluderEdges: on, closeGaps: on } });
+}
+
 function objectsOf(canvas: Canvas) {
   return canvas
     .getRenderObjects()
@@ -202,10 +207,47 @@ const Light = Color(0xffffff);
 const Dark = Color(0x000000);
 
 describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
+  // both off (the default): the edges as before the options, a line across the narrow gap and none where the occluders
+  // cross the mark; each option alone draws its own rule only
+  it('draws the edges as before with both options off, each rule with its option only', async () => {
+    const narrow = columnOf(2.95, GapsDistance);
+    const NarrowRows = [Height / 2 - 4, Height / 2 + 4] as const;
+    await withAtoms(Gaps, GapsDistance, Light, async (canvas, frame) => {
+      expect(canvas.props.marking.closeGaps).toBe(false);
+      for (let i = 0; i < 3; ++i) mark(canvas, i, MarkerAction.Select);
+      const off = await frame();
+      save('gaps-selected-off', off);
+      expect(edgesIn(off, narrow - 3, narrow + 3, ...NarrowRows), 'the narrow gap, off').toBeGreaterThan(0);
+      canvas.setProps({ marking: { ...canvas.props.marking, occluderEdges: true } });
+      expect(edgesIn(await frame(), narrow - 3, narrow + 3, ...NarrowRows), 'the narrow gap, occluder edges only').toBe(
+        edgesIn(off, narrow - 3, narrow + 3, ...NarrowRows),
+      );
+      canvas.setProps({ marking: { ...canvas.props.marking, occluderEdges: false, closeGaps: true } });
+      expect(edgesIn(await frame(), narrow - 3, narrow + 3, ...NarrowRows), 'the narrow gap, closed').toBe(0);
+    });
+    await withAtoms(Behind, 30, Light, async (canvas, frame) => {
+      expect(canvas.props.marking.occluderEdges).toBe(false);
+      mark(canvas, 2, MarkerAction.Select);
+      canvas.setProps({ marking: { ...canvas.props.marking, ghostEdgeStrength: 0 } });
+      const left = columnOf(1 + 3.4, 30);
+      const off = await frame();
+      save('behind-selected-ghost-0-off', off);
+      expect(edgesIn(off, left - 4, left + 4, Mid0, Mid1), 'left occluder, off').toBe(0);
+      canvas.setProps({ marking: { ...canvas.props.marking, closeGaps: true } });
+      expect(edgesIn(await frame(), left - 4, left + 4, Mid0, Mid1), 'left occluder, closing only').toBe(0);
+      canvas.setProps({ marking: { ...canvas.props.marking, closeGaps: false, occluderEdges: true } });
+      expect(edgesIn(await frame(), left - 4, left + 4, Mid0, Mid1), 'left occluder, on').toBeGreaterThan(Mid1 - Mid0);
+      // off again: the image as first drawn (the program rebuilt without the rule)
+      canvas.setProps({ marking: { ...canvas.props.marking, occluderEdges: false } });
+      expect(Buffer.compare(Buffer.from(await frame()), Buffer.from(off)), 'off again').toBe(0);
+    });
+  }, 120_000);
+
   // marked neighbours that touch share no edge; nor do they where a gap narrower than the edge parts them, a wider gap
   // keeps both (graphics spec, marking.md §2)
   it('draws no edge between marked neighbours, touching or within an edge of each other', async () => {
     await withAtoms(Row, 30, Light, async (canvas, frame) => {
+      setEdges(canvas, true);
       for (let i = 0; i < 5; ++i) mark(canvas, i, MarkerAction.Select);
       const px = await frame();
       save('row-selected', px);
@@ -216,6 +258,7 @@ describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
       ['dark', Dark],
     ] as const) {
       await withAtoms(Gaps, GapsDistance, background, async (canvas, frame) => {
+        setEdges(canvas, true);
         for (let i = 0; i < 3; ++i) mark(canvas, i, MarkerAction.Select);
         const px = await frame();
         save(`gaps-selected-${name}`, px);
@@ -236,6 +279,7 @@ describe.skipIf(!WebGPU.module)('marking edges on WebGPU', () => {
       ['dark', Dark],
     ] as const) {
       await withAtoms(Behind, 30, background, async (canvas, frame) => {
+        setEdges(canvas, true);
         mark(canvas, 2, MarkerAction.Select);
         const images: Uint8ClampedArray[] = [];
         for (const ghost of [0, 0.3, 1]) {
