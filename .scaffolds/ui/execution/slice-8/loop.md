@@ -8,7 +8,7 @@ and [state.md](state.md) before every step.
 
 - **A cold pickup**: read `state.md`, `checklist.md`, `plan.md`, the designs the plan names, `packages/ui/_spec/`;
   `git log --oneline -20` on the integration branch.
-- **The integration branch** is `claude/upstream-needs-179c8b`.
+- **The integration branch** is `claude/graphics-slices-179c8b`.
 
 ## Lanes at once
 

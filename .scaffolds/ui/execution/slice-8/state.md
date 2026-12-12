@@ -1,6 +1,6 @@
 # State: slice-8   (updated 2026-12-12, by the orchestrator)
 
-Branch: `claude/upstream-needs-179c8b`   Head: the scaffold's commit
+Branch: `claude/graphics-slices-179c8b`   Head: the scaffold's commit
 
 ## Where it stands
 
