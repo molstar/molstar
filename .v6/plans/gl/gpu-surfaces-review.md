@@ -31,14 +31,16 @@
   1123 / 1506 / 1427; at 1.3: 1869 / 2144 / 2036; at 0.5: 3855 / 5198 / 5021; probe 0 at 1: 640 / 338 / 331; probe 5
   at 1: 17020 / 14313 / 12132. What remains at coarse resolutions is the circles' exact classification; at fine ones
   `scatterArc` (3.1 s at 0.5): the cost of the exact field. A field kept whole on the CPU (the Gaussian density, a
-  floodfilled molecular surface) at most 1e8 cells (`getDenseFieldResolution`, at any quality): a sparse structure's
-  box at auto quality's resolution no longer takes GBs; the GPU Gaussian textures stay bounded by the device's limits.
+  floodfilled molecular surface) at most 1e8 cells (`getDenseFieldResolution`, at any quality, the grid's padding
+  counted, a coarsened resolution logged in debug mode): a sparse structure's box at auto quality's resolution no longer
+  takes GBs; the GPU Gaussian textures stay bounded by the device's limits.
 - **8**: a plain unstrided field (floodfilled, a custom `get`) read through `get` directly again (`getRow`,
   `interpolate`), `value` / `load` for bricked fields only; a 160³ gyroid through a custom `get` (ms, the base / before
   / now): 200 / 248 / 205, with ids 199 / 255 / 211; a banded 10k-atom surface 368 / 364, the same mesh.
 - **9**: the spherical-harmonics fit's sizes derived from its largest degree and workgroup size
   (`getBlobShFitLayout`; the same WGSL), a test of both bounds (degree 6: 14,572 B, degree 7 past 16,384); the blob
   surfaces in the changelog's id fix with 1 to 5; the merged changed slots' list not taken (not measured as a cost).
+- **10**: the review of these follow-ups, all four notes answered: 2 and 3 changed, 1 and 4 in the plan.
 - **After them, the spherical harmonics' degree from the device**: the fit's layout in a neutral module
   (`compute/blob-sh-layout.ts`), `getBlobShMaxDegree` from `ComputeContext.maxWorkgroupStorageSize` (8 in 32 KiB, 10
   in 48 KiB), kernels compiled per degree past 6 registered with the others (the default ones' WGSL unchanged); 1cbs
@@ -165,8 +167,28 @@
   list of merged changed slots filled in `markChanged`.
 - **Changelog**: the marching-cubes id fix also moves the group boundaries of blob surfaces (same marching cubes with
   an id field); `CHANGELOG.md` and the v6 entry name molecular and Gaussian surfaces only. Add blob surfaces.
-- **Not taken**: f32 positions (the review's `computeAlone` / `computeStacked` exist only for the molecular and
-  Gaussian batches; the blob path has one, error about 1e-4 Å at 1000 Å).
+- **Not taken**: f32 positions. The molecular surface's field alone (`computeAlone`, `computeMolecularSurfaceField`)
+  takes the atoms' absolute positions and `uGridMin` in f32, where a batch's (`computeStacked`) are relative to the
+  unit's grid: about 1e-4 Å at 1000 Å from the origin, a thousandth of the finest resolution. Not worth a copy of the
+  positions.
+
+## 10. The review of these follow-ups
+
+- **An incomplete field drawn until something updates it**: the review asked for an update through the representation
+  (`selectVisual`'s route) once the needs are recorded, and the message only when that pass is incomplete too. Not
+  taken: the extractions again are those passes. Each runs the field again (the `extract` of `computeArenaIsosurface`:
+  `computeBatchedMolecularSurface`, `computeBatchedGaussianSurface`, the blob surface's request) with the capacities
+  the last one recorded (`lastNeeds`, a short capacity's needs scaled by how short it was), at the same props; an update
+  would be a third. A field still incomplete after two is one whose needs pass what the device gives (a band beyond a
+  storage buffer, the batch's slots), where a coarser resolution is the answer the message gives.
+- **The dense-field cap**: at any quality kept (a fine explicit resolution of a sparse box takes the GBs too), logged
+  in debug mode when it coarsens a resolution, once per resolution (`getDenseFieldResolution`), as the GPU fallbacks
+  are. Its cells counted on the grid as the CPU fields pad it: twice the largest radius (with `radiusOffset`) for the
+  Gaussian density, the largest radius for the molecular surface, and a cell; a thin box no longer passes 1e8. Test:
+  a box within 1e8 cells only without its padding.
+- **A reused geometry disposed twice**: idempotent today (`ArenaSurface.destroy`, `TextureMesh.destroy`, the textures').
+  The builders' `dispose` (units, complex, particles visuals) documented as idempotent, with why.
+- **The f32 positions note**: about the molecular surface's field alone, not the blob path; item 9's note corrected.
 
 ## Order
 

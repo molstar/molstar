@@ -82,7 +82,7 @@ export function computeUnitMolecularSurface(
   options?: MolecularSurfaceOptions,
 ) {
   const { position, boundary, maxRadius } = getUnitPositionDataAndMaxRadius(structure, unit, sizeTheme, props);
-  const p = getCalculationProps(boundary.box, props, options);
+  const p = getCalculationProps(boundary.box, maxRadius, props, options);
   return Task.create('Molecular Surface', async (ctx) => {
     return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p, options);
   });
@@ -119,7 +119,7 @@ export function computeStructureMolecularSurface(
   options?: MolecularSurfaceOptions,
 ) {
   const { position, boundary, maxRadius } = getStructurePositionDataAndMaxRadius(structure, sizeTheme, props);
-  const p = getCalculationProps(boundary.box, props, options);
+  const p = getCalculationProps(boundary.box, maxRadius, props, options);
   return Task.create('Molecular Surface', async (ctx) => {
     return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p, options);
   });
@@ -133,13 +133,15 @@ export function computeStructureMolecularSurface(
  */
 function getCalculationProps(
   box: Box3D,
+  /** the largest radius: the CPU field's grid padded by it (`calcMolecularSurface`) */
+  maxRadius: number,
   props: MolecularSurfaceCalculationProps,
   options?: MolecularSurfaceOptions,
 ): MolecularSurfaceCalculationProps {
   // a field not banded is kept whole: bounded by its cells
   const resolution = options?.bricks
     ? getReasonableResolution(box, props.resolution)
-    : getDenseFieldResolution(box, props.resolution);
+    : getDenseFieldResolution(box, props.resolution, maxRadius);
   return { probeRadius: props.probeRadius, resolution };
 }
 

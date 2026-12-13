@@ -128,6 +128,10 @@ interface ParticleVisualBuilder<P extends ParticleParams, G extends Geometry> {
   /** Optional hook to override the theme before geometry creation and color/size updates. */
   overrideTheme?: (theme: Theme, props: PD.Values<P>) => Theme;
   mustRecreate?: (particleKey: ParticleKey, props: PD.Values<P>, graphics?: GraphicsContext) => boolean;
+  /**
+   * Releases what a geometry owns on the GPU. Must be idempotent: a geometry made after the visual's destroy is
+   * disposed, and `createGeometry` may have refilled the one the destroy already disposed (its arena, textures)
+   */
   dispose?: (geometry: G) => void;
 }
 

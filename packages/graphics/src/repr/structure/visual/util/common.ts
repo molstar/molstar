@@ -216,14 +216,45 @@ export function getReasonableResolution(box: Box3D, resolution: number, maxCells
 /**
  * The most cells of a field kept whole on the CPU (the Gaussian density, a floodfilled molecular surface): about
  * 0.4 GB a f32 array. Auto quality's resolution follows the volume a structure's elements fill, not its box: a sparse
- * structure's whole box at that resolution would take GBs.
+ * structure's whole box at that resolution would take GBs. At any quality: an explicit fine resolution of such a box
+ * takes them too.
  */
 const DenseFieldMaxCells = 100_000_000;
 
-/** `getReasonableResolution`, coarsened until `box` holds at most `DenseFieldMaxCells` cells: for a field kept whole */
-export function getDenseFieldResolution(box: Box3D, resolution: number) {
+/** The cells of the field of `box` at `resolution`, its grid padded by `pad` and a cell on each side */
+function getDenseFieldCells(box: Box3D, resolution: number, pad: number) {
+  const p = 2 * (pad + resolution);
+  const { min, max } = box;
+  let cells = 1;
+  for (let i = 0; i < 3; ++i) cells *= Math.ceil((max[i] - min[i] + p) / resolution);
+  return cells;
+}
+
+const loggedDenseFieldResolutions = new Set<number>();
+
+/**
+ * `getReasonableResolution`, coarsened until the field of `box` holds at most `DenseFieldMaxCells` cells: for a field
+ * kept whole. `pad`: how far the field's grid reaches beyond `box`, apart from a cell (the Gaussian density's twice
+ * its largest radius, the molecular surface's its largest radius), counted with the cells. A coarsened resolution is
+ * logged in debug mode, once per resolution asked for: the GPU's fields are not capped (bounded by the device)
+ */
+export function getDenseFieldResolution(box: Box3D, resolution: number, pad = 0) {
   const reasonable = getReasonableResolution(box, resolution);
-  return Math.max(reasonable, Math.cbrt(Box3D.volume(box) / DenseFieldMaxCells));
+  let r = reasonable;
+  // a cell a side at any resolution: the cells fall slower than the cube of the scale, so a few steps
+  for (let i = 0; i < 64; ++i) {
+    const cells = getDenseFieldCells(box, r, pad);
+    if (cells <= DenseFieldMaxCells) break;
+    r *= Math.max(1.001, Math.cbrt(cells / DenseFieldMaxCells));
+  }
+  if (r > reasonable && isDebugMode && !loggedDenseFieldResolutions.has(resolution)) {
+    loggedDenseFieldResolutions.add(resolution);
+    console.log(
+      `A field kept whole on the CPU: resolution ${resolution} coarsened to ${r.toFixed(2)} ` +
+        `(its box past ${DenseFieldMaxCells} cells)`,
+    );
+  }
+  return r;
 }
 
 export function getConformation(unit: Unit) {

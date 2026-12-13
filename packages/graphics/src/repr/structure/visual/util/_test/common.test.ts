@@ -20,7 +20,19 @@ describe('getDenseFieldResolution', () => {
     const box = Box3D.create(Vec3.create(0, 0, 0), Vec3.create(2000, 2000, 2000));
     expect(getReasonableResolution(box, 3)).toBe(3);
     const resolution = getDenseFieldResolution(box, 3);
-    expect(resolution).toBeCloseTo(Math.cbrt(80), 10);
-    expect(Box3D.volume(box) / resolution ** 3).toBeCloseTo(1e8, 0);
+    const cells = Math.ceil(2000 / resolution + 2) ** 3;
+    expect(cells).toBeLessThanOrEqual(1e8);
+    expect(cells).toBeGreaterThan(0.99e8);
+  });
+
+  it('counts the padded grid: a box past 1e8 cells only with its padding', () => {
+    // 1500 × 1500 × 200 Å at 2 Å (its largest slice within `getReasonableResolution`'s): 5.8e7 cells with a cell a
+    // side; padded by 60 Å a side 1.07e8
+    const box = Box3D.create(Vec3.create(0, 0, 0), Vec3.create(1500, 1500, 200));
+    expect(getDenseFieldResolution(box, 2)).toBe(2);
+    const resolution = getDenseFieldResolution(box, 2, 60);
+    expect(resolution).toBeGreaterThan(2);
+    const cells = [1500, 1500, 200].reduce((c, s) => c * Math.ceil((s + 2 * (60 + resolution)) / resolution), 1);
+    expect(cells).toBeLessThanOrEqual(1e8);
   });
 });

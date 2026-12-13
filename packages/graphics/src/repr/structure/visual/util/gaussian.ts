@@ -16,6 +16,7 @@ import {
 import { isComputeGaussianDensitySupported } from '@molstar/graphics/gl/compute/gaussian-density';
 import type { ComputeContext } from '@molstar/graphics/gl/compute';
 import { Box3D } from '@molstar/core/math/geometry';
+import { OrderedSet } from '@molstar/core/data/int';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
@@ -87,6 +88,25 @@ export function getTextureMaxCells(graphics: GraphicsContext, structure?: Struct
 
 //
 
+/**
+ * The resolution of a density computed on the CPU (`getDenseFieldResolution`), its grid padded as
+ * `GaussianDensityCPU`'s: twice the largest radius
+ */
+function getGaussianDenseFieldResolution(
+  box: Box3D,
+  position: { indices: OrderedSet },
+  radius: (index: number) => number,
+  props: GaussianDensityProps,
+) {
+  const { indices } = position;
+  let maxRadius = 0;
+  for (let i = 0, il = OrderedSet.size(indices); i < il; ++i) {
+    const r = radius(OrderedSet.getAt(indices, i));
+    if (maxRadius < r) maxRadius = r;
+  }
+  return getDenseFieldResolution(box, props.resolution, 2 * (maxRadius + props.radiusOffset));
+}
+
 export function computeUnitGaussianDensity(
   structure: Structure,
   unit: Unit,
@@ -94,7 +114,7 @@ export function computeUnitGaussianDensity(
   props: GaussianDensityProps,
 ) {
   const { position, boundary, radius } = getUnitConformationAndRadius(structure, unit, sizeTheme, props);
-  const p = { ...props, resolution: getDenseFieldResolution(boundary.box, props.resolution) };
+  const p = { ...props, resolution: getGaussianDenseFieldResolution(boundary.box, position, radius, props) };
   return Task.create('Gaussian Density', async (ctx) => {
     return await GaussianDensityCPU(ctx, position, boundary.box, radius, p);
   });
@@ -151,7 +171,7 @@ export function computeStructureGaussianDensity(
   props: GaussianDensityProps,
 ) {
   const { position, boundary, radius } = getStructureConformationAndRadius(structure, sizeTheme, props);
-  const p = { ...props, resolution: getDenseFieldResolution(boundary.box, props.resolution) };
+  const p = { ...props, resolution: getGaussianDenseFieldResolution(boundary.box, position, radius, props) };
   return Task.create('Gaussian Density', async (ctx) => {
     return await GaussianDensityCPU(ctx, position, boundary.box, radius, p);
   });
