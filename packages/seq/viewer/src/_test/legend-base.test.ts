@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seq-core/lang';
+import { createSeqSpec, refText } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dataFilter, itemsAddress } from '../behaviors/theming.js';
 import { viewerItem } from '../config.js';
@@ -66,7 +66,8 @@ const Layer = '/views/main/p/domains/d';
 const data = (v: SeqViewer) => {
   let n = v.spec.root.value;
   for (const id of Layer.split('/').filter(Boolean)) n = n.children!.find((c) => c.id === id)!;
-  return n.params!.data as string;
+  // a normalized spec's ref: its address atom, read as text
+  return refText(n.params!.data)!;
 };
 
 describe('the legend on a track with a leading form', () => {

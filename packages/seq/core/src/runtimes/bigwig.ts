@@ -126,6 +126,7 @@ const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLen
 function wholeReader(bytes: Uint8Array): AssetRangeReader {
   return {
     size: bytes.length,
+    validators: {},
     read: async (ranges) =>
       ranges.map((r) => bytes.subarray(Math.min(r.offset, bytes.length), Math.min(bytes.length, r.offset + r.length))),
     dispose() {},

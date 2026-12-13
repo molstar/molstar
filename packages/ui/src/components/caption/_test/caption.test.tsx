@@ -22,16 +22,16 @@ describe('Caption', () => {
   it('names the control and follows its value; the label carries the id that names the strip', () => {
     const container = document.createElement('div');
     document.body.append(container);
-    const value = new State('Cartoon');
+    const value = new State('Outline');
     render(() => <Caption label="Type" value={value} id="type-caption" />, container);
     flush();
     const [label, shown] = [...container.firstElementChild!.children] as HTMLElement[];
     expect(label.id).toBe('type-caption');
     expect(label.textContent).toBe('Type');
-    expect(shown.textContent).toBe('Cartoon');
-    value.set('Spacefill');
+    expect(shown.textContent).toBe('Outline');
+    value.set('Filled');
     flush();
-    expect(shown.textContent).toBe('Spacefill');
+    expect(shown.textContent).toBe('Filled');
   });
 
   it('is one line at any width: the name keeps its width, the value fades where cut, whole in its tooltip (styles §5)', () => {
@@ -57,7 +57,7 @@ describe('Caption', () => {
 
     const container = document.createElement('div');
     document.body.append(container);
-    render(() => <Caption label="Color" value="Secondary structure" />, container);
+    render(() => <Caption label="Color" value="Phase" />, container);
     flush();
     expect((container.firstElementChild!.children[1] as HTMLElement).hasAttribute('data-tip-overflow')).toBe(true);
   });

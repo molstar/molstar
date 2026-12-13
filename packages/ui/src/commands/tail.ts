@@ -34,9 +34,9 @@ export function readTail<Ctx>(input: {
   const values: Record<string, FieldValue> = {};
   const open = (f: FormFieldView) => (initial[f.id] === undefined || defaulted.has(f.id)) && values[f.id] === undefined;
 
-  // Words fill the first empty field that names them exactly: an option ("sticks"), or a value of the field's format
-  // that it lists ("blue", "polymer", "by element"; "element symbol" reads as one). Format names count only when every
-  // word is named ("spacefill blue"); in a phrase ("the P-loop and the gatekeeper") the words stay text.
+  // Words fill the first empty field that names them exactly: an option ("lines"), or a value of the field's format
+  // that it lists ("blue", "body", "by kind"; "kind symbol" reads as one). Format names count only when every
+  // word is named ("filled blue"); in a phrase ("the front loop and the keeper") the words stay text.
   const named = (f: FormFieldView, phrase: string, withFormats: boolean): string | undefined => {
     const w = phrase.toLowerCase();
     const option = f.options?.find((o) => o.value.toLowerCase() === w || o.label.toLowerCase() === w);
@@ -109,7 +109,7 @@ export function readTail<Ctx>(input: {
 
   // 2. Named words.
   const all = assign(words, true);
-  // 3. The words left over, when they are one run ("A:315" in "A:315 element symbol"), may read as the value of a
+  // 3. The words left over, when they are one run ("A:315" in "A:315 kind symbol"), may read as the value of a
   // field still open (then everything is placed); otherwise they stay text.
   const run = all.at.every((n, k) => k === 0 || n === (all.at[k - 1] as number) + 1);
   const leftText = all.left.join(' ');

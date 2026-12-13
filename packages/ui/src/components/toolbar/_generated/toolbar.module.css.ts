@@ -12,21 +12,11 @@ export const classes = {
   'badge': 'msui-toolbar-badge',
   'button': 'msui-toolbar-button',
   'caption': 'msui-toolbar-caption',
-  'check': 'msui-toolbar-check',
-  'chevron': 'msui-toolbar-chevron',
-  'divider': 'msui-toolbar-divider',
-  'end': 'msui-toolbar-end',
   'face': 'msui-toolbar-face',
+  'glyph': 'msui-toolbar-glyph',
   'group': 'msui-toolbar-group',
-  'heading': 'msui-toolbar-heading',
-  'hint': 'msui-toolbar-hint',
-  'label': 'msui-toolbar-label',
-  'level': 'msui-toolbar-level',
   'mark': 'msui-toolbar-mark',
-  'menu': 'msui-toolbar-menu',
   'menuRoot': 'msui-toolbar-menuRoot',
-  'row': 'msui-toolbar-row',
-  'slot': 'msui-toolbar-slot',
   'toolbar': 'msui-toolbar-toolbar',
 } as const;
 
@@ -158,6 +148,10 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
 [data-captions="beside"] .msui-toolbar-button[data-captioned] {
   padding-inline: var(--msui-space-2);
+
+  &[data-badged] {
+    gap: var(--msui-space-2);
+  }
 }
 
 [data-captions="below"] .msui-toolbar-button[data-captioned] {
@@ -169,12 +163,50 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
 .msui-toolbar-face {
   display: inline-flex;
+  position: relative;
+}
+
+.msui-toolbar-glyph {
+  display: inline-flex;
 }
 
 .msui-toolbar-caption {
+  min-width: 0;
+  max-width: calc(60 * var(--msui-unit));
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  overflow: hidden;
+
+  &[data-key-hint]:before {
+    content: attr(data-key-hint);
+  }
+}
+
+.msui-toolbar-toolbar .msui-toolbar-button[data-caption-whole] {
+  height: auto;
+  min-height: var(--msui-header);
+  white-space: normal;
+  flex: 0 auto;
+}
+
+.msui-toolbar-button[data-caption-whole] > .msui-toolbar-caption {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  max-width: none;
+  animation: none;
+  mask-image: none;
+}
+
+.msui-toolbar-toolbar:has(.msui-toolbar-button[data-caption-whole]), .msui-toolbar-group:has( > .msui-toolbar-button[data-caption-whole]) {
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .msui-toolbar-mark {
@@ -199,124 +231,21 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   --msui-icon-size: var(--msui-icon-sm);
   display: inline-flex;
   position: absolute;
-  bottom: 2px;
-  right: 2px;
+  bottom: -6px;
+  right: -6px;
 
   &:empty {
     display: none;
   }
 }
 
-.msui-toolbar-menuRoot, .msui-toolbar-level {
+[data-captions="below"] .msui-toolbar-button[data-captioned] .msui-toolbar-badge {
+  top: calc(-1 * var(--msui-space-1));
+  bottom: auto;
+}
+
+.msui-toolbar-menuRoot {
   display: grid;
-}
-
-.msui-toolbar-menu {
-  --msui-icon-size: var(--msui-icon-sm);
-  min-width: calc(40 * var(--msui-unit));
-  max-height: calc(100vh - var(--msui-space-4));
-  padding: var(--msui-space-1) var(--msui-surface-pad);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
-  color: var(--msui-text);
-  font-size: var(--msui-text-sm);
-  line-height: var(--msui-leading-sm);
-  display: grid;
-  overflow-y: auto;
-}
-
-.msui-toolbar-row {
-  grid-template-columns: var(--msui-icon-slot) 1fr auto;
-  align-items: center;
-  column-gap: var(--msui-icon-gap);
-  height: var(--msui-row);
-  padding-inline: var(--msui-inner);
-  border-radius: var(--msui-radius-md);
-  color: var(--msui-text-muted);
-  text-align: left;
-  white-space: nowrap;
-  display: grid;
-
-  [data-ends] > & {
-    grid-template-columns: var(--msui-icon-slot) 1fr auto var(--msui-icon-sm);
-  }
-
-  &:hover:not([aria-disabled="true"]), &:focus-visible, &[aria-expanded="true"] {
-    background: var(--msui-control-hover);
-    color: var(--msui-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-
-  &[role="menuitemradio"][aria-checked="true"] {
-    color: var(--msui-accent-strong);
-  }
-
-  &[aria-disabled="true"] {
-    color: var(--msui-text-subtle);
-    cursor: default;
-  }
-}
-
-.msui-toolbar-slot {
-  width: var(--msui-icon-slot);
-  justify-content: center;
-  align-items: center;
-  display: inline-flex;
-}
-
-.msui-toolbar-label {
-  white-space: nowrap;
-}
-
-.msui-toolbar-hint {
-  color: var(--msui-text-subtle);
-  font-size: var(--msui-text-xs);
-  padding-inline-start: var(--msui-space-2);
-
-  &:empty {
-    padding: 0;
-  }
-}
-
-.msui-toolbar-end {
-  justify-content: center;
-  align-items: center;
-  display: inline-flex;
-}
-
-.msui-toolbar-check {
-  visibility: hidden;
-
-  [aria-checked="true"] > .msui-toolbar-end > & {
-    visibility: visible;
-  }
-}
-
-.msui-toolbar-chevron {
-  color: var(--msui-text-subtle);
-}
-
-.msui-toolbar-divider {
-  height: 1px;
-  margin: var(--msui-space-1) var(--msui-inner);
-  background: var(--msui-line);
-}
-
-.msui-toolbar-heading {
-  padding: var(--msui-space-2) var(--msui-inner) var(--msui-space-1) calc(var(--msui-inner) + var(--msui-indent));
-  color: var(--msui-text-muted);
-  font-size: var(--msui-text-xs);
-  line-height: var(--msui-leading-xs);
-
-  &[data-first] {
-    padding-top: var(--msui-space-1);
-  }
 }
 }
 `);

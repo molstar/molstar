@@ -60,7 +60,7 @@ const sameCounts = (a: Record<string, number>, b: Record<string, number>) =>
   Object.keys({ ...a, ...b }).every((k) => (a[k] ?? 0) === (b[k] ?? 0));
 
 /** worse is higher; `excluded` has no rank (plan §6) */
-const Rank: Partial<Record<Bucket, number>> = { pass: 0, known: 1, fail: 2, unsanitizable: 2, error: 3 };
+const Rank: Partial<Record<Bucket, number>> = { pass: 0, fail: 1, unsanitizable: 1, error: 2 };
 
 /**
  * The run against the committed baseline, if there is one: its counts, and its rows (all of them, passing included)

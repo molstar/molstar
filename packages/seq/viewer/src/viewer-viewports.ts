@@ -60,7 +60,9 @@ export class ViewerViewports {
     for (const s of resolved.sections) {
       // a grid's own y window: its entry even when x follows (the frame reads its `y`)
       const y = this.view.get(s.address)?.y;
-      if (this.view.isFollowing(s.address) && !y) continue;
+      // a follower's fold: its entry too (the frame reads its `folded`, its window its leader's)
+      const folded = this.view.get(s.address)?.folded;
+      if (this.view.isFollowing(s.address) && !y && folded === undefined) continue;
       const w = this.motion.shownViewport(s.address, eye);
       if (!w) continue;
       const k = kept?.[s.address];
@@ -72,6 +74,7 @@ export class ViewerViewports {
         k.top !== (w.top || undefined) ||
         k.y !== y ||
         k.groups !== this.view.get(s.address)?.groups ||
+        k.folded !== folded ||
         k.bands !== this._bandsFor(s.address, w)
       )
         same = false;
@@ -82,7 +85,8 @@ export class ViewerViewports {
     const out: Record<string, RenderViewport> = {};
     for (const s of resolved.sections) {
       const y = this.view.get(s.address)?.y;
-      if (this.view.isFollowing(s.address) && !y) continue;
+      const folded = this.view.get(s.address)?.folded;
+      if (this.view.isFollowing(s.address) && !y && folded === undefined) continue;
       const w = this.motion.shownViewport(s.address, eye);
       if (!w) continue;
       const bands = this._bandsFor(s.address, w);
@@ -98,6 +102,8 @@ export class ViewerViewports {
         ...(y ? { y } : {}),
         // `groups`: the section's folded track groups, the session's set (absent: each group's `collapsed`)
         ...(groups ? { groups } : {}),
+        // `folded`: the section folded to its line or opened by the reader (absent: its `folded`)
+        ...(folded !== undefined ? { folded } : {}),
       };
     }
     this._kept = out;

@@ -9,6 +9,7 @@
 // (`whole`, `residues`, `atoms`), its label (a chip's: its molecule's name, else its one component, else its id), its
 // direction and scale, its copies merged (EC-65), its group (an assembly of several); the section's axis over them.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { exactAddress, type Node, printAddress, type Value } from '@molstar/core/repr/tree';
 import {
   type AssemblyEntry,
@@ -20,7 +21,8 @@ import {
 import { axisTotal } from './axis.js';
 import type { Axis, BlockForm, ResolvedBlock } from './view.js';
 
-const param = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const param = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /** The classes a section of a complex shows when it names none: water left out (EC-101). */
 export const DefaultSectionClasses: readonly string[] = ['polymer', 'branched', 'ligand', 'ion'];

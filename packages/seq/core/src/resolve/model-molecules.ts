@@ -8,6 +8,7 @@
 // modified indices, complexes' units with their copy groups and the `maxUnits` bound, links held on per-row units,
 // compounds by code. The model's build calls it with its own placing, caching and refs.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { categoryColumn, type Issue, issueOf, type Node, printAddress, type Value } from '@molstar/core/repr/tree';
 import { inlineSeq, type RangesList, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
 import { type PairsData, readPairs } from './held.js';
@@ -35,7 +36,8 @@ export interface Placed {
 /** An entry kept between resolves by its key. */
 export type Cached = <T>(key: string, make: () => T) => T;
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /** A child of a complex or a molecule (a unit, links), placed under it. */
 export interface Child extends Placed {

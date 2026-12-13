@@ -21,13 +21,19 @@ const panel = 'width: 320px; margin: var(--msui-space-4);';
 export const InAForm: StoryObj = {
   render: () =>
     story(() => {
-      const id = state('1tqn');
+      const id = state('s-101');
       const key = state('');
       return (
         <div class="msui-surface" style={panel}>
           <div class="msui-form">
-            <span class="msui-label">PDB ID</span>
-            <TextInput size="sm" aria-label="PDB ID" placeholder="e.g. 1tqn" value={id} onInput={(v) => id.set(v)} />
+            <span class="msui-label">Archive ID</span>
+            <TextInput
+              size="sm"
+              aria-label="Archive ID"
+              placeholder="e.g. s-101"
+              value={id}
+              onInput={(v) => id.set(v)}
+            />
             <span class="msui-label">Value</span>
             <span class="msui-value">{id}</span>
             <span class="msui-label">API key</span>

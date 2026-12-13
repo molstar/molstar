@@ -93,7 +93,7 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
   const press = (id: string) => (e: MouseEvent) => {
     const now = of(id);
     if (now.disabled) return;
-    if (now.items) openMenuAt(e, [...now.items]);
+    if (now.items) openMenuAt(e, [...(typeof now.items === 'function' ? now.items() : now.items)]);
     else now.run();
   };
   const actions: ToolbarAction[] = [
@@ -108,7 +108,7 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
     {
       id: 'clear',
       label: 'Clear',
-      icon: 'x',
+      icon: 'square-dashed-x',
       reason: needs,
       tip: 'Clear the selection',
       run: () => void model.clear(),
@@ -168,7 +168,7 @@ function Summary(props: { model: SelectionPanelModel }) {
       </Show>
       <Show when={derive(model.summary, (s) => (s.empty ? undefined : s))}>
         {(s) => (
-          <div class="msui-list">
+          <div>
             <ViewRow icon="mouse-pointer-click" label={s.label} trailing={menuButton()} />
             {s.lines.map((line) => (
               <ViewRow plain label={line} />

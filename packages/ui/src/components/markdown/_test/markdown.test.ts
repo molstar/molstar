@@ -75,7 +75,7 @@ describe('button links', () => {
 
 describe('link destinations', () => {
   it('hold balanced parentheses (a MolScript query left unencoded), nested; unbalanced ends at the first )', () => {
-    const href = '!query=(sel.atom.atom-groups%20%3Aresidue-test%20(%3D%20atom.label_entity_id%201))&lang=mol-script';
+    const href = '!query=(sel.grain.grain-groups%20%3Abead-test%20(%3D%20grain.label_entity_id%201))&lang=mol-script';
     const links: string[] = [];
     const el = Markdown({ source: `Compare [whale](${href}) and [b](#k) (aside).`, onLink: (h) => links.push(h) });
     expect(el.textContent).toBe('Compare whale and b (aside).');
@@ -94,11 +94,11 @@ describe('emphasis', () => {
       link: (href) => (href.startsWith('!') ? (e) => calls.push(`${href} ${e}`) : undefined),
     };
     const el = Markdown({
-      source: 'a **[heme group](!query%3Dresn%20HEM%26lang%3Dpymol)** and *[web](https://molstar.org) `x`*',
+      source: 'a **[tag group](!query%3Dresn%20HEM%26lang%3Dpymol)** and *[web](https://molstar.org) `x`*',
       host,
     });
     const strongLink = el.querySelector('strong a') as HTMLAnchorElement;
-    expect(strongLink.textContent).toBe('heme group');
+    expect(strongLink.textContent).toBe('tag group');
     strongLink.click();
     expect(calls).toEqual(['!query%3Dresn%20HEM%26lang%3Dpymol click']);
     expect(el.querySelector('em a')?.getAttribute('href')).toBe('https://molstar.org');
@@ -143,11 +143,11 @@ describe('character references', () => {
 describe('Markdown with a host', () => {
   it('renders GFM tables with their alignment, fenced code and rules', () => {
     const el = Markdown({
-      source: '| Residue | Count |\n|:--|--:|\n| **HEM** | 1 |\n| A\\|B | 2 |\n\n```\nx = 1\n```\n\n---',
+      source: '| Bead | Count |\n|:--|--:|\n| **TAG** | 1 |\n| A\\|B | 2 |\n\n```\nx = 1\n```\n\n---',
     });
-    expect([...el.querySelectorAll('th')].map((c) => c.textContent)).toEqual(['Residue', 'Count']);
-    expect([...el.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual(['HEM1', 'A|B2']);
-    expect(el.querySelector('td strong')?.textContent).toBe('HEM');
+    expect([...el.querySelectorAll('th')].map((c) => c.textContent)).toEqual(['Bead', 'Count']);
+    expect([...el.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual(['TAG1', 'A|B2']);
+    expect(el.querySelector('td strong')?.textContent).toBe('TAG');
     expect((el.querySelectorAll('td')[1] as HTMLElement).style.textAlign).toBe('right');
     expect(el.querySelector('pre code')?.textContent).toBe('x = 1');
     expect(el.querySelector('hr')).not.toBeNull();
@@ -226,7 +226,7 @@ describe('Markdown with a host', () => {
   it('a link the host marks inert or blocked is muted text with its reason, running nothing', () => {
     const links: string[] = [];
     const el = Markdown({
-      source: '[the heme](#cofactor) [remove](!cmd=scene.remove)',
+      source: '[the tag](#cofactor) [remove](!cmd=scene.remove)',
       onLink: (href) => links.push(href),
       host: {
         link: (href) =>
@@ -237,7 +237,7 @@ describe('Markdown with a host', () => {
     });
     expect(el.querySelector('a')).toBeNull();
     const [inert, blocked] = [...el.querySelectorAll<HTMLElement>('[data-link-state]')];
-    expect(inert.textContent).toBe('the heme');
+    expect(inert.textContent).toBe('the tag');
     expect(inert.dataset.linkState).toBe('inert');
     expect(inert.dataset.tip).toBe('No snapshot "cofactor"');
     expect(blocked.dataset.linkState).toBe('blocked');

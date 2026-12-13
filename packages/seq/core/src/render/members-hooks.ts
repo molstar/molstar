@@ -9,6 +9,7 @@
 // `of` or `of_y` is a rows system, a model waiting for them as for the bridge chunk (`withViewKind`), so such a grid is
 // never drawn without them. Why lazy: a categorical axis is rare; a view without one pays nothing for it.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import type { Node } from '@molstar/core/repr/tree';
 import { memberSystem, withViewKind } from '@molstar/seq-core/resolve';
 
@@ -29,8 +30,8 @@ export function loadMembers(): Promise<void> {
 
 /** Whether a section names a rows system on an axis (`of`, `of_y`). */
 function categorical(n: Node): boolean {
-  const of = n.params?.of;
-  const ofY = n.params?.of_y;
+  const of = refsAsText(n.params?.of);
+  const ofY = refsAsText(n.params?.of_y);
   return (
     (typeof of === 'string' && memberSystem(of) !== undefined) ||
     (typeof ofY === 'string' && memberSystem(ofY) !== undefined)

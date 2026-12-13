@@ -17,7 +17,7 @@ export interface FormOption {
   label: string;
 }
 
-/** How a param reads inline, as part of a sentence: "show <what> as <representation>". */
+/** How a param reads inline, as part of a sentence: "show <what> as <drawing>". */
 export interface FieldHint {
   /** A quiet word before the field: "as", "in", "onto". */
   before?: string;

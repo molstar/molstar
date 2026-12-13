@@ -9,7 +9,7 @@
 // extension's. Its inspector body is v5's properties of the cell (`scene-unit-cell-view.tsx`, a chunk).
 
 import { derive } from '@molstar/core/reactive';
-import { chunkView } from '../../places.js';
+import { lazyView } from '@molstar/ui/shell/view-frame';
 import type { SceneNode } from '@molstar/struct-plugin';
 import type { SceneOtherRowOn, SceneOtherRowPart } from '../../spec.js';
 
@@ -41,5 +41,7 @@ export const UnitCellRow: SceneOtherRowPart = {
   // hiding keeps the cell (its properties with it): ⋯ › Remove takes it away
   remove: { command: 'structure.remove-unit-cell', made: (on) => cellOf(on, () => true) },
   // v5's properties (Opacity, Quality, Ref, Attachment, the advanced ones) in the inspector
-  view: chunkView(() => import('./scene-unit-cell-view.js').then((m) => m.UnitCellView), "The unit cell's properties"),
+  view: lazyView(() => import('./scene-unit-cell-view.js').then((m) => m.UnitCellView), {
+    what: "The unit cell's properties",
+  }),
 };

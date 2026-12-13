@@ -9,8 +9,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel, paramSections } from '../params-form.js';
 
 const params = {
-  type: PD.Select('cartoon', [
-    ['cartoon', 'Cartoon'],
+  type: PD.Select('outline', [
+    ['outline', 'Outline'],
     ['surface', 'Surface'],
   ]),
   alpha: PD.Numeric(1, { min: 0, max: 1, step: 0.01 }, PD.Essential),
@@ -37,7 +37,7 @@ describe('ParamsFormModel', () => {
     const seen: boolean[] = [];
     form.visible('probe').subscribe((v) => seen.push(v));
     form.set('type', 'surface');
-    form.set('type', 'cartoon');
+    form.set('type', 'outline');
     expect(seen).toEqual([false, true, false]);
   });
 

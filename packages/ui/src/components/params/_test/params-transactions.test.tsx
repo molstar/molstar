@@ -102,11 +102,11 @@ describe('a slider’s press is one transaction (params §2)', () => {
 
 describe('a checklist is one transaction from open to close (params §3)', () => {
   it('None mid-choice is allowed; an empty set is refused at close with the reason beside the field; a valid end commits', async () => {
-    const Types = PD.arrayToOptions(['cartoon', 'ball-and-stick']);
+    const Types = PD.arrayToOptions(['outline', 'dots-and-lines']);
     const { tx, form, sends, container } = setup(
-      { reprs: PD.MultiSelect<string>(['cartoon'], Types) },
-      { reprs: ['cartoon'] },
-      (_p, v) => ((v as string[]).length ? undefined : 'Keep one representation clipped.'),
+      { reprs: PD.MultiSelect<string>(['outline'], Types) },
+      { reprs: ['outline'] },
+      (_p, v) => ((v as string[]).length ? undefined : 'Keep one drawing clipped.'),
     );
     const field = container.querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
     const option = (label: string) =>
@@ -114,7 +114,7 @@ describe('a checklist is one transaction from open to close (params §3)', () =>
     field.click();
     await import('../multi-select-dialog.js'); // the checklist's dialog: a dynamic import at its first open
     await tick();
-    option('Cartoon').click();
+    option('Outline').click();
     await tick();
     // mid-choice: None shown, nothing sent, no error
     expect(form.values.value.reprs).toEqual([]);
@@ -125,18 +125,18 @@ describe('a checklist is one transaction from open to close (params §3)', () =>
     await tx.idle();
     await tick();
     expect(sends).toEqual([]);
-    expect(form.error('reprs').value).toBe('Keep one representation clipped.');
-    expect(container.textContent).toContain('Keep one representation clipped.');
+    expect(form.error('reprs').value).toBe('Keep one drawing clipped.');
+    expect(container.textContent).toContain('Keep one drawing clipped.');
 
     field.click();
     await tick();
-    option('Cartoon').click();
-    option('Ball').click();
+    option('Outline').click();
+    option('Dots').click();
     await tick();
     field.click();
     await tick();
     await tx.idle();
-    expect(sends).toEqual(['["ball-and-stick"]']);
+    expect(sends).toEqual(['["dots-and-lines"]']);
     expect(form.error('reprs').value).toBeUndefined();
   });
 });

@@ -12,12 +12,12 @@ export const classes = {
   'band': 'msui-stage-placeholders-band',
   'boxes': 'msui-stage-placeholders-boxes',
   'canvas': 'msui-stage-placeholders-canvas',
+  'cells': 'msui-stage-placeholders-cells',
   'column': 'msui-stage-placeholders-column',
   'letters': 'msui-stage-placeholders-letters',
-  'residues': 'msui-stage-placeholders-residues',
   'ruler': 'msui-stage-placeholders-ruler',
+  'scene': 'msui-stage-placeholders-scene',
   'selection': 'msui-stage-placeholders-selection',
-  'structure': 'msui-stage-placeholders-structure',
 } as const;
 
 defineStyles('stage/placeholders.module.css', `@layer msui.components {
@@ -26,7 +26,7 @@ defineStyles('stage/placeholders.module.css', `@layer msui.components {
   inset: 0;
 }
 
-.msui-stage-placeholders-structure {
+.msui-stage-placeholders-scene {
   width: 100%;
   height: 100%;
   display: block;
@@ -38,7 +38,7 @@ defineStyles('stage/placeholders.module.css', `@layer msui.components {
   overflow: auto hidden;
 }
 
-.msui-stage-placeholders-residues {
+.msui-stage-placeholders-cells {
   font-family: var(--msui-font-mono);
   font-size: var(--msui-text-xs);
   display: block;
@@ -57,19 +57,19 @@ defineStyles('stage/placeholders.module.css', `@layer msui.components {
 .msui-stage-placeholders-boxes rect {
   fill: color-mix(in oklab, var(--msui-text) 8%, transparent);
 
-  &[data-kind="hydrophobic"] {
+  &[data-kind="a"] {
     fill: color-mix(in oklab, var(--msui-warning) 22%, transparent);
   }
 
-  &[data-kind="positive"] {
+  &[data-kind="b"] {
     fill: color-mix(in oklab, var(--msui-info) 26%, transparent);
   }
 
-  &[data-kind="negative"] {
+  &[data-kind="c"] {
     fill: color-mix(in oklab, var(--msui-danger) 24%, transparent);
   }
 
-  &[data-kind="polar"] {
+  &[data-kind="d"] {
     fill: color-mix(in oklab, var(--msui-success) 22%, transparent);
   }
 }

@@ -15,7 +15,7 @@ import type { CommandRunner } from './commands/runner.js';
 import type { MenuHost } from './commands/menu-host.js';
 import type { StructModels } from './commands/types.js';
 import type { StructPluginConfig } from './config.js';
-import type { CanvasHost } from './engine/canvas-host.js';
+import type { CanvasHost } from '@molstar/plugin-headless/canvas-host';
 import type { EngineHost } from './engine/host.js';
 import type {
   AssetManagerProvider,

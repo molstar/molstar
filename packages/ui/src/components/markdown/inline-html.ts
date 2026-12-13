@@ -23,7 +23,7 @@ const Tag = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^<>]*|\/)?>/g;
  * other tag stays as its text (`<script>` is shown, never run); character references are the characters they name
  * (`&amp;` `&lt;b&gt;` is text, not a tag); a close with no open of its name is text; what is left open closes at the
  * end; the closest open of a name closes with what opened inside it; past `InlineHtmlMaxDepth` open tags, a tag is text. Text is text: bidi controls and the like stay as
- * they are. Why: a label provider writes markup (`<b>ALA 23</b>`) and escapes the data it puts in it; the reader never
+ * they are. Why: a label provider writes markup (`<b>Item 23</b>`) and escapes the data it puts in it; the reader never
  * runs or loads anything from a label.
  */
 export function inlineHtml(source: string, doc: Document = document): DocumentFragment {

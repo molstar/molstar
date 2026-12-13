@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refText } from './refs.js';
 import { CategoryColumn, isColumn, isNode, type Node, type Value } from '@molstar/core/repr/tree';
 import { isColorSpelling } from '@molstar/seq-core/theme/spelling';
 import { ChannelWords, ClauseKinds, PaletteKinds, ThemeChannels, ThemeForms } from '@molstar/seq-core/theme/forms';
@@ -112,8 +113,9 @@ export function checkLayerThemes(
       }
     };
     const field = (p: Record<string, Value>, tail: (string | number)[]) => {
-      if (typeof p.scale === 'string' && !ctx.isScale(p.scale))
-        report('seq.lang.theme.scale', `${p.scale} names no scale`, ...tail, 'scale');
+      const scale = refText(p.scale);
+      if (scale !== undefined && !ctx.isScale(scale))
+        report('seq.lang.theme.scale', `${scale} names no scale`, ...tail, 'scale');
       const d = p.domain;
       if (Array.isArray(d) && typeof d[0] === 'number' && typeof d[1] === 'number' && d[0] > d[1])
         report('seq.lang.theme.stops', 'The domain’s ends are out of order', ...tail, 'domain');

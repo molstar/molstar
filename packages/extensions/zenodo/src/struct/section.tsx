@@ -39,7 +39,7 @@ export const ZenodoSection = domView<StructViewContext>(({ ctx }) => {
       </Show>
       <Show when={model.listing}>
         {(record) => (
-          <div class="msui-list" data-zenodo-listing="">
+          <div data-zenodo-listing="">
             <ViewRow
               icon="box"
               label={`Record ${record.id}: “${record.title}”`}

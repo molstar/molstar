@@ -13,7 +13,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Binding } from '@molstar/core/util/binding';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { personKeys, remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
-import { chordId, chordKeys, formatChord, isMac } from '@molstar/ui/commands/keys';
+import { chordId, chordKeys, formatChord, isMac, parseChord } from '@molstar/ui/commands/keys';
 import type { KeyConflict, KeyShadow } from '@molstar/ui/commands/keymap';
 import {
   type InputBinding,
@@ -26,7 +26,7 @@ import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition, KeyChord } from '@molstar/ui/commands/types';
 
 /**
- * What Help reads of the engine and the plugin (its trackball's bindings, the bindings' and the keys' readers), handed
+ * What Help reads of the engine and the plugin (its trackball's bindings, the bindings' reader), handed
  * in by the tab (`help-tab.ts`, loaded at start with them): the chunk reaches no module the start loads, so it adds no
  * shared chunk to the start (viewer › Help).
  */
@@ -44,7 +44,6 @@ export interface HelpReaders {
     };
   };
   readonly canonicalBinding: (key: string) => string | undefined;
-  readonly chordOfId: (id: string) => KeyChord;
 }
 
 /** What Help's views run: the person's runs (`viewer.run`). */
@@ -295,7 +294,6 @@ export function cameraBindings(readers: HelpReaders, bindings = readers.trackbal
  * person's entries are the keys model's `person`; a conflict is the keymap's, the one that runs first.
  */
 export function pluginKeyEdits(plugin: StructPlugin, run: HelpRun, readers: HelpReaders): KeyEdits {
-  const { chordOfId } = readers;
   const keys = plugin.models.keys;
   const person = personKeys(plugin.models.settings);
   const manager = plugin.commands as unknown as CommandManager<object>;
@@ -309,7 +307,7 @@ export function pluginKeyEdits(plugin: StructPlugin, run: HelpRun, readers: Help
     conflicts: derive([keys.keymap, manager.commands], (k) =>
       k.conflicts
         .map((c) => ({
-          chord: chordOfId(c.key),
+          chord: parseChord(c.key),
           scope: c.scope,
           commands: [c.runs, ...c.shadowed]
             .map((id) => manager.get(id))
@@ -323,7 +321,7 @@ export function pluginKeyEdits(plugin: StructPlugin, run: HelpRun, readers: Help
         const shadowed = x.shadowed
           .map((id) => manager.get(id))
           .filter((c): c is CommandDefinition<object> => c !== undefined);
-        return runs && shadowed.length ? [{ chord: chordOfId(x.key), scope: x.scope, runs, shadowed }] : [];
+        return runs && shadowed.length ? [{ chord: parseChord(x.key), scope: x.scope, runs, shadowed }] : [];
       }),
     ) as ReadonlyState<readonly KeyShadow<object>[]>,
   };

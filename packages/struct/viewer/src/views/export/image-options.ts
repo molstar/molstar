@@ -119,7 +119,8 @@ const TiledNote =
 
 /**
  * The image's options as one form (v5's screenshot params, the design's order): Resolution with its Custom and Print
- * rows shown for their case, Format and its quality (JPEG HDR's headroom), Transparent, Axes, Scale, Legend, Name.
+ * rows shown for their case, the crop's Expand, Format and its quality (JPEG HDR's headroom), Transparent, Axes, Scale,
+ * Legend, Name.
  */
 export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
   return {
@@ -158,6 +159,18 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
       300,
       { min: 36, max: 2400, step: 1 },
       { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' },
+    ),
+    // whether there is a crop (Auto-crop on, or a box): the model's, not drawn; Expand shown only with one
+    hasCrop: PD.Boolean(true, { isHidden: true }),
+    // the crop's margin, Auto-crop's and a drawn box's: frame pixels, the same on every side whatever the box's shape
+    expand: PD.Numeric(
+      0,
+      { min: 0, max: 1024, step: 1 },
+      {
+        label: 'Expand (px)',
+        description: 'Frame pixels added around the crop on each side, inside the frame',
+        hideIf: (v: any) => !v.hasCrop,
+      },
     ),
     // only the formats the platform encodes (WebP where the browser writes it)
     format: PD.Select<ImageFormat>('png', Formats.filter(([f]) => formats.includes(f)) as [ImageFormat, string][], {
@@ -203,7 +216,8 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
   };
 }
 /**
- * The shared frame's options (viewer › Export, Outputs): Resolution with its rows, Axes, Scale, Legend; drawn for every
+ * The shared frame's options (viewer › Export, Outputs): Resolution with its rows, the crop's Expand, Axes, Scale,
+ * Legend; drawn for every
  * output and kept when the switch flips. The rest (Format, its quality, Transparent, Name, the path tracer's) are the
  * image's own.
  */
@@ -215,6 +229,8 @@ export const FrameKeys = [
   'printHeight',
   'unit',
   'dpi',
+  'hasCrop',
+  'expand',
   'axes',
   'scale',
   'legend',

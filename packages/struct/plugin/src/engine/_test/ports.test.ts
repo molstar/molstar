@@ -6,7 +6,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
-import { headlessCanvasHost } from '../canvas-host.js';
+import { headlessCanvasHost } from '@molstar/plugin-headless/headless-canvas-host';
 import { EngineLoop } from '../loop.js';
 import { assetsPort, bytesFileSink, manualClock, memoryStorage } from '../ports.js';
 import { composeEngineSpec, createEngine } from '../spec.js';

@@ -11,11 +11,13 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `frame.ts`, `work.ts`, `host.ts`                                 | the frame lane, `FrameState`, frame callbacks; work queues, `latest`; `DomHost` (§3, §8)                           |
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
+| `kept.ts`                                                        | `Kept` (§1)                                                                                                        |
 | `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
 | `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
+| `announce.ts`                                                    | `announce`, `flushAnnouncements` (§7)                                                                              |
 
 ## 1. Scopes
 
@@ -36,6 +38,12 @@ its sections (`dom §2.2`). The code is the truth for how.
   Why: hidden UI that stays mounted does no work.
 - `onActive(fn)` is for what bindings cannot pause (observers, frame loops, timers); `scope.follow(state)` makes a scope
   active while a state is true (its own subscription never pauses).
+- **A kept part** (`Kept({ when, children, returnFocus? })`): `children` built the first time `when` holds, in a scope
+  of its own, then only shown (`display: contents`: no box of its own) and hidden (`display: none`, the scope paused, as
+  `activity`'s), never built again; it follows `when` while an outer scope is paused. A `when` that turns false during
+  the build lets it finish, then hides. Hidden with the focus inside, the focus goes to `returnFocus()`, else its
+  nearest focusable ancestor (§7). Why: a part hidden and shown again (a folded group's body, a tab's panel) keeps its
+  state and costs nothing while hidden, and one never shown is never built. `Show` is for what goes when hidden.
 
 ## 2. Updates
 
@@ -169,18 +177,66 @@ its sections (`dom §2.2`). The code is the truth for how.
   is mounted while rendered. `defineElements` registers once.
 - **The view contract** (`ViewRenderer`, `domView`, `elementView`): render into a host under the host's scope, return a
   disposer.
-- **Late parts read now** (§late-parts-read-now): a view or form that mounts late (a lazily loaded chunk, a form made
-  after a read) takes the state as it is first, then its changes, and is made again on a new definition (its choices
-  changed), never only from the first one it saw; a picker lists the whole catalog, the choices not loaded yet by name,
-  never only what has loaded. A chunk that fails to load says so in its place, never an empty view. Why: forms and a
-  panel showed only what had loaded before them.
+- **Late parts read now**: a view or form that mounts late (a lazily loaded chunk, a form made after a read) takes the
+  state as it is first, then its changes, and is made again on a new definition (its choices changed), never only from
+  the first one it saw; a picker lists the whole catalog, the choices not loaded yet by name, never only what has
+  loaded. A chunk that fails to load says so in its place, never an empty view. Why: forms and a panel showed only what
+  had loaded before them.
+- **A removal says where the focus goes**: a part whose action removes the focused element (its ✕, a Dismiss, a Remove,
+  a step pressed, a mode left) gives the focus to a named place: the app's `returnFocus`, the next control, the list
+  (`keepFocus` for an item in a roving group); never the page. Its test reads `document.activeElement` after a keyboard
+  press. Why: a selection bar's and a status line's ✕, two notices' Dismiss, a list's Remove and a breadcrumb step each
+  left the focus on `body`, where the app's keys go unheard.
+- **A name holds the visible words** (WCAG 2.5.3): a control's accessible name holds the words it shows, first, with no
+  exception: a control showing a key is named by its action, the key its `aria-keyshortcuts` and drawn as a hint; the
+  rule and its check (`axeViolations`' `label-content-name-mismatch`) are styles §10's.
+- **One announcer; a part never makes its own region.** What a part says to assistive tech and does not show (a moved
+  row's place, a drop's result, a search's count, a range's count, the status's message) goes through
+  `announce(text, { politeness?, scope?, from? })`: `polite` by default (a `role="status"`), `assertive` by name (a
+  `role="alert"`). **Where a region lives**: one a politeness per container, made at the call (never two), visually
+  hidden by its own style (no sheet: the body may hold none of the package's; the package has no shared visually-hidden
+  rule), gone with its container. The container is the topmost live modal of the caller's document, whether or not the
+  caller is in it, else the document's body: a `showModal` dialog (the top layer, `:modal`) over any other, else the
+  last `[aria-modal="true"]` in tree order (the one opened last); a `show()` dialog is no modal, and where the platform
+  has no `:modal` an open `dialog` counts only with `aria-modal`. A modal counts only while shown and live: not
+  `hidden`, not `display: none`, not `inert` nor in an inert part (a closing one: `Show`'s fade keeps it inert while it
+  goes). `from` picks the document and the shadow roots it is in (searched innermost first), not the container. Why:
+  VoiceOver prunes what is outside an open `aria-modal`, and a `showModal` dialog makes the rest of the page inert: a
+  region at the body's end said nothing while a modal was open, and the person is in the modal (the status line's words
+  while the busy overlay is up are heard in it). **When it changes**: only in the announcer's frame work (the frame
+  lane, §3; asked once a frame, never cancelled and asked again a call), which decides again where each message goes (a
+  modal closed since the call: the next live one, else the body; words asked just before a modal closes are never
+  dropped); the frame's regions are emptied, then given their words, each a node of its own, an addition, so the same
+  words again are said again. The region is made at the call, before its words (one made with its words is not read);
+  one the frame work has to make waits a frame with its words. Words asked for after the work in the same tick (a
+  frame-lane effect) wait for the next frame, never wiping what was just written. **Repeats**: the same words of the
+  same politeness (trimmed: a model's trailing no-break space, its way of saying a repeat again, is the same words)
+  asked for again before the frame are one message, its owners each kept once (a hidden tab, whose frames do not run,
+  keeps one entry and one owner however often it is asked), said if any owner is alive (`scope`: a view's, by default
+  the current one, or any `{ disposed }`, a mount's life), where the latest caller's words go: two viewers' same words
+  in one frame are said once; an assertive and a polite of the same words are both said, each in its region. Nothing is
+  said for empty words, without a document, or once every caller's scope is disposed. A part that follows a state says
+  its changes, not its value when made (`follow`, not the first). `flushAnnouncements()` runs the frame work now, a
+  deferred one too (a test); `testing/announcer.ts` reads a region. Visible words that are themselves a status stay
+  where they are shown (a tool's hint, a window's adjust hint, a playback position, a skeleton's loading line, a load
+  failure with Retry). Why: each part made its own hidden region (seven of them), a region inside a hidden or inert
+  panel says nothing, and a repeat was handled three ways.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
-  control is focusable; `itemControls: 'out'` takes the controls inside an item out of the Tab order; `rovingTabs` is it
-  over tabs, `rovingOptions` over a listbox's options, the arrows stopping at its ends (`wrap: false`): Snapshots', the
-  particle targets'), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA tree's keyboard by its rows' model,
-  roving focus), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus
-  (APG: their reason is read), only `disabled` or hidden ones are skipped.
+  control is focusable; `resetOnLeave` makes a `preferred` stop (the rail's selected view) the stop again once the focus
+  leaves the group, else keeps the last focused (default: the last focused keeps it); `itemControls: 'out'` takes the
+  controls inside an item out of the Tab order; `keepFocus` gives a focus lost with its item (a press that removed its
+  own button) to the item now in its place, else the last; `rovingTabs` is it over tabs, `rovingOptions` over a
+  listbox's options, the arrows stopping at its ends (`wrap: false`): a notes list's, the particle targets'),
+  `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA tree's keyboard by its rows' model, roving focus;
+  `inFrame`: a key's move focuses its row in the frame lane's next tick, §3, once a frame, a later move going on from
+  it, any other key landing it first and read as its row's by `keyRow`, never re-sent; the tree's own DOM moves run in
+  `own`, so the blur Chrome sends for a focused element moved does not drop it; `extend`: Shift+↑↓, Shift+Home and
+  Shift+End, no other modifier, move as the key without Shift and are told the rows moved from and to within the key and
+  whether it was Home or End (an end's range says its count, selection §1), a selection's range (Home and End with the
+  focus already at that end too: from the anchor); a key a row's own handler took, `defaultPrevented`, is not the
+  tree's), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus (APG:
+  their reason is read), only `disabled` or hidden ones are skipped.
 
 ## 8. Work queues
 
@@ -202,3 +258,22 @@ its sections (`dom §2.2`). The code is the truth for how.
 run by the tests through `DomHost.requestAnimationFrame`. `pnpm -C packages/ui test:perf` (opt in, by hand): the quick
 allocation tier (`*.quick.ts`, `src/_test/perf-baseline.json`): a binding's write, a watch of five states, a set back in
 a batch, ten frame offers: 0 bytes a step, each with its positive control.
+
+**Canaries**: every check helper the tests share has one, a test that plants what the check must report inside the real
+composition it guards and fails when the check reports nothing (`testing/_test/`); each helper's comment names it. Why:
+a check that reports nothing passes every test that uses it, and a change to the test environment (its sheets, jsdom's
+sizeless boxes under the shell's clipping root, a tier's flags) can blind it without failing any of them.
+
+- `axe-canary.test.tsx`: `axeViolations` over the real shell, its styles adopted, reports a name without its visible
+  words and an unnamed button planted in an open view, under the root's `overflow: hidden` and one of their own, and
+  nothing else. An app's copy of the helper has its own, over the app's real composition, in the app's tests.
+- `sheets-canary.test.ts`: the test setup's flattening (`vitest.setup.ts`, `flattenSheet`) gives the computed styles of
+  the shell's own sheet that only a flat rule gives: a rule in a layer (the root's clip), a nested rule whose selector
+  does not begin with `&`.
+- `alloc-canary.quick.ts` (the `test:perf` tier): the allocation guard (`@molstar/test-harness/quick`) fails a frame
+  that allocates 88 bytes on purpose, measured as a case whose baseline row (read from the file, the update flag off) is
+  0, and passes the same frame allocating nothing, its control seen.
+
+A change to the test environment (`vitest.setup.ts`, `vitest.config.ts`, the tier's flags or reading, axe-core's or
+jsdom's version) runs them: the first two in the quick lane (`pnpm test:unit packages/ui/src/testing`), an app's copy's
+in the app's lane, the third by `pnpm -C packages/ui test:perf testing`.

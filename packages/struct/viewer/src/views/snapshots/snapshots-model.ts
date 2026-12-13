@@ -246,12 +246,19 @@ export class SnapshotsPanelModel {
     return this.setInclude(now.includes(level) ? now.filter((l) => l !== level) : [...now, level]);
   }
 
-  /** The current scene as a new step ("Snapshot n"), with what Add includes; it becomes the current one (the editor below). */
+  /**
+   * The current scene as a new step ("Snapshot n": from the count on, the next number no step's name uses, nor the
+   * removed one's while it can be restored, so neither a remove nor a Restore makes one repeat), with what Add
+   * includes; it becomes the current one (the editor below).
+   */
   async add() {
-    const r = await this.#run('snapshot.add', {
-      title: `Snapshot ${this.steps.value.length + 1}`,
-      include: this.include.value,
-    });
+    const steps = this.steps.value;
+    const used = new Set(steps.map((s) => s.title));
+    const removed = this.#host.plugin.models.snapshots.lastRemoved.value;
+    if (removed) used.add(removed.title);
+    let n = steps.length + 1;
+    while (used.has(`Snapshot ${n}`)) n++;
+    const r = await this.#run('snapshot.add', { title: `Snapshot ${n}`, include: this.include.value });
     if (r.ok) {
       const key = (r.value as { key: string }).key;
       this.picked.set(key);
@@ -350,6 +357,11 @@ export class SnapshotsPanelModel {
     const r = await this.#run('snapshot.restore-removed');
     this.#dropRestore();
     return r;
+  }
+
+  /** Restore's ✕ (status §1: a notice with an action has one): the row goes now, its time with it. */
+  dismissRestore() {
+    this.#dropRestore();
   }
 
   #dropRestore() {

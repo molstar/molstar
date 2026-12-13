@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ValueCell } from '@molstar/core/util';
@@ -41,6 +42,45 @@ export function isSphereRasterEligible(values: SpheresValues) {
   const lod = values.uLod.ref.value;
   if (values.dLodFade.ref.value && lod[3] === 0 && (lod[0] !== 0 || lod[1] !== 0)) return false;
   return canRasterSpheres(values);
+}
+
+/** The prepares a bound object may go unlisted by every view, not disposed, before debug mode reports it */
+export const UnlistedPrepareLimit = 60;
+
+/**
+ * The bound objects that no view listed for `limit` prepares and that are not disposed, each reported once: an owner
+ * that let its object go without `state.disposed`, whose buffers the pass keeps for its life (sphere-raster.md
+ * §2). Not a release: a view may draw an object another view does not list
+ */
+export function createUnlistedWatch<T extends { readonly state: { readonly disposed: boolean } }>(
+  limit = UnlistedPrepareLimit,
+) {
+  let count = 0;
+  /** a bound object's last prepare that listed it (or that first saw it bound) */
+  const listed = new Map<T, number>();
+  const reported = new Set<T>();
+  return {
+    /** one prepare: `renderables` its list, `bound` the pass's bound objects; those to report now */
+    prepare(renderables: readonly T[], bound: ReadonlySet<T>): T[] {
+      count += 1;
+      for (const r of renderables) if (bound.has(r)) listed.set(r, count);
+      const out: T[] = [];
+      for (const r of bound) {
+        if (!listed.has(r)) listed.set(r, count);
+        if (r.state.disposed || reported.has(r)) continue;
+        if (count - listed.get(r)! >= limit) {
+          reported.add(r);
+          out.push(r);
+        }
+      }
+      for (const r of listed.keys()) {
+        if (bound.has(r)) continue;
+        listed.delete(r);
+        reported.delete(r);
+      }
+      return out;
+    },
+  };
 }
 
 /** What a view draws the raster with, from the renderer's camera and model */
@@ -112,6 +152,8 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
    * destroyed context would make the object foreign to the next (`hasForeignResources`)
    */
   const bound = new Set<Renderable<any>>();
+  /** in debug mode: the bound objects no view lists any more and their owner did not dispose */
+  let unlisted: ReturnType<typeof createUnlistedWatch<Renderable<any>>> | undefined;
   const objects: SphereRasterObject[] = [];
   const renderablesOf: Renderable<any>[] = [];
   const cameraPlane = Vec4();
@@ -186,6 +228,15 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
         if (!r.state.disposed) continue;
         bound.delete(r);
         raster.release(r.renderItem.id);
+      }
+      if (isDebugMode) {
+        unlisted ??= createUnlistedWatch();
+        for (const r of unlisted.prepare(renderables, bound)) {
+          console.warn(
+            `sphere raster #${r.renderItem.id}: bound, not listed by any view for ${UnlistedPrepareLimit} prepares and ` +
+              'not disposed (its owner let it go without `state.disposed`: its buffers kept)',
+          );
+        }
       }
       for (const r of renderables) {
         const values = r.values as SpheresValues;

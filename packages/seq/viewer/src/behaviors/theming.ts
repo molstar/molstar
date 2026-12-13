@@ -53,6 +53,7 @@ export function itemsAddress(data: string, field: string, value: string | readon
   return printAddress([...ids, form]);
 }
 
+import { refText } from '@molstar/seq-core/lang';
 import type { Op } from '@molstar/core/repr/patch';
 import { isNode, type Node, parseAddress, printAddress, resolveAddress, type Value } from '@molstar/core/repr/tree';
 import { EmptyLocation, type Key, keySet, type Location, unionLocations } from '@molstar/seq-core/query';
@@ -232,7 +233,7 @@ export function themingBehavior(
   /** The address of a value's items on a layer's data: its base's forms and `(item :<field> v)` in one query. */
   const itemsOf = (layer: string, value: string): string | undefined => {
     const n = node(layer, 'layer');
-    const data = n?.params?.data;
+    const data = refText(n?.params?.data);
     const field = n && legendField(n);
     if (typeof data !== 'string' || !field) return undefined;
     return itemsAddress(data, field, value);
@@ -287,8 +288,8 @@ export function themingBehavior(
     if (c !== undefined && !(isNode(c) && c.kind === 'field'))
       return 'The layer’s color is not by a field: a value’s color is set on a field’s palette only';
     const field: Node = isNode(c) ? c : { kind: 'field', params: { name: 'category' } };
-    const scale = field.params?.scale;
-    if (typeof scale === 'string') {
+    const scale = refText(field.params?.scale);
+    if (scale !== undefined) {
       const s = node(scale, 'scale');
       if (!s) return 'No scale there';
       const palette = s.params?.palette;
@@ -312,8 +313,8 @@ export function themingBehavior(
   /** A layer's data with a value's items hidden or shown again (`value` absent: every filter cleared). */
   const filterOps = (layer: string, value: string | undefined): Op[] | string => {
     const n = node(layer, 'layer');
-    const data = n?.params?.data;
-    if (!n || typeof data !== 'string') return 'No layer with data there';
+    const data = refText(n?.params?.data);
+    if (!n || data === undefined) return 'No layer with data there';
     const field = legendField(n) ?? 'category';
     const { base, hidden } = dataFilter(data, field);
     if (value === undefined) {
@@ -336,8 +337,8 @@ export function themingBehavior(
     const n = node(layer, 'layer');
     if (!n) return [];
     const type = n.params?.type;
-    const data = n.params?.data;
-    const target = typeof data === 'string' ? node(data, 'sequence') : undefined;
+    const data = refText(n.params?.data);
+    const target = data !== undefined ? node(data, 'sequence') : undefined;
     const lettered = type === 'letters' || type === 'logo';
     const alphabet = lettered ? (target?.params?.alphabet ?? letterAlphabet(spec, layer)) : undefined;
     // a layer of letters whose alphabet is not known reads no palette of categories: none offered (never a choice that
@@ -473,9 +474,9 @@ export function themingBehavior(
           return { message: 'Selected' };
         }
         const n = node(layer, 'layer')!;
-        const data = n.params?.data;
+        const data = refText(n.params?.data);
         const address =
-          typeof data === 'string'
+          data !== undefined
             ? itemsAddress(data, legendField(n)!, values.length === 1 ? values[0] : values)
             : undefined;
         if (!address) return { message: 'No entry there' };
@@ -538,8 +539,8 @@ export function themingBehavior(
 function letterAlphabet(spec: SpecModel, layer: string): string | undefined {
   const section = ids(layer).slice(0, -2);
   const s = resolveAddress(spec.root.value, section);
-  const of = s?.params?.of;
-  if (typeof of !== 'string') return undefined;
+  const of = refText(s?.params?.of);
+  if (of === undefined) return undefined;
   const sys = resolveAddress(spec.root.value, ids(of));
   const a = sys?.params?.alphabet;
   return typeof a === 'string' ? a : undefined;

@@ -207,6 +207,113 @@ describe('zip', () => {
     });
   });
 
+  describe("ungzip's bound: what the stream's size can hold, and maxBytes", () => {
+    const zeros = (n: number) => new Uint8Array(n);
+    /** `gz` with its trailer's ISIZE set to `isize` (a lie: the platform's stream refuses it, the members' path runs). */
+    function withSize(gz: Uint8Array, isize: number) {
+      const out = Uint8Array.from(gz);
+      new DataView(out.buffer).setUint32(out.length - 4, isize, true);
+      return out as Uint8Array<ArrayBuffer>;
+    }
+    /** `ungzip` with the platform's stream (`native`) or the JS inflater alone. */
+    async function run(native: boolean, f: () => Promise<Uint8Array>) {
+      if (!native) vi.stubGlobal('DecompressionStream', undefined);
+      try {
+        return await f();
+      } finally {
+        if (!native) vi.unstubAllGlobals();
+      }
+    }
+
+    for (const native of [true, false]) {
+      const path = native ? "the platform's stream" : 'the JS inflater';
+
+      it(`${path}: a declared size past what the data can hold is never allocated`, async () => {
+        const data = zeros(1000);
+        const gz = withSize(gzipSync(data), 2 ** 31);
+        let largest = 0;
+        const Native = globalThis.Uint8Array;
+        const got = await run(native, async () => {
+          vi.stubGlobal(
+            'Uint8Array',
+            class extends Native {
+              constructor(...args: ConstructorParameters<typeof Native>) {
+                super(...args);
+                largest = Math.max(largest, this.byteLength);
+              }
+            },
+          );
+          try {
+            return await ungzip(SyncRuntimeContext, gz);
+          } finally {
+            vi.stubGlobal('Uint8Array', Native);
+          }
+        });
+        // a lone member's wrong size is logged and its bytes given, as before; 2 GiB never allocated
+        expect(Native.from(got)).toEqual(data);
+        expect(largest).toBeLessThan(1 << 20);
+      });
+
+      it(`${path}: maxBytes refuses a declared size over it, and passes one at it`, async () => {
+        const data = zeros(4000);
+        const gz = gzipSync(data) as Uint8Array<ArrayBuffer>;
+        await expect(run(native, () => ungzip(SyncRuntimeContext, gz, undefined, { maxBytes: 3999 }))).rejects.toThrow(
+          /bound of 3999 bytes/,
+        );
+        expect(await run(native, () => ungzip(SyncRuntimeContext, gz, undefined, { maxBytes: 4000 }))).toEqual(data);
+      });
+
+      it(`${path}: an output that grows past maxBytes under a size that lies stops there`, async () => {
+        // 8 MB of zeros declaring 10 bytes: the platform's stream refuses the lie, the members' path grows the output
+        const gz = withSize(gzipSync(zeros(8 << 20)), 10);
+        let allocated = 0;
+        const Native = globalThis.Uint8Array;
+        await expect(
+          run(native, async () => {
+            vi.stubGlobal(
+              'Uint8Array',
+              class extends Native {
+                constructor(...args: ConstructorParameters<typeof Native>) {
+                  super(...args);
+                  allocated += this.byteLength;
+                }
+              },
+            );
+            try {
+              return await ungzip(SyncRuntimeContext, gz, undefined, { maxBytes: 1 << 20 });
+            } finally {
+              vi.stubGlobal('Uint8Array', Native);
+            }
+          }),
+        ).rejects.toThrow(/past its bound of 1048576 bytes/);
+        // the buffers grown on the way: at most twice the bound and the inflater's look-ahead, never the 8 MB
+        expect(allocated).toBeLessThan(4 << 20);
+      });
+    }
+
+    it('BGZF members declaring more than maxBytes together are refused before allocating', async () => {
+      const data = new TextEncoder().encode('block line\n'.repeat(2000));
+      const gz = gzipSync(data);
+      const member = new Uint8Array(gz.length + 8);
+      member.set(gz.subarray(0, 10));
+      member[3] |= 4;
+      const view = new DataView(member.buffer);
+      view.setUint16(10, 6, true);
+      member.set([66, 67, 2, 0], 12);
+      view.setUint16(16, member.length - 1, true);
+      member.set(gz.subarray(10), 18);
+      const file = new Uint8Array(member.length * 2);
+      file.set(member);
+      file.set(member, member.length);
+      await expect(ungzip(SyncRuntimeContext, file, undefined, { maxBytes: data.length * 2 - 1 })).rejects.toThrow(
+        /gzip members declare .* over the bound/,
+      );
+      expect((await ungzip(SyncRuntimeContext, file, undefined, { maxBytes: data.length * 2 })).length).toBe(
+        data.length * 2,
+      );
+    });
+  });
+
   describe('untrusted archives', () => {
     const enc = (t: string) => new TextEncoder().encode(t) as Uint8Array<ArrayBuffer>;
     const make = async (extra: Record<string, Uint8Array<ArrayBuffer>> = {}) =>

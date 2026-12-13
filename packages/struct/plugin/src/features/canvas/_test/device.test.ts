@@ -76,6 +76,9 @@ function leaves(side: 'look' | 'device') {
   return out;
 }
 
+/** The device's defaults that are not the engine's: the checkers behind a transparent background, on. */
+const OwnDefaults: Readonly<Record<string, unknown>> = { checkeredTransparentBackground: true };
+
 const at = (props: Any, path: string) => path.split('.').reduce((o, k) => o?.[k], props);
 const over = (key: string, item: string, v: unknown) => ({ [key]: { ...DeviceDefaults[key], [item]: v } });
 
@@ -139,15 +142,17 @@ describe("v5's Viewport: every canvas param the look's or the device's, and reac
     const device = leaves('device');
     expect(device.length).toBeGreaterThan(40);
     for (const [path, param] of device) {
-      const v = other(param, at(Defaults, path));
-      expect(v, path).not.toEqual(at(Defaults, path));
+      const base = path in OwnDefaults ? OwnDefaults[path] : at(Defaults, path);
+      const v = other(param, base);
+      expect(v, path).not.toEqual(base);
       await set(route(path, v));
       expect(at(standIn.props, path), path).toEqual(v);
       p.models.settings.set('device', DeviceDefaults);
       await p.settle();
-      // v5's default back
-      expect(at(standIn.props, path), path).toEqual(at(Defaults, path));
+      // v5's default back (the device's own where it has one)
+      expect(at(standIn.props, path), path).toEqual(base);
     }
+    expect(DeviceDefaults.checkeredTransparentBackground).toBe(true);
   });
 
   it("every canvas context param (v5's second form) is a device setting", async () => {
@@ -181,19 +186,29 @@ describe('the device, by group: set and read back through the engine', () => {
 
   it('transparency and picking: the checkered background, depth peeling passes, volumes, pick padding and alpha', async () => {
     await set({
-      checkeredTransparentBackground: true,
+      checkeredTransparentBackground: false,
       dpoitIterations: 4,
       volumeResolutionScale: 1,
       pickPadding: 1,
       pickingAlphaThreshold: 0.2,
     });
     expect(standIn.props).toMatchObject({
-      checkeredTransparentBackground: true,
+      checkeredTransparentBackground: false,
       dpoitIterations: 4,
       volumeResolutionScale: 1,
       pickPadding: 1,
       renderer: { pickingAlphaThreshold: 0.2 },
     });
+  });
+
+  it('a transparent background shows checkers on the canvas by default (the device may turn them off)', async () => {
+    await p.commands.run('canvas.set', { look: { background: { transparent: true } } });
+    await p.settle();
+    expect(standIn.props).toMatchObject({ transparentBackground: true, checkeredTransparentBackground: true });
+    await set({ checkeredTransparentBackground: false });
+    expect(standIn.props).toMatchObject({ transparentBackground: true, checkeredTransparentBackground: false });
+    await p.commands.run('canvas.set', { look: { background: { transparent: false } } });
+    await p.settle();
   });
 
   it("the camera's reset: duration and easing (v5's 250 ms, linear), manual reset", async () => {

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -148,6 +149,32 @@ describe('screen size', () => {
       const overlay = new OverlayCamera().update(camera, [object], 1);
       expect(overlay.near).toBeCloseTo(distance - radius * 1.01, 3);
       expect(overlay.far).toBeCloseTo(distance + radius * 1.01, 3);
+    }
+  });
+
+  it('fits the planes to screen-sized text at its labels, grown by its depth offset on screen', () => {
+    // labels around (0, 0, -50): their quads face the camera at their depths, only the depth offset grows on screen
+    const labels = Sphere3D.create(Vec3.create(0, 0, -50), 2);
+    for (const offsetZ of [0, 3]) {
+      const camera = createCamera('perspective', 5, 100);
+      const text = {
+        state: { visible: true },
+        values: {
+          dGeometryType: cell('text'),
+          uScreenSize: cell(12),
+          uOffsetZ: cell(offsetZ),
+          boundingSphere: cell(labels),
+          invariantBoundingSphere: cell(labels),
+          aTransform: cell(Mat4.identity() as unknown as Float32Array),
+          instanceCount: cell(1),
+        },
+      } as unknown as OverlayObject;
+      // a unit's size at the labels' far side
+      const s = getScreenSizeScale(camera, Vec3.create(0, 0, -52), 12, 1);
+      const radius = (2 + offsetZ * s) * 1.01;
+      const overlay = new OverlayCamera().update(camera, [text], 1);
+      expect(overlay.near).toBeCloseTo(150 - radius, 3);
+      expect(overlay.far).toBeCloseTo(150 + radius, 3);
     }
   });
 });

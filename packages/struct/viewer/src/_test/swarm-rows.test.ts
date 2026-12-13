@@ -149,8 +149,33 @@ describe('particle rows', () => {
     expect(m.picked.value).toBe(ref);
     m.toggleVisible(listRow(m, ref));
     await tick();
-    expect(ran.at(-1)).toEqual({ id: 'scene.set-visibility', args: { node: ref, visible: false } });
+    expect(plugin.models.scene.get(ref)!.visible).toBe(false);
     expect(m.visible(listRow(m, ref))!.value).toBe(false);
+  });
+
+  it("a list's eye leaves its cell box as it is: the box is a helper, not content", async () => {
+    const m = make();
+    const ref = await load('actin.simularium', framesSimularium(30, 4));
+    await tick();
+    const scene = plugin.models.scene;
+    const list = listRow(m, ref);
+    const cell = find(m, 'Unit cell');
+    expect(scene.get(cell.id!)!.kind).toBe('particles-cell');
+    // the box hidden by hand: the list still reads shown
+    await plugin.commands.run('scene.set-visibility', { node: cell.id, visible: false });
+    await tick();
+    expect(m.visible(list)!.value).toBe(true);
+    await plugin.commands.run('scene.set-visibility', { node: cell.id, visible: true });
+    await tick();
+    // the list's press hides what the list draws, never the box
+    await m.toggleVisible(list);
+    await tick();
+    expect(scene.get(ref)!.visible).toBe(false);
+    expect(scene.get(cell.id!)!.visible).toBe(true);
+    expect(m.visible(list)!.value).toBe(false);
+    await m.toggleVisible(list);
+    await tick();
+    expect(m.visible(list)!.value).toBe(true);
   });
 
   it("a failed target marks the list's row with why (EC-373); a target read adds its Target row", async () => {

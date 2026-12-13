@@ -19,6 +19,7 @@ import type { ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from '../axis.js';
 import { fontSize, type RenderConfig } from '../config.js';
 import { Anchor, type PassWriter } from '../draw-lists.js';
+import { drawSectionHeader, hitHeaders } from '../headers-draw.js';
 import { RenderIssues } from '../issues.js';
 import { rulerBaseline } from '../ruler.js';
 import type { TextMetrics } from '../text.js';
@@ -741,7 +742,10 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
   get nav() {
     return TextNav;
   },
-  hitChrome(s, x, y) {
+  hitChrome(s, x, y, hover, touch) {
+    // an open section a reader can fold: its header line (_spec/README.md "Render", Track groups, A folded section)
+    const head = s.header ? hitHeaders(s, x, y, hover, touch) : undefined;
+    if (head) return head;
     // a line's gutter (its band's label, its numbers) hits as the band's row (_spec/README.md "Render", Text layout)
     GutterAt[0] = x;
     GutterAt[1] = y;
@@ -755,7 +759,10 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
     h.system = s.axis?.system ?? s.section.axis.system;
     return h;
   },
-  chrome(s, pass, out, _emphasis, strip, band) {
+  chrome(s, pass, out, emphasis, strip, band) {
+    // an open section a reader can fold: its header line, once before its strips
+    if (band < 0 && strip < 0 && s.header && (pass === 'labels' || pass === 'tip'))
+      drawSectionHeader(out, s, pass, emphasis);
     // a pending section (no axis: an alignment's source not open) has the pending placement, no lines: nothing to draw
     if (pass !== 'labels' || band !== 0 || s.axis === undefined) return;
     if (!(s.placement instanceof TextPlacement)) throw new Error(`The text layout's chrome got another placement`);

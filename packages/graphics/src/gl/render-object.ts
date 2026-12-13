@@ -7,6 +7,7 @@
 
 import type { RenderableState, Renderable } from './renderable.js';
 import { idFactory } from '@molstar/core/util/id-factory';
+import { UserTiming } from '@molstar/core/task/util/user-timing';
 import type { GraphicsContext } from './context.js';
 import {
   type DirectVolumeValues,
@@ -461,7 +462,10 @@ function _createRenderable<T extends RenderObjectType>(
   globals: GlobalDefines,
 ): Renderable<any> {
   if (isMergedRenderObject(o)) {
-    return MergedRenderable(ctx, o.id, o.merged, o.state, o.materialId, transparency, globals);
+    const { merged } = o;
+    return UserTiming.span('renderable: merged', () =>
+      MergedRenderable(ctx, o.id, merged, o.state, o.materialId, transparency, globals),
+    );
   }
   switch (o.type) {
     case 'mesh':

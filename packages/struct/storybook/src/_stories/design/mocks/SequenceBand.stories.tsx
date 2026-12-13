@@ -406,7 +406,7 @@ function SequenceInspector() {
         title="Scene"
         view={() => (
           <ViewStack>
-            <div class="msui-list">
+            <div>
               <ViewRow icon="sequence" label="Sequence" description="3 tracks · 1 block of 60 copies" />
             </div>
             <ParamsForm form={form} />

@@ -15,6 +15,7 @@ import {
   ajaxGetMany,
   fetchData,
   fetchDataMany,
+  HttpStatusError,
   readFromFile,
   setFSModule,
   SizeLimitExceeded,
@@ -154,6 +155,14 @@ describe('fetchData', () => {
     await expect(fetchData('https://example.org/missing').run()).rejects.toThrow(
       'Download failed with status code 404',
     );
+    // the status as data: its code and number, and the URL
+    stubFetch(() => streamed([encode('Gone')], {}, 410));
+    const e = await fetchData('https://example.org/gone')
+      .run()
+      .catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(HttpStatusError);
+    expect(e).toMatchObject({ code: 'http-status', status: 410, source: 'https://example.org/gone' });
+    expect((e as Error).message).toBe('Download failed with status code 410');
     // the unread body is cancelled
     expect(fetch.mock.calls[0][1].signal!.aborted).toBe(true);
   });

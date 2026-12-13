@@ -11,7 +11,7 @@ import { type Child, onCleanup } from '../../dom/index.js';
 import type { ToolbarGroup, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { state } from '../../state.js';
-import { BandPlaceholder, structureLines, residueLines, StagePlaceholder } from '../placeholders.js';
+import { BandPlaceholder, standInLines, bandLines, StagePlaceholder } from '../placeholders.js';
 import type { StageModel } from '../stage-model.js';
 
 // What the stage's stories share: a frame with tooltips, the placeholders wired to a model, a demo toolbar.
@@ -40,7 +40,7 @@ export function StageBox(props: { children: Child; width?: string; height?: stri
 
 /** The canvas stand-in, feeding the model's hover lines. */
 export function DemoCanvas(props: { stage: StageModel }) {
-  return <StagePlaceholder onHover={(i) => props.stage.setHover(i === undefined ? [] : structureLines(i))} />;
+  return <StagePlaceholder onHover={(i) => props.stage.setHover(i === undefined ? [] : standInLines(i))} />;
 }
 
 /** The band stand-in, feeding the model's hover lines. */
@@ -50,7 +50,7 @@ export function DemoBand(props: { stage: StageModel; rows?: number }) {
       rows={props.rows ?? 2}
       length={160}
       selection={[11, 18]}
-      onHover={(hit) => props.stage.setHover(hit ? residueLines(hit.row, hit.index) : [])}
+      onHover={(hit) => props.stage.setHover(hit ? bandLines(hit.row, hit.index) : [])}
     />
   );
 }
@@ -97,7 +97,7 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
   const projection = state('perspective');
   const lighting = state('studio');
   const outline = state(false);
-  const style = state('cartoon');
+  const style = state('flat');
   return [
     {
       id: 'camera',
@@ -144,9 +144,9 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
               icon: 'palette',
               group: 'extra',
               items: choice(style, 'style', [
-                ['cartoon', 'Cartoon'],
-                ['surface', 'Surface'],
-                ['spacefill', 'Spacefill'],
+                ['flat', 'Flat'],
+                ['smooth', 'Smooth'],
+                ['filled', 'Filled'],
               ]),
             },
           ],

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Node } from '@molstar/core/repr/tree';
+import { hashNode, type Node } from '@molstar/core/repr/tree';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { unzip, zip } from '@molstar/core/util/zip/zip';
 import { createSeqSpec, DefaultSpecBounds } from '@molstar/seq-core/lang';
@@ -106,6 +106,20 @@ describe('writing an archive', () => {
     ]);
     expect([...r.archive!.files.keys()].sort()).toEqual(['b.idx', 'b.seq', 'data/a.seq']);
     expect(dec.decode(r.archive!.files.get('b.seq')!)).toBe('BBB');
+  });
+
+  it('writes a spec with the language (its refs plain) and opens it typed: the same tree', async () => {
+    const b = createSeqSpec();
+    const p = b.data.sequence('p', { alphabet: 'protein', letters: 'MEEP' });
+    b.views.view('main', (v) => v.section('s', { of: p }));
+    const spec = b.build();
+    const w = await writeArchive(spec, { assets: fake({}) });
+    expect(w.issues).toEqual([]);
+    const text = dec.decode((await unzip(SyncRuntimeContext, w.bytes!))[ArchiveSpecName] as Uint8Array);
+    expect(text).toContain('"of":"/data/p"');
+    expect(text).not.toContain('$addr');
+    const r = await readArchive(w.bytes!);
+    expect(hashNode(r.archive!.spec)).toBe(hashNode(spec));
   });
 
   it('names a file that is no path under the root `data/<n>-<name>` and reads a location once', async () => {

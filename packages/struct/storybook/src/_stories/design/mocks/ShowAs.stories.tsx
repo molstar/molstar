@@ -138,7 +138,7 @@ function Panel(props: { width?: number; card: () => unknown; nothing?: boolean }
         title="Selection"
         view={() => (
           <ViewStack>
-            <div class="msui-list">
+            <div>
               {props.nothing ? (
                 <ViewRow plain label="Nothing selected" />
               ) : (

@@ -8,7 +8,9 @@
 // (a pan) never does. A right press is a click only within the click slop (`isClickMove`, the canvas's one click rule,
 // `config.interaction.clickSlopPx`); the browser's own menu is suppressed on the canvas either way. Where the browser
 // sends `contextmenu` at the press (macOS), the menu waits for the release; where at the release (Windows, Linux), it
-// opens then if the press did not travel. A touch's menu is the long press's (`longPress`), never `contextmenu`'s.
+// opens then if the press did not travel. A touch's menu is the long press's (`longPress`), never `contextmenu`'s. A
+// right press released (or cancelled) off the canvas is forgotten: the next `contextmenu` (the menu key's) is no
+// press's.
 
 import { isClickMove } from '@molstar/core/util/input/click-slop';
 
@@ -58,11 +60,22 @@ export function rightClick(el: HTMLElement, slopPx: number, open: (at: MenuPoint
     press = undefined;
     if (click) open({ x: e.clientX, y: e.clientY });
   };
+  // after the canvas's own `up` (bubbling): a press still down was released elsewhere
+  const away = () => {
+    if (!press?.down) return;
+    press = undefined;
+    pending = false;
+  };
+  const doc = el.ownerDocument;
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerup', up);
   el.addEventListener('contextmenu', menu);
+  doc.addEventListener('pointerup', away);
+  doc.addEventListener('pointercancel', away);
   return () => {
+    doc.removeEventListener('pointerup', away);
+    doc.removeEventListener('pointercancel', away);
     el.removeEventListener('pointerdown', down);
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerup', up);

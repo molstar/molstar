@@ -7,6 +7,8 @@
 // The theme sublanguage's forms as data (_spec/README.md "Themes", Forms): a slot's body is a string (the `uniform`
 // form), a number (a uniform size or opacity), or a node of `seq.theme` without an id.
 
+import { isAddressAtom } from '@molstar/core/repr/tree';
+
 /** A node of the theme sublanguage, as the tree holds it. */
 export interface ThemeNode {
   readonly kind: string;
@@ -70,8 +72,9 @@ export function isThemeNode(v: unknown): v is ThemeNode {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && typeof (v as ThemeNode).kind === 'string';
 }
 
-/** A param of a node, or undefined. */
+/** A param of a node, or undefined; a ref as text (a normalized spec's `scale` and `data` are address atoms). */
 export function param(node: ThemeNode, name: string): unknown {
   const p = node.params;
-  return p && Object.hasOwn(p, name) ? p[name] : undefined;
+  const v = p && Object.hasOwn(p, name) ? p[name] : undefined;
+  return isAddressAtom(v) ? v.text : v;
 }

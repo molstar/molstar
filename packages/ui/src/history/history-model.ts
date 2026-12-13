@@ -51,7 +51,7 @@ export interface HistoryStep {
   readonly id: number;
   /** What it did ("Change background"): History's row and the Undo button's tooltip. */
   readonly label: string;
-  /** What it changed ("Chain A", "1CBS"): History's row says it beside the label (history §4); absent: the label alone. */
+  /** What it changed ("Group A", "Sample A"): History's row says it beside the label (history §4); absent: the label alone. */
   readonly target?: string;
   readonly origin: HistoryOrigin;
   /** When it started (ms, the model's `now`). */
@@ -548,6 +548,29 @@ export class HistoryModel<C = unknown> {
       release();
       this.#updateBlocked();
     }
+  }
+
+  /**
+   * Records a step for a change the caller already made outside `run` (history §1, Record): `checkpoint` is the state
+   * before it, taken by the caller. At once: while a run, group, undo or redo is in flight the edit cannot be placed
+   * after work it predates, so it is a change outside the history (`not-recorded`), as is one not recorded
+   * (`recording`); with checkpoints off it records unsafe, as a run would. True when recorded.
+   */
+  record(label: string, origin: HistoryOrigin, checkpoint: C, options: { readonly target?: string } = {}): boolean {
+    if (this.#busy() || this.#restoring.value || !this.#records(origin, label)) {
+      this.#notRecorded();
+      return false;
+    }
+    const key = historyGroupKey(origin);
+    this.#closeOthers(key);
+    const taken: Checkpoint<C> = this.#checkpointing.value
+      ? { value: checkpoint, epoch: this.#epoch }
+      : {
+          value: undefined,
+          unsafe: { text: this.#labels.checkpointsOff, code: 'checkpoints-off' },
+          epoch: this.#epoch,
+        };
+    return !!this.#record(label, origin, [label], taken, key, options.target);
   }
 
   /**

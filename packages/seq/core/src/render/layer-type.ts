@@ -281,6 +281,7 @@ export type HitTarget =
   | 'header-label'
   | 'section-header'
   | 'group-header'
+  | 'section-fold'
   | 'window'
   | 'row'
   | 'cell'

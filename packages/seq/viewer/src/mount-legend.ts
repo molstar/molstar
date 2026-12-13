@@ -118,7 +118,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     // its room held while the chunk loads (the button's 20 px), so the title never moves when it lands
     holder.style.cssText = 'display: inline-flex; min-width: 20px; margin: -4px 0;';
     const one = row.layers.length === 1 ? row.layers[0] : undefined;
-    const title = one ? `${one.hidden ? 'Show' : 'Hide'} ${one.name}` : `Layers of ${row.title}`;
+    // one layer: a toggle of one name, pressed while shown (`aria-pressed` the state: ui's styles §10, an eye)
+    const title = one ? `Visibility of ${one.name}` : `Layers of ${row.title}`;
     const toggle = (l: { address: string; hidden: boolean }) =>
       void viewer.execute(l.hidden ? 'layer.show' : 'layer.hide', { address: l.address });
     const open = (button: HTMLElement) => {
@@ -164,6 +165,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
           title,
           off: row.hidden || one?.hidden === true,
           menu: !one,
+          ...(one ? { pressed: !one.hidden } : {}),
           onClick: (button) => (one ? toggle(one) : open(button)),
         }),
       );

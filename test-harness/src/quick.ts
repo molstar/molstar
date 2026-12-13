@@ -7,7 +7,8 @@
 // A case of the quick allocation tier (_spec §3; `perfTests` in `vitest.mjs`): its bytes a step, read against the package's
 // baseline, and a positive control (the same step plus a known leak) that the measurement must see. The control's leak
 // is `leak`'s 88 bytes for a step that allocates little and steadily; a step of kilobytes, or one whose windows
-// disagree by more than a few bytes, gets a leak scaled to it, or the leak would hide in its noise.
+// disagree by more than a few bytes, gets a leak scaled to it, or the leak would hide in its noise. The guard's canary,
+// in a package's tier: `@molstar/ui`'s `src/testing/_test/alloc-canary.quick.ts` (_spec §3).
 
 import { expect, inject } from 'vitest';
 import { type Alloc, type AllocOptions, measureBytesPerStep } from './alloc.js';

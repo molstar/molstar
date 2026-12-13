@@ -561,22 +561,29 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     }
     const data = { ref: refs[0] };
     if (!changed) return { ...Unchanged('The layer is already so'), data };
-    // what was styled in words: the live selection's count (its summary's), else the structures
+    // what was styled in words: the live selection's (its summary's words, where then how many: plugin › Selection,
+    // Words), else the structures
     const sel = t.per
       ? (
           ctx.models as {
-            selection?: { summary: ReadonlyState<{ count: Counts }>; granularity: ReadonlyState<string> };
+            selection?: {
+              summary: ReadonlyState<{ count: Counts; label: string; others?: string }>;
+              granularity: ReadonlyState<string>;
+            };
           }
         ).selection
       : undefined;
-    const c = sel?.summary.value.count;
+    const summary = sel?.summary.value;
+    const c = summary?.count;
     const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    // picked by atom (the element level): said in atoms; else in residues
+    // beside other kinds, the atoms' count only (a layer styles atoms): picked by atom said in atoms, else in residues
     const atoms = c && (c.atoms === 1 || sel?.granularity.value === 'element');
     const what = c
-      ? atoms
-        ? plural(c.atoms, 'atom')
-        : plural(c.residues, 'residue')
+      ? !summary?.others
+        ? summary!.label
+        : atoms
+          ? plural(c.atoms, 'atom')
+          : plural(c.residues, 'residue')
       : plural(refs.length, 'structure');
     // the step says what was done to what (plugin › History, Step labels)
     // the step's words, loaded with the first step that needs them (off the app's start)

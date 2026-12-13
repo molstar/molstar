@@ -11,7 +11,7 @@
 // restores after: nothing reaches the network. A manager that downloads by other means than `fetch` is out of the
 // suite's reach (it cannot be observed), and fails the cases that read the fake's requests.
 
-import { Asset, AssetManager } from './assets.js';
+import { Asset, AssetManager, type AssetRangeReader } from './assets.js';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -38,6 +38,8 @@ interface Route {
   ignoresRange?: boolean;
   /** The `ETag` sent. */
   etag?: string;
+  /** The `Last-Modified` sent. */
+  lastModified?: string;
 }
 
 interface Seen {
@@ -86,7 +88,10 @@ class FakeFetch {
     let body = route.body ?? new Uint8Array(0);
     // a range of the body (206), unless the route ignores ranges
     const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get('Range') ?? '');
-    const extra: Record<string, string> = route.etag ? { ETag: route.etag } : {};
+    const extra: Record<string, string> = {
+      ...(route.etag ? { ETag: route.etag } : {}),
+      ...(route.lastModified ? { 'Last-Modified': route.lastModified } : {}),
+    };
     let status = route.status ?? 200;
     if (range && !route.ignoresRange) {
       const a = Number(range[1]);
@@ -376,12 +381,19 @@ const cases: Record<string, Case> = {
     const m = create();
     if (!m.openRange) return;
     const body = rangeBody(3 * 4096 + 50);
-    fake.serve('https://x.org/r', { body });
+    fake.serve('https://x.org/r', { body, etag: 'W/"r1"', lastModified: LastModified });
+    const opened: { validators?: AssetRangeReader['validators'] } = {};
     const r = await failure(
-      rangeRead(m, 'https://x.org/r', [
-        { offset: 4090, length: 20 },
-        { offset: 3 * 4096 + 40, length: 99 },
-      ]),
+      rangeRead(
+        m,
+        'https://x.org/r',
+        [
+          { offset: 4090, length: 20 },
+          { offset: 3 * 4096 + 40, length: 99 },
+        ],
+        {},
+        opened,
+      ),
     );
     const got = r.data as Uint8Array[] | undefined;
     if (r.error || !got) return fail(`a range read failed: ${r.error}`);
@@ -390,6 +402,8 @@ const cases: Record<string, Case> = {
     const ranged = fake.seen.filter((s) => new Headers(s.init.headers).has('Range'));
     if (ranged.length === 0) fail('a range read was not made with a Range request');
     if (fake.seen.length > 3) fail(`two ranges over three pages made ${fake.seen.length} requests`);
+    if (!sameValidators(opened.validators, { etag: 'W/"r1"', lastModified: LastModified }))
+      fail(`a range reader gave the validators ${JSON.stringify(opened.validators)}, not the headers as sent`);
     m.dispose();
   },
 
@@ -400,6 +414,8 @@ const cases: Record<string, Case> = {
     fake.serve('https://x.org/e', { body, etag: '"1"' });
     const reader = await m.openRange(Asset.Url('https://x.org/e'), { pageSize: 4096 }).run();
     try {
+      if (!sameValidators(reader.validators, { etag: '"1"' }))
+        fail(`a range reader gave the validators ${JSON.stringify(reader.validators)}, not the ETag sent`);
       fake.serve('https://x.org/e', { body, etag: '"2"' });
       const r = await reader.read([{ offset: 3 * 4096, length: 4 }]).then(
         (data) => ({ data, error: undefined }),
@@ -408,6 +424,8 @@ const cases: Record<string, Case> = {
       if (!r.error) fail('a page of an asset whose ETag changed was read');
       else if ((r.error as { name?: string }).name !== 'AssetRangeError')
         fail(`a changed ETag failed with ${String(r.error)}, not AssetRangeError`);
+      if (!sameValidators(reader.validators, { etag: '"1"' }))
+        fail('a range reader’s validators changed after its open');
     } finally {
       reader.dispose();
     }
@@ -418,17 +436,26 @@ const cases: Record<string, Case> = {
     const m = create();
     if (!m.openRange) return;
     const body = rangeBody(3 * 4096);
-    fake.serve('https://x.org/w', { body, ignoresRange: true });
+    fake.serve('https://x.org/w', { body, ignoresRange: true, etag: '"w1"' });
+    const opened: { validators?: AssetRangeReader['validators'] } = {};
     const r = await failure(
-      rangeRead(m, 'https://x.org/w', [
-        { offset: 5000, length: 10 },
-        { offset: 9000, length: 10 },
-      ]),
+      rangeRead(
+        m,
+        'https://x.org/w',
+        [
+          { offset: 5000, length: 10 },
+          { offset: 9000, length: 10 },
+        ],
+        {},
+        opened,
+      ),
     );
     const got = r.data as Uint8Array[] | undefined;
     if (r.error || !got || !sameBytes(got[1], body.subarray(9000, 9010)))
       fail(`a read of a server that ignores Range gave ${r.error ?? 'other bytes'}`);
     if (fake.seen.length !== 1) fail(`a server that ignores Range was asked ${fake.seen.length} times`);
+    if (!sameValidators(opened.validators, { etag: '"w1"' }))
+      fail(`a server that ignores Range gave the validators ${JSON.stringify(opened.validators)}, not its response's`);
     const bound = await failure(rangeRead(m, 'https://x.org/w', [{ offset: 0, length: 1 }], { maxBytes: 100 }));
     if (!bound.error) fail('a server that ignores Range was read over maxBytes');
     m.dispose();
@@ -450,6 +477,19 @@ function rangeBody(n: number) {
   return Uint8Array.from({ length: n }, (_, i) => (i * 7 + (i >> 8)) & 255);
 }
 
+const LastModified = 'Mon, 02 Nov 2026 10:00:00 GMT';
+
+/** A reader's validators are the fields expected, and no other. */
+function sameValidators(got: { etag?: string; lastModified?: string } | undefined, expected: typeof got) {
+  return (
+    !!got &&
+    !!expected &&
+    got.etag === expected.etag &&
+    got.lastModified === expected.lastModified &&
+    Object.keys(got).length === Object.keys(expected).length
+  );
+}
+
 function sameBytes(a: Uint8Array | undefined, b: Uint8Array) {
   return !!a && a.length === b.length && a.every((x, i) => x === b[i]);
 }
@@ -460,8 +500,11 @@ async function rangeRead(
   url: string,
   ranges: { offset: number; length: number }[],
   options: { maxBytes?: number } = {},
+  /** Given the reader's validators at open. */
+  opened?: { validators?: AssetRangeReader['validators'] },
 ): Promise<Asset.Wrapper<any>> {
   const reader = await m.openRange!(Asset.Url(url), { pageSize: 4096, ...options }).run();
+  if (opened) opened.validators = reader.validators;
   try {
     return { data: await reader.read(ranges), dispose: () => {} };
   } finally {

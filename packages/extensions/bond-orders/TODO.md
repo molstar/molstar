@@ -23,6 +23,17 @@ then). The spec: [\_spec](_spec/README.md).
   for unambiguous singles, `hybridization.ts` `markAmbiguous`). The false aromatic set they used to fall into hid it.
   Idea: count the ambiguity status in the Kekulé matching's scoring (`edgeWeight`, `kekule.ts`), so a double between
   trigonal atoms is preferred over one on an ambiguous atom.
+- **Kekulé matching beyond the ring**: step 9a matches the remaining in-ring sp2 atoms over ring bonds only
+  (`isBetweenRingAtoms`, `kekule.ts`), before any exocyclic double is considered (9b–9d). A ring atom whose double is
+  exocyclic takes a ring bond instead, and its exocyclic partner is stranded: 42V tier A (a 5-arylidene thiohydantoin,
+  C02=C04 1.358 Å planar, C02=N02 1.402 Å placed), WAZ (C12=C13 expected, C12=N11 placed). Idea: one matching over the
+  in-ring and exocyclic sp2 bonds, ranked by length (`edgeWeight`). Hückel sees the same motif from its side: a ring the
+  reference draws non-aromatic with an exocyclic double on a ring C (benzothiazoline and thiazoline ylidenes EAE,
+  A1AEC-A1AEF; thiamine ylides THD, TDM, TDN, TD7, TOT) is made aromatic, as the C counts 1 electron before its double
+  is placed. Reaching for the exocyclic bond in Hückel is not the answer (the ring would not be aromatic): a scoring
+  scheme instead, penalizing a stranded C and an N⁺ (the thiazolium).
+- **Stranded planar C next to a long C–O**: UF8 tier B, the ring C2=O1 is 1.399 Å in the model coordinates (no carbonyl
+  by distance, no keto typing in Hückel), so C2 ends planar with single bonds only and its ring is not aromatic.
 - **Benchmark report: no highlight for Kekulé swaps**: the L0 diff highlights every bond whose order differs, the
   swapped doubles of an aromatic ring and of a carboxylate included (197 in tier C: three phenyls lit, the failure is
   the thioacid's C71-O72). Highlight only what the canonical SMILES does not absorb.

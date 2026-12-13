@@ -557,6 +557,31 @@
   }
 }
 
+/* A row that wraps (params §2): a row whose control holds three number fields (`data-wide`: a vector) keeps them beside its
+   label while the form is wide enough for both, else the control goes under its label, which is then whole (never cut
+   before it wraps). The form is the container: a row is a subgrid of its columns, and a contained element is not one,
+   so the width asked is the form's, at the least a vector's three fields need beside a half-width label column. */
+@container (width < 300px) {
+  .row:has(> .control [data-wide]) {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .label,
+    & > .control {
+      grid-column: 1;
+    }
+
+    & > .label {
+      min-width: 0;
+      max-width: none;
+    }
+
+    /* the value under its label, at the label's level (as the narrow form's) */
+    & > .control {
+      margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+    }
+  }
+}
+
 /* A label's cap in a form under 280 px: 40% of it, not the grid's half, so the value column beside it keeps 120 px down
    to the stacked form's 220 (0.6 × 220 - the 12 gap) and a slider keeps its track (styles §5, the narrow form). A
    max-width clamps the label's contribution to the `fit-content` column; its text fades past it. */

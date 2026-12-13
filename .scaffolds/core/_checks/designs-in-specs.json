@@ -1,0 +1,13 @@
+{
+  "why": "The package's specs a design's In the specs rows name by key: `repr` is the spec's index, `repr-<area>` its file `<area>.md` (`repr-definitions` is written by the definitions lanes). pending: designs whose spec sections are written by the lanes that build them (only shrinks: a design leaves it when its lane folds its decisions into the spec).",
+  "specs": {
+    "repr": "packages/core/src/repr/_spec/README.md",
+    "repr-codecs": "packages/core/src/repr/_spec/codecs.md",
+    "repr-schema": "packages/core/src/repr/_spec/schema.md",
+    "repr-patches": "packages/core/src/repr/_spec/patches.md",
+    "repr-merge": "packages/core/src/repr/_spec/merge.md",
+    "repr-definitions": "packages/core/src/repr/_spec/definitions.md",
+    "util-assets": "packages/core/src/util/_spec/assets.md"
+  },
+  "pending": []
+}

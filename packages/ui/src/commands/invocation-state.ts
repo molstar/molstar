@@ -75,7 +75,7 @@ export interface InvocationInit<Ctx> {
   formats: CommandFormats<Ctx>;
   preview?: PreviewSink;
   assistant?: CommandAssistant<Ctx>;
-  /** Text typed after the command's alias: "sticks red". */
+  /** Text typed after the command's alias: "lines red". */
   tail?: string;
   /** Values it opens with, over the defaults (a preset's, a shared argument's). */
   preset?: CommandValues;

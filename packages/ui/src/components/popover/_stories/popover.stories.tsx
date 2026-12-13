@@ -39,7 +39,7 @@ export const Settings: StoryObj = {
           style="width: 420px; margin: var(--msui-space-4);"
         >
           <div class="msui-header" style="justify-content: space-between; padding-inline-end: var(--msui-space-1);">
-            Structure
+            Sample
             <span ref={(el: HTMLElement) => (anchor = el)}>
               <Button
                 variant="ghost"

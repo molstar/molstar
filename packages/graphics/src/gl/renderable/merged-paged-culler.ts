@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { UserTiming } from '@molstar/core/task/util/user-timing';
@@ -63,6 +64,19 @@ const dispatchItems = (kernel: ComputeKernel, n: number) => {
 };
 
 export function createPagedMergedCuller(
+  compute: ComputeContext,
+  resources: GraphicsResources,
+  merged: Merged,
+  members: readonly MergeRecord[],
+  indexed: boolean,
+  items?: ItemIndexPattern,
+): MergedCuller {
+  return UserTiming.span('renderable: culler', () =>
+    makePagedMergedCuller(compute, resources, merged, members, indexed, items),
+  );
+}
+
+function makePagedMergedCuller(
   compute: ComputeContext,
   resources: GraphicsResources,
   merged: Merged,

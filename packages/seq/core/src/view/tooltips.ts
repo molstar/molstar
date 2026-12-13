@@ -6,7 +6,7 @@
 
 import { exactAddress, type Node, parseAddress, resolveAddress } from '@molstar/core/repr/tree';
 import { FormatTemplate } from '@molstar/core/util/string-format';
-import { followRef, type TooltipSchema, TooltipDefaults } from '@molstar/seq-core/lang';
+import { followRef, refText, TooltipDefaults, type TooltipSchema } from '@molstar/seq-core/lang';
 import { tooltipNodes } from '@molstar/seq-core/resolve/tooltip-tables';
 
 // A view's tooltips resolved (_spec/README.md "Resolved view", Tooltips): tier 1, references and the parsed template,
@@ -83,7 +83,7 @@ export function resolveTooltips(spec: Node, view: string): ResolvedTooltip[] {
       ...(typeof p.label === 'string' ? { label: p.label } : {}),
     };
     if (p.on !== undefined) {
-      const ons = (Array.isArray(p.on) ? p.on : [p.on]).filter((a): a is string => typeof a === 'string');
+      const ons = (Array.isArray(p.on) ? p.on : [p.on]).map(refText).filter((a): a is string => a !== undefined);
       // one address naming a data node or a layer: by data; else by range, each address a row
       const one = ons.length === 1 ? nodeAt(spec, ons[0]) : undefined;
       if (one?.node.kind === 'layer') {

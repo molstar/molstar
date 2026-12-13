@@ -4,21 +4,24 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The MessagePack codec of the tree (`_spec/README.md` "Codecs", MessagePack), on `data/msgpack`'s encoder and
+// The MessagePack codec of the tree (`_spec/codecs.md` "Codecs", MessagePack), on `data/msgpack`'s encoder and
 // decoder and their extension hooks, which it does not change. The shape is the JSON codec's (a node is a map
-// `{ kind, id?, params?, custom?, children?, args? }`, a list an array, a record a map without `kind`); what
+// `{ kind, id?, params?, custom?, children?, args?, remarks? }`, a list an array, a record a map without `kind`); what
 // MessagePack lacks is extensions: NaN, the infinities and -0 (`0x10`), a typed column (`0x11`-`0x18`: its elements'
-// bytes, little-endian), a category column (`0x19`) and a bigint (`0x1a`). A column is always typed, whatever the
+// bytes, little-endian), a category column (`0x19`), a bigint (`0x1a`), a symbol (`0x1b`), a quantity (`0x1c`) and an
+// address (`0x1d`); bytes are MessagePack's own `bin`. A column is always typed, whatever the
 // language: there is no plain form to decode. The encoder writes a column's bytes where they are (no copy); the decoder
 // gives a view into its input where the payload is aligned for the element type, else one copy (the same section, Zero copy).
 
 import type { Codec, DecodeOptions, Decoded } from '../../codec/index.js';
+import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
 import {
   assertKeys,
   assertPrintable,
   CategoryColumn,
   type Column,
   canonicalColumn,
+  canonicalView,
   categoryFromCodes,
   columnConstructor,
   columnType,
@@ -31,15 +34,23 @@ import {
   isReservedKey,
   issueOf,
   KindHint,
+  isOperatorKind,
   KindPattern,
   MaxDepth,
   type Node,
   type NumericColumnType,
+  type Remark,
   TreeIssues,
   type TreePath,
   type Value,
   type ValueRecord,
+  type Sym,
+  type Quantity,
+  type AddressAtom,
+  type Bytes,
 } from '../../tree/index.js';
+import { bytes, isAddressAtom, isAtomObject, isBytes, isSym, quantity, sym, UnitPattern } from '../../tree/values.js';
+import { addressAtomOf, parseAddress } from '../../tree/address.js';
 import { utf8ByteCount, utf8Write } from '../../../util/utf8.js';
 import {
   createMsgPackState,
@@ -78,6 +89,12 @@ export const MsgPackExt = {
   category: 0x19,
   /** A bigint: its decimal digits, UTF-8. */
   bigint: 0x1a,
+  /** A symbol: its name, UTF-8. */
+  symbol: 0x1b,
+  /** A quantity: its number (float64, little-endian), then its unit, UTF-8. */
+  quantity: 0x1c,
+  /** An address: its canonical text, UTF-8. */
+  address: 0x1d,
 } as const;
 
 /** The codes of reading bytes that are no tree. */
@@ -109,7 +126,7 @@ const ColumnExt: Readonly<Record<NumericColumnType, number>> = {
 const ColumnOfExt = new Map<number, NumericColumnType>(
   (Object.keys(ColumnExt) as NumericColumnType[]).map((t) => [ColumnExt[t], t]),
 );
-const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args']);
+const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args', 'remarks']);
 const Specials = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -137,6 +154,7 @@ function toPlainNode(node: Node): unknown {
   if (node.custom !== undefined) out.custom = toPlainRecord(node.custom);
   if (node.children !== undefined) out.children = node.children.map(toPlainNode);
   if (node.args?.length) out.args = node.args.map(toPlainValue);
+  if (node.remarks?.length) out.remarks = node.remarks.map((r) => remarkToPlain(r, toPlainRecord));
   return out;
 }
 
@@ -155,19 +173,33 @@ function specialIndex(value: number): number {
   return value === Number.NEGATIVE_INFINITY ? 2 : 3;
 }
 
+/** A UTF-8 payload of `text` after `before` bytes of room. */
+function utf8Payload(text: string, before = 0): Uint8Array {
+  const data = new Uint8Array(before + utf8ByteCount(assertWellFormed(text)));
+  utf8Write(data, before, text);
+  return data;
+}
+
+/** An atom object as an extension; bytes as MessagePack's own `bin` (the encoder writes a `Uint8Array` so). */
+function atomExt(value: Sym | Quantity | AddressAtom | Bytes): unknown {
+  if (isBytes(value)) return value.data;
+  if (isSym(value)) return new Ext({ type: MsgPackExt.symbol, data: utf8Payload(value.name) });
+  if (isAddressAtom(value)) return new Ext({ type: MsgPackExt.address, data: utf8Payload(value.text) });
+  const data = utf8Payload(value.unit, 8);
+  new DataView(data.buffer).setFloat64(0, value.value, true);
+  return new Ext({ type: MsgPackExt.quantity, data });
+}
+
 function toPlainValue(value: Value): unknown {
   switch (typeof value) {
     case 'number':
       return Number.isFinite(value) && !Object.is(value, -0) ? value : SpecialExts[specialIndex(value)];
-    case 'bigint': {
-      const digits = value.toString();
-      const data = new Uint8Array(utf8ByteCount(digits));
-      utf8Write(data, 0, digits);
-      return new Ext({ type: MsgPackExt.bigint, data });
-    }
+    case 'bigint':
+      return new Ext({ type: MsgPackExt.bigint, data: utf8Payload(value.toString()) });
   }
   if (typeof value === 'string') return assertWellFormed(value);
   if (value === null || typeof value !== 'object') return value;
+  if (isAtomObject(value)) return atomExt(value);
   if (isColumn(value)) return columnExt(value);
   if (Array.isArray(value)) return value.map(toPlainValue);
   if (isNode(value)) return toPlainNode(value);
@@ -253,13 +285,33 @@ function columnExtension(type: number, data: Uint8Array): unknown {
  * The codec's column extensions as a decoder hook for a plain value (`decodeMsgPack(bytes, msgPackColumnDecoder)`):
  * `0x10` a special number, `0x11`-`0x18` a typed column, `0x19` a category column, each read as the codec reads it (a
  * view where aligned, else one copy); a payload that does not read throws; any other type is the decoder's
- * `{ type, data }`. Nothing else of the codec: a map stays a map, never a node (`_spec/README.md` "Codecs").
+ * `{ type, data }`. Nothing else of the codec: a map stays a map, never a node (`_spec/codecs.md` "Codecs").
  */
 export const msgPackColumnDecoder: MsgPackExtDecoder = (type, data) => {
   const value = columnExtension(type, data);
   if (value instanceof Malformed) throw new Error(`A malformed extension: not ${value.why}`);
   return value;
 };
+
+/** The atom object of a `0x1b`-`0x1d` extension, `Malformed` for a payload that does not read, else undefined. */
+function atomExtension(type: number, data: Uint8Array): unknown {
+  if (type === MsgPackExt.symbol) {
+    const name = utf8Strict(data, 0, data.length);
+    return name !== undefined ? sym(name) : new Malformed('a symbol');
+  }
+  if (type === MsgPackExt.quantity) {
+    const unit = data.length > 8 ? utf8Strict(data, 8, data.length - 8) : undefined;
+    if (unit === undefined || !UnitPattern.test(unit)) return new Malformed('a quantity');
+    return quantity(new DataView(data.buffer, data.byteOffset, 8).getFloat64(0, true), unit);
+  }
+  if (type === MsgPackExt.address) {
+    const text = utf8Strict(data, 0, data.length);
+    // relative text too: its holder resolves it
+    const pattern = text !== undefined ? parseAddress(text, { relative: true }).pattern : undefined;
+    return pattern ? addressAtomOf(pattern) : new Malformed('an address');
+  }
+  return undefined;
+}
 
 /** Decodes an extension payload; the columns it makes are noted, so that a `bin` is never taken for a column. */
 function extensionDecoder(made: WeakSet<object>) {
@@ -268,6 +320,8 @@ function extensionDecoder(made: WeakSet<object>) {
       const digits = utf8Strict(data, 0, data.length);
       return digits !== undefined && /^-?(0|[1-9][0-9]*)$/.test(digits) ? BigInt(digits) : new Malformed('a bigint');
     }
+    const atom = atomExtension(type, data);
+    if (atom !== undefined) return atom;
     const value = columnExtension(type, data);
     if (value === undefined) return new Malformed(`an unknown extension (${type})`);
     if (typeof value === 'object' && value !== null && !(value instanceof Malformed)) made.add(value);
@@ -275,23 +329,16 @@ function extensionDecoder(made: WeakSet<object>) {
   };
 }
 
-/** Whether a float view holds a NaN: one may carry a payload, which making it canonical would write into the input. */
-function hasNaN(view: Float32Array | Float64Array): boolean {
-  for (let i = 0; i < view.length; i++) if (Number.isNaN(view[i])) return true;
-  return false;
-}
-
 /**
  * A view into the payload when it is aligned for the element type, the host is little-endian and a float column holds
- * no NaN (the tree writes the canonical NaN into a column it owns: never into the input); else one copy.
+ * no NaN (`canonicalView`: one scan, a NaN column copied canonical, never written into the input); else one copy.
  */
 function numericColumn(type: NumericColumnType, data: Uint8Array): Column | undefined {
   const Ctor = columnConstructor(type);
   const size = Ctor.BYTES_PER_ELEMENT;
   if (data.length % size !== 0) return undefined;
   if (HostLittleEndian && data.byteOffset % size === 0) {
-    const view = new Ctor(data.buffer as ArrayBuffer, data.byteOffset, data.length / size);
-    if (!(view instanceof Float32Array || view instanceof Float64Array) || !hasNaN(view)) return view;
+    return canonicalView(new Ctor(data.buffer as ArrayBuffer, data.byteOffset, data.length / size));
   }
   const copy = new Uint8Array(data.length);
   copy.set(data);
@@ -317,9 +364,15 @@ function categoryColumnOf(data: Uint8Array): CategoryColumn | undefined {
   }
   const rest = data.length - at;
   if (rest % 4 !== 0) return undefined;
-  const codes = new Int32Array(rest / 4);
   const raw = data.subarray(at);
-  new Uint8Array(codes.buffer).set(HostLittleEndian ? raw : swapBytes(raw, 4));
+  // a view where aligned on a little-endian host, as a numeric column's; canonical codes are taken in place
+  let codes: Int32Array;
+  if (HostLittleEndian && raw.byteOffset % 4 === 0)
+    codes = new Int32Array(raw.buffer as ArrayBuffer, raw.byteOffset, rest / 4);
+  else {
+    codes = new Int32Array(rest / 4);
+    new Uint8Array(codes.buffer).set(HostLittleEndian ? raw : swapBytes(raw, 4));
+  }
   try {
     return categoryFromCodes(dict, codes);
   } catch {
@@ -425,7 +478,12 @@ function report(issues: Issue[], code: Code, path: TreePath, message: string, hi
 }
 
 const isMap = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Malformed) && !ArrayBuffer.isView(v);
+  typeof v === 'object' &&
+  v !== null &&
+  !Array.isArray(v) &&
+  !(v instanceof Malformed) &&
+  !isAtomObject(v) &&
+  !ArrayBuffer.isView(v);
 
 function tooDeep(depth: number, path: Stack, issues: Issue[]) {
   if (depth <= MaxDepth) return false;
@@ -440,7 +498,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     report(issues, 'repr.tree.node.shape', path, 'A node must be a map with a string `kind`');
     return { kind: '' };
   }
-  const { kind, id, params, custom, children, args } = value;
+  const { kind, id, params, custom, children, args, remarks } = value;
   for (const key of Object.keys(value)) {
     if (!NodeKeys.has(key))
       report(
@@ -448,10 +506,21 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
         'repr.tree.node.shape',
         [...path, key],
         'Not a node key',
-        'kind, id, params, custom, children, args',
+        'kind, id, params, custom, children, args, remarks',
       );
   }
-  if (!KindPattern.test(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  const word = KindPattern.test(kind);
+  // an operator node is a data form by its kind, with `args` or without: no id, no children (one issue, this one)
+  const misfit = !word && isOperatorKind(kind) && (id !== undefined || children !== undefined);
+  if (!word && !isOperatorKind(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  else if (misfit)
+    report(
+      issues,
+      'repr.tree.node.shape',
+      [...path, id !== undefined ? 'id' : 'children'],
+      'An operator node has no id and no children',
+      'an operator form holds args and params only',
+    );
   const node: {
     kind: string;
     id?: string;
@@ -459,6 +528,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     custom?: ValueRecord;
     children?: Node[];
     args?: Value[];
+    remarks?: Remark[];
   } = { kind };
   if (id !== undefined) {
     if (typeof id !== 'string' || !IdPattern.test(id))
@@ -493,7 +563,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     }
   }
   if (args !== undefined) {
-    if (!Array.isArray(args) || node.id !== undefined || node.children !== undefined)
+    if (!Array.isArray(args) || (!misfit && (node.id !== undefined || node.children !== undefined)))
       report(
         issues,
         'repr.tree.node.shape',
@@ -510,6 +580,20 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
       path.length -= 2;
       node.args = out;
     }
+  }
+  if (remarks !== undefined) {
+    const read = readRemarks(
+      remarks,
+      [...path, 'remarks'],
+      issues,
+      (d, at) => decodeRecord(d, [...at], issues, depth + 1, made),
+      (d, at) => {
+        if (!(d instanceof Malformed)) return false;
+        report(issues, 'repr.tree.value.tag', at, `A malformed extension: not ${d.why}`);
+        return true;
+      },
+    );
+    if (read?.length) node.remarks = read;
   }
   return node;
 }
@@ -547,7 +631,10 @@ function decodeValue(value: unknown, path: Stack, issues: Issue[], depth: number
     report(issues, 'repr.tree.value.tag', path, `A malformed extension: not ${value.why}`);
     return null;
   }
+  if (isAtomObject(value)) return value;
   if (isColumn(value) && made.has(value)) return value;
+  // a `bin` (a column is an extension the decoder made): bytes, owning the decoder's copy
+  if (value instanceof Uint8Array) return bytes(value);
   if ((Array.isArray(value) || isMap(value)) && tooDeep(depth + 1, path, issues)) return null;
   if (Array.isArray(value)) {
     path.push(0);

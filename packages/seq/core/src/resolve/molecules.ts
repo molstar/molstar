@@ -13,7 +13,7 @@
 import { CategoryColumn, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import { type SequenceAlphabet, standardComponent } from '@molstar/core/util/sequence-constants';
 import { inlineSeq, SeqRuntime, seqToValue, type Tables } from '@molstar/seq-core/data';
-import { unitRange } from '@molstar/seq-core/lang';
+import { refsAsText, unitRange } from '@molstar/seq-core/lang';
 import { ImplicitLinear } from './linear.js';
 import type { AccessPlan, SystemEntry } from './model.js';
 import type { Edge } from './paths.js';
@@ -96,7 +96,8 @@ export interface ComplexEntry {
   readonly links: readonly string[];
 }
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 const str = (v: Value | undefined): string | undefined => (typeof v === 'string' ? v : undefined);
 

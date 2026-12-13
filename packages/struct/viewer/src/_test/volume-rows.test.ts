@@ -92,6 +92,27 @@ describe('volume rows', () => {
     expect(m.menu(repr).map((i) => i.id)).toEqual(['remove']);
   });
 
+  it("a volume's eye is a cascade over its representations, as a component's", async () => {
+    const m = make();
+    await loadMap();
+    await tick();
+    const volume = m.rows.value.find((r) => r.kind === 'volume')!;
+    const repr = find(m, 'Isosurface');
+    const scene = plugin.models.scene;
+    expect(m.visible(volume)!.value).toBe(true);
+    await plugin.commands.run('scene.set-visibility', { node: repr.id, visible: false });
+    await tick();
+    // the volume's own cell still draws, its eye reads what is under it
+    expect([scene.get(volume.id!)!.visible, m.visible(volume)!.value]).toEqual([true, false]);
+    await m.toggleVisible(volume);
+    await tick();
+    expect([scene.get(volume.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
+    await m.toggleVisible(volume);
+    await tick();
+    expect([scene.get(volume.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([false, false]);
+    expect(m.visible(volume)!.value).toBe(false);
+  });
+
   it("a volume's “…” adds a representation (Isosurface, Direct volume, Slice, Dots): one step each", async () => {
     const m = make();
     await loadMap();

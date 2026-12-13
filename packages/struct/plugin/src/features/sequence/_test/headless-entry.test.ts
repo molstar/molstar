@@ -29,6 +29,7 @@ describe('@molstar/seq-viewer/headless', () => {
       'createSeqSpec',
       'createSeqViewer',
       'isEmptyLocation',
+      'linkHost',
       'linkStructure',
       'location',
       'locationsEqual',

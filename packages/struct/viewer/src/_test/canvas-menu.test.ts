@@ -71,4 +71,20 @@ describe('the canvas menu gesture', () => {
     expect(menu(10)).toBe(false);
     expect(opened).toHaveLength(1);
   });
+
+  it('a right press released off the canvas is forgotten: the next menu key opens at once', () => {
+    pointer('pointerdown', 10);
+    document.body.dispatchEvent(
+      new PointerEvent('pointerup', { button: 2, clientX: 300, clientY: 10, pointerType: 'mouse', bubbles: true }),
+    );
+    expect(menu(5)).toBe(false);
+    expect(opened).toEqual([{ x: 5, y: 10 }]);
+    pointer('pointerdown', 10);
+    document.body.dispatchEvent(new PointerEvent('pointercancel', { pointerType: 'mouse', bubbles: true }));
+    menu(6);
+    expect(opened).toEqual([
+      { x: 5, y: 10 },
+      { x: 6, y: 10 },
+    ]);
+  });
 });

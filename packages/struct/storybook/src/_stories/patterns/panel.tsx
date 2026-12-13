@@ -48,7 +48,7 @@ function Inspector(props: { scene: PatternScene; narrow: boolean }) {
             title={title}
             kind={kindOf(id, scene)}
             closable={false}
-            actions={() => <HeaderEye hidden={hidden} />}
+            actions={() => <HeaderEye name={title} hidden={hidden} />}
             view={() => <ReprInspector narrow={props.narrow} />}
           />
         );

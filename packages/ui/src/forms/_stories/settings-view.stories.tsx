@@ -50,10 +50,10 @@ const groups = (): SettingsGroup[] => [
     icon: 'mouse-pointer-2',
     form: new ParamsFormModel({
       highlight: PD.Boolean(true, { label: 'Highlight on hover' }),
-      granularity: PD.Select('residue', [
-        ['atom', 'Atom'],
-        ['residue', 'Residue'],
-        ['chain', 'Chain'],
+      granularity: PD.Select('bead', [
+        ['grain', 'Grain'],
+        ['bead', 'Bead'],
+        ['strand', 'Strand'],
       ]),
       zoomSpeed: PD.Numeric(1, { min: 0.1, max: 4, step: 0.1 }, { label: 'Zoom speed' }),
     }),

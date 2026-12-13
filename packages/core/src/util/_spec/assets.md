@@ -51,7 +51,12 @@ The code is the truth for how; this file records the rules the code relies on, e
   hold nothing (a file without `shared`, `store: false`) inflate each time.
 - A gzip that declares (ISIZE) more than its data can hold (deflate shrinks at most ~1032×) is refused before its buffer
   is allocated. The inflate never writes past the declared size, so a stream over 4 GiB (ISIZE is modulo 2^32) fails, as
-  before.
+  before. `ungzip` holds the bound on every path, the platform's stream and the JS members alike: a declared size past
+  it is never allocated (the stream goes to the members' path, since the trailer may be junk after a member; BGZF's
+  summed sizes are refused), and an output grown by the JS inflater (plain members, a stream the platform refused) stops
+  there, its buffer at most 128 KiB past. `GzipLimits.maxBytes` bounds it lower, as `unzip`'s limits bound an archive;
+  both refuse with an `Error` naming the bound. Why: the platform's stream refusing an ISIZE that lies sent the stream
+  to the members' path, which grew without a bound.
 - `ungzip` reads every member of a multi-member stream (BGZF's blocks, concatenated `.gz` files), joined. Members are
   split: each found by BGZF's `BC` field (BSIZE) when present, else where the JS inflater's deflate stream ends, and
   inflated as one member with its own ISIZE into one output: the caller's buffer (never past it), a buffer of the
@@ -117,6 +122,9 @@ The code is the truth for how; this file records the rules the code relies on, e
   unbounded ones are the app's). Reads with the same options share as before. The cache behavior is otherwise unchanged;
   range reads (§10) key their pages the same way.
 - `SizeLimitExceeded` (`util/data-source`, re-exported from `util/assets`) names its `source`, a URL or a file name.
+- `HttpStatusError` (the same modules) is a download answered with a status outside 200–399, whole or by range: its
+  `status`, its `code` `'http-status'` and its `source`, the URL; its message is `Download failed with status code N`,
+  as before. Why: a caller tells a missing file (404) from a failing server by data, not by parsing a message.
 
 ## 9. The conformance suite
 
@@ -124,10 +132,10 @@ The code is the truth for how; this file records the rules the code relies on, e
   breaks the interface: a read gives data; references are counted and released (also after a failed read); concurrent
   reads of a URL share one download; a failed download is not cached; gzip is inflated on request; the four options of
   §8 honored or the read refused; and, for a manager with `openRange`, range reads (§10: the bytes asked, by page; a
-  changed `ETag` fails; a server that ignores `Range` read once, under `maxBytes`). Data and a function, no test
-  framework, as `checkCodec`: an app runs it on its own manager in its tests, `DefaultAssetManager` runs it in core's
-  (`_test/assets-conformance.test.ts`, with a derived manager that adds credentials, and one that drops the options,
-  which the suite must catch).
+  changed `ETag` fails; a server that ignores `Range` read once, under `maxBytes`; the reader's validators the headers
+  as sent). Data and a function, no test framework, as `checkCodec`: an app runs it on its own manager in its tests,
+  `DefaultAssetManager` runs it in core's (`_test/assets-conformance.test.ts`, with a derived manager that adds
+  credentials, one that drops the options and one whose range readers drop the validators, which the suite must catch).
 - It runs on a fake `fetch` installed on `globalThis` for the run (restored after, one run at a time): nothing reaches
   the network, and a manager is observed by the requests it makes. A manager that does not download through `fetch` is
   outside its reach.
@@ -171,6 +179,16 @@ The code is the truth for how; this file records the rules the code relies on, e
   pages, never the whole file. `maxBytes` is checked against the file's size.
 - `file://` URLs in Node.js: `stat` against `maxBytes` before any byte, then reads at an offset with the module
   `setFSModule` set (held in `internal/fs.ts`).
+- The reader's validators (`AssetRangeReader.validators`, `{ etag?, lastModified? }`) say which revision it reads: read
+  once at open and constant for its life (a change between pages stays a refusal, never a second value); readers of one
+  key share one object. HTTP gives the first response's `ETag` and `Last-Modified` as sent (a weak `W/` tag kept; a
+  server that ignores `Range`, its 200's), a field the server does not send or a cross-origin one does not expose
+  absent; a `File` its `lastModified`, a `file://` URL in Node.js its `stat` modification time, each as an HTTP date
+  (`toUTCString`), never an `etag`; a `Blob` with no name, a request with a body and the whole-asset fallback (`resolve`
+  keeps no headers) none. Why: the reader gives the facts and a consumer that pins what it read (an index, a cache by
+  asset) compares them, with `size`, across opens, by its own rule (strong only, weak too, the time); only the server's
+  own spelling compares exactly, and one spelling of the time whatever the source. A source with none is compared by
+  size alone, and a file replaced by one of the same size and time to the second reads as the same: the source's limits.
 - The implementation is in `util/internal/` (`range-pages.ts`: the page stores and the whole-asset fallback; `fs.ts`:
   the module `setFSModule` sets), which the package does not export (`"./util/internal/*": null`): only the names above
   are public. Why: `DefaultAssetManager` needs the stores, and core's `./*` would otherwise publish them.

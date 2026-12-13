@@ -27,6 +27,7 @@ import { HelpView } from './views/help/help-tab.js';
 import { SettingsView } from './views/settings/settings-tab.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionTabView } from './views/selection/selection-tab.js';
+import { SelectionQueriesButton } from './views/selection/selection-queries.js';
 import { bandContentHeight, SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
 import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import { StateTreeView } from './views/state-tree/state-tree-view.js';
@@ -207,6 +208,8 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'mouse-pointer-click',
       // with the selection feature (the minimal plugin has none)
       when: (v) => new State('selection' in v.plugin.models).asReadonly,
+      // the header's Queries: the command menu at Select (v5's selection queries, viewer › Selection)
+      actions: SelectionQueriesButton,
       view: SelectionTabView,
     },
     {
@@ -467,6 +470,8 @@ export function DefaultParts(): PlaceContribution[] {
       // its tracks' height (the ruler, residues, secondary structure, the legend row while on), until one is dragged
       contentHeight: (v) => bandContentHeight(v.plugin),
       heightPx: 96,
+      // its fold in the ruler's well: Seq*'s frame insets the wells 8 px from the band's edges (viewer › Sequence)
+      endInset: { x: 8, y: 8 },
     },
     // the toolbar's Sequence item: Scene with the Sequence row picked, its inspector below (viewer › Sequence)
     {
@@ -520,7 +525,7 @@ export function DefaultParts(): PlaceContribution[] {
       place: 'rail-item',
       id: 'core.rail.commands',
       label: 'Search commands',
-      icon: 'search',
+      icon: 'command',
       corner: true,
       caption: formatChord({ key: 'k', mod: true }),
       // the command, as mod+K: a key, the rail and a host open it the same way

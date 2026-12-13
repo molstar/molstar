@@ -147,10 +147,10 @@ describe('LogView', () => {
   it('filters by kind (toggles), by source (the messages, a source) and by text; Escape empties the text', () => {
     const log = new LogModel();
     const { el } = mount(log);
-    log.write({ text: 'Colored the polymer', detail: '12 ms' });
-    log.write({ text: 'No such chain', kind: 'warning' });
+    log.write({ text: 'Colored the body', detail: '12 ms' });
+    log.write({ text: 'No such strand', kind: 'warning' });
     log.write({ text: 'Created Model', source: 'Transforms', detail: '3 ms' });
-    log.write({ text: 'Created Structure', source: 'Transforms' });
+    log.write({ text: 'Created Sample', source: 'Transforms' });
     log.flush();
     flush();
     expect(texts(el)).toHaveLength(4);
@@ -159,16 +159,16 @@ describe('LogView', () => {
     expect(pressed()).toEqual(['All']);
     pickMore(el, 'Transforms');
     expect(log.filter.value).toEqual({ source: 'Transforms' });
-    expect(texts(el)).toEqual(['Created Model', 'Created Structure']);
+    expect(texts(el)).toEqual(['Created Model', 'Created Sample']);
     pickMore(el, 'Messages');
-    expect(texts(el)).toEqual(['Colored the polymer', 'No such chain']);
+    expect(texts(el)).toEqual(['Colored the body', 'No such strand']);
     pick(el, 'Warnings');
-    expect(texts(el)).toEqual(['No such chain']);
+    expect(texts(el)).toEqual(['No such strand']);
     // the menu's choice in force: its button reads pressed (the menu closed when its row ran)
     expect(document.querySelector('[role=menu]')).toBeNull();
     expect(pressed()).toEqual(['Warnings', 'More filters']);
     pick(el, 'Info');
-    expect(texts(el)).toEqual(['Colored the polymer', 'No such chain']);
+    expect(texts(el)).toEqual(['Colored the body', 'No such strand']);
     // A pressed source again: every source.
     pickMore(el, 'Messages');
     flush();

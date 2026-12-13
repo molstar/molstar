@@ -4,18 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { type IconGlyph, type IconName, registeredIcon, reserveIconNames } from '../../icons.js';
 import { classes } from './_generated/icon.module.css.js';
 import { LucideIcons } from './_generated/lucide.js';
-import { MolecularIcons } from './molecular.js';
 
-export type IconName = keyof typeof LucideIcons | keyof typeof MolecularIcons;
+export { type AppIconNames, type IconGlyph, type IconName, registerIcons } from '../../icons.js';
 
-/**
- * A glyph an icon set does not have: the inner markup of an SVG on the 24x24 grid (strokes only, drawn to the rules in
- * `molecular.ts`), which starts with `<`. An extension carries its own for what it shows on the toolbar. Parsed as SVG
- * and cut to an allowlist of shapes and attributes (`appendGlyph`): code the extension ships, still never trusted markup.
- */
-export type IconGlyph = `<${string}`;
+/** The library's own mark (styles §4.1): the outline of Mol*'s eight-armed star, sharp corners as in the logo. */
+const LibraryIcons = {
+  molstar:
+    '<path stroke-linejoin="miter" d="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z"/>',
+} as const;
 
 /** What draws an icon: a name of the set, or a glyph of the caller's. */
 export type IconRef = IconName | IconGlyph;
@@ -34,8 +33,14 @@ export interface IconProps {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-const markups: Readonly<Record<string, string>> = { ...LucideIcons, ...MolecularIcons };
+const markups: Readonly<Record<string, string>> = { ...LucideIcons, ...LibraryIcons };
+reserveIconNames(Object.keys(markups));
+/** The parsed `<svg>` by a name of the set or by a glyph's markup (a caller's, or an app's registered one). */
 const templates = new Map<string, SVGSVGElement>();
+/** The unknown names already warned about (`Icon` draws `circle-help` for them). */
+const warnedUnknown = new Set<string>();
+/** What an unknown name draws. */
+const UnknownIcon = 'circle-help';
 
 /** The shapes a glyph may draw: no script, image, foreignObject, use, style or text. */
 const GlyphElements: ReadonlySet<string> = new Set([
@@ -103,13 +108,27 @@ function appendGlyph(svg: SVGSVGElement, glyph: string): void {
   copy(doc.documentElement, svg);
 }
 
-/** The icon's parsed `<svg>`, created once per name or glyph; `Icon` clones it. */
-function template(name: IconRef): SVGSVGElement {
-  let svg = templates.get(name);
+/**
+ * The icon's parsed `<svg>`, created once per name or glyph; `Icon` clones it. A name not in the set nor registered
+ * draws `circle-help`, warned once a name: an app that forgot to register still draws.
+ */
+function template(ref: IconRef): SVGSVGElement {
+  const isString = typeof ref === 'string';
+  const inSet = isString && Object.hasOwn(markups, ref);
+  // an app's glyph is cached by its markup, so a name removed and registered again draws what it names now
+  const key: unknown = isString && !inSet && !ref.startsWith('<') ? (registeredIcon(ref) ?? ref) : ref;
+  let svg = templates.get(key as string);
   if (svg) return svg;
-  const glyph = typeof name === 'string' && name.startsWith('<');
-  const markup = glyph || typeof name !== 'string' || !Object.hasOwn(markups, name) ? undefined : markups[name];
-  if (!glyph && markup === undefined) throw new Error(`Unknown icon "${String(name)}"`);
+  const glyph = typeof key === 'string' && key.startsWith('<') ? key : undefined;
+  const markup = inSet ? markups[ref] : undefined;
+  if (glyph === undefined && markup === undefined) {
+    const name = String(ref);
+    if (!warnedUnknown.has(name)) {
+      warnedUnknown.add(name);
+      console.warn(`Unknown icon "${name}": drawn as "${UnknownIcon}" (register an app's glyphs with registerIcons)`);
+    }
+    return template(UnknownIcon);
+  }
   svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -118,15 +137,16 @@ function template(name: IconRef): SVGSVGElement {
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('focusable', 'false');
-  if (glyph) appendGlyph(svg, name);
+  if (glyph !== undefined) appendGlyph(svg, glyph);
   else svg.innerHTML = markup!;
-  templates.set(name, svg);
+  templates.set(key as string, svg);
   return svg;
 }
 
 /**
- * A stroke icon (Lucide, a molecular glyph or a glyph of the caller's) in `currentColor`, sized by its context
- * (styles §4.1) or `size`. A glyph keeps only shapes and their geometry and stroke attributes; others throw.
+ * A stroke icon (Lucide, the library's mark, an app's registered glyph or a glyph of the caller's) in `currentColor`,
+ * sized by its context (styles §4.1) or `size`. A glyph keeps only shapes and their geometry and stroke attributes;
+ * others throw.
  */
 export function Icon(props: IconProps): SVGSVGElement {
   const svg = template(props.name).cloneNode(true) as SVGSVGElement;

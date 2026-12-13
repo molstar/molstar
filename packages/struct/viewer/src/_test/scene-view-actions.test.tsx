@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DoubleClickMs } from '../views/scene/scene-pick.js';
 import { DomProbe, flush } from '@molstar/ui/dom';
@@ -15,10 +17,11 @@ import { render } from '@molstar/ui/dom';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
-import { whereItLives } from '../views/scene/scene-view.js';
+import { whereItLives } from '../views/scene/scene-inspector-view.js';
 import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
 import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
+import { isMac } from '@molstar/ui/commands/keys';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, the rows' actions: F-SCENE-2 (eyes), F-SCENE-4
 // (search), F-LOOK-1 (Component options), the menus, the keys, EC-31, EC-35, EC-37, EC-248, F-FOCUS, and the
@@ -49,14 +52,153 @@ describe('Scene', () => {
     await open();
     const comp = nodeOf('component');
     const r = row(S.plugin.models.scene.get(comp.id)!.label);
-    await click(button(r, `Show or hide ${S.plugin.models.scene.get(comp.id)!.label}`));
-    expect(S.ran.at(-1)).toMatchObject({ id: 'scene.set-visibility', args: { node: comp.id, visible: false } });
+    await click(button(r, `Visibility of ${S.plugin.models.scene.get(comp.id)!.label}`));
+    // a parent's eye hides what is under it too, in one group
     expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(false);
+    expect(S.plugin.models.scene.children(comp.id).value.every((n) => !n.visible)).toBe(true);
     await pick(comp.id);
     expect(inspector().textContent).toContain('Component');
     await S.plugin.commands.run('component.remove', { ref: comp.id });
     await settle();
     expect(inspector().textContent).toContain('Pick a row to see it here.');
+  });
+
+  it("each eye has one name and says whether it shows by aria-pressed alone; no two rows' eyes share a name", async () => {
+    await open();
+    const eyes = () =>
+      [...scene().querySelectorAll<HTMLButtonElement>('[role="treeitem"] button[aria-pressed]')].filter((b) =>
+        /^Visibility of /.test(b.getAttribute('aria-label') ?? ''),
+      );
+    const names = eyes().map((b) => b.getAttribute('aria-label'));
+    // the structure, its components and their representations: the same representation label under each component
+    expect(names.length).toBeGreaterThan(3);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.some((n) => /^Visibility of .+, .+/.test(n!))).toBe(true);
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const eye = () => button(row(label), `Visibility of ${label}`);
+    expect(eye()!.getAttribute('aria-pressed')).toBe('true');
+    await click(eye()!);
+    // hidden: the same name, not pressed
+    expect(eye()!.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('a parent shown with a child hidden: its eye reads hidden, its line says "some hidden", the row not dimmed', async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const child = S.plugin.models.scene.children(comp.id).value[0];
+    const eye = () => button(rowOfNode(comp.id), `Visibility of ${label}`)!;
+    expect(rowText(rowOfNode(comp.id))).not.toContain('some hidden');
+    await S.plugin.commands.run('scene.set-visibility', { node: child.id, visible: false });
+    await settle();
+    // the parent itself draws: its eye in the cascade's hidden state, its line says why
+    expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(true);
+    expect(eye().getAttribute('aria-pressed')).toBe('false');
+    expect(rowText(rowOfNode(comp.id))).toContain('some hidden');
+    expect(rowOfNode(comp.id).hasAttribute('data-muted')).toBe(false);
+    // the parent hidden too: hidden, not "some hidden"
+    await S.plugin.commands.run('scene.set-visibility', { node: comp.id, visible: false });
+    await settle();
+    expect(rowOfNode(comp.id).hasAttribute('data-muted')).toBe(true);
+    expect(rowText(rowOfNode(comp.id))).not.toContain('some hidden');
+    // all shown again: the line as it was
+    await click(eye());
+    expect(eye().getAttribute('aria-pressed')).toBe('true');
+    expect(rowText(rowOfNode(comp.id))).not.toContain('some hidden');
+  });
+
+  it("the inspector header's eye reads its row's state: a child's eye pressed in the tree turns it, its press the tree's", async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const child = S.plugin.models.scene.children(comp.id).value[0];
+    await pick(comp.id);
+    const header = () => button(inspector(), `Visibility of ${label}`)!;
+    const rowEye = () => button(rowOfNode(comp.id), `Visibility of ${label}`)!;
+    expect(header().getAttribute('aria-pressed')).toBe('true');
+    // the child's eye in the tree: the parent's row and the header read hidden alike
+    await click(button(rowOfNode(child.id), `Visibility of ${S.plugin.models.scene.get(child.id)!.label}, ${label}`)!);
+    expect(S.plugin.models.scene.get(child.id)!.visible).toBe(false);
+    expect(rowEye().getAttribute('aria-pressed')).toBe('false');
+    expect(header().getAttribute('aria-pressed')).toBe('false');
+    // the header's line says it as the row's does
+    expect(header().closest('[data-scene-inspector]')!.textContent).toContain('some hidden');
+    // the header's press is the row's: everything under it shown again
+    await click(header());
+    expect(S.plugin.models.scene.get(child.id)!.visible).toBe(true);
+    expect(header().getAttribute('aria-pressed')).toBe('true');
+    expect(rowEye().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it("the inspector header's eye shows its run busy with its row folded away", async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    await pick(comp.id);
+    // the Components group folded: the component's row is not on screen, the tree lets its row state go
+    await click(row('Components').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    expect(rowOfNode(comp.id) ?? null).toBeNull();
+    const header = () => button(inspector(), `Visibility of ${label}`)!;
+    header().click();
+    flush();
+    expect(header().getAttribute('aria-busy')).toBe('true');
+    await settle();
+    expect(header().hasAttribute('aria-busy')).toBe(false);
+    expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(false);
+  });
+
+  it('two structures, even of one name: no two rows eyes share a name (the structure after the parent)', async () => {
+    await open();
+    const names = () =>
+      [...scene().querySelectorAll<HTMLButtonElement>('[role="treeitem"] button[aria-pressed]')]
+        .map((b) => b.getAttribute('aria-label')!)
+        .filter((n) => /^Visibility of /.test(n));
+    const one = names();
+    expect(one.every((n) => !/, 1CBS/i.test(n))).toBe(true);
+    const r = await S.plugin.api.data.loadData(
+      {
+        data: readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8'),
+        format: 'mmcif',
+        copy: true,
+      } as never,
+      { origin: 'host' },
+    );
+    expect(r.ok).toBe(true);
+    await settle();
+    const all = names();
+    expect(all.length).toBeGreaterThan(one.length);
+    expect(all.filter((n, i) => all.indexOf(n) !== i)).toEqual([]);
+    // the first structure's rows took its label, the copy's its own: "(2)" tells them apart
+    expect(all.some((n) => /, 1CBS$/i.test(n))).toBe(true);
+    expect(all.some((n) => /, 1CBS \(2\)$/i.test(n))).toBe(true);
+  });
+
+  it("a keyboard press on an eye keeps the focus on that row's eye, its name kept, its state flipped", async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const eyeOf = () => rowOfNode(comp.id).querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    for (const k of [' ', 'Enter']) {
+      const before = eyeOf();
+      const pressed = before.getAttribute('aria-pressed');
+      before.focus();
+      expect(document.activeElement).toBe(before);
+      // a button's key is its click (the browser's), the tree's keys leave it alone
+      const e = key(before, k);
+      if (!e.defaultPrevented) before.click();
+      await settle();
+      const active = document.activeElement as HTMLElement | null;
+      expect(active, k).toBe(eyeOf());
+      expect(active?.getAttribute('aria-label')).toBe(`Visibility of ${label}`);
+      expect(active?.getAttribute('aria-pressed')).toBe(pressed === 'true' ? 'false' : 'true');
+    }
+    // Space on the row itself shows or hides it, the focus staying on the row
+    const row0 = rowOfNode(comp.id);
+    row0.focus();
+    key(row0, ' ');
+    await settle();
+    expect(rowOfNode(comp.id).contains(document.activeElement)).toBe(true);
   });
 
   it('the "…" of a component opens its menu: Focus, Rename, Remove; F-COMP: Rename in place', async () => {
@@ -240,6 +382,31 @@ describe('Scene', () => {
     expect(text).not.toMatch(/type\.name|'/);
   });
 
+  it('Mod+Z with the focus on the type strip is History’s undo (a radio keeps no editing chord): the type back, the focus on the strip', async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const radio = (label: string) =>
+      [...inspector().querySelectorAll<HTMLElement>('[role="radio"]')].find(
+        (b) => b.getAttribute('aria-label') === label || b.title === label,
+      )!;
+    await click(radio('Molecular Surface'));
+    await settle();
+    await click(radio('Gaussian Surface'));
+    await settle();
+    expect(S.plugin.models.scene.get(repr.id)!.label).toBe('Gaussian Surface');
+    radio('Gaussian Surface').focus();
+    const before = S.ran.length;
+    const e = key(document.activeElement!, 'z', isMac() ? { metaKey: true } : { ctrlKey: true });
+    await settle();
+    expect(e.defaultPrevented).toBe(true);
+    expect(S.ran.slice(before).map((r) => r.id)).toContain('history.undo');
+    expect(S.plugin.models.scene.get(repr.id)!.label).toBe('Molecular Surface');
+    expect(radio('Molecular Surface').getAttribute('aria-checked')).toBe('true');
+    // the radio pressed stays where it was: the focus is still on the strip
+    expect(document.activeElement?.closest('[role="radiogroup"]')).not.toBeNull();
+  });
+
   it("the keys: Escape unpicks; F2 renames the picked component; a double-click focuses the row's target", async () => {
     await open();
     const comp = nodeOf('component');
@@ -296,7 +463,7 @@ describe('Scene', () => {
     expect(rowText(rowOfNode(comp.id))).toContain(long);
     expect(inspector().textContent).toContain(long);
     expect(button(rowOfNode(comp.id), `More for ${long}`)).toBeDefined();
-    expect(button(rowOfNode(comp.id), `Show or hide ${long}`)).toBeDefined();
+    expect(button(rowOfNode(comp.id), `Visibility of ${long}`)).toBeDefined();
   });
 
   it('EC-248: a param the form draws no control for opens where it lives (the state tree at the node)', async () => {
@@ -337,7 +504,12 @@ describe('Scene', () => {
     entity.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
     flush();
     await settle();
-    await click(row(/^Show all \(2,000\)/));
+    // the one row that is not data (viewer › Scene › Other rows): a link, no eye and no menu
+    const more = row(/^Show all \(2,000\)/);
+    expect(more.hasAttribute('data-link')).toBe(true);
+    expect(more.querySelectorAll('button')).toHaveLength(0);
+    // (Show fewer, after the 2,000 rows, is out of the tree's window here: the same row kind, drawn the same)
+    await click(more);
     let rendered = 0;
     DomProbe.on = (kind) => {
       if (kind === 'render') rendered++;
@@ -372,9 +544,20 @@ describe('Scene', () => {
     expect(rowText(focused)).toMatch(/^REA 200 \| B \[auth A\]/);
     expect(button(focused, 'Keep this view')).toBeDefined();
     expect(button(focused, 'Unfocus')).toBeDefined();
-    // picked: its options in the inspector, the radius among them
+    // picked: its options in the inspector, the radius among them; a click frames nothing (it picks only)
+    const frames = () => S.ran.filter((x) => x.id === 'camera.frame').length;
+    const framed = frames();
     await click(focused);
+    expect(frames()).toBe(framed);
     expect(inspector().textContent).toContain('Surroundings');
+    // Frame again: the inspector's footer (not its header's buttons)
+    const header = inspector().querySelector<HTMLElement>('[data-msui-pinned-header]')!;
+    expect(button(header, 'Frame again')).toBeUndefined();
+    const footerAction = [...inspector().querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Frame again',
+    )!;
+    await click(footerAction);
+    expect(frames()).toBe(framed + 1);
     const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
       (e) => e.textContent === 'Surroundings',
     )!;
@@ -384,6 +567,13 @@ describe('Scene', () => {
     flush();
     await settle();
     expect(S.plugin.models.focus.current.value?.options.surroundings).toBe(9);
+    // Enter in the number field keeps the camera where it is: Frame again is the footer's press only
+    const framedBefore = frames();
+    input.focus();
+    key(input, 'Enter');
+    await microtasks();
+    await settle();
+    expect(frames()).toBe(framedBefore);
     // the surroundings' drawing: on with its params; off said, Turn on through the generic behavior command
     const surroundings = () => inspector().querySelector<HTMLElement>('section[aria-label="Surroundings"]')!;
     // the switch is the section's first row, on or off
@@ -408,6 +598,56 @@ describe('Scene', () => {
     expect(S.plugin.models.focus.current.value).toBeUndefined();
     expect(focusKey('focus:current')).toBeFalsy();
     expect(inspector().textContent).toContain('Pick a row to see it here.');
+  });
+});
+
+describe("Scene's Focus group: a click picks only", () => {
+  it('a recent row: a click picks it (its facts in the inspector, nothing run); Focus again its footer; Enter picks', async () => {
+    await open();
+    const focusRow = (k: string) =>
+      scene().querySelector(`[data-scene-key^="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
+    await click(row('Entities').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    await click(row('RETINOIC ACID').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    for (const label of ['REA 200 | B [auth A]', 'RETINOIC ACID']) {
+      row(label).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      await settle();
+    }
+    await click(row('Recent'));
+    const recent = focusRow('focus:recent:');
+    expect(rowText(recent)).toMatch(/^REA 200/);
+    const again = () => S.ran.filter((x) => x.id === 'focus.again').length;
+    await click(recent);
+    expect(again()).toBe(0);
+    expect(recent.getAttribute('aria-selected')).toBe('true');
+    await settle();
+    expect(inspector().textContent).toContain('Recent focus');
+    const action = [...inspector().querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Focus again',
+    )!;
+    // a keyboard press (Enter on the focused button, its click)
+    action.focus();
+    key(action, 'Enter');
+    action.click();
+    flush();
+    await settle();
+    await settle();
+    expect(again()).toBe(1);
+    // focused again: the focused row picked in its place, its options shown
+    expect(focusRow('focus:current').getAttribute('aria-selected')).toBe('true');
+    expect(inspector().textContent).toContain('Surroundings');
+    // the focus on the focused row's inspector's first action (dom §7), never the page
+    const first = inspector().querySelector<HTMLElement>('[data-msui-pinned-header] button')!;
+    expect(document.activeElement).toBe(first);
+    // Enter on a recent row picks it, as on every row
+    const other = focusRow('focus:recent:');
+    other.focus();
+    key(other, 'Enter');
+    await settle();
+    expect(other.getAttribute('aria-selected')).toBe('true');
+    expect(again()).toBe(1);
   });
 });
 

@@ -7,7 +7,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { Note, story } from '../../_stories/support.js';
+import { Note, StandInBackground, story } from '../../_stories/support.js';
 import { onCleanup } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Stage } from '../stage.js';
@@ -19,7 +19,7 @@ const meta: Meta = { title: 'Stage/Toolbar' };
 export default meta;
 
 function Demo(props: { collapsed: 'auto' | boolean; width?: string; height?: string; note: string }) {
-  const stage = new StageModel({ empty: false });
+  const stage = new StageModel({ empty: false, background: StandInBackground });
   onCleanup(() => stage.dispose());
   const ran = state('nothing yet');
   return (

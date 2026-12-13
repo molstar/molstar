@@ -527,6 +527,25 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   }
 }
 
+@container (width < 300px) {
+  .msui-params-params-form-row:has( > .msui-params-params-form-control [data-wide]) {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .msui-params-params-form-label, & > .msui-params-params-form-control {
+      grid-column: 1;
+    }
+
+    & > .msui-params-params-form-label {
+      min-width: 0;
+      max-width: none;
+    }
+
+    & > .msui-params-params-form-control {
+      margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+    }
+  }
+}
+
 @container (width < 280px) {
   .msui-params-params-form-label {
     max-width: 40cqi;

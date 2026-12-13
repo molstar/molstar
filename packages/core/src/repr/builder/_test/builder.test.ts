@@ -11,7 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseJson, printJson } from '../../codecs/json/index.js';
-import { normalize } from '../../schema/index.js';
+import { defineLanguage, normalize } from '../../schema/index.js';
 import { Mini } from '../../schema/_test/fixtures.js';
 import { CategoryColumn, hashNode } from '../../tree/index.js';
 import { createBuilder } from '../index.js';
@@ -39,6 +39,36 @@ describe('repr/builder: the engine', () => {
     expect(mini.check(node)).toEqual([]);
     // the tree a codec gives back, once normalized, is the builder's
     expect(hashNode(normalize(Mini, parseJson(printJson(node)).node!))).toBe(hashNode(node));
+  });
+
+  it('builds operator forms and kinds in a dotted namespace, as any kind of the language', () => {
+    const num = (name: string) => ({ name, type: 'number', doc: 'A number.' }) as const;
+    const expr = createBuilder(
+      defineLanguage({
+        id: 'org.expr',
+        version: '1.0.0',
+        root: 'doc',
+        doc: 'Expressions.',
+        kinds: {
+          doc: {
+            doc: 'The root.',
+            parents: [],
+            params: { test: { type: 'node', language: 'org.expr', doc: 'A test.' } },
+          },
+          'org.expr:group': { doc: 'A group.', parents: ['doc'] },
+          '>': { doc: 'Greater.', parents: [], data: { args: [num('a'), num('b')] } },
+        },
+      }),
+    );
+    const node = expr.root({ test: expr.forms['>']([2, 1]) }, (d) => {
+      d['org.expr:group']('g');
+    });
+    expect(node).toEqual({
+      kind: 'doc',
+      params: { test: { kind: '>', args: [2, 1] } },
+      children: [{ kind: 'org.expr:group', id: 'g' }],
+    });
+    expect(expr.check(node)).toEqual([]);
   });
 
   it('returns each new node’s address as its handle', () => {

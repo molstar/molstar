@@ -836,7 +836,7 @@ export function createCursor(
     },
     {
       id: 'cursor.focus',
-      title: 'Focus the selection, else the cursor; open a folded clade',
+      title: 'Focus the selection, else the cursor; open a folded clade or section; on a header, its actions',
       category: 'Cursor',
       shortcut: { key: 'Enter' },
       scope: 'canvas',

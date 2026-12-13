@@ -70,7 +70,7 @@ describe('a maximize follows the layout', () => {
     expect(s.maximized.value).toBeUndefined();
     // Into the maximized pane's group itself: it stays, on what the group shows now.
     s.maximize('stage#b');
-    s.move('panel', { kind: 'group', id: g1 });
+    s.move('panel', { kind: 'tab', group: g1 });
     expect(s.maximized.value).toBe('panel');
   });
 
@@ -187,7 +187,7 @@ describe('select and Show keep an instance’s key', () => {
     s.restore({ ...s.save(), hidden: ['stage#x'] });
     expect(s.layout.value.hidden).toEqual(['stage#x']);
     const show = railMenu(s, undefined).find((i) => i.id === 'show:stage#x')!;
-    expect(show.label).toBe('Show Stage B');
+    expect(show.label).toBe('Put back Stage B');
     show.run?.();
     expect(s.layout.value.hidden).not.toContain('stage#x');
     expect(findView(s.layout.value, 'stage#default')).toBeUndefined();
@@ -266,7 +266,7 @@ describe('the layout’s index', () => {
       if (n.kind === 'split') for (const c of n.children) walk(c, out);
       if (n.kind === 'main') {
         if (n.root) walk(n.root, out);
-        if (n.top) walk(n.top, out);
+        for (const b of n.bands ?? []) walk(b, out);
       }
       return out;
     };
@@ -289,7 +289,8 @@ describe('the layout’s index', () => {
 describe('the shell’s words (shell §6)', () => {
   it('the app’s replace the defaults once, for the menus and the commands (headless too)', () => {
     const s = shellWith({
-      labels: { float: 'Flotter', maximize: 'Agrandir', showView: (t: string) => `Montrer ${t}`, gridTitle: 'Grille' },
+      moves: 'all',
+      labels: { float: 'Flotter', maximize: 'Agrandir', putBack: (t: string) => `Remettre ${t}`, gridTitle: 'Grille' },
     });
     expect(Object.isFrozen(s.labels)).toBe(true);
     expect(s.labels.dock).toBe(DefaultShellLabels.dock);
@@ -298,7 +299,7 @@ describe('the shell’s words (shell §6)', () => {
     s.show('plot');
     expect(paneMenu(s, 'plot').find((i) => i.id === 'maximize')!.label).toBe('Agrandir');
     s.close('panel');
-    expect(railMenu(s, undefined).find((i) => i.id === 'show:panel')!.label).toBe('Montrer Panel');
+    expect(railMenu(s, undefined).find((i) => i.id === 'show:panel')!.label).toBe('Remettre Panel');
     const commands = shellCommands(s);
     expect(commands.find((c) => c.id === 'view.grid-panes')!.title).toBe('Grille');
     expect(commands[0].category).toBe('View');

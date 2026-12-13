@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import type { Patch } from '@molstar/core/repr/patch';
 import { type Node, printAddress, resolveAddress } from '@molstar/core/repr/tree';
 import { PlasmidLength } from '@molstar/seq-examples/plasmid/derive';
@@ -37,9 +38,9 @@ export function sitesData(enzymes?: readonly string[]): string {
   return enzymes ? `/data/sites${printAddress([{ kind: 'item', params: { id: [...enzymes] } }])}` : '/data/sites';
 }
 
-/** The sites layer's data as the spec says. */
+/** The sites layer's data as the spec says, as text (a normalized spec holds the address atom). */
 export function sitesDataOf(s: EditingSession): unknown {
-  return resolveAddress(s.viewer.spec.root.value, sitesLayer)?.params?.data;
+  return refsAsText(resolveAddress(s.viewer.spec.root.value, sitesLayer)?.params?.data);
 }
 
 /** Shows the sites of some enzymes only (a filter on the layer's data), or all: a preview that ends in one patch. */

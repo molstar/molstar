@@ -135,7 +135,7 @@ describe('a menu opened for one command', () => {
         id: 'look.show',
         title: 'Show as',
         category: 'Look',
-        params: () => ({ type: PD.Text('cartoon') }),
+        params: () => ({ type: PD.Text('outline') }),
         run: () => ({}),
       },
     ]);

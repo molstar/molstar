@@ -5,7 +5,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { formatGenomic } from '../number.js';
+import { float32Text, formatCount, formatGenomic } from '../number.js';
+import { digits, patterns, powers, shortest } from './float-oracle.js';
 import { formatValue } from '../string-format.js';
 
 describe('formatGenomic', () => {
@@ -68,5 +69,86 @@ describe('formatGenomic output is byte-equal', () => {
       const expected = group(shown.toFixed(decimals)) + (unit === 1 ? '' : unit === 1e3 ? ' kb' : ' Mb');
       expect(formatGenomic(n, step)).toBe(expected);
     }
+  });
+});
+
+describe('float32Text', () => {
+  /** Each finite float32 reads back to its bits and is as short as the oracle's exact arithmetic allows. */
+  const check = (values: Float32Array) => {
+    for (const v of values) {
+      if (!Number.isFinite(v) || v === 0) continue;
+      const text = float32Text(v);
+      expect(Math.fround(Number(text)), `${text} for ${v}`).toBe(v);
+      expect(digits(text), `${text} for ${v}`).toBe(shortest(v, 'float32'));
+    }
+  };
+
+  it('the shortest text that reads back: a seeded sweep and every power of two', () => {
+    check(new Float32Array(patterns(23, 4096, 1).buffer));
+    check(powers('float32'));
+  });
+
+  it('at a power of two, the neighbour above the nearest decimal when only it reads back', () => {
+    expect(float32Text(2 ** -96)).toBe('1.2621775e-29');
+    expect(float32Text(2 ** 87)).toBe('1.5474251e+26');
+    expect(float32Text(2 ** 90)).toBe('1.2379401e+27');
+  });
+
+  it('a float32 widened to a float64 prints as the float32 was written; integers to 2^24 as themselves', () => {
+    expect(float32Text(Math.fround(0.6))).toBe('0.6');
+    expect(float32Text(Math.fround(-3.14159))).toBe('-3.14159');
+    expect(float32Text(16_777_216)).toBe('16777216');
+    expect(float32Text(-42)).toBe('-42');
+  });
+
+  it('NaN, the infinities and the zeros', () => {
+    expect(float32Text(Number.NaN)).toBe('NaN');
+    expect(float32Text(Number.POSITIVE_INFINITY)).toBe('Infinity');
+    expect(float32Text(Number.NEGATIVE_INFINITY)).toBe('-Infinity');
+    expect(float32Text(0)).toBe('0');
+    expect(float32Text(-0)).toBe('-0');
+  });
+});
+
+describe('formatCount', () => {
+  it('exact with the locale separators, en-US by default', () => {
+    expect(formatCount(24512)).toBe('24,512');
+    expect(formatCount(24512, { locale: 'en-US' })).toBe('24,512');
+    expect(formatCount(0)).toBe('0');
+    expect(formatCount(999)).toBe('999');
+    expect(formatCount(24512, { style: 'exact', locale: 'de-DE' })).toBe('24.512');
+    expect(formatCount(24512, { locale: 'cs-CZ' })).toBe('24 512');
+  });
+
+  it('short by compact notation', () => {
+    expect(formatCount(24512, { style: 'short' })).toBe('24.5K');
+    expect(formatCount(1000, { style: 'short' })).toBe('1K');
+    expect(formatCount(12, { style: 'short' })).toBe('12');
+    expect(formatCount(3_400_000, { style: 'short' })).toBe('3.4M');
+    expect(formatCount(24512, { style: 'short', locale: 'cs-CZ' })).toBe('24,5 tis.');
+    expect(formatCount(24512, { style: 'short', locale: 'de-DE' })).toBe('24.512');
+  });
+
+  it('of: both parts in the style and the locale', () => {
+    expect(formatCount(1000, { of: 24512 })).toBe('1,000 of 24,512');
+    expect(formatCount(1000, { of: 24512, style: 'short' })).toBe('1K of 24.5K');
+    expect(formatCount(1000, { of: 24512, locale: 'de-DE' })).toBe('1.000 of 24.512');
+  });
+
+  it('estimate prefixes ≈', () => {
+    expect(formatCount(24512, { estimate: true })).toBe('≈24,512');
+    expect(formatCount(1000, { of: 24512, estimate: true, style: 'short' })).toBe('≈1K of 24.5K');
+  });
+
+  it('negative and non-finite counts as Intl writes them', () => {
+    expect(formatCount(-1234)).toBe('-1,234');
+    expect(formatCount(Number.NaN)).toBe('NaN');
+    expect(formatCount(Number.POSITIVE_INFINITY)).toBe('∞');
+    expect(formatCount(Number.NEGATIVE_INFINITY, { style: 'short' })).toBe('-∞');
+  });
+
+  it('formats alike on repeated calls (cached formatters)', () => {
+    const a = formatCount(5000, { locale: 'de-DE', style: 'short' });
+    expect(formatCount(5000, { locale: 'de-DE', style: 'short' })).toBe(a);
   });
 });

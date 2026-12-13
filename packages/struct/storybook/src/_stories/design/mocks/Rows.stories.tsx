@@ -11,7 +11,7 @@
 // label and a chevron beside it, the child inset), beside today's full-width fold. Shown in Measure's measurements and
 // Clipping's cuts.
 
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
@@ -134,7 +134,9 @@ function OptionsRow(props: {
               variant="ghost"
               size="xs"
               icon={hidden.value ? 'eye-off' : 'eye'}
-              title={hidden.value ? 'Show' : 'Hide'}
+              title={`Visibility of ${props.label}`}
+              pressed={derive(hidden, (h) => !h)}
+              data-eye=""
               rowState={hidden}
               onClick={() => hidden.set(!hidden.value)}
             />
@@ -164,7 +166,7 @@ function MeasureBody(props: { long?: boolean }) {
   return (
     <ViewStack>
       <ViewHeading>Added</ViewHeading>
-      <div class="msui-list">
+      <div>
         <OptionsRow
           icon="measure-distance"
           label="Distance 15.97 Å"
@@ -193,7 +195,7 @@ function ClippingBody() {
   return (
     <ViewStack>
       <ViewHeading>Cuts</ViewHeading>
-      <div class="msui-list">
+      <div>
         <OptionsRow
           icon="box"
           label="Box 1"
@@ -215,7 +217,7 @@ function ClippingBody() {
               {form(cutOptions)}
               <ConciseFold title="Kept whole" meta="nothing">
                 {() => (
-                  <div class="msui-list">
+                  <div>
                     <SwitchRow label="Keep the selection whole" on={new State(false)} onChange={() => {}} />
                   </div>
                 )}
@@ -238,7 +240,7 @@ function Today() {
   return (
     <ViewStack>
       <ViewHeading>Added</ViewHeading>
-      <div class="msui-list">
+      <div>
         <ViewRow
           icon="measure-distance"
           label="Distance 15.97 Å"

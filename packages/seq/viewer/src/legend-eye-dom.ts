@@ -34,12 +34,14 @@ function iconOf(doc: Document, markup: string): SVGSVGElement {
 }
 
 export interface EyeButton {
-  /** Its name: its tooltip and accessible name ("Hide Contacts"). */
+  /** Its name: its tooltip and accessible name ("Visibility of Contacts", one name shown or hidden). */
   readonly title: string;
   /** The eye-off (its layer hidden), else the eye. */
   readonly off: boolean;
   /** It opens a menu (a legend over several layers). */
   readonly menu: boolean;
+  /** A toggle (one layer): pressed while shown, `aria-pressed` its state, drawn as an eye (`data-eye`). */
+  readonly pressed?: boolean;
   onClick(button: HTMLElement): void;
 }
 
@@ -51,6 +53,7 @@ export function renderEye(holder: HTMLElement, eye: EyeButton): () => void {
       size: 'xs',
       icon: iconOf(holder.ownerDocument, eye.off ? lucideEyeOff : lucideEye),
       title: eye.title,
+      ...(eye.pressed === undefined ? {} : { pressed: eye.pressed, 'data-eye': '' }),
       onClick: (ev) => eye.onClick(ev.currentTarget as HTMLElement),
     }) as HTMLElement;
     if (eye.menu) b.setAttribute('aria-haspopup', 'menu');

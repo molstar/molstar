@@ -30,7 +30,7 @@ const formats: CommandFormats<Ctx> = {
   get: (name) =>
     name === 'entry'
       ? {
-          check: (v) => (/^\d\w{3}$/.test(v) ? { ok: true, value: v } : { ok: false, message: `"${v}" is not an id.` }),
+          check: (v) => (/^s-\d{3}$/.test(v) ? { ok: true, value: v } : { ok: false, message: `"${v}" is not an id.` }),
           complete: () => [],
         }
       : undefined,
@@ -74,15 +74,15 @@ const load: CommandDefinition<Ctx> = {
   category: 'Data',
   fields: { entry: { format: 'entry' } },
   params: () => ({
-    entry: PD.Text('1cbs'),
-    source: PD.Select('pdb', [
-      ['pdb', 'PDB'],
-      ['afdb', 'AlphaFold DB'],
+    entry: PD.Text('s-102'),
+    source: PD.Select('archive', [
+      ['archive', 'Archive'],
+      ['afdb', 'Model DB'],
     ]),
     count: PD.Numeric(1, { min: 1, max: 10 }),
   }),
   when: (ctx) => (ctx.ready ? true : 'Not ready.'),
-  check: (args) => (args.source === 'afdb' && args.count !== 1 ? 'AlphaFold DB loads one at a time.' : undefined),
+  check: (args) => (args.source === 'afdb' && args.count !== 1 ? 'Model DB loads one at a time.' : undefined),
   dryRun: (args) => ({ added: [(args as { entry: string }).entry] }),
   run: (args, ctx) => {
     ctx.log.push(`loaded ${args.entry} from ${args.source}`);
@@ -93,17 +93,17 @@ const load: CommandDefinition<Ctx> = {
 describe('run(id, args, options)', () => {
   it('runs a command with given args, without an invocation, completing them with the defaults', async () => {
     const { manager, outcomes } = make([load]);
-    const r = await manager.run('data.load', { entry: '4hhb' });
-    expect(r).toEqual({ ok: true, message: 'Loaded 4hhb', result: { message: 'Loaded 4hhb', undoable: true } });
-    expect(manager.context.value.log).toEqual(['loaded 4hhb from pdb']);
+    const r = await manager.run('data.load', { entry: 's-103' });
+    expect(r).toEqual({ ok: true, message: 'Loaded s-103', result: { message: 'Loaded s-103', undoable: true } });
+    expect(manager.context.value.log).toEqual(['loaded s-103 from archive']);
     expect(manager.active.value).toBeUndefined();
-    expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'Loaded 4hhb' } }]);
+    expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'Loaded s-103' } }]);
     // A host's run is not the person's pick: the recents stay.
     expect(manager.recents.value).toEqual([]);
   });
 
   it("a result's data is the value; a throw is failed, with the code it carried", async () => {
-    const coded = Object.assign(new Error('No entry 9xyz.'), { code: 'app.load.not-found', data: { id: '9xyz' } });
+    const coded = Object.assign(new Error('No entry nope-9.'), { code: 'app.load.not-found', data: { id: 'nope-9' } });
     const { manager } = make([
       { id: 't.data', title: 'Data', category: 'T', run: () => ({ data: { count: 3 } }) },
       {
@@ -120,8 +120,8 @@ describe('run(id, args, options)', () => {
     expect(await manager.run('t.throw')).toEqual({
       ok: false,
       code: 'failed',
-      message: 'No entry 9xyz.',
-      detail: { code: 'app.load.not-found', data: { id: '9xyz' } },
+      message: 'No entry nope-9.',
+      detail: { code: 'app.load.not-found', data: { id: 'nope-9' } },
     });
   });
 
@@ -208,7 +208,7 @@ describe('run(id, args, options)', () => {
 
   it('an unknown key is invalid, naming the allowed keys (EC-246)', async () => {
     const { manager, log } = make([load]);
-    const r = await manager.run('data.load', { entry: '1cbs', colour: 'red' });
+    const r = await manager.run('data.load', { entry: 's-102', colour: 'red' });
     expect(r).toMatchObject({ ok: false, code: 'invalid', field: 'colour', allowed: ['entry', 'source', 'count'] });
     expect(r.ok ? '' : r.message).toContain('entry, source, count');
     expect(log()).toEqual([]);
@@ -221,10 +221,10 @@ describe('run(id, args, options)', () => {
       field: 'count',
       allowed: ['1–10'],
     });
-    expect(await manager.run('data.load', { source: 'rcsb' })).toMatchObject({
+    expect(await manager.run('data.load', { source: 'elsewhere' })).toMatchObject({
       code: 'invalid',
       field: 'source',
-      allowed: ['pdb', 'afdb'],
+      allowed: ['archive', 'afdb'],
     });
     expect(await manager.run('data.load', { count: '2' })).toMatchObject({ code: 'invalid', field: 'count' });
     expect(log()).toEqual([]);
@@ -239,7 +239,7 @@ describe('run(id, args, options)', () => {
     });
     expect(await manager.run('data.load', { source: 'afdb', count: 2 })).toMatchObject({
       code: 'invalid',
-      message: 'AlphaFold DB loads one at a time.',
+      message: 'Model DB loads one at a time.',
     });
     context.set({ ...context.value, ready: false });
     expect(await manager.run('data.load')).toEqual({ ok: false, code: 'blocked', message: 'Not ready.' });
@@ -318,8 +318,8 @@ describe('run(id, args, options)', () => {
 
   it('a dry run returns what would change and changes nothing', async () => {
     const { manager, outcomes, log } = make([load]);
-    const r = await manager.run('data.load', { entry: '4hhb' }, { dryRun: true });
-    expect(r).toEqual({ ok: true, value: { added: ['4hhb'] }, result: {} });
+    const r = await manager.run('data.load', { entry: 's-103' }, { dryRun: true });
+    expect(r).toEqual({ ok: true, value: { added: ['s-103'] }, result: {} });
     expect(log()).toEqual([]);
     expect(outcomes).toEqual([]);
     const plain: CommandDefinition<Ctx> = { id: 't.plain', title: 'Plain', category: 'T', run: () => ({}) };
@@ -379,8 +379,8 @@ describe('run(id, args, options)', () => {
   it('a lazy command source is made and awaited before its run', async () => {
     const { manager } = make([]);
     manager.registerLazy({ make: () => ({ commands: [load], groups: [] }) });
-    expect(await manager.run('data.load', { entry: '2abc' })).toMatchObject({ ok: true });
-    expect(manager.context.value.log).toEqual(['loaded 2abc from pdb']);
+    expect(await manager.run('data.load', { entry: 's-105' })).toMatchObject({ ok: true });
+    expect(manager.context.value.log).toEqual(['loaded s-105 from archive']);
   });
 });
 
@@ -695,7 +695,7 @@ describe('concurrency by effect', () => {
     const host = gated('t.host', 'commit', write);
     manager.register([host.command]);
     const h = manager.run('t.host');
-    const queued = manager.run('data.load', { entry: '4hhb' });
+    const queued = manager.run('data.load', { entry: 's-103' });
     await tick();
     context.set({ ...context.value, ready: false });
     host.finish();

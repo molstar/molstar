@@ -4,10 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { normalize } from '@molstar/core/repr/schema';
 import type { Node } from '@molstar/core/repr/tree';
 import type { AssetsPort } from '@molstar/seq-core/context';
 import { createSeqContext } from '@molstar/seq-core/context/default';
 import { archiveReader, readArchive, SeqRuntime, writeArchive } from '@molstar/seq-core/data';
+import { SeqLanguage, SeqValidateOptions } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { ClinvarFile, ClinvarIndexFile, RecordedFiles } from '../genomes/files.js';
 import { recordedAssets } from '../recorded-pages.js';
@@ -59,7 +61,8 @@ async function expectSameDrawing(view: ExampleView) {
     ctx.retire();
     return r;
   };
-  const fixtures = await draw(spec, () => nodeFixtureAssets());
+  // the archive opens the spec as read, normalized (a view built with string refs, its navigators', reads them as atoms)
+  const fixtures = await draw(normalize(SeqLanguage, spec, SeqValidateOptions), () => nodeFixtureAssets());
   const archived = await draw(archive.spec, () => ({ reader: archiveReader(archive) }));
   expect(archived.issues, `${view.dataset}/${view.id}`).toEqual(fixtures.issues);
   expect(archived.settled).toBe(true);

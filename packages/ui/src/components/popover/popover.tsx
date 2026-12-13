@@ -7,7 +7,7 @@
  */
 
 import { type Child, frame, type MaybeReactive } from '../../dom/index.js';
-import { Floating } from '../select/select.js';
+import { Floating } from '../select/floating.js';
 import { classes } from './_generated/popover.module.css.js';
 import { dismissable } from './dismiss.js';
 

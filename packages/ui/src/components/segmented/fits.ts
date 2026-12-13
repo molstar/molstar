@@ -14,6 +14,13 @@ export const SegmentedMostIcons = 6;
  */
 export const SegmentedLineChars = 32;
 
+/** A character's width in pixels at the strip's text size (a segment's name: its characters, drawn at the small size). */
+export const SegmentedCharPx = 7;
+/** A name segment's side padding, in pixels (both sides, with the well's own pad around the line). */
+export const SegmentedPadPx = 16;
+/** An icon segment's width, in pixels (a square a row high). */
+export const SegmentedIconPx = 24;
+
 /** East Asian Wide and Fullwidth ranges (Hangul Jamo, CJK and its punctuation, Hangul, compatibility, fullwidth forms). */
 const Wide =
   /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
@@ -38,17 +45,24 @@ export function textWidth(text: string): number {
  * to six icons: `iconOnly` (the strip's own flag, as `Segmented`'s) and every option with an `icon`, so the flag alone
  * never passes names off as icons. They then fit one line at a docked panel's width. Whether the choice is a mode the
  * person flips is the caller's to say: a format, a method or a scheme picked once is a `Select` whatever its options; a
- * boolean is a switch. Why: a strip of long names wrapped and read as broken ("Transparency" left "Material" alone on a
+ * boolean is a switch. With `width` (the container's, in px: what a host measures where the strip would go) the line of
+ * segments must fit it too: a strip is the width of its segments or a `Select`, whatever its names. Why: a strip of long names wrapped and read as broken ("Transparency" left "Material" alone on a
  * second line), and a strip of a choice set once took a panel's height for nothing (the author: "the 'segmented' …
  * select should prolly be used in a more targettted way").
  */
 export function segmentedFits(
   options: readonly { readonly label: string; readonly icon?: string }[],
   iconOnly = false,
+  width?: number,
 ): boolean {
   const n = options.length;
   if (n < 2) return false;
-  if (iconOnly && options.every((o) => !!o.icon)) return n <= SegmentedMostIcons;
+  if (iconOnly && options.every((o) => !!o.icon))
+    return n <= SegmentedMostIcons && (width === undefined || n * SegmentedIconPx <= width);
   if (n > SegmentedMostNamed || options.some((o) => /\s/.test(o.label.trim()))) return false;
-  return n * Math.max(...options.map((o) => textWidth(o.label.trim()))) <= SegmentedLineChars;
+  const widest = Math.max(...options.map((o) => textWidth(o.label.trim())));
+  if (n * widest > SegmentedLineChars) return false;
+  // The container's width (px) when it is known: the segments are one width, the widest name's, and must fit one line
+  // of it, or the choice is a `Select` (the strip itself falls back to one at that width).
+  return width === undefined || n * (widest * SegmentedCharPx + SegmentedPadPx) <= width;
 }

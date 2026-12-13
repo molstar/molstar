@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Subject } from 'rxjs';
@@ -120,6 +121,8 @@ export function createCanvas3DFrameEvents() {
 
   /** `started` filled the frame for `drawn` (a subscriber added between them gets no half-filled frame) */
   let filled = false;
+  /** a scene frame drawn anew (`started`'s `fresh`): its `frameStarted` being emitted */
+  let startingFreshScene = false;
 
   return {
     frameStarted,
@@ -127,7 +130,10 @@ export function createCanvas3DFrameEvents() {
     get observed() {
       return frameStarted.observed || frameDrawn.observed;
     },
-    /** before the frame's passes: `camera` as the frame draws with (jitter aside) */
+    /**
+     * before the frame's passes: `camera` as the frame draws with (jitter aside); `fresh`: a scene frame drawn anew (its
+     * accumulation restarted, its picks marked stale), not a further sample or iteration over the last
+     */
     started(
       kind: Canvas3DFrame['kind'],
       frameId: number,
@@ -135,11 +141,25 @@ export function createCanvas3DFrameEvents() {
       camera: Camera | StereoCamera,
       pixelRatio: number,
       output: Canvas3DFrame['output'],
+      fresh = false,
     ) {
       filled = frameStarted.observed || frameDrawn.observed;
       if (!filled) return;
       fill(kind, frameId, time, camera, pixelRatio, output);
-      if (frameStarted.observed) frameStarted.next(frame);
+      if (!frameStarted.observed) return;
+      startingFreshScene = kind === 'scene' && fresh;
+      try {
+        frameStarted.next(frame);
+      } finally {
+        startingFreshScene = false;
+      }
+    },
+    /**
+     * while a fresh scene frame's `frameStarted` is emitted: what is written then, its passes draw, its accumulation
+     * and picks start from (canvas.md §1)
+     */
+    get startingFreshScene() {
+      return startingFreshScene;
     },
     /** after the frame's passes (recorded, not completed on the GPU): what the scene frame drew */
     drawn(products: FrameProducts | undefined) {

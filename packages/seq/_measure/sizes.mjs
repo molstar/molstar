@@ -10,6 +10,12 @@
 // CORE-POLICY moved the asset policy (`util/assets-policy.ts`, 4.0 kB) from Seq* into `@molstar/core`, whose `utf8.ts`
 // (2.4 kB, `utf8ByteCount` for the byte count) the viewer now bundles whole; measured 1,592.8 kB. No trim found: the
 // policy is on the viewer's first load path (every source opens through it).
+// Raised again (the author, 2026-12-10: "we can just increase the limit"), each to its measured size with about 3 %
+// room: reading a spec 268 to 348 kB (336.4), headless rendering 1,000 to 1,100 kB (1,069.2), the default viewer 1,600
+// to 1,790 kB (1,731.7), minimal 1,124 to 1,300 kB (1,257.4). The growth is `@molstar/core/repr`'s (about 113 kB:
+// definitions, the checker, ref following, patch changes, which every spec's patch runs through) and `@molstar/ui`'s
+// announcer (5 kB); about 50 kB of it is the definitions' code, reached statically though no Seq* language declares
+// definitions (a core change to let a language without them leave it out).
 // The size targets (the Storybook's Design › Performance, Size): the entries of this folder bundled for the browser, minified, ESM, split
 // (what loads before any dynamic import is measured: the entry chunk and its static imports),
 // from the sources (the `molstar-src` condition), and the table of their sizes, minified and gzipped, against the
@@ -83,10 +89,10 @@ const Runtimes = [/seq\/core\/src\/runtimes\//, /seq\/core\/src\/structure\//];
 
 /** Target and entry of each case, bytes (minified). */
 const AllCases = [
-  { name: 'reading a spec', entry: 'spec-read.ts', target: 268_000 },
-  { name: 'headless rendering', entry: 'headless.ts', target: 1_000_000 },
-  { name: 'the viewer, default', entry: 'viewer.ts', target: 1_600_000, unlisted: Runtimes },
-  { name: 'viewer, minimal', entry: 'viewer-minimal.ts', target: 1_124_000, unlisted: Unlisted },
+  { name: 'reading a spec', entry: 'spec-read.ts', target: 348_000 },
+  { name: 'headless rendering', entry: 'headless.ts', target: 1_100_000 },
+  { name: 'the viewer, default', entry: 'viewer.ts', target: 1_790_000, unlisted: Runtimes },
+  { name: 'viewer, minimal', entry: 'viewer-minimal.ts', target: 1_300_000, unlisted: Unlisted },
   { name: 'bigWig runtime', entry: 'bigwig.ts', target: 30_000, own: /seq\/core\/src\/runtimes\// },
   // the genome ring extension (ext-rondo _spec): its own code only, on the viewer's extension entry
   { name: 'genome ring (rondo)', entry: 'rondo.ts', target: 48_000, own: /seq\/ext-rondo\/src\// },

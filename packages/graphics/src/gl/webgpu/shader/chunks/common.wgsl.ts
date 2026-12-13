@@ -103,6 +103,15 @@ fn packMarkingMask(hidden: f32, tone: f32, fogAlpha: f32, opacity: f32) -> vec4<
     return vec4<f32>(0.0, g, tone, fogAlpha);
 }
 
+/**
+ * The view size of one CSS pixel at view depth \`depth\` (at any depth when orthographic), \`projectionYY\` the
+ * projection's [1][1], \`cssHeight\` the viewport's height in CSS pixels: what screen-sized geometry (\`uScreenSize\`)
+ * is scaled by
+ */
+fn cssPixelSize(depth: f32, ortho: bool, projectionYY: f32, cssHeight: f32) -> f32 {
+    return select(2.0 * max(depth, 0.0), 2.0, ortho) / (projectionYY * cssHeight);
+}
+
 /** Depth in [0, 1] of a view space position (the projection maps to [0, 1]) */
 fn calcDepth(pos: vec3<f32>) -> f32 {
     let clipZW = pos.z * uGlobal.uProjection[2].zw + uGlobal.uProjection[3].zw;

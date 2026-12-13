@@ -10,6 +10,7 @@ here.
 
 ## [Unreleased]
 
+- Fix a CIF core file's space group `P-1` without its number read as `P 1` (the inversion lost) (thanks @Addey34)
 - Fix an image (`ImagePass`) with multi-sampling in mode `temporal` (the default) drawing none of its samples: a blank
   or stale image; an image renders `temporal` as `on`
 - Keep molecular files selectable in the mobile Safari file picker.

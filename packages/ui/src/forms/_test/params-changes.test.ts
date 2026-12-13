@@ -16,26 +16,26 @@ const params = {
     samples: PD.Numeric(32),
     detail: PD.Group({ level: PD.Numeric(2), smooth: PD.Boolean(true) }),
   }),
-  type: PD.MappedStatic('cartoon', {
-    cartoon: PD.Group({ thickness: PD.Numeric(0.2), aspect: PD.Numeric(1) }),
-    spacefill: PD.Group({ scale: PD.Numeric(1) }),
+  type: PD.MappedStatic('outline', {
+    outline: PD.Group({ thickness: PD.Numeric(0.2), aspect: PD.Numeric(1) }),
+    filled: PD.Group({ scale: PD.Numeric(1) }),
   }),
 };
 
 describe('paths', () => {
   it('read and write a value through groups and a mapped value’s case', () => {
     const values = PD.getDefaultValues(params);
-    const steps = parsePath('type:cartoon/thickness');
-    expect(steps).toEqual([{ name: 'type', case: 'cartoon' }, { name: 'thickness' }]);
+    const steps = parsePath('type:outline/thickness');
+    expect(steps).toEqual([{ name: 'type', case: 'outline' }, { name: 'thickness' }]);
     expect(valueAt(values, steps)).toBe(0.2);
     const next = withValueAt(values, steps, 0.5);
     expect(valueAt(next, steps)).toBe(0.5);
     expect(valueAt(values, steps)).toBe(0.2);
     // Another case: the path leads nowhere, nothing is written.
-    expect(valueAt(values, parsePath('type:spacefill/scale'))).toBeUndefined();
-    expect(withValueAt(values, parsePath('type:spacefill/scale'), 3)).toBe(values);
+    expect(valueAt(values, parsePath('type:filled/scale'))).toBeUndefined();
+    expect(withValueAt(values, parsePath('type:filled/scale'), 3)).toBe(values);
     expect(paramAt(params, parsePath('quality/detail/level'))?.type).toBe('number');
-    expect(paramAt(params, parsePath('type:cartoon'))?.type).toBe('group');
+    expect(paramAt(params, parsePath('type:outline'))?.type).toBe('group');
     expect(paramAt(params, parsePath('nope'))).toBeUndefined();
   });
 });
@@ -54,9 +54,9 @@ describe('changes', () => {
 
   it('follows a mapped value into its case when the case is the default’s, and counts it whole when it is not', () => {
     const d = PD.getDefaultValues(params);
-    const same = changesOf(params, { ...d, type: { name: 'cartoon', params: { thickness: 0.4, aspect: 1 } } }, d);
-    expect(same.leaves).toEqual(['type:cartoon/thickness']);
-    const other = changesOf(params, { ...d, type: { name: 'spacefill', params: { scale: 1 } } }, d);
+    const same = changesOf(params, { ...d, type: { name: 'outline', params: { thickness: 0.4, aspect: 1 } } }, d);
+    expect(same.leaves).toEqual(['type:outline/thickness']);
+    const other = changesOf(params, { ...d, type: { name: 'filled', params: { scale: 1 } } }, d);
     expect(other.leaves).toEqual(['type']);
   });
 
@@ -85,7 +85,7 @@ describe('changes', () => {
     const form = new ParamsFormModel(params, undefined, { onChange });
     form.set('opacity', 0.5);
     form.set('quality', { samples: 16, detail: { level: 5, smooth: false } });
-    form.set('type', { name: 'cartoon', params: { thickness: 0.9, aspect: 2 } });
+    form.set('type', { name: 'outline', params: { thickness: 0.9, aspect: 2 } });
     onChange.mockClear();
     form.useDefault('opacity');
     expect(form.values.value.opacity).toBe(1);
@@ -94,7 +94,7 @@ describe('changes', () => {
     expect(onChange.mock.calls[0][1]).toBe('opacity');
     form.useDefault('quality/detail/level');
     expect(form.values.value.quality).toEqual({ samples: 16, detail: { level: 2, smooth: false } });
-    form.useDefault('type:cartoon/thickness');
+    form.useDefault('type:outline/thickness');
     expect((form.values.value.type as any).params).toEqual({ thickness: 0.2, aspect: 2 });
     form.useDefault('quality');
     expect(form.changedCount('quality').value).toBe(0);
@@ -108,8 +108,8 @@ describe('changes', () => {
     const onChange = vi.fn();
     const form = new ParamsFormModel(params, undefined, { onChange });
     const before = form.values.value;
-    form.setAt('type:spacefill/scale', 3);
-    form.useDefault('type:spacefill/scale');
+    form.setAt('type:filled/scale', 3);
+    form.useDefault('type:filled/scale');
     expect(onChange).not.toHaveBeenCalled();
     expect(form.values.value).toBe(before);
   });

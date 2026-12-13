@@ -8,6 +8,7 @@
 // complexes): what the description cannot say. Each takes what it reads as arguments, so the spec's checks and a
 // dynamic node's (the overlay) share them.
 
+import { refsAsText } from './refs.js';
 import { CategoryColumn, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import type { Code } from './check.js';
 import { OpenWord } from './molecule-language.js';
@@ -15,7 +16,8 @@ import { OpenWord } from './molecule-language.js';
 /** Takes one issue of the node checked, at a step path under its params. */
 export type Say = (code: Code, message: string, ...tail: (string | number)[]) => void;
 
-const param = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const param = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 const ints = (v: Value | undefined): ArrayLike<number> | undefined =>
   isColumn(v) && !(v instanceof CategoryColumn) ? (v as ArrayLike<number>) : undefined;
 const Word = new RegExp(OpenWord);

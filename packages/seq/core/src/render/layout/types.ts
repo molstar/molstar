@@ -151,6 +151,9 @@ export interface PlaceContext {
   readonly textDensity?: 'regular' | 'compact';
   /** Draws the windows an export leaves out by default (`export.window`: a ring's). */
   readonly windows?: boolean;
+  /** No window can show on the section (nothing follows it, it follows nothing, no `rings.window: 'always'`): a ring
+   * reserves no rim for one. */
+  readonly windowless?: boolean;
   /**
    * A grid section's y (_spec/README.md "Render", The grid layout): its axis, the pieces it shows and its window in
    * display units (x's, a leader's image, its own `viewport.y`, or all of it); undefined while its length is unknown.

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { createInstanceStorage, usesInstanceStorage, withInstanceStorage } from '../instance-storage.js';
@@ -25,15 +26,17 @@ import {
 } from '../transform-parts.js';
 import { OctNormalItemSize } from '../oct-normals.js';
 import { ValueCell } from '@molstar/core/util';
-import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
-import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import type { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import { Mat4, type Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { UserTiming } from '@molstar/core/task/util/user-timing';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { createEmptyInstanceGrid } from '@molstar/core/math/geometry/instance-grid';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
-import { createDataArray, type DataArray, getDrawnBoundingSphere } from './util.js';
+import { createDataArray, type DataArray, type DrawnBoundsValues, getDrawnBoundingSphere } from './util.js';
+import { getMergeLodKey } from './merge-lod-key.js';
+
+export { getMergeLodKey, withMergeLodKey } from './merge-lod-key.js';
 import { SegmentedArray, type SegmentedArrayType } from '../segmented-array.js';
 import {
   GlobalUniformSchema,
@@ -715,27 +718,6 @@ function getArenaKey(values: MergeableValues | MergeRecord) {
   return key;
 }
 
-/**
- * The part of the merge key of `lodLevels`, a member's levels (`getMergeKey`): their ranges and pixel size, not their
- * scales (per member, in the segment data)
- */
-export function getMergeLodKey(lodLevels: ValueCell<unknown> | undefined) {
-  const levels = lodLevels?.ref.value as LodLevelsValue | undefined;
-  return (
-    `lod${levels?.pixelSize ? `px${levels.pixelSize}` : ''}:` +
-    (levels ? levels.map((l) => `${l[0]},${l[1]}`).join(';') : '')
-  );
-}
-
-/**
- * `key` (`getMergeKey`) with the levels `lodLevels` in place of its own (its last part, `computeMergeKey`): the key of
- * a member of the values `key` is of with levels of its own
- */
-export function withMergeLodKey(key: string, lodLevels: ValueCell<unknown> | undefined) {
-  const i = key.lastIndexOf('|lod');
-  return `${i < 0 ? key : key.slice(0, i)}|${getMergeLodKey(lodLevels)}`;
-}
-
 const SupportedSizeTypes = ['uniform', 'object', 'instance', 'group', 'groupInstance', 'vertex', 'siteType'];
 /** the color types: the size types' and per vertex and instance (`SegmentTexels`' offset, the shaders' index) */
 const SupportedColorTypes = [...SupportedSizeTypes, 'vertexInstance'];
@@ -1191,6 +1173,9 @@ export function createMergedValues(
     uInvariantBoundingSphere: ValueCell.create(Vec4()),
     // the transient transform of the whole object, not a member's: a merged object moves as one (`Merged`)
     uObjectTransform: ValueCell.create(Mat4.identity()),
+    // a placement its instances do not carry (a page store's: its poses composed on the GPU), the members' bounds
+    // placed by it (`getDrawnBoundingSphere`)
+    objectPlacement: ValueCell.create(Mat4.identity()),
     uMarker: ValueCell.create(0),
     markerAverage: ValueCell.create(0),
     markerStatus: ValueCell.create(-1),
@@ -2848,7 +2833,7 @@ export function MergedRenderable(
   // the records written since the last sync (a layer set before a scene adds the object): synced first, the program's
   // defines and the shared data then theirs; without an owner's version to tell (`recordsUnchanged`: the particle
   // targets' merged objects) synced whatever
-  if (!merged.recordsUnchanged?.()) merged.sync();
+  if (!merged.recordsUnchanged?.()) UserTiming.span('renderable: sync', () => merged.sync());
   const members = merged.records;
   const renderValues: MergeableValues & SegmentValues & InternalValues & GlobalDefineValues = {
     ...merged.values,
@@ -3127,6 +3112,7 @@ export function MergedRenderable(
     invariantBoundingSphere: v.invariantBoundingSphere,
     // the object's transient transform, not the member's: its grid moved by it (`getCullGrid`)
     uObjectTransform: merged.values.uObjectTransform,
+    objectPlacement: (merged.values as DrawnBoundsValues).objectPlacement,
   }));
 
   /**

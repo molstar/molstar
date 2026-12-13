@@ -148,6 +148,8 @@ export {
   textParams,
 } from './layout/text.js';
 export { clampWindow, sameWindow, TracksLayout, TracksNav } from './layout/tracks.js';
+export { loadGroups } from './groups-hooks.js';
+export type { SectionLine } from './section-line.js';
 export {
   ContentSizing,
   type LayerContent,
@@ -286,7 +288,9 @@ export {
   type HiddenTrack,
   hiddenTrackName,
   layerName,
+  type SectionFoldHead,
   type SectionHeaderLine,
+  sectionName,
 } from './headers.js';
 export { type ValuesLay, type ValuesPrep, ValuesType } from './values.js';
 export { type VariantsLay, type VariantsPrep, VariantsType } from './variants.js';

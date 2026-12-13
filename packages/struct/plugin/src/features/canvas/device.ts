@@ -64,7 +64,13 @@ export const DeviceParams = {
     enabled: group(C.postprocessing).enabled,
     antialiasing: group(C.postprocessing).antialiasing,
   }),
-  checkeredTransparentBackground: C.checkeredTransparentBackground,
+  /**
+   * Checkers behind a transparent background: on (the engine's is off), so the person sees the transparency the look
+   * asks for; drawn by the canvas only (its element's style), never into an image (plugin › Canvas › Look and device).
+   */
+  checkeredTransparentBackground: PD.Boolean(true, {
+    description: 'While the background is transparent, show checkers behind the picture (an image stays transparent)',
+  }),
   dpoitIterations: C.dpoitIterations,
   volumeResolutionScale: C.volumeResolutionScale,
   pickPadding: C.pickPadding,

@@ -9,7 +9,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
+import { Color } from '@molstar/core/util/color';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
 import { createStructViewer, DefaultStructViewerSpec, nextTheme, UiThemes, ViewerCss, ViewerRoot } from '../index.js';
 import { defaultPlugin, mountViewer } from './fixture.js';
 
@@ -87,6 +89,29 @@ describe('UI themes', () => {
       await fresh.settle();
       expect(fresh.models.canvas.shownBackground().value).toBeUndefined();
     } finally {
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
+  it("Settings' Background row is the person's: its color shows in either theme, the theme's no longer over it", async () => {
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'dark' });
+    const card = new CanvasCardModel(fresh);
+    try {
+      await fresh.settle();
+      expect(fresh.models.canvas.shownBackground().value).toBe(0x000000);
+      // the row's edit: a transaction on the look's section (`canvas.set` with the row's gesture, no origin)
+      card.form('background').set('color', Color(0x336699));
+      await fresh.settle();
+      expect(fresh.models.canvas.look().value.background.color).toBe(0x336699);
+      expect(fresh.models.canvas.backgroundSet().value).toBe(true);
+      expect(fresh.models.canvas.shownBackground().value).toBeUndefined();
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'light' } });
+      await fresh.settle();
+      expect(fresh.models.canvas.shownBackground().value).toBeUndefined();
+    } finally {
+      card.dispose();
       await m.close();
       await fresh.dispose();
     }

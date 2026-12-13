@@ -16,10 +16,13 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { ViewStack } from '../../../shell/view-frame.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
+import { Expandable } from '../../expandable/expandable.js';
 import { ActionFooter } from '../../action-footer/action-footer.js';
 import { ActionToolbar } from '../../button/button.js';
 import { Swatches } from '../../swatches/swatches.js';
 import { Segmented } from '../segmented.js';
+import { selectLoader } from '../select-load.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -52,33 +55,70 @@ describe('a section’s body is one inset', () => {
   });
 
   it('a stack and a section’s body pad a strip by the forms’ inset', () => {
-    for (const file of [
+    const removes = [
       'shell/_generated/view.module.css.ts',
       'components/expandable/_generated/expandable.module.css.ts',
-    ]) {
-      const css = generated(file);
-      expect(rule(css, '> [data-strip]'), file).toContain('padding-inline: var(--msui-inner)');
+    ].map((file) => applyGeneratedSheet(path.resolve(import.meta.dirname, '../../..', file)));
+    try {
+      const strip = (parent: Element) => parent.querySelector<HTMLElement>(':scope > [data-strip]')!;
+      const padding = (el: HTMLElement) => getComputedStyle(el).getPropertyValue('padding-inline');
+      const box = document.createElement('div');
+      document.body.append(box);
+      render(
+        () => (
+          <>
+            <ViewStack>
+              <Segmented options={[{ value: 'a', label: 'A' }]} value="a" label="Kind" />
+            </ViewStack>
+            <Expandable title="Kind" open>
+              {() => <Segmented options={[{ value: 'a', label: 'A' }]} value="a" label="Kind" />}
+            </Expandable>
+          </>
+        ),
+        box,
+      );
+      flush();
+      const stack = box.querySelector('[class*="shell-view-stack"]')!;
+      const body = box.querySelector('[class*="expandable-body"]')!;
+      expect(padding(strip(stack))).toBe('var(--msui-inner)');
+      expect(padding(strip(body))).toBe('var(--msui-inner)');
+    } finally {
+      for (const remove of removes) remove();
     }
   });
 
-  it('a strip is one line of even segments; where it does not fit (`data-wrap`) an even grid (styles §5)', () => {
+  it('a strip is one line of even segments; where it does not fit (`data-narrow`) a select takes its place (styles §5)', () => {
     const css = generated('components/segmented/_generated/segmented.module.css.ts');
-    const well = rule(css, '.msui-segmented-well {').replace(/\s+/g, ' ');
+    const well = rule(css, '\n.msui-segmented-well {').replace(/\s+/g, ' ');
     expect(well).toContain('display: grid');
     // one line by default: a strip whose width is its content's (a row's item, a corner) is that line
     expect(well).toContain('grid-auto-flow: column');
     expect(well).toContain('grid-auto-columns: minmax(var(--msui-segmented-column), 1fr)');
-    // wrapped: as many columns as fit, each at least the measured widest content, never past the strip
-    const wrapped = css
-      .slice(css.indexOf('&[data-wrap]'), css.indexOf('}', css.indexOf('&[data-wrap]')))
-      .replace(/\s+/g, ' ');
-    expect(wrapped).toContain('repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr))');
+    // narrow: the well keeps its place hidden and without height, the select is shown in its cell
+    expect(css).not.toContain('data-wrap');
+    const remove = applyGeneratedSheet(
+      path.resolve(import.meta.dirname, '../../..', 'components/segmented/_generated/segmented.module.css.ts'),
+    );
+    try {
+      const box = document.createElement('div');
+      document.body.append(box);
+      render(() => <Segmented options={[{ value: 'a', label: 'A' }]} value="a" label="Kind" />, box);
+      flush();
+      const strip = box.querySelector<HTMLElement>('[data-strip]')!;
+      const shown = box.querySelector<HTMLElement>('[class*="segmented-well"]')!;
+      expect(getComputedStyle(shown).visibility).not.toBe('hidden');
+      strip.setAttribute('data-narrow', '');
+      expect(getComputedStyle(shown).visibility).toBe('hidden');
+    } finally {
+      remove();
+    }
     const segment = rule(css, '.msui-segmented-segment {');
     expect(segment).not.toMatch(/flex: 1/);
     expect(segment).not.toContain('max-width: 50%');
   });
 
-  it('the widest segment’s content is measured into the well (`evenColumns`, as `Choices`)', () => {
+  it('the widest segment’s content is measured into the well (`evenColumns`, as `Choices`)', async () => {
+    await selectLoader.load();
     const box = document.createElement('div');
     document.body.append(box);
     const observed: Element[] = [];
@@ -100,7 +140,7 @@ describe('a section’s body is one inset', () => {
           <Segmented
             options={[
               { value: 'a', label: 'A' },
-              { value: 'b', label: 'Molecular surface' },
+              { value: 'b', label: 'Smooth surface' },
             ]}
             value="a"
           />
@@ -117,13 +157,17 @@ describe('a section’s body is one inset', () => {
       for (const fn of callbacks) fn([], {} as ResizeObserver);
       // the widest content, rounded up, plus the padding jsdom reads as none
       expect(well.style.getPropertyValue('--msui-segmented-min')).toBe('121px');
-      // the line (2 × 121) past the well's width wraps it; room again unwraps it
+      // the line (2 × 121) past the strip's width makes it narrow; room again makes it a strip again
+      const strip = well.parentElement!;
+      const frame = () => new Promise((r) => setTimeout(r, 50));
       Object.defineProperty(well, 'clientWidth', { configurable: true, value: 200 });
       for (const fn of callbacks) fn([], {} as ResizeObserver);
-      expect(well.hasAttribute('data-wrap')).toBe(true);
+      await frame();
+      expect(strip.hasAttribute('data-narrow')).toBe(true);
       Object.defineProperty(well, 'clientWidth', { configurable: true, value: 260 });
       for (const fn of callbacks) fn([], {} as ResizeObserver);
-      expect(well.hasAttribute('data-wrap')).toBe(false);
+      await frame();
+      expect(strip.hasAttribute('data-narrow')).toBe(false);
     } finally {
       globalThis.ResizeObserver = Was;
     }

@@ -25,7 +25,7 @@ import {
 } from '@molstar/struct-viewer';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import type { StoryObj } from '@storybook/web-components-vite';
-import { viewerHostStyle } from '../viewer/Viewer.stories.js';
+import { viewerHostStyle } from './viewer-host.js';
 import type { ExtensionEntry } from './extension-entries.js';
 import { DesignNotes, mock } from './mock-frame.js';
 import { createRealPlugin, type RealPlugin, ServedFixtureAssets } from './real-plugin.js';

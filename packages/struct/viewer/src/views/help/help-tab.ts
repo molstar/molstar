@@ -10,7 +10,6 @@
 import { ButtonsType } from '@molstar/core/util/input/input-observer';
 import { DefaultTrackballBindings } from '@molstar/graphics/canvas3d/controls/trackball';
 import { canonicalBinding } from '@molstar/struct-plugin/events/bindings';
-import { chordOfId } from '@molstar/struct-plugin/features/keys/keymap';
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
 import type { HelpReaders } from './help-model.js';
@@ -26,7 +25,6 @@ export const DefaultHelpReaders: HelpReaders = {
   trackball: DefaultTrackballBindings,
   buttons: ButtonsType,
   canonicalBinding,
-  chordOfId,
 };
 
 export const HelpView: ViewRenderer<StructViewContext> = {

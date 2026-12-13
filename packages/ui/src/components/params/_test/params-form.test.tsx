@@ -98,13 +98,13 @@ describe('ParamsForm', () => {
     const pick = container.querySelector('button') as HTMLButtonElement;
     expect(pick.textContent).toContain('Select files…');
 
-    const files = [new File(['a'], '1tqn.cif'), new File(['b'], 'emd_2984.map')];
+    const files = [new File(['a'], 's-101.dat'), new File(['b'], 'grid-2984.dat')];
     const drop = new Event('drop', { bubbles: true, cancelable: true });
     Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files } });
     pick.dispatchEvent(drop);
     await flush();
-    expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['1tqn.cif', 'emd_2984.map']);
-    expect(pick.textContent).toContain('2 files · 1tqn.cif, emd_2984.map');
+    expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['s-101.dat', 'grid-2984.dat']);
+    expect(pick.textContent).toContain('2 files · s-101.dat, grid-2984.dat');
 
     (container.querySelector('button[aria-label=Clear]') as HTMLButtonElement).click();
     await flush();
@@ -112,14 +112,14 @@ describe('ParamsForm', () => {
     expect(pick.textContent).toContain('Select files…');
   });
 
-  it('keeps molecular files selectable in Safari without dropping MIME filters', () => {
+  it('keeps data files selectable in Safari without dropping MIME filters', () => {
     vi.stubGlobal('navigator', {
       userAgent: '(iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1',
       maxTouchPoints: 5,
     });
     try {
       const form = new ParamsFormModel({
-        model: PD.File({ accept: '.pdb,.gro' }),
+        model: PD.File({ accept: '.archive,.gro' }),
         coordinates: PD.FileList({ accept: '.xtc' }),
         image: PD.File({ accept: 'image/*' }),
       });
@@ -352,8 +352,8 @@ describe('ParamsForm', () => {
   });
 
   it("the host's help over a param's own: for its value, a description, a legend and the host's controls", async () => {
-    const theme = PD.Select('chain', [
-      ['chain', 'Chain'],
+    const theme = PD.Select('strand', [
+      ['strand', 'Strand'],
       ['uniform', 'Uniform'],
     ]);
     const form = new ParamsFormModel({ theme, plain: PD.Boolean(true) });
@@ -370,9 +370,9 @@ describe('ParamsForm', () => {
             return path === 'theme'
               ? (value: ReadonlyState<string>) =>
                   derive(value, (v): ParamHelp | undefined =>
-                    v === 'chain'
+                    v === 'strand'
                       ? {
-                          description: 'Each chain its color.',
+                          description: 'Each strand its color.',
                           legend: { kind: 'table-legend' as const, table: [['A', Color(0xff0000)] as [string, Color]] },
                           more,
                         }
@@ -391,14 +391,14 @@ describe('ParamsForm', () => {
     expect(plain.hasAttribute('data-help')).toBe(false);
     helped.click();
     await flush();
-    expect(container.textContent).toContain('Each chain its color.');
+    expect(container.textContent).toContain('Each strand its color.');
     expect(container.textContent).toContain('A');
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Show on canvas')).toBe(true);
     // a value the host has no help for: none (the ? goes)
     form.set('theme', 'uniform');
     await flush();
     expect(helped.hasAttribute('data-help')).toBe(false);
-    expect(container.textContent).not.toContain('Each chain its color.');
+    expect(container.textContent).not.toContain('Each strand its color.');
     container.remove();
   });
 

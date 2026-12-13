@@ -71,6 +71,8 @@ export interface HeaderFacts {
   readonly hiddenTracks: readonly HiddenTrack[];
   /** The section has groups of tracks (its menu's Collapse all and Expand all groups). */
   readonly groups?: boolean;
+  /** A tracks or text section's fold to one line now (its menu's Fold or Open); absent: it has no line form. */
+  readonly fold?: 'folded' | 'open';
   /** The element a menu was opened on (`on: 'element'`): its layer and key. */
   readonly element?: HeaderElement;
   /**
@@ -301,6 +303,7 @@ export const HeaderEntryNames = {
   allBlocks: 'seq:all-blocks',
   tree: 'seq:tree',
   collapseGroups: 'seq:collapse-groups',
+  fold: 'seq:fold',
   expandGroups: 'seq:expand-groups',
 } as const;
 
@@ -455,6 +458,17 @@ export const BuiltInHeaderEntries: readonly HeaderActionEntry[] = /* @__PURE__ *
       command: 'section.collapse',
       slot: false,
       when: (f) => f.linear,
+    },
+    // a section folded to one line or opened (`section.fold`, session state)
+    {
+      name: HeaderEntryNames.fold,
+      on: 'section',
+      order: 7.05,
+      label: (f) => (f.fold === 'folded' ? 'Open' : 'Fold'),
+      command: 'section.fold',
+      slot: false,
+      when: (f) => f.fold !== undefined,
+      args: (f) => ({ section: f.section, folded: f.fold !== 'folded' }),
     },
     // a block's (genome coordinates: its label's menu, Shift+F10 on it): turned over, shown alone, every block again
     // a section with groups of tracks: every group folded or opened (`groups.*`, one jump each)

@@ -99,4 +99,6 @@ export {
   RefsId,
   refAddresses,
   refPrefix,
+  refsAsText,
+  refText,
 } from './refs.js';

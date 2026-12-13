@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A short seeded fuzz of the readers (testing.md "Parsers and readers"): random text and mutations of valid text,
+// A short seeded fuzz of the readers (_spec/README.md "Tests", Quick): random text and mutations of valid text,
 // a small fixed count in the quick lane. A reader never throws: it gives a tree, or issues.
 
 import { describe, expect, it } from 'vitest';

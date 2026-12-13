@@ -69,10 +69,11 @@ is loaded (`when`).
   `nobutton` group or subgroup (a `nobutton` group's subgroups are rows of their own, at its place), no dominant group's
   subgroups, only masters something uses, an `indent` master a level deeper.
 - **Rows as Scene's**: the kind icon or the chevron, the label, the muted line, the eye where a row shows or hides
-  something (a hidden row dimmed, its eye kept), busy while its command runs (ui's `Pending`), the "…" (the row's menu,
-  a right-click's too: Go to the view; Previous and Next frame; Show this frame; Show, Hide, Turn on or off). Keys are
-  the tree's: Space the eye, Enter the press. Every action is a `kinemage.*` command run as the person's: a step Undo
-  takes back (a view: the camera's, no step).
+  something (a toggle of one name, "Visibility of <label>", a master's too, pressed while shown or on: ui's styles §10,
+  an eye; a hidden row dimmed, its eye kept), busy while its command runs (ui's `Pending`), the "…" (the row's menu, a
+  right-click's too: Go to the view; Previous and Next frame; Show this frame; Show, Hide, Turn on or off). Keys are the
+  tree's: Space the eye, Enter the press. Every action is a `kinemage.*` command run as the person's: a step Undo takes
+  back (a view: the camera's, no step).
 - **Its model** (`struct/panel-model.ts`, `KinemagePanelModel`): DOM-free, over the plugin part's model; the rows
   flattened by what is open (`flattenTree`, kept by key and value), the open rows (open at start: the kinemages, Views,
   Frames, Masters), the picked row, the work per row, the menus and the steps. Tested headless.

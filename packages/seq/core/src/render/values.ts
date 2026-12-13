@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import type { ValuesTable } from '@molstar/seq-core/data';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer } from '@molstar/seq-core/view';
@@ -144,7 +145,8 @@ export const ValuesType: LayerType<ValuesPrep, ValuesLay> = {
         ? ([d[0], d[1]] as const)
         : undefined;
     const e = layer.params.encoding;
-    const scale = typeof layer.params.scale === 'string' ? layer.params.scale : undefined;
+    const written = refsAsText(layer.params.scale);
+    const scale = typeof written === 'string' ? written : undefined;
     return {
       encoding: e === 'line' || e === 'area' || e === 'points' ? e : 'bars',
       ...(src ? { src } : {}),

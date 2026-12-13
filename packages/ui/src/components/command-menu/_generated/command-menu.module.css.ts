@@ -37,7 +37,6 @@ export const classes = {
   'shared': 'msui-command-menu-shared',
   'sharedOption': 'msui-command-menu-sharedOption',
   'sharedTitle': 'msui-command-menu-sharedTitle',
-  'srOnly': 'msui-command-menu-srOnly',
   'tail': 'msui-command-menu-tail',
   'through': 'msui-command-menu-through',
 } as const;
@@ -372,15 +371,6 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
   color: var(--msui-text-subtle);
   font: inherit;
   font-size: var(--msui-text-xs);
-}
-
-.msui-command-menu-srOnly {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
 }
 }
 `);

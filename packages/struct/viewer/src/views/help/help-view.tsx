@@ -64,11 +64,11 @@ export const helpPanel = (readers: HelpReaders) =>
     const { plugin, viewer } = ctx;
     const model = new HelpModel(plugin, (id, args) => viewer.run(id, args ?? {}), readers);
     onCleanup(() => model.dispose());
-    // what a change of keys said, also as a status line (the view's own live region speaks it)
+    // what a change of keys said, also as a status line, shown and not said: the help view says it (one path speaks)
     let said = '';
     watch([model.keys.said], () => {
       const text = model.keys.said.value;
-      if (text && text !== said) viewer.status.post(text.trim());
+      if (text && text !== said) viewer.status.post(text.trim(), 'info', { spoken: false });
       said = text;
     });
     return (

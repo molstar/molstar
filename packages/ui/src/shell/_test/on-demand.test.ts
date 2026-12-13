@@ -55,6 +55,19 @@ describe('on-demand views (shell §2, hidden views)', () => {
     expect(viewOpen(s.layout.value, 'plot')).toBe(false);
   });
 
+  it('closed in a pane of the main area, its view below gone: the pane’s group is not folded (it has no fold place)', () => {
+    const s = shell();
+    s.split('snapshots', 'right');
+    const pane = findView(s.layout.value, 'snapshots')!.group.id;
+    s.show('story', { target: { kind: 'tab', group: pane } });
+    expect(findView(s.layout.value, 'story')!.group.id).toBe(pane);
+    s.show('snapshots');
+    s.show('story');
+    s.close('snapshots');
+    s.close('story');
+    expect(findView(s.layout.value, 'story')!.group.fold).toBeUndefined();
+  });
+
   it('close goes back to the view it was shown over; with none, the group folds', () => {
     const s = shell();
     s.show('snapshots');
@@ -62,12 +75,12 @@ describe('on-demand views (shell §2, hidden views)', () => {
     s.close('story');
     expect(s.shows('story')).toBe(false);
     expect(railGroup(s.layout.value)).toMatchObject({ active: 'snapshots' });
-    expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     // shown from a folded panel: closing it folds the panel again
-    s.collapse(railGroup(s.layout.value)!.id);
+    s.fold(railGroup(s.layout.value)!.id);
     s.show('story');
     s.close('story');
-    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
   });
 
   it('a saved layout leaves them out; a restore and a reset place them hidden', () => {
@@ -91,12 +104,15 @@ describe('on-demand views (shell §2, hidden views)', () => {
     expect(ids).not.toContain('show:story');
   });
 
-  it('a window holding one closes it back home, hidden', () => {
+  it('a window holding one closes it hidden in the window, where Put back returns it (one close rule)', () => {
     const s = shell();
     s.show('plot');
     s.float('plot');
     s.close('plot');
-    expect(findView(s.layout.value, 'plot')?.window).toBeUndefined();
+    expect(findView(s.layout.value, 'plot')?.window).toBeDefined();
     expect(s.shows('plot')).toBe(false);
+    s.show('plot');
+    expect(findView(s.layout.value, 'plot')?.window).toBeDefined();
+    expect(s.shows('plot')).toBe(true);
   });
 });

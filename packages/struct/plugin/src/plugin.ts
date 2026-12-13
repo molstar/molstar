@@ -19,6 +19,8 @@ import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/comma
 import { addComposed, BehaviorRegistry } from './behaviors/registry.js';
 import type { CommandRunEvent } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
+import { registerStructIcons } from './commands/icons.js';
+import { addStructLabelWords } from './commands/label-words.js';
 import { createApi } from './commands/api.js';
 import { Generated, type GeneratedCommands } from './commands/menu-generated.js';
 import { MenuHost } from './commands/menu-host.js';
@@ -144,6 +146,10 @@ export async function createStructPlugin(
 ): Promise<StructPlugin> {
   // The message texts first (plugin › Codes): every message below is made after they exist.
   await loadCodeCatalog();
+  // The glyphs the commands name and the words their labels write (plugin › Commands, Icons, Label words), before any
+  // command is made.
+  registerStructIcons();
+  addStructLabelWords();
   const config = applyConfigPatch(DefaultStructPluginConfig(), spec.config);
   const composition = compose(spec);
   const eager = composition.parts.filter((p): p is StructFeature => !isLazy(p));

@@ -15,10 +15,10 @@ export default meta;
 
 /** Label lines as the engine writes them (`html`), then what is never made into markup. */
 const engine = [
-  '<b>ALA 23</b> | A | 1cbs',
-  '<small>[ALA]</small> <b>23</b> · C<sub>α</sub>',
-  '<b>Fe</b><sup>3+</sup> <small>HEM 201 | A</small>',
-  'Distance <b>3.42 Å</b><br><small>N of ARG 111 · O1 of REA 200</small>',
+  '<b>Item 23</b> | A | s-102',
+  '<small>[item]</small> <b>23</b> · x<sub>i</sub>',
+  '<b>Fe</b><sup>3+</sup> <small>TAG 201 | A</small>',
+  'Distance <b>3.42 nm</b><br><small>N of P 111 · Q1 of R 200</small>',
   '<i>Homo sapiens</i> · <small>model 1 of 20</small>',
 ];
 const unsafe = [

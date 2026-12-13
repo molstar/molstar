@@ -10,6 +10,7 @@
 // (`DefaultPluginSpec` and the `MolViewSpec` behavior), each with the canvas tests' stand-in canvas, whose props the
 // runtime and the look read and write (no GL).
 
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { MVSData } from '@molstar/mvs';
 import { MolViewSpecBehavior } from '@molstar/mvs/behavior';
@@ -56,8 +57,9 @@ export async function structOn(id: StoryId): Promise<StructPluginInternals> {
     replace: true,
     fixtures: [Fixture],
   })) as StructPluginInternals;
-  // as a viewer does: the view attached, the load started at once
-  await q.attachCanvas(standInCanvasHost().host);
+  // as a viewer does: the view attached (its canvas listing the built-in effects, as the page's and the headless
+  // hosts compose them), the load started at once
+  await q.attachCanvas(standInCanvasHost(undefined, { effects: DefaultCanvasEffects }).host);
   const r = await q.api.data.loadMvs({ data: offlineStory(id), camera: 'keep' });
   if (!r.ok) throw new Error(r.message);
   await q.settle();

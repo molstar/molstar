@@ -12,7 +12,7 @@ import { classes } from './_generated/caption.module.css.js';
 export interface CaptionProps {
   /** What the control below sets ("Type", "Color"): muted. */
   label: string;
-  /** Its current value in words ("Cartoon"): strong; also a value the strip below has no shortcut for. */
+  /** Its current value in words ("Outline"): strong; also a value the strip below has no shortcut for. */
   value: MaybeReactive<string | undefined>;
   /** The label's id: the strip below is named by it (`aria-labelledby`). */
   id?: string;

@@ -16,6 +16,7 @@ import type { SpecModel, ViewModel } from '@molstar/seq-viewer/models';
 import type { EditOrigin } from '@molstar/seq-viewer/ports';
 import type { BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import { loadGroups } from '@molstar/seq-core/render';
 import { withViewKind } from '@molstar/seq-core/resolve';
 import { holdsGroup } from '@molstar/seq-core/view';
 
@@ -26,6 +27,8 @@ export interface GroupsContext {
   readonly origin?: EditOrigin;
   /** `layer.lanes`: a ranges layer's lanes, `packed` or `one` (its `address` the layer's). */
   readonly lanes?: 'packed' | 'one';
+  /** `section.fold`: folded to one line (true) or opened (false); absent, the other of what it is. */
+  readonly folded?: boolean;
 }
 
 export const GroupsCommandIds = {
@@ -34,6 +37,7 @@ export const GroupsCommandIds = {
   expandAll: 'groups.expandAll',
   keep: 'groups.keep',
   lanes: 'layer.lanes',
+  fold: 'section.fold',
 } as const;
 
 export interface GroupsBehavior {
@@ -107,6 +111,21 @@ export function groupsBehavior(spec: SpecModel, view: ViewModel): GroupsBehavior
       }),
   });
 
+  // a section folded to one line or opened (session state, a hand's move): its `when` here, its run the body's, after
+  // render's groups chunk (its line's drawing: a spec with no group and no `folded` has loaded neither)
+  commands.push({
+    id: GroupsCommandIds.fold,
+    title: 'Fold a section to one line or open it',
+    category: 'Groups',
+    when: (ctx) =>
+      disposed ? 'The viewer is retired' : foldableSection(view, ctx.section) ? true : 'No section to fold there',
+    run: (args, ctx, signal) =>
+      Promise.all([loadBody(), loadGroups()]).then(() => {
+        const c = of(GroupsCommandIds.fold);
+        return c ? c.run(args, ctx, signal) : { message: 'The viewer is retired' };
+      }),
+  });
+
   return {
     commands,
     composed(v) {
@@ -119,6 +138,13 @@ export function groupsBehavior(spec: SpecModel, view: ViewModel): GroupsBehavior
       body?.dispose();
     },
   };
+}
+
+/** A tracks or text section with no blocks (one that folds to a line), by its address. */
+export function foldableSection(view: ViewModel, address: string | undefined) {
+  return view.resolved.value?.sections.find(
+    (s) => s.address === address && !s.blocks && (s.layout === 'tracks' || s.layout === 'text'),
+  );
 }
 
 /** A section's track groups folded and opened (_spec/README.md "Behaviors", Groups). */

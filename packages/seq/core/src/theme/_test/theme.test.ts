@@ -8,7 +8,7 @@
 // hash's known vectors and its stability, a dictionary code's color its value's), forms compiled to channels, schemes
 // (fit, substitution, dark variants), legends (merge, Mol*'s types) and MolViewSpec's palettes both ways.
 
-import { categoryColumn } from '@molstar/core/repr/tree';
+import { type AddressAtom, address, categoryColumn } from '@molstar/core/repr/tree';
 import { Color } from '@molstar/core/util/color/color';
 import {
   hashValueUtf8,
@@ -192,6 +192,19 @@ describe('forms', () => {
     const e = env();
     expect(compileChannel('line', 'squiggly', 'solid', e).constant).toBeUndefined();
     expect(e.issues).toEqual(['seq.render.line-style']);
+  });
+
+  it('a rule on a location ref: its legend label reads the ref as text, an address atom as a string', () => {
+    const rules = (at: string | AddressAtom): ThemeNode => ({
+      kind: 'rules',
+      params: { else: '#cccccc' },
+      args: [{ kind: 'rule', params: { when: [{ kind: 'in', args: [at] }], value: '#0053d6' } }],
+    });
+    const e = () => env({ locate: () => [0, 10] });
+    const label = (at: string | AddressAtom) =>
+      (color(rules(at), e()).legend as { items: { label: string }[] }).items[0].label;
+    expect(label(address('/data/p'))).toBe(label('/data/p'));
+    expect(label(address('/data/p'))).toContain('/data/p');
   });
 
   it('rules: the first that holds gives its value; a comparison across types never holds; else, then the default', () => {

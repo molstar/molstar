@@ -18,7 +18,13 @@ import {
 } from '@molstar/seq-core/view';
 import { axisKey, axisTotal, positionAt } from './axis.js';
 import type { ViewBands } from './view-bands.js';
-import { foldsEqual, type GroupFolds, type ViewGroupFolds } from './view-folds.js';
+import {
+  foldsEqual,
+  type GroupFolds,
+  type SectionFolds,
+  type ViewGroupFolds,
+  type ViewSectionFolds,
+} from './view-folds.js';
 import { centerOffset, DetachedPrefix, type Group, type SectionState } from './view-groups.js';
 
 // The view's history of jumps (_spec/README.md "ViewModel", History): a step is every group's range with its axis's
@@ -67,6 +73,8 @@ export interface Snapshot {
   readonly ys: ReadonlyMap<string, { readonly start: number; readonly end: number }>;
   /** Each section's folded track groups (the session's sets; a bulk fold and a reveal are jumps, back restores them). */
   readonly folds?: GroupFolds;
+  /** Each section the reader folded to its line or opened (a step keeps them as it keeps the groups' folds). */
+  readonly sectionFolds?: SectionFolds;
   /** The Location the jump that left the view here named, while no hand moved it since (`ViewModel.lastJump`). */
   readonly location?: Location;
   /**
@@ -139,6 +147,7 @@ export function snapshotsEqual(a: Snapshot, b: Snapshot): boolean {
   }
   for (const [k, v] of a.bands) if (!sameBand(v, b.bands.get(k))) return false;
   if (!foldsEqual(a.folds, b.folds)) return false;
+  if (!foldsEqual(a.sectionFolds, b.sectionFolds)) return false;
   if (a.ys.size !== b.ys.size) return false;
   for (const [k, v] of a.ys) {
     const w = b.ys.get(k);
@@ -153,6 +162,7 @@ export function snapshotOf(
   sections: ReadonlyMap<string, SectionState>,
   bands: ViewBands,
   folds?: ViewGroupFolds,
+  sectionFolds?: ViewSectionFolds,
 ): Snapshot {
   const out = new Map<string, Kept>();
   for (const g of groups.values()) {
@@ -180,7 +190,13 @@ export function snapshotOf(
   // a grid's own y window (`follow_y: none`); a y that follows a section is kept by that section's group
   const ys = new Map<string, { start: number; end: number }>();
   for (const [address, s] of sections) if (s.y) ys.set(address, { ...s.y });
-  return { groups: out, bands: kept, ys, ...(folds?.value.size ? { folds: folds.value } : {}) };
+  return {
+    groups: out,
+    bands: kept,
+    ys,
+    ...(folds?.value.size ? { folds: folds.value } : {}),
+    ...(sectionFolds?.value.size ? { sectionFolds: sectionFolds.value } : {}),
+  };
 }
 
 /**
@@ -246,7 +262,13 @@ export function restoredOf(
     if (key.startsWith(DetachedPrefix) && !out.has(key) && detachable(sections, key)) out.set(key, v);
   const ys = new Map<string, { start: number; end: number }>();
   for (const [address, y] of snap.ys) if (ownY(address)) ys.set(address, y);
-  return { groups: out, bands: snap.bands, ys, ...(snap.folds ? { folds: snap.folds } : {}) };
+  return {
+    groups: out,
+    bands: snap.bands,
+    ys,
+    ...(snap.folds ? { folds: snap.folds } : {}),
+    ...(snap.sectionFolds ? { sectionFolds: snap.sectionFolds } : {}),
+  };
 }
 
 /**
@@ -261,9 +283,11 @@ export function restoreInto(
   bands: ViewBands,
   ownY: (section: string) => boolean,
   folds?: ViewGroupFolds,
+  sectionFolds?: ViewSectionFolds,
 ): void {
-  // the folded groups as kept (none kept: every section's groups' `collapsed`)
+  // the folded groups as kept (none kept: every section's groups' `collapsed`), and the sections' folds
   folds?.replace(snap.folds ?? new Map());
+  sectionFolds?.replace(snap.sectionFolds ?? new Map());
   // each band at its kept top row's place under its kept folds and zoom, clamped; a band it had none of has none
   const map = new Map<string, BandViewport>();
   for (const [track, k] of snap.bands) {

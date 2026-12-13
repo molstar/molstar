@@ -45,8 +45,8 @@ Options: `--tier` (`0,A,B` by default; `C` with a dataset), `--dataset` (`ccd`, 
   Excluded components in a table of their own.
 - `baseline/<dataset>/<connectivity>/<hydrogens>/<tier>.json`, committed: the counts per bucket, and for a dataset the
   rows not passing with their bucket (the whole CCD's stay local: `out/baseline/`, written by `baseline.ts` too). A full
-  run is compared with its baseline's counts, and every run by row when the rows are at hand: regressions (pass < known
-  < fail, unsanitizable < error), improvements, and rows in or out of `excluded`, printed and in `<tier>.json`.
+  run is compared with its baseline's counts, and every run by row when the rows are at hand: regressions (pass < fail,
+  unsanitizable < error), improvements, and rows in or out of `excluded`, printed and in `<tier>.json`.
 - `datasets/<name>.json`: a dataset from the literature, its source and its (entry, component) pairs, run in tier C's
   pipeline on the first complete copy, linked or not; a pair `"tier": "B"`, with its reason, judged on the CCD's model
   coordinates when they come from that entry (plan §6). `labute2005.json`: the 189 pairs of the v5 manifest.
@@ -62,8 +62,9 @@ Options: `--tier` (`0,A,B` by default; `C` with a dataset), `--dataset` (`ccd`, 
 
 In tiers A and B, H are removed (`--hydrogens stripped`) or kept (`kept`: the doubles placed with H present, NAD+
 against NADH; protonation and charge are not judged, the layers compared are the same). Stereo layers are not compared
-(plan §5). `manifest.json` lists known cases with their reason (`known`, not failures), by component or by a dataset's
-row (`<entry>_<component>`: the v5 `skipBonds` reasons of Labute 2005).
+(plan §5). `manifest.json` holds notes, by component or by a dataset's row (`<entry>_<component>`: the v5 `skipBonds`
+reasons of Labute 2005): a note explains a row in the report and the JSON, its bucket unchanged, so the counts stay
+whole.
 
 Tier 0 checks the pipeline (writer, charge model, RDKit) against the CCD's InChI: a mismatch there is a benchmark bug or
 a CCD inconsistency. Tiers A and B compare with RDKit's identifiers of the same atoms with the CCD's orders

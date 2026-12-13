@@ -9,6 +9,8 @@
 // fresh value (`DefaultStructViewerSpec`).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconRef } from '@molstar/ui/components/icon/icon';
 import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
@@ -63,6 +65,8 @@ export interface RailTabPart extends PartBase {
   readonly fill?: boolean;
   /** Its header when it differs from its label: a view (Home's wordmark). */
   readonly heading?: (viewer: StructViewer) => Child;
+  /** What goes in its header after its title (Selection's Queries; ui shell's `actions`). */
+  readonly actions?: (viewer: StructViewer) => Child;
 }
 
 /**
@@ -119,8 +123,13 @@ export interface StageTopPart extends PartBase {
    * `maxShare` of the stage, until the person drags one (kept as `heightPx`'s), and follows it while shown.
    */
   contentHeight?(viewer: StructViewer): ReadonlyState<number | undefined>;
-  /** The most of the stage's height a band fitting its content takes (default `BandMaxShare`): past it, it scrolls. */
+  /**
+   * The most of the stage's height a band fitting its content takes (default the shell's 0.4; the shell's `band.maxShare`
+   * is one for every band: the least the parts give): past it, it scrolls.
+   */
   readonly maxShare?: number;
+  /** Px from the band's top right to its fold and menu, lining them up with its content (ui shell §2.1, Bands). */
+  readonly endInset?: { readonly x?: number; readonly y?: number };
 }
 
 /** A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` under More. */
@@ -286,14 +295,11 @@ export interface SceneOtherRowPart {
     /** Why it cannot run now (a read the policy refuses): Open and the primary action disabled, the reason their tip. */
     refused?(on: SceneOtherRowOn): ReadonlyState<string | undefined>;
   };
-  /** The folded body: in the inspector while the row is picked and its fold open. */
-  readonly view?: ViewRenderer<SceneOtherRowContext>;
   /**
-   * A compact body under its row in the tree (one row high: a select, a line with a button), folded with the row (open
-   * until the person folds it); mounted while the row is open and drawn, its pending edit cancelled as it unmounts.
-   * The full body stays the inspector's (`view`).
+   * Its body: in the inspector while the row is picked, never in the tree (a tree row is data; its actions are its
+   * buttons, its menu, Enter, a double-click and the inspector: viewer › Scene › Other rows).
    */
-  readonly compact?: ViewRenderer<SceneOtherRowContext>;
+  readonly view?: ViewRenderer<SceneOtherRowContext>;
 }
 
 /** A lazy viewer part's row, declared before its code loads (drawn as its label, a placeholder and Retry). */
@@ -311,7 +317,7 @@ export interface StructViewerExtension {
 /**
  * A lazy viewer part: its Scene other rows declared (`stub`), drawn as placeholders until its plugin part loads; then
  * `load` brings its rows (each over the stub of its id). Its other places are given whole in the stub, composed at
- * creation as an eager part's (their views the part's own chunks, `chunkView`: the start carries their ids, labels and
+ * creation as an eager part's (their views the part's own chunks, the shell's `lazyView`: the start carries their ids, labels and
  * `when`s only).
  */
 export interface LazyStructViewerExtension {
@@ -395,8 +401,24 @@ export interface StructViewerLayoutSpec {
   readonly cornerRowBelowPx?: number;
 }
 
+/**
+ * What the page's canvas draws (viewer › Ports › Canvas host): its effects (`Canvas3DOptions.effects`) and its
+ * context's optional passes (`Canvas3DContext.Attribs.passes`); one left out is the built-in set (`DefaultCanvasEffects`,
+ * `DefaultPasses`). Settings shows only the rows of what it draws (viewer › Looks › Canvas settings, What the canvas
+ * draws).
+ */
+export interface StructViewerCanvasSpec {
+  readonly effects?: EffectList | Iterable<CanvasEffect>;
+  readonly passes?: PassRegistry | PassSet;
+}
+
 export interface StructViewerSpec {
   readonly layout?: StructViewerLayoutSpec;
+  /**
+   * What the canvas draws: its effects and optional passes; left out (the default spec), the full sets, composed by the
+   * canvas host (`domCanvasHost`), so a module reading the spec never loads the effects' code.
+   */
+  readonly canvas?: StructViewerCanvasSpec;
   /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */
   readonly theme?: UiTheme;
   /**

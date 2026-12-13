@@ -28,20 +28,20 @@ async function session(history: HistoryModel<Record<string, string>>, scene: { v
   const set = (key: string, value: string) => async () => {
     scene.value = { ...scene.value, [key]: value };
   };
-  await history.run('Load 1tqn', person, set('structure', '1tqn'));
-  await history.run('Color by chain', person, set('color', 'chain'));
+  await history.run('Load s-101', person, set('sample', 's-101'));
+  await history.run('Color by strand', person, set('color', 'strand'));
   history.invalidate('The scene changed outside the history: a plugin call');
   await history.run('Change the background', person, set('background', 'white'));
-  const end = history.beginGroup('Make the ligand stand out', agent);
-  await history.run('Select HEM', agent, set('selection', 'HEM'));
-  await history.run('Ball and stick on HEM', agent, set('ligand', 'ball-and-stick'));
-  await history.run('Focus HEM', agent, set('focus', 'HEM'));
+  const end = history.beginGroup('Make the cluster stand out', agent);
+  await history.run('Select TAG', agent, set('selection', 'TAG'));
+  await history.run('Ball and stick on TAG', agent, set('cluster', 'dots-and-lines'));
+  await history.run('Focus TAG', agent, set('focus', 'TAG'));
   end();
   await history.group('Apply the preset', script, async (ctx) => {
-    await history.run('Cartoon', script, set('polymer', 'cartoon'), { within: ctx });
-    await history.run('Surface', script, set('surface', 'molecular'), { within: ctx });
+    await history.run('Outline', script, set('body', 'outline'), { within: ctx });
+    await history.run('Surface', script, set('surface', 'data'), { within: ctx });
   });
-  await history.run('Hide the water', person, set('water', 'hidden'));
+  await history.run('Hide the haze', person, set('haze', 'hidden'));
   await history.undo();
 }
 

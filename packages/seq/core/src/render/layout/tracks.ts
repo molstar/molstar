@@ -113,6 +113,7 @@ export function sameWindow(a: Viewport | undefined, b: Viewport | undefined): bo
     a.end === b.end &&
     (a.top ?? 0) === (b.top ?? 0) &&
     a.groups === b.groups &&
+    a.folded === b.folded &&
     sameBands(a.bands, b.bands)
   );
 }
@@ -190,6 +191,8 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
     if (band < 0) {
       if (strip < 0 && (pass === 'labels' || pass === 'tip')) drawSectionHeader(out, s, pass, emphasis);
       if (strip < 0 && pass === 'labels' && s.groups) GroupsHooks.draw?.(out, s);
+      // a folded section's header over its line (_spec/README.md "Render", Track groups, A folded section)
+      if (strip < 0 && pass === 'labels' && s.line) GroupsHooks.drawLine?.(out, s);
       return;
     }
     if (pass !== 'labels' && pass !== 'tip') return;
@@ -206,6 +209,7 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
     drawTrackHeader(out, s, t, pass, emphasis, dy);
   },
   hitChrome(s, x, y, hover, touch) {
+    if (s.line) return GroupsHooks.hitLine?.(s, x, y);
     const h = hitHeaders(s, x, y, hover, touch);
     if (!s.groups || (h && h.target !== 'header-label')) return h;
     // a folded group's row: its label column is the group's header (a slot or a state there stays the row's)

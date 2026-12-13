@@ -10,7 +10,7 @@
 // gate): this file runs isolated.
 
 import { SeqCoreConfig } from '@molstar/seq-core/context';
-import { createSeqSpec } from '@molstar/seq-core/lang';
+import { createSeqSpec, refText } from '@molstar/seq-core/lang';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
@@ -126,7 +126,7 @@ describe('the track’s "n filtered" chip', () => {
     const track = v.spec.root.value
       .children!.find((c) => c.id === 'views')!
       .children![0].children![0].children!.find((c) => c.id === 'domains')!;
-    expect(track.children!.map((l) => l.params!.data)).toEqual(['/data/domains', '/data/domains']);
+    expect(track.children!.map((l) => refText(l.params!.data))).toEqual(['/data/domains', '/data/domains']);
     expect(patches).toBe(1);
   });
 });

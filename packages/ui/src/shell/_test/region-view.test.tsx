@@ -25,7 +25,7 @@ const views = () => [
   probeView('home', { place: 'head', order: 0 }),
   probeView('stage', { title: 'Stage B', canvas: true, home: 'stage', instances: 'many' }),
   probeView('plot', { home: 'stage', region: { side: 'bottom' } }),
-  probeView('seq', { title: 'Sequence', home: 'top' }),
+  probeView('seq', { title: 'Sequence', home: 'band' }),
 ];
 const content = (m: ReturnType<typeof mountShell>) => m.q('[data-pane="content"]')!;
 const pane = (m: ReturnType<typeof mountShell>, ref: string) =>
@@ -68,8 +68,37 @@ describe('the main area’s region', () => {
     m.dispose();
   });
 
-  it('the pane pressed or focused is the active one, marked while there are several', () => {
-    const m = mountShell(views());
+  it('the active pane’s mark is off by default; with peers named, only they count, a panel beside the content not', () => {
+    const off = mountShell(views());
+    off.shell.show('stage', { key: 'b' });
+    flush();
+    expect(off.qa('[data-pane][data-active]')).toHaveLength(0);
+    off.dispose();
+    // The stages are peers (the content and a stage instance); the plot is a panel.
+    const stages = (p: string) => p === 'content' || p.startsWith('stage#');
+    const m = mountShell(views(), {}, { paneMark: stages });
+    m.shell.show('plot');
+    flush();
+    // the content and a panel: one peer, no mark
+    expect(m.qa('[data-pane]')).toHaveLength(2);
+    expect(m.qa('[data-pane][data-active]')).toHaveLength(0);
+    m.shell.show('stage', { key: 'b' });
+    flush();
+    expect(content(m).hasAttribute('data-active')).toBe(true);
+    m.q('[data-input="plot"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    // the plot active: not a peer, so nothing is marked
+    expect(m.shell.activePane.value).toBe('plot');
+    expect(m.qa('[data-pane][data-active]')).toHaveLength(0);
+    m.q('[data-input="stage"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    expect(pane(m, 'stage#b')!.hasAttribute('data-active')).toBe(true);
+    expect(m.qa('[data-pane][data-active]')).toHaveLength(1);
+    m.dispose();
+  });
+
+  it('the pane pressed or focused is the active one, marked while there are several (`paneMark` on)', () => {
+    const m = mountShell(views(), {}, { paneMark: true });
     m.shell.show('stage', { key: 'b' });
     flush();
     m.q('[data-input="stage"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -240,30 +269,21 @@ describe('the main area’s region', () => {
     m.dispose();
   });
 
-  it('the top overlay: the view’s body where the app places it (a band slot), no header', () => {
-    const m = mountShell(
-      views(),
-      { top: 'overlay' },
-      {
-        main: ({ top }) => (
-          <div data-app-main="">
-            <div data-band-slot="">{top()}</div>
-            scene
-          </div>
-        ),
-      },
-    );
+  it('a band home: the view’s body in a band over the content, outside its pane, no header', () => {
+    const m = mountShell(views());
     m.shell.show('seq');
     flush();
-    expect(mainNode(m.shell.layout.value).top?.views).toEqual(['seq']);
+    expect(mainNode(m.shell.layout.value).bands?.map((b) => b.views)).toEqual([['seq']]);
     const frame = m.frame('seq')!;
-    expect(frame.closest('[data-band-slot]')).not.toBeNull();
+    expect(frame.closest('[data-band-body]')).not.toBeNull();
+    expect(content(m).contains(frame)).toBe(false);
     expect(frame.querySelector('header')!.hidden).toBe(true);
     m.dispose();
   });
 
-  it('the pane menu: maximize, float, close; a view elsewhere offers the main view', () => {
-    const m = mountShell(views());
+  it('the pane menu: maximize, float, close; a view elsewhere offers Move to', () => {
+    // every view movable: the menus' layout rows show (docking L1)
+    const m = mountShell(views(), { moves: 'all' });
     m.shell.show('home');
     m.shell.show('stage', { key: 'b' });
     flush();
@@ -271,10 +291,10 @@ describe('the main area’s region', () => {
     right.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     flush();
     const labels = () => [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].map((r) => r.textContent);
-    expect(labels()).toContain('Beside the main view');
-    [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')]
-      .find((r) => r.textContent === 'Beside the main view')!
-      .click();
+    // the placements on the stage are Move to's rows (move-to.test.tsx); placed beside, it is a pane
+    expect(labels()).toContain('Move to');
+    key(document.activeElement!, 'Escape');
+    m.shell.place('home', 'beside', 'right', { by: 'person' });
     flush();
     expect(pane(m, 'home')).not.toBeNull();
     m.frame('home')!

@@ -8,10 +8,11 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { until } from '@molstar/test-harness/wait';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommandDefinition } from '../../../commands/types.js';
 import { flush } from '../../../dom/index.js';
+import { flushAnnouncements } from '../../../dom/announce.js';
+import { announcerRegion } from '../../../testing/announcer.js';
 import { manager, mount, tick } from './fixture.js';
 
 // ARIA (commands §5): a modal dialog; the input a combobox that keeps the focus and names the highlighted option; rows
@@ -35,7 +36,7 @@ function setup(extra = 0, passThrough = false) {
   const m = manager([
     command('view.reset', 'Reset the camera', 'View'),
     command('view.focus', 'Focus on selection', 'View'),
-    command('look.cartoon', 'Show as cartoon', 'Look'),
+    command('look.outline', 'Show as outline', 'Look'),
     ...Array.from({ length: extra }, (_, i) => command(`more.c${i}`, `Command ${i}`, 'More')),
   ]);
   const opener = document.createElement('button');
@@ -81,13 +82,30 @@ describe('the command menu’s accessibility', () => {
 
   it('says what a search found, once the typing pauses, and when nothing matches', async () => {
     const { t } = setup();
-    const status = t.container.querySelector('[role=status]')!;
-    expect(status.getAttribute('aria-live')).toBe('polite');
-    t.type('cartoon');
-    await until(() => expect(status.textContent).toBe('1 result'));
-    t.type('zzzz');
-    await until(() => expect(status.textContent).toBe('Nothing matches.'));
-    expect(t.input().hasAttribute('aria-activedescendant')).toBe(false);
+    // said by the announcer (dom §7), in a region inside the menu's modal (a reader prunes what is outside it), the
+    // page's body holding none
+    const modal = t.container.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]')!;
+    const said = () => {
+      flushAnnouncements();
+      return announcerRegion('polite', modal)?.textContent ?? '';
+    };
+    // the announcement waits 400 ms of quiet: fake time, advanced past it
+    vi.useFakeTimers();
+    try {
+      t.type('outline');
+      await vi.advanceTimersByTimeAsync(399);
+      expect(said()).toBe('');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(said()).toBe('1 result');
+      expect(announcerRegion('polite', modal)!.parentElement).toBe(modal);
+      expect(announcerRegion()).toBeUndefined();
+      t.type('zzzz');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(said()).toBe('Nothing matches.');
+      expect(t.input().hasAttribute('aria-activedescendant')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is modal: Tab stays inside, and closing gives the focus back to what opened it', async () => {

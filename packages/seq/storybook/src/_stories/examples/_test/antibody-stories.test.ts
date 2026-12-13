@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refAddresses } from '@molstar/seq-core/lang';
 import { readFileSync } from 'node:fs';
 import { hashNode, resolveAddress } from '@molstar/core/repr/tree';
 import { DarkTokens, LightTokens, type RowsLay, type RulerLay, recordDrawLists } from '@molstar/seq-core/render';
@@ -346,7 +347,7 @@ describe('Antibody: the editing views', () => {
     // the panel lists it
     expect(bookmarkLines(s.viewer).slice(-2)).toEqual([
       'Bookmarks (1):',
-      `  Heavy CDR3 [cdr-h3] #d62728: ${Array.isArray(to) ? to.join(', ') : to}`,
+      `  Heavy CDR3 [cdr-h3] #d62728: ${refAddresses(refNode()!).join(', ')}`,
     ]);
     expect(await remove(s, 'cdr-h3')).toBe('Removed');
     // the ref node is gone from the spec, the selection kept

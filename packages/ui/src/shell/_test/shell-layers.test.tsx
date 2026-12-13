@@ -9,12 +9,20 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { flush, flushFrame } from '../../dom/index.js';
+import { Icon } from '../../components/icon/icon.js';
+import { domView, flush, flushFrame } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
+import { dockLoader } from '../dock-load.js';
 import { findView } from '../layout.js';
+import { WindowKeyStep, WindowKeyStepLarge } from '../windows-view.js';
+import type { ShellViewContext, ShellViewDef } from '../shell-model.js';
 import { key, microtasks, mountShell, press, probeView, stubResizeObserver } from './fixture.js';
 
-beforeAll(() => stubPointerCapture());
+// The drag's chunk loads on first use: the window drags below start from a loaded one.
+beforeAll(async () => {
+  stubPointerCapture();
+  await dockLoader.load();
+});
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -42,7 +50,7 @@ describe('ShellView: split below', () => {
     flush();
     const lower = findView(m.shell.layout.value, 'inspect')!.group;
     expect(lower.id).not.toBe('right');
-    m.shell.move('plot', { kind: 'group', id: lower.id });
+    m.shell.move('plot', { kind: 'tab', group: lower.id });
     m.shell.show('plot');
     flush();
     const g = m.q(`[data-group="${lower.id}"]`)!;
@@ -92,6 +100,30 @@ describe('ShellView: split below', () => {
   });
 });
 
+describe('ShellView: the rail toggle’s mark', () => {
+  const toggleSvg = (m: ReturnType<typeof mountShell>) =>
+    button(m.main(), 'Show controls')!.querySelector('svg')!.innerHTML;
+
+  it('is the app’s Home icon (its view at the rail’s head), the star only without one, `railToggleIcon` over both', () => {
+    const home = probeView('home', { icon: 'house', place: 'head' });
+    const m = mountShell([home, probeView('layers')]);
+    m.shell.toggleRail(false);
+    flush();
+    expect(toggleSvg(m)).toBe(Icon({ name: 'house' }).innerHTML);
+    m.dispose();
+    const plain = mountShell([probeView('layers')]);
+    plain.shell.toggleRail(false);
+    flush();
+    expect(toggleSvg(plain)).toBe(Icon({ name: 'molstar' }).innerHTML);
+    plain.dispose();
+    const set = mountShell([probeView('home', { icon: 'house', place: 'head' })], {}, { railToggleIcon: 'shapes' });
+    set.shell.toggleRail(false);
+    flush();
+    expect(toggleSvg(set)).toBe(Icon({ name: 'shapes' }).innerHTML);
+    set.dispose();
+  });
+});
+
 describe('ShellView: the docked tree', () => {
   it('resizes by its splitter (arrows, a drag) in place: the splitter and the main area stay, the drag goes on', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -100,7 +132,7 @@ describe('ShellView: the docked tree', () => {
         : 0;
       return { left: 0, top: 0, right: w, bottom: 0, width: w, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect;
     });
-    const m = mountShell([probeView('layers')], { size: 300 });
+    const m = mountShell([probeView('layers')], { sizes: { right: 300 } });
     m.shell.show('layers');
     flush();
     const main = m.main();
@@ -124,6 +156,13 @@ describe('ShellView: the docked tree', () => {
     expect(size()).toBe(352);
     splitter.dispatchEvent(pointer('pointerup', { x: 400, y: 0 }));
     expect(m.main()).toBe(main);
+    // each arrow one undo step, the drag one at its end (docking L2, Undo)
+    m.shell.undoLayout();
+    flush();
+    expect(size()).toBe(252);
+    m.shell.undoLayout();
+    flush();
+    expect(size()).toBe(316);
     m.dispose();
   });
 
@@ -199,7 +238,8 @@ describe('ShellView: windows', () => {
   const setup = () => {
     const a = probeView('layers');
     const b = probeView('inspect');
-    const m = mountShell([a, b]);
+    // every view movable: the windows' layout rows show (docking L1)
+    const m = mountShell([a, b], { moves: 'all' });
     m.shell.float('layers');
     m.shell.float('inspect');
     flush();
@@ -275,24 +315,88 @@ describe('ShellView: windows', () => {
     flush();
     const w = m.win('layers')!;
     expect(w.hasAttribute('data-adjusting')).toBe(true);
+    // the hint says the keys while it adjusts, and goes with it
+    const hint = () => w.querySelector('[data-adjust-hint]')?.textContent;
+    expect(hint()).toBe('Arrow keys move the window, Shift for larger steps, Enter to finish');
     key(w, 'ArrowRight');
     key(w, 'ArrowDown', { shiftKey: true });
-    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + 4, y: r0.y + 16 });
+    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + WindowKeyStep, y: r0.y + WindowKeyStepLarge });
     key(w, 'Enter');
     expect(w.hasAttribute('data-adjusting')).toBe(false);
+    expect(hint()).toBe('');
     key(w, 'ArrowRight');
-    expect(rectOf(w).x).toBe(r0.x + 4);
+    expect(rectOf(w).x).toBe(r0.x + WindowKeyStep);
     button(w, 'Layers: layout')!.click();
     flush();
     menuItem('Resize with the keyboard')!.click();
     flush();
+    expect(hint()).toBe('Arrow keys resize the window, Shift for larger steps, Enter to finish');
     key(w, 'ArrowLeft');
     key(w, 'ArrowUp');
-    expect(rectOf(w)).toEqual({ x: r0.x + 4, y: r0.y + 16, width: r0.width - 4, height: r0.height - 4 });
+    expect(rectOf(w)).toEqual({
+      x: r0.x + WindowKeyStep,
+      y: r0.y + WindowKeyStepLarge,
+      width: r0.width - WindowKeyStep,
+      height: r0.height - WindowKeyStep,
+    });
     // Escape ends the adjusting, the window stays.
     key(w, 'Escape');
     expect(m.win('layers')).not.toBeNull();
     expect(w.hasAttribute('data-adjusting')).toBe(false);
+    m.dispose();
+  });
+
+  const adjust = (m: ReturnType<typeof setup>['m']) => {
+    button(m.win('layers')!, 'Layers: layout')!.click();
+    flush();
+    menuItem('Move with the keyboard')!.click();
+    flush();
+    const w = m.win('layers')!;
+    expect(w.hasAttribute('data-adjusting')).toBe(true);
+    return w;
+  };
+
+  it('the keyboard adjusting ends when a press lands in the window and when the focus leaves it', () => {
+    const { m } = setup();
+    const w = adjust(m);
+    w.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    expect(w.hasAttribute('data-adjusting')).toBe(false);
+    adjust(m);
+    // the focus moving to another place in the window keeps it; out of it, ends it
+    w.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: w.querySelector('header') }));
+    flush();
+    expect(w.hasAttribute('data-adjusting')).toBe(true);
+    w.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+    flush();
+    expect(w.hasAttribute('data-adjusting')).toBe(false);
+    const r = rectOf(w);
+    key(w, 'ArrowRight');
+    expect(rectOf(w)).toEqual(r);
+    m.dispose();
+  });
+
+  it('the arrows of a field in the window are the field’s while it adjusts', () => {
+    const { m } = setup();
+    const w = adjust(m);
+    const r = rectOf(w);
+    const field = document.createElement('input');
+    w.append(field);
+    key(field, 'ArrowRight');
+    expect(rectOf(w)).toEqual(r);
+    expect(w.hasAttribute('data-adjusting')).toBe(true);
+    m.dispose();
+  });
+
+  it('the hint is a live region present before its text: the text changes, the region stays', () => {
+    const { m } = setup();
+    const w = m.win('layers')!;
+    const region = w.querySelector('[data-adjust-hint]')!;
+    expect(region.getAttribute('role')).toBe('status');
+    expect(region.textContent).toBe('');
+    const w2 = adjust(m);
+    expect(w2.querySelector('[data-adjust-hint]')).toBe(region);
+    expect(region.textContent).toContain('Arrow keys move the window');
     m.dispose();
   });
 
@@ -307,7 +411,10 @@ describe('ShellView: windows', () => {
     expect(rectOf(w)).toEqual(r0);
     flushFrame();
     flush();
-    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + 30, y: r0.y + 20 });
+    // A window of views that move: the drag's (shell §3.10), by a transform; the layout written at the release.
+    expect(rectOf(w)).toEqual(r0);
+    expect(w.style.getPropertyValue('--msui-dock-wx')).toBe('30px');
+    expect(w.style.getPropertyValue('--msui-dock-wy')).toBe('20px');
     header.dispatchEvent(pointer('pointerup', { x: 140, y: 130 }));
     // The release's place goes through the frame lane (a commit beside it would be overwritten by its pending value).
     flushFrame();
@@ -337,10 +444,59 @@ describe('ShellView: windows', () => {
     m.dispose();
   });
 
+  it('a window’s drag, the rail’s hide and a view’s own close are the person’s: one step each, no drag while locked', () => {
+    let close!: () => void;
+    const own: ShellViewDef = {
+      id: 'own',
+      title: 'Own',
+      icon: 'file',
+      render: domView<ShellViewContext>(({ ctx }) => {
+        close = ctx.close;
+        return <div data-own="" />;
+      }),
+    };
+    const m = mountShell([probeView('layers'), { def: own, probe: { mounts: 0, cleanups: 0 } }], { moves: 'all' });
+    m.shell.float('layers');
+    m.shell.show('own');
+    flush();
+    const w = m.win('layers')!;
+    const r0 = rectOf(w);
+    const header = w.querySelector<HTMLElement>('header')!;
+    const dragBy = (el: HTMLElement) => {
+      el.dispatchEvent(pointer('pointerdown', { x: 100, y: 100 }));
+      el.dispatchEvent(pointer('pointermove', { x: 130, y: 120 }));
+      el.dispatchEvent(pointer('pointerup', { x: 140, y: 130 }));
+      flushFrame();
+      flush();
+    };
+    dragBy(header);
+    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + 40, y: r0.y + 30 });
+    expect(m.shell.undoLayout()).toBe(true);
+    flush();
+    expect(rectOf(w)).toEqual(r0);
+    // locked: neither its title nor a grip moves it
+    m.shell.locked.set(true);
+    dragBy(header);
+    dragBy(w.querySelector<HTMLElement>('[data-edge="corner"]')!);
+    expect(rectOf(w)).toEqual(r0);
+    m.shell.locked.set(false);
+    // the rail's hide, then the view's own close: each a step
+    m.q<HTMLButtonElement>(`[aria-label="${m.shell.labels.hideViews}"]`)!.click();
+    flush();
+    expect(m.shell.railShown.value).toBe(false);
+    close();
+    expect(m.shell.hiddenViews.value).toContain('own');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.hiddenViews.value).not.toContain('own');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.railShown.value).toBe(true);
+    m.dispose();
+  });
+
   it('two views in one window show as tabs; Dock brings a view home', () => {
     const { m } = setup();
     const target = findView(m.shell.layout.value, 'layers')!.group.id;
-    m.shell.move('inspect', { kind: 'group', id: target });
+    m.shell.move('inspect', { kind: 'tab', group: target });
     flush();
     const w = m.win('layers') ?? m.win('inspect')!;
     expect([...w.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Layers', 'Inspect']);

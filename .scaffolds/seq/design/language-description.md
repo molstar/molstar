@@ -156,13 +156,13 @@ Handles are addresses (`p53` is `/data/p53`), so a builder value can stand where
 | The node gains `custom` | repr › custom |
 | Typed columns and categories | repr › Typed columns |
 | Column identity by element type and bytes, cached | repr › Columns by element type and bytes |
-| NaN: tagged outside columns, `null` in a float column in JSON | repr › JSON |
+| NaN: tagged outside columns, `null` in a float column in JSON | repr-codecs › JSON |
 | The issue gains `severity` | repr › repr: the tree core › Issues |
 | Namespaced kind names | repr › The tree › Kinds |
-| `column` and `table` params; `missing` refused on integer columns; extra table columns kept | repr › Param types |
-| Codecs schema-free; reading types the columns | repr › Codecs stay schema-free |
+| `column` and `table` params; `missing` refused on integer columns; extra table columns kept | repr-schema › Param types |
+| Codecs schema-free; reading types the columns | repr-schema › Codecs stay schema-free |
 | Fork now, migrate meso\* later | design-only: a plan (meso\* in another repository) |
-| The description's shape per kind (`doc`, `parents`, `ids`, `params`, `fallback`, `data`) | repr › Schema › Kinds |
+| The description's shape per kind (`doc`, `parents`, `ids`, `params`, `fallback`, `data`) | repr-schema › Schema › Kinds |
 | Slots: a theme slot | core › The theme slots |
 | Slots: a query slot in a layer's `data` | design-only: not built (waits for its sublanguage, core TODO) |
 | Extensions ride on one description: namespaced layer types and keys, each extension checking its own (no `composeLanguage`) | core › Language › Extensions |

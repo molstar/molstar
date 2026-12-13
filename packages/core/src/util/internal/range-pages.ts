@@ -8,7 +8,7 @@
 import { Task } from '@molstar/core/task';
 import type { Asset, AssetManager } from '../assets.js';
 import { type AssetRange, AssetRangeError, type AssetRangeReader, type RangeReadOptions } from '../assets-range.js';
-import { checkMaxBytes, SizeLimitExceeded } from '../data-source.js';
+import { checkMaxBytes, HttpStatusError, SizeLimitExceeded } from '../data-source.js';
 import { RUNNING_IN_NODEJS } from '../nodejs-shims.js';
 import { fileUrlPath, getFS } from './fs.js';
 
@@ -18,6 +18,34 @@ import { fileUrlPath, getFS } from './fs.js';
 
 const DefaultPageSize = 64 * 1024;
 const DefaultMaxPages = 256;
+
+type Validators = AssetRangeReader['validators'];
+const NoValidators: Validators = Object.freeze({});
+
+/** The validators of a response, each header as sent (a weak `ETag` kept): what the reader gives (§10). */
+function httpValidators(response: Response): Validators {
+  const etag = response.headers.get('ETag');
+  const lastModified = response.headers.get('Last-Modified');
+  return Object.freeze({ ...(etag !== null ? { etag } : {}), ...(lastModified !== null ? { lastModified } : {}) });
+}
+
+/** A modification time as an HTTP date (one spelling of `lastModified` whatever the source); none when unknown. */
+function timeValidators(ms: number | undefined): Validators {
+  return ms !== undefined && Number.isFinite(ms)
+    ? Object.freeze({ lastModified: new Date(ms).toUTCString() })
+    : NoValidators;
+}
+
+/** The validators of a file, made once (a `File`'s date does not change): one object for its readers, held or not. */
+const fileValidators = new WeakMap<File, Validators>();
+
+/** A `File`'s `lastModified`; a `Blob` with no name has none. */
+function blobValidators(file: unknown): Validators {
+  if (typeof File === 'undefined' || !(file instanceof File)) return NoValidators;
+  let v = fileValidators.get(file);
+  if (!v) fileValidators.set(file, (v = timeValidators(file.lastModified)));
+  return v;
+}
 /** Requests of one asset in flight at once. */
 const Concurrency = 4;
 
@@ -33,7 +61,8 @@ export function wholeReader(manager: AssetManager, asset: Asset, options: RangeR
         ...(maxBytes !== undefined ? { maxBytes } : {}),
       })
       .runInContext(ctx);
-    return bytesReader(held.data, nameOf(asset), held.dispose);
+    // `resolve` keeps no headers: no validators, the consumer compares the size alone
+    return bytesReader(held.data, nameOf(asset), NoValidators, held.dispose);
   });
 }
 
@@ -53,10 +82,11 @@ function clip(r: AssetRange, size: number): [number, number] {
 }
 
 /** A reader of bytes held whole: every range a view of them. */
-function bytesReader(bytes: Uint8Array, name: string, release: () => void): AssetRangeReader {
+function bytesReader(bytes: Uint8Array, name: string, validators: Validators, release: () => void): AssetRangeReader {
   let disposed = false;
   return {
     size: bytes.length,
+    validators,
     async read(ranges, signal) {
       if (signal?.aborted) throw abortedBy(signal);
       if (disposed) throw new AssetRangeError('the reader was disposed', name);
@@ -132,6 +162,8 @@ type FetchBytes = (a: number, b: number, signal: AbortSignal) => Promise<Uint8Ar
 class PageStore {
   holders = 0;
   size = 0;
+  /** Read once, at open (the first response, the file's time): the same object for every reader of the store. */
+  validators = NoValidators;
   whole: Uint8Array | undefined;
   closed: Error | undefined;
   /** Least recently used first (a page read again moves to the end). */
@@ -308,6 +340,7 @@ function storeReader(store: PageStore): AssetRangeReader {
   let disposed = false;
   return {
     size: store.size,
+    validators: store.validators,
     read(ranges, signal) {
       if (disposed) return Promise.reject(new AssetRangeError('the reader was disposed', store.name));
       return store.read(ranges, signal);
@@ -384,7 +417,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
   };
   const status = async (response: Response) => {
     await response.body?.cancel().catch(() => {});
-    return new Error(`Download failed with status code ${response.status}`);
+    return new HttpStatusError(response.status, url);
   };
   const store = new PageStore(
     url,
@@ -420,6 +453,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
     if (response.status === 200) {
       const limit = net.maxBytes ?? Number.POSITIVE_INFINITY;
       const bytes = await readBody(response, limit, () => new SizeLimitExceeded(limit, url));
+      store.validators = httpValidators(response);
       store.size = bytes.length;
       store.whole = bytes;
       return;
@@ -428,6 +462,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
       // an empty asset has no byte 0: the only refusal of the first page that is not an error
       if (/^\s*bytes\s+\*\/0\s*$/i.test(response.headers.get('Content-Range') ?? '')) {
         await response.body?.cancel().catch(() => {});
+        store.validators = httpValidators(response);
         store.whole = new Uint8Array(0);
         return;
       }
@@ -442,6 +477,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
       throw new SizeLimitExceeded(net.maxBytes, url);
     }
     store.size = range.total;
+    store.validators = httpValidators(response);
     // a weak ETag (`W/"…"`) says the bytes may differ: no validator of bytes, so `Last-Modified` is compared instead
     const tag = response.headers.get('ETag');
     const etag = tag && !/^W\//.test(tag) ? tag : null;
@@ -488,10 +524,11 @@ function nodeFileStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: n
     onEmpty,
   );
   const probe = async (signal: AbortSignal) => {
-    const { size } = await call<{ size: number }>((cb) => fs.stat(filename, cb));
+    const { size, mtimeMs } = await call<{ size: number; mtimeMs?: number }>((cb) => fs.stat(filename, cb));
     if (signal.aborted) throw abortedBy(signal);
     if (net.maxBytes !== undefined && size > net.maxBytes) throw new SizeLimitExceeded(net.maxBytes, filename);
     store.size = size;
+    store.validators = timeValidators(mtimeMs);
   };
   return { store, probe };
 }
@@ -510,13 +547,14 @@ function fileStore(name: string, file: Blob, pageSize: number, maxPages: number,
     onEmpty,
   );
   store.size = file.size;
+  store.validators = blobValidators(file);
   return store;
 }
 
 /** What `defaultRanges` reads of its manager. */
 interface RangeHost {
   readonly manager: AssetManager;
-  /** The bytes a held file asset has in memory, or its file. */
+  /** A held file asset: its bytes in memory with the file they were read from (none for a download), or its file. */
   held(asset: Asset.File): { bytes?: Uint8Array; file?: Blob } | undefined;
   /** The URL cache's key of a read (`urlCacheKey`), undefined for one that is not cached (a body). */
   urlKey(asset: Asset.Url, net: Net): string | undefined;
@@ -562,7 +600,7 @@ export function defaultRanges(host: RangeHost) {
         if (held?.bytes) {
           const bytes = held.bytes;
           if (maxBytes !== undefined && bytes.length > maxBytes) throw new SizeLimitExceeded(maxBytes, asset.name);
-          return bytesReader(bytes, asset.name, () => {});
+          return bytesReader(bytes, asset.name, blobValidators(held.file), () => {});
         }
         const file = held?.file ?? asset.file;
         if (!(file instanceof Blob)) throw new Error(`Cannot resolve file asset '${asset.name}' (${asset.id})`);

@@ -8,6 +8,7 @@
 // units are: from its inline `sequences`, then its source's coverage (names, lengths, aliases), ordered, kept by
 // `include`, a `sequence` child overriding the one its `name` is. Linear in the sequences, each once.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { type Issue, issueOf, isColumn, type Node, printAddress, type Value } from '@molstar/core/repr/tree';
 import type { SystemInfo } from '@molstar/seq-core/data';
 import {
@@ -36,7 +37,8 @@ export function assemblySystem(entry: AssemblyEntry, name: string): string | und
   return i === undefined ? undefined : entry.systemAt[i];
 }
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 const strs = (v: Value | undefined): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 
 /**

@@ -144,7 +144,7 @@ describe("Scene's Focus group", () => {
     expect(plugin.models.focus.current.value?.target.select).toMatchObject({ combine: 'union' });
   });
 
-  it('the recent foci: a closed Recent fold of distinct names, at most a few; Focus again', async () => {
+  it('the recent foci: a closed Recent fold of distinct names, at most a few; a click picks, Focus again acts', async () => {
     const m = make();
     await loadCif(entitiesCif(), 'entities');
     await tick();
@@ -168,10 +168,68 @@ describe("Scene's Focus group", () => {
     expect(m.facts(f).value).toBe(String(RecentLimit));
     const water = recent(m)[0];
     expect(m.icon(water).value).toBe('history');
+    // a click picks only (its facts in the inspector): nothing runs
+    const before = ran.length;
     m.pick(water);
+    await tick();
+    expect(m.picked.value).toBe(water.key);
+    expect(ran.slice(before)).toEqual([]);
+    // a second click unpicks, as on every row; a third picks again
+    m.pick(water);
+    expect(m.picked.value).toBeUndefined();
+    m.pick(water);
+    // Focus again: its menu, a double-click (activate); the focused row then picked in its place
+    expect(menuItem(m, water, 'again')).toBeTruthy();
+    m.activate(water);
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.again' });
     expect(text(m, focusRows(m)[0])).toBe('water');
+    expect(m.picked.value).toBe(FocusKey);
+  });
+
+  it('Focus again goes by the recent target, never by the index it was read at: a focus between shifts nothing', async () => {
+    const m = make();
+    await loadCif(entitiesCif(), 'entities');
+    await tick();
+    const row = await entities(m);
+    for (const n of ['water', 'Man3GlcNAc2', 'Cytochrome P450 3A4']) {
+      m.activate(row(n));
+      await tick();
+    }
+    m.pick(fold(m)!);
+    // the row as read now, then a new focus shifts the history under it
+    const water = recent(m).find((r) => text(m, r) === 'water')!;
+    m.pick(water);
+    m.activate(row('xylosylated glycan'));
+    await tick();
+    menuItem(m, water, 'again')!.run();
+    await tick();
+    // the target focused is water's own (not the entry now at its old index), and named by it
+    const norm = (t: object) => JSON.stringify(plugin.targets.normalize(t as never));
+    expect(norm(plugin.models.focus.current.value!.target)).toBe(norm(water.recent!.target));
+    expect(text(m, focusRows(m)[0])).toBe('water');
+  });
+
+  it('a picked recent row goes when it is no longer recent; Focus again from its menu', async () => {
+    const m = make();
+    await loadCif(entitiesCif(), 'entities');
+    await tick();
+    const row = await entities(m);
+    for (const n of ['water', 'Man3GlcNAc2']) {
+      m.activate(row(n));
+      await tick();
+    }
+    m.pick(fold(m)!);
+    const water = recent(m)[0];
+    m.pick(water);
+    expect(m.picked.value).toBe(water.key);
+    menuItem(m, water, 'again')!.run();
+    await tick();
+    expect(ran.at(-1)).toMatchObject({ id: 'focus.again' });
+    expect(m.picked.value).toBe(FocusKey);
+    await plugin.commands.run('focus.clear', {});
+    await tick();
+    expect(m.picked.value).toBeUndefined();
   });
 
   it('two recent targets of one name: both kept, told apart as copies are ("Name (2)")', async () => {
@@ -187,19 +245,26 @@ describe("Scene's Focus group", () => {
     const labels = recent(m).map((r) => text(m, r));
     expect(labels.slice(0, 2)).toEqual(['heme', 'heme (2)']);
     // the older one stays reachable: Focus again by its own index
-    m.pick(recent(m)[1]);
+    m.activate(recent(m)[1]);
     await tick();
     expect(plugin.targets.resolve(plugin.models.focus.current.value!.target).count.residues).toBe(1);
     expect(plugin.models.focus.current.value!.label).toMatch(/HEM 508/);
   });
 
-  it('the focused row picked: its options in the inspector, the camera to it again; Unfocus ends both', async () => {
+  it('the focused row picked: its options in the inspector, the camera stays; Frame again by its menu or a double-click; Unfocus ends both', async () => {
     const m = make();
     await load1cbs(plugin);
     await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
+    const before = ran.length;
     m.pick(focusRows(m)[0]);
     expect(m.picked.value).toBe(FocusKey);
+    // a click picks only: no frame
+    expect(ran.slice(before)).toEqual([]);
+    menuItem(m, focusRows(m)[0], 'frame')!.run();
+    expect(ran.at(-1)).toMatchObject({ id: 'camera.frame' });
+    ran = [];
+    m.activate(focusRows(m)[0]);
     expect(ran.at(-1)).toMatchObject({ id: 'camera.frame' });
     m.menu(focusRows(m)[0])
       .find((i) => i.id === 'unfocus')!

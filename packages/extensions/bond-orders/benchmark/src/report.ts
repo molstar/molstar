@@ -191,8 +191,8 @@ function page(run: Run, data: unknown) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <style>
-:root { --bg: #fff; --fg: #1d1d1f; --muted: #6e6e73; --line: #d9d9de; --card: #f5f5f7; --fail: #c62828; --known: #8a6d00; --pass: #2e7d32; --flag: #5b3fa8; --flag-bg: #ece6fa; }
-@media (prefers-color-scheme: dark) { :root { --bg: #161618; --fg: #ececf0; --muted: #a0a0a8; --line: #34343a; --card: #1f1f23; --fail: #ef7b7b; --known: #e0c050; --pass: #7cc47f; --flag: #cbb8ff; --flag-bg: #2f2645; } }
+:root { --bg: #fff; --fg: #1d1d1f; --muted: #6e6e73; --line: #d9d9de; --card: #f5f5f7; --fail: #c62828; --note: #8a6d00; --pass: #2e7d32; --flag: #5b3fa8; --flag-bg: #ece6fa; }
+@media (prefers-color-scheme: dark) { :root { --bg: #161618; --fg: #ececf0; --muted: #a0a0a8; --line: #34343a; --card: #1f1f23; --fail: #ef7b7b; --note: #e0c050; --pass: #7cc47f; --flag: #cbb8ff; --flag-bg: #2f2645; } }
 body { margin: 0; padding: 16px 24px; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
 h1 { font-size: 20px; margin: 0 0 8px; }
 .summary { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); margin-bottom: 12px; }
@@ -207,7 +207,7 @@ td.id { white-space: nowrap; font-weight: 600; }
 img, .nodraw { width: ${Size.width}px; height: ${Size.height}px; background: #fff; border-radius: 4px; display: block; }
 .nodraw { display: flex; align-items: center; justify-content: center; color: #888; background: var(--card); }
 .bucket-fail, .bucket-unsanitizable, .bucket-error { color: var(--fail); }
-.bucket-known { color: var(--known); }
+.note { color: var(--note); }
 .bucket-pass { color: var(--pass); }
 .regression { color: var(--fail); font-weight: 600; }
 .flag { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 8px; font-size: 12px; font-weight: 500; background: var(--flag-bg); color: var(--flag); }
@@ -226,7 +226,7 @@ details { margin-top: 24px; }
   <label id="kindLabel">Link <select id="kind"></select></label>
   <label id="covalentLabel">Covalent ligands <select id="covalent"><option value="">included</option><option value="only">only</option><option value="out">left out</option></select></label>
   <label><input type="checkbox" id="diag"> with diagnostics</label>
-  <label>Search <input id="search" placeholder="component, bond, reason"></label>
+  <label>Search <input id="search" placeholder="component, bond, reason, note"></label>
   <span class="muted" id="count"></span>
 </div>
 <table>
@@ -281,6 +281,7 @@ function picture(r, suffix) {
 function details(r) {
   const out = [];
   if (r.reason) out.push('<div>' + esc(r.reason) + '</div>');
+  if (r.note) out.push('<div class="note">Note: ' + esc(r.note) + '</div>');
   if (r.copy) out.push('<div class="muted">' + esc(r.entry) + ' ' + esc(r.copy) + (r.caps ? ', ' + r.caps + ' cap' + (r.caps > 1 ? 's' : '') : '') + '</div>');
   if (r.l0) out.push('<div>L0 <ul>' + r.l0.map((b) => '<li><code>' + esc(b) + '</code></li>').join('') + '</ul></div>');
   if (r.diagnostics) out.push('<div>Diagnostics <ul>' + r.diagnostics.map((d) => '<li>' + esc(d) + '</li>').join('') + '</ul></div>');
@@ -300,7 +301,7 @@ function render(reset) {
       (bucket === '*' || (bucket === 'regressions' ? r.regression : bucket ? r.bucket === bucket : r.bucket !== 'pass')) &&
       (!kind || r.kind === kind) && (!diag || r.diagnostics) &&
       (!covalent || (covalent === 'only') === !!r.covalent) &&
-      (!q || [r.id, r.reason, ...(r.l0 ?? []), ...(r.diagnostics ?? [])].some((s) => s && s.toLowerCase().includes(q))));
+      (!q || [r.id, r.reason, r.note, ...(r.l0 ?? []), ...(r.diagnostics ?? [])].some((s) => s && s.toLowerCase().includes(q))));
     shown = 0;
     $('rows').innerHTML = '';
   }

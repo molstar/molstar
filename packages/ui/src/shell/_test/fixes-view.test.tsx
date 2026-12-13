@@ -9,7 +9,11 @@
 
 import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
-import { flush } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { flush, render } from '../../dom/index.js';
+import { StatusLine } from '../../status/status-line.js';
+import { StatusModel } from '../../status/status-model.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import type { ShellBusy } from '../shell-view.js';
 import { mountShell, probeView } from './fixture.js';
 
@@ -49,6 +53,32 @@ describe('the shell view’s review regressions', () => {
     busy.set({ label: 'Third' });
     flush();
     expect(cancel()).toBeNull();
+    m.dispose();
+  });
+
+  it('the busy overlay is the modal the announcer speaks in: the status line’s words land in it (dom §7)', () => {
+    const busy = new State<ShellBusy | undefined>(undefined);
+    const m = mountShell([probeView('home')], {}, { busy });
+    const status = new StatusModel();
+    const line = document.createElement('div');
+    document.body.append(line);
+    const off = render(() => <StatusLine status={status} />, line);
+    busy.set({ label: 'Loading' });
+    flush();
+    const overlay = m.q<HTMLElement>('[role="alertdialog"][aria-modal="true"]')!;
+    // the status line is outside the overlay: its words go where the person is
+    status.post('Loaded 1CBS');
+    flushAnnouncements();
+    expect(announcerRegion('polite', overlay)?.textContent).toBe('Loaded 1CBS');
+    expect(announcerRegion()).toBeUndefined();
+    // gone with the overlay; then the body's again
+    busy.set(undefined);
+    flush();
+    expect(m.q('[data-msui-announcer]')).toBeNull();
+    status.post('Saved');
+    flushAnnouncements();
+    expect(announcerRegion()?.textContent).toBe('Saved');
+    off();
     m.dispose();
   });
 

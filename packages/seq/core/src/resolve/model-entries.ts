@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import {
   type Atom,
   CategoryColumn,
@@ -51,7 +52,8 @@ export function rowsSystemOf(alignment: string): string {
   return `${alignment}/(rows)`;
 }
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 // the transform's params (the records runtime's: _spec/README.md "Data", Records) ride on the entry
 const SourceKeys = [

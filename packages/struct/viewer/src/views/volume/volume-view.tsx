@@ -16,7 +16,6 @@ import { ColorLists } from '@molstar/core/util/color/lists';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker } from '@molstar/ui/components/color/color-picker';
-import { Icon } from '@molstar/ui/components/icon/icon';
 import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
 import { IsoLevelControl } from '@molstar/ui/components/iso-level/iso-level';
 import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
@@ -30,6 +29,7 @@ import { type Child, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, ViewEmpty, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
+import { Eye } from '../scene/scene-eye.js';
 import type { NodeInspector } from '../scene/scene-inspector.js';
 import { type Axis, DensityModel, type DensityGroup, VolumeReprModel, volumeFacts } from './volume-inspector.js';
 import type { DensityRows } from './density-rows.js';
@@ -195,7 +195,7 @@ function Level(props: { m: VolumeReprModel }) {
             onCommit={() => void m.commitLevel()}
             onCancel={() => void m.cancelLevel()}
           />
-          <div class="msui-list" data-volume-level="">
+          <div data-volume-level="">
             <LevelRow
               icon={
                 <PickedColor
@@ -304,7 +304,7 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
         onCommit={() => void m.commitLevels(group)}
         onCancel={() => void m.cancelLevels(group)}
       />
-      <div class="msui-list" data-volume-level="">
+      <div data-volume-level="">
         {group.channels.map((c) => {
           const color = m.colorOf(c.name);
           return (
@@ -356,25 +356,14 @@ export function DensityView(props: { structure: Ref; rows: DensityRows }) {
   const m = new DensityModel(props.rows, props.structure);
   const on = derive(m.state, (s) => !!s?.on);
   const header = (
-    <div class="msui-list">
+    <div>
       <ViewRow
         icon="cloud"
         label="Density"
         description="Density streaming"
         trailing={
-          <Button
-            variant="ghost"
-            size="xs"
-            title={derive(on, (o) => (o ? 'Stop streaming' : 'Stream density'))}
-            aria-label={derive(on, (o) => (o ? 'Stop streaming' : 'Stream density'))}
-            rowState={derive(on, (o) => !o)}
-            onClick={() => void m.toggle()}
-            icon={
-              <Show when={on} fallback={() => <Icon name="eye-off" />}>
-                {() => <Icon name="eye" />}
-              </Show>
-            }
-          />
+          // Scene's eye, as the Density row's: one name, pressed while streaming (ui's styles §10, an eye)
+          <Eye visible={on} name="Density" onClick={() => void m.toggle()} />
         }
       />
     </div>

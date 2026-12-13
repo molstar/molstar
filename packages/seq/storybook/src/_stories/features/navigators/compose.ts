@@ -6,7 +6,7 @@
 
 import type { Node } from '@molstar/core/repr/tree';
 import type { NavigatorPicture } from '@molstar/seq-core/extension';
-import { createSeqSpec, stripNavigator } from '@molstar/seq-core/lang';
+import { createSeqSpec, refText, stripNavigator } from '@molstar/seq-core/lang';
 import type { ExampleView } from '@molstar/seq-examples';
 import { addDomains, conservation, Domains, P53 } from '@molstar/seq-examples/p53/data';
 import type { NavigatorModel } from '@molstar/seq-viewer/navigator';
@@ -37,8 +37,8 @@ export const CoveragePicture: NavigatorPicture = {
   size: 32,
   fills: true,
   picture: (c) => {
-    const data = c.navigator.params.data;
-    if (c.zoom || typeof data !== 'string') return undefined;
+    const data = refText(c.navigator.params.data);
+    if (c.zoom || data === undefined) return undefined;
     const track: Node = {
       kind: 'track',
       id: 'coverage',

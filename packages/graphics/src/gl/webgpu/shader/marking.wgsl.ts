@@ -178,8 +178,33 @@ fn resolveKind(k: f32, n: vec4<f32>) -> f32 {
     return select(k, 0.0, any(abs(n - 0.08) < vec4<f32>(0.09)));
 }
 
+#if defined(dMarkingOccluderEdges)
+// the hidden share of a marked sample (the mask's green recovered from its coverage, its opacity's quarter undone)
+fn hiddenAt(m: vec4<f32>) -> f32 {
+    return clamp(((m.g - m.r) / max(1.0 - m.r, 0.001) - 0.25) * 2.0, 0.0, 1.0);
+}
+#endif
+
+#if defined(dMarkingCloseGaps)
+fn coverageAt(coords: vec2<f32>) -> f32 {
+    return 1.0 - read_tMaskTexture(coords).r;
+}
+// whether marked coverage lies within two \`d\` steps on both sides of \`coords\` (half covered counts)
+fn bridged(coords: vec2<f32>, d: vec2<f32>) -> f32 {
+    let before = max(coverageAt(coords - d), coverageAt(coords - 2.0 * d));
+    let after = max(coverageAt(coords + d), coverageAt(coords + 2.0 * d));
+    return clamp(2.0 * min(before, after), 0.0, 1.0);
+}
+// the coverage at \`coords\` closed: a gap narrower than the edge (\`d\` its half) is covered
+fn closedAt(coords: vec2<f32>, c: f32, d: vec4<f32>) -> f32 {
+    return max(c, max(bridged(coords, d.xy), bridged(coords, d.zw)));
+}
+#endif
+
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), kind
+// single texels, \`uEdgeScale\` texels apart; closed (\`closedAt\`) with \`dMarkingCloseGaps\`; with
+// \`dMarkingOccluderEdges\`, also where both samples are marked and one hidden (an unmarked occluder crosses the mark);
+// rgb: hidden, outer (the mask), kind
 fn getEdge(coords: vec2<f32>) -> vec4<f32> {
     let texSizeInv = uObject.uTexSizeInv;
     let edgeScale = uObject.uEdgeScale;
@@ -190,10 +215,40 @@ fn getEdge(coords: vec2<f32>) -> vec4<f32> {
     let m3 = read_tMaskTexture(coords + offset.yw);
     let m4 = read_tMaskTexture(coords - offset.yw);
 
-    let edge = max(abs(m1.r - m2.r), abs(m3.r - m4.r));
-    if (edge <= 0.0) {
-        return vec4<f32>(0.0);
-    }
+    #if defined(dMarkingCloseGaps) || defined(dMarkingOccluderEdges)
+        let c = vec4<f32>(1.0) - vec4<f32>(m1.r, m2.r, m3.r, m4.r);
+        var edge = max(abs(c.x - c.y), abs(c.z - c.w));
+        #if defined(dMarkingCloseGaps)
+            if (edge > 0.0) {
+                let closed = vec4<f32>(closedAt(coords + offset.xy, c.x, offset), closedAt(coords - offset.xy, c.y, offset), closedAt(coords + offset.yw, c.z, offset), closedAt(coords - offset.yw, c.w, offset));
+                edge = max(abs(closed.x - closed.y), abs(closed.z - closed.w));
+            }
+        #endif
+        #if defined(dMarkingOccluderEdges)
+            let h = vec4<f32>(hiddenAt(m1), hiddenAt(m2), hiddenAt(m3), hiddenAt(m4));
+            let occX = abs(h.x - h.y) * min(c.x, c.y);
+            let occY = abs(h.z - h.w) * min(c.z, c.w);
+            let occ = max(occX, occY);
+            if (edge <= 0.0 && occ <= 0.0) {
+                return vec4<f32>(0.0);
+            }
+            if (occ > edge) {
+                let center = read_tMaskTexture(coords);
+                let mv = select(select(m4, m3, h.z < h.w), select(m2, m1, h.x < h.y), occX >= occY);
+                let visible = clamp((mv.gba - mv.r) / max(1.0 - mv.r, 0.001), vec3<f32>(0.0), vec3<f32>(1.0));
+                return vec4<f32>(0.0, max(center.r, hiddenAt(center)), resolveKind(visible.y, vec4<f32>(kindAt(m1), kindAt(m2), kindAt(m3), kindAt(m4))), occ * visible.z);
+            }
+        #else
+            if (edge <= 0.0) {
+                return vec4<f32>(0.0);
+            }
+        #endif
+    #else
+        let edge = max(abs(m1.r - m2.r), abs(m3.r - m4.r));
+        if (edge <= 0.0) {
+            return vec4<f32>(0.0);
+        }
+    #endif
 
     // the sample covering the most of the marked region, mask values are 0.0 where marked
     let mx = select(m2, m1, m1.r < m2.r);

@@ -44,7 +44,7 @@ type Picked = { count: number };
 describe('operations', () => {
   it('set, add, remove and intersect by target; an empty result is not-found and changes nothing (F-SEL-4)', async () => {
     expect((await p.run<Picked>('selection.set', { target: 'ligand' })).data?.count).toBe(22);
-    expect(sel().summary.value).toMatchObject({ label: '1 residue (22 atoms)', structures: [one.structure] });
+    expect(sel().summary.value).toMatchObject({ label: 'REA 200 A', structures: [one.structure] });
     await p.run('selection.add', { target: 'A:1-2' });
     expect(sel().summary.value.count.residues).toBe(3);
     await p.run('selection.remove', { target: 'ligand' });
@@ -176,7 +176,7 @@ describe('the history and asTarget', () => {
   it('a replaced or cleared selection is one Previous away, bounded by historySize (F-SEL-17)', async () => {
     await p.run('selection.set', { target: 'ligand' });
     await p.run('selection.set', { target: 'water' });
-    expect(sel().previous.value.map((e) => e.label)).toEqual(['1 residue (22 atoms)']);
+    expect(sel().previous.value.map((e) => e.label)).toEqual(['REA 200 A']);
     await p.run('selection.clear');
     expect(sel().previous.value).toHaveLength(2);
     await p.run('selection.previous');

@@ -10,7 +10,15 @@
 // chain depth; a cycle, a chain past the bound and a set followed by more segments are refusals, never a guess.
 
 import type { Patch } from '@molstar/core/repr/patch';
-import { hashNode, type Node, parseAddress, printAddress, resolveAddress, type Segment } from '@molstar/core/repr/tree';
+import {
+  isAddressAtom,
+  type Node,
+  parseAddress,
+  printAddress,
+  resolveAddress,
+  revisionOf,
+  type Segment,
+} from '@molstar/core/repr/tree';
 
 /** The reserved id of the refs container: a ref's address is `/refs/<id>`. */
 export const RefsId = 'refs';
@@ -18,11 +26,30 @@ export const RefsId = 'refs';
 /** How many refs a chain may pass through before it is refused (`/refs/a` naming `/refs/b` is two). */
 export const DefaultRefDepth = 8;
 
-/** The addresses a ref node names, as written: one, or each of a set. */
+/**
+ * A ref's text: an address string as written, or an address atom's canonical text (a normalized spec's refs are
+ * atoms); undefined for anything else. Every site that reads a ref as text reads it through this.
+ */
+export function refText(v: unknown): string | undefined {
+  return typeof v === 'string' ? v : isAddressAtom(v) ? v.text : undefined;
+}
+
+/**
+ * A param's value with its refs read as text: an address atom as its text, a list's atoms each so (a normalized spec's
+ * refs are atoms; Seq*'s passes compare and parse addresses as text). Anything else as it is, the same object.
+ */
+export function refsAsText<V>(v: V): V | string {
+  if (isAddressAtom(v)) return v.text;
+  if (Array.isArray(v) && v.some(isAddressAtom)) return v.map((x) => (isAddressAtom(x) ? x.text : x)) as V;
+  return v;
+}
+
+/** The addresses a ref node names, as texts: one, or each of a set. */
 export function refAddresses(node: Node): readonly string[] {
   const to = node.params?.to;
-  if (typeof to === 'string') return [to];
-  if (Array.isArray(to)) return to.filter((v): v is string => typeof v === 'string');
+  const one = refText(to);
+  if (one !== undefined) return [one];
+  if (Array.isArray(to)) return to.map(refText).filter((v): v is string => v !== undefined);
   return [];
 }
 
@@ -132,7 +159,7 @@ export function addRefPatch(root: Node, ref: RefInput): Patch {
   const node: Node = { kind: 'ref', id: ref.id, params };
   const has = root.children?.some((c) => c.id === RefsId);
   return {
-    base: hashNode(root),
+    base: revisionOf(root),
     ops: [
       has
         ? { op: 'insert', parent: [RefsId], place: { last: true }, node }

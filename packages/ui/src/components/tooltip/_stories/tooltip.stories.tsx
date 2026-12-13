@@ -9,7 +9,11 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { onCleanup } from '../../../dom/index.js';
 import { story } from '../../../_stories/support.js';
+import { ViewRow } from '../../../shell/view-frame.js';
+import { state } from '../../../state.js';
+import { SelectionBar } from '../../../status/selection-bar.js';
 import { Icon } from '../../icon/icon.js';
+import { Toolbar as ToolbarView } from '../../toolbar/toolbar.js';
 import { installTooltips } from '../tooltip.js';
 
 const meta: Meta = { title: 'Components/Tooltip' };
@@ -70,6 +74,50 @@ export const Overflow: StoryObj = {
     )),
 };
 
+/**
+ * Cut text (styles §10): each part shows its whole text on hover only while it is cut. The rows' cards join the label
+ * and the description with " · "; the toolbar's caption and the selection bar's words are said before the button's
+ * title. The second of each pair fits, and shows no more than its title.
+ */
+export const CutText: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={`${panel}; width: 240px`} ref={tips} data-tip-edge="">
+        <div>
+          <ViewRow icon="box" label="A long name that does not fit the row" description="what it holds" />
+          <ViewRow icon="box" label="Short" description="fits" />
+        </div>
+        <ToolbarView
+          groups={[
+            {
+              id: 'g',
+              items: [
+                {
+                  id: 'allow',
+                  icon: 'shield',
+                  title: 'Allow these addresses, once',
+                  caption: 'Allow once: first.example.org, second.example.org, third.example.org',
+                  run() {},
+                },
+                { id: 'cancel', icon: 'x', title: 'Cancel', caption: 'Cancel', run() {} },
+              ],
+            },
+          ]}
+          aria-label="Prompt"
+        />
+        <div style="width: 180px">
+          <SelectionBar
+            count={state(1234)}
+            label={state('1,234 items in 17 folders')}
+            focus={() => {}}
+            clear={() => {}}
+          />
+        </div>
+        <span style={muted}>Rest on each: only the cut ones say their words.</span>
+      </div>
+    )),
+};
+
 const item =
   'display: block; padding: var(--msui-space-1) var(--msui-space-2); border-radius: var(--msui-radius-md); background: var(--msui-control);';
 
@@ -100,14 +148,14 @@ export const Tree: StoryObj = {
     story(() => (
       <div style={panel} ref={tips}>
         <div role="tree" aria-label="Entries" style="display: grid; gap: var(--msui-space-1)">
-          <div role="treeitem" tabIndex={0} style={item} data-tip="Structure 1cbs">
-            1cbs
+          <div role="treeitem" tabIndex={0} style={item} data-tip="Sample s-102">
+            s-102
           </div>
-          <div role="treeitem" tabIndex={-1} style={item} data-tip="Polymer chain A">
-            Chain A
+          <div role="treeitem" tabIndex={-1} style={item} data-tip="Body strand A">
+            Strand A
           </div>
-          <div role="treeitem" tabIndex={-1} style={item} data-tip="Ligand REA">
-            Ligand
+          <div role="treeitem" tabIndex={-1} style={item} data-tip="Cluster TAG">
+            Cluster
           </div>
         </div>
         <span style={muted}>Rest on a row, then move to the next: it shows at once.</span>

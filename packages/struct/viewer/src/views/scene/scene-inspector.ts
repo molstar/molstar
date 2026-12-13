@@ -20,6 +20,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { through } from '../edit-through.js';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
+import { cellKey } from '@molstar/struct-plugin/models/overlay';
 import { isEntitiesRow } from './scene-labels.js';
 import { StructureSource } from './scene-source.js';
 import { hexOf } from '../volume/volume-words.js';
@@ -172,8 +173,13 @@ export class NodeInspector {
   readonly #open = new Set<Transaction<unknown>>();
   /** Called when the last open edit ends (the model reads the node again then). */
   idle: (() => void) | undefined;
-  /** The type the quick section was made for. */
+  /** What the quick section was made for: the type, and whether its params had a size factor. */
   #quickType: string | undefined;
+  #quickSize = false;
+  /** The quick section's size factor came or went under an open edit: made again when the last one ends. */
+  #quickStale = false;
+  /** The last read was composed under an edit of the node still open: the node is read again when the last one ends. */
+  #readStale = false;
   #disposed = false;
 
   constructor(
@@ -237,10 +243,11 @@ export class NodeInspector {
     return lists?.value.find((l) => l.ref === n.parent || l.representations.includes(n.id));
   }
 
-  /** The opacity in percent and the size factor (when the type has one), a small form edited by path. */
+  /** The opacity in percent and the size factor (when the type has one that draws), a small form edited by path. */
   #quickForm(i: Inspection): ParamsFormModel {
     this.#quickType = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
     const quick = this.#quickValues(i);
+    this.#quickSize = quick.size !== undefined;
     const params: PD.Params = { opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }, { label: 'Opacity' }) };
     // a volume representation's quick section is Opacity only: its size factor is a line's, in the full form
     if (quick.size !== undefined && i.node.kind !== 'volume-representation')
@@ -273,7 +280,7 @@ export class NodeInspector {
     const size = type?.params.sizeFactor;
     return {
       opacity: Math.round((typeof alpha === 'number' ? alpha : 1) * 100),
-      ...(typeof size === 'number' ? { size } : {}),
+      ...(typeof size === 'number' && sizeDrawn(type) ? { size } : {}),
     };
   }
 
@@ -347,9 +354,43 @@ export class NodeInspector {
     const quick = this.#quick.value;
     if (!quick) return;
     const type = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
-    // the quick section follows the type: made again for a new one (Size only where it has a size factor)
-    if (type !== this.#quickType) this.#quick.set(this.#quickForm(i));
+    // the quick section follows the type: made again for a new one (Size only where it has a size factor), and for
+    // the same type whose size factor came or went (a type picked before it loaded reads with no params of its own
+    // until its update lands; an undo back to it reads them all)
+    // the same type whose size factor came or went (a type picked before it loaded reads with no params of its own
+    // until its update lands; an undo back to it reads them all), never under an open edit: when the last one ends
+    const size = this.#quickValues(i).size !== undefined;
+    this.#quickStale = type === this.#quickType && size !== this.#quickSize && this.editing;
+    if (type !== this.#quickType || (size !== this.#quickSize && !this.editing)) this.#quick.set(this.#quickForm(i));
     else quick.load({ ...quick.values.value, ...this.#quickValues(i) } as never);
+  }
+
+  /**
+   * The read just loaded was composed under an edit of the node (`scene.read-node`: committed ⊕ pending): what it read
+   * is the overlay's (a type picked before it loaded: no params of its own). Read again when this inspector's last open
+   * edit ends; with none open and the overlay gone (the edit ended while the node was read: its update landed with the
+   * version read, its overlay went with no new one), at once.
+   */
+  readUnderOverlay() {
+    if (this.editing) this.#readStale = true;
+    else if (!this.overlaid()) this.reread?.();
+  }
+
+  /** An edit of the node's params is open (`overlaid`). */
+  overlaid(): boolean {
+    return overlaid(this.host.plugin, this.node.value.id);
+  }
+
+  /** The last open edit ended: a new definition read meanwhile (`idle`), else a read under its overlay, read again. */
+  #ended() {
+    if (this.#quickStale && !this.#disposed) {
+      this.#quickStale = false;
+      this.#quick.set(this.#quickForm(this.#inspection.value));
+    }
+    const again = this.#readStale;
+    this.#readStale = false;
+    if (this.idle) this.idle();
+    else if (again) this.reread?.();
   }
 
   /**
@@ -397,7 +438,7 @@ export class NodeInspector {
     this.#open.add(tx);
     void tx.outcome.then(() => {
       this.#open.delete(tx);
-      if (!this.editing) this.idle?.();
+      if (!this.editing) this.#ended();
     });
     return tx;
   }
@@ -449,7 +490,7 @@ export class NodeInspector {
     this.#press = undefined;
     // a disposed inspector commits nothing: its press is put back
     const cancel = cancelled || this.#disposed;
-    if (!this.editing && !this.#disposed) this.idle?.();
+    if (!this.editing && !this.#disposed) this.#ended();
     for (const tx of press?.values() ?? []) {
       void (cancel ? tx.cancel() : tx.commit()).then((o) => {
         if (!o.ok && !this.#disposed) this.reread?.();
@@ -603,7 +644,8 @@ export class SceneInspectorModel {
     const read = () => {
       const n = node.value;
       if (!n) {
-        // EC-37: the node went; the tree unpicks it
+        // EC-37: the node went; the tree unpicks it, and a read in flight lands nowhere
+        this.#reads++;
         this.#current.value?.dispose();
         this.#current.set(undefined);
         return;
@@ -623,6 +665,8 @@ export class SceneInspectorModel {
 
   async #read(n: SceneNode) {
     const seq = ++this.#reads;
+    // an edit of the node open as the read starts is laid over what it reads (`scene.read-node`: committed ⊕ pending)
+    const under = overlaid(this.host.plugin, n.id);
     const kinds = isEntitiesRow(n.kind);
     const r = kinds
       ? undefined
@@ -659,6 +703,7 @@ export class SceneInspectorModel {
       this.#current.set(next);
       now?.dispose();
     }
+    if (under) this.#current.value?.readUnderOverlay();
   }
 
   dispose() {
@@ -667,6 +712,15 @@ export class SceneInspectorModel {
     this.#reads++;
     this.#current.value?.dispose();
   }
+}
+
+/** An edit of a node's params is open: a transaction at `cellKey(ref, <form path>)` (plugin › Models › Overlay). */
+function overlaid(plugin: StructPlugin, id: Ref): boolean {
+  const prefix = cellKey(id, '');
+  const visible = cellKey(id, 'visible');
+  for (const k of plugin.commands.transactions.optimistic.keys())
+    if (k.startsWith(prefix) && k !== visible) return true;
+  return false;
 }
 
 /** A theme's tiles from its default color list (a few, in order); none for a theme without one. */
@@ -682,6 +736,22 @@ function listColors(def: PD.Mapped<PD.NamedParams>, name: string): string[] {
 
 /** A type's own scale: a value changed on purpose carries as a ratio to the old type's default (EC-249). */
 const Scales = new Set(['sizeFactor']);
+
+/** The molecular surface visuals that draw lines, sized by the size factor (the structure's and the single one's). */
+const WireframeVisuals: ReadonlySet<string> = new Set([
+  'molecular-surface-wireframe',
+  'structure-molecular-surface-wireframe',
+]);
+
+/**
+ * Whether a type's size factor sizes something the type draws now (the quick section's Size row, viewer › Scene ›
+ * Inspector): a molecular surface's is its wireframe's line, idle while only its mesh draws. Any other type's draws.
+ */
+function sizeDrawn(type: Mapped | undefined): boolean {
+  if (type?.name !== 'molecular-surface') return true;
+  const visuals = type.params.visuals;
+  return Array.isArray(visuals) && visuals.some((v) => WireframeVisuals.has(v as string));
+}
 
 function scaled(p: PD.Numeric, now: unknown, before: unknown, dflt: unknown): unknown {
   if (typeof now !== 'number' || typeof before !== 'number' || typeof dflt !== 'number' || before <= 0) return dflt;

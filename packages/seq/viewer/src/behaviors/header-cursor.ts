@@ -15,7 +15,8 @@ import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 // section's address), ↑ ↓ step between the section's headers and on to the next section's, → goes back to the data
 // where it left; Enter opens the header's menu; the extends do nothing there. A group's header is a stop between the
 // section's line and its tracks' (a folded group one stop, its bands skipped); Space there folds or opens it
-// (`groups.toggle`), elsewhere on a header it does nothing; a track's header whose group folds moves to the group's.
+// (`groups.toggle`), elsewhere on a header it does nothing; a track's header whose group folds moves to the group's. A
+// section folded to its line is one stop, its line; Enter there opens the section (`section.fold`).
 
 /**
  * A section's headers the cursor stands on, in display order: its line when drawn, then its tracks' label lines, a
@@ -25,7 +26,9 @@ function headersOf(viewer: SeqViewer, address: string): string[] {
   const s = viewer.frame?.layout.sections.find((x) => x.section.address === address);
   const out: string[] = [];
   if (!s) return out;
-  if (s.header) out.push(address);
+  if (s.header || s.line) out.push(address);
+  // a section folded to its line: its line the one stop
+  if (s.line) return out;
   const groups = s.groups;
   for (let j = 0; j < s.tracks.length; j++) {
     const g = groups?.find((x) => j >= x.first && j <= x.last);
@@ -98,7 +101,10 @@ export function headerCursor(viewer: SeqViewer, menu: () => CommandResult): () =
   over('cursor.prev', nothing, (before) => {
     const c = selection.cursor.value;
     if (!before?.keyboard || !c || before.ySystem !== undefined || c.position !== before.position) return;
-    const first = headersOf(viewer, c.section).find((h) => h !== c.section);
+    // a section folded to its line: the line itself
+    const first =
+      headersOf(viewer, c.section).find((h) => h !== c.section) ??
+      (viewer.view.isSectionFolded(c.section) ? c.section : undefined);
     if (first !== undefined) selection.setCursor({ ...c, part: 'header', track: first, keyboard: true });
   });
   over('cursor.next', (c) => {
@@ -117,7 +123,12 @@ export function headerCursor(viewer: SeqViewer, menu: () => CommandResult): () =
       ? { message: String(viewer.execute('groups.toggle', { address: c.track })) }
       : nothing(),
   );
-  over('cursor.focus', menu);
+  // Enter on a folded section's line opens it; elsewhere on a header, its menu
+  over('cursor.focus', (c) =>
+    c.track === c.section && viewer.view.isSectionFolded(c.section)
+      ? { message: String(viewer.execute('section.fold', { section: c.section, folded: false })) }
+      : menu(),
+  );
 
   /** The headers' order the last layout drew, by section: where the cursor goes when its track is hidden. */
   let order = new Map<string, string[]>();

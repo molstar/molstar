@@ -14,8 +14,12 @@ speak about the same thing (package rules, tests, headers, the changelog) the ro
 |---|---|
 | [principles/](principles/README.md) | the principles package, shared by every scaffold: rule modules, patterns, skills, the three package checks; copied from its upstream, edited only as its manifest's provenance says |
 | [_method/](_method/README.md) | the method: templates for a work folder's files and a design, and the checks every scaffold runs on itself (`--instance .scaffolds/<name>`) |
+| [core/](core/AGENTS.md) | `@molstar/core`'s scaffold (`packages/core`), first its `repr` tree core: its manifest, sources, designs, records and work folders |
+| [graphics/](graphics/AGENTS.md) | `@molstar/graphics`' scaffold (`packages/graphics`), partial: the areas its works touch (the particle page store, the sphere raster, marking, text, the trackball, interaction picks); its manifest, sources, designs and work folders |
+| [model/](model/AGENTS.md) | `@molstar/model`'s scaffold (`packages/model`), partial: the particle slot lists so far; its manifest, sources, designs, records and work folders |
 | [seq/](seq/AGENTS.md) | Seq\*'s scaffold (`packages/seq`): its manifest and own modules, sources, designs, records, work folders and its own check |
 | [struct/](struct/AGENTS.md) | Struct\*'s scaffold (`packages/struct`, `apps/struct-viewer`): its manifest, sources, designs, records and work folders |
+| [ui/](ui/AGENTS.md) | `@molstar/ui`'s scaffold (`packages/ui`): its manifest, sources, designs, records and work folders |
 
 One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README says: `AGENTS.md`, `status.md`,
 `principles/README.md` (the manifest), `_skills/<name>/`, `sources/`, `design/`, `records/`, `execution/`, `_checks/`.
@@ -57,8 +61,10 @@ One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README s
   number, a path, a tightening), within the rule budget; the evidence is in its records. Updates re-sync the package
   from upstream, never fork it; a rule dropped at a re-sync names the package clause that covers it
   ([_method/README.md](_method/README.md), "An instance and its package").
-- **The method learns from every close.** A fold-back's loop changes go into the next loop and into `_method/`'s
-  templates, in words with no scaffold in them.
+- **The method learns from every close, and is collected.** A fold-back's loop changes go into the next loop and into
+  `_method/`, in words with no scaffold in them, each into its rule's home, rewriting it, never appended beside it.
+  A second rule found duplicated or contradicted, or three fold-backs merged, makes that close collect the method
+  ([_method/README.md](_method/README.md), "The method is collected"). Why: fold-backs add, and nothing else removes.
 - **Agent context**: never auto-formatted (`.prettierignore`, `biome.json`), machine-invariant (no local paths).
 - **`.v6/` is not a scaffold yet**: it moves to `.scaffolds/v6/` in later work, not now (the author, 2026-11-23: "Moves
   later").

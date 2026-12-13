@@ -92,7 +92,7 @@ function collapse(text: string): string {
  * The command whose alias the text starts with and goes on past: the longest alias that fits, and among commands
  * sharing it one that can run. None while the text is still the start of a title or an alias ("focus on" of "Focus
  * on…", "add scene" of "add scene"): that is a query, not a command with arguments. None either when the whole text
- * names another command (commands §4.3): "fetch pae" is Fetch the PAE, not Download structure's "fetch" with "pae".
+ * names another command (commands §4.3): "fetch plot" is Fetch the plot, not Download sample's "fetch" with "plot".
  */
 function directAlias<Ctx>(
   all: readonly CommandDefinition<Ctx>[],
@@ -126,7 +126,7 @@ function directAlias<Ctx>(
 
 /**
  * Whether the whole text names a command other than `direct`: it fuzzy-matches that one's title or an alias, and the
- * words after the alias start one of its words ("load mvs": Load MolViewSpec; "download 1cbs" names none).
+ * words after the alias start one of its words ("load mvs": Load MultiViewSpec; "download s-102" names none).
  */
 function namesAnother<Ctx>(
   all: readonly CommandDefinition<Ctx>[],
@@ -161,10 +161,17 @@ function ranked<Ctx>(all: readonly CommandDefinition<Ctx>[], q: string, source: 
     for (const a of aliases(c)) s = Math.max(s, score(a, 0.5));
     if (s >= 0) hits.push({ c, s, ...(s > t ? { alias: true } : {}) });
     for (const p of source.presets(c)) {
-      let own = score(p.title);
+      let own = p.joined ? -1 : score(p.title);
       for (const k of p.keywords ?? []) own = Math.max(own, score(k, 0.5));
       const both = score(`${c.title} ${p.title}`);
-      if (own >= 0 || (s < 0 && both >= 0)) hits.push({ c, p, s: Math.max(own, both) });
+      // a value's row (`joined`) is found by the command's words first ("place bel"), never by the value alone
+      const first = q.trim().split(/\s+/)[0];
+      if (
+        p.joined
+          ? both >= 0 && [c.title, ...aliases(c)].some((t) => fuzzyScore(t, first) !== undefined)
+          : own >= 0 || (s < 0 && both >= 0)
+      )
+        hits.push({ c, p, s: Math.max(own, both) });
     }
   }
   // Better matches first by whole points (a title that starts with the text, a word that does, then looser ones); equal

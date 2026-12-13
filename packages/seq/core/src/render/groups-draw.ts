@@ -9,6 +9,9 @@ import type { Hit } from './layer-type.js';
 import { ChevronPx, CountGapPx } from './groups-hooks.js';
 import type { SectionLayout } from './tracks-types.js';
 
+// a folded section's line, in the same chunk (one door)
+export { drawSectionLine, hitSectionLine, lineBands, sectionLine } from './section-line.js';
+
 // A section's group headers in the label column (_spec/README.md "Render", Track groups): the chevron (▾ open, ▸
 // folded), the label and a folded group's quiet count, drawn from what the layout measured (a draw measures nothing);
 // the header's hit, `group-header`, its group's address in `layer`.

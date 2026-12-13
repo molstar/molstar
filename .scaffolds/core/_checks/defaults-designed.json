@@ -1,0 +1,5 @@
+{
+  "why": "drawn: core draws nothing; these words in a design's Consequences would mean it does (a part on screen). exempt: none; only shrinks.",
+  "drawn": "\\b(panels?|toolbars?|menus?|canvas|on screen|legends?)\\b",
+  "exempt": []
+}

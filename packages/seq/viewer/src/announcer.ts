@@ -20,7 +20,7 @@ import type { SeqViewer } from './viewer.js';
 // or a higher priority only (a selection over the cursor over the hover: a hover never replaces a selection's final
 // message), and the pointer leaving drops a waiting hover. While a gesture is dragged the cursor and the hover say
 // nothing, and the selection says its end once the drag ends. Each message is a token (a counter and its text), so
-// equal words said again are a new message: the mount clears the region and sets it again.
+// equal words said again are a new message: the mount hands each to ui's announcer, which writes it as a new node.
 
 export interface AnnouncerOptions {
   /** How long the hover rests before it is said, ms. */

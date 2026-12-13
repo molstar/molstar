@@ -7,14 +7,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRoot } from '../../../dom/index.js';
+import { createRoot, flush } from '../../../dom/index.js';
 import {
   AimStopMs,
   aimsAt,
   type ContextMenuItem,
   installMenuPress,
+  menuPressActive,
   openContextMenu,
+  openMenuAbove,
   openMenuBelow,
   openMenuBeside,
 } from '../context-menu.js';
@@ -34,14 +37,14 @@ describe('openContextMenu', () => {
     document.body.append(root);
     const run = vi.fn();
     const closed = vi.fn();
-    const close = openContextMenu(root, { x: 10, y: 20 }, [{ id: 'a', label: 'Color by pLDDT', run }], closed);
+    const close = openContextMenu(root, { x: 10, y: 20 }, [{ id: 'a', label: 'Color by confidence', run }], closed);
     return { root, run, closed, close };
   };
   const menu = (root: HTMLElement) => root.querySelector('[role="menu"]');
 
   it('opens with its items, focuses the first, runs one and closes on the choice', () => {
     const { root, run, closed } = setup();
-    expect(menu(root)?.textContent).toContain('Color by pLDDT');
+    expect(menu(root)?.textContent).toContain('Color by confidence');
     expect(document.activeElement).toBe(root.querySelector('[role="menuitem"]'));
     (root.querySelector('[role="menuitem"]') as HTMLElement).click();
     expect(run).toHaveBeenCalledTimes(1);
@@ -79,11 +82,11 @@ describe('openContextMenu', () => {
         { id: 'c', label: 'Plain', run: () => {} },
       ],
       undefined,
-      { title: 'ALA 12 | A' },
+      { title: 'Item 12 | A' },
     );
     const m = root.querySelector('[role="menu"]')!;
-    expect(m.getAttribute('aria-label')).toBe('ALA 12 | A');
-    expect(m.firstElementChild?.textContent).toBe('ALA 12 | A');
+    expect(m.getAttribute('aria-label')).toBe('Item 12 | A');
+    expect(m.firstElementChild?.textContent).toBe('Item 12 | A');
     expect(m.firstElementChild?.getAttribute('role')).toBe('presentation');
     const rows = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(rows).toHaveLength(3);
@@ -251,6 +254,87 @@ describe('openMenuBeside', () => {
       if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
     }
   });
+
+  it('over a button (a bar at the stage’s bottom): its bottom a unit above it; high on the window, below it', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const place = (top: number) => {
+      root.innerHTML = '';
+      const close = openMenuAbove(root, button({ left: 300, top, width: 24, height: 24 }), choice('light'));
+      const transform = root.querySelector<HTMLElement>('[role="menu"]')!.style.transform;
+      close();
+      return transform;
+    };
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 160 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 100 });
+    try {
+      // its start edge on the button's; room above: its bottom 4 px over the button's top
+      expect(place(600)).toBe(`translate(300px, ${600 - 4 - 100}px)`);
+      // no room above: below the button, a unit clear
+      expect(place(50)).toBe(`translate(300px, ${50 + 24 + 4}px)`);
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
+      if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+    }
+  });
+});
+
+describe('the theme of where a menu opens from (context-menu §5)', () => {
+  it('a menu and its flyout take the anchor’s theme, else `from`’s; neither: none of their own', () => {
+    const root = document.createElement('div');
+    root.setAttribute('data-msui-theme', 'light');
+    document.body.append(root);
+    const part = document.createElement('div');
+    part.setAttribute('data-msui-theme', 'dark');
+    const tool = document.createElement('button');
+    part.append(tool);
+    root.append(part);
+    const items: ContextMenuItem[] = [
+      { id: 'sub', label: 'More', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
+    ];
+    let close = openMenuBelow(root, tool, items);
+    const level = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
+    expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
+    // its flyout too (→ on its row)
+    level()[0]
+      .querySelector('[role="menuitem"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(level()).toHaveLength(2);
+    expect(level()[1].getAttribute('data-msui-theme')).toBe('dark');
+    close();
+    close = openContextMenu(root, { x: 0, y: 0 }, items, undefined, { from: tool });
+    expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
+    close();
+    close = openContextMenu(root, { x: 0, y: 0 }, items);
+    expect(level()[0].hasAttribute('data-msui-theme')).toBe(false);
+    close();
+  });
+
+  it('a menu from a part in the root’s own theme writes none: it keeps the host’s token overrides', () => {
+    const root = document.createElement('div');
+    root.className = 'msui-root';
+    root.setAttribute('data-msui-theme', 'light');
+    root.style.setProperty('--msui-accent', 'rgb(1, 2, 3)');
+    document.body.append(root);
+    const tool = document.createElement('button');
+    root.append(tool);
+    const items: ContextMenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
+    let close = openMenuBelow(root, tool, items);
+    const menu = () => root.ownerDocument.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu().hasAttribute('data-msui-theme')).toBe(false);
+    // the host's accent reaches it (inherited, not re-declared by a theme on the menu)
+    expect(menu().closest('[data-msui-theme]')).toBe(root);
+    expect(getComputedStyle(menu()).getPropertyValue('--msui-accent').trim()).toBe('rgb(1, 2, 3)');
+    close();
+    // inside an ancestor that skews `fixed` (a wrapper in the body carries the root's theme and tokens): still none
+    root.style.transform = 'translate(1px, 1px)';
+    close = openMenuBelow(root, tool, items);
+    expect(menu().hasAttribute('data-msui-theme')).toBe(false);
+    expect(menu().parentElement?.getAttribute('data-msui-theme')).toBe('light');
+    close();
+  });
 });
 
 describe('a submenu (a flyout)', () => {
@@ -270,8 +354,8 @@ describe('a submenu (a flyout)', () => {
           label: 'Color',
           run: vi.fn(),
           items: [
-            { id: 'a', label: 'By pLDDT', run: pick },
-            { id: 'b', label: 'By chain', run: vi.fn() },
+            { id: 'a', label: 'By confidence', run: pick },
+            { id: 'b', label: 'By strand', run: vi.fn() },
           ],
         },
       ],
@@ -351,6 +435,161 @@ describe('a submenu (a flyout)', () => {
     key(color, 'Escape');
     expect(menus()).toHaveLength(0);
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('in a flyout on the left (no room on the right) the keys are a native menu’s: → opens a row’s submenu, ← goes back', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const deep = vi.fn();
+    const close = openContextMenu(root, { x: 1000, y: 0 }, [
+      {
+        id: 'color',
+        label: 'Color',
+        run: vi.fn(),
+        items: [
+          { id: 'strand', label: 'By strand', run: vi.fn() },
+          { id: 'palette', label: 'Palette', run: vi.fn(), items: [{ id: 'warm', label: 'Warm', run: deep }] },
+        ],
+      },
+    ]);
+    const menus = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
+    // the menu at the window's right edge: its flyouts go left
+    const edge = () =>
+      ({ left: 1000, right: 1020, top: 0, bottom: 40, width: 20, height: 40, x: 1000, y: 0 }) as DOMRect;
+    menus()[0].getBoundingClientRect = edge;
+    const color = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
+    color.focus();
+    key(color, 'ArrowRight');
+    expect(menus()).toHaveLength(2);
+    expect(menus()[1].dataset.side).toBe('left');
+    menus()[1].getBoundingClientRect = edge;
+    key(document.activeElement!, 'ArrowDown');
+    const palette = document.activeElement as HTMLElement;
+    expect(palette.textContent).toBe('Palette');
+    key(palette, 'ArrowRight');
+    expect(menus(), '→ opens the row’s submenu').toHaveLength(3);
+    expect(menus()[2].dataset.side).toBe('left');
+    expect(document.activeElement?.textContent).toBe('Warm');
+    key(document.activeElement!, 'ArrowLeft');
+    expect(menus(), '← goes back').toHaveLength(2);
+    expect(document.activeElement).toBe(palette);
+    key(palette, 'ArrowLeft');
+    expect(menus()).toHaveLength(1);
+    expect(document.activeElement).toBe(color);
+    expect(deep).not.toHaveBeenCalled();
+    close();
+  });
+
+  it('a row with a key and a check shows both: the key, then the check, in one trailing cell (context-menu §1)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const close = openContextMenu(root, { x: 0, y: 0 }, [
+      { id: 'grid', label: 'Grid', shortcut: 'G', checked: true, toggle: true, run: vi.fn() },
+      { id: 'snap', label: 'Snap', run: vi.fn() },
+    ]);
+    const row = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+    expect(row.children).toHaveLength(2);
+    const end = row.lastElementChild!;
+    expect(end.querySelector('kbd')?.textContent).toBe('G');
+    const check = end.lastElementChild!;
+    expect(check.className).toContain('check');
+    expect(check.querySelector('svg')).not.toBeNull();
+    close();
+  });
+
+  it('a row says a value as it is, a group its heading; a greyed row may give no reason; a check follows its state', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const snap = new State(false);
+    const close = openContextMenu(root, { x: 0, y: 0 }, [
+      { id: 'size', label: 'Size', hint: '12 px', run: vi.fn() },
+      { id: 'grid', label: 'Grid', heading: 'Snapping', disabled: true, run: vi.fn() },
+      { id: 'snap', label: 'Snap', checked: snap, toggle: true, run: vi.fn() },
+    ]);
+    const [size, grid, box] = [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+    expect(size.textContent).toBe('Size12 px');
+    expect(size.querySelector('kbd')).toBeNull();
+    expect(root.querySelector('[role="presentation"]')?.textContent).toBe('Snapping');
+    // the heading takes the separator's place
+    expect(root.querySelector('[role="separator"]')).toBeNull();
+    expect(grid.getAttribute('aria-disabled')).toBe('true');
+    expect(grid.hasAttribute('aria-description')).toBe(false);
+    grid.click();
+    expect(root.querySelector('[role="menu"]')).not.toBeNull();
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    snap.set(true);
+    flush();
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    close();
+  });
+
+  it('a choice in a flyout opens with the focus on its chosen row (→ or a press); none chosen: the first', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const sub = (chosen?: string) => ({
+      id: 'color',
+      label: 'Color',
+      run: vi.fn(),
+      items: ['confidence', 'strand', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
+    });
+    const flyout = (chosen?: string, by: 'key' | 'press' = 'key') => {
+      root.innerHTML = '';
+      openContextMenu(root, { x: 10, y: 20 }, [{ id: 'hide', label: 'Hide', run: vi.fn() }, sub(chosen)]);
+      const color = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
+      color.focus();
+      if (by === 'key') key(color, 'ArrowRight');
+      else color.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      return document.activeElement?.textContent;
+    };
+    expect(flyout('strand')).toBe('strand');
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    expect(flyout('element', 'press')).toBe('element');
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    expect(flyout(undefined)).toBe('confidence');
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    root.remove();
+  });
+
+  it('a press on a flyout row: the focus goes in only to a chosen row; never a preview from the open itself', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const log: string[] = [];
+    const row = (id: string, checked?: boolean) => ({
+      id,
+      label: id,
+      run: vi.fn(),
+      ...(checked === undefined ? {} : { checked }),
+      onActive: () => {
+        log.push(`on ${id}`);
+        return () => log.push(`end ${id}`);
+      },
+    });
+    const press = (items: ContextMenuItem[]) => {
+      root.innerHTML = '';
+      openContextMenu(root, { x: 10, y: 20 }, [{ id: 'move', label: 'Move to', run: vi.fn(), items }]);
+      const parent = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
+      parent.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      return parent;
+    };
+    // no choice (Move to's edges): the flyout opens, the focus stays on its row, no edge previewed
+    const parent = press([row('left'), row('right')]);
+    expect(root.querySelectorAll('[role="menu"]')).toHaveLength(2);
+    expect(document.activeElement).toBe(parent);
+    expect(log).toEqual([]);
+    key(parent, 'Escape');
+    key(document.activeElement!, 'Escape');
+    // a choice: the focus on its chosen row, still no preview until the person moves
+    press([row('over', false), row('push', true)]);
+    expect(document.activeElement?.textContent).toBe('push');
+    expect(log).toEqual([]);
+    key(document.activeElement!, 'ArrowUp');
+    expect(log).toEqual(['on over']);
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    root.remove();
   });
 
   it('a press in the flyout is not outside; a press outside closes all', () => {
@@ -498,6 +737,65 @@ describe('a submenu (a flyout)', () => {
   });
 });
 
+describe('onActive: a row\u2019s preview', () => {
+  const open = (extra: Partial<ContextMenuItem> = {}) => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const log: string[] = [];
+    const item = (id: string, more: Partial<ContextMenuItem> = {}): ContextMenuItem => ({
+      id,
+      label: id,
+      run: () => log.push(`run ${id}`),
+      onActive: () => {
+        log.push(`on ${id}`);
+        return () => log.push(`end ${id}`);
+      },
+      ...more,
+    });
+    const close = openContextMenu(
+      root,
+      { x: 0, y: 0 },
+      [item('a'), item('b'), item('c', { disabled: 'not here', ...extra })],
+      () => log.push('closed'),
+    );
+    const rows = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    return { log, rows, close };
+  };
+
+  it('ends the preview when another row takes the focus, a greyed one too, and when the menu closes (before run)', () => {
+    const { log, rows } = open();
+    // the first row has the focus when the menu opens: no preview from the open itself, only from the person's move
+    expect(document.activeElement).toBe(rows[0]);
+    expect(log).toEqual([]);
+    rows[1].focus();
+    rows[2].focus();
+    expect(log).toEqual(['on b', 'end b']);
+    rows[0].focus();
+    rows[0].click();
+    // closed first (the preview ended), then the choice runs
+    expect(log.slice(2)).toEqual(['on a', 'end a', 'closed', 'run a']);
+  });
+
+  it('starts once a row: the pointer over its parts, or its focus after, does not restart it', () => {
+    const { log, rows } = open();
+    const inner = rows[0].querySelector('span')!;
+    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    inner.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    rows[0].focus();
+    expect(log).toEqual(['on a']);
+    rows[1].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(log).toEqual(['on a', 'end a', 'on b', 'end b', 'on a']);
+  });
+
+  it('Escape closes it with the preview ended and nothing run', () => {
+    const { log, rows } = open();
+    rows[1].focus();
+    rows[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(log).toEqual(['on b', 'end b', 'closed']);
+  });
+});
+
 describe('menu aim: a flyout kept while the pointer heads into it', () => {
   const items = (pick: () => void): ContextMenuItem[] => [
     { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: pick }] },
@@ -517,6 +815,27 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
     expect(aimsAt({ x: 250, y: 10 }, { x: 220, y: 30 }, { left: 0, right: 160, top: 0, bottom: 100 } as DOMRect)).toBe(
       true,
     );
+  });
+
+  it('is the area spanned by where the pointer was and the flyout’s four corners (context-menu §2)', () => {
+    // beside its row: the pointer level with it
+    expect(aimsAt({ x: 50, y: 50 }, { x: 120, y: 30 }, Flyout)).toBe(true);
+    expect(aimsAt({ x: 50, y: 50 }, { x: 120, y: 70 }, Flyout)).toBe(true);
+    // above and beside its row (moved up to stay in the window): the pointer below it, heading under its far part
+    expect(aimsAt({ x: 50, y: 150 }, { x: 150, y: 125 }, Flyout), 'toward the far bottom corner').toBe(true);
+    expect(aimsAt({ x: 50, y: 150 }, { x: 150, y: 140 }, Flyout), 'flatter than the far corner').toBe(false);
+    // below and beside its row: the pointer above it, heading over its far part
+    expect(aimsAt({ x: 50, y: -50 }, { x: 150, y: -25 }, Flyout), 'toward the far top corner').toBe(true);
+    expect(aimsAt({ x: 50, y: -50 }, { x: 150, y: -40 }, Flyout), 'flatter than the far corner').toBe(false);
+    // on the left: the same, mirrored
+    const left = { left: 0, right: 160, top: 0, bottom: 100 } as DOMRect;
+    expect(aimsAt({ x: 310, y: 150 }, { x: 210, y: 125 }, left)).toBe(true);
+    // a move away, straight down, or none
+    expect(aimsAt({ x: 50, y: 150 }, { x: 30, y: 140 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 150 }, { x: 50, y: 180 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 150 }, { x: 50, y: 150 }, Flyout)).toBe(false);
+    // already over it
+    expect(aimsAt({ x: 50, y: 150 }, { x: 250, y: 50 }, Flyout)).toBe(true);
   });
 
   it('a menu at a point and a menu beside a button: the diagonal keeps the flyout, a stop or a turn switches', () => {
@@ -577,7 +896,112 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
   });
 });
 
+describe('menu aim: the pointer’s last move', () => {
+  it('a move to where the pointer already was (sent after a scroll or a layout) is a still pointer: switched at once', () => {
+    vi.useFakeTimers();
+    const Flyout = { left: 200, right: 360, top: 0, bottom: 100 } as DOMRect;
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (
+        this.id.startsWith('msui-cm-sub') ? Flyout : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }
+      ) as DOMRect;
+    });
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const close = openContextMenu(root, { x: 10, y: 20 }, [
+        { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: vi.fn() }] },
+        { id: 'hide', label: 'Hide', run: vi.fn() },
+      ]);
+      const menus = () => root.querySelectorAll('[role="menu"]').length;
+      const row = (i: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[i] as HTMLElement;
+      const move = (el: Element, x: number, y: number, over = true) => {
+        if (over) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
+        el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+      };
+      move(row(0), 50, 10);
+      vi.advanceTimersByTime(300);
+      expect(menus()).toBe(2);
+      move(row(1), 80, 25);
+      expect(menus(), 'kept while aiming').toBe(2);
+      // the same spot again: no move, no aim
+      move(row(1), 80, 25, false);
+      expect(menus(), 'switched at once').toBe(1);
+      close();
+    } finally {
+      rect.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('a touch over a row previews nothing and rests nothing (its tap does); a mouse’s or a pen’s does', () => {
+    vi.useFakeTimers();
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const preview = vi.fn();
+      const close = openContextMenu(
+        root,
+        { x: 0, y: 0 },
+        [
+          { id: 'a', label: 'Look', run: vi.fn(), onActive: preview },
+          { id: 'b', label: 'More', run: vi.fn(), items: [{ id: 'c', label: 'Deep', run: vi.fn() }] },
+        ],
+        undefined,
+        { pointer: true },
+      );
+      const [look, more] = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      look.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
+      more.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
+      vi.advanceTimersByTime(400);
+      expect(preview).not.toHaveBeenCalled();
+      expect(root.querySelectorAll('[role="menu"]')).toHaveLength(1);
+      look.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }));
+      expect(preview).toHaveBeenCalledTimes(1);
+      close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('menus open on the press', () => {
+  it('a press never released ends with its install’s scope: a later key’s click is not the pointer’s', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const dispose = createRoot((d) => {
+      installMenuPress(root);
+      return d;
+    });
+    const more = document.createElement('button');
+    more.setAttribute('aria-haspopup', 'menu');
+    root.append(more);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(menuPressActive()).toBe(true);
+    // the view goes with the pointer still down (no pointerup comes)
+    dispose();
+    expect(menuPressActive()).toBe(false);
+    root.remove();
+  });
+
+  it('the press ends with its install though its anchor and root were torn down first', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const dispose = createRoot((d) => {
+      installMenuPress(root);
+      return d;
+    });
+    const more = document.createElement('button');
+    more.setAttribute('aria-haspopup', 'menu');
+    root.append(more);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(menuPressActive()).toBe(true);
+    // the button goes first, then the root, then the scope
+    more.remove();
+    root.remove();
+    dispose();
+    expect(menuPressActive()).toBe(false);
+  });
+
   it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', async () => {
     const root = document.createElement('div');
     document.body.append(root);

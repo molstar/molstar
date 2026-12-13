@@ -5,6 +5,10 @@
     "viewer": "packages/seq/viewer/_spec/README.md",
     "ext-rondo": "packages/seq/ext-rondo/_spec/README.md",
     "repr": "packages/core/src/repr/_spec/README.md",
+    "repr-codecs": "packages/core/src/repr/_spec/codecs.md",
+    "repr-schema": "packages/core/src/repr/_spec/schema.md",
+    "repr-patches": "packages/core/src/repr/_spec/patches.md",
+    "repr-merge": "packages/core/src/repr/_spec/merge.md",
     "immutable": "packages/core/src/data/immutable/_spec/README.md",
     "examples": "packages/seq/examples/_spec/README.md"
   },

@@ -6,19 +6,27 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, story } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
+import { Segmented } from '../../segmented/segmented.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import type { PlaybackLabels } from '../labels.js';
 import { MuteButton, PlaybackDeck, StepCard as StepCardView, StepperRow } from '../playback.js';
 import { TimelineRow } from '../timeline-row.js';
 import { type Step, Stepper as StepperRef } from '../stepper-model.js';
-import { DefaultSpeeds, Durationless as DurationlessRef, Timeline as TimelineRef } from '../timeline-model.js';
+import {
+  DefaultSpeeds,
+  Durationless as DurationlessRef,
+  formatPosition,
+  type PositionFormat,
+  type TimelineLane,
+  Timeline as TimelineRef,
+} from '../timeline-model.js';
 
 // The playback controls over the reference models (playback §3): stepped, timed (by time, by count) and durationless,
-// a step's card, a deck of all three. The models tick while playing, and stop when the story goes.
+// a step's card, a deck of all three, several clocks in one grid with their marks and lanes. The models tick while playing, and stop when the story goes.
 
 const meta: Meta = { title: 'Components/Playback' };
 export default meta;
@@ -27,19 +35,19 @@ const Tour: readonly Step[] = [
   {
     title: 'Overview',
     description:
-      '# Overview\n\nThe whole assembly, colored by chain. Use **next** to step through, or [jump to the site](#3).',
+      '# Overview\n\nThe whole scene, colored by strand. Use **next** to step through, or [jump to the site](#3).',
   },
   {
-    title: 'The binding pocket',
-    description: 'A deep cleft between the two domains, lined with *hydrophobic* residues.',
+    title: 'The deep pocket',
+    description: 'A deep cleft between the two domains, lined with *graded* beads.',
   },
-  { title: 'The ligand', description: '## The ligand\n\nHeld by three hydrogen bonds and a salt bridge.' },
-  { title: 'Conservation', description: 'Residues colored from variable (light) to conserved (dark).' },
-  { title: 'Summary', description: 'Back to the whole assembly.' },
+  { title: 'The cluster', description: '## The cluster\n\nHeld by three ties and a clasp.' },
+  { title: 'Conservation', description: 'Beads colored from variable (light) to conserved (dark).' },
+  { title: 'Summary', description: 'Back to the whole scene.' },
 ];
 
 const many: readonly Step[] = Array.from({ length: 32 }, (_, i) => ({
-  title: `Scene ${i + 1}: ${['Overview', 'Pocket', 'Ligand', 'Interface', 'Surface', 'Cavity'][i % 6]}`,
+  title: `Scene ${i + 1}: ${['Overview', 'Pocket', 'Cluster', 'Interface', 'Surface', 'Cavity'][i % 6]}`,
 }));
 
 /** A stage-like backdrop for the floating controls, tooltips on. */
@@ -60,7 +68,7 @@ function owned<T extends { dispose(): void }>(model: T): T {
   return model;
 }
 
-/** An app's words for what one frame is (a structure's models). */
+/** An app's words for what one frame is (a sample's models). */
 const ModelLabels: Partial<PlaybackLabels> = {
   frames: 'Models',
   frame: 'Model',
@@ -108,6 +116,10 @@ export const Timeline: StoryObj = {
             label="1ABC"
             labels={ModelLabels}
           />
+        </PlaybackDeck>
+        <Heading>No clock yet: one line in the row's place</Heading>
+        <PlaybackDeck>
+          <TimelineRow model={undefined} label="Simulation" icon="orbit" />
         </PlaybackDeck>
       </Backdrop>
     )),
@@ -162,6 +174,16 @@ export const StepCard: StoryObj = {
     )),
 };
 
+/** A step's card read for itself (`textSize: 'md'`): its description at reading size, 14/20, its headings a step up. */
+export const StepCardReading: StoryObj = {
+  render: () =>
+    story(() => (
+      <Backdrop>
+        <StepCardView model={owned(new StepperRef({ steps: Tour }))} label="Tour" textSize="md" />
+      </Backdrop>
+    )),
+};
+
 /** The deck with all three kinds, a row each. */
 export const Deck: StoryObj = {
   render: () =>
@@ -175,4 +197,113 @@ export const Deck: StoryObj = {
         </PlaybackDeck>
       </Backdrop>
     )),
+};
+
+/** Lanes in two groups (the second folded at first: one lane of its lanes' marks and their count), and a lane alone. */
+const ClockLanes: readonly TimelineLane[] = [
+  {
+    label: 'Events',
+    lanes: [
+      {
+        label: 'Contacts',
+        spans: [
+          { from: 0.4, to: 1.6, label: 'First contact' },
+          { from: 2.6, to: 3.2, label: 'Second' },
+        ],
+      },
+      { label: 'Exchanges', instants: [1.1, 1.9, 2.2, 3.5].map((at) => ({ at, label: 'Exchange' })) },
+    ],
+  },
+  {
+    label: 'Phases',
+    folded: true,
+    lanes: [
+      { label: 'Warm-up', spans: [{ from: 0, to: 0.8, label: 'Warm-up' }] },
+      { label: 'Run', spans: [{ from: 0.8, to: 3.6, label: 'Run' }] },
+      { label: 'Cool-down', spans: [{ from: 3.6, to: 4, label: 'Cool-down' }] },
+    ],
+  },
+  { label: 'Notes', instants: [{ at: 3, label: 'A note' }] },
+];
+
+/** The readout's two clocks: the time in seconds, or the frame it is at (25 a second). */
+const AsFrames: PositionFormat = (p, unit) => (unit === 'seconds' ? `frame ${Math.round(p * 25)}` : String(p));
+
+/** The host's grid for rows on its columns: a names column, one track, the readout and the controls. */
+const ClockGrid =
+  'display: grid; grid-template-columns: [names-start] 112px [names-end track-start] minmax(0, 1fr) [track-end readout-start] auto [readout-end controls-start] auto [controls-end]; border-radius: var(--msui-radius-lg); background: var(--msui-surface-raised); box-shadow: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float);';
+
+/**
+ * Several clocks in one grid (`columns: 'host'`): three rows with their marks (a press seeks there; one Tab stop after
+ * the scrubber, the arrows between them), the first with lanes in two groups (Phases folded: its lanes' marks in one
+ * lane, their count at its end) on the same track's edges and one playhead across them; the readout switched between
+ * two clocks (`format` a state). Below, one row on its own columns with its lanes, measured from its scrubber.
+ */
+export const Clocks: StoryObj = {
+  render: () =>
+    story(() => {
+      const readout = new State<'seconds' | 'frames'>('seconds');
+      const format = derive(readout, (r) => (r === 'frames' ? AsFrames : formatPosition));
+      const simulation = owned(new TimelineRef({ duration: 4, speeds: DefaultSpeeds }));
+      const recording = owned(new TimelineRef({ count: 48 }));
+      const narration = owned(new TimelineRef({ duration: 12 }));
+      return (
+        <Backdrop width={560}>
+          <Segmented
+            label="Readout"
+            value={readout}
+            options={[
+              { value: 'seconds', label: 'Seconds' },
+              { value: 'frames', label: 'Frames' },
+            ]}
+          />
+          <Heading>Three clocks on one grid</Heading>
+          <section aria-label="Clocks" style={ClockGrid}>
+            <TimelineRow
+              model={simulation}
+              label="Simulation"
+              icon="orbit"
+              columns="host"
+              format={format}
+              marks={[
+                { at: 0.4, label: 'Bound' },
+                { at: 2, label: 'Opened', glyph: 'dot' },
+                { at: 3.6, label: 'Released', glyph: 'diamond' },
+              ]}
+              lanes={ClockLanes}
+            />
+            <TimelineRow
+              model={recording}
+              label="Recording"
+              columns="host"
+              marks={[
+                { at: 12, label: 'Cut' },
+                { at: 30, label: 'Cut' },
+              ]}
+            />
+            <TimelineRow
+              model={narration}
+              label="Narration"
+              icon="clock"
+              columns="host"
+              format={format}
+              marks={[
+                { at: 3, label: 'Chapter 2' },
+                { at: 8, label: 'Chapter 3' },
+              ]}
+            />
+          </section>
+          <Heading>One row on its own columns, its lanes under it</Heading>
+          <PlaybackDeck>
+            <TimelineRow
+              model={owned(new TimelineRef({ duration: 4 }))}
+              label="Simulation"
+              format={format}
+              marks={[{ at: 2, label: 'Opened' }]}
+              lanes={ClockLanes}
+            />
+          </PlaybackDeck>
+        </Backdrop>
+      );
+    }),
 };

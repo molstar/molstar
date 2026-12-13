@@ -87,6 +87,11 @@ describe('the selection conformance', () => {
       'tool.clear': {},
       'tool.escape': {},
     };
+    // the queries (plugin › Commands › Generated, the selection's queries): each by its id, the Mode its default (a
+    // read of one makes them)
+    expect(p.plugin.commands.get('selection.set.keyword.water')).toBeDefined();
+    for (const c of p.plugin.commands.commands.value)
+      if (/^selection\.set\.(keyword|residue|element)\./.test(c.id)) cases[c.id] = {};
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !own(c.id)).map((c) => [c.id, "the scene's"]),
     );

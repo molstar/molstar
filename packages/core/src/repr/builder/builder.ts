@@ -21,18 +21,31 @@ import {
   type UnitsHook,
   validate,
 } from '../schema/index.js';
-import { assertPrintable, IdHint, IdPattern, type Issue, type Node, printAddress, type Value } from '../tree/index.js';
+import {
+  assertPrintable,
+  IdHint,
+  IdPattern,
+  type Issue,
+  type Node,
+  printAddress,
+  type AddressAtom,
+  type Quantity as TreeQuantity,
+  type Value,
+} from '../tree/index.js';
 
 type Kinds = Readonly<Record<string, KindSpec>>;
 
 // ---- the types: read from the description ----
 
-/** A number with a unit, authored: a number, or a quantity (`4.2nm`) the units hook reads. */
-export type Quantity = number | `${number}${string}`;
+/** A number with a unit, authored: a number, a quantity (kept as written), or a quantity string (`4.2nm`). */
+export type Quantity = number | `${number}${string}` | TreeQuantity;
 
-/** The params of a node of kind `C`: the schema's `ParamValues`, quantities allowed (no params: no keys). */
+/** A ref, authored: an address string (a handle) or an address atom; built as the atom. */
+type Ref = string | AddressAtom;
+
+/** The params of a node of kind `C`: the schema's `ParamValues`, quantities and refs as authored (no params: no keys). */
 export type ParamsFor<K extends Kinds, C extends keyof K> = K[C] extends { params: infer F }
-  ? ParamValues<F, Quantity>
+  ? ParamValues<F, Quantity, Ref>
   : Readonly<Record<string, never>>;
 
 type HasRequired<P> = {} extends P ? false : true;

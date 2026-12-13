@@ -320,6 +320,7 @@ export function policyAssets(manager: AssetManager, policy: AssetPolicy): AssetR
     }
     return {
       size: reader.size,
+      validators: reader.validators,
       read: (ranges, s) => within(uri, s, (b) => reader.read(ranges, b)),
       dispose: () => reader.dispose(),
     };

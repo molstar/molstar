@@ -108,7 +108,7 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
         {(pairs) => (
           <>
             <ViewHeading>Pairs</ViewHeading>
-            <div class="msui-list" data-pairs="">
+            <div data-pairs="">
               {pairs.map((p) => (
                 <ViewRow
                   icon={<span data-point-number="">{String(p.n)}</span>}
@@ -122,7 +122,7 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
       </Show>
       <Show when={derive(model.superposed, (s) => (s.length ? s : undefined))}>
         {() => (
-          <div class="msui-list" data-superposed="">
+          <div data-superposed="">
             <For each={model.superposed} by={(s) => s.structure}>
               {(s) => (
                 <ViewRow

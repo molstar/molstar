@@ -14,6 +14,7 @@
 // step); the ruler rail on the canvas (dragged at its scale, grown, a click outside centres, a grip's click does not,
 // a double-click fits, idle no target, touch, the grab-zone split on an alignment's ruler); the export.
 
+import { parseJson, printJson } from '@molstar/core/repr/codecs/json';
 import type { Node } from '@molstar/core/repr/tree';
 import {
   createSeqSpec,
@@ -1032,7 +1033,8 @@ describe('the ruler rail on the canvas', () => {
     frames!.flush();
     expect(w.frame!.layout.sections[0].rail).toBeUndefined();
     const root = v.spec.shown.value;
-    const hidden = JSON.parse(JSON.stringify(root).replace('"axes":"positions"', '"axes":"positions","hidden":true'));
+    // edited as JSON text through the codec (the address atoms are tagged there)
+    const hidden = parseJson(printJson(root).replace('"axes":"positions"', '"axes":"positions","hidden":true')).node!;
     await v.load(hidden);
     await v.settle();
     frames!.flush();

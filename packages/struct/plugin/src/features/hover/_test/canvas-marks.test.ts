@@ -93,7 +93,8 @@ describe('the canvas marks', () => {
     const h = p.models.hover.current.value!;
     expect(h.target?.structures).toEqual([p.structureRef]);
     expect(p.plugin.targets.resolve(h.target!).count.residues).toBe(2);
-    expect(h.label).toContain('2 residues');
+    // where, then how many: the selection's words (plugin › Selection, Words)
+    expect(h.label).toMatch(/(^|\n)A \d+–\d+ · 2 residues(\n|$)/);
     // its first atom alone is another hover (one residue)
     hover(p.engine, {
       current: { loci: atomLoci(component, ai) },

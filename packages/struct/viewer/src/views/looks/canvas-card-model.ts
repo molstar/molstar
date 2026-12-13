@@ -13,6 +13,9 @@
 // changes (committed ⊕ pending: an undo, a session, another view); a row held by its press keeps what is being edited.
 // The background's style carries the offered background styles as its presets (plugin › Canvas › Background styles: an
 // extension's registry entries), v5's Presets menu over the style: a flat group around the style, unwrapped for the look.
+// The rows are what the canvas draws (`canvas-drawn.ts`): what it does not compose hidden, what the device cannot draw
+// disabled with why; made again as that changes. The effects' order is one row (Effect order) over its own model
+// (`EffectOrderModel`: the list it opens, a move a step), its form only the row searched and drawn.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Transaction } from '@molstar/ui/commands/transactions';
@@ -21,15 +24,23 @@ import { deviceEdit, deviceValues, through, topName } from '../edit-through.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import type { BackgroundStyle } from '@molstar/struct-plugin/features/canvas/model';
+import type { BackgroundStyle, CanvasDrawn } from '@molstar/struct-plugin/features/canvas/model';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
-import { type CanvasLook, patchLook } from '@molstar/struct-plugin/features/canvas/look';
+import {
+  type CanvasLook,
+  type LookEffectSection,
+  LookEffectIds,
+  patchLook,
+} from '@molstar/struct-plugin/features/canvas/look';
 import {
   type CanvasLookSection,
   canvasLookParams,
   canvasLookPatch,
   canvasLookValues,
+  EffectNames,
 } from '@molstar/struct-plugin/features/canvas/look-params';
+import { deviceParamsOf, disableDevice, disableLookSection, drawnParamsKey, lookSectionShown } from './canvas-drawn.js';
+import { EffectOrderModel } from './effect-order.js';
 
 /** The device's groups (the canvas's design: Performance, Graphics backend, XR), then the camera and the controls. */
 export const DeviceGroups: readonly (readonly [id: DeviceGroup, title: string, keys: readonly string[]])[] = [
@@ -75,7 +86,18 @@ export interface CanvasCardForm {
   readonly id: CanvasLookSection | DeviceGroup;
   readonly title: string;
   readonly form: ParamsFormModel;
+  /** The effects' order (its one row's list), on the `effectOrder` part only. */
+  readonly order?: EffectOrderModel;
 }
+
+/** The effects' order as one row: what the search reads and the row's label and help (its control is the view's). */
+const EffectOrderRow: PD.Params = {
+  effectOrder: PD.Text('', {
+    label: 'Effect order',
+    description:
+      'The order the effects run in, first at the top, where their stages leave it open: drag an effect by its grip, or press its up and down arrows',
+  }),
+};
 
 /** A section of the card: its forms, whether it starts open, whether it is the device's (no undo, not saved). */
 export interface CanvasCardSection {
@@ -85,6 +107,9 @@ export interface CanvasCardSection {
   readonly device: boolean;
   readonly forms: readonly CanvasCardForm[];
 }
+
+/** An effect section's title: its effect's name (the order's rows are named the same). */
+const effectTitle = (section: LookEffectSection) => EffectNames[LookEffectIds[section]];
 
 /** The card's sections and the look's sections in each, the design's order. */
 export const CanvasCardLayout: readonly {
@@ -100,15 +125,16 @@ export const CanvasCardLayout: readonly {
     open: true,
     parts: [
       ['lighting', 'Lighting'],
-      ['occlusion', 'Occlusion'],
-      ['shadow', 'Shadow'],
-      ['outline', 'Outline'],
+      ['occlusion', effectTitle('occlusion')],
+      ['shadow', effectTitle('shadow')],
+      ['outline', effectTitle('outline')],
       ['fog', 'Fog'],
       ['illumination', 'Illumination'],
-      ['depthOfField', 'Depth of field'],
-      ['bloom', 'Bloom'],
-      ['glowLight', 'Glow light'],
-      ['toneMapping', 'Tone mapping'],
+      ['depthOfField', effectTitle('depthOfField')],
+      ['bloom', effectTitle('bloom')],
+      ['glowLight', effectTitle('glowLight')],
+      ['toneMapping', effectTitle('toneMapping')],
+      ['effectOrder', 'Effect order'],
     ],
   },
   { id: 'marking', title: 'Marking', open: false, parts: [['marking', 'Marking']] },
@@ -129,8 +155,12 @@ function backgroundParams(params: PD.Params, styles: readonly BackgroundStyle[])
   };
 }
 
-/** A section's form values, the background's style inside its presets' group when styles are offered. */
+/**
+ * A section's form values, the background's style inside its presets' group when styles are offered (the effects'
+ * order: its one row, no value).
+ */
 function formValues(look: CanvasLook, id: CanvasLookSection, wrapped: boolean): Record<string, unknown> {
+  if (id === 'effectOrder') return { effectOrder: '' };
   const v = canvasLookValues(look, id);
   if (!wrapped || id !== 'background') return v;
   const { style, ...rest } = v;
@@ -167,29 +197,40 @@ export class CanvasCardModel {
   #wrapped = false;
   readonly #sections: State<readonly CanvasCardSection[]>;
   readonly #view: string;
+  readonly #drawn: ReadonlyState<CanvasDrawn | undefined>;
+  readonly #order: EffectOrderModel;
+  #drawnKey: string;
 
   constructor(
     private readonly plugin: StructPlugin,
     view = 'main',
   ) {
     this.#view = view;
+    this.#order = new EffectOrderModel(plugin, view);
     this.#look = plugin.models.canvas.look(view);
+    this.#drawn = plugin.models.canvas.drawn;
+    this.#drawnKey = drawnParamsKey(this.#drawn.value);
     const styles = plugin.models.canvas.backgroundStyles;
     this.#wrapped = (styles?.value.length ?? 0) > 0;
-    const sections: CanvasCardSection[] = CanvasCardLayout.map((s) => this.#section(s, styles?.value ?? []));
     const device = plugin.models.settings.device;
-    const all = DeviceParams as unknown as PD.Params;
-    const forms: CanvasCardForm[] = DeviceGroups.map(([id, title, keys]) => {
-      const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
-      const values = deviceValues(device.value);
-      const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
-        transactions: { begin: (path) => this.#deviceEdit(path) },
-      });
-      this.#device.set(id, form);
-      return { id, title, form };
-    });
-    sections.push({ id: 'device', title: 'This device', open: false, device: true, forms });
-    this.#sections = new State<readonly CanvasCardSection[]>(sections);
+    this.#sections = new State<readonly CanvasCardSection[]>(this.#all(styles?.value ?? []));
+    // what the canvas draws followed: the forms made again where their rows change (a canvas attached, another), the
+    // device's reasons set again otherwise (another backend)
+    this.#subs.push(
+      this.#drawn.subscribe((drawn) => {
+        const key = drawnParamsKey(drawn);
+        if (key !== this.#drawnKey) {
+          this.#drawnKey = key;
+          this.#forms.clear();
+          this.#sections.set(this.#all(styles?.value ?? []));
+          return;
+        }
+        for (const s of this.#sections.value)
+          for (const f of s.forms)
+            if (s.device) disableDevice(f.form, drawn, this.#illuminationOn());
+            else disableLookSection(f.form, drawn, f.id as CanvasLookSection);
+      }),
+    );
     // the offered background styles followed: the background's section made again with its presets (a style offered
     // or taken while the card is open), the other sections kept
     if (styles)
@@ -212,6 +253,26 @@ export class CanvasCardModel {
     );
   }
 
+  /** Every section: the look's in the layout's order, then the device's groups, as the canvas draws them now. */
+  #all(styles: readonly BackgroundStyle[]): CanvasCardSection[] {
+    const sections: CanvasCardSection[] = CanvasCardLayout.map((s) => this.#section(s, styles));
+    const device = this.plugin.models.settings.device;
+    const all = DeviceParams as unknown as PD.Params;
+    const drawn = this.#drawn.value;
+    const forms: CanvasCardForm[] = DeviceGroups.map(([id, title, keys]) => {
+      const params = deviceParamsOf(Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params, drawn);
+      const values = deviceValues(device.value);
+      const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
+        transactions: { begin: (path) => this.#deviceEdit(path) },
+      });
+      disableDevice(form, drawn, this.#illuminationOn());
+      this.#device.set(id, form);
+      return { id, title, form };
+    });
+    sections.push({ id: 'device', title: 'This device', open: false, device: true, forms });
+    return sections;
+  }
+
   /** The card's sections in the design's order, the device's last (the background's made again as styles change). */
   get sections(): readonly CanvasCardSection[] {
     return this.#sections.value;
@@ -224,6 +285,7 @@ export class CanvasCardModel {
 
   /** A look section of the layout, its forms over the look (the background's with the offered styles as presets). */
   #section(s: (typeof CanvasCardLayout)[number], styles: readonly BackgroundStyle[]): CanvasCardSection {
+    const drawn = this.#drawn.value;
     const lookParams = canvasLookParams();
     const params = { ...lookParams, background: backgroundParams(lookParams.background, styles) };
     const look = this.#look.value;
@@ -234,14 +296,29 @@ export class CanvasCardModel {
       title: s.title,
       open: s.open,
       device: false,
-      forms: s.parts.map(([id, title]) => {
-        const form: ParamsFormModel = new ParamsFormModel(params[id], formValues(look, id, wrapped) as never, {
-          transactions: { begin: (path) => this.#lookEdit(view, id, form, path) },
-        });
-        this.#forms.set(id, form);
-        return { id, title, form };
-      }),
+      forms: s.parts
+        .filter(([id]) => lookSectionShown(drawn, id))
+        .map(([id, title]): CanvasCardForm => {
+          if (id === 'effectOrder')
+            return {
+              id,
+              title,
+              form: new ParamsFormModel(EffectOrderRow, formValues(look, id, wrapped)),
+              order: this.#order,
+            };
+          const form: ParamsFormModel = new ParamsFormModel(params[id], formValues(look, id, wrapped) as never, {
+            transactions: { begin: (path) => this.#lookEdit(view, id, form, path) },
+          });
+          disableLookSection(form, drawn, id);
+          this.#forms.set(id, form);
+          return { id, title, form };
+        }),
     };
+  }
+
+  /** The effects' order: the list its row opens. */
+  get order(): EffectOrderModel {
+    return this.#order;
   }
 
   /** A look section's form (a test's handle). */
@@ -280,10 +357,17 @@ export class CanvasCardModel {
   /** The look loaded into the forms, in place (committed ⊕ pending; a held row keeps what is being edited). */
   #follow() {
     const look = this.#look.value;
+    for (const form of this.#device.values()) disableDevice(form, this.#drawn.value, this.#illuminationOn());
     for (const [id, form] of this.#forms) form.load(formValues(look, id, this.#wrapped) as never);
+  }
+
+  /** Whether the look draws Illumination (its budget and pace mean nothing otherwise). */
+  #illuminationOn(): boolean {
+    return this.#look.value.illumination?.on !== false;
   }
 
   dispose() {
     for (const s of this.#subs) s.unsubscribe();
+    this.#order.dispose();
   }
 }

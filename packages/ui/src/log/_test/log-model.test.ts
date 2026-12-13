@@ -32,7 +32,7 @@ describe('LogModel', () => {
     const changes: number[] = [];
     const stop = log.entries.listen!((list) => changes.push(list.length));
     const e = log.write({
-      text: 'Skipped a residue',
+      text: 'Skipped a bead',
       kind: 'warning',
       code: 'app.skip',
       context: { run: 3 },
@@ -53,7 +53,7 @@ describe('LogModel', () => {
     expect(log.entries.value.map((x) => x.count)).toEqual([4, undefined]);
     // the text filter finds the code; a repeat of an unknown entry is none
     log.setQuery('APP.SKIP');
-    expect(log.filtered.value.map((x) => x.text)).toEqual(['Skipped a residue']);
+    expect(log.filtered.value.map((x) => x.text)).toEqual(['Skipped a bead']);
     expect(log.repeat(999)).toBeUndefined();
     stop();
   });
@@ -77,13 +77,13 @@ describe('LogModel', () => {
   it('keeps the warnings and errors within the bound while anything else is left to drop', () => {
     const log = new LogModel({ size: 300 });
     for (let i = 0; i < 5; i++) log.write({ text: `message ${i}` });
-    log.write({ text: 'No such chain', kind: 'warning' });
+    log.write({ text: 'No such strand', kind: 'warning' });
     log.write({ text: 'Created Model', source: 'Transforms' });
     log.flush();
     for (let i = 0; i < 400; i++) log.write({ text: `Updated ${i}`, source: 'Transforms' });
     log.flush();
     expect(log.entries.value).toHaveLength(300);
-    expect(log.entries.value[0].text).toBe('No such chain');
+    expect(log.entries.value[0].text).toBe('No such strand');
     expect(log.entries.value.at(-1)?.text).toBe('Updated 399');
     // Problems alone fill the bound: the newest kept.
     for (let i = 0; i < 300; i++) log.write({ text: `warning ${i}`, kind: 'warning', source: 'Plugin' });
@@ -124,28 +124,28 @@ describe('LogModel', () => {
 
   it('filters by kind, source and text', () => {
     const log = new LogModel();
-    log.write({ text: 'Colored the polymer', detail: '12 ms' });
-    log.write({ text: 'No such chain', kind: 'warning' });
+    log.write({ text: 'Colored the body', detail: '12 ms' });
+    log.write({ text: 'No such strand', kind: 'warning' });
     log.write({ text: 'Created Model', source: 'Transforms', detail: '3 ms' });
-    log.write({ text: 'Created Structure', source: 'Transforms' });
+    log.write({ text: 'Created Sample', source: 'Transforms' });
     log.write({ text: 'Recomputed', kind: 'debug', source: 'Plugin' });
     log.flush();
     const shown = () => log.filtered.value.map((e) => e.text);
     expect(shown()).toHaveLength(5);
     log.setSource('Transforms');
-    expect(shown()).toEqual(['Created Model', 'Created Structure']);
+    expect(shown()).toEqual(['Created Model', 'Created Sample']);
     log.setSource(null);
-    expect(shown()).toEqual(['Colored the polymer', 'No such chain']);
+    expect(shown()).toEqual(['Colored the body', 'No such strand']);
     log.setFilter(LogProblems);
-    expect(shown()).toEqual(['No such chain']);
+    expect(shown()).toEqual(['No such strand']);
     // Kinds toggle: from every kind, one; then added, taken out; the last out is every kind.
     log.setFilter(LogAll);
     log.toggleKind('info');
-    expect(shown()).toEqual(['Colored the polymer', 'Created Model', 'Created Structure']);
+    expect(shown()).toEqual(['Colored the body', 'Created Model', 'Created Sample']);
     log.toggleKind('warning');
     expect(log.filter.value).toEqual({ kinds: ['info', 'warning'] });
     log.setSource('Transforms');
-    expect(shown()).toEqual(['Created Model', 'Created Structure']);
+    expect(shown()).toEqual(['Created Model', 'Created Sample']);
     log.setSource(undefined);
     log.toggleKind('info');
     log.toggleKind('warning');
@@ -155,7 +155,7 @@ describe('LogModel', () => {
     expect(shown()).toEqual(['Created Model']);
     // The detail and the source match too.
     log.setQuery('12 ms');
-    expect(shown()).toEqual(['Colored the polymer']);
+    expect(shown()).toEqual(['Colored the body']);
     log.setQuery('plugin');
     expect(shown()).toEqual(['Recomputed']);
   });

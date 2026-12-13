@@ -51,10 +51,10 @@ describe('the action footer', () => {
   it('applies on Enter in a text or number field, after the field commits its value', async () => {
     const t = mount();
     await tick();
-    (t.host.querySelector('.id') as HTMLInputElement).value = '1grm';
+    (t.host.querySelector('.id') as HTMLInputElement).value = 'id-13';
     const e = t.key('.id');
     expect(e.defaultPrevented).toBe(true);
-    expect(t.committed).toEqual(['1grm']);
+    expect(t.committed).toEqual(['id-13']);
     await tick();
     expect(t.apply).toHaveBeenCalledOnce();
     t.key('.n');

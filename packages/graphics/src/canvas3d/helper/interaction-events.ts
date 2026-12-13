@@ -18,9 +18,38 @@ import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import type { AsyncPickData, PickData } from '../passes/pick.js';
 
 type Canvas3D = import('../canvas3d.js').Canvas3D;
-type HoverEvent = import('../canvas3d.js').Canvas3D.HoverEvent;
-type DragEvent = import('../canvas3d.js').Canvas3D.DragEvent;
-type ClickEvent = import('../canvas3d.js').Canvas3D.ClickEvent;
+
+/** `Canvas3D.HoverEvent`: what is under the pointer after a move (interaction.md §1) */
+export interface Canvas3dHoverEvent {
+  current: Representation.Loci;
+  buttons: ButtonsType;
+  button: ButtonsType.Flag;
+  modifiers: ModifiersKeys;
+  page?: Vec2;
+  position?: Vec3;
+  /** the id `current` was made from, where a pick found one */
+  pickingId?: PickingId;
+}
+/** `Canvas3D.DragEvent` */
+export interface Canvas3dDragEvent {
+  current: Representation.Loci;
+  buttons: ButtonsType;
+  button: ButtonsType.Flag;
+  modifiers: ModifiersKeys;
+  pageStart: Vec2;
+  pageEnd: Vec2;
+}
+/** `Canvas3D.ClickEvent`: what is under the pointer at a click (interaction.md §1) */
+export interface Canvas3dClickEvent {
+  current: Representation.Loci;
+  buttons: ButtonsType;
+  button: ButtonsType.Flag;
+  modifiers: ModifiersKeys;
+  page?: Vec2;
+  position?: Vec3;
+  /** the id `current` was made from, where a pick found one */
+  pickingId?: PickingId;
+}
 
 const tmpPosA = Vec3();
 const tmpPos = Vec3();
@@ -34,6 +63,9 @@ export const Canvas3dInteractionHelperParams = {
     { description: 'Number of extra pixels at which to prefer atoms over bonds.' },
   ),
   convertCoordsToRay: PD.Boolean(false, { description: 'Convert screen coordinates to ray for picking.' }),
+  picking: PD.Select('on', PD.arrayToOptions(['on', 'off'] as const), {
+    description: 'Identify what is under the pointer on a move and a click; off, the events carry an empty loci.',
+  }),
 };
 export type Canvas3dInteractionHelperParams = typeof Canvas3dInteractionHelperParams;
 export type Canvas3dInteractionHelperProps = PD.Values<Canvas3dInteractionHelperParams>;
@@ -42,9 +74,9 @@ export class Canvas3dInteractionHelper {
   private ev = RxEventHelper.create();
 
   readonly events = {
-    hover: this.ev<HoverEvent>(),
-    drag: this.ev<DragEvent>(),
-    click: this.ev<ClickEvent>(),
+    hover: this.ev<Canvas3dHoverEvent>(),
+    drag: this.ev<Canvas3dDragEvent>(),
+    click: this.ev<Canvas3dClickEvent>(),
   };
 
   private startX = -1;
@@ -67,6 +99,7 @@ export class Canvas3dInteractionHelper {
       }
     | undefined = void 0;
   private position: Vec3 | undefined = void 0;
+  private pickingId: PickingId | undefined = void 0;
 
   private isInteracting = false;
 
@@ -83,6 +116,14 @@ export class Canvas3dInteractionHelper {
 
   setProps(props: Partial<Canvas3dInteractionHelperProps>) {
     Object.assign(this.props, props);
+    // picks off: a hover pick under way dropped, and what the last pick found forgotten, which a modifier's hover or a
+    // drag would emit again (interaction.md §1)
+    if (this.props.picking === 'off') {
+      this.pickData = undefined;
+      this.position = undefined;
+      this.pickingId = undefined;
+      this.prevLoci = Representation.Loci.Empty;
+    }
   }
 
   private getTarget(): Vec2 | Ray3D {
@@ -99,15 +140,36 @@ export class Canvas3dInteractionHelper {
     const xyChanged =
       this.startX !== this.endX || this.startY !== this.endY || (this.input.pointerLock && !this.controls.isMoving);
     if (xyChanged) {
-      this.pickData = this.canvasAsyncIdentify(this.getTarget());
+      if (this.props.picking === 'off') this.emitHover(undefined);
+      else this.pickData = this.canvasAsyncIdentify(this.getTarget());
       this.startX = this.endX;
       this.startY = this.endY;
     }
   }
 
+  private emitHover(pickData: PickData | undefined) {
+    this.position = pickData?.position;
+    this.pickingId = pickData?.id;
+    const loci = this.getLoci(pickData?.id, pickData?.position);
+    this.events.hover.next({
+      current: loci,
+      buttons: this.buttons,
+      button: this.button,
+      modifiers: this.modifiers,
+      page: Vec2.create(this.endX, this.endY),
+      position: pickData?.position,
+      pickingId: pickData?.id,
+    });
+    this.prevLoci = loci;
+  }
+
   private handleClick() {
-    const target = this.getTarget();
     const { buttons, button, modifiers, endX: x, endY: y } = this;
+    if (this.props.picking === 'off') {
+      this.emitClick(undefined, buttons, button, modifiers, x, y);
+      return;
+    }
+    const target = this.getTarget();
     // without synchronous reads the click waits for the read
     const pickData = this.synchronousIdentify ? this.canvasIdentify(target) : 'pending';
     if (pickData === 'pending') {
@@ -136,6 +198,7 @@ export class Canvas3dInteractionHelper {
       modifiers,
       page: Vec2.create(x, y),
       position: pickData?.position,
+      pickingId: pickData?.id,
     });
     this.prevLoci = loci;
   }
@@ -187,19 +250,7 @@ export class Canvas3dInteractionHelper {
     if (this.pickData) {
       const pickData = this.pickData.tryGet();
       if (pickData !== 'pending') {
-        this.position = pickData?.position;
-        if (this.inside) {
-          const loci = this.getLoci(pickData?.id, pickData?.position);
-          this.events.hover.next({
-            current: loci,
-            buttons: this.buttons,
-            button: this.button,
-            modifiers: this.modifiers,
-            page: Vec2.create(this.endX, this.endY),
-            position: pickData?.position,
-          });
-          this.prevLoci = loci;
-        }
+        this.emitHover(pickData);
         this.pickData = undefined;
       }
     }
@@ -280,6 +331,7 @@ export class Canvas3dInteractionHelper {
       modifiers: this.modifiers,
       page: Vec2.create(this.endX, this.endY),
       position: this.position,
+      pickingId: this.pickingId,
     });
   }
 

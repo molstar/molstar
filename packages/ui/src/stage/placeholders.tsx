@@ -10,29 +10,29 @@ import { frames, on, uniqueId } from '../dom/index.js';
 import { classes } from './_generated/placeholders.module.css.js';
 import type { HoverLine } from './stage-model.js';
 
-// Stand-ins for stories and tests (stage §6): a canvas and a band of the right shape, with no WebGL and no sequence
-// viewer. They feed the stage's hover lines as the real ones would.
+// Stand-ins for stories and tests (stage §6): a canvas and a band of the right shape, with no WebGL and no app's view.
+// They feed the stage's hover lines as the real ones would.
 
-/** The stand-in structure's shape: chains, residues a chain, atoms a residue. */
-const Chains = 3;
-const ChainResidues = 70;
-const ResidueAtoms = 4;
-/** A chain's color (Mol*'s chain-id look: a blue, a gold, a rose). */
-const ChainColors = ['#5b8fd6', '#e3b04b', '#d4667f'];
-/** Depth bands: the farther, the darker (a cheap depth cue, one gradient a chain and band). */
+/** The stand-in scene's shape: groups, items a group, spheres an item. */
+const Groups = 3;
+const GroupItems = 70;
+const ItemSpheres = 4;
+/** A group's color: a blue, a gold, a rose. */
+const GroupColors = ['#5b8fd6', '#e3b04b', '#d4667f'];
+/** Depth bands: the farther, the darker (a cheap depth cue, one gradient a group and band). */
 const Depths = 5;
 
-interface Atom {
+interface Sphere {
   readonly x: number;
   readonly y: number;
   readonly z: number;
   readonly r: number;
-  readonly chain: number;
-  /** The residue, over every chain (what hover tells). */
-  readonly residue: number;
+  readonly group: number;
+  /** The item, over every group (what hover tells). */
+  readonly item: number;
 }
 
-/** A small seeded generator (mulberry32): the same structure every time. */
+/** A small seeded generator (mulberry32): the same scene every time. */
 function generator(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -43,24 +43,24 @@ function generator(seed: number): () => number {
   };
 }
 
-let structure: { atoms: readonly Atom[]; box: readonly [number, number, number, number] } | undefined;
+let scene: { spheres: readonly Sphere[]; box: readonly [number, number, number, number] } | undefined;
 
 /**
- * The stand-in structure, made once: each chain a self-avoiding-ish walk of residues (3.8 Å apart, turning a little
- * each step) kept inside a globule around its own center, the centers touching, so the whole reads as a three-chain
- * assembly; a residue's atoms around its trace point. Seen from a fixed angle, sorted back to front.
+ * The stand-in scene, made once: each group a self-avoiding-ish walk of items (3.8 units apart, turning a little each
+ * step) kept inside a globule around its own center, the centers touching, so the whole reads as three touching
+ * clusters; an item's spheres around its point on the walk. Seen from a fixed angle, sorted back to front.
  */
-function makeStructure() {
-  if (structure) return structure;
+function makeScene() {
+  if (scene) return scene;
   const random = generator(1);
-  const atoms: Atom[] = [];
+  const spheres: Sphere[] = [];
   const centers = [
     [-9, 3, 0],
     [9, 5, -2],
     [1, -11, 3],
   ];
   const radius = 9;
-  for (let c = 0; c < Chains; c++) {
+  for (let c = 0; c < Groups; c++) {
     const [cx, cy, cz] = centers[c];
     let x = cx + (random() - 0.5) * 6;
     let y = cy + (random() - 0.5) * 6;
@@ -68,7 +68,7 @@ function makeStructure() {
     let dx = random() - 0.5;
     let dy = random() - 0.5;
     let dz = random() - 0.5;
-    for (let i = 0; i < ChainResidues; i++) {
+    for (let i = 0; i < GroupItems; i++) {
       // Turn a little, and back toward the center once outside the globule.
       dx += (random() - 0.5) * 1.2;
       dy += (random() - 0.5) * 1.2;
@@ -89,15 +89,15 @@ function makeStructure() {
       x += dx * 3.8;
       y += dy * 3.8;
       z += dz * 3.8;
-      const residue = c * ChainResidues + i;
-      for (let a = 0; a < ResidueAtoms; a++) {
-        atoms.push({
+      const item = c * GroupItems + i;
+      for (let a = 0; a < ItemSpheres; a++) {
+        spheres.push({
           x: x + (random() - 0.5) * 3.2,
           y: y + (random() - 0.5) * 3.2,
           z: z + (random() - 0.5) * 3.2,
           r: 2 + random() * 0.4,
-          chain: c,
-          residue,
+          group: c,
+          item,
         });
       }
     }
@@ -105,7 +105,7 @@ function makeStructure() {
   // A fixed view: turned about y, then tilted about x.
   const ay = 0.6;
   const ax = -0.35;
-  const seen = atoms.map((p): Atom => {
+  const seen = spheres.map((p): Sphere => {
     const x1 = p.x * Math.cos(ay) + p.z * Math.sin(ay);
     const z1 = -p.x * Math.sin(ay) + p.z * Math.cos(ay);
     const y2 = p.y * Math.cos(ax) - z1 * Math.sin(ax);
@@ -123,8 +123,8 @@ function makeStructure() {
     minY = Math.min(minY, a.y - a.r);
     maxY = Math.max(maxY, a.y + a.r);
   }
-  structure = { atoms: seen, box: [minX, minY, maxX - minX, maxY - minY] };
-  return structure;
+  scene = { spheres: seen, box: [minX, minY, maxX - minX, maxY - minY] };
+  return scene;
 }
 
 /** A color darkened by a factor (0: as is, 1: black), as hex. */
@@ -138,15 +138,19 @@ function darken(hex: string, by: number): string {
   return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }
 
-/** A residue's hover lines (its index over every chain), as a structure's label would read. */
-export function structureLines(index: number): readonly HoverLine[] {
-  const chain = Math.floor(index / ChainResidues);
-  const c = Residues[(index * 7) % Residues.length];
+/** An item's hover lines (its index over every group), as an app's label would read: "Item 12 · Group B", its kind. */
+export function standInLines(index: number): readonly HoverLine[] {
+  const group = Math.floor(index / GroupItems);
+  const c = Letters[(index * 7) % Letters.length];
   return [
-    { runs: [{ text: `${c} ${(index % ChainResidues) + 1}`, bold: true }] },
     {
-      runs: [{ text: 'Chain ' }, { text: String.fromCharCode(65 + chain), code: true }, { text: ` · ${kind(c)}` }],
+      runs: [
+        { text: `Item ${(index % GroupItems) + 1}`, bold: true },
+        { text: ' · Group ' },
+        { text: String.fromCharCode(65 + group), code: true },
+      ],
     },
+    { runs: [{ text: `Kind ${kind(c)}` }] },
   ];
 }
 
@@ -155,26 +159,26 @@ export interface StagePlaceholderProps {
   empty?: boolean;
   /** A backdrop of its own (a CSS background); default none: the stage's color shows through. */
   background?: string;
-  /** The residue under the pointer (its index over every chain), or none. */
+  /** The item under the pointer (its index over every group), or none. */
   onHover?: (index: number | undefined) => void;
-  /** The chains' colors (three; default a blue, a gold, a rose): another pane, another look. */
+  /** The groups' colors (three; default a blue, a gold, a rose): another pane, another look. */
   colors?: readonly string[];
 }
 
 /**
- * A stand-in for a 3D canvas: a three-chain assembly drawn space-filling (shaded atoms, the farther darker, colored by
- * chain) on the stage's color, scaled to fit, so layouts and the chrome over them can be judged against what a loaded
- * structure looks like. `onHover` gets the residue under the pointer.
+ * A stand-in for a 3D canvas: a stand-in scene of three clusters of shaded spheres (the farther darker, colored by
+ * group) on the stage's color, scaled to fit, so layouts and the chrome over them can be judged against a busy
+ * picture as a loaded scene draws it. `onHover` gets the item under the pointer.
  */
 export function StagePlaceholder(props: StagePlaceholderProps) {
   const style = props.background ? { background: props.background } : undefined;
   if (props.empty) return <div class={classes.canvas} style={style} />;
-  const { atoms, box } = makeStructure();
-  const id = uniqueId('msui-atom');
+  const { spheres, box } = makeScene();
+  const id = uniqueId('msui-stand-in');
   const gradients: SVGElement[] = [];
-  for (let c = 0; c < Chains; c++) {
+  for (let c = 0; c < Groups; c++) {
     for (let d = 0; d < Depths; d++) {
-      const base = darken((props.colors ?? ChainColors)[c % Chains], 0.45 * (1 - d / (Depths - 1)));
+      const base = darken((props.colors ?? GroupColors)[c % Groups], 0.45 * (1 - d / (Depths - 1)));
       gradients.push(
         (
           <radialGradient id={`${id}-${c}-${d}`} cx="38%" cy="35%" r="70%">
@@ -186,21 +190,21 @@ export function StagePlaceholder(props: StagePlaceholderProps) {
       );
     }
   }
-  const minZ = atoms[0].z;
-  const spanZ = atoms[atoms.length - 1].z - minZ || 1;
-  const circles = atoms.map((a) => {
+  const minZ = spheres[0].z;
+  const spanZ = spheres[spheres.length - 1].z - minZ || 1;
+  const circles = spheres.map((a) => {
     const d = Math.min(Depths - 1, Math.floor(((a.z - minZ) / spanZ) * Depths));
     return (
       <circle
         cx={a.x.toFixed(2)}
         cy={a.y.toFixed(2)}
         r={a.r.toFixed(2)}
-        fill={`url(#${id}-${a.chain}-${d})`}
-        data-index={a.residue}
+        fill={`url(#${id}-${a.group}-${d})`}
+        data-index={a.item}
       />
     ) as SVGElement;
   });
-  // Room around the structure: a tenth of its size each way.
+  // Room around the scene: a tenth of its size each way.
   const [bx, by, bw, bh] = box;
   const viewBox = `${(bx - bw * 0.1).toFixed(1)} ${(by - bh * 0.1).toFixed(1)} ${(bw * 1.2).toFixed(1)} ${(bh * 1.2).toFixed(1)}`;
   let hovered: number | undefined;
@@ -211,14 +215,14 @@ export function StagePlaceholder(props: StagePlaceholderProps) {
   };
   const root = (
     <div class={classes.canvas} style={style}>
-      <svg class={classes.structure} viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <svg class={classes.scene} viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <defs>{gradients}</defs>
         <g>{circles}</g>
       </svg>
     </div>
   ) as HTMLElement;
   if (props.onHover) {
-    // Over and out bubble: two listeners for the structure, not one per atom.
+    // Over and out bubble: two listeners for the scene, not one per sphere.
     on<PointerEvent>(root, 'pointerover', (e) => {
       const index = (e.target as Element).getAttribute?.('data-index');
       hover(index === null || index === undefined ? undefined : Number(index));
@@ -228,48 +232,48 @@ export function StagePlaceholder(props: StagePlaceholderProps) {
   return root;
 }
 
-/** One-letter residues the band's rows repeat (a protein-like mix). */
-const Residues =
+/** The letters the band's rows repeat (a mix of every kind). */
+const Letters =
   'MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEKAVQVKVKALPDAQFEVVHSLAKWKRQTLGQHDFSAGEGLYTHMKALRPDEDRLSPLHSVYVDQWDWERVMGDGERQFSTLKSTVEAIWAGIKATEAAVSEEFGLAPFLPDQIHFVHSQELLSRYPDLDAKGRERAIAKDLGAVFLVGIGGKLSDGHRHDVRAPDYDDWSTPSELGHAGLNGDILVWNPVLEDAFELSSMGIRVDADTLKHQLALTGDEDRLELEWHQALLRGEMPQTIGGGIGQSRLTMLLLQLPHIGQVQAGVWPAACRESEHAKAMLCLLLAGTDVNLRDLRTGLTPLHLAARVGHRDAAEALLSAGA';
-/** A cell (px): a residue's box. */
+/** A cell (px): a letter's box. */
 const CellW = 12;
 const CellH = 16;
 /** The ruler's height (px). */
 const RulerH = 16;
 
-/** The residue kinds, by the letter (a box's color). */
+/** A letter's kind (its box's tint), by the letter. */
 function kind(c: string): string {
-  if ('AVLIMFWC'.includes(c)) return 'hydrophobic';
-  if ('KRH'.includes(c)) return 'positive';
-  if ('DE'.includes(c)) return 'negative';
-  if ('STNQ'.includes(c)) return 'polar';
+  if ('AVLIMFWC'.includes(c)) return 'a';
+  if ('KRH'.includes(c)) return 'b';
+  if ('DE'.includes(c)) return 'c';
+  if ('STNQ'.includes(c)) return 'd';
   return 'other';
 }
 
 export interface BandPlaceholderProps {
-  /** Rows (chains), default 2. */
+  /** Rows, default 2. */
   rows?: number;
-  /** Residues a row, default 120. */
+  /** Cells a row, default 120. */
   length?: number;
-  /** A selected range on the first row: [first, last] residue indices. */
+  /** A selected range on the first row: [first, last] cell indices. */
   selection?: readonly [number, number];
-  /** The residue under the pointer (its row and index), or none. */
+  /** The cell under the pointer (its row and index), or none. */
   onHover?: (hit: { row: number; index: number } | undefined) => void;
 }
 
-/** A residue's hover lines, as a sequence's label would read. */
-export function residueLines(row: number, index: number): readonly HoverLine[] {
-  const c = Residues[(index + row * 37) % Residues.length];
+/** A cell's hover lines, as an app's band label would read: its letter and place, its row and kind. */
+export function bandLines(row: number, index: number): readonly HoverLine[] {
+  const c = Letters[(index + row * 37) % Letters.length];
   return [
     { runs: [{ text: `${c} ${index + 1}`, bold: true }] },
-    { runs: [{ text: `Chain ${String.fromCharCode(65 + row)} · ${kind(c)}` }] },
+    { runs: [{ text: `Row ${String.fromCharCode(65 + row)} · kind ${kind(c)}` }] },
   ];
 }
 
 /**
- * A stand-in for a sequence band (stage §6): rows of residue-like boxes under a ruler, a selection on the first row and
- * the hovered column marked, scrolling across when wider than the stage. The column under the pointer is written once
- * a frame (one transform), and `onHover` gets the residue. Marked `data-msui-hover-source`: the stage's hover label
+ * A stand-in for a band (stage §6): rows of lettered boxes under a ruler, a selection on the first row and the hovered
+ * column marked, scrolling across when wider than the stage. The column under the pointer is written once a frame (one
+ * transform), and `onHover` gets the cell. Marked `data-msui-hover-source`: the stage's hover label
  * shows over it.
  */
 export function BandPlaceholder(props: BandPlaceholderProps) {
@@ -295,7 +299,7 @@ export function BandPlaceholder(props: BandPlaceholderProps) {
   for (let r = 0; r < rows; r++) {
     let text = '';
     for (let i = 0; i < length; i++) {
-      const c = Residues[(i + r * 37) % Residues.length];
+      const c = Letters[(i + r * 37) % Letters.length];
       text += c;
       boxes.push(
         (
@@ -321,7 +325,7 @@ export function BandPlaceholder(props: BandPlaceholderProps) {
   const selection = props.selection;
   const column = (<rect class={classes.column} x="0" y="0" width={CellW} height={height} />) as SVGElement;
   const svg = (
-    <svg class={classes.residues} width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    <svg class={classes.cells} width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       <g class={classes.ruler}>{ticks}</g>
       {selection ? (
         <rect
@@ -343,13 +347,13 @@ export function BandPlaceholder(props: BandPlaceholderProps) {
       class={classes.band}
       data-msui-hover-source=""
       role="img"
-      aria-label={`A sequence band: ${rows} rows of ${length} residues`}
+      aria-label={`A band: ${rows} rows of ${length} cells`}
     >
       {svg}
     </div>
   ) as HTMLElement;
 
-  // The pointer's column, applied once a frame: one attribute write, and the hover told when the residue changes.
+  // The pointer's column, applied once a frame: one attribute write, and the hover told when the cell changes.
   let x = 0;
   let y = 0;
   let over = false;

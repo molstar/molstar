@@ -9,8 +9,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, story, ThemePair } from '../../../_stories/support.js';
 import { LucideIcons } from '../_generated/lucide.js';
-import { Icon, type IconGlyph, type IconName } from '../icon.js';
-import { MolecularIcons } from '../molecular.js';
+import { Icon, type IconGlyph, type IconName, registerIcons } from '../icon.js';
 
 const meta: Meta = { title: 'Components/Icon' };
 export default meta;
@@ -45,8 +44,8 @@ export const All: StoryObj = {
   render: () =>
     story(() => (
       <div>
-        <h3 style={heading}>Molecular ({Object.keys(MolecularIcons).length})</h3>
-        <Gallery names={Object.keys(MolecularIcons) as IconName[]} />
+        <h3 style={heading}>The library's mark</h3>
+        <Gallery names={['molstar']} />
         <h3 style={heading}>Lucide ({Object.keys(LucideIcons).length})</h3>
         <Gallery names={Object.keys(LucideIcons) as IconName[]} />
       </div>
@@ -58,7 +57,7 @@ export const Labelled: StoryObj = {
     story(() => (
       <div style={`${sizes} padding: var(--msui-space-3); color: var(--msui-accent);`}>
         <Icon name="eye" label="Visible" />
-        <Icon name="cartoon" size={32} label="Cartoon representation" />
+        <Icon name="layers" size={32} label="Layers" />
         <span style="color: var(--msui-danger)">
           <Icon name="triangle-alert" size={20} />
         </span>
@@ -70,11 +69,10 @@ export const Labelled: StoryObj = {
 const SheetSizes = [12, 16, 20] as const;
 
 const SheetGroups: readonly (readonly [string, readonly IconName[]])[] = [
-  ['Representation types, as the type strip shows them', ['cartoon', 'ball-and-stick', 'spacefill', 'surface', 'worm']],
-  ['Volume types, as the Show as strip shows them', ['surface', 'cloud', 'volume-slice', 'volume']],
-  ['Scene tree kinds', ['structure', 'ligand', 'cartoon', 'measure-distance']],
+  ['A strip of primary choices', ['layers', 'box', 'cylinder', 'cone', 'shapes']],
+  ['Tree kinds', ['folder-open', 'file', 'shapes', 'ruler']],
   ['Lucide neighbours', ['layers', 'eye', 'ruler', 'box', 'square', 'circle']],
-  ['Molecular', Object.keys(MolecularIcons) as IconName[]],
+  ["The library's mark", ['molstar']],
 ];
 
 const sheetCell = 'display: grid; place-items: center; width: 40px; height: 24px;';
@@ -124,9 +122,9 @@ function Sheet(props: { names: readonly IconName[] }) {
 }
 
 /**
- * A contact sheet for the glyphs' optical size: the molecular glyphs beside Lucide neighbours at the three role sizes
+ * A contact sheet for the glyphs' optical size: the library's mark beside Lucide neighbours at the three role sizes
  * (styles §4.1), on rows, in both themes; the 36px row draws Lucide's live area (the grid less its 2-unit padding)
- * dashed, with the centre lines.
+ * dashed, with the centre lines. An app's glyphs have their own sheet in the app's stories, drawn to the same rule.
  */
 export const ContactSheet: StoryObj = {
   render: () =>
@@ -151,7 +149,7 @@ export const ContactSheet: StoryObj = {
 
 /**
  * A glyph of the caller's (an extension's own: a toolbar button carries its identity): inner SVG markup on the 24-unit
- * grid, drawn as `molecular.ts` says, at the role sizes beside Lucide neighbours.
+ * grid, drawn to the rule for an app's glyphs (styles §4.1), at the role sizes beside Lucide neighbours.
  */
 const Sample: IconGlyph =
   '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/><rect x="6" y="6" width="3" height="3"/><rect x="15" y="15" width="3" height="3"/>';
@@ -177,4 +175,28 @@ export const CallersGlyph: StoryObj = {
         )}
       </ThemePair>
     )),
+};
+
+/** A third app's glyphs (a microscope's: a lens, a slide), registered as an app registers its own. */
+const SampleApp: Record<string, IconGlyph> = {
+  'sample-lens': '<circle cx="12" cy="12" r="7"/><path d="M12 5v14M5 12h14"/>',
+  'sample-slide': '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 7v10"/>',
+};
+
+/**
+ * An app's glyphs by name (styles §4.1): registered once at its composition (`registerIcons`), then named as Lucide's
+ * are; a name not registered draws `circle-help` (warned once).
+ */
+export const AppGlyphs: StoryObj = {
+  render: () =>
+    story(() => {
+      registerIcons(SampleApp);
+      const names = [...Object.keys(SampleApp), 'sample-unregistered'] as IconName[];
+      return (
+        <div style="display: grid; gap: var(--msui-space-2); align-content: start; padding: var(--msui-space-3);">
+          <Note>Registered names beside a name no app registered.</Note>
+          <Gallery names={names} />
+        </div>
+      );
+    }),
 };

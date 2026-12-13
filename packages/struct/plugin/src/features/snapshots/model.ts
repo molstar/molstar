@@ -256,9 +256,14 @@ export class SnapshotsModel {
     return { ...snapshot, data, behaviour };
   }
 
-  /** A new key from a title: an id, unique in the list. */
+  /**
+   * A new key from a title: an id, unique in the list and never the restorable removed step's (its restore would
+   * repeat it).
+   */
   #newKey(title: string | undefined): string {
+    this.#expireRemoved();
     const used = new Set(this.#manager.state.entries.toArray().map((e) => e.key));
+    if (this.#removed?.entry.key) used.add(this.#removed.entry.key);
     const slug =
       (title ?? '')
         .toLowerCase()

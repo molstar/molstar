@@ -21,7 +21,7 @@ import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
+import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewSplit } from '@molstar/ui/shell/view-split';
 import {
@@ -178,7 +178,7 @@ function rowView(model: StateTreePageModel, row: StateRow): TreeRowView {
         </Show>
         <Eye
           visible={derive(node, (n) => !n?.hidden)}
-          label={derive(label, (l) => `Show or hide ${l}`)}
+          name={label}
           onClick={() => void model.toggleVisible(row.ref)}
           busy={model.pending.busy(row.ref)}
         />
@@ -227,7 +227,11 @@ function CellTree(props: { model: StateTreePageModel }) {
           expandable={(r) => r.hasKids}
           expanded={model.expanded}
           onToggle={(r, open) => void model.setOpen(r.ref, open)}
-          selected={model.picked}
+          selection={selectionOfOne(model.picked, {
+            rows: () => model.rows.value.map((r) => r.ref),
+            pick: (ref) => model.pick(ref),
+            unpick: () => model.pick(undefined),
+          })}
           onPick={(r) => model.pick(r.ref)}
           // Space shows or hides the cell, as its eye
           onShowHide={(r) => void model.toggleVisible(r.ref)}
@@ -352,7 +356,7 @@ function DetailsWell(props: { node: ReadonlyState<StateNode | undefined> }) {
   return (
     <Expandable title="Details">
       {() => (
-        <div class="msui-list" data-state-tree-details="">
+        <div data-state-tree-details="">
           <ViewRow plain label="Transformer" description={n0.transformer} />
           <ViewRow plain label="Reference" description={n0.ref} />
           {n0.tags.length ? <ViewRow plain label="Tags" description={n0.tags.join(', ')} /> : null}
@@ -372,7 +376,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
     <PinnedHeader
       label="Cell"
       header={
-        <div class="msui-list">
+        <div>
           <ViewRow
             icon={kindIcon(node.value)}
             label={label}
@@ -381,7 +385,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
               <>
                 <Eye
                   visible={derive(node, (n) => !n?.hidden)}
-                  label={derive(label, (l) => `Show or hide ${l}`)}
+                  name={label}
                   onClick={() => void model.toggleVisible(ref)}
                   busy={model.pending.busy(ref)}
                 />
@@ -425,7 +429,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
     <PinnedHeader
       label="Add"
       header={
-        <div class="msui-list">
+        <div>
           <ViewRow
             icon="plus"
             label={adding.item.name}

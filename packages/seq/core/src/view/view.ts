@@ -10,6 +10,7 @@
 // to their paths, directions and scales, and every path between the view's sections precomposed. No data, no dynamic
 // node, no pixels, no target: the same for every renderer.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
 import {
   exactAddress,
@@ -260,7 +261,8 @@ export interface ResolvedSection {
   readonly layout: string;
   /**
    * Its layout's params as written (text: `group`, `numbers`, `group_labels`, `align`, `max_width`, `height`; rings:
-   * `rotation`, `labels`, `center`, `height`; blocks: `arrange`, `copies`; tracks and rings: `heights`, the track sizing), and the
+   * `rotation`, `labels`, `center`, `height`; blocks: `arrange`, `copies`; tracks and rings: `heights`, the track sizing;
+   * tracks and text: `folded`), and the
    * extensions' namespaced keys (`rondo:bundle`), carried for the extension that reads them.
    */
   readonly params: Readonly<Record<string, Value>>;
@@ -367,6 +369,7 @@ const LayoutParams = [
   'copies',
   'aspect',
   'heights',
+  'folded',
 ] as const;
 
 /**
@@ -547,7 +550,8 @@ function nodeAt(root: Node, address: string): Node | undefined {
   return n;
 }
 
-const param = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const param = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /**
  * A track's `padding` as its two sides: a number is both, a record one or both (a side absent is 0); none when absent
@@ -1043,7 +1047,7 @@ function overAssemblies(model: StaticModel, s: ResolvedSection, assemblies: read
   };
   if (s.blocks) return s.blocks.length > 0 && s.blocks.every((b) => of(b.axis.system));
   // a section of an assembly still pending has no blocks yet: reached once they come
-  const o = s.params.of;
+  const o = refsAsText(s.params.of);
   if (typeof o === 'string' && assemblies.includes(o)) return true;
   if (Array.isArray(o) && o.length && o.every((x) => typeof x === 'string' && assemblies.includes(x))) return true;
   return of(s.axis.system);

@@ -15,11 +15,11 @@ import type { CommandDefinition, CommandFormat } from '../types.js';
 // The command menu's rows in the layer (commands §2.2, §3.5, §4.6): a format's second control, a long explanation,
 // `not-found` against `invalid`, a failed run's hint and field; `Choices` columns by width (choices).
 
-type Ctx = { chains: readonly string[] };
+type Ctx = { strands: readonly string[] };
 
-/** A target format: a keyword, a chain, or a query (with a language, the second control) that may match nothing. */
+/** A target format: a keyword, a strand, or a query (with a language, the second control) that may match nothing. */
 const target: CommandFormat<Ctx> = {
-  hint: (_ctx, language) => `A chain, or a query${language ? ` in ${language}` : ''}`,
+  hint: (_ctx, language) => `A strand, or a query${language ? ` in ${language}` : ''}`,
   control: (text) =>
     /\s/.test(text.trim())
       ? {
@@ -35,18 +35,18 @@ const target: CommandFormat<Ctx> = {
     const t = text.trim();
     if (/\s/.test(t)) {
       if (t.includes('(')) return { ok: false, message: 'Unclosed “(”.', unreadable: true };
-      const chain = /chain (\w)/.exec(t)?.[1];
-      if (chain && !ctx.chains.includes(chain))
+      const strand = /strand (\w)/.exec(t)?.[1];
+      if (strand && !ctx.strands.includes(strand))
         return {
           ok: false,
           message: `Nothing matches “${t}”.`,
-          hint: `Searched chains ${ctx.chains}.`,
+          hint: `Searched strands ${ctx.strands}.`,
           notFound: true,
         };
       return { ok: true, value: `${language ?? 'pymol'}:${t}` };
     }
-    if (ctx.chains.includes(t)) return { ok: true, value: t };
-    if (/^[A-Z]$/.test(t)) return { ok: false, message: `No chain ${t}.`, notFound: true };
+    if (ctx.strands.includes(t)) return { ok: true, value: t };
+    if (/^[A-Z]$/.test(t)) return { ok: false, message: `No strand ${t}.`, notFound: true };
     return { ok: false, message: `“${t}” is not a target.`, unreadable: true };
   },
   complete: (text, ctx, language) => {
@@ -60,13 +60,13 @@ const target: CommandFormat<Ctx> = {
           explanation: `${language ?? 'pymol'} reads it as:\n${t}`,
         },
       ];
-    return ctx.chains.filter((c) => c.startsWith(t)).map((c) => ({ value: c, label: `Chain ${c}` }));
+    return ctx.strands.filter((c) => c.startsWith(t)).map((c) => ({ value: c, label: `Strand ${c}` }));
   },
 };
 
 function setup(run: CommandDefinition<Ctx>['run'] = (args) => ({ data: args })) {
   const manager = new CommandManager<Ctx>({
-    context: new State<Ctx>({ chains: ['A', 'B'] }).asReadonly,
+    context: new State<Ctx>({ strands: ['A', 'B'] }).asReadonly,
     formats: { get: (n) => (n === 'target' ? target : undefined) },
   });
   manager.register([
@@ -93,22 +93,22 @@ describe("a format's second control (commands §2.2)", () => {
     const inv = open();
     inv.type('A');
     expect(inv.control.value).toBeUndefined();
-    inv.type('chain A');
+    inv.type('strand A');
     expect(inv.control.value).toMatchObject({ field: 'target', label: 'Language', value: 'pymol' });
-    expect(inv.choices.value?.items[0]).toMatchObject({ value: 'pymol:chain A', detail: 'pymol' });
-    expect(inv.choices.value?.hint).toBe('A chain, or a query');
+    expect(inv.choices.value?.items[0]).toMatchObject({ value: 'pymol:strand A', detail: 'pymol' });
+    expect(inv.choices.value?.hint).toBe('A strand, or a query');
 
     expect(inv.setControl('vmd')).toBe(true);
     expect(inv.control.value?.value).toBe('vmd');
-    expect(inv.choices.value?.items[0]).toMatchObject({ value: 'vmd:chain A', detail: 'vmd' });
-    expect(inv.choices.value?.hint).toBe('A chain, or a query in vmd');
+    expect(inv.choices.value?.items[0]).toMatchObject({ value: 'vmd:strand A', detail: 'vmd' });
+    expect(inv.choices.value?.hint).toBe('A strand, or a query in vmd');
     expect(inv.setControl('jmol')).toBe(false);
   });
 
   it('the run gets what the format read by the control', async () => {
     const { manager, open } = setup();
     const inv = open();
-    inv.type('chain B');
+    inv.type('strand B');
     inv.setControl('vmd');
     inv.accept();
     inv.set('size', 2);
@@ -117,15 +117,15 @@ describe("a format's second control (commands §2.2)", () => {
       if (o.kind === 'done') got = o.result.data;
     });
     await inv.confirm();
-    expect(got).toMatchObject({ target: 'vmd:chain B' });
+    expect(got).toMatchObject({ target: 'vmd:strand B' });
   });
 });
 
 describe('a long explanation (commands §2.2)', () => {
   it("a completion's explanation reaches the choices whole", () => {
     const inv = setup().open();
-    inv.type('chain A');
-    expect(inv.choices.value?.items[0]?.explanation).toBe('pymol reads it as:\nchain A');
+    inv.type('strand A');
+    expect(inv.choices.value?.items[0]?.explanation).toBe('pymol reads it as:\nstrand A');
   });
 });
 
@@ -134,7 +134,7 @@ describe('not-found against invalid (commands §2.2, §4.6)', () => {
     const inv = setup().open();
     inv.type('Z');
     inv.accept();
-    expect(inv.state.value.error).toMatchObject({ field: 'target', message: 'No chain Z.', kind: 'not-found' });
+    expect(inv.state.value.error).toMatchObject({ field: 'target', message: 'No strand Z.', kind: 'not-found' });
     inv.type('what?');
     inv.accept();
     expect(inv.state.value.error).toMatchObject({ field: 'target', message: '“what?” is not a target.' });
@@ -143,11 +143,11 @@ describe('not-found against invalid (commands §2.2, §4.6)', () => {
 
   it("a host's run: not-found with its field and hint, invalid otherwise", async () => {
     const { manager } = setup();
-    expect(await manager.run('look.show', { target: 'chain Z' })).toMatchObject({
+    expect(await manager.run('look.show', { target: 'strand Z' })).toMatchObject({
       ok: false,
       code: 'not-found',
       field: 'target',
-      hint: 'Searched chains A,B.',
+      hint: 'Searched strands A,B.',
     });
     expect(await manager.run('look.show', { target: 'what?' })).toMatchObject({
       ok: false,
@@ -214,7 +214,7 @@ describe('Choices columns by width (choices)', () => {
 describe('a free value with a format (commands §2)', () => {
   it('reads inline as its text; without a format it is an option', () => {
     const manager = new CommandManager<Ctx>({
-      context: new State<Ctx>({ chains: ['A'] }).asReadonly,
+      context: new State<Ctx>({ strands: ['A'] }).asReadonly,
       formats: { get: (n) => (n === 'target' ? target : undefined) },
     });
     manager.register([
@@ -238,7 +238,7 @@ describe('a free value with a format (commands §2)', () => {
 });
 
 describe('the last check (commands §3.5)', () => {
-  /** Rewrites `chain X` to `#X` with its language; `#X` alone does not read (an output that is not re-read). */
+  /** Rewrites `strand X` to `#X` with its language; `#X` alone does not read (an output that is not re-read). */
   const rewriting: CommandFormat<Ctx> = {
     control: () => ({
       label: 'Language',
@@ -264,7 +264,7 @@ describe('the last check (commands §3.5)', () => {
   };
   const make = (format: CommandFormat<Ctx>) => {
     const manager = new CommandManager<Ctx>({
-      context: new State<Ctx>({ chains: ['A'] }).asReadonly,
+      context: new State<Ctx>({ strands: ['A'] }).asReadonly,
       formats: { get: () => format },
     });
     manager.register([
@@ -284,7 +284,7 @@ describe('the last check (commands §3.5)', () => {
     const manager = make(rewriting);
     const r = manager.open('look.pick');
     if (r.kind !== 'form') throw new Error(r.kind);
-    r.invocation.type('chain B');
+    r.invocation.type('strand B');
     r.invocation.setControl('vmd');
     let got: unknown;
     manager.outcomes.subscribe((o) => {
@@ -292,7 +292,7 @@ describe('the last check (commands §3.5)', () => {
     });
     await r.invocation.enter();
     expect(r.invocation.state.value.error).toBeUndefined();
-    expect(got).toBe('#vmd/chain B');
+    expect(got).toBe('#vmd/strand B');
   });
 
   it("a host's run with a format's own output passes the check", async () => {

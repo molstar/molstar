@@ -127,6 +127,10 @@ describe('volume rows and inspectors', () => {
     const text = inspector().textContent!;
     expect(text).toContain('Density streaming');
     expect(text).toContain('Streaming is off.');
+    // the header's eye: Scene's, named by its thing, not pressed while off
+    const eye = inspector().querySelector<HTMLButtonElement>('[data-eye]')!;
+    expect(eye.getAttribute('aria-label')).toBe('Visibility of Density');
+    expect(eye.getAttribute('aria-pressed')).toBe('false');
     expect([...inspector().querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Stream density')).toBe(
       true,
     );

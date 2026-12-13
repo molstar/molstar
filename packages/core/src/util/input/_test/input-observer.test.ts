@@ -6,7 +6,14 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { DefaultClickSlop, InputObserver, isClickMove } from '../input-observer.js';
+import {
+  DefaultClickSlop,
+  InputObserver,
+  isClickMove,
+  normalizeWheel,
+  type PinchInput,
+  type WheelInput,
+} from '../input-observer.js';
 
 function setup() {
   const host = document.createElement('div');
@@ -153,5 +160,111 @@ describe('input-observer click slop', () => {
     narrow.clickSlop = { ...narrow.clickSlop, pointer: 6 };
     expect(press5px(narrow, e)).toEqual([15]);
     narrow.dispose();
+  });
+});
+
+describe('input-observer wheel', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('normalizeWheel: a pixel delta at its size in pixelSpin, the spins as before', () => {
+    // pixel deltas without a legacy wheelDelta: the spin rounds up to a notch, the pixel spin does not
+    expect(normalizeWheel({ deltaX: 0, deltaY: 4, deltaMode: 0 })).toMatchObject({ spinY: 1, pixelSpinY: 0.04 });
+    expect(normalizeWheel({ deltaX: 0, deltaY: -100, deltaMode: 0 })).toMatchObject({ spinY: -1, pixelSpinY: -1 });
+    expect(normalizeWheel({ deltaX: 6, deltaY: 0, deltaMode: 0 })).toMatchObject({
+      spinX: 1,
+      pixelSpinX: 0.06,
+      spinY: 0,
+      pixelSpinY: 0,
+    });
+    // a pixel delta with its legacy wheelDelta: the spin from it, the pixel spin the same where they agree
+    expect(normalizeWheel({ deltaX: 0, deltaY: 100, deltaMode: 0, wheelDelta: -120 })).toMatchObject({
+      spinY: 1,
+      pixelSpinY: 1,
+    });
+    // a line delta: its spin
+    expect(normalizeWheel({ deltaX: 0, deltaY: 3, deltaMode: 1 })).toMatchObject({ spinY: 1, pixelSpinY: 1, dy: 120 });
+    // a page delta: its spin
+    expect(normalizeWheel({ deltaX: 0, deltaY: -1, deltaMode: 2 })).toMatchObject({ spinY: -1, pixelSpinY: -1 });
+    // a legacy event: its spin
+    expect(normalizeWheel({ wheelDelta: 240 })).toMatchObject({ spinY: -2, pixelSpinY: -2, dy: -20 });
+    expect(normalizeWheel({ detail: 3 })).toMatchObject({ spinY: 3, pixelSpinY: 3 });
+  });
+
+  it('emits the pixel spin of a wheel event', () => {
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const observer = InputObserver.fromElement(element);
+    const wheels: WheelInput[] = [];
+    observer.wheel.subscribe((w) => wheels.push(w));
+    element.dispatchEvent(new WheelEvent('wheel', { clientX: 10, clientY: 10, deltaY: 4, deltaMode: 0 }));
+    element.dispatchEvent(new WheelEvent('wheel', { clientX: 10, clientY: 10, deltaY: 3, deltaMode: 1 }));
+    expect(wheels.map((w) => [w.spinY, w.pixelSpinY])).toEqual([
+      [1, 0.04],
+      [1, 1],
+    ]);
+    observer.dispose();
+  });
+
+  it('says a Ctrl wheel with no Control key held a pinch, its modifiers the held keys', () => {
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const observer = InputObserver.fromElement(element);
+    const wheels: WheelInput[] = [];
+    observer.wheel.subscribe((w) => wheels.push(w));
+    const wheel = (ctrlKey: boolean) =>
+      element.dispatchEvent(new WheelEvent('wheel', { clientX: 10, clientY: 10, deltaY: 4, ctrlKey }));
+    // a trackpad's pinch: Ctrl on the wheel event alone
+    wheel(true);
+    // a plain scroll
+    wheel(false);
+    // Control held, then a Ctrl wheel: no pinch
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
+    wheel(true);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', ctrlKey: false }));
+    expect(wheels.map((w) => [w.isPinch, w.modifiers.control])).toEqual([
+      [true, false],
+      [false, false],
+      [false, true],
+    ]);
+    observer.dispose();
+  });
+});
+
+describe('input-observer pinch', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it("gives the centre of a two-touch pinch in the element's pixels", () => {
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    // the element at (40, 30) in the viewport, the page scrolled by (5, 7)
+    element.getBoundingClientRect = () => ({ left: 40, top: 30, width: 200, height: 100 }) as DOMRect;
+    const observer = InputObserver.fromElement(element);
+    const pinches: PinchInput[] = [];
+    observer.pinch.subscribe((p) => pinches.push(p));
+    const touchEvent = (type: string, at: readonly (readonly [number, number])[]) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      const touches = at.map(([x, y]) => ({ clientX: x, clientY: y, pageX: x + 5, pageY: y + 7, target: element }));
+      Object.defineProperty(e, 'touches', { value: touches });
+      element.dispatchEvent(e);
+    };
+    touchEvent('touchstart', [
+      [60, 50],
+      [100, 70],
+    ]);
+    touchEvent('touchmove', [
+      [50, 40],
+      [130, 80],
+    ]);
+    expect(pinches.map((p) => [p.isStart, p.centerX, p.centerY, p.centerPageX, p.centerPageY])).toEqual([
+      [true, 40, 30, 85, 67],
+      [false, 50, 30, 95, 67],
+    ]);
+    observer.dispose();
   });
 });

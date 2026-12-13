@@ -208,6 +208,9 @@ function assignLongOrNonPlanarBond(state: State, u: UnitIndex, v: UnitIndex, see
   const j = state.unitIndices.indexOf(v);
   if (
     state.degree[j] > 1 && // Can't compute dihedral to terminal atom.
+    // nor across a linear atom (an azide's central N): its substituents are collinear with the bond, the dihedral is
+    // undefined and its π system allows a double in any orientation
+    state.geometry[j] !== AtomGeometry.Linear &&
     !hasPlanarDihedral(state, u, v)
   ) {
     setAssignedBond(state, u, v);
@@ -220,6 +223,7 @@ function assignLongOrNonPlanarBond(state: State, u: UnitIndex, v: UnitIndex, see
  * Apply marking over atoms and bonds that are ambiguous or unabiguous:
  * - Rings of 5 atoms not passing the planarity test: angle is ~108° which is assigned to tetrahedral at the geometry stage. If the atom
  * has only 2 neighbours, it is marked as ambiguous.
+ * - A ring S or Se with 2 neighbours is marked as ambiguous whatever its angle, and is never demoted (`isRingSOrSe`).
  * - Bonds too long or for which no planar dihedral can be found are marked as unambiguous single bonds.
  * - An sp2 or ambiguous atom with no sp2, ambiguous or terminal neighbour across a bond that could be double is demoted to sp3.
  */
@@ -230,6 +234,12 @@ function markAmbiguous(state: State) {
       if (state.degree[i] === 2 && state.geometry[i] === AtomGeometry.Tetrahedral) {
         state.ambiguous[i] |= Ambiguity.Sp2OrSp3InRing5;
       }
+    }
+  }
+
+  for (let i = 0; i < state.n; i++) {
+    if (isRingSOrSe(state, i) && state.geometry[i] !== AtomGeometry.Trigonal) {
+      state.ambiguous[i] |= Ambiguity.RingSOrSe;
     }
   }
 
@@ -248,17 +258,20 @@ function markAmbiguous(state: State) {
     seen.add(u);
   }
 
-  // "Antialiasing": check for stranded sp or sp2 atoms. Demote to sp2 or sp3.
+  // "Antialiasing": check for stranded sp or sp2 atoms. Demote to sp2 or sp3. A linear atom keeps its geometry with a
+  // terminal or linear neighbour (a triple), or with two trigonal ones (the centre of a cumulene: allene, ketenimine)
   for (let i = 0; i < n; i++) {
     if (geometry[i] !== AtomGeometry.Linear) continue;
     let found = false;
+    let trigonal = 0;
     for (const j of state.heavyNeighbours[i]) {
       if (geometry[j] === AtomGeometry.Terminal || geometry[j] === AtomGeometry.Linear) {
         found = true;
         break;
       }
+      if (geometry[j] === AtomGeometry.Trigonal) trigonal++;
     }
-    if (!found) {
+    if (!found && trigonal < 2) {
       geometry[i] = AtomGeometry.Trigonal;
     }
   }
@@ -266,11 +279,15 @@ function markAmbiguous(state: State) {
   for (let i = 0; i < n; i++) {
     if (geometry[i] !== AtomGeometry.Trigonal && geometry[i] !== AtomGeometry.Tetrahedral && ambiguous[i] === 0)
       continue;
+    // a ring S or Se never needs a double: its C-S bonds may all be single (too long: a thiophene's ~1.71-1.76 Å)
+    if (isRingSOrSe(state, i)) continue;
     const u = unitIndices[i];
     let found = false;
     for (const j of state.heavyNeighbours[i]) {
-      if (geometry[j] !== AtomGeometry.Terminal && geometry[j] !== AtomGeometry.Trigonal && ambiguous[j] === 0)
-        continue;
+      // a linear neighbour too, for a trigonal atom: the end of an allene, the N of an isothiocyanate
+      const g = geometry[j];
+      const linear = g === AtomGeometry.Linear && geometry[i] === AtomGeometry.Trigonal;
+      if (g !== AtomGeometry.Terminal && g !== AtomGeometry.Trigonal && !linear && ambiguous[j] === 0) continue;
       // a neighbour across an unambiguous single bond cannot share a double: otherwise a chain of borderline sp3
       // atoms (the CH2s of a saturated ring fused to an aromatic one, H removed) keeps itself sp2
       const v = unitIndices[j];
@@ -284,6 +301,15 @@ function markAmbiguous(state: State) {
       ambiguous[i] = 0;
     }
   }
+}
+
+/**
+ * A ring S or Se with two neighbours (thiophene, thiazole, selenophene): its geometry can't be trusted, its angle is no
+ * sign of sp3 and it never needs a double; whether its ring is aromatic is Hückel's to decide.
+ */
+function isRingSOrSe(state: State, i: number) {
+  const el = state.el[i];
+  return (el === Elements.S || el === Elements.SE) && state.inRing[i] > 0 && state.degree[i] === 2;
 }
 
 export function assignHybridization(state: State) {

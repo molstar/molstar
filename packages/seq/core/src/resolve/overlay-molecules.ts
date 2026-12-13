@@ -18,7 +18,7 @@ import {
   printAddress,
   type Value,
 } from '@molstar/core/repr/tree';
-import { checkLinks, checkUnit, LangIssues } from '@molstar/seq-core/lang';
+import { checkLinks, checkUnit, LangIssues, refText } from '@molstar/seq-core/lang';
 import { labelsNumbering, type Numbering } from '@molstar/seq-core/query';
 import { type AnnotationEntry, type ResolveConfig, resolveSequenceNode, type SystemEntry } from './model.js';
 import { compoundEntry, linksEntry, unitsIssue } from './model-molecules.js';
@@ -40,8 +40,9 @@ import type { Edge } from './paths.js';
 
 /** An address as its canonical spelling (forms too), or undefined. */
 function canonical(v: Value | undefined): string | undefined {
-  if (typeof v !== 'string') return undefined;
-  const p = parseAddress(v);
+  const text = refText(v);
+  if (text === undefined) return undefined;
+  const p = parseAddress(text);
   if (p.issues.length || !p.pattern || p.pattern.subtree || !p.pattern.segments.length) return undefined;
   return printAddress(p.pattern.segments);
 }

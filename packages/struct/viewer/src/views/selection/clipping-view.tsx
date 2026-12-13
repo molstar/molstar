@@ -116,7 +116,7 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
   const plane = derive(cut, (c) => c.shape === 'plane');
   const drawn = derive(cut, (c) => c.drawn);
   return (
-    <ViewStack class="msui-cut-editor">
+    <ViewStack>
       <ActionToolbar
         label="This cut"
         actions={[
@@ -246,7 +246,7 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
       <CutActions model={model} />
       <AddOptions model={model} selected={props.selected} />
       <Show when={derive(model.cuts, (c) => c.length > 0)}>{() => <ViewHeading>Cuts</ViewHeading>}</Show>
-      <div class="msui-list" data-cuts="">
+      <div data-cuts="">
         {/* a row per cut, keyed by its ref (nothing that holds a control is keyed by a value it edits): a drag, a
             flip, a shape changed keep the row, its editor and its slider */}
         <For each={model.refs}>{(ref) => <CutRow model={model} cut={model.cut(ref)} />}</For>

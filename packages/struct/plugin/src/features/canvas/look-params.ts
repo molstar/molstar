@@ -11,8 +11,18 @@
 // minimal bundle carries none of it.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { nameToLabel } from '@molstar/ui/forms/labels';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
-import { type CanvasLook, type CanvasLookPatch, IlluminationLook, type LookEffect, markTonesOf, PP } from './look.js';
+import {
+  type CanvasLook,
+  type CanvasLookPatch,
+  IlluminationLook,
+  type LookEffect,
+  type LookEffectSection,
+  LookEffectIds,
+  markTonesOf,
+  PP,
+} from './look.js';
 
 type Group = PD.Group<any>;
 const C = Canvas3DParams as Record<string, PD.Any>;
@@ -33,24 +43,44 @@ export const CanvasLookSections = [
   'bloom',
   'glowLight',
   'toneMapping',
+  'effectOrder',
   'marking',
   'camera',
   'clipping',
 ] as const;
 export type CanvasLookSection = (typeof CanvasLookSections)[number];
 
+/**
+ * The effects' names as the card's sections read (sentence case), by effect id: the order's rows are named by these, not
+ * by the id in words or the engine's title case. An effect not here (an extension's) is named by its id
+ * in sentence case (`nameToLabel`).
+ */
+export const EffectNames: Readonly<Record<string, string>> = {
+  occlusion: 'Occlusion',
+  shadow: 'Shadow',
+  outline: 'Outline',
+  dof: 'Depth of field',
+  bloom: 'Bloom',
+  glowLight: 'Glow light',
+  toneMapping: 'Tone mapping',
+  antialiasing: 'Antialiasing',
+  sharpening: 'Sharpening',
+};
+
+/** An effect's name by its id: `EffectNames`', else its id in sentence case (an extension's effect). */
+export function effectName(id: string): string {
+  return EffectNames[id] ?? nameToLabel(id);
+}
+
+/** The order's fields, each named as its effect (`effectName`). */
+function orderFields(order: PD.Any): PD.Params {
+  const fields = { ...(order as Group).params } as Record<string, PD.Any>;
+  for (const id of Object.keys(fields)) fields[id] = { ...fields[id], label: effectName(id) };
+  return fields;
+}
+
 /** An effect section's one param: the engine's on/off mapped param. */
-const Effects = {
-  occlusion: 'occlusion',
-  shadow: 'shadow',
-  outline: 'outline',
-  depthOfField: 'dof',
-  bloom: 'bloom',
-  glowLight: 'glowLight',
-  toneMapping: 'toneMapping',
-} as const;
-type EffectSection = keyof typeof Effects;
-const isEffect = (s: string): s is EffectSection => s in Effects;
+const isEffect = (s: string): s is LookEffectSection => s in LookEffectIds;
 
 const MarkingKeys = [
   'highlightColor',
@@ -65,8 +95,11 @@ const MarkingKeys = [
   'colorMarker',
 ] as const;
 
-/** Every section's params: the engine's, by the look's item names. */
-export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
+/**
+ * Every section's params: the engine's, by the look's item names. The effects' order is the canvas's (`order`: the
+ * engine's param over the effects it lists, `models.canvas.drawn`), no row where it lists none.
+ */
+export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.Params> {
   const camera = (C.camera as Group).params as Record<string, PD.Any>;
   const clipping = (C.cameraClipping as Group).params as Record<string, PD.Any>;
   return {
@@ -89,10 +122,16 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
     outline: { outline: PP.outline },
     depthOfField: { depthOfField: PP.dof },
     bloom: { bloom: PP.bloom },
-    glowLight: { glowLight: PP.glowLight },
-    toneMapping: { toneMapping: PP.toneMapping },
+    glowLight: { glowLight: { ...PP.glowLight, label: EffectNames.glowLight } as PD.Any },
+    toneMapping: { toneMapping: { ...PP.toneMapping, label: EffectNames.toneMapping } as PD.Any },
+    effectOrder: order ? orderFields(order) : {},
     fog: { fog: C.cameraFog },
-    illumination: pickParams((C.illumination as Group).params, IlluminationLook),
+    // one row: the engine's group switched by its `enabled` (its look items), the rest behind the switch
+    illumination: {
+      illumination: PD.Group(pickParams((C.illumination as Group).params, IlluminationLook), {
+        switchedBy: 'enabled',
+      }) as PD.Any,
+    },
     marking: {
       ...pickParams(R, MarkingKeys),
       // the look's own item (plugin › Selection › Marks): off, the colors above are drawn exactly as set
@@ -103,7 +142,7 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
       }),
       ...(C.marking as Group).params,
     },
-    camera: { projection: camera.mode, fov: camera.fov },
+    camera: { projection: camera.mode, fov: { ...camera.fov, label: 'Field of view' } as PD.Any },
     clipping: {
       radius: clipping.radius,
       near: clipping.near,
@@ -126,6 +165,8 @@ const effect = (m: { name: string; params?: object }): LookEffect =>
 export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): Record<string, unknown> {
   if (isEffect(section)) return { [section]: mapped(look[section]) };
   switch (section) {
+    case 'effectOrder':
+      return { ...(look.effectOrder ?? {}) };
     case 'background':
       return { color: look.background.color, transparent: look.background.transparent, style: look.background.style };
     case 'lighting':
@@ -142,7 +183,7 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
         fog: look.fog.on ? { name: 'on', params: { intensity: look.fog.intensity } } : { name: 'off', params: {} },
       };
     case 'illumination':
-      return { ...look.illumination.params, enabled: look.illumination.on };
+      return { illumination: { ...look.illumination.params, enabled: look.illumination.on } };
     case 'marking': {
       const { highlightColor, selectColor, highlightStrength, selectStrength } = look.marking;
       const tones = markTonesOf(look);
@@ -170,6 +211,8 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
 export function canvasLookPatch(section: CanvasLookSection, v: Record<string, any>): CanvasLookPatch {
   if (isEffect(section)) return { [section]: effect(v[section]) };
   switch (section) {
+    case 'effectOrder':
+      return { effectOrder: { ...v } };
     case 'background':
       return { background: { color: v.color, transparent: v.transparent, style: v.style } };
     case 'lighting': {
@@ -187,7 +230,7 @@ export function canvasLookPatch(section: CanvasLookSection, v: Record<string, an
     case 'fog':
       return v.fog.name === 'on' ? { fog: { on: true, intensity: v.fog.params.intensity } } : { fog: { on: false } };
     case 'illumination': {
-      const { enabled, ...params } = v;
+      const { enabled, ...params } = v.illumination;
       return { illumination: { on: enabled, params } };
     }
     case 'marking': {

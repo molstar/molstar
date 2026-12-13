@@ -12,8 +12,8 @@ import { parseSexpr, printSexpr, printSexprLine, SexprCodec, sexprCodec } from '
 
 describe('repr/codecs/sexpr', () => {
   it('conforms to the codec interface', () => {
-    expect(checkCodec(SexprCodec)).toEqual([]);
-    expect(checkCodec(sexprCodec({ language: ConformanceLanguage }))).toEqual([]);
+    expect(checkCodec(SexprCodec, { remarks: false })).toEqual([]);
+    expect(checkCodec(sexprCodec({ language: ConformanceLanguage }), { remarks: false })).toEqual([]);
   });
 
   it('prints a spec for people, and reads the same spelling back', () => {

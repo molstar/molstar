@@ -34,3 +34,12 @@ one of the group's tracks as its summary instead: that track shows only while th
 Text and ring layouts draw every group open, with no header line. An exported figure draws the folds it is given. A
 ranges track can also be drawn in one lane with its labels off (`lanes: 'one'`), the form a folded group draws its
 ranges in.
+
+## A section folded to one line
+
+A whole section folds too (language `0.12.0`: the section's `folded`, its opening state; the fold itself the reader's,
+as a group's). Folded, it is one line of 24 px: at its start the chevron, the section's name, its range in view and the
+item lit, over the one-lane summary of its first track that has one (a ranges track in one lane, a values track as a
+strip). Two folded sections take 48 px, so a host with a short band shows each section as a line and opens the one being
+worked in. The chevron or Enter on the line opens it; Fold in the section's menu folds it. Tracks and text sections
+fold; a ring or a plot is drawn open. An export draws the line without its chevron. See `Features/Folded sections`.

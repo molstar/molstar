@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { address } from '@molstar/core/repr/tree';
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { NameHit, OpenedSource } from '@molstar/seq-core/data';
 import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
@@ -486,7 +487,7 @@ describe('a genome in the viewer', () => {
     frames!.flush();
     const node = v.spec.root.value.children!.find((c) => c.kind === 'views')!.children![0].children![0];
     const override = node.children!.find((c) => c.kind === 'block')!;
-    expect(override.params).toEqual({ of: name(2), direction: 'reversed' });
+    expect(override.params).toEqual({ of: address(name(2)), direction: 'reversed' });
     expect(sectionOf(v, Genome).blocks![1].axis.dir).toBe(-1);
     // again: turned back (the override's direction unset)
     await v.execute('block.reverse', { address: sectionOf(v, Genome).blocks![1].address });

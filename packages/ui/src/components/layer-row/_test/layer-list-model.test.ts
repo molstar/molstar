@@ -9,14 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { type LayerItem, LayerListModel, layerEditor, layerWords } from '../layer-list-model.js';
 
 const items: LayerItem[] = [
-  { ref: 'a/l1', kind: 'color', value: 0xedc948, where: '1CBS A:7', group: 'a' },
+  { ref: 'a/l1', kind: 'color', value: 0xedc948, where: 'S-102 A:7', group: 'a' },
   { ref: 'b/l1', kind: 'transparency', value: 0.4, where: '2XYZ', group: 'b' },
-  { ref: 'a/l2', kind: 'emissive', value: 0.25, where: '1CBS A:9', group: 'a' },
+  { ref: 'a/l2', kind: 'emissive', value: 0.25, where: 'S-102 A:9', group: 'a' },
   {
     ref: 'a/l3',
     kind: 'substance',
     value: { metalness: 0.1, roughness: 0.5, bumpiness: 0 },
-    where: '1CBS',
+    where: 'S-102',
     group: 'a',
   },
 ];

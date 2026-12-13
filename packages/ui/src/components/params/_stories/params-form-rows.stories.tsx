@@ -18,7 +18,7 @@ import { ParamsEditors, ParamsForm } from '../params-form.js';
 import { state } from '../../../state.js';
 
 /**
- * The params form's rows of slice-2 (FORMS): the editor registry, a param no editor claims, "N changed", the changed
+ * The params form's rows: the editor registry, a param no editor claims, "N changed", the changed
  * mark and Use default, disabled, paging past two levels, a select's choices with their own `when`, the number field.
  * Each beside its values; light and dark.
  */
@@ -71,18 +71,18 @@ export const Editors = render(() => {
     );
   editors.register({ type: 'number' }, buttons('', ['min', 'max']));
   editors.register({ format: 'color' }, buttons('color ', ['red', 'blue']));
-  editors.register({ provider: 'color-theme:pae' }, buttons('PAE ', ['low', 'high']));
+  editors.register({ provider: 'color-theme:map' }, buttons('Map ', ['low', 'high']));
   const form = new ParamsFormModel({
     opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
     palette: PD.Text('red', { label: 'Palette' }),
     theme: PD.Text('low', { label: 'Theme' }),
-    name: PD.Text('Chain A', { label: 'Name' }),
+    name: PD.Text('Strand A', { label: 'Name' }),
   });
   const describe = (path: string) =>
     path === 'palette'
       ? { format: 'color' }
       : path === 'theme'
-        ? { format: 'color', provider: 'color-theme:pae' }
+        ? { format: 'color', provider: 'color-theme:map' }
         : undefined;
   return <Demo form={form} form_={{ editors, describe }} />;
 });
@@ -97,9 +97,9 @@ const alien = (value: unknown, label: string) =>
  */
 export const OpenWhereItLives = render(() => {
   const form = new ParamsFormModel({
-    name: PD.Text('Chain A', { label: 'Name' }),
+    name: PD.Text('Strand A', { label: 'Name' }),
     source: alien({ ref: 'volume-1' }, 'Source'),
-    reference: alien('1cbs', 'Reference'),
+    reference: alien('s-102', 'Reference'),
   });
   return (
     <Demo
@@ -111,7 +111,7 @@ export const OpenWhereItLives = render(() => {
 
 const changedParams = {
   opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
-  name: PD.Text('Chain A', { label: 'Name' }),
+  name: PD.Text('Strand A', { label: 'Name' }),
   quality: PD.Group(
     {
       samples: PD.Numeric(32, { min: 1, max: 256, step: 1 }),
@@ -146,7 +146,7 @@ export const Changed = render(() => (
  */
 export const Disabled = render(() => {
   const params = {
-    name: PD.Text('Chain A', { label: 'Name' }),
+    name: PD.Text('Strand A', { label: 'Name' }),
     quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high']), { label: 'Quality' }),
     detail: PD.Group({ level: PD.Numeric(2, { min: 0, max: 4, step: 1 }) }, { isExpanded: true }),
   };
@@ -191,23 +191,23 @@ export const Paging = render(() => {
 
 /**
  * A select's choices with their own `when` (`choiceWhen`): open "Color theme" and the list holds the choices that apply
- * here (no PAE or pLDDT without an AlphaFold model); "Style" has no `when`, so it lists every choice.
+ * here (no Map or confidence without an Predictor model); "Style" has no `when`, so it lists every choice.
  */
 export const ChoicesWhen = render(() => {
   const themes: PD.SelectOption<string>[] = [
-    ['chain-id', 'Chain ID'],
+    ['strand-id', 'Strand ID'],
     ['element', 'Element'],
-    ['pae', 'PAE (AlphaFold)'],
-    ['plddt', 'pLDDT (AlphaFold)'],
+    ['map', 'Map (Predictor)'],
+    ['confidence', 'confidence (Predictor)'],
   ];
   const form = new ParamsFormModel({
-    theme: PD.Select('chain-id', themes, { label: 'Color theme' }),
-    style: PD.Select('cartoon', PD.arrayToOptions(['cartoon', 'surface', 'spacefill']), { label: 'Style' }),
+    theme: PD.Select('strand-id', themes, { label: 'Color theme' }),
+    style: PD.Select('outline', PD.arrayToOptions(['outline', 'surface', 'filled']), { label: 'Style' }),
   });
   return (
     <Demo
       form={form}
-      form_={{ choiceWhen: (path, [value]) => path !== 'theme' || !['pae', 'plddt'].includes(value) }}
+      form_={{ choiceWhen: (path, [value]) => path !== 'theme' || !['map', 'confidence'].includes(value) }}
     />
   );
 });

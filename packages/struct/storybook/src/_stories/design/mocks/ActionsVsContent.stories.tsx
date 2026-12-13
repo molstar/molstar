@@ -83,7 +83,7 @@ function Sections(props: { open?: () => Child }) {
 function SelectionHeader(props: { label: string; lines: readonly [string, string][]; more?: number; grid?: boolean }) {
   return (
     <ViewStack>
-      <div class="msui-list">
+      <div>
         <ViewRow icon="mouse-pointer-click" label={props.label} trailing={more()} />
         {props.lines.map(([s, where]) => (
           <ViewRow plain label={s} description={where} />
@@ -116,7 +116,7 @@ function SelectionEmpty() {
 function SelectionToday() {
   return (
     <ViewStack>
-      <div class="msui-list">
+      <div>
         <ViewRow
           icon="mouse-pointer-click"
           label="8 residues"
@@ -172,7 +172,7 @@ function MeasureBody(props: { points: readonly string[]; added: readonly [string
     <ViewStack>
       <ViewHeading>Points</ViewHeading>
       {props.points.length ? null : <Hint text="Pick points on the canvas: atoms, residues or a ligand." />}
-      <div class="msui-list">
+      <div>
         {props.points.map((p, i) => (
           <ViewRow icon={<span>{i + 1}</span>} label={p} description="1TQN" />
         ))}
@@ -185,7 +185,7 @@ function MeasureBody(props: { points: readonly string[]; added: readonly [string
       )}
       {props.added.length ? <ViewHeading>Added</ViewHeading> : null}
       {props.added.length ? (
-        <div class="msui-list">
+        <div>
           {props.added.map(([label, where]) => (
             <ViewRow
               icon="measure-distance"
@@ -213,12 +213,12 @@ function MeasureToday() {
   return (
     <ViewStack>
       <ViewHeading>Points</ViewHeading>
-      <div class="msui-list">
+      <div>
         <ViewRow icon={<span>1</span>} label="SER 290 [auth 311] · A" description="1TQN" />
         <ViewRow icon={<span>2</span>} label="PHE 281 [auth 302] · A" description="1TQN" />
       </div>
       <ViewHeading>Measure</ViewHeading>
-      <div class="msui-list">
+      <div>
         {kind('measure-distance', 'Distance', 'points 1–2')}
         {kind('measure-angle', 'Angle', 'needs 3 points')}
         {kind('rotate-3d', 'Dihedral', 'needs 4 points')}

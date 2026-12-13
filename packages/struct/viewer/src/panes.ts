@@ -6,7 +6,7 @@
 
 // The stage panes (viewer › Layout › Stage panes; F-SHELL-17): plots beside the structure, each docked in the panel
 // as every side panel (an on-demand view, shell §2: on the rail while open, ✕ back to the panel it was opened over) or
-// a window floating over the canvas, opened where the person left it (the `LayoutKeeper`'s kept place, else
+// a window floating over the canvas, opened where the person left it (the `PanePlaces`' kept place, else
 // `stagePane.open`). Their chrome is a chunk loaded at the first open (`pane-view.tsx`). A pane whose `when` turns false
 // closes, and one that does not hold cannot open; a pane leaving the open list clears the marks it owns (EC-226).
 
@@ -15,13 +15,13 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { ShellModel, ShellViewContext, ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { codedError } from '@molstar/struct-plugin';
-import type { LayoutKeeper } from './layout.js';
-import { chunkView } from './places.js';
+import type { PanePlaces } from './layout.js';
+import { lazyView } from '@molstar/ui/shell/view-frame';
 import type { StagePanePart, StructViewContext } from './spec.js';
 
 export interface StagePanesOptions {
   readonly shell: ShellModel;
-  readonly keeper: LayoutKeeper;
+  readonly keeper: PanePlaces;
   readonly parts: readonly StagePanePart[];
   /** `stagePane.open`: where a pane with no kept place opens. */
   readonly fallback: 'panel' | 'floating';
@@ -44,9 +44,9 @@ let chrome: PaneChrome | undefined;
 /** Loads the panes' chrome (once; a test or a host may load it ahead). */
 export const loadPaneChrome = (): Promise<PaneChrome> => import('./pane-view.js').then((m) => (chrome = m));
 
-/** A renderer whose code is the chunk: mounted at once when it is loaded, else once it loads (`chunkView`). */
+/** A renderer whose code is the chunk: mounted at once when it is loaded, else once it loads (`lazyView`). */
 function lazy(make: (m: PaneChrome) => ViewRenderer<ShellViewContext>): ViewRenderer<ShellViewContext> {
-  const later = chunkView(() => loadPaneChrome().then(make), 'The plot');
+  const later = lazyView(() => loadPaneChrome().then(make), { what: 'The plot' });
   return { mount: (host, ctx, scope) => (chrome ? make(chrome) : later).mount(host, ctx, scope) };
 }
 

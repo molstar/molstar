@@ -58,9 +58,11 @@ async function openTab() {
 
 // each test builds on the rows the ones before it made: in file order whatever the shuffle
 describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
-  it('empty: says how to add one, with Add; no playback chrome (EC-180)', async () => {
+  it("empty: says how to add one, the toolbar's Add the only one; no playback chrome (EC-180)", async () => {
     await openTab();
     expect(panel().textContent).toContain('No snapshots. Add the current scene as one.');
+    expect([...panel().querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Add')).toHaveLength(1);
+    expect(button(panel().querySelector('[role="toolbar"]')!, 'Add')).toBeDefined();
     expect(button(panel(), 'Play the story')).toBeUndefined();
     expect(button(panel(), 'Two or more snapshots to play')).toBeUndefined();
   });
@@ -224,6 +226,45 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     await settle();
     expect(labels()).toEqual(['1. Snapshot 1', '2. Ligand', '3. Site']);
     expect(panel().querySelector('[data-snapshots-restore]')).toBeNull();
+  });
+
+  // independent of the rows' state it leaves: its removal put back in `finally`, whatever failed before
+  it('"Removed … · Restore" has a ✕ after Restore ("Dismiss", by keyboard); a press elsewhere on the row does nothing', async () => {
+    const before = labels();
+    button(rows()[1], 'More for Ligand')!.click();
+    flush();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((i) => i.textContent?.includes('Remove'))!
+      .click();
+    await settle();
+    try {
+      const restore = () => panel().querySelector<HTMLElement>('[data-snapshots-restore]');
+      const buttons = [...restore()!.querySelectorAll<HTMLButtonElement>('button')];
+      const dismiss = button(restore()!, 'Dismiss')!;
+      expect(buttons.indexOf(dismiss)).toBe(buttons.indexOf(button(restore()!, 'Restore')!) + 1);
+      expect(dismiss.tabIndex).not.toBe(-1);
+      // a press on its words: nothing
+      const words = restore()!.querySelector<HTMLElement>('[data-tip-part]');
+      expect(words).not.toBeNull();
+      words!.click();
+      restore()!.click();
+      await settle();
+      expect(restore()).not.toBeNull();
+      // its ✕ from the keyboard (Enter: a key's click): gone, nothing restored, the focus on the list
+      dismiss.focus();
+      dismiss.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      dismiss.click();
+      await settle();
+      expect(restore()).toBeNull();
+      expect(labels()).toEqual(['1. Snapshot 1', '2. Site']);
+      const list = panel().querySelector<HTMLElement>('[role="listbox"]')!;
+      expect(document.activeElement).not.toBe(document.body);
+      expect(list.contains(document.activeElement)).toBe(true);
+    } finally {
+      // the rows as the tests after it expect them
+      if (labels().length < before.length) await plugin.commands.run('snapshot.restore-removed');
+      await settle();
+    }
   });
 
   it('the editor: a taken key is said at the field as typed and never set (EC-181); no Preview', async () => {

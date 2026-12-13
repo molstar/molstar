@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refText } from '@molstar/seq-core/lang';
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
 import { type HiddenTrack, hiddenTrackName } from '@molstar/seq-core/render';
@@ -91,8 +92,8 @@ export function onlyOnHiddenTracks(root: Node, owners: ReadonlySet<string>): boo
   const walk = (node: Node, inHidden: boolean) => {
     for (const c of node.children ?? []) {
       if (c.kind === 'layer') {
-        const data = c.params?.data;
-        if (typeof data === 'string' && owners.has(`/${idRunOf(data).join('/')}`)) {
+        const data = refText(c.params?.data);
+        if (data !== undefined && owners.has(`/${idRunOf(data).join('/')}`)) {
           if (inHidden) hidden++;
           else shown++;
         }

@@ -61,8 +61,8 @@ function manager(): CommandManager<object> {
     command('step.next', 'Next step', 'Playback', { key: 'ArrowRight' }),
     command('step.previous', 'Previous step', 'Playback', { key: 'ArrowLeft' }),
     // Two on one key: a conflict, said first.
-    command('look.cartoon', 'Show as cartoon', 'Look', { key: 'c', alt: true }),
-    command('look.color', 'Color by chain', 'Look', { key: 'c', alt: true }),
+    command('look.outline', 'Show as outline', 'Look', { key: 'c', alt: true }),
+    command('look.color', 'Color by strand', 'Look', { key: 'c', alt: true }),
     command('export.image', 'Save an image', 'Export'),
     command('export.session', 'Save the session', 'Export'),
   ]);

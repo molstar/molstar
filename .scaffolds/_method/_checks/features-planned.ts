@@ -1,4 +1,4 @@
-// The features-planned check (the rule "the features table moves with the merges", from Seq*'s fold-backs): a row of
+// The features-planned check (the rule "the features table moves with the merges"): a row of
 // the scaffold's features table whose status says "planned" or "to come" fails once every lane of its design is merged
 // in the plan (the lane that builds a feature moves its row in its own change). The rows name designs, not lanes: the
 // plan's "The designs" table (`| [<design>](<file>.md) ... | <lane>, <lane>; ... |`, the method's plan template) maps
@@ -12,7 +12,7 @@
 // The same file holds the brief check (`--brief`, "items landed, not reported", loop.md Each step 5): a lane's brief
 // numbers its items (`1. **<name>**: ...`), and the lane's row in `findings.md` (by the brief's lane id, `# Lane <ID>:`)
 // answers each in its Items cell, `1 ✓ <proof>; 2 ✗ not landed: <where it went>`, or in its Notes cell where the Items
-// cell holds only a count; a range answers each item in it (`1–5 ✓ <proof>`). Lane ids may be hyphenated (`SEQ-BAND-2`),
+// cell holds only a count; a range answers each item in it (`1–5 ✓ <proof>`). Lane ids may be hyphenated (`AB-CD-2`),
 // and a row's first cell may name several (`PROGRESS-2, -3`). An item neither ticked with a proof nor marked "not
 // landed", or a lane with no row, fails; each is named. It reads only the method's brief and findings shapes. A
 // correction is a new row (findings are append-only), so the lane's last row counts.

@@ -29,10 +29,10 @@ function mount(def: ShellViewDef) {
 
 describe('ViewFrame: the kind word', () => {
   it('follows the title, before the actions, and follows its state', () => {
-    const kind = new State('Representation');
+    const kind = new State('Drawing');
     const m = mount({
       id: 'inspector',
-      title: 'Polymer',
+      title: 'Body',
       icon: 'layers',
       kind,
       actions: domView(() => <button type="button">Hide</button>),
@@ -40,7 +40,7 @@ describe('ViewFrame: the kind word', () => {
     });
     const parts = [...m.header.children];
     const title = parts.findIndex((el) => el.tagName === 'H2');
-    expect(parts[title + 1].textContent).toBe('Representation');
+    expect(parts[title + 1].textContent).toBe('Drawing');
     expect(parts[title + 2].textContent).toBe('Hide');
     kind.set('Component');
     flush();

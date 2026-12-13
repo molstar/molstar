@@ -20,7 +20,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
 
-/** A revision as a history records it: the spec's root, its revision (the root's hash) and its parents' revisions. */
+/** A revision as a history records it: the spec's root, its revision (`revisionOf` the root) and its parents' revisions. */
 export interface SpecCommit {
   readonly root: Node;
   readonly revision: string;

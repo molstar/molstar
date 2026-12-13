@@ -1,0 +1,43 @@
+# @molstar/graphics: status
+
+`@molstar/graphics` is Mol\*'s drawing layer, specified in `packages/graphics/_spec/` (today its README and
+`effects.md`). This scaffold is partial and new: its designs describe the areas the first works touch, as they stand on
+`master`. `slice-1` closed (the page store's leak); `slice-2` to `slice-5` built, reviewed and merged on the integration branch,
+each at its last gate: the author's end review. Each starts at its Gate 0, where the author answers the plan's
+questions (the public API ones among them).
+
+## Built
+
+| Area | What stands | Read |
+|---|---|---|
+| scaffold | the instance, its manifest, its checks | [principles/README.md](principles/README.md), [AGENTS.md](AGENTS.md) |
+| sources | the code read, three precedents, 13 needs restated and placed (G1–G11, M1 here; C1, C2, U1 placed in core's and ui's scaffolds) | [sources/README.md](sources/README.md) |
+| the page store's leak | a store disposes what it drops; its object's state its own; the raster's debug report (`slice-1`) | `_spec/particle-store.md`, section 3, `_spec/sphere-raster.md`, section 2 |
+| designs | the page store and its paged object, the sphere-raster pass, marking, text, the trackball, interaction picks: each as it stands | [design/README.md](design/README.md) |
+
+## Covered and not covered
+
+Covered: the areas above. Not covered yet, each to join when a work builds in it: the GL layer as a whole (contexts,
+resources, the WebGL and WebGPU backends beyond the shaders named), the renderer and the scene, the other passes
+(draw, post-processing, effects), geometries other than text, the representations other than particles,
+`packages/graphics/_spec/` beyond `effects.md` (the spec files the designs name are written by the lanes that build
+them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the root table's alone).
+
+## Open
+
+| Work | Items | Folder |
+|---|---|---|
+| `slice-2` (built; last gate) | a mark without a pass over every slot (G2); the first members and merged renderable paced (G3) | `execution/slice-2/` |
+| `slice-3` (built; last gate) | a target's geometry replaced in place (G4, after the model scaffold's `slice-1`, M1); text sized in screen pixels (G5) | `execution/slice-3/` |
+| `slice-4` (built; last gate) | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
+| `slice-5` (built; last gate) | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
+
+Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across
+realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `../core/execution/slice-5/`;
+`@molstar/ui`'s `slice-8` (U1 the status's words, the stage's compact area, the cut-text tip),
+`../ui/execution/slice-8/`.
+
+## Next
+
+The author's end review of `slice-2` to `slice-5` (each `state.md`: its open questions, departures and looks); then
+each closes.

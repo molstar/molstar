@@ -42,6 +42,20 @@ export function themeKind(theme: UiTheme, platformDark: boolean): 'light' | 'dar
   return theme === 'light' ? 'light' : theme === 'auto' ? (platformDark ? 'dark' : 'light') : 'dark';
 }
 
+/** The theme the person picked (`layout.theme`), none while they picked none (the spec's shows). */
+export function pickedTheme(plugin: StructPlugin): ReadonlyState<UiTheme | undefined> {
+  return derive(plugin.models.settings.group('layout'), (v) => (isTheme(v.theme) ? v.theme : undefined));
+}
+
+/** The themes' names as a person reads them (the rail's Theme menu, Settings' Storage). */
+export const ThemeLabels: Readonly<Record<UiTheme, string>> = {
+  auto: 'Auto (system)',
+  light: 'Light',
+  dark: 'Dark',
+  blue: 'Blue',
+  contrast: 'High contrast',
+};
+
 /** Keeps the person's theme (a command, so a host's picker does the same). */
 export async function setTheme(plugin: StructPlugin, theme: UiTheme): Promise<void> {
   await plugin.commands.run('settings.set', { area: 'layout', values: { theme } }, { origin: 'person' });
@@ -54,7 +68,7 @@ export async function setTheme(plugin: StructPlugin, theme: UiTheme): Promise<vo
 export const ThemeStorageKey = 'struct-viewer/theme';
 
 /** What a theme's keeping needs of `localStorage`. */
-export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** The page's `localStorage`, or none (absent, or its access throws: a blocked or private browser). */
 function pageStorage(): ThemeStorage | undefined {
@@ -86,9 +100,23 @@ export function writeStoredTheme(theme: UiTheme, storage: ThemeStorage | undefin
   }
 }
 
-/** Keeps each change of `theme` (the viewer's) in the browser; the returned function stops it. */
-export function keepTheme(theme: ReadonlyState<UiTheme>, storage?: ThemeStorage): () => void {
-  const sub = theme.subscribe((t) => void writeStoredTheme(t, storage));
+/** Forgets the kept theme (the next visit starts with the spec's); false when the storage refused. */
+export function forgetStoredTheme(storage: ThemeStorage | undefined = pageStorage()): boolean {
+  try {
+    if (!storage) return false;
+    storage.removeItem(ThemeStorageKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keeps each theme `theme` picks in the browser (the person's, `pickedTheme`: none picked writes nothing, so a theme
+ * forgotten stays forgotten); the returned function stops it.
+ */
+export function keepTheme(theme: ReadonlyState<UiTheme | undefined>, storage?: ThemeStorage): () => void {
+  const sub = theme.subscribe((t) => void (t && writeStoredTheme(t, storage)));
   return () => sub.unsubscribe();
 }
 

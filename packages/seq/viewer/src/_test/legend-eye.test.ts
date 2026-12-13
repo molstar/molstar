@@ -112,10 +112,11 @@ const hiddenParam = (v: SeqViewer, address: string) => {
 };
 
 describe('a layer’s eye (the agreed gestures)', () => {
-  it('Click the eye: layer.hide; the row dims; the button reads "Show Domains"', async () => {
+  it('Click the eye: layer.hide; the row dims; the button reads not pressed', async () => {
     const { v, el } = await mounted();
     const before = titles(el);
-    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Hide Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Visibility of Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-pressed')).toBe('true');
     expect(group(el, 'Domains').dataset.hidden).toBeUndefined();
     eye(el, 'Domains').click();
     await landed(v);
@@ -126,14 +127,15 @@ describe('a layer’s eye (the agreed gestures)', () => {
     expect(g.dataset.hidden).toBe('true');
     expect(g.querySelector<HTMLElement>('span')!.style.opacity).toBe('0.45');
     for (const o of g.querySelectorAll<HTMLElement>('[role="option"]')) expect(o.style.opacity).toBe('0.45');
-    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Show Domains');
-    // two consumers, one state and one name: the track header's "Hidden layers" lists the layer the eye hid, by the
-    // eye's own words
+    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Visibility of Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-pressed')).toBe('false');
+    // two consumers, one state: the track header's "Hidden layers" lists the layer the eye hid, its row a command in
+    // an action's words ("Show Domains"), the eye a toggle of one name
     const hiddenLayers = headerMenu(v, { section: Section, track: Domains })!
       .groups.flat()
       .find((i) => i.name === 'seq:hidden-layers')!;
     expect(hiddenLayers.items!.map((i) => [i.label, i.command, i.args])).toEqual([
-      [eye(el, 'Domains').getAttribute('aria-label'), 'layer.show', { address: DomainsLayer }],
+      ['Show Domains', 'layer.show', { address: DomainsLayer }],
     ]);
     expect(legendRows(v).find((r) => r.title === 'Domains')!.layers).toEqual([
       { address: DomainsLayer, name: 'Domains', hidden: true },
@@ -151,7 +153,8 @@ describe('a layer’s eye (the agreed gestures)', () => {
     // the same row, element for element (its ids aside: the part numbers its options on each draw)
     const ids = (html: string) => html.replace(/id="[^"]*"/g, '');
     expect(ids(group(el, 'Domains').outerHTML)).toBe(ids(before));
-    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Hide Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Visibility of Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('Tab to the button, Enter or Space: as a click (a native button, in the tab order; its keys never select an entry)', async () => {
@@ -210,7 +213,8 @@ describe('a layer’s eye (the agreed gestures)', () => {
     await landed(v, stack(v).undo());
     expect(hiddenParam(v, DomainsLayer)).toBeUndefined();
     expect(group(el, 'Domains').dataset.hidden).toBeUndefined();
-    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Hide Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Visibility of Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-pressed')).toBe('true');
     // and the show: one step, undone to hidden
     eye(el, 'Domains').click();
     await landed(v);
@@ -224,8 +228,9 @@ describe('a layer’s eye (the agreed gestures)', () => {
   it('Hover the eye: a tooltip with the button’s name', async () => {
     const { el } = await mounted();
     const b = eye(el, 'Domains');
-    expect(b.dataset.tip).toBe('Hide Domains');
-    expect(b.getAttribute('aria-label')).toBe('Hide Domains');
+    expect(b.dataset.tip).toBe('Visibility of Domains');
+    expect(b.getAttribute('aria-label')).toBe('Visibility of Domains');
+    expect(b.getAttribute('aria-pressed')).toBe('true');
     // the part installs the tooltip its buttons' `data-tip` shows
     expect(el.querySelector('[role="tooltip"]')).not.toBeNull();
   });
@@ -236,7 +241,8 @@ describe('a layer’s eye (the agreed gestures)', () => {
     expect(eye(el, 'Domains').querySelector('svg')!.getAttribute('class')).toBe(iconClass);
     eye(el, 'Domains').click();
     await landed(v);
-    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Show Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-label')).toBe('Visibility of Domains');
+    expect(eye(el, 'Domains').getAttribute('aria-pressed')).toBe('false');
     expect(eye(el, 'Domains').querySelector('svg')!.getAttribute('class')).toBe(iconClass);
   });
 });
@@ -283,7 +289,7 @@ describe('a legend over several layers', () => {
 });
 
 describe('a hidden layer’s rows', () => {
-  it('a layer hidden from the start: a row of its name alone, dimmed, at its place, its eye-off "Show Notes" showing it', async () => {
+  it('a layer hidden from the start: a row of its name alone, dimmed, at its place, its eye-off (not pressed) showing it', async () => {
     const root = spec((s, d) =>
       s.track('notes', { label: 'Notes' }).layer('n', { type: 'ranges', data: d, hidden: true }),
     );
@@ -293,7 +299,8 @@ describe('a hidden layer’s rows', () => {
     expect(row.hidden).toBe(true);
     expect(row.entries).toEqual([]);
     expect(group(el, 'Notes').dataset.hidden).toBe('true');
-    expect(eye(el, 'Notes').getAttribute('aria-label')).toBe('Show Notes');
+    expect(eye(el, 'Notes').getAttribute('aria-label')).toBe('Visibility of Notes');
+    expect(eye(el, 'Notes').getAttribute('aria-pressed')).toBe('false');
     eye(el, 'Notes').click();
     await landed(v);
     expect(hiddenParam(v, `${Section}/notes/n`)).toBeUndefined();

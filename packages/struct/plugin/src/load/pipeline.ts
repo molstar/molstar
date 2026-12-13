@@ -31,7 +31,7 @@ import type { StructPluginConfig } from '../config.js';
 import type { StructSceneModel } from '../models/scene.js';
 import type { Ref } from '../models/scene-types.js';
 import { codeMessage } from '../reporting/codes.js';
-import { codedError } from '../reporting/errors.js';
+import { codedError, isCodedError } from '../reporting/errors.js';
 import { checkBound } from '../security/bounds.js';
 import type { StructIssue } from '../reporting/log.js';
 import { securityPartOf } from '../features/security/index.js';
@@ -527,17 +527,42 @@ export async function loadSource(
   const reader = readerOf(ctx, format);
   const issues: StructIssue[] = [];
   if (format.category === 'structure') {
-    const parsed = (await reader.parse(ctx.engine, data)) as {
-      trajectory: StateObjectSelector<SO.Molecule.Trajectory>;
+    const parsed = (await parsedBy(ctx, format, reader, data)) as {
+      trajectory?: StateObjectSelector<SO.Molecule.Trajectory>;
     };
+    if (!parsed?.trajectory?.cell?.obj) {
+      if (ctx.signal.aborted) throw new Error('aborted');
+      throw unreadable(format, 'nothing was read');
+    }
     await structuresOf(ctx, scope, parsed.trajectory, options);
   } else {
-    const parsed = await reader.parse(ctx.engine, data);
+    const parsed = await parsedBy(ctx, format, reader, data);
     // a particle list's read params (its source form, plugin › Particles): on the list before anything draws it
     if (options.params && format.category === 'particles') await withSourceParams(ctx, parsed, options.params);
     if (options.visuals !== false) await reader.visuals?.(ctx.engine, parsed);
   }
   return { ...madeSince(ctx.engine, before), skipped: [], issues };
+}
+
+/** A format's reader run on a data cell: what it throws is the data not being that format (`struct.data.unreadable`). */
+export async function parsedBy(
+  ctx: LoadContext,
+  format: RegisteredFormat,
+  reader: DataFormatProvider,
+  data: Parameters<DataFormatProvider['parse']>[1],
+) {
+  try {
+    return await reader.parse(ctx.engine, data);
+  } catch (e) {
+    // a cancel (or a coded refusal) is not the data being unreadable
+    if (isCodedError(e) || ctx.signal.aborted) throw e;
+    throw unreadable(format, redactText(String((e as Error)?.message ?? e)), e);
+  }
+}
+
+function unreadable(format: RegisteredFormat, reason: string, cause?: unknown) {
+  const code = 'struct.data.unreadable';
+  return codedError(code, codeMessage(code, { format: format.label }), reason, cause, { format: format.id, reason });
 }
 
 /** What a routed format's command is told beside its source: the format, so it is not detected again. */

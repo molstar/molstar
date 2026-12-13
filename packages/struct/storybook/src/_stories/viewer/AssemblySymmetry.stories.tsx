@@ -23,7 +23,7 @@ import { ExtensionEntries } from '../support/extension-entries.js';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, ServedFixtureAssets } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from '../support/viewer-host.js';
 
 const meta: Meta = { title: 'Viewer/Extensions/Assembly symmetry', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -179,7 +179,7 @@ async function walk(plugin: StructPlugin, host: HTMLElement, step: Options['step
   await tick();
   if (step === 'fetched') return;
   await plugin.settle();
-  row()?.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')?.click();
+  row()?.querySelector<HTMLButtonElement>('button[aria-label="Show Assembly symmetry"]')?.click();
   await plugin.settle();
   const color = () => body()?.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Color by cluster"]');
   for (let i = 0; i < 60 && !color(); i++) await frame();
@@ -255,7 +255,7 @@ export const Fetching = story({ step: 'fetched', service: 'never' }, [
 /** Fetched: the select (C1 left out) and Color by cluster. */
 export const Fetched = story({ step: 'fetched' }, [
   ...row,
-  'check: under the row (its axes icon kept, no chevron), the compact body: "Symmetry" and its select on one row, "C2 · global · A2B2"; Hint\'s shows Fetch there.',
+  "check: nothing under the row (its axes icon kept, no chevron): the select is the inspector's.",
   'check: the line "2 symmetries"; the body: Symmetry "C2 · global · A2B2" (its options C2 and D2: the local C1 not listed), Color by cluster off.',
 ]);
 

@@ -85,7 +85,7 @@ describe('repr/schema: a language described as data', () => {
   });
 
   it('asks a units hook whether a unit is one', () => {
-    const units: UnitsHook = { isUnit: (u) => u === 'nm', quantity: () => undefined };
+    const units: UnitsHook = { isUnit: (u) => u === 'nm', quantity: () => undefined, accepts: () => true };
     expect(checkLanguage(Mini, { units }).map((i) => [i.code, i.address])).toEqual([
       ['repr.schema.language.unit', '/values/scale'],
     ]);
@@ -115,7 +115,7 @@ describe('repr/schema: validation', () => {
             { kind: 'sequence', id: 'p53', params: { alphabet: 'dna', cyclic: 'yes' } },
             { kind: 'sequence', params: { alphabet: 'dna' } },
             { kind: 'data', id: 'nested' },
-            { kind: 'values', id: 'v', params: { target: 'p53', values: [1, 'x'], scale: '2nm' } },
+            { kind: 'values', id: 'v', params: { target: 'p53', values: [1, 'x'], scale: 'wide' } },
             { kind: 'nope', id: 'n' },
             { kind: 'ext:track', id: 'e' },
             { kind: 'field', args: [] },
@@ -221,9 +221,10 @@ describe('repr/schema: validation', () => {
     expect(codes(spec(p53, v))).toEqual([]);
   });
 
-  it('reads quantities through the units hook only', () => {
+  it('reads a quantity string by the unit grammar, judged by the units hook (any, without one)', () => {
     const units: UnitsHook = {
       isUnit: () => true,
+      accepts: (q) => q.unit === 'nm',
       quantity: (text, unit) => {
         const m = /^([0-9.]+)nm$/.exec(text);
         if (!m) return undefined;
@@ -236,8 +237,10 @@ describe('repr/schema: validation', () => {
       params: { target: '/data/p53', scale: scale as never },
     });
     expect(validate(Mini, spec(p53, v('2nm')), { units })).toEqual([]);
-    expect(validate(Mini, spec(p53, v('2parsec')), { units }).map((i) => i.code)).toEqual(['repr.schema.param.type']);
-    expect(validate(Mini, spec(p53, v('2nm'))).map((i) => i.code)).toEqual(['repr.schema.param.type']);
+    expect(validate(Mini, spec(p53, v('2parsec')), { units }).map((i) => i.code)).toEqual(['repr.schema.param.unit']);
+    expect(validate(Mini, spec(p53, v('2nm'))).map((i) => i.code)).toEqual([]);
+    // not a quantity word: the hook's alone, a type issue without it
+    expect(validate(Mini, spec(p53, v('2 nm'))).map((i) => i.code)).toEqual(['repr.schema.param.type']);
   });
 
   it('stops at maxIssues with a warning', () => {

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { DomHost } from './host.js';
 import { onActive, onCleanup } from './scope.js';
 import { on } from './scoped.js';
 
@@ -88,16 +89,22 @@ export function menuItems(menu: Element): HTMLElement[] {
 const usable = (i: Element) => i.getAttribute('aria-disabled') !== 'true';
 
 /**
- * Focuses a menu's first usable item (or its checked one, `checked`), else its first; true when there was one. Opening
- * on a usable item: Enter there runs something.
+ * Focuses a menu's first usable item (or, `checked`, the chosen one of a choice: a usable `menuitemradio` checked; a
+ * toggle on is no choice), else its first; true when there was one. Opening on a usable item: Enter there runs
+ * something. `skip`: items that are no place to open on (a title row's controls), a selector.
  */
-export function focusFirstItem(menu: Element, checked = false): boolean {
-  const items = menuItems(menu);
+export function focusFirstItem(menu: Element, checked = false, skip?: string): boolean {
+  const all = menuItems(menu);
+  const items = skip ? all.filter((i) => !i.matches(skip)) : all;
   const item =
-    (checked ? items.find((i) => i.getAttribute('aria-checked') === 'true') : undefined) ??
+    (checked
+      ? items.find(
+          (i) => i.getAttribute('role') === 'menuitemradio' && i.getAttribute('aria-checked') === 'true' && usable(i),
+        )
+      : undefined) ??
     items.find(usable) ??
     items[0];
-  item?.focus();
+  item?.focus({ preventScroll: true });
   return !!item;
 }
 
@@ -154,6 +161,11 @@ export interface RovingFocusOptions {
    * that still shows.
    */
   preferred?(items: readonly HTMLElement[]): HTMLElement | undefined;
+  /**
+   * The stop goes back to `preferred` when the focus leaves the group (Tab comes back in on the selected item, not the
+   * last focused); with none preferred, the stop stays on the last focused. Default false: the last focused keeps it.
+   */
+  resetOnLeave?: boolean;
   /** Attributes whose change can move the Tab stop (besides items added, removed or `hidden`). */
   attributes?: readonly string[];
   /**
@@ -163,6 +175,11 @@ export interface RovingFocusOptions {
   itemControls?: 'out';
   /** false: the arrows stop at the ends (a list); default true: they wrap (a tab list, a toolbar). */
   wrap?: boolean;
+  /**
+   * The focused item went (a press that removes its own button): the focus to the item now in its place (the next),
+   * else the last (the previous), never the page's body. Only while the focus is lost, not moved elsewhere.
+   */
+  keepFocus?: boolean;
 }
 
 /**
@@ -174,12 +191,29 @@ export interface RovingFocusOptions {
 export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () => void {
   const items = () => [...root.querySelectorAll<HTMLElement>(options.items)].filter((t) => !t.closest('[hidden]'));
   let last: HTMLElement | undefined;
+  // where the focused item was among the items (keepFocus), and the items then
+  let focusedAt = -1;
+  let seen: readonly HTMLElement[] = [];
   const preferred =
     options.preferred ?? ((all: readonly HTMLElement[]) => (last && all.includes(last) ? last : undefined));
   const settle = () => {
     const all = items();
     const active = deepActiveElement(root.ownerDocument);
-    const current = all.find((t) => t === active) ?? preferred(all) ?? all[0];
+    let focused = all.find((t) => t === active);
+    if (focused) focusedAt = all.indexOf(focused);
+    else if (options.keepFocus && focusedAt >= 0 && last && !last.isConnected && !active && all.length) {
+      // its focused item went with the focus: the first after it that is still there, else the nearest before it
+      const was = seen.indexOf(last);
+      const after = seen.slice(was + 1).find((t) => all.includes(t));
+      const before = [...seen.slice(0, Math.max(was, 0))].reverse().find((t) => all.includes(t));
+      focused = after ?? before ?? all[Math.min(focusedAt, all.length - 1)];
+      focusedAt = all.indexOf(focused);
+      focused.focus({ preventScroll: true });
+    } else if (active) focusedAt = -1;
+    seen = all;
+    // with `resetOnLeave`, no preferred item keeps the stop where it was (the last focused), before the first
+    const kept = options.resetOnLeave && last && all.includes(last) ? last : undefined;
+    const current = focused ?? preferred(all) ?? kept ?? all[0];
     last = current;
     for (const t of all) {
       const v = t === current ? 0 : -1;
@@ -215,6 +249,29 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
   // Scoped (dom §6): detached while the scope is paused, gone with it (or with the returned function).
   const offKey = on(root, 'keydown', onKey);
   const offFocus = on(root, 'focusin', settle);
+  // The focus leaving the group (`resetOnLeave`): the stop goes back to `preferred`, so Tab comes back in there, not on
+  // the item last focused. Once the focus has moved (a focus lost with its item is `keepFocus`'s).
+  const offLeave = options.resetOnLeave
+    ? on<FocusEvent>(root, 'focusout', (e) => {
+        const to = e.relatedTarget;
+        if (to instanceof Node && root.contains(to)) return;
+        const from = e.target as HTMLElement;
+        DomHost.queueMicrotask(() => {
+          if (from.isConnected && !root.contains(deepActiveElement(root.ownerDocument) ?? null)) settle();
+        });
+      })
+    : () => {};
+  // the focus moved away (a press elsewhere, Tab out): not lost with its item, so nothing to give back
+  const offBlur = options.keepFocus
+    ? on<FocusEvent>(root, 'focusout', (e) => {
+        const from = e.target as HTMLElement;
+        if (e.relatedTarget) focusedAt = -1;
+        else
+          DomHost.queueMicrotask(
+            () => from.isConnected && !root.contains(deepActiveElement(root.ownerDocument) ?? null) && (focusedAt = -1),
+          );
+      })
+    : () => {};
   // An observer is not a listener `on` can pause: connected while the scope is active.
   const observer = new MutationObserver(settle);
   const attributeFilter = ['hidden', ...(options.attributes ?? [])];
@@ -229,6 +286,8 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
     ended = true;
     offKey();
     offFocus();
+    offLeave();
+    offBlur();
     observer.disconnect();
   };
   onCleanup(end);

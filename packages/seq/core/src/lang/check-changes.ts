@@ -16,7 +16,15 @@
 import { HashMap, HashSet, type MutableHashMap } from '@molstar/core/data/immutable';
 import type { Changes, PatchValidator } from '@molstar/core/repr/patch';
 import type { ParamChange } from '@molstar/core/repr/schema';
-import { type Address, type Issue, type Node, printAddress, type TreePath, type Value } from '@molstar/core/repr/tree';
+import {
+  type Address,
+  type Issue,
+  isUnder,
+  type Node,
+  printAddress,
+  type TreePath,
+  type Value,
+} from '@molstar/core/repr/tree';
 import { checkSubtreeDepth, DefaultSpecBounds, IssueCaps, type SpecBounds } from './bounds.js';
 import {
   checkFollow,
@@ -28,7 +36,7 @@ import {
   reporter,
   type SeqLookup,
 } from './check.js';
-import { DefaultRefDepth, followRef, RefsId } from './refs.js';
+import { DefaultRefDepth, followRef, RefsId, refsAsText, refText } from './refs.js';
 
 /**
  * The spec's references by what they name: `exact`, the referring nodes' addresses by the id run they name (a
@@ -44,21 +52,25 @@ const Indexes = new WeakMap<Node, RefIndex>();
 
 type Walkable = { readonly type: string; readonly of?: unknown; readonly fields?: unknown };
 
-/** The address strings a value holds where its param type is a ref: in lists, unions, records and maps too. */
+/**
+ * The addresses a value holds where its param type is a ref, as text (a string as written, an address atom as
+ * normalized): in lists, unions, records and maps too.
+ */
 function collectRefs(type: Walkable | undefined, value: Value | undefined, out: string[]): void {
   if (!type || value === undefined || value === null) return;
+  const text = refText(value);
   switch (type.type) {
     case 'ref':
-      if (typeof value === 'string') out.push(value);
+      if (text !== undefined) out.push(text);
       return;
     case 'list':
       if (Array.isArray(value)) for (const v of value) collectRefs(type.of as Walkable, v, out);
       return;
     case 'union':
       for (const m of type.of as Walkable[]) {
-        if (m.type === 'ref' && typeof value === 'string') return void out.push(value);
+        if (m.type === 'ref' && text !== undefined) return void out.push(text);
         if (m.type === 'list' && Array.isArray(value)) return collectRefs(m, value, out);
-        if (m.type === 'record' && typeof value === 'object' && !Array.isArray(value))
+        if (m.type === 'record' && typeof value === 'object' && !Array.isArray(value) && text === undefined)
           return collectRefs(m, value, out);
       }
       return;
@@ -210,7 +222,6 @@ const isRef = (address: string) => {
   const ids = split(address);
   return ids.length === 2 && ids[0] === RefsId;
 };
-const under = (a: Address, prefix: Address) => a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
 
 /** An address through the moves, from the old root's to the new's (`forward`) or back. */
 function throughMoves(address: string, changes: Changes, forward: boolean): string {
@@ -218,7 +229,7 @@ function throughMoves(address: string, changes: Changes, forward: boolean): stri
   const moves = forward ? changes.moved : [...changes.moved].reverse();
   for (const m of moves) {
     const [from, to] = forward ? [m.from, m.to] : [m.to, m.from];
-    if (under(ids, from)) ids = [...to, ...ids.slice(from.length)];
+    if (isUnder(ids, from)) ids = [...to, ...ids.slice(from.length)];
   }
   return printAddress(ids);
 }
@@ -431,7 +442,7 @@ export function checkSeqChanges(
 function sectionFollow(look: SeqLookup, address: string): string | undefined {
   const at = look.get(address);
   if (at?.node.kind !== 'section') return undefined;
-  const f = at.node.params?.follow;
+  const f = refsAsText(at.node.params?.follow);
   if (typeof f !== 'string') return undefined;
   const ids = idRunOf(f);
   return ids.length ? printAddress(ids) : undefined;

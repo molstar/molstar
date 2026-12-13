@@ -36,10 +36,10 @@ const target: CommandFormat<object> = {
         }
       : undefined,
   check: (text) =>
-    text === 'Z' ? { ok: false, message: 'No chain Z.', notFound: true } : { ok: true, value: text.trim() },
+    text === 'Z' ? { ok: false, message: 'No strand Z.', notFound: true } : { ok: true, value: text.trim() },
   complete: (text, _ctx, language) =>
     text.includes(' ')
-      ? [{ value: text, label: text, explanation: `Read as ${language ?? 'pymol'}: residues named REA.` }]
+      ? [{ value: text, label: text, explanation: `Read as ${language ?? 'pymol'}: beads named TAG.` }]
       : [],
 };
 
@@ -68,7 +68,7 @@ describe('the sentence’s rows', () => {
     const { m, t } = sentence();
     const field = () => t.container.querySelector<HTMLButtonElement>('button[aria-label="Language"]');
     expect(field()).toBeNull();
-    t.type('resn REA');
+    t.type('name TAG');
     // a language picked once per query: a select, never a strip (styles §5, when a strip fits)
     expect(t.container.querySelector('[role=radiogroup]')).toBeNull();
     expect(field()!.getAttribute('aria-haspopup')).toBe('listbox');
@@ -84,7 +84,7 @@ describe('the sentence’s rows', () => {
   it('a language picked keeps the menu: open, the sentence kept, the focus back in the input; Esc closes the list first', async () => {
     const { m, t } = sentence();
     t.input().focus();
-    t.type('resn REA');
+    t.type('name TAG');
     const field = () => t.container.querySelector<HTMLButtonElement>('button[aria-label="Language"]')!;
     const listOpen = () =>
       [...document.querySelectorAll<HTMLElement>('[role=option]')].some((o) => o.textContent === 'VMD');
@@ -100,7 +100,7 @@ describe('the sentence’s rows', () => {
     flush();
     expect(m.active.value?.control.value?.value).toBe('vmd');
     expect(t.closed()).toBe(0);
-    expect(t.input().value).toBe('resn REA');
+    expect(t.input().value).toBe('name TAG');
     expect(document.activeElement).toBe(t.input());
     // Esc: the list first, the menu still open; again: the menu
     field().click();
@@ -111,7 +111,7 @@ describe('the sentence’s rows', () => {
     expect(listOpen()).toBe(false);
     expect(t.closed()).toBe(0);
     expect(document.activeElement).toBe(t.input());
-    expect(t.input().value).toBe('resn REA');
+    expect(t.input().value).toBe('name TAG');
     // then the menu's own steps: the sentence left (commands §5.3), then the menu closed
     t.key('Escape');
     expect(t.closed()).toBe(0);
@@ -121,9 +121,9 @@ describe('the sentence’s rows', () => {
 
   it("the highlighted choice's explanation is drawn under the list, whole", () => {
     const { t } = sentence();
-    t.type('resn REA');
+    t.type('name TAG');
     t.key('ArrowDown');
-    expect(t.container.textContent).toContain('Read as pymol: residues named REA.');
+    expect(t.container.textContent).toContain('Read as pymol: beads named TAG.');
   });
 
   it('a text that reads but names nothing is a warning line, not an error', () => {
@@ -131,7 +131,7 @@ describe('the sentence’s rows', () => {
     t.type('Z');
     t.key('Enter');
     const line = t.container.querySelector('[role=alert]')!;
-    expect(line.textContent).toContain('No chain Z.');
+    expect(line.textContent).toContain('No strand Z.');
     expect(line.getAttribute('data-tone')).toBe('warning');
   });
 
@@ -151,8 +151,8 @@ describe('the list’s rows', () => {
         category: 'Preset',
         icon: 'layers',
         thumbnail: 'data:image/png;base64,AAAA',
-        description: 'Cartoon by chain, ligands as sticks',
-        presets: () => [{ id: 'surface', title: 'Surface', values: {}, description: 'A molecular surface' }],
+        description: 'Outline by strand, clusters as lines',
+        presets: () => [{ id: 'surface', title: 'Surface', values: {}, description: 'A smooth surface' }],
         run: () => ({}),
       },
     ]);
@@ -160,17 +160,17 @@ describe('the list’s rows', () => {
     const row = t.options().find((r) => r.textContent?.includes('Apply preset'))!;
     expect(row.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
     expect(row.querySelector('svg')).toBeNull();
-    expect(row.textContent).toContain('Cartoon by chain, ligands as sticks');
+    expect(row.textContent).toContain('Outline by strand, clusters as lines');
     // no tooltip over what the menu sits on (a preview draws there): the description whole is the menu's detail line
     expect(row.hasAttribute('data-tip')).toBe(false);
-    expect(row.getAttribute('aria-description')).toBe('Cartoon by chain, ligands as sticks');
+    expect(row.getAttribute('aria-description')).toBe('Outline by strand, clusters as lines');
     t.type('apply preset surface');
     const preset = t.options().find((r) => r.textContent?.includes('Surface'))!;
-    expect(preset.textContent).toContain('A molecular surface');
+    expect(preset.textContent).toContain('A smooth surface');
   });
 
   it("a row's label keeps its width; its description stays in its own cell, cut with an ellipsis, whole in its title", () => {
-    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Outline by strand, clusters as lines, waters hidden, the rest as a soft surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);
@@ -269,11 +269,11 @@ describe('the detail line (commands §5.1)', () => {
     const m = manager(
       [
         {
-          id: 'preset.cartoon',
-          title: 'Polymer cartoon',
+          id: 'preset.outline',
+          title: 'Body outline',
           category: 'Preset',
           group: 'preset',
-          description: 'Cartoon for the polymers, nothing else',
+          description: 'Outline for the bodies, nothing else',
           count: async () => '1 component',
           run: () => ({}),
         },
@@ -298,7 +298,7 @@ describe('the detail line (commands §5.1)', () => {
     flush();
     const first = t.options()[0];
     expect(first.textContent).toContain('1 component');
-    expect(detail(t)).toBe('Cartoon for the polymers, nothing else');
+    expect(detail(t)).toBe('Outline for the bodies, nothing else');
     // the next row's meta shows its description: no line
     t.key('ArrowDown');
     await tick();
@@ -307,7 +307,7 @@ describe('the detail line (commands §5.1)', () => {
   });
 
   it('a description cut in its row is the line, whole', () => {
-    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Outline by strand, clusters as lines, waters hidden, the rest as a soft surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);
@@ -333,7 +333,7 @@ describe('the detail line (commands §5.1)', () => {
     }
   });
   it('measured again after the frame: a meta cut once laid out shows the line', async () => {
-    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Outline by strand, clusters as lines, waters hidden, the rest as a soft surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);

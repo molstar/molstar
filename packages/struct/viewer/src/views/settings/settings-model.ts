@@ -8,7 +8,9 @@
 // The Settings view's model (viewer › Settings), with no DOM: the preferences as grouped forms by intent (Appearance
 // over the `layout` area; Camera controls, Performance, Advanced over the device's), the behaviors from `behavior.list` grouped by
 // category through the generic `behavior.*` commands, the Storage view over `storage.*`, and one search over all of
-// them. Every edit is a command run as the person's.
+// them. Every edit is a command run as the person's. The device's rows are what the canvas draws (`canvas-drawn.ts`):
+// a pass it does not compose hidden, what the device cannot draw disabled with why, the display range in effect said;
+// the groups made again where their rows change.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -21,6 +23,8 @@ import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { UiThemes } from '../../spec.js';
 import { MessageSeconds, messageSeconds } from '../../status.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
+import { deviceParamsOf, disableDevice, displayRangeHelp, drawnParamsKey } from '../looks/canvas-drawn.js';
+import type { HostHelp } from '@molstar/ui/components/params/help';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {
@@ -116,7 +120,22 @@ export interface BehaviorGroup {
 export interface SettingsViewOptions {
   /** The behaviors listed first, in this order (`viewerSpec.settings.behaviorsFirst`). */
   readonly behaviorsFirst?: readonly string[];
+  /** What the page keeps beside the plugin's stores (`StructViewerOptions.kept`): Storage lists it. */
+  readonly kept?: ReadonlyState<readonly KeptItem[]>;
 }
+
+/**
+ * An item the page keeps between visits beside the plugin's stores (viewer › Settings, Storage): the app's own (a
+ * theme in the browser's storage), named and valued as Storage lists it ("Theme · Dark"), and how to forget it (the
+ * page then shows what it would without it).
+ */
+export interface KeptItem {
+  readonly name: string;
+  readonly value: string;
+  forget(): void | Promise<void>;
+}
+
+const NoKept = new State<readonly KeptItem[]>([]).asReadonly;
 
 const titleCase = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -144,11 +163,18 @@ function behaviorTakes(t: string, group: BehaviorGroup, i: BehaviorInfo) {
 export class SettingsViewModel {
   /** The search text: every group, behavior and stored row filtered by it. */
   readonly query = new State('');
-  readonly groups: readonly SettingsFormGroup[];
+  readonly #groups: State<readonly SettingsFormGroup[]>;
   readonly #behaviors = new State<readonly BehaviorGroup[]>([]);
   readonly behaviors: ReadonlyState<readonly BehaviorGroup[]> = this.#behaviors.asReadonly;
   /** What this viewer keeps (`storage.list`); `none`: it keeps nothing between visits. */
   readonly storage = new State<readonly StoredRow[] | 'none' | undefined>(undefined);
+  /** What the page keeps beside it (the app's: its theme), followed. */
+  readonly kept: ReadonlyState<readonly KeptItem[]>;
+  /**
+   * Nothing kept anywhere: no store that keeps between visits and nothing the page keeps ("This viewer keeps nothing
+   * between visits").
+   */
+  readonly keepsNothing: ReadonlyState<boolean>;
   /** Forget everything asks once, inline: true while it asks. */
   readonly confirming = new State(false);
   readonly #rows = new Map<string, BehaviorRow>();
@@ -159,6 +185,22 @@ export class SettingsViewModel {
     private readonly plugin: StructPlugin,
     options: SettingsViewOptions = {},
   ) {
+    this.kept = options.kept ?? NoKept;
+    this.forgetsAll = derive([this.storage, this.kept], (rows, kept) => {
+      const own = kept.map((k) => k.name.toLowerCase()).join(', ');
+      if (!plugin.models.settings.keeps) return `Forgets what this browser keeps: ${own}`;
+      return own
+        ? `Forgets everything this viewer keeps, and what this browser keeps: ${own}`
+        : 'Forgets everything this viewer keeps';
+    });
+    this.keepsNothing = derive([this.storage, this.kept], (rows, kept) => rows === 'none' && kept.length === 0);
+    this.storageShown = derive([this.query, this.storage, this.kept], (t, rows, kept) => {
+      const q = t.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!q) return true;
+      const names = Array.isArray(rows) ? rows.map((r) => `${r.store} ${r.id ?? ''}`).join(' ') : '';
+      const own = kept.map((k) => `${k.name} ${k.value}`).join(' ');
+      return takes(`storage forget everything kept ${names} ${own}`, q);
+    });
     const layout = plugin.models.settings.group('layout');
     const device = plugin.models.settings.device;
     const appearanceValues = () => ({
@@ -181,15 +223,43 @@ export class SettingsViewModel {
       },
     });
     const all = DeviceParams as unknown as PD.Params;
-    const deviceForms = DeviceSettingsGroups.map(([id, title, keys]) => {
-      const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
-      const values = deviceValues(device.value);
-      const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
-        transactions: { begin: (path) => deviceEdit(plugin, topName(path)) },
+    const drawn = plugin.models.canvas.drawn;
+    const illumination = plugin.models.canvas.look();
+    const illuminationOn = () => illumination.value.illumination?.on !== false;
+    const deviceGroups = () =>
+      DeviceSettingsGroups.map(([id, title, keys]) => {
+        const params = deviceParamsOf(Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params, drawn.value);
+        const values = deviceValues(device.value);
+        const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
+          transactions: { begin: (path) => deviceEdit(plugin, topName(path)) },
+        });
+        disableDevice(form, drawn.value, illuminationOn());
+        return { id, title, area: 'device' as const, form, keys };
       });
-      return { id, title, area: 'device' as const, form, keys };
-    });
-    this.groups = [{ id: 'appearance', title: 'Appearance', area: 'layout', form: appearance }, ...deviceForms];
+    let deviceForms = deviceGroups();
+    const groups = () => [
+      { id: 'appearance', title: 'Appearance', area: 'layout' as const, form: appearance },
+      ...deviceForms,
+    ];
+    this.#groups = new State<readonly SettingsFormGroup[]>(groups());
+    // what the canvas draws followed: the device's groups made again where their rows change, their reasons set again
+    let drawnKey = drawnParamsKey(drawn.value);
+    this.#subs.push(
+      drawn.subscribe((d) => {
+        const key = drawnParamsKey(d);
+        if (key === drawnKey) {
+          for (const g of deviceForms) disableDevice(g.form, d, illuminationOn());
+          return;
+        }
+        drawnKey = key;
+        deviceForms = deviceGroups();
+        this.#groups.set(groups());
+      }),
+    );
+    // Illumination switched: its budget and pace follow
+    this.#subs.push(
+      illumination.subscribe(() => deviceForms.forEach((g) => disableDevice(g.form, drawn.value, illuminationOn()))),
+    );
     // Forget everything's question does not outlive a change of the search
     this.#subs.push(this.query.subscribe(() => this.confirming.set(false)));
     // the forms follow what changed elsewhere (a host, another tab, Forget)
@@ -236,6 +306,21 @@ export class SettingsViewModel {
     this.behaviorsShown = derive([this.query, this.behaviors, plugin.models.behaviors], (t, groups) =>
       groups.some((g) => g.rows.value.some((r) => behaviorTakes(t, g, r.info.value))),
     );
+  }
+
+  /** The preferences' groups: Appearance, then the device's (made again as what the canvas draws changes them). */
+  get groups(): readonly SettingsFormGroup[] {
+    return this.#groups.value;
+  }
+
+  /** A device row's help over its param's own: the display range's says what is in effect, followed in place. */
+  help(path: string, param: PD.Any): HostHelp | undefined {
+    return displayRangeHelp(this.plugin.models.canvas.drawn, path, param);
+  }
+
+  /** `groups`, followed: what a view draws. */
+  get groupList(): ReadonlyState<readonly SettingsFormGroup[]> {
+    return this.#groups.asReadonly;
   }
 
   /** A behavior's row, made once and kept (its switch follows the list). */
@@ -356,12 +441,7 @@ export class SettingsViewModel {
   /** Whether any behavior shows under the search: none, the Behaviors section goes. */
   readonly behaviorsShown: ReadonlyState<boolean>;
   /** Whether the Storage view shows under the search (its title, a store's name). */
-  readonly storageShown = derive([this.query, this.storage], (t, rows) => {
-    const q = t.trim().toLowerCase().replace(/\s+/g, ' ');
-    if (!q) return true;
-    const names = Array.isArray(rows) ? rows.map((r) => `${r.store} ${r.id ?? ''}`).join(' ') : '';
-    return takes(`storage forget everything kept ${names}`, q);
-  });
+  readonly storageShown: ReadonlyState<boolean>;
 
   /** What this viewer keeps, read again (`storage.list`). */
   async refreshStorage(): Promise<void> {
@@ -371,6 +451,18 @@ export class SettingsViewModel {
     this.storage.set(this.plugin.models.settings.keeps ? (r.value as readonly StoredRow[]) : 'none');
     // a list read again (a reload, after a Forget) asks again before Forget everything
     this.confirming.set(false);
+  }
+
+  /**
+   * What Forget everything forgets, in words (its help): the page's items by name, and the viewer's stores where one
+   * keeps; without a store that keeps, the page's items alone.
+   */
+  readonly forgetsAll: ReadonlyState<string>;
+
+  /** Forget an item the page keeps (its own forget): no question asked. */
+  async forgetKept(item: KeptItem): Promise<string> {
+    await item.forget();
+    return `Forgot ${item.name.toLowerCase()}`;
   }
 
   /** Forget one store, or one item of it (`storage.forget`): no question asked. */
@@ -391,6 +483,14 @@ export class SettingsViewModel {
     this.confirming.set(false);
     this.#clearing = true;
     try {
+      // the page's too: everything kept between visits
+      for (const item of this.kept.value) await item.forget();
+      // no store that keeps: what the plugin holds is this visit's only, never cleared here (the page's items alone)
+      // the settings model says (as `refreshStorage` reads it), never the list, which may not be loaded yet
+      if (!this.plugin.models.settings.keeps) {
+        await this.refreshStorage();
+        return 'Forgot what this browser kept';
+      }
       const r = await this.#run('storage.clear', { confirm: true });
       await this.refreshStorage();
       return r.ok ? (r.message ?? 'Forgot everything') : r.message;

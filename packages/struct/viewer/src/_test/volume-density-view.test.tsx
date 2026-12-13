@@ -296,8 +296,20 @@ describe('Density streaming in Scene', () => {
     await pickDensity();
   });
 
+  it("the header's eye is Scene's: named by its thing, pressed while streaming, off and on again by a press", async () => {
+    await pickDensity();
+    const eye = () => inspector().querySelector<HTMLButtonElement>('[data-eye]')!;
+    expect(eye().getAttribute('aria-label')).toBe('Visibility of Density');
+    expect(eye().getAttribute('aria-pressed')).toBe('true');
+    await click(eye());
+    await until(() => eye()?.getAttribute('aria-pressed') === 'false');
+    expect(row('Density').querySelector('button[aria-pressed]')!.getAttribute('aria-pressed')).toBe('false');
+    await click(eye());
+    await until(() => eye()?.getAttribute('aria-pressed') === 'true' && field('fo-fc(-ve)'));
+  });
+
   it("the focus on Density's eye stays through its row made again (streaming off, then on: ui tree §1)", async () => {
-    const eye = () => row('Density').querySelector<HTMLButtonElement>('button[aria-label="Show or hide Density"]')!;
+    const eye = () => row('Density').querySelector<HTMLButtonElement>('button[aria-pressed]')!;
     const density = row('Density');
     eye().focus();
     expect(document.activeElement).toBe(eye());

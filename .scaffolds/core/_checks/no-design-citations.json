@@ -1,0 +1,9 @@
+{
+  "why": "core's code, specs and tests are held to their own documents; packages/core/AGENTS.md is the one pointer to the scaffold (added by ATOMS, Gate 0 Q12).",
+  "code": "^packages/core/",
+  "own": "^packages/core/",
+  "pointers": [
+    "packages/core/AGENTS.md"
+  ],
+  "pending": []
+}

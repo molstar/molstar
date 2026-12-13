@@ -80,7 +80,7 @@ describe('Loaded', () => {
     // The area is busy while it loads.
     const area = container.querySelector('[role="status"]')!.parentElement!;
     expect(area.getAttribute('aria-busy')).toBe('true');
-    loaded.set('1TQN');
+    loaded.set('S-101');
     await flush();
     // No Web Animations here: the placeholder goes at once; the content enters with its fade.
     expect(container.querySelector('[role="status"]')).toBeNull();

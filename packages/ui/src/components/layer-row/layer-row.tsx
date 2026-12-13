@@ -223,7 +223,7 @@ export function LayerList(props: {
   const { model } = props;
   return (
     <div
-      class={props.class ? `msui-list ${props.class}` : 'msui-list'}
+      class={props.class}
       data-layers=""
       ref={(el: HTMLElement) => reorderRows(el, '[data-grip]', (id, index) => model.move(id, index))}
     >

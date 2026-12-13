@@ -1,0 +1,9 @@
+{
+  "why": "@molstar/ui's code, specs, stories and tests are held to their own documents; packages/ui/AGENTS.md is the one pointer to the scaffold. The Storybook mocks are not: a mock illustrates a design, its notes name the design it plays, and it is deleted when its behaviour lands.",
+  "code": "^packages/ui/(?!src/_stories/design/mocks/)",
+  "own": "^packages/ui/",
+  "pointers": [
+    "packages/ui/AGENTS.md"
+  ],
+  "pending": []
+}

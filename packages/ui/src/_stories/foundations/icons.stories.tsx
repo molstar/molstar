@@ -44,7 +44,7 @@ export const Sizing: StoryObj = {
                 }}
               >
                 <Icon name="layers" />
-                Structure components
+                Sample components
               </span>
               <span style="color: var(--msui-text-muted)">{use}</span>
             </div>

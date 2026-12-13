@@ -111,6 +111,26 @@ describe('keymap layers', () => {
     expect(keymap.sharing('a', { key: 'k', mod: true }, defs).map((c) => c.id)).toEqual(['b']);
     expect(keymap.sharing('c', { key: 'k', mod: true }, defs)).toEqual([]);
   });
+
+  it('reports two commands on one key in one context; a context’s key a global one has is a shadow', () => {
+    const keymap = new Keymap();
+    const defs = [
+      cmd('play', { shortcut: { key: ' ' } }),
+      cmd('rec.mark', { shortcut: { key: ' ' }, context: 'recording' }),
+      cmd('rec.pause', { shortcut: { key: ' ' }, context: 'recording' }),
+      cmd('edit.toggle', { shortcut: { key: ' ' }, context: 'editing' }),
+      cmd('edit.only', { shortcut: { key: 'e' }, context: 'editing' }),
+    ];
+    expect(keymap.conflicts(defs).map((c) => [c.scope, c.context, c.commands.map((x) => x.id)])).toEqual([
+      ['global', 'recording', ['rec.mark', 'rec.pause']],
+    ]);
+    expect(keymap.shadows(defs).map((s) => [s.context, s.runs.id, s.shadowed.map((x) => x.id)])).toEqual([
+      ['recording', 'rec.mark', ['play']],
+      ['editing', 'edit.toggle', ['play']],
+    ]);
+    expect(keymap.sharing('rec.mark', { key: ' ' }, defs).map((c) => c.id)).toEqual(['rec.pause']);
+    expect(keymap.sharing('play', { key: ' ' }, defs)).toEqual([]);
+  });
 });
 
 describe('chords from events', () => {
@@ -214,7 +234,7 @@ describe('keybinding scopes', () => {
       cmd('tree.open', { shortcut: { key: 'ArrowRight' }, scope: 'tree' }),
       cmd('canvas.only', { shortcut: { key: 'x' }, scope: 'canvas' }),
     ]);
-    const panel = el('panel:structure');
+    const panel = el('panel:sample');
     const tree = el('tree', panel);
     const leaf = el(undefined, tree);
     // One run at a time: each settles before the next key.
@@ -263,7 +283,7 @@ describe('shared arguments', () => {
   it('gives a command in the group (at any depth) the group’s value, and a form whose params take it', async () => {
     const seen: CommandArgs[] = [];
     const { m } = manager([
-      cmd('select.ligand', { group: 'select.query', run: (a) => (seen.push(a), { message: '' }) }),
+      cmd('select.cluster', { group: 'select.query', run: (a) => (seen.push(a), { message: '' }) }),
       cmd('select.text', {
         group: 'select',
         params: () => ({
@@ -279,9 +299,9 @@ describe('shared arguments', () => {
     ]);
     m.registerGroups(groups);
     expect(m.sharedValue('select')).toBe('set');
-    await (m.open('select.ligand') as { result: Promise<unknown> }).result;
+    await (m.open('select.cluster') as { result: Promise<unknown> }).result;
     m.setShared('select', 'add');
-    await (m.open('select.ligand') as { result: Promise<unknown> }).result;
+    await (m.open('select.cluster') as { result: Promise<unknown> }).result;
     await (m.open('outside') as { result: Promise<unknown> }).result;
     expect(seen).toEqual([{ mode: 'set' }, { mode: 'add' }, {}]);
     m.setShared('select', 'set');
@@ -302,7 +322,7 @@ describe('browsing', () => {
         preview: (args) => ({ what: 'a', ...args }),
         count: (_, __, signal) => {
           counts.push(signal);
-          return Promise.resolve('3 residues');
+          return Promise.resolve('3 beads');
         },
       }),
       cmd('b'),
@@ -311,7 +331,7 @@ describe('browsing', () => {
     m.browse('a');
     await new Promise((r) => setTimeout(r, 0));
     expect(preview.set).toHaveBeenCalledWith({ what: 'a' });
-    expect(m.browsing.value).toEqual({ id: 'a', count: '3 residues' });
+    expect(m.browsing.value).toEqual({ id: 'a', count: '3 beads' });
     m.browse('b');
     expect(preview.clear).toHaveBeenCalledTimes(1);
     expect(counts[0].aborted).toBe(true);

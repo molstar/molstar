@@ -357,7 +357,7 @@ describe('the menu', () => {
     expect(m.groups.map((g) => g.map((i) => i.name))).toEqual([
       ['myapp:show-in-3d'],
       ['seq:hide', 'seq:color', 'seq:layers', 'seq:move-up', 'seq:move-down'],
-      ['seq:reverse', 'seq:collapse'],
+      ['seq:reverse', 'seq:collapse', 'seq:fold'],
     ]);
     expect(item(v, undefined, 'seq:reverse')).toMatchObject({ key: expect.stringMatching(/R/), enabled: true });
   });

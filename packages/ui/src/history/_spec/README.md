@@ -24,6 +24,13 @@ its sections (`history §3`).
   `{ discard }`.
 - **Top-level work is serialized** (one lock): each run has its checkpoint, so a failed one is restored without touching
   another's work. Work that passes its context back (`within`) is part of that step: no lock, no step.
+- **Record** (`record(label, origin, checkpoint, { target? })`, true when recorded): a step for a change the caller
+  already made, outside `run`, with the checkpoint (the state before) the caller took. It records at once and only when
+  nothing is in flight: while a run, group, undo or redo is, it records nothing and the edit is a change outside the
+  history (`not-recorded`: earlier steps unsafe, Redo emptied), as one not recorded (`recording`) is. With checkpoints
+  off it records unsafe (`checkpoints-off`), as a run does. It joins a turn's open entry as a run does; Undo restores
+  its checkpoint through the port as a run's. Why not queued: the edit was made already, so a step placed after a run's
+  work would carry a checkpoint that predates it (Undo would revert the run, a failing run would wipe the edit).
 - **A step's `target`** (`run`'s option, text or a function of the value): what it changed, said beside its label (§4);
   a run joining a turn's entry adds none. Why: "Color" alone told two steps apart by nothing.
 - A failed run restores its checkpoint and records nothing. **`changed`** (a run's option) says it changes nothing the
@@ -87,7 +94,7 @@ its sections (`history §3`).
 
 - `HistoryView` fills its parent (a flex column): a `ViewToolbar` with Undo and Redo (their tooltips: the step and the
   key, or why not), the step count, a Log button at its end when `onOpenLog` is given (none when the app shows its log
-  under the steps, a `ViewSplit`: Struct*'s History); the reason Undo is blocked as a muted line when there is something
+  under the steps, a `ViewSplit`: an app's History); the reason Undo is blocked as a muted line when there is something
   it would undo, but not for `running` (transient: the buttons are greyed; a note on every run flashed and named no
   control to stop); once checkpoints are off (§3) the large-scene note (`labels.largeScene`: the unsafe steps' warnings
   mark where Undo stops); then the rows, opened at the position (the current row scrolled into view, again after each

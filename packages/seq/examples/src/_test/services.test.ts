@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refText } from '@molstar/seq-core/lang';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
@@ -142,8 +143,8 @@ describe('SIFTS in the spec', () => {
     const section = (n: any): any =>
       n.id === 'structure' && n.kind === 'section' ? n : (n.children ?? []).map(section).find(Boolean);
     const s = section(spec);
-    expect(s.params.follow).toBe('/views/main/protein');
-    expect(s.params.via).toBe('/data/sifts-2ocj-p04637-a-seq');
+    expect(refText(s.params.follow)).toBe('/views/main/protein');
+    expect(refText(s.params.via)).toBe('/data/sifts-2ocj-p04637-a-seq');
   });
 
   it('the structure section’s ruler counts P04637’s numbers (94–312), not the unit’s own 1–219, and says which', () => {

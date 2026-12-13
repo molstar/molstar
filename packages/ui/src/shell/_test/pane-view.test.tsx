@@ -37,7 +37,7 @@ const closeMenu = () => {
 
 describe('the active pane’s mark', () => {
   it('stays on the active pane after the region is rebuilt (a pane shown beside two)', () => {
-    const m = mountShell(views());
+    const m = mountShell(views(), {}, { paneMark: true });
     m.shell.show('stage', { key: 'b' });
     flush();
     expect(pane(m, 'content')!.hasAttribute('data-active')).toBe(true);
@@ -105,9 +105,10 @@ describe('element ids', () => {
 
 describe('a tab’s menu', () => {
   it('is the pane’s in the main area, the view’s when docked', () => {
-    const m = mountShell(views());
+    // every view movable: the menus' layout rows show (docking L1)
+    const m = mountShell(views(), { moves: 'all' });
     m.shell.show('stage', { key: 'b' });
-    m.shell.move('plot', { kind: 'group', id: findView(m.shell.layout.value, 'stage#b')!.group.id });
+    m.shell.move('plot', { kind: 'tab', group: findView(m.shell.layout.value, 'stage#b')!.group.id });
     flush();
     const tab = m.q<HTMLElement>('[data-pane] [role="tab"]')!;
     tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -118,7 +119,7 @@ describe('a tab’s menu', () => {
     m.shell.show('panel');
     m.shell.splitBelow('panel');
     // A lower group of two views: its tabs.
-    m.shell.move('plot', { kind: 'group', id: findView(m.shell.layout.value, 'panel')!.group.id });
+    m.shell.move('plot', { kind: 'tab', group: findView(m.shell.layout.value, 'panel')!.group.id });
     flush();
     const docked = m.qa<HTMLElement>('[data-group] [role="tab"]').find((t) => !t.closest('[data-pane]'))!;
     key(docked, 'F10', { shiftKey: true });
@@ -190,7 +191,7 @@ describe('a file drop', () => {
     const dropped: File[][] = [];
     const m = mountShell(views(), {}, { onDropFiles: (f) => dropped.push(f) });
     await Promise.resolve();
-    const files = [new File(['x'], 'a.pdb')];
+    const files = [new File(['x'], 'a.archive')];
     const drop = (handled: boolean) => {
       const e = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent;
       Object.defineProperty(e, 'dataTransfer', { value: { types: ['Files'], files } });

@@ -53,7 +53,7 @@ export function sceneOnScreen(viewer: StructViewer): ReadonlyState<boolean> {
   return derive([viewer.shell.layout, viewer.shell.card], (layout, card) => {
     if (card) return false;
     const place = findView(layout, SceneTab);
-    return !!place && place.group.active === SceneTab && place.group.collapsed !== true;
+    return !!place && place.group.active === SceneTab && !place.group.fold;
   });
 }
 

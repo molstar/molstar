@@ -13,13 +13,16 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Show } from '@molstar/ui/dom';
 
-const labelState = (l: ReadonlyState<string> | string): ReadonlyState<string> =>
+const nameState = (l: ReadonlyState<string> | string): ReadonlyState<string> =>
   typeof l === 'string' ? new State(l) : l;
 
-/** The eye: a ghost button that shows its state; a hidden one stays (a row state, not a hover). */
+/**
+ * The eye: a ghost button that shows its state; a hidden one stays (a row state, not a hover). A toggle of one name,
+ * "Visibility of <name>", pressed while shown (`aria-pressed` the state alone), as a legend's eye (ui's legend §1).
+ */
 export function Eye(props: {
   visible: ReadonlyState<boolean>;
-  label: ReadonlyState<string> | string;
+  name: ReadonlyState<string> | string;
   onClick(): void;
   /** Why it cannot be pressed now: disabled, the reason its tip (an unavailable row's: ui tree spec §4). */
   disabled?: ReadonlyState<string | undefined>;
@@ -27,13 +30,16 @@ export function Eye(props: {
   busy?: ReadonlyState<boolean>;
 }) {
   const why = props.disabled;
+  const label = derive(nameState(props.name), (n) => `Visibility of ${n}`);
   return (
     <Button
       variant="ghost"
       size="xs"
-      title={why ? derive([why, labelState(props.label)], (r, l) => r ?? l) : props.label}
+      title={why ? derive([why, label], (r, l) => r ?? l) : label}
       {...(why ? { disabled: derive(why, (r) => r !== undefined) } : {})}
-      aria-label={props.label}
+      aria-label={label}
+      pressed={props.visible}
+      data-eye=""
       rowState={derive(props.visible, (v) => !v)}
       busy={props.busy}
       onClick={(e: MouseEvent) => {

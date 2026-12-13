@@ -13,7 +13,6 @@ import {
   frame,
   isInside,
   type MaybeReactive,
-  observeResize,
   on,
   Show,
   setAttr,
@@ -22,12 +21,14 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
+import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/select.module.css.js';
+import { Floating, floatingAnchor, Navigable } from './floating.js';
 
 /** An option: its value, its label, and the group it is listed under (Mol*'s option categories), if any. */
 export type SelectOption = readonly [value: string, label: string, group?: string];
@@ -130,7 +131,10 @@ export function Select(props: SelectProps) {
 
 /**
  * The closed choice: the current option's label and a chevron; toggles `open`. The label is a string or a state of one,
- * or a node the caller writes (a text node a form row's watch sets).
+ * or a node the caller writes (a text node a form row's watch sets). Its name holds the label it shows (styles §10, a
+ * name holds the visible words): its `aria-label`, then the label ("Speed 2×"), by `aria-labelledby` naming the button
+ * itself (its `aria-label`) and the label (accname: a node naming itself reads its `aria-label`), so a node the caller
+ * writes is read too.
  */
 export function SelectButton(props: {
   label: MaybeReactive<string> | Node;
@@ -139,17 +143,22 @@ export function SelectButton(props: {
   title?: string;
   'aria-label'?: string;
 }) {
+  const id = props['aria-label'] === undefined ? undefined : uniqueId('msui-select');
   const button = (
     <button
       type="button"
       class={classes.button}
       data-size={props.size ?? 'md'}
       aria-haspopup="listbox"
+      id={id}
       aria-label={props['aria-label']}
+      aria-labelledby={id && `${id} ${id}-value`}
       data-tip={props.title}
       onClick={() => props.open.set(!props.open.value)}
     >
-      <span class={classes.label}>{props.label as Child}</span>
+      <span class={classes.label} id={id && `${id}-value`}>
+        {props.label as Child}
+      </span>
       <Icon name="chevron-down" class={classes.chevron} />
     </button>
   ) as HTMLButtonElement;
@@ -158,18 +167,33 @@ export function SelectButton(props: {
 }
 
 /**
- * The options, inline: the current one marked; focused on open (the current option), arrows move (its rows are no Tab
- * stops), Enter or a click picks, Esc or Tab closes, and so does a press elsewhere (dismiss.ts); closed from the list
- * (a pick, a key), the focus goes back to its button. Options with a group are listed under it: each group a fold, the
- * current option's open, the others closed; options without one come first. A group's head is a small muted capital
- * label with a rule above it, its options indented under it, so a category never reads as an option. A long list
- * (`SearchFrom` options or more) has a search field on top: typing in the list goes to it, the matches (by label or
- * group) show with their groups open, ArrowDown moves into them, Enter picks the first.
+ * The options, inline: the current one marked; opened with the focus on the current option (else the first), arrows
+ * moving from it (its rows are no Tab stops), Enter or a click picks, Esc or Tab closes, and so does a press elsewhere
+ * (dismiss.ts); closed from the list (a pick, a key), the focus goes back to its button. Options with a group are listed
+ * under it: each group a fold, the current option's open, the others closed; options without one come first. A group's
+ * head is a small muted capital label with a rule above it, its options indented under it, so a category never reads as
+ * an option. A long list (`SearchFrom` options or more) has a search field on top: a character typed in the list moves
+ * the focus to it with that character, the matches (by label or group) show with their groups open, ArrowDown moves
+ * into them, Enter picks the first.
  */
 export function OptionList(props: {
   options: readonly SelectOption[];
-  value: ReadonlyState<string | undefined>;
-  onPick(value: string): void;
+  /** The current option (one picked); none with `selection`. */
+  value?: ReadonlyState<string | undefined>;
+  /** A press on an option, Enter: the list closes on it (one picked); none with `selection`. */
+  onPick?(value: string): void;
+  /**
+   * A list of many (styles §10): the app's selection (its port); the options' members drawn and picked through the
+   * grammar (selection §1, as a tree's rows: tree §1) over the options as shown (a search's matches, open groups; not
+   * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`;
+   * each member `aria-selected`, the selected fill only; a press is `fromPointer` (Shift extends, Mod toggles, else a
+   * click) and focuses the option pressed; Shift+↑↓, Shift+Home and Shift+End move and range to the option moved to
+   * (`extendFrom`), Mod+A `fromKey`. Escape closes the list and keeps the selection: the list is a layer, and its
+   * dismissal comes first (keys K2, shell §4); the selection is the app's (often the canvas's), never wiped from a popup.
+   */
+  selection?: SelectionPort<string>;
+  /** With `selection`, a range's words: how many options it selected (`ListSelectionOptions.said`; "998 selected"). */
+  said?: (count: number) => string;
   onClose(): void;
   /** Floating over the page (a popover): the wheel stays in it. Inline (default), at its ends it scrolls the panel. */
   floating?: boolean;
@@ -187,10 +211,24 @@ export function OptionList(props: {
   /** A long list's search field's placeholder (`SelectProps.search`); its name adds the list's. */
   search?: string;
 }) {
-  // The current value when opened: its group starts open, its option takes the focus.
-  const current = props.value.value;
+  // The grammar over the options as shown, in their order (selection §1: a range never takes a hidden row).
+  const optionValues = new Map<Element, string>();
+  const shownValues = () => {
+    const out: string[] = [];
+    for (const b of list.querySelectorAll<HTMLElement>('[role="option"]')) {
+      if (b.closest('[hidden]') || b.getAttribute('aria-disabled') === 'true') continue;
+      const v = optionValues.get(b);
+      if (v !== undefined) out.push(v);
+    }
+    return out;
+  };
+  const many = props.selection
+    ? new ListSelection({ port: props.selection, rows: shownValues, said: props.said })
+    : undefined;
+  // The current value when opened (with many, the last member): its group starts open, its option takes the focus.
+  const current = many ? lastOf(many.value.value) : props.value?.value;
   // The marked option: one selector over the value, so a change rewrites two options, not all.
-  const selected = new KeyedSelector(props.value);
+  const selected = props.value && !many ? new KeyedSelector(props.value) : undefined;
   // Each option's button by its value (the render order is the loose options, then each group's).
   const buttons = new Map<string, HTMLButtonElement>();
   const anchor = () => props.anchor ?? floatingAnchor(list);
@@ -198,7 +236,7 @@ export function OptionList(props: {
   const back = () => props.refocus?.() ?? anchor();
   const pick = (value: string) => {
     const at = back();
-    props.onPick(value);
+    props.onPick?.(value);
     refocusFrom(list, at);
   };
   // What the arrows move over: the options that can be picked and the group heads that show (not inside a closed
@@ -235,8 +273,12 @@ export function OptionList(props: {
         onMouseDown={(e: MouseEvent) => {
           if (button.getAttribute('aria-disabled') === 'true') e.preventDefault();
         }}
-        onClick={() => {
-          if (button.getAttribute('aria-disabled') !== 'true') pick(value);
+        onClick={(e: MouseEvent) => {
+          if (button.getAttribute('aria-disabled') === 'true') return;
+          // a list of many: the cursor on the option pressed, Shift and Mod too (selection §1: the arrows move from it)
+          if (many) {
+            if (many.fromPointer(e, value)) button.focus({ preventScroll: true });
+          } else pick(value);
         }}
       >
         {parts ? parts.content : <span class={classes.optionLabel}>{label}</span>}
@@ -244,8 +286,14 @@ export function OptionList(props: {
       </button>
     ) as HTMLButtonElement;
     parts?.bind(button);
-    const on = selected.key(value);
-    watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
+    optionValues.set(button, value);
+    if (many) {
+      const members = many.value;
+      watch([members], () => setAttr(button, 'aria-selected', String(members.value.has(value))));
+    } else if (selected) {
+      const on = selected.key(value);
+      watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
+    }
     if (searchable)
       watch([query], () => (button.hidden = !matches(label, groupName, query.value.trim().toLowerCase())));
     buttons.set(value, button);
@@ -297,8 +345,11 @@ export function OptionList(props: {
     else if (groups.has(o[2])) groups.get(o[2])!.push(o);
     else groups.set(o[2], [o]);
   }
+  // The groups' folds: a member's run (`data-block`) follows them.
+  const folds: ReadonlyState<boolean>[] = [];
   const group = (name: string, options: readonly SelectOption[]) => {
     const open = state(options.some((o) => o[0] === current));
+    folds.push(open);
     const head = (
       <button
         type="button"
@@ -335,12 +386,15 @@ export function OptionList(props: {
           search
           value={query}
           onInput={(v) => query.set(v)}
-          // Enter in the field picks the first match
-          onSubmit={() =>
-            navigable()
-              .find((b) => b.getAttribute('role') === 'option')
-              ?.click()
-          }
+          // Enter in the field picks the first match; in a list of many it toggles it (Mod's), never replacing the
+          // selection with it
+          onSubmit={() => {
+            const first = navigable().find((b) => b.getAttribute('role') === 'option');
+            if (!first) return;
+            const value = optionValues.get(first);
+            if (many && value !== undefined) many.toggle(value);
+            else first.click();
+          }}
           placeholder={props.search ?? DefaultSelectLabels.search}
           aria-label={[props.search ?? DefaultSelectLabels.search, props['aria-label']].filter(Boolean).join(' ')}
         />
@@ -353,6 +407,7 @@ export function OptionList(props: {
       chain={!props.floating}
       role="listbox"
       aria-label={props['aria-label']}
+      aria-multiselectable={many ? 'true' : undefined}
     >
       {loose.map(option)}
       {[...groups].map(([name, options]) => group(name, options))}
@@ -367,16 +422,80 @@ export function OptionList(props: {
         </div>
       ) as HTMLElement)
     : scroller;
+  if (many) {
+    // Each member's place in its run of members as shown (`data-block`): the options and the heads that show, in order;
+    // a head, a closed group or a search's misses break a run (written after the folds and the search hid theirs)
+    const members = many.value;
+    watch([members, query, ...folds], () => {
+      const shown = [...list.querySelectorAll<HTMLElement>('[role="option"], [data-group-head]')].filter(
+        (el) => !el.hidden && !el.closest('[hidden]'),
+      );
+      const isMember = (el: HTMLElement | undefined) => {
+        const v = el && optionValues.get(el);
+        return v !== undefined && members.value.has(v);
+      };
+      for (let i = 0; i < shown.length; i++) {
+        const el = shown[i];
+        if (!optionValues.has(el)) continue;
+        const up = isMember(el) && isMember(shown[i - 1]);
+        const down = isMember(el) && isMember(shown[i + 1]);
+        setAttr(el, 'data-block', up && down ? 'middle' : up ? 'last' : down ? 'first' : false);
+      }
+    });
+  }
   on<KeyboardEvent>(list, 'keydown', (e) => {
+    // a key another handler took is not the list's
+    if (e.defaultPrevented) return;
+    if (many?.fromKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const all = navigable();
     const at = activeElement(list) as HTMLElement;
     const i = all.indexOf(at);
     if (field && at === field) {
-      // from the search: ArrowDown into the matches, the field's own keys otherwise
-      if (e.key !== 'ArrowDown') return;
-    } else if (field && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // a printable key in the list types into its search (the focus moves first: the key lands in the field)
+      // from the search: ArrowDown into the matches, the field's own keys otherwise (Shift+↓ selects its text)
+      if (e.key !== 'ArrowDown' || e.shiftKey) return;
+    } else if (many && RangeKeys.has(e.key) && e.shiftKey && !(e.altKey || e.ctrlKey || e.metaKey)) {
+      // Shift+↑↓ in a list of many: the focus to the next option that way (over a group's head), Shift+Home and
+      // Shift+End to the first and last option shown; the selection ranged to it (selection §1, `extendFrom`: from the
+      // anchor, else from the option left; from a head, a click)
+      let to: HTMLElement | undefined;
+      if (e.key === 'Home' || e.key === 'End') {
+        const options = all.filter((b) => optionValues.has(b));
+        to = e.key === 'Home' ? options[0] : options[options.length - 1];
+      } else {
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        let j = i + step;
+        while (j >= 0 && j < all.length && !optionValues.has(all[j])) j += step;
+        to = i < 0 ? undefined : all[j];
+      }
+      const value = to && optionValues.get(to);
+      if (to && value !== undefined) {
+        to.focus();
+        many.extendFrom(optionValues.get(at), value, e.key === 'Home' || e.key === 'End');
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    } else if (field && (e.isComposing || e.key === 'Process')) {
+      // a composition (an IME) starting in the list: the focus to the search before it starts, its default kept, so
+      // the composition lands in the field
       field.focus();
+      return;
+    } else if (field && e.key.length === 1 && e.key !== ' ' && !(e.metaKey || (e.ctrlKey && !e.altKey))) {
+      // a character typed in the list goes to its search, that character with it (AltGr's, Ctrl+Alt, and Option's
+      // too; Meta with or without Alt, and Ctrl without Alt, are shortcuts: Meta+Alt is never AltGr), inserted at the field's selection as the field's own input, its default
+      // prevented (whether a keydown's character follows the focus it moved is the browser's). `setRangeText` is not on
+      // the browser's undo stack (no platform gives a script's insertion one but the deprecated `execCommand`): the
+      // field's undo starts at the next character typed in it.
+      e.preventDefault();
+      e.stopPropagation();
+      field.focus();
+      const at = field.selectionStart ?? field.value.length;
+      field.setRangeText(e.key, at, field.selectionEnd ?? at, 'end');
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: e.key }));
       return;
     }
     if (e.key === 'ArrowDown') focus(i + 1);
@@ -417,14 +536,21 @@ export function OptionList(props: {
   return list;
 }
 
+/** The keys that move with Shift and range in a list of many (selection §1). */
+const RangeKeys: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
+
+/** The last member of a selection (the last added), if any. */
+function lastOf<K>(keys: ReadonlySet<K>): K | undefined {
+  let last: K | undefined;
+  for (const k of keys) last = k;
+  return last;
+}
+
 /** The select's words (the app's): a long list's search field (`SelectProps.search` takes another). */
 export const DefaultSelectLabels = { search: 'Search' } as const;
 
 /** A list this long or longer has a search field on top (a long list searchable). */
 export const SearchFrom = 12;
-
-/** What a list's arrows move over: the options that can be picked, the group heads. */
-const Navigable = '[role="option"]:not([aria-disabled="true"]), [data-group-head]';
 
 /**
  * A menu in a popover from its button (a row's ⋯): raised, as a select's floating options; Escape or Tab in it (the
@@ -463,175 +589,4 @@ export function MenuPopover(props: {
   );
 }
 
-/**
- * What floats over the layout in the top layer (a manual popover), so no panel's clipping or fade cuts it, at least as
- * wide as its anchor; it follows the anchor as things scroll or resize. `below` (default): under the anchor (above it
- * when there is no room below). `over`: a select's options over their field, the current option (`aria-selected`)
- * centered on the anchor so its text lies on the field's (the option rows write at the control inset, as the field);
- * set once, when it opens: it then keeps that place by the anchor (a fold opened in it grows it downward). `above`:
- * over the anchor (under it when there is no room above). `left`, `right`: beside the anchor (a toolbar's menu, a
- * submenu), flipped to the other side where it would leave the window; not widened to the anchor.
- */
-export function Floating(props: {
-  anchor: HTMLElement;
-  children: Child;
-  /**
-   * Its edge that lines up with the anchor's: `start` (left, or top beside it; the default) or `end` (a menu from a
-   * button at the right).
-   */
-  align?: 'start' | 'end';
-  placement?: 'below' | 'over' | 'above' | 'left' | 'right';
-  /** Its distance from the anchor, px (default 2): `below`, `above`, `left`, `right`. */
-  gap?: number;
-  /**
-   * How far its aligned edge lies past the anchor's, outward, px (default 0): a menu whose rows' icons line up with
-   * the button's (the menu's padding).
-   */
-  shift?: number;
-  /**
-   * The column it belongs to (`below`, `above`): it takes the column's left edge and width instead of lining up with
-   * the anchor, so a panel opened from a header covers its panel and nothing past it.
-   */
-  column?: HTMLElement;
-}) {
-  const placement = props.placement ?? 'below';
-  const beside = placement === 'left' || placement === 'right';
-  const gap = props.gap ?? 2;
-  const shift = props.shift ?? 0;
-  const el = (
-    <div
-      class={classes.floating}
-      attr:popover="manual"
-      data-placement={placement}
-      data-column={props.column ? '' : undefined}
-    >
-      {props.children}
-    </div>
-  ) as HTMLElement;
-  anchors.set(el, props.anchor);
-  // At least as wide as the anchor, as wide as its options need: written only when the anchor's width changes, so a
-  // scroll or resize reads the layout once and then writes (no layout forced after a write).
-  let minWidth = -1;
-  let columnWidth = -1;
-  // `over`: its top from the anchor's, measured once on opening.
-  let overOffset: number | undefined;
-  const place = () => {
-    const r = props.anchor.getBoundingClientRect();
-    const column = !beside && props.column?.isConnected ? props.column.getBoundingClientRect() : undefined;
-    if (column && column.width !== columnWidth) {
-      columnWidth = column.width;
-      el.style.width = `${column.width}px`;
-    } else if (!column && !beside && r.width !== minWidth) {
-      minWidth = r.width;
-      el.style.minWidth = `${r.width}px`;
-    }
-    const h = el.offsetHeight;
-    const w = el.offsetWidth;
-    let top: number;
-    let left: number;
-    let side = 'over';
-    if (beside) {
-      // Its side, or the other where it would leave the window and the other has more room.
-      const right = window.innerWidth - r.right;
-      const onRight = placement === 'right' ? right >= w + 8 || right >= r.left : !(r.left >= w + 8 || r.left >= right);
-      left = onRight ? r.right + gap : r.left - gap - w;
-      side = onRight ? 'right' : 'left';
-      top = props.align === 'end' ? r.bottom - h + shift : r.top - shift;
-    } else {
-      if (placement === 'over') {
-        if (overOffset === undefined) overOffset = measureOver(el, r);
-        top = r.top + overOffset;
-      } else {
-        const below = window.innerHeight - r.bottom;
-        const fitsBelow = below >= h + 8 || below >= r.top;
-        const fitsAbove = r.top >= h + 8 || r.top >= below;
-        const under = placement === 'above' ? !fitsAbove : fitsBelow;
-        top = under ? r.bottom + gap : r.top - h - gap;
-        side = under ? 'below' : 'above';
-      }
-      left = column ? column.left : props.align === 'end' ? r.right - w + shift : r.left - shift;
-    }
-    // The side it took (a flip counts), for its entrance (styles §7.1); written when it changes.
-    if (el.dataset.side !== side) el.dataset.side = side;
-    // Its anchor scrolled out of the window (a long page): hidden until the anchor is back, never kept on screen
-    // without it (the clamp below would pin it to the window's edge, over unrelated content).
-    // A box with no layout (an anchor not laid out, jsdom) says nothing about where it is.
-    const away =
-      (r.width > 0 || r.height > 0) &&
-      (r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth);
-    if (el.hidden !== away) el.hidden = away;
-    // Kept on screen: one that grew past the bottom (a submenu opened in place) moves up, over its anchor if it must.
-    el.style.left = `${Math.max(8, Math.min(left, window.innerWidth - 8 - w))}px`;
-    el.style.top = `${Math.max(4, Math.min(top, window.innerHeight - 8 - h))}px`;
-  };
-  // A scroll of its own list does not move the anchor (the listener captures every element's scroll).
-  const onScroll = (e: Event) => {
-    if (!isInside(e, el)) place();
-  };
-  queueMicrotask(() => {
-    if (!el.isConnected) return;
-    el.showPopover?.();
-    place();
-    // The list focused its current option while still hidden (that does nothing): now that it shows, again.
-    (
-      el.querySelector<HTMLElement>('[aria-selected="true"]:not([aria-disabled="true"])') ??
-      el.querySelector<HTMLElement>(Navigable) ??
-      el.querySelector<HTMLElement>('[role="listbox"][tabindex]')
-    )?.focus({ preventScroll: true });
-  });
-  on(window, 'scroll', onScroll, { capture: true });
-  on(window, 'resize', place);
-  // Its content grew or shrank (a menu's entry opened its sub-entries), or its anchor or column did (a panel resized: it
-  // is never wider than its column): placed again, after that layout.
-  const resized = observeResize(el, () => {
-    if (el.isConnected) place();
-  });
-  resized?.observe(props.anchor);
-  if (props.column) resized?.observe(props.column);
-  return el;
-}
-
-/** Each floating layer's anchor. */
-const anchors = new WeakMap<Element, HTMLElement>();
-
-/** The anchor of the `Floating` that `el` is in, if any. */
-export function floatingAnchor(el: Element): HTMLElement | undefined {
-  const layer = el.closest('[popover]');
-  return layer ? anchors.get(layer) : undefined;
-}
-
-/**
- * Where an `over` list goes, from its anchor's top: the current option (else the first) scrolled to the middle of its
- * list, then centered on the anchor. Read once, on opening (the layout of a list just shown).
- */
-function measureOver(el: HTMLElement, anchor: DOMRect): number {
-  const option =
-    el.querySelector<HTMLElement>('[aria-selected="true"]') ?? el.querySelector<HTMLElement>('[role=option]');
-  if (!option) return anchor.height + 2;
-  // Its scrolling viewport (a long list): the option in its middle, as far as the list scrolls.
-  let viewport: HTMLElement | undefined;
-  for (let p = option.parentElement; p && p !== el; p = p.parentElement) {
-    if (p.scrollHeight > p.clientHeight + 1) {
-      viewport = p;
-      const vr = p.getBoundingClientRect();
-      const or = option.getBoundingClientRect();
-      p.scrollTop += or.top - vr.top - (vr.height - or.height) / 2;
-      break;
-    }
-  }
-  const o = option.getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  let offset = anchor.height / 2 - (o.top - r.top + o.height / 2);
-  // Past the window's edge: the list scrolls instead, as far as it can, so the option stays on the field (`place`
-  // keeps it on screen, and what the scroll could not take moves it off the field).
-  if (viewport) {
-    const top = anchor.top + offset;
-    const excess = top < 4 ? top - 4 : Math.max(0, top + r.height - (window.innerHeight - 8));
-    if (excess !== 0) {
-      const before = viewport.scrollTop;
-      viewport.scrollTop = before - excess;
-      offset += viewport.scrollTop - before;
-    }
-  }
-  return offset;
-}
+export { Floating, floatingAnchor } from './floating.js';

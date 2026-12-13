@@ -28,6 +28,7 @@ export const classes = {
   'heading': 'msui-shell-view-heading',
   'host': 'msui-shell-view-host',
   'kind': 'msui-shell-view-kind',
+  'loadFailed': 'msui-shell-view-loadFailed',
   'more': 'msui-shell-view-more',
   'part': 'msui-shell-view-part',
   'pinned': 'msui-shell-view-pinned',
@@ -98,9 +99,9 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 .msui-shell-view-title {
   white-space: nowrap;
   min-width: 0;
-  font-size: var(--msui-text-md);
-  font-weight: var(--msui-weight-strong);
-  line-height: var(--msui-leading-md);
+  font-size: var(--msui-text-sm);
+  font-weight: var(--msui-weight-title);
+  line-height: var(--msui-leading-sm);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 1;
   margin: 0;
@@ -192,6 +193,11 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
+[data-band][data-edge="left"] > * > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent, [data-band][data-edge="right"] > * > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent {
+  height: 100%;
+  min-height: max-content;
+}
+
 .msui-shell-view-fill {
   min-height: 0;
   padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
@@ -214,6 +220,14 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 
 .msui-shell-view-host {
   min-width: 0;
+}
+
+.msui-shell-view-loadFailed {
+  align-items: center;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  color: var(--msui-text-muted);
+  display: flex;
 }
 
 .msui-shell-view-stack {
@@ -432,6 +446,10 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 
   &:hover:not([aria-disabled="true"]) {
     background: var(--msui-control-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
   }
 }
 

@@ -5,9 +5,10 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DefaultEffects } from '@molstar/graphics/canvas3d/effects/default';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { StructPluginInternals } from '../../../plugin.js';
-import { lookOf } from '../../canvas/look.js';
+import { type CanvasLook, lookOf } from '../../canvas/look.js';
 import { referenceOn, type StoryId, StoryIds, standInFonts, structOn } from './stories.js';
 
 // A MolViewSpec story draws in Struct* as in Mol* (plugin › Loading › MolViewSpec): each step of each example
@@ -70,6 +71,17 @@ function selected(engine: PluginContext): number {
   return n;
 }
 
+/**
+ * A look with its effects' order as drawn: an entry at the effect's own order is no order (Mol*'s reset writes the own
+ * order of each effect its engine lists; Struct*'s look keeps the order a person or a session set, none by default).
+ */
+function canonical(look: CanvasLook): CanvasLook {
+  const order: Record<string, number> = {};
+  for (const [id, v] of Object.entries(look.effectOrder ?? {}))
+    if (DefaultEffects.find((e) => e.id === id)?.order !== v) order[id] = v;
+  return { ...look, effectOrder: order };
+}
+
 /** Every difference of what is shown now: the representations, the view's look and the look model's. */
 function compare(ref: PluginContext, q: StructPluginInternals): string[] {
   const out: string[] = [];
@@ -78,9 +90,9 @@ function compare(ref: PluginContext, q: StructPluginInternals): string[] {
   const a = drawn(ref);
   const b = drawn(q.host.engine);
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differences(a[k], b[k], k, out);
-  const look = lookOf(ref.canvas3d!.props);
-  differences(look, lookOf(q.host.engine.canvas3d!.props), 'view', out);
-  differences(look, q.models.canvas.look().value, 'look model', out);
+  const look = canonical(lookOf(ref.canvas3d!.props));
+  differences(look, canonical(lookOf(q.host.engine.canvas3d!.props)), 'view', out);
+  differences(look, canonical(q.models.canvas.look().value), 'look model', out);
   return out;
 }
 

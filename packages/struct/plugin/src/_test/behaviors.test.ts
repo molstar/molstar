@@ -567,6 +567,18 @@ describe('layers and composition', () => {
     expect(b.models.settings.get('behaviors')).toEqual({ 'probe.behavior.tunable': undefined });
   });
 
+  it("a run given a scope only (a host's) sets the host's layer, never the person's kept one", async () => {
+    const a = await testStructPlugin({ features: [probeFeature([tunable()])] });
+    try {
+      const id = 'probe.behavior.tunable';
+      await a.commands.run('behavior.update', { id, params: { table: { a: 'host' } } }, { scope: { origin: 'host' } });
+      expect(info(a, id)?.params).toMatchObject({ table: { a: 'host' } });
+      expect((a.models.settings.get('behaviors') as Record<string, unknown>)[id]).toBeUndefined();
+    } finally {
+      await a.dispose();
+    }
+  });
+
   it('off is not gone: listed with its params, an update while off stored; `unregister` removes it', async () => {
     const calls: object[] = [];
     const p = await make({ features: [probeFeature([tunable(calls)])] });

@@ -11,7 +11,7 @@ import { derive } from '@molstar/core/reactive';
 import { onCleanup } from '../../../dom/index.js';
 import { story } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
-import { densityData } from '../../histogram/_stories/density.js';
+import { fieldData } from '../../histogram/_stories/field.js';
 import type { ValueStats } from '../../histogram/histogram.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import {
@@ -45,14 +45,14 @@ const Palettes: readonly TransferPalette[] = [
 ];
 
 /**
- * A direct volume of an electron density map: the opacity (a log axis) over the histogram's long right tail, two
+ * A direct volume of a scanned field map: the opacity (a log axis) over the histogram's long right tail, two
  * peaks in their colors. Drag a point, press on the plot to add one, double-click or Delete to remove one; a handle
  * under the bar opens its point's color; Presets and the palette recolor or reshape the curve.
  */
 export const DirectVolume: StoryObj = {
   render: () =>
     story(() => {
-      const { stats, histogram } = densityData();
+      const { stats, histogram } = fieldData();
       const presets: TransferPreset[] = [
         { label: 'Above 1 σ', points: [...peak(stats, 0.8, 2, 0.05), ...peak(stats, 2.2, 6, 0.2)] },
         { label: 'Narrow at 2 σ', points: peak(stats, 1.6, 2.4, 0.1) },
@@ -96,7 +96,7 @@ export const DirectVolume: StoryObj = {
 export const LinearRamp: StoryObj = {
   render: () =>
     story(() => {
-      const { stats, histogram } = densityData();
+      const { stats, histogram } = fieldData();
       const points = state<readonly TransferPoint[]>([
         { x: stats.mean, alpha: 0, color: 0x440154 },
         { x: stats.mean + 2 * stats.sigma, alpha: 0.4, color: 0x21918c },

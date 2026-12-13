@@ -118,6 +118,8 @@ export function keyHint(text: string, mac = isMac()): string {
 
 /** ARIA's names of the keys `Named` shows as symbols (`aria-keyshortcuts` uses `KeyboardEvent.key`). */
 const AriaNamed: Readonly<Record<string, string>> = {
+  // `+` separates keys in `aria-keyshortcuts`: the plus key is named
+  '+': 'Plus',
   arrowup: 'ArrowUp',
   arrowdown: 'ArrowDown',
   arrowleft: 'ArrowLeft',
@@ -131,7 +133,7 @@ const AriaNamed: Readonly<Record<string, string>> = {
 
 /**
  * A chord in `aria-keyshortcuts`' syntax for this platform: `Meta+Shift+Z` on macOS, `Control+Shift+Z` elsewhere
- * (modifiers first, the key last).
+ * (modifiers first, the key last; the plus key `Plus`, as `+` separates keys).
  */
 export function ariaKeyShortcut(chord: KeyChord, mac = isMac()): string {
   const keys: string[] = [];
@@ -141,6 +143,57 @@ export function ariaKeyShortcut(chord: KeyChord, mac = isMac()): string {
   const key = chord.key.toLowerCase();
   keys.push(AriaNamed[key] ?? (key.length === 1 ? key.toUpperCase() : chord.key));
   return keys.join('+');
+}
+
+/** The symbols `formatChord` and `keyHint` show, back as ARIA's key names. */
+const MacModifiers: Readonly<Record<string, string>> = { '⌃': 'Control', '⌥': 'Alt', '⇧': 'Shift', '⌘': 'Meta' };
+const OtherModifiers: Readonly<Record<string, string>> = { ctrl: 'Control', alt: 'Alt', shift: 'Shift', meta: 'Meta' };
+const AriaOfShown: Readonly<Record<string, string>> = {
+  '↑': 'ArrowUp',
+  '↓': 'ArrowDown',
+  '←': 'ArrowLeft',
+  '→': 'ArrowRight',
+  esc: 'Escape',
+  '↵': 'Enter',
+  '⌫': 'Backspace',
+  '⌦': 'Delete',
+  space: 'Space',
+  tab: 'Tab',
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pagedown: 'PageDown',
+  '+': 'Plus',
+};
+
+/**
+ * A key hint as shown (`formatChord`'s, `keyHint`'s: `⌘K`, `⇧⌘Z`, `Ctrl+Shift+Z`, `Alt+↑`) in `aria-keyshortcuts`'
+ * syntax (`Meta+K`, `Control+Shift+Z`); undefined for text that is not a chord with a modifier (a word, a count, a key
+ * alone: a caption of one letter reads as a word). Why: a key shown as a caption is not words to read; a reader hears
+ * it as the control's shortcut (styles §10, a name holds the visible words).
+ */
+export function keyShortcutOf(text: string): string | undefined {
+  const t = text.trim();
+  const keyOf = (k: string) => {
+    if (!k) return undefined;
+    const named = AriaOfShown[k.toLowerCase()];
+    if (named) return named;
+    if (/^F([1-9]|1[0-9]|2[0-4])$/.test(k)) return k;
+    return [...k].length === 1 && !/\s/.test(k) ? k.toUpperCase() : undefined;
+  };
+  // macOS: modifier symbols, then the key (`⇧⌘Z`)
+  const mac = /^([⌃⌥⇧⌘]+)(.+)$/u.exec(t);
+  if (mac) {
+    const key = keyOf(mac[2]);
+    return key && [...[...mac[1]].map((m) => MacModifiers[m]), key].join('+');
+  }
+  // elsewhere: modifiers joined by `+`, then the key (`Ctrl+Shift+Z`, `Ctrl++`: the plus key, `Control+Plus`)
+  const plus = t.endsWith('++');
+  const parts = (plus ? t.slice(0, -2) : t).split('+');
+  const last = plus ? '+' : parts.pop()!;
+  if (parts.length === 0 || parts.some((p) => !OtherModifiers[p.toLowerCase()])) return undefined;
+  const key = keyOf(last);
+  return key && [...parts.map((p) => OtherModifiers[p.toLowerCase()]), key].join('+');
 }
 
 /** A single character that is not a letter, a digit or a space: it implies its Shift (`?` is Shift+/ on most layouts). */
@@ -155,6 +208,31 @@ export function chordId(chord: KeyChord): string {
   return `${chord.mod ? 'mod+' : ''}${chord.alt ? 'alt+' : ''}${shift ? 'shift+' : ''}${key}`;
 }
 
+/**
+ * A chord id back as its chord (commands §6.5): the inverse of `chordId` (`mod+shift+z`, `alt+arrowleft`, `mod++`), the
+ * key in lower case as the id has it; `chordId(parseChord(id)) === id` for every id `chordId` writes.
+ */
+export function parseChord(id: string): KeyChord {
+  let rest = id;
+  let mod = false;
+  let alt = false;
+  let shift = false;
+  // the modifiers in `chordId`'s order; one left with nothing after it is the key (`shift` alone, `+`)
+  if (rest.startsWith('mod+') && rest.length > 4) {
+    mod = true;
+    rest = rest.slice(4);
+  }
+  if (rest.startsWith('alt+') && rest.length > 4) {
+    alt = true;
+    rest = rest.slice(4);
+  }
+  if (rest.startsWith('shift+') && rest.length > 6) {
+    shift = true;
+    rest = rest.slice(6);
+  }
+  return { key: rest, ...(mod ? { mod: true } : {}), ...(alt ? { alt: true } : {}), ...(shift ? { shift: true } : {}) };
+}
+
 /** No modifier at all (an arrow, a letter alone). */
 export function isPlainChord(chord: KeyChord): boolean {
   return !chord.mod && !chord.alt && !chord.shift;
@@ -163,6 +241,63 @@ export function isPlainChord(chord: KeyChord): boolean {
 /** ⌘ or Ctrl without Alt never types a character (Alt does on macOS; Ctrl+Alt is AltGr). */
 export function typesNothing(chord: KeyChord): boolean {
   return !!chord.mod && !chord.alt;
+}
+
+type Node = {
+  tagName?: string;
+  type?: string;
+  isContentEditable?: boolean;
+  getAttribute?(name: string): string | null;
+};
+
+/** An element's attribute where the node has `getAttribute` (DOM-free), else null. */
+export function attributeOf(node: unknown, name: string): string | null {
+  const n = node as Node | null | undefined;
+  return n && typeof n.getAttribute === 'function' ? n.getAttribute(name) : null;
+}
+
+const NotText = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit']);
+
+/** Does the target take typed text (a text input, a textarea, a select, an editable element)? */
+export function typesText(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const t = target as Node;
+  if (t.isContentEditable) return true;
+  const editable = attributeOf(t, 'contenteditable');
+  if (editable !== null && editable !== 'false') return true;
+  const tag = t.tagName?.toUpperCase();
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
+}
+
+/**
+ * Is the event an editing chord a text field keeps, wherever it went: exactly Mod+Z, Mod+Shift+Z, Mod+Y (not on macOS,
+ * where redo is ⇧⌘Z), Mod+A, Mod+C, Mod+X, Mod+V, Mod+Shift+V (paste as plain text), with no other modifier (⇧⌘A runs
+ * its command). The letter by `key`, else by `code` (a non-Latin layout).
+ */
+export function isFieldChord(e: KeyEventLike, mac = isMac()): boolean {
+  const mod = mac ? !!e.metaKey : !!e.ctrlKey;
+  if (!mod || e.altKey || (mac ? e.ctrlKey : e.metaKey)) return false;
+  const lower = e.key.toLowerCase();
+  const key = PlainKey.test(lower) ? lower : (codeKey(e, lower) ?? lower);
+  if (e.shiftKey) return key === 'z' || key === 'v';
+  return key === 'z' || key === 'a' || key === 'c' || key === 'x' || key === 'v' || (key === 'y' && !mac);
+}
+
+/** Does the target edit text with those chords: a text field, not a `<select>` (it keeps none of them)? */
+export function editsText(target: unknown): boolean {
+  return typesText(target) && (target as { tagName?: string }).tagName?.toUpperCase() !== 'SELECT';
+}
+
+/**
+ * Does a text field keep this chord (commands §6.1): an editing chord (`isFieldChord`) whose target edits text
+ * (`editsText`). A host forwarding keys leaves it to the field; `handleKey` never runs a command on it. The target is
+ * the composed path's first (across shadow roots), else `target`.
+ */
+export function fieldKeepsChord(e: KeyEventLike, mac = isMac()): boolean {
+  if (!isFieldChord(e, mac)) return false;
+  const path = e.composedPath?.();
+  return editsText(path?.length ? path[0] : e.target);
 }
 
 const PlainKey = /^[a-z0-9]$/;
@@ -183,14 +318,19 @@ export function codeKey(e: KeyEventLike, key: string): string | undefined {
  * the key by `key` first, then by `code` when the key is not a plain letter or digit.
  */
 export function chordMatches(chord: KeyChord, e: KeyEventLike, mac: boolean): boolean {
+  if (!modifiersMatch(chord, e, mac)) return false;
+  const want = chord.key.toLowerCase();
+  const key = e.key.toLowerCase();
+  return key === want || codeKey(e, key) === want;
+}
+
+/** Does the event hold the chord's modifiers (`chordMatches` without the key: the per-key index matched it)? */
+export function modifiersMatch(chord: KeyChord, e: KeyEventLike, mac: boolean): boolean {
   const mod = mac ? !!e.metaKey : !!e.ctrlKey;
   const other = mac ? !!e.ctrlKey : !!e.metaKey;
   if (!!chord.mod !== mod || other || !!chord.alt !== !!e.altKey) return false;
   // A symbol (`?` is Shift+/ on most layouts) already implies its modifiers; letters and digits match Shift strictly.
-  if (!!chord.shift !== !!e.shiftKey && (chord.shift || !isSymbolKey(chord.key))) return false;
-  const want = chord.key.toLowerCase();
-  const key = e.key.toLowerCase();
-  return key === want || codeKey(e, key) === want;
+  return !(!!chord.shift !== !!e.shiftKey && (chord.shift || !isSymbolKey(chord.key)));
 }
 
 /** Keys that are only modifiers, or that a chord cannot be (Tab moves the focus). */

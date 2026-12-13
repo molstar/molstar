@@ -148,9 +148,14 @@
   }
 }
 
-/* A caption beside the icon (a horizontal bar): the icon where a square button has it, the text after it. */
+/* A caption beside the icon (a horizontal bar): the icon where a square button has it, the text after it; a unit
+   further with a badge on the icon's corner, so the badge stays clear of the text. */
 [data-captions="beside"] .button[data-captioned] {
   padding-inline: var(--msui-space-2);
+
+  &[data-badged] {
+    gap: var(--msui-space-2);
+  }
 }
 
 /* A caption under the icon (a vertical bar): the 16px icon, xs text under it; a unit taller than a square button. */
@@ -161,14 +166,61 @@
   padding: var(--msui-space-1);
 }
 
+/* The icon and its badge: the badge sits on the icon's corner, so a caption beside or under the icon stays clear. */
 .face {
+  position: relative;
   display: inline-flex;
 }
 
+.glyph {
+  display: inline-flex;
+}
+
+/* Its words (styles §10, cut text): one line up to 60 units (240px, a docked panel's width less its frame), past it
+   faded at its end and said whole in the button's tip (`data-tip-part`), before its title. */
 .caption {
+  min-width: 0;
+  max-width: calc(60 * var(--msui-unit));
+  overflow: hidden;
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+
+  /* a key (`⌘K`) drawn as a hint, no text of the button's: its name is its action's, the key its shortcut (styles §10) */
+  &[data-key-hint]::before {
+    content: attr(data-key-hint);
+  }
+}
+
+/* A caption kept whole (`captionWhole`, styles §10): never cut and never past the room its bar is given. Its button
+   shrinks with that room (at least a square button's width; its height grows from a header's, over a caption below's
+   fixed one) and the caption wraps onto as many lines as it needs: the icon and every word stay inside a narrow slot. */
+.toolbar .button[data-caption-whole] {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: var(--msui-header);
+  white-space: normal;
+}
+
+.button[data-caption-whole] > .caption {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  mask-image: none;
+  animation: none;
+}
+
+/* What holds it shrinks too (a group, the bar), down to its content's least (the longest unbreakable part). */
+.toolbar:has(.button[data-caption-whole]),
+.group:has(> .button[data-caption-whole]) {
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 /* A button with a menu: a small corner mark in place of a tooltip. A press on it opens the menu (a button with its
@@ -191,14 +243,14 @@
   }
 }
 
-/* A badge: a 12px icon on the button's corner (styles §4.1: a mark on a control), in the button's color, a hairline
-   clear of its main icon; on a button with a menu it takes the mark's place, and a press on it opens the menu. */
+/* A badge: a 12px icon on the corner of the button's icon (styles §4.1: a mark on a control), in the button's color;
+   on a button with a menu it takes the mark's place, and a press on it opens the menu. */
 .badge {
   --msui-icon-size: var(--msui-icon-sm);
 
   position: absolute;
-  right: 2px; /* off-grid: the 12px icon in the corner a hairline in, clear of the 16px icon's box */
-  bottom: 2px;
+  right: -6px; /* off-grid: past the 16px icon's corner by 6px, 2px in from a square button's corner */
+  bottom: -6px;
   display: inline-flex;
 
   &:empty {
@@ -206,130 +258,13 @@
   }
 }
 
-/* The open menu and its submenus (their floating parts are in the top layer). */
-.menuRoot,
-.level {
+/* A caption under the icon: the badge on the icon's top corner, the caption below it clear (the button's top edge). */
+[data-captions="below"] .button[data-captioned] .badge {
+  top: calc(-1 * var(--msui-space-1));
+  bottom: auto;
+}
+
+/* The open menu (its first level and its flyouts, all in the top layer): the shared menu level's (context-menu). */
+.menuRoot {
   display: grid;
-}
-
-/* A menu: a raised surface padded by the surface's pad; 24px rows (styles §4) whose text is on the inset plus a level
-   (the icon slot's column), whose icons mark commands (12px, styles §4.1). Placed by `Floating`. */
-.menu {
-  --msui-icon-size: var(--msui-icon-sm);
-
-  display: grid;
-  min-width: calc(40 * var(--msui-unit));
-  max-height: calc(100vh - var(--msui-space-4));
-  overflow-y: auto;
-  padding: var(--msui-space-1) var(--msui-surface-pad);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
-  color: var(--msui-text);
-  font-size: var(--msui-text-sm);
-  line-height: var(--msui-leading-sm);
-  /* Its entrance is its floating layer's (styles §7.1). */
-}
-
-/* A row: the icon slot at the inset, the label a level in (inset + --msui-indent), the hint, and in a menu with checks
-   or submenus a 12px end column on the inner right edge. Labels are whole (styles §2): the menu is as wide as its
-   longest. */
-.row {
-  display: grid;
-  grid-template-columns: var(--msui-icon-slot) 1fr auto;
-  align-items: center;
-  column-gap: var(--msui-icon-gap);
-  height: var(--msui-row);
-  padding-inline: var(--msui-inner);
-  border-radius: var(--msui-radius-md);
-  color: var(--msui-text-muted);
-  text-align: left;
-  white-space: nowrap;
-
-  [data-ends] > & {
-    grid-template-columns: var(--msui-icon-slot) 1fr auto var(--msui-icon-sm);
-  }
-
-  &:hover:not([aria-disabled="true"]),
-  &:focus-visible,
-  &[aria-expanded="true"] {
-    background: var(--msui-control-hover);
-    color: var(--msui-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-
-  /* The chosen one of a choice: the accent text, not bold. */
-  &[role="menuitemradio"][aria-checked="true"] {
-    color: var(--msui-accent-strong);
-  }
-
-  &[aria-disabled="true"] {
-    color: var(--msui-text-subtle);
-    cursor: default;
-  }
-}
-
-.slot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--msui-icon-slot);
-}
-
-.label {
-  white-space: nowrap;
-}
-
-/* Quiet, clear of the label by the space between groups (styles §3). */
-.hint {
-  padding-inline-start: var(--msui-space-2);
-  color: var(--msui-text-subtle);
-  font-size: var(--msui-text-xs);
-
-  &:empty {
-    padding: 0;
-  }
-}
-
-.end {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.check {
-  visibility: hidden;
-
-  [aria-checked="true"] > .end > & {
-    visibility: visible;
-  }
-}
-
-.chevron {
-  color: var(--msui-text-subtle);
-}
-
-/* A hairline between groups of rows, from the inset to the inner right edge. */
-.divider {
-  height: 1px;
-  margin: var(--msui-space-1) var(--msui-inner);
-  background: var(--msui-line);
-}
-
-/* A group's heading: xs muted on the text column, a unit over its rows (the group before it ends a unit above). */
-.heading {
-  padding: var(--msui-space-2) var(--msui-inner) var(--msui-space-1) calc(var(--msui-inner) + var(--msui-indent));
-  color: var(--msui-text-muted);
-  font-size: var(--msui-text-xs);
-  line-height: var(--msui-leading-xs);
-
-  &[data-first] {
-    padding-top: var(--msui-space-1);
-  }
 }

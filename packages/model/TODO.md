@@ -31,3 +31,10 @@ decided or fixed. Spec: [\_spec](_spec/README.md). Performance items and bugs of
   models of a file whose hierarchies differ, the writes fall past the end and the inverted index is zeros. Consumers:
   index-pair inter-unit bonds (`inter-compute.ts`). Which index space `IndexPairBonds` uses (source rows of the file, of
   the model, or element indices for `molstar_bond_site`) has to be settled first.
+
+## Particle lists
+
+- **A retargeted page written again on any newly mapped id.** The page store rewrites every `retargeted` page where the
+  new mapping holds an id it did not, not only pages holding that id (no pass over their particles). Narrow it (ids per
+  page, known from the tile) if a view whose mapping grows every step shows it in its cost ([model.md](_spec/model.md)
+  §5).

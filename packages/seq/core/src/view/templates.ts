@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
 import type { Overlay, OverlayNode, StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedLayer, type ResolvedSection, type ResolvedTrack, type ResolvedView } from './view.js';
@@ -24,7 +25,9 @@ export function templateNeeds(view: ResolvedView): Map<string, number> {
   return out;
 }
 
-function atom(v: Value | undefined): string | number | undefined {
+function atom(written: Value | undefined): string | number | undefined {
+  // a ref (an address atom once normalized) compares by its text
+  const v = refsAsText(written);
   return typeof v === 'string' || typeof v === 'number' ? v : typeof v === 'boolean' ? String(v) : undefined;
 }
 

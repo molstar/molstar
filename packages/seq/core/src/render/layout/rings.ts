@@ -605,16 +605,16 @@ export const RingsLayout: SectionLayoutType<RingPlacement> = {
     p.labelSize = size;
     p.titleSize = fontSize(config.labelFont);
     // the diameter fits the box's width (its labels' room aside), capped
+    // the window's rim outside the outer ring, only where a window can show (_spec/README.md "Render", Rings layout)
+    const rim = ctx.windowless ? 0 : RingMetrics.rim;
     const side = outside
       ? rc.labelGap + p.groupBand + rc.leaderBend + RingMetrics.labelRoom + names
-      : RingMetrics.margin + RingMetrics.rim;
+      : RingMetrics.margin + rim;
     const written = section.params.height;
     const avail = Math.max(48, ctx.width - 2 * config.inset - 2 * side);
     const d = Math.min(rc.maxDiameter, typeof written === 'number' && written > 0 ? written : avail, avail);
     const r = d / 2;
-    const margin = outside
-      ? rc.labelGap + p.groupBand + rc.leaderBend + size + names
-      : RingMetrics.margin + RingMetrics.rim;
+    const margin = outside ? rc.labelGap + p.groupBand + rc.leaderBend + size + names : RingMetrics.margin + rim;
     const top = ctx.box.y;
     p.box = { x: config.inset, y: top, width: ctx.width - 2 * config.inset, height: d + 2 * margin };
     p.contentHeight = p.box.height;

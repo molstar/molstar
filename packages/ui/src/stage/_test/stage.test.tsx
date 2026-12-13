@@ -10,15 +10,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
-import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axeViolations } from '../../testing/axe.js';
 import { type Child, DomHost, flush, render, ViewScope } from '../../dom/index.js';
 import { fakeContext, stubPath2D } from '../../components/logo/_test/fake-canvas.js';
 import { classes } from '../_generated/stage.module.css.js';
 import type { EmptyMark } from '../empty-stage.js';
 import { GlassEmptyMark } from '../glass-empty-mark.js';
-import { BandPlaceholder, structureLines, StagePlaceholder } from '../placeholders.js';
-import { Stage } from '../stage.js';
+import { BandPlaceholder, standInLines, StagePlaceholder } from '../placeholders.js';
+import { Stage, type StageInsets } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 
@@ -76,6 +76,7 @@ function mount(
     canvasLabel?: string | State<string>;
     canvasScope?: string;
     canvasKeys?: string;
+    insets?: StageInsets | State<StageInsets>;
   } = () => ({}),
   scope = new ViewScope(),
 ) {
@@ -85,7 +86,7 @@ function mount(
     () => (
       <Stage
         model={stage}
-        canvas={<StagePlaceholder onHover={(i) => stage.setHover(i === undefined ? [] : structureLines(i))} />}
+        canvas={<StagePlaceholder onHover={(i) => stage.setHover(i === undefined ? [] : standInLines(i))} />}
         {...slots()}
       />
     ),
@@ -238,7 +239,7 @@ describe('Stage', () => {
   });
 
   it('names the canvas the app labels: a focusable group in its keys’ scope; unlabelled, not focusable', () => {
-    const label = new State('1CBS');
+    const label = new State('Sample A');
     const { canvas } = mount(new StageModel({ empty: false }), () => ({
       canvasLabel: label,
       canvasScope: 'canvas',
@@ -321,6 +322,26 @@ describe('Stage', () => {
     expect(root.hasAttribute('data-compact')).toBe(false);
   });
 
+  it('is compact by the room its insets leave (a docked column over it), not its whole width; none, its box', () => {
+    const insets = new State<StageInsets>({ left: 400 });
+    const stage = new StageModel({ empty: false });
+    const { root } = mount(stage, () => ({ insets }));
+    // 800 wide, 400 of it under a docked column: the free rectangle is 400, below 480
+    resize(root, 600, 800);
+    expect(stage.size.value).toEqual({ width: 400, height: 600 });
+    expect(stage.compact.value).toBe(true);
+    expect(root.hasAttribute('data-compact')).toBe(true);
+    // the column folded: the whole width again, at the change of the insets (no resize)
+    insets.set({ left: 28, right: 0 });
+    flush();
+    expect(stage.size.value.width).toBe(772);
+    expect(root.hasAttribute('data-compact')).toBe(false);
+    // the top and bottom edges leave the width as it is
+    insets.set({ top: 300, bottom: 200 });
+    flush();
+    expect(stage.size.value).toEqual({ width: 800, height: 600 });
+  });
+
   it('shows the mark after the wait, quiets the canvas, and takes it out when something comes', () => {
     vi.useFakeTimers();
     const stage = new StageModel();
@@ -380,11 +401,11 @@ describe('Stage', () => {
     await Promise.resolve();
     const bead = root.querySelector('[data-index="3"]')!;
     bead.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    expect(stage.hover.lines.value).toEqual(structureLines(3));
+    expect(stage.hover.lines.value).toEqual(standInLines(3));
     bead.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }));
     flush();
     const label = root.querySelector<HTMLElement>(`.${classes.corner} [data-placement]`)!;
-    const title = structureLines(3)[0];
+    const title = standInLines(3)[0];
     expect(label.textContent).toContain(typeof title === 'string' ? title : title.runs[0].text);
     expect(label.hasAttribute('aria-hidden')).toBe(false);
     stage.setHoverPlacement('cursor');
@@ -449,7 +470,7 @@ function resize(el: Element, height: number, width = 800) {
   flush();
 }
 
-/** jsdom has no ResizeObserver: a stub keeping the observers by element. */
+/** jsdom has no ResizeObserver: a stub keeping the observers by kind. */
 const observers = new Map<Element, Set<ResizeObserverCallback>>();
 beforeEach(() => {
   observers.clear();
@@ -474,32 +495,17 @@ beforeEach(() => {
 // axe over the stage's states: WCAG 2.2 A and AA and best practices, less what jsdom cannot evaluate (no layout, no
 // painted colors) and the page-level rules (the stage is mounted in a bare container).
 const Off = [
-  'color-contrast',
   'color-contrast-enhanced',
-  'target-size',
   'scrollable-region-focusable',
   'document-title',
   'html-has-lang',
   'html-lang-valid',
   'landmark-one-main',
   'page-has-heading-one',
-  'region',
   'bypass',
 ];
 
-async function violations(root: Element): Promise<string> {
-  const rules: axe.RuleObject = {};
-  for (const id of Off) rules[id] = { enabled: false };
-  const r = await axe.run(root, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
-    rules,
-    iframes: false,
-    resultTypes: ['violations'],
-  });
-  return r.violations
-    .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html.slice(0, 140)}`).join('\n')}`)
-    .join('\n');
-}
+const violations = (root: Element) => axeViolations(root, Off);
 
 describe('the stage is accessible (axe)', () => {
   const tools = () => (
@@ -549,7 +555,7 @@ describe('the stage is accessible (axe)', () => {
       const stage = make();
       const { root } = mount(stage, () => slots(stage));
       vi.advanceTimersByTime(700);
-      stage.setHover(structureLines(2));
+      stage.setHover(standInLines(2));
       flush();
       vi.useRealTimers();
       expect(await violations(root)).toBe('');

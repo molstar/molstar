@@ -2,8 +2,7 @@
 
 <!-- The template for the fix phase's queue, `execution/<work-id>/fixes.md`: small findings that need no design collect
      here for the plan's fix points, where a <fix lane> takes the open items. A finding that needs a design is a drift
-     note instead. A finding that matches one already fixed is not a new line: it is the class's item (its rule in the
-     design or `_spec`, a sweep test over every case, a strong lane). -->
+     note instead. A finding that matches one already fixed is not a new line but its class's item (§drift-notes). -->
 
 ## Open
 

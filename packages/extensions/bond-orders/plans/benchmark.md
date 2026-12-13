@@ -16,8 +16,8 @@ first, required for a publication.
 Constraints:
 
 - Nothing reaches users of the extension or of Mol\*: no RDKit, no data, no benchmark code in any install (§2).
-- Little in the Mol\* repository: the benchmark's code, its manifest of known cases, the datasets and a small baseline.
-  Every download is cached outside git.
+- Little in the Mol\* repository: the benchmark's code, its manifest of notes, the datasets and a small baseline. Every
+  download is cached outside git.
 - TypeScript only. A Python comparator (full RDKit: standardizer, resonance enumeration, xyz2mol) was weighed and
   dropped: InChI, the criterion, is the same library in `rdkit-esm`.
 - mmCIF / BinaryCIF only: the newest components have 5-character codes, which the PDB format cannot hold, and PDB format
@@ -41,8 +41,8 @@ not in the root `tsconfig.json`, never published (the extension's `files` is `li
   each `@molstar/*` package it imports itself. `link:`, not `file:`: `file:` would resolve the extension's `workspace:*`
   and `catalog:` outside the root workspace and fail. Node resolves the extension's imports from its real path (the root
   install's `node_modules`) and loads `lib`: a full `npx tsc -b` first, like the heavy-lane CLIs.
-- **Committed**: the code, a README (how to run), `manifest.json` (exclusions and known cases with reasons),
-  `datasets/`, `baseline/` (§6), a `.gitignore` for `cache/` and `out/`.
+- **Committed**: the code, a README (how to run), `manifest.json` (notes explaining cases), `datasets/`, `baseline/`
+  (§6), a `.gitignore` for `cache/` and `out/`.
 - **Repository checks**: `scripts/workspace/check.mjs` (`packageManifestPaths`) and `scripts/workspace/import-graph.mjs`
   skip any folder with a `pnpm-workspace.yaml` of its own (`isOtherWorkspace`, a generic rule: no path of this package
   in the shared scripts); without it the benchmark would fail as missing from the inventory. No `*.test.ts` in
@@ -244,9 +244,9 @@ The 2D drawings are the run's; the viewer is live (the current code).
   `pdbx_model_coordinates_missing_flag`, which may be set by a missing leaving atom: to verify), no complete copy in the
   representative entry (C).
 
-`manifest.json` lists further cases by hand, each with a reason: a geometry the perception is allowed to fail on (no
-wwPDB validation data is used; the manifest gives the explanation). These are reported as `known`, not counted as
-failures.
+`manifest.json` explains cases by hand, a note each: a geometry the perception is allowed to fail on (no wwPDB
+validation data is used), a CCD inconsistency. A note goes on its row in the JSON and the report and leaves the bucket
+as it is: the counts are never reduced by hand.
 
 ### 5.2 Diagnostics (no RDKit)
 
@@ -270,13 +270,13 @@ Not yet: a set of `Aromatic` bonds whose written Kekulé form is not 4n+2 (G2).
   literature measures), with one cap per link (§4.2). A row is `<entry>_<component>`: a component can come from several
   entries. Labute 2005 is the first: the 189 pairs (160 entries) of the v5 manifest (`origin/bonds-perception`,
   `manifest.labute2005.json`, read, never edited), for a comparison with the paper and the v5 counts; its `skipBonds`
-  reasons move to `manifest.json`'s `known`, keyed by pair. Others from the literature follow the same format.
+  reasons move to `manifest.json`'s `notes`, keyed by pair. Others from the literature follow the same format.
 - **A pair judged at tier B** (`"tier": "B"` and a reason in the dataset file): the entry cannot be read as served, and
   the CCD's model coordinates come from that same entry (`pdbx_model_coordinates_db_code`), so tier B (§5) measures the
   same geometry without the context. For overlapping alternate copies, which the entry links to each other (spurious
-  `struct_conn` rows, reported to RCSB): G37 in 1HTG, VAC in 4PHV. Nothing detects the case; the file states it, as
-  `known` does. The run checks that the CCD's model entry is the pair's (an error otherwise: the CCD may change), and
-  the report marks the row.
+  `struct_conn` rows, reported to RCSB): G37 in 1HTG, VAC in 4PHV. Nothing detects the case; the file states it, as a
+  note does. The run checks that the CCD's model entry is the pair's (an error otherwise: the CCD may change), and the
+  report marks the row.
 - `baseline/<dataset>/<connectivity>/<hydrogens>/<tier>.json`, committed: the counts per bucket. A dataset's also lists
   the IDs of its rows not passing, with their bucket (Labute 2005: under 1 KB, an example). The whole CCD's do not:
   thousands of IDs per tier (about 500 KB for the four) that few readers of the repository need. `baseline.ts` writes
@@ -284,11 +284,11 @@ Not yet: a set of `Aromatic` bonds whose written Kekulé form is not 4n+2 (G2).
   `out/baseline/` (ignored).
 - **Diff**: each run against its baseline, when there is one, in `<tier>.json` (`diff`). A full run's counts against the
   baseline's. By row when the rows are at hand (committed, or the local copy if its counts are the committed ones): a
-  row whose bucket got worse (pass < known < fail, unsanitizable < error) is a regression, better an improvement, in or
-  out of `excluded` a change; listed with their L0 diff in the console, regressions marked in the HTML report. A
-  `--filter` or `--sample` run is compared on its own rows, by row only. A change to the algorithm comes with its diff,
-  and the baseline is updated in the same commit: whoever changes it diffs by row on their own machine, and the commit
-  shows the counts.
+  row whose bucket got worse (pass < fail, unsanitizable < error) is a regression, better an improvement, in or out of
+  `excluded` a change; listed with their L0 diff in the console, regressions marked in the HTML report. A `--filter` or
+  `--sample` run is compared on its own rows, by row only. A change to the algorithm comes with its diff, and the
+  baseline is updated in the same commit: whoever changes it diffs by row on their own machine, and the commit shows the
+  counts.
 
 ## 7. Viewer: `examples/bond-providers`
 

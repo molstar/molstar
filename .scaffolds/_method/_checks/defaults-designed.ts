@@ -1,4 +1,4 @@
-// The defaults-designed check (the rule "defaults are designed with a picture", from Seq*'s fold-backs): a design
+// The defaults-designed check (the rule "defaults are designed with a picture"): a design
 // under `<instance>/design/` whose `## Consequences` section names something drawn (the instance's words) has a
 // `## Defaults` heading (what a reader sees with no setting). `--worklist` prints every design that fails, exempt or not, so the
 // close can see what is owed.

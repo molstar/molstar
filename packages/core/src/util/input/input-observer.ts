@@ -9,6 +9,7 @@
 
 import { Subject, type Observable } from 'rxjs';
 import { Viewport } from '../viewport.js';
+import { normalizeWheel } from './normalize-wheel.js';
 import type { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
@@ -171,6 +172,18 @@ export type WheelInput = {
   dz: number;
   spinX: number;
   spinY: number;
+  /**
+   * The spin at a pixel delta's size: a pixel delta (`deltaMode` 0) over 100, the pixels of one notch where a browser
+   * sends both; a line, page or legacy event's spin as `spinX`/`spinY`, which round a small pixel delta up to a notch
+   */
+  pixelSpinX: number;
+  pixelSpinY: number;
+  /**
+   * Whether the wheel is a trackpad's pinch: the event's `ctrlKey` set while no Control key is held (Chrome, Firefox
+   * and Edge send a pinch so). `modifiers` stay the held keys, so a pinch reads as a plain wheel to every binding; a
+   * reader that treats a pinch apart checks this. A Control key pressed while the page had no focus reads as a pinch
+   */
+  isPinch?: boolean;
 } & BaseInput;
 
 export type ClickInput = {
@@ -205,6 +218,9 @@ export type PinchInput = {
   startY: number;
   centerPageX: number;
   centerPageY: number;
+  /** The centre of the two touches in the element's pixels, as `x`, `y` of the other inputs */
+  centerX: number;
+  centerY: number;
 } & BaseInput;
 
 export type GestureInput = {
@@ -940,6 +956,7 @@ namespace InputObserver {
     }
 
     const firstTouchStart = Vec2();
+    const pinchCenter = Vec2();
     let firstTouchStartSet = false;
     let initialTouchDistance = 0,
       lastTouchFraction = 1;
@@ -967,6 +984,7 @@ namespace InputObserver {
         lastTouchFraction = 1;
         initialTouchDistance = getTouchDistance(ev);
         const { pageX: centerPageX, pageY: centerPageY } = getPagePosition(getCenterTouch(ev));
+        const [centerX, centerY] = eventOffset(pinchCenter, getCenterTouch(ev));
         if (!firstTouchStartSet) {
           eventOffset(firstTouchStart, getCenterTouch(ev));
           firstTouchStartSet = true;
@@ -982,6 +1000,8 @@ namespace InputObserver {
           startY: firstTouchStart[1],
           centerPageX,
           centerPageY,
+          centerX,
+          centerY,
           buttons,
           button,
           modifiers: getModifierKeys(),
@@ -1033,6 +1053,7 @@ namespace InputObserver {
         updateModifierKeys(ev);
 
         const { pageX: centerPageX, pageY: centerPageY } = getPagePosition(getCenterTouch(ev));
+        const [centerX, centerY] = eventOffset(pinchCenter, getCenterTouch(ev));
         const distance = getTouchDistance(ev);
         const delta = initialTouchDistance - distance;
         const fraction = initialTouchDistance / distance;
@@ -1049,6 +1070,8 @@ namespace InputObserver {
           startY: firstTouchStart[1],
           centerPageX,
           centerPageY,
+          centerX,
+          centerY,
           buttons,
           button,
           modifiers: getModifierKeys(),
@@ -1184,7 +1207,9 @@ namespace InputObserver {
       buttons = button = ButtonsType.Flag.Auxilary;
 
       if (normalized.dx || normalized.dy || normalized.dz) {
-        wheel.next({ x, y, pageX, pageY, ...normalized, buttons, button, modifiers: getModifierKeys() });
+        const modifiers = getModifierKeys();
+        const isPinch = ev.ctrlKey && !modifiers.control;
+        wheel.next({ x, y, pageX, pageY, ...normalized, buttons, button, modifiers, isPinch });
       }
     }
 
@@ -1398,75 +1423,4 @@ namespace InputObserver {
   }
 }
 
-// Adapted from https://stackoverflow.com/a/30134826
-// License: https://creativecommons.org/licenses/by-sa/3.0/
-export function normalizeWheel(event: any) {
-  // Reasonable defaults
-  const PIXEL_STEP = 10;
-  const LINE_HEIGHT = 40;
-  const PAGE_HEIGHT = 800;
-  let spinX = 0,
-    spinY = 0,
-    dx = 0,
-    dy = 0,
-    dz = 0; // pixelX, pixelY, pixelZ
-
-  // Legacy
-  if ('detail' in event) {
-    spinY = event.detail;
-  }
-  if ('wheelDelta' in event) {
-    spinY = -event.wheelDelta / 120;
-  }
-  if ('wheelDeltaY' in event) {
-    spinY = -event.wheelDeltaY / 120;
-  }
-  if ('wheelDeltaX' in event) {
-    spinX = -event.wheelDeltaX / 120;
-  }
-
-  // side scrolling on FF with DOMMouseScroll
-  if ('axis' in event && event.axis === event.HORIZONTAL_AXIS) {
-    spinX = spinY;
-    spinY = 0;
-  }
-
-  dx = spinX * PIXEL_STEP;
-  dy = spinY * PIXEL_STEP;
-
-  if ('deltaY' in event) {
-    dy = event.deltaY;
-  }
-  if ('deltaX' in event) {
-    dx = event.deltaX;
-  }
-  if ('deltaZ' in event) {
-    dz = event.deltaZ;
-  }
-
-  if ((dx || dy || dz) && event.deltaMode) {
-    if (event.deltaMode === 1) {
-      // delta in LINE units
-      dx *= LINE_HEIGHT;
-      dy *= LINE_HEIGHT;
-      dz *= LINE_HEIGHT;
-    } else {
-      // delta in PAGE units
-      dx *= PAGE_HEIGHT;
-      dy *= PAGE_HEIGHT;
-      dz *= PAGE_HEIGHT;
-    }
-  }
-
-  // Fall-back if spin cannot be determined
-  if (dx && !spinX) {
-    spinX = dx < 0 ? -1 : 1;
-  }
-  if (dy && !spinY) {
-    spinY = dy < 0 ? -1 : 1;
-  }
-
-  return { spinX, spinY, dx, dy, dz };
-}
-
-export { InputObserver };
+export { InputObserver, normalizeWheel };

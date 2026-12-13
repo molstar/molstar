@@ -2,6 +2,7 @@
  * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { common } from './chunks/common.glsl.js';
@@ -135,8 +136,9 @@ void main(void){
     ${assign_clipping_varying}
     ${assign_size}
 
-    // the instance's own scale (a pose's: a coarse node's particles drawn larger), as WebGPU's (spheres.wgsl.ts)
-    vSphere.w = size * length(aTransform[0].xyz) * uModelScale;
+    // the instance's own scale (a pose's: a coarse node's particles drawn larger) and the object's (its transform
+    // scales the centers, the radii with them: a scaling preview), as WebGPU's (spheres.wgsl.ts)
+    vSphere.w = size * length(aTransform[0].xyz) * length(uObjectTransform[0].xyz) * uModelScale;
 
     vModelPosition = (uModel * position4).xyz; // for clipping in frag shader
 

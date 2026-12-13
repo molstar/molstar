@@ -33,14 +33,14 @@ describe('a row’s actions (styles §8.5)', () => {
     const dispose = render(
       () => (
         <>
-          <div class="msui-list">
+          <div>
             <ViewRow icon="scissors" label="Plane 1" trailing={actions('the cut')} />
           </div>
           <Tree
             rows={rows}
             rowKey={(r) => r.id}
             level={() => 0}
-            render={() => ({ label: 'Cartoon', icon: 'cartoon', trailing: actions('the row') })}
+            render={() => ({ label: 'Outline', icon: 'layers', trailing: actions('the row') })}
             aria-label="Scene"
           />
         </>

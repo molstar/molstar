@@ -19,9 +19,10 @@ lives in them, never in the spec or its history. Time and frames are `@molstar/u
 ### SpecModel
 
 `models/spec.ts`: revisions are the truth, patches derived. It holds the head commit (`SpecCommit`: the spec's immutable
-`root`, its `revision`, `hashNode(root)`, and its parents' revisions), a `preview` (a patch), the story `step` shown,
-`shown` and `model`, the static model of what is shown, by a resolver that keeps its entries by node hash, so a patch
-recompiles the entries whose nodes (or the nodes they read) it changed and a view edit keeps every data entry.
+`root`, its `revision`, `revisionOf(root)` (both hashes: a remark-only edit is a revision), and its parents' revisions),
+a `preview` (a patch), the story `step` shown, `shown` and `model`, the static model of what is shown, by a resolver
+that keeps its entries by node hash, so a patch recompiles the entries whose nodes (or the nodes they read) it changed
+and a view edit keeps every data entry.
 
 - **A source-backed system's length** (the `lengths` state the viewer passes `SpecModel`, set from `sourceLengths` over
   `StoreModel.openedCoverage` after each sync and store change): the model is derived from what is shown and the
@@ -196,6 +197,17 @@ nothing and tells nothing. Beside `models/view.ts` (the moves and the publish): 
   or a reveal of items only folded groups' tracks draw (`foldedHolding`: none drawn by a track open, an authored summary
   track standing for its group) opens those groups inside its own jump; a selection or a highlight opens nothing (their
   marks show in the summary).
+- **A section's fold** (`view-folds.ts`, `ViewSectionFolds`; `sectionFolds`, `isSectionFolded(section)`,
+  `setSectionFolded(section, folded)`): each section folded to its line (core's "Render", Track groups, A folded
+  section) or opened by the reader, session state as a group's: absent, its `folded` (the opening state);
+  `setSectionFolded(section, undefined)` drops the session's. Published in its viewport (`Viewport.folded`, a follower's
+  entry too: the frame reads its fold, its window its leader's), kept by a step of the history
+  (`Snapshot.sectionFolds`); a setter is a hand's move. A new resolved view whose section's `folded` changed (a patch,
+  an undo), or that lost the section, drops the session's fold of it; other edits keep it. Why session: the host owns no
+  part of it, and a reader opens and folds as often as they scroll. **Its lit item** (`section-lit.ts`, lazy: loaded at
+  the first folded section, the frame drawn again once it lands): the hover card's title of the item hovered, else of
+  the item the selection was made on (a selection changed otherwise drops it), given to the frame (`FrameInput.lit`) for
+  each folded section on that item's system, one record while the words hold.
 - **History** (`jump`, `back`, `forward`, `history`): a jump (a focus, a fit, a reveal, a bookmark's or a link's move,
   the cursor's Enter) runs through `jump(move)`, which pushes the viewports it left (every group's range, a detached
   follower's among them) when it moved the view, and drops the steps forward; `same` when the view already showed it,
@@ -701,14 +713,14 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
 - **Headless entry** (`headless.ts`, `@molstar/seq-viewer/headless`): what a host with no view of Seq*'s composes a
   viewer from, in one subpath: `createSeqViewer` (with no target), `SeqViewer` (its `spec` the spec model), the history
   and animation ports' types, the five model behaviors a headless spec lists (hover, navigate, select, addressing,
-  editing), the structure link (`linkStructure` and its types), and the core's pieces such a host needs (the seq
-  runtime, the built-in render registry, `createSeqSpec`, `checkSeqSpec`, `readArchive`, `archiveReader`,
-  `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`), and the core's config items
-  (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as `labelWidth: 0` and
-  `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`: a host's
-  `pointer.verticalWheel`). Never a view, a mount, an overlay or the default spec (it lists the UI's parts). Why: a
-  structure plugin imports Seq* headless through one subpath its lint allows, until these modules move into the core.
-  What it bundles is `viewer.ts`'s graph (its canvas mount included, never run without a target).
+  editing), the host link and the structure link (`linkHost`, `linkStructure` and their types), and the core's pieces
+  such a host needs (the seq runtime, the built-in render registry, `createSeqSpec`, `checkSeqSpec`, `readArchive`,
+  `archiveReader`, `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`), and the
+  core's config items (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as
+  `labelWidth: 0` and `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`:
+  a host's `pointer.verticalWheel`). Never a view, a mount, an overlay or the default spec (it lists the UI's parts).
+  Why: a structure plugin imports Seq* headless through one subpath its lint allows, until these modules move into the
+  core. What it bundles is `viewer.ts`'s graph (its canvas mount included, never run without a target).
 - **Injected, opt in**: what the spec does not list is not in the viewer's bundle. `createSeqViewer` imports no layer
   type, layout, navigator, story, history or rows piece: the context is `composeSeqContext` of the spec's registry (the
   canvas, the navigation's layouts and `renderSvg` draw its layer types and layouts alone; a layer of another type or a
@@ -1201,42 +1213,43 @@ binding table; per move one hit record and one modifiers record are reused.
   `LayerType`) a visually hidden `role="group"` beside the canvas, labelled by its track's label (a section layer: its
   key), its text the summary, set when a frame settles. A lazy chunk: the mount loads it the first time a layer type
   summarizes, so a viewer without one bundles none of it. Why: ribbons are not focusable one by one; their counts are.
-- **Announcements** (`announcer.ts`, `Announcer`, DOM-free; the mount owns its one `role="status"` `aria-live="polite"`
-  region, visually hidden, in the container, and shows `announcer.message` in it, cleared and set so the same words
-  twice are heard twice). The words are `describe.ts`'s (`Describer`), the hover card's too: a place goes through the
-  description's sections in order (a pair: its label, its two ends, its kind; an item: its label, extent and category; a
-  rows layer's row: its label and the column cell named; a grid cell: its two positions, by their blocks' labels over a
-  complex, and its value; a cell: the section, the system and the position, its labels in every declared numbering of
-  the system (the section's shown one first: `kabat, h 13 (kabat 82B, imgt 107)`), the letter, each value track's value,
-  the items there; last a block's chain and copy), each adding a row and its words. The sections are internal (chrome
-  parts behind internal interfaces until a host needs one); the viewer has one describer (`describerFor`, by its spec
-  model), the announcer's and the card's. A declared numbering with no label at the place (absent, or its labels not
-  arrived) says `–`. A value says the unit its layer's theme declares (a `field` form's or a scale's `unit`: `9 Å`).
-  What is said: the keyboard cursor's place after each move of its own (section, system, 1-based position, the letter a
-  letters layer shows there, the items under it by their labels and extents: the same words as the exported SVG's
-  titles, `accessibility.ts`; on rows first its row's label, a summary row's as drawn, `HBA +1`, a lazy row not yet read
-  `pending`; on the header the row alone; on a grid the cell's two positions and value:
-  `Describer.describe({ cursor })`); the hover's when it rests (`restMs`, 500 ms: a pointer crossing the picture says
-  nothing; the item's label and extent, else the cell's place, with its label in the numbering the section's layers
-  show, the first naming one: `kabat, h 13 (kabat 82B), letter Q`); a selection's change once
-  (`Selected 6 positions, p 3–8`, `Selection cleared`; the same selection again says nothing). One rate limit for all
-  (`minGapMs`, 700 ms): a message never follows another sooner, the latest one waiting its turn (a held arrow key says
-  where it is each gap, not each key). A message is a token (a counter and its text), so equal words are said again: a
-  cursor key that leaves the cursor in place (the end of its axis) is announced (`viewer.commandRan` moves after every
-  command, with its message when it ran at once); another command that moved the keyboard cursor says its own message
-  (an extension's walk, `rondo:partner`'s: where, and why there); a part's state is said through `viewer.notify(text)`
-  (`viewer.notice`, a token too), at a priority of its own over the hover's (a hover never replaces it, the pointer
-  leaving never drops it; a ring's "Loading links…", once: the part decides when). A message waiting its turn is
-  replaced only by one of the same or a higher priority (selection over cursor over a notice over hover), and the
-  pointer leaving drops a waiting hover. While a gesture is dragged the cursor and the hover say nothing and the
-  selection says its end once, after the drag. Why one region and a limit: a live region queues what it is given and a
-  reader hears the queue after the cursor moved on. A navigator slider's value is its own (`aria-valuetext`), never this
-  region's. The highlight legend's Clear buttons and the legend's entries are real buttons and options in the page's tab
-  order, so they need nothing here. **The search's words** (Search; `viewer.notify`, a notice, the commands' messages
-  the same): a run's end ("14 hits for GAATTC on 2 sequences", "No hits for GAATTC", "10,000 of 182,331 hits held for
-  GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering, the hover
-  card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once, after a
-  second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
+- **Announcements** (`announcer.ts`, `Announcer`, DOM-free; the mount says `announcer.message` through `@molstar/ui`'s
+  announcer, from its container (while a modal is open, heard in it), owned by the mount's life (words waiting when the
+  viewer retires are not said), and has no region of its own; each message a token the announcer writes as a new node,
+  so the same words twice are heard twice; the rate limit stays the model's). The words are `describe.ts`'s
+  (`Describer`), the hover card's too: a place goes through the description's sections in order (a pair: its label, its
+  two ends, its kind; an item: its label, extent and category; a rows layer's row: its label and the column cell named;
+  a grid cell: its two positions, by their blocks' labels over a complex, and its value; a cell: the section, the system
+  and the position, its labels in every declared numbering of the system (the section's shown one first:
+  `kabat, h 13 (kabat 82B, imgt 107)`), the letter, each value track's value, the items there; last a block's chain and
+  copy), each adding a row and its words. The sections are internal (chrome parts behind internal interfaces until a
+  host needs one); the viewer has one describer (`describerFor`, by its spec model), the announcer's and the card's. A
+  declared numbering with no label at the place (absent, or its labels not arrived) says `–`. A value says the unit its
+  layer's theme declares (a `field` form's or a scale's `unit`: `9 Å`). What is said: the keyboard cursor's place after
+  each move of its own (section, system, 1-based position, the letter a letters layer shows there, the items under it by
+  their labels and extents: the same words as the exported SVG's titles, `accessibility.ts`; on rows first its row's
+  label, a summary row's as drawn, `HBA +1`, a lazy row not yet read `pending`; on the header the row alone; on a grid
+  the cell's two positions and value: `Describer.describe({ cursor })`); the hover's when it rests (`restMs`, 500 ms: a
+  pointer crossing the picture says nothing; the item's label and extent, else the cell's place, with its label in the
+  numbering the section's layers show, the first naming one: `kabat, h 13 (kabat 82B), letter Q`); a selection's change
+  once (`Selected 6 positions, p 3–8`, `Selection cleared`; the same selection again says nothing). One rate limit for
+  all (`minGapMs`, 700 ms): a message never follows another sooner, the latest one waiting its turn (a held arrow key
+  says where it is each gap, not each key). A message is a token (a counter and its text), so equal words are said
+  again: a cursor key that leaves the cursor in place (the end of its axis) is announced (`viewer.commandRan` moves
+  after every command, with its message when it ran at once); another command that moved the keyboard cursor says its
+  own message (an extension's walk, `rondo:partner`'s: where, and why there); a part's state is said through
+  `viewer.notify(text)` (`viewer.notice`, a token too), at a priority of its own over the hover's (a hover never
+  replaces it, the pointer leaving never drops it; a ring's "Loading links…", once: the part decides when). A message
+  waiting its turn is replaced only by one of the same or a higher priority (selection over cursor over a notice over
+  hover), and the pointer leaving drops a waiting hover. While a gesture is dragged the cursor and the hover say nothing
+  and the selection says its end once, after the drag. Why one region and a limit: a live region queues what it is given
+  and a reader hears the queue after the cursor moved on. A navigator slider's value is its own (`aria-valuetext`),
+  never this region's. The highlight legend's Clear buttons and the legend's entries are real buttons and options in the
+  page's tab order, so they need nothing here. **The search's words** (Search; `viewer.notify`, a notice, the commands'
+  messages the same): a run's end ("14 hits for GAATTC on 2 sequences", "No hits for GAATTC", "10,000 of 182,331 hits
+  held for GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering,
+  the hover card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once,
+  after a second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
 - **Forced colors** (`forced-colors: active`, whatever the `theme.source`: the root's CSS tokens through
   `readCssTokens`, a configured theme's table through `forcedColorTokens` over `readSystemColors`; `css-tokens.ts`):
   `readCssTokens` reads the system colors (`Canvas`, `CanvasText`, `Highlight`, `GrayText`, resolved by a probe
@@ -1281,6 +1294,13 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   renamed (one gone and one new in a section, one edit) keeps its fold; other edits keep it. A folded group's summary
   mark is its member's item (hit, hover, selection), its card naming the member ("R248Q, in ClinVar"). A click on a
   group's header (`group-header`) runs its bound command (`groups.toggle`), never a selection's.
+  `section.fold { section, folded? }` (session, a hand's move; `folded` absent: the other of what it is; "Already so"
+  when it is) folds a tracks or text section with no blocks to its line or opens it (else "No section to fold there"),
+  its `when` eager, its run the body's after render's groups chunk (`loadGroups`: a spec with no group and no `folded`
+  has loaded neither), its new state said by the section's name, the one its line shows (core's `sectionName`: "section
+  Alpha, folded"). A click on a section's chevron (`section-fold`: a folded line's ▸, an open header line's ▾) runs its
+  bound command (`section.fold`, `folded` the other of what it is: the ▸ opens, the ▾ folds), never a selection's; the
+  section's menu has Fold, Open on a folded one (`seq:fold`, `HeaderFacts.fold`, a tracks or text section's own header).
   `layer.lanes { address, lanes }` sets a ranges layer's `lanes` (`one`: `set`; `packed`: `unset`), one patch: the
   figure's look is the spec's, the fold the session's. Why a behavior beside `headers`: the commands stand without the
   headers' parts (a host's own header, a key).
@@ -1368,7 +1388,9 @@ rows' commands) reads the last frame's rows layers through the behavior context'
 - **Groups at the header cursor** (`header-cursor.ts`): a group's header is a stop between the section's line and its
   tracks' (`headersOf` reads the layout's `groups`; a folded group one stop, its bands skipped); Space there runs
   `groups.toggle` (on a track's header it does nothing: no conflict); Enter opens the menu as on a track's header. A
-  cursor on a track's header whose group folds moves to the group's header.
+  cursor on a track's header whose group folds moves to the group's header. A section folded to its line is one stop,
+  its line (`cursor.prev` at its first position goes onto it); Enter there opens the section (`section.fold`), the focus
+  kept on the view.
 - `cursor`: the keyboard cursor's commands, on the cursor's section (else the context's, else the first; the first key
   places the cursor at the section's first position shown): `cursor.prev`, `cursor.next` (a cell in display order,
   whatever the direction, clamped to the axis, across breaks: a step over one says what it crossed, "crossed a break,
@@ -1555,12 +1577,13 @@ rows' commands) reads the last frame's rows layers through the behavior context'
     the section's `seq:hidden-tracks` (menu only, "Show hidden ▸": a flyout of each hidden track, then "Show all",
     `track.show` of every hidden track in one patch), the section's `seq:reverse` and `seq:collapse`. `seq:pending` is
     not built (the TODO).
-  - **`HeaderFacts`**: plain data from the resolved view, the spec and the last layout (the address, label, section,
-    system, linear, the section's track ids, the track's layers with type, label, hidden, filtered rows, color and
-    fitting schemes, the hidden tracks, the element, and the viewer whose header it is: an entry is one object shared by
-    every viewer composed with it, so it reads what that viewer shows, never module state). Entries' functions are pure
-    over them, run once a layout a shown header (`partsOf`, the frame's `headers`, a new function when the entries
-    change: a new layout) and when a menu opens.
+  - **`HeaderFacts`**: plain data from the resolved view, the spec and the last layout (the address, label (a section's
+    its name, core's `sectionName`, the one its line shows: never its id), section, system, linear, the section's track
+    ids, the track's layers with type, label, hidden, filtered rows, color and fitting schemes, the hidden tracks, the
+    element, and the viewer whose header it is: an entry is one object shared by every viewer composed with it, so it
+    reads what that viewer shows, never module state). Entries' functions are pure over them, run once a layout a shown
+    header (`partsOf`, the frame's `headers`, a new function when the entries change: a new layout) and when a menu
+    opens.
   - **Shown or enabled**: an entry's `when` decides whether it shows, its command's `when` whether it runs (a disabled
     item muted, its reason its `why`). An action with `items` opens them (its slot opens the menu at it); a state's
     click runs it, its secondary click lists its items, then itself (the `hiddenChip: menu` param: the click lists
@@ -1874,19 +1897,20 @@ frame.
   spec, so a third owner would make "why is there no key" unanswerable. Hiding a **layer** (the eye, below) is not
   hiding a legend: it is the spec's `layer.hide`, and the layer's legend stays.
 - **A layer's eye** (`layers`, an option of the part, `true` by default): after a legend's title, an `@molstar/ui` ghost
-  icon button (eye; eye-off while hidden), named "Hide <layer>" or "Show <layer>" (its tooltip the same), runs
-  `layer.hide` or `layer.show` on the layer it keys: a patch, one undo step. A legend over several layers has one button
-  ("Layers of <title>", `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, each checked while shown
-  (the track header's Layers menu: the same component and rows, opened in the part's own element so the host's UI root
-  styles them, never on `document.body`), a choice the same command; the menu ends with a separator and "Show all" and
-  "Hide all" (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that
-  are in the other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when
-  it would change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence
-  letters", never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer
-  of no id (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it,
-  never select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and
-  the row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a
-  hidden layer's entry nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is
+  icon button (eye; eye-off while hidden), a toggle of one name, "Visibility of <layer>" (its tooltip the same), pressed
+  while shown (`aria-pressed` the state, `data-eye`: `@molstar/ui`'s eye, styles §10), runs `layer.hide` or `layer.show`
+  on the layer it keys: a patch, one undo step. A legend over several layers has one button ("Layers of <title>",
+  `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, each checked while shown (the track header's
+  Layers menu: the same component and rows, opened in the part's own element so the host's UI root styles them, never on
+  `document.body`), a choice the same command; the menu ends with a separator and "Show all" and "Hide all"
+  (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that are in the
+  other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when it would
+  change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence letters",
+  never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer of no id
+  (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it, never
+  select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and the
+  row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a hidden
+  layer's entry nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is
   chrome). Why in the part and never on the view: the part is what a host places, and the edit is the spec's existing
   command, so the legend gains no owner. The button and its tooltip are a chunk of their own (`legend-eye-dom.ts`),
   loaded the first time a part draws an eye, its room (20 px) held until it lands: the default viewer's first chunk
@@ -1983,68 +2007,93 @@ each. Why lazy: a viewer that never shows a bridge pays for none of it (eager: t
   view"; none: "no ribbons in view"); the mount sets them as visually hidden `role="group"` nodes, labelled, beside the
   canvas each time a frame settles (`aria`).
 
-## Structure link
+## Host link
 
-`link-structure.ts` (`@molstar/seq-viewer/link-structure`): `linkStructure(viewer, side, options?)` wires a viewer to a
-structure viewer its host translates for, both ways, and returns the disposer. A library over the viewer's public models
-and the core's translation (`@molstar/seq-core/structure`, Structures): no behavior, no port, nothing in the
-composition, so a host that never calls it carries none of it. Why a helper: what it adds over the viewer's events
-(echoes, throttling, clearing) is per link, and a viewer may have none or two; a host with other needs writes its own
-over the same translation.
+`link-host.ts` (`@molstar/seq-viewer/link-host`, re-exported from the headless entry):
+`linkHost<T>(viewer, side, map, options?)` wires a viewer to a host's own objects (a list of items, a map's regions, a
+table's rows, a structure viewer's units), both ways, and returns the disposer. The host gives only the two maps between
+a Location and its targets; the link carries. A library over the viewer's public models: no behavior, no port, nothing
+in the composition, so a host that never calls it carries none of it. Why a helper: what it adds over the viewer's
+events (echoes, throttling, pending, clearing) is per link, and a viewer may have none or two; without it each host
+writes the wiring and its echo guard again. Why the host's maps and not Locations at the side: every host would rewrite
+the size gate and the echo by value against its own types.
 
-- **The side** (`StructureSide`, plain data, the host's): `highlight(target | null)`, `select(target | null)`,
+- **The side** (`HostSide<T>`, the host's): `highlight(target | null)`, `select(target | null)`,
   `focus(target, { durationMs })`, and optionally `pick`, `onHover`, `onSelect`, `onFocus`, `onChannel` (each `on…`
-  returning its unsubscribe) and a `signal`. A target is a Location on units (structured-cloneable).
+  returning its unsubscribe) and a `signal`.
+- **The map** (`HostMap<T>`): `toHost(location, limits)` gives `{ target: T | null, pending? }` for a non-empty Location
+  under the direction's size gate (one Location to any number of the host's objects: `T` an array or a set when it maps
+  to many; `null` when it names none); `fromHost(target)` gives a Location (many to one: the union is the host's; empty
+  when it names nothing); `same(a, b)` is the echo test by value (default `===`). `T` and its equality are the host's:
+  the link never guesses identity.
 - **A host's clicks** (`pick(target, modifiers, count)`, with the select behavior's `clicks: 'pick'`): each click on the
-  selection's `picked` (a double-click's second with its count 2), on units, told at once (no frame: a click is one
-  message); one naming no unit is not told. Seq\*'s selection is not changed by it: the side's own comes back through
+  selection's `picked` (a double-click's second with its count 2), through `toHost`, told at once (no frame: a click is
+  one message); one naming none is not told. Seq\*'s selection is not changed by it: the side's own comes back through
   `onSelect`.
 - **The side's channels** (`onChannel(fn(channel, target | null, look?))`, `look` a `ChannelLook`: `color`, `label`):
-  ranges the structure viewer lights of its own (a PAE box's two tones), each through `fromUnits` as the selection is
-  onto Seq\*'s highlight channel of that name, named by its `label` (`Emphasized.label`), in the side's `color` when it
-  gives one (`Emphasized.color`, spelled as the config's colors: a host's color that changes as it runs, a change of it
-  alone a redraw), else `config.highlight.colors[channel]`; `null` clears it, the link's end clears every one it set. In
-  only: Seq\*'s highlight channels go nowhere. Why: a host's marks light every surface showing its residues, the band
-  among them.
-- **Pending** (EC-169): a hover or a selection whose `toUnits` says `pending` and reaches nothing yet is held, never
-  sent as nothing (the last sent stays); the store's nodes arriving (`nodeVersion`) sends it again, then as it resolves.
-  Why: a host's per-chain maps arrive after the view, and a cleared highlight there would be a lie.
-- **Out**: on each hover (`hover.version`), the hover's Location through `toUnits` under the hover's limits, sent when
-  its image changes (an unchanged image sends nothing; an empty one, an unobserved residue, is `null`, EC-118); the
-  selection's `shown`, one message a frame (a frame callback: a drag moves it every pointer event), under the
-  selection's limits; a jump naming a Location (`view.lastJump`, read as `jumps` moves: a focus, a reveal, and back and
-  forward when the step kept one and `followJumps`) as `focus` with the jump's duration (the camera and the sections on
-  one clock). A fit names none: nothing sent.
-- **In**: the side's hover as a hover of a Location (`HoverModel.setLocation`) owned by the link: drawn projected, no
-  card; the pointer taking the hover takes it, and the side's `null` clears only the link's own (a stale `null` does
-  nothing, EC-141); a side hover carrying its time (`at`) older than the pointer's last own hover is dropped; the side's
-  selection through `fromUnits` (a unit's atoms kept where a section or block shows its atoms form, collapsed onto its
-  residues elsewhere, unit by unit) into `selection.set`, then revealed (`revealOnSelect`: `revealLocation`, the zoom
-  kept; `focus`; `none`); a `null` clears it; its focus as `focusLocation` (one jump).
+  the host's own lit objects, each through `fromHost` onto Seq\*'s highlight channel of that name, named by its `label`
+  (`Emphasized.label`), in the side's `color` when it gives one (`Emphasized.color`, spelled as the config's colors: a
+  host's color that changes as it runs, a change of it alone a redraw), else `config.highlight.colors[channel]`; `null`
+  clears it, the link's end clears every one it set. In only: Seq\*'s highlight channels go nowhere. Why: a host's marks
+  light every surface showing its positions.
+- **Pending** (EC-169): a hover or a selection whose `toHost` says `pending` and reaches nothing yet is held, never sent
+  as nothing (the last sent stays); the store's nodes arriving (`nodeVersion`) asks it again, then sends it as it
+  resolves. Why: a host's maps may wait for data that arrives after the view, and a cleared highlight there would be a
+  lie.
+- **Out**: on each hover (`hover.version`), the hover's Location through `toHost` under the hover's limits, sent when
+  its target changes by `same` (an unchanged target sends nothing; none is `null`); the selection's `shown`, one message
+  a frame (a frame callback: a drag moves it every pointer event), under the selection's limits; a jump naming a
+  Location (`view.lastJump`, read as `jumps` moves: a focus, a reveal, and back and forward when the step kept one and
+  `followJumps`) as `focus` with the jump's duration (the host's motion and the sections on one clock). A fit names
+  none: nothing sent.
+- **In**: the side's hover through `fromHost` as a hover of a Location (`HoverModel.setLocation`) owned by the link:
+  drawn projected, no card; the pointer taking the hover takes it, and the side's `null` clears only the link's own (a
+  stale `null` does nothing, EC-141); a side hover carrying its time (`at`) older than the pointer's last own hover is
+  dropped; the side's selection through `fromHost` into `selection.set`, then revealed (`revealOnSelect`:
+  `revealLocation`, the zoom kept; `focus`; `none`); a `null` clears it; its focus as `focusLocation` (one jump).
 - **Echoes** never go back: the link's own hover is not sent (it only ends the pointer's hover sent before it, with
   `null`, sent from inside the side's `onHover` call); a selection equal (`locationsEqual`) to the one last set from the
-  side is not sent; a jump made while a message from the side is applied (its selection's reveal, its focus) is not
-  sent, also when the side applies it from inside a state flush and the jump is told after the apply returns (the jump
-  count it left is skipped): why, a focus of a ligand and a chain came back as the chain alone. So a host keeps Seq\*'s
-  highlight apart from its own hover: a `highlight(null)` arriving while it reports its own hover clears what Seq\* lit
-  earlier, never the side's hover. Of the jumps, only those naming a Location go out (`focus`, `reveal`, and back and
-  forward over them); `fit`, `zoom` and `move` name none.
-- **The model** translated against is the spec's static model with the store's current overlay
-  (`StoreModel.currentOverlay`; an empty one before the first frame reads as the model alone, core's Structures).
+  side is not sent, nor a target `same` as the last sent or set; a jump made while a message from the side is applied
+  (its selection's reveal, its focus) is not sent, also when the side applies it from inside a state flush and the jump
+  is told after the apply returns (the jump count it left is skipped): why, a focus of a ligand and a chain came back as
+  the chain alone. So a host keeps Seq\*'s highlight apart from its own hover: a `highlight(null)` arriving while it
+  reports its own hover clears what Seq\* lit earlier, never the side's hover. Of the jumps, only those naming a
+  Location go out (`focus`, `reveal`, and back and forward over them); `fit`, `zoom` and `move` name none.
 - **Clearing**: the disposer, the side's `signal` or the viewer retiring (`retiredSignal`) ends the link once: its
   subscriptions and a waiting selection message dropped, `highlight(null)` and `select(null)` sent for the directions
   sent out, the link's hover and the side's channels cleared. A signal aborted before the call ends the link at once.
 
-| Option           | Default                                 | Why the default; the alternatives                                    |
-| ---------------- | --------------------------------------- | -------------------------------------------------------------------- |
-| `complexes`      | every complex, no `via`                 | the spec names no host's binding; `{ complex, via? }[]` (Paths, Via) |
-| `hover`          | `both`                                  | the precedents link all three both ways; `out`, `in`, `none`         |
-| `select`         | `both`                                  | as `hover`                                                           |
-| `focus`          | `both`                                  | as `hover`                                                           |
-| `revealOnSelect` | `reveal`                                | a selection from the structure keeps the zoom; `focus`, `none`       |
-| `followJumps`    | `true`                                  | back and forward bring the camera; `false`                           |
-| `limits`         | `DefaultSyncLimits` (`hover`, `select`) | a hover a frame is smaller than a selection; any, `over: skip`       |
-| `ligand`         | `whole`                                 | a ligand's position is its residue; `atoms`                          |
+| Option           | Default                                 | Why the default; the alternatives                             |
+| ---------------- | --------------------------------------- | ------------------------------------------------------------- |
+| `hover`          | `both`                                  | the precedents link all three both ways; `out`, `in`, `none`  |
+| `select`         | `both`                                  | as `hover`                                                    |
+| `focus`          | `both`                                  | as `hover`                                                    |
+| `revealOnSelect` | `reveal`                                | a selection from the host keeps the zoom; `focus`, `none`     |
+| `followJumps`    | `true`                                  | back and forward bring the host's focus; `false`              |
+| `limits`         | `DefaultSyncLimits` (`hover`, `select`) | a hover a frame is smaller than a selection; read by `toHost` |
+| a map's `same`   | `===`                                   | the host's targets, the host's equality; any                  |
+
+## Structure link
+
+`link-structure.ts` (`@molstar/seq-viewer/link-structure`): `linkStructure(viewer, side, options?)` is the host link
+(Host link) to a structure viewer its host translates for:
+`linkHost(viewer, side, structureMap(viewer, options), options)`, its guarantees the host link's. The side
+(`StructureSide`, `HostSide<StructureTarget>`, plain data) speaks targets on units: a Location on units
+(structured-cloneable); its channels are the structure viewer's own lit ranges (a PAE box's two tones).
+
+- **Its map** (`structureMap(viewer, options)`, a `HostMap<StructureTarget>` over the core's translation,
+  `@molstar/seq-core/structure`, Structures): `toHost` is `toUnits` along the link's `complexes` with its `ligand` and
+  the direction's limits (an empty image, an unobserved residue, is `null`, EC-118; a described map not yet arrived
+  `pending`); `fromHost` is `fromUnits` (a unit's atoms kept where a section or block shows its atoms form, collapsed
+  onto its residues elsewhere, unit by unit); `same` is `locationsEqual`.
+- **The model** translated against is the spec's static model with the store's current overlay
+  (`StoreModel.currentOverlay`; an empty one before the first frame reads as the model alone, core's Structures).
+
+| Option              | Default                 | Why the default; the alternatives                                     |
+| ------------------- | ----------------------- | --------------------------------------------------------------------- |
+| the host link's own | as Host link            | `hover`, `select`, `focus`, `revealOnSelect`, `followJumps`, `limits` |
+| `complexes`         | every complex, no `via` | the spec names no host's binding; `{ complex, via? }[]` (Paths, Via)  |
+| `ligand`            | `whole`                 | a ligand's position is its residue; `atoms`                           |
 
 ## Configuration
 

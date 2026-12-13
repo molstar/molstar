@@ -8,6 +8,7 @@
 // hits on two channels of its own, stepping revealed through the address model, a saved set one patch; each edge case
 // by name.
 
+import { parseJson, printJson } from '@molstar/core/repr/codecs/json';
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { recordDrawLists } from '@molstar/seq-core/render';
@@ -374,7 +375,8 @@ describe('results follow the spec', () => {
     await drive(v.execute('search.run', { pattern: 'EP' }));
     const words = said(v);
     // the protein's letters edited: another entry for its system
-    const next = JSON.parse(JSON.stringify(v.spec.shown.value)) as Node;
+    // a copy through the codec (a JSON round trip of the objects would drop the address atoms' classes)
+    const next = parseJson(printJson(v.spec.shown.value)).node as Node;
     const data = next.children!.find((c) => c.id === 'data')!;
     const p = data.children!.find((c) => c.id === 'p')!;
     (p.params as Record<string, unknown>).letters = 'MEEPMEEPMEEQ';

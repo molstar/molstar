@@ -8,7 +8,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { Heading, Note, story } from '../../../_stories/support.js';
+import { Heading, Note, StandInBackground, story } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
 import { DemoCanvas, demoGroups, StageBox } from '../../../stage/_stories/demo.js';
 import { Stage } from '../../../stage/stage.js';
@@ -28,11 +28,11 @@ import { Stepper } from '../stepper-model.js';
 const meta: Meta = { title: 'Components/Playback bar' };
 export default meta;
 
-/** A story like MolViewSpec's: a step without an animation, one that plays once, one that loops. */
+/** A story like MultiViewSpec's: a step without an animation, one that plays once, one that loops. */
 const Steps: readonly StoryStep[] = [
   { title: 'Overview' },
   { title: 'The pocket opens', clip: 2.5 },
-  { title: 'The ligand docks', clip: 1.5, autoplay: false },
+  { title: 'The cluster docks', clip: 1.5, autoplay: false },
   { title: 'Rock and roll', clip: 3, loop: true },
   { title: 'Summary' },
 ];
@@ -206,7 +206,7 @@ export const Frames: StoryObj = {
         models.dispose();
         long.dispose();
       });
-      const labels = { frame: 'Model', countedValue: (f: number, n: number) => `model ${f} of ${n}` };
+      const labels = { frame: 'Model', countedValue: (f: string, n: string) => `model ${f} of ${n}` };
       return (
         <Backdrop>
           <PlaybackBar sequence={models} frames label="Trajectory" labels={labels} />
@@ -218,7 +218,7 @@ export const Frames: StoryObj = {
 };
 
 function StageWithBar(props: { width?: string; height?: string }) {
-  const stage = new StageModel({ empty: false });
+  const stage = new StageModel({ empty: false, background: StandInBackground });
   onCleanup(() => stage.dispose());
   const status = new StatusModel();
   onCleanup(() => status.retire());
@@ -229,6 +229,7 @@ function StageWithBar(props: { width?: string; height?: string }) {
     <StageBox width={props.width} height={props.height}>
       <Stage
         model={stage}
+        canvasLabel="Stand-in view"
         canvas={<DemoCanvas stage={stage} />}
         status={<StatusLine status={status} />}
         lead={<PlaybackBar sequence={s.sequence} clip={s.clip} layout={layout} foldable label="Story" />}

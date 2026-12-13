@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A language's own consistency (_spec/README.md "Schema"): `defineLanguage` throws on its issues, a broken description
+// A language's own consistency (_spec/schema.md "Schema"): `defineLanguage` throws on its issues, a broken description
 // written in code being a programmer error. Each issue carries the address of what it is about in the description
-// (`/sequence/alphabet`: a kind, then its params by name).
+// (`/sequence/alphabet`: a kind, then its params by name). A language's definitions are checked here too.
 
 import {
   ColumnTypes,
@@ -16,6 +16,7 @@ import {
   type Issue,
   isFloatType,
   isNode,
+  isOperatorKind,
   isReservedKey,
   issueOf,
   KindHint,
@@ -23,6 +24,7 @@ import {
   own,
   printAddress,
 } from '../tree/index.js';
+import { definitionsMisfits } from './definitions.js';
 import type { Fields, Language, ParamSpec, ParamType, UnitsHook } from './language.js';
 import { validateValue } from './validate.js';
 
@@ -45,7 +47,7 @@ export const LanguageIssues = defineIssues('repr.schema.language', {
   'repr.schema.language.name': {
     severity: 'error',
     description:
-      'A kind is not a (namespaced) word, a param or the language is not an id, or a param is a reserved key',
+      'A kind is not a (namespaced) word or an operator declared as a data form, a param or the language is not an id, a param is a reserved key, or a kind whose id is its head is no id, carries no required id or is a data form',
   },
   'repr.schema.language.default': { severity: 'error', description: 'A default is not of its param type' },
   'repr.schema.language.range': {
@@ -72,6 +74,11 @@ export const LanguageIssues = defineIssues('repr.schema.language', {
     severity: 'error',
     description: "A table's column that is neither a column nor a list, or a key naming no column",
   },
+  'repr.schema.language.definitions': {
+    severity: 'error',
+    description:
+      "The language's definitions name a kind it lacks, a kind, form or key twice, or a kind that does not declare its keys",
+  },
 });
 export type LanguageCode = keyof typeof LanguageIssues.codes;
 
@@ -89,7 +96,25 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
   if (!IdPattern.test(language.id)) report('repr.schema.language.name', 'The language id is not an id', []);
   if (!own(language.kinds, language.root)) report('repr.schema.language.root', 'The root names no kind', []);
   for (const [kind, spec] of Object.entries(language.kinds)) {
-    if (!KindPattern.test(kind)) report('repr.schema.language.name', 'A kind is not a word', [kind], KindHint);
+    // an operator kind is a data form: declared with its positional values, never with ids (_spec/schema.md "Schema")
+    if (isOperatorKind(kind)) {
+      if (!spec.data || (spec.ids !== undefined && spec.ids !== 'forbidden'))
+        report(
+          'repr.schema.language.name',
+          'An operator kind is a data form: it declares data, and no ids',
+          [kind],
+          'data: { args: [...] }; ids absent or forbidden',
+        );
+    } else if (!KindPattern.test(kind)) report('repr.schema.language.name', 'A kind is not a word', [kind], KindHint);
+    // an implied id is the head read back as the id: the head must be an id, and every node of the kind hold one
+    // (_spec/schema.md "Schema")
+    if (spec.idIsHead && (!IdPattern.test(kind) || spec.data || spec.ids !== 'required'))
+      report(
+        'repr.schema.language.name',
+        'A kind whose id is its head is an id, carries a required id and is no data form',
+        [kind],
+        "idIsHead: true, ids: 'required', on a kind with no namespace and no data",
+      );
     for (const p of spec.parents)
       if (!own(language.kinds, p)) report('repr.schema.language.parent', 'A parent names no kind', [kind]);
     fields(spec.params ?? {}, [kind]);
@@ -103,6 +128,8 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
         report('repr.schema.language.range', 'min > max', [kind]);
     }
   }
+  // definitions (_spec/schema.md "Definitions"): their kinds, forms and keys
+  for (const m of definitionsMisfits(language)) report('repr.schema.language.definitions', m.message, m.at);
   return issues;
 
   function fields(specs: Fields, at: readonly string[]) {
@@ -128,6 +155,7 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
   function type(t: ParamType, at: readonly string[]) {
     switch (t.type) {
       case 'string':
+      case 'symbol':
         if (t.enum && !t.enum.length) report('repr.schema.language.empty', 'An enum with no value', at);
         if (t.pattern !== undefined) {
           try {
@@ -143,6 +171,14 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
           report('repr.schema.language.range', 'min > max', at);
         if (t.unit !== undefined && (t.type === 'integer' || (options.units && !options.units.isUnit(t.unit))))
           report('repr.schema.language.unit', 'Not a unit of the table, or a unit on an integer', at);
+        return;
+      case 'quantity':
+        if (t.unit !== undefined && options.units && !options.units.isUnit(t.unit))
+          report('repr.schema.language.unit', 'Not a unit of the table', at);
+        return;
+      case 'bytes':
+        if (t['max-length'] !== undefined && !(t['max-length'] >= 0))
+          report('repr.schema.language.range', 'A max-length below 0', at);
         return;
       case 'list':
         if (t['min-length'] !== undefined && t['max-length'] !== undefined && t['min-length'] > t['max-length'])

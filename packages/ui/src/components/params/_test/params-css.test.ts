@@ -51,3 +51,28 @@ describe('params form CSS: the narrow form (styles §5)', () => {
     expect(container(stack)).toMatch(new RegExp(`& > ${c('label')} \\{\\s*min-width: 0;\\s*max-width: none;`));
   });
 });
+
+describe('params form CSS: a row that wraps (params §2)', () => {
+  const at = css.indexOf('@container (width < 300px) {');
+  const block = at < 0 ? '' : css.slice(at, css.indexOf('\n}', at));
+
+  it('a row holding a wide control stacks its label over it in a form under 300 px, the label whole', () => {
+    expect(block).toMatch(/:has\(\s*> \.msui-params-params-form-control \[data-wide\]\)/);
+    expect(block).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
+    expect(block).toMatch(new RegExp(`& > ${c('label')} \\{\\s*min-width: 0;\\s*max-width: none;`));
+  });
+
+  it('the form is wide enough beside a half-width label column for the vector’s three fields, read from the rule', () => {
+    const wide = px('(width < 300px)');
+    const query = [...css.matchAll(/@container (\(width < \d+px\)) \{/g)]
+      .map((m) => m[1])
+      .find((q) => container(q).includes('[data-wide]'))!;
+    expect(px(query)).toBe(wide);
+    const gap = 12;
+    const fieldGap = 4;
+    const field = (0.5 * px(query) - gap - 2 * fieldGap) / 3;
+    // side by side from the threshold: each field at least 40 px; stacked above the narrow form's own stack
+    expect(field).toBeGreaterThanOrEqual(40);
+    expect(px(query)).toBeGreaterThan(220);
+  });
+});

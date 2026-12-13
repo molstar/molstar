@@ -204,6 +204,8 @@ export const CladeBindings: readonly GestureBinding[] = [
  */
 export const GroupBindings: readonly GestureBinding[] = [
   { gesture: 'click', target: 'group-header', action: 'groups.toggle' },
+  // a folded section's chevron opens it (_spec/README.md "Behaviors", Groups: a section's fold)
+  { gesture: 'click', target: 'section-fold', action: 'section.fold' },
 ];
 
 /** The default grammar: the hover, navigation, the selection (a drag on data selects), a tree's nodes and groups. */
@@ -258,8 +260,8 @@ export const SelectActions: readonly string[] = [
 /** The `rows` behavior's actions: a tree node's click. */
 export const CladeActions: readonly string[] = ['clades.toggle'];
 
-/** The `groups` behavior's actions: a group header's click. */
-export const GroupActions: readonly string[] = ['groups.toggle'];
+/** The `groups` behavior's actions: a group header's click, a folded section's chevron. */
+export const GroupActions: readonly string[] = ['groups.toggle', 'section.fold'];
 
 export interface BindingTable {
   readonly bindings: readonly GestureBinding[];

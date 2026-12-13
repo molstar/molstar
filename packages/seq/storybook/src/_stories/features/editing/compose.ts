@@ -11,6 +11,7 @@ import { type Node, resolveAddress } from '@molstar/core/repr/tree';
 import type { SeqPorts } from '@molstar/seq-core/context';
 import type { ExampleView } from '@molstar/seq-examples';
 import type { EditingBehavior } from '@molstar/seq-viewer/behaviors';
+import { SeqLanguage } from '@molstar/seq-core/lang';
 import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
 import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 import { HistoryParticipants, hostHistory } from '@molstar/seq-viewer/ui-history';
@@ -165,7 +166,8 @@ export function lastMove(s: EditingSession): string {
 /** The spec shown (the preview included), without its data: the views and the refs, printed. */
 export function printedSpec(root: Node): string {
   const kept = (root.children ?? []).filter((c) => c.id !== 'data');
-  return printSexpr({ ...root, children: kept });
+  // with the language: refs bare, as the spec is written
+  return printSexpr({ ...root, children: kept }, { language: SeqLanguage });
 }
 
 /** The id of the track `addTrack` adds. */

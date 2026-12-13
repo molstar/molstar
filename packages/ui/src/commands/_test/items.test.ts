@@ -64,8 +64,8 @@ describe('commandItem', () => {
 
   it('opens the invocation of a command with params at the values given; none for an unknown id', () => {
     const { manager } = setup();
-    commandItem(manager, 'look.show', { values: { what: 'ligand' } })?.run();
-    expect(manager.active.value?.values()).toEqual({ what: 'ligand' });
+    commandItem(manager, 'look.show', { values: { what: 'cluster' } })?.run();
+    expect(manager.active.value?.values()).toEqual({ what: 'cluster' });
     expect(commandItem(manager, 'nope')).toBeUndefined();
     expect(commandItems(manager, ['nope', 'view.reset', { command: 'look.show', id: 'x' }]).map((i) => i.id)).toEqual([
       'view.reset',

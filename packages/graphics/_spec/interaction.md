@@ -1,0 +1,18 @@
+# Interaction
+
+The canvas's interaction helper (`canvas3d/helper/interaction-events.ts`): pointer input turned into hover, drag and
+click events with the loci under the pointer, so a host reacts to what is pointed at without picking itself.
+
+## 1. Picks
+
+- **Hover**: on a move (throttled to `maxFps`), an asynchronous identify (`asyncIdentify`); its result emitted as a
+  hover event when read. Why: a synchronous read each move stalls the frame.
+- **Click**: a synchronous identify where the pick helper reads synchronously (WebGL), else the asynchronous one
+  awaited, then the click event.
+- **The events carry what the pick found**: `current` (the loci), `position`, and `pickingId`, the id the loci was made
+  from (absent where nothing was picked). Why: a host with its own reading of ids needs no second pick.
+- **Picks optional** (`interaction.picking`, `'on'` by default): `'off'`, a move or a click runs no identify, and the
+  hover and click events still fire, with an empty loci and no position or id; a hover pick under way when picks turn
+  off is dropped, and the last pick's loci, position and id are forgotten (a modifier's hover or a drag would emit them
+  again). Why: a host that picks its own way would pay twice, and a click's synchronous read stalls the frame; the
+  events still give the pointer's page position and buttons.

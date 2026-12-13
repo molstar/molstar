@@ -8,6 +8,7 @@
 // themes and style layers are the looks' (`representation.color*`, `representation.*-layer`).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { deepEqual } from '@molstar/core/util/object';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 import { BallAndStick } from '@molstar/plugin/registry/structure/ball-and-stick';
@@ -212,7 +213,9 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
           value = { name: picked, params: { ...defaults, ...given } };
         }
       }
-      const next = setPath(cell.transform.params as object, definition, path, value);
+      const set = setPath(cell.transform.params as object, definition, path, value);
+      const next =
+        top === 'type' ? followSizeTheme(s, definition, cell.transform.params as Params, set as Params) : set;
       const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, path, next);
       if (!(await updateCellParamsChecked(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
       return Changed(said.changed);
@@ -291,6 +294,40 @@ export function updateSentence(
     (def as PD.Any | undefined)?.label ??
     leaf.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
   return { changed: `${what}: ${label} changed`, unchanged: `${what}: ${label} is already that` };
+}
+
+type Params = { readonly type?: { name?: string }; readonly sizeTheme?: { name?: string; params?: object } };
+
+/**
+ * A new type's size theme (plugin › Scene › Commands): the size theme that was the old type's own default becomes the
+ * new type's (a cartoon's uniform, a spacefill's physical), so a switched type draws as Show as draws it; one chosen on
+ * purpose (another theme, or the default's params changed) stays.
+ */
+export function followSizeTheme(
+  s: {
+    readonly registry: { has(n: string): boolean; get(n: string): { defaultSizeTheme: { name: string; props?: {} } } };
+  },
+  definition: PD.Params | undefined,
+  before: Params,
+  after: Params,
+): Params {
+  const was = before.type?.name;
+  const now = after.type?.name;
+  const size = after.sizeTheme;
+  const def = definition?.sizeTheme as PD.Mapped<PD.NamedParams> | undefined;
+  if (!was || !now || was === now || !size?.name || def?.type !== 'mapped') return after;
+  if (!s.registry.has(was) || !s.registry.has(now)) return after;
+  const own = (d: { name: string; props?: {} }) => {
+    if (!d.name || !def.select.options.some(([v]) => v === d.name)) return undefined;
+    const choice = def.map(d.name);
+    const defaults = choice.type === 'group' ? (PD.getDefaultValues(choice.params) as object) : {};
+    return { name: d.name, params: { ...defaults, ...d.props } };
+  };
+  const old = own(s.registry.get(was).defaultSizeTheme);
+  const fresh = own(s.registry.get(now).defaultSizeTheme);
+  if (!old || !fresh || old.name === fresh.name) return after;
+  if (size.name !== old.name || !deepEqual(size.params ?? {}, old.params)) return after;
+  return { ...after, sizeTheme: fresh };
 }
 
 /** `representation.update`'s path into a cell's params (plugin › Scene › Commands): `setParamPath`'s, its codes ours. */

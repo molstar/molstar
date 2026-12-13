@@ -91,6 +91,7 @@ export function indexedLevels(
 function bytesRanges(bytes: Uint8Array): AssetRangeReader {
   return {
     size: bytes.length,
+    validators: {},
     read: (ranges, signal) => {
       if (signal?.aborted) return Promise.reject(abortError());
       return Promise.resolve(

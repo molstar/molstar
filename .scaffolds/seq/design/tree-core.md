@@ -55,10 +55,10 @@ the edge, beside the libraries they need.
 | Decision | Where |
 |---|---|
 | `@molstar/core/repr` codec-independent; its folders and import direction | repr › Imports go one way |
-| JSON and S-expression codecs in core | repr › Codecs |
-| MessagePack in core's `repr/codecs/msgpack`, on `data/msgpack` (io re-exports) | repr › Codecs |
+| JSON and S-expression codecs in core | repr-codecs › Codecs |
+| MessagePack in core's `repr/codecs/msgpack`, on `data/msgpack` (io re-exports) | repr-codecs › Codecs |
 | The first move minimal; `patch` later | design-only: history (the slice's plan) |
-| `locators`, `context`, `units` stay in meso\*; units a hook | repr › Units are a hook |
+| `locators`, `context`, `units` stay in meso\*; units a hook | repr-schema › Units are a hook |
 | Issues: one shape, namespaced codes, one meaning of severity | repr › repr: the tree core › Issues |
 | No undo stack in the core; inverses only | repr › A revision |
 | The history port and its adapters | viewer › Ports › History |

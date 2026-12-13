@@ -126,6 +126,14 @@ describe('the story', () => {
     await expect(p.run('snapshot.restore-removed')).rejects.toMatchObject({ code: 'struct.snapshot.nothing-removed' });
   });
 
+  it('a new key skips the restorable removed step’s: its restore never repeats a key', async () => {
+    for (const t of ['a', 'b', 'c']) await p.run('snapshot.add', { title: t });
+    await p.run('snapshot.remove', { key: 'c' });
+    expect((await p.run<{ key: string }>('snapshot.add', { title: 'c' })).data).toEqual({ key: 'c-2' });
+    await p.run('snapshot.restore-removed');
+    expect(keys()).toEqual(['a', 'b', 'c', 'c-2']);
+  });
+
   it('a removed step’s picture is deleted once it can no longer be restored: a newer removal, its time passed, a clear (dispose: the engine’s asset manager goes with it)', async () => {
     const png = `data:image/png;base64,${OnePixel}`;
     const assets = p.engine.managers.asset;

@@ -25,8 +25,8 @@ export interface SwatchOption<T> {
    */
   colors: readonly string[];
   /**
-   * The colors are a theme's categories (its elements, its chains): side by side as bands of equal width, not blended.
-   * Why: a gradient between categories reads as a scale (an element theme's C, N, O, S read as a rainbow).
+   * The colors are a theme's categories (its kinds, its groups): side by side as bands of equal width, not blended.
+   * Why: a gradient between categories reads as a scale (a theme's four kinds read as a rainbow).
    */
   bands?: boolean;
   /**
@@ -243,7 +243,7 @@ export interface ColorTileProps {
 }
 
 /**
- * One color on its own, where an icon would sit (a level's color in its row's slot, a chain's color trailing its
+ * One color on its own, where an icon would sit (a level's color in its row's slot, a group's color trailing its
  * check): a tile of the small icon size (`--msui-icon-sm`) in a box the size an icon takes there (`--msui-icon-size`:
  * a row's slot, 16), else a control's square, as an xs icon button's icon (styles §4.1), so it fills a row's slot and
  * ends on the trailing column when it trails; the inline marks' radius (styles §6) and the tiles' faint edge, so a

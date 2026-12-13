@@ -121,10 +121,9 @@ The engine part (`quality-assessment/`, `pae/data.ts`, `pae/associated.ts`) is s
   DB", "Fetching from AlphaFold DB…", "AlphaFold DB failed"), Open (`pae.show`), the primary action "Fetch PAE
   (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's reason
   (`opens.refused`). Its body explains, never acts (one action: the primary): where the PAE comes from and the host,
-  busy, the failure, then what the line does not say (the highest error, the note). Its compact body (under the row in
-  the tree, viewer › Scene › Other rows): the action alone as a small button ("Fetch PAE", then "Open the PAE plot";
-  disabled while fetching or with the policy's reason as its tip), the source named once, on the row's line. Why: Open
-  from the tree without picking the row; a source twice, and a cut label before it, was noise.
+  busy, the failure, then what the line does not say (the highest error, the note). Nothing under the row in the tree (a
+  tree row is data, viewer › Scene › Other rows): the plot opens from the row's Open, a double-click, and the
+  inspector's primary action.
 - **The atom menu row** "Show in PAE" (`model-archive.atom-menu.pae`): on an atom of a structure that may have a PAE;
   `pae.show { target }`.
 

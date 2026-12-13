@@ -30,13 +30,13 @@ function open(props: { form?: CommandFormView; fieldViews?: Record<string, Comma
       category: 'Look',
       params: () => ({
         what: PD.Select('a', PD.arrayToOptions(['a', 'b'])),
-        type: PD.Select('cartoon', PD.arrayToOptions(['cartoon', 'surface', 'spacefill'])),
+        type: PD.Select('outline', PD.arrayToOptions(['outline', 'surface', 'filled'])),
         tint: PD.Text('red'),
         options: PD.Value<Record<string, unknown>>({}, { isHidden: true }),
         size: PD.Color(0 as any),
       }),
       fields: { tint: { format: 'color' } },
-      defaults: () => ({ what: 'a', type: 'cartoon', tint: 'red' }),
+      defaults: () => ({ what: 'a', type: 'outline', tint: 'red' }),
       run: (args) => {
         ran.push(args);
         return {};
@@ -161,7 +161,7 @@ describe('a command’s own form', () => {
     expect(invocation.set('options', { sizeFactor: 2 })).toBe(true);
     expect(invocation.set('nope', 1)).toBe(false);
     await invocation.confirm();
-    expect(ran[0]).toMatchObject({ what: 'a', type: 'cartoon', options: { sizeFactor: 2 } });
+    expect(ran[0]).toMatchObject({ what: 'a', type: 'outline', options: { sizeFactor: 2 } });
   });
 });
 

@@ -55,6 +55,11 @@ export interface StatusPostOptions {
    * A step costly to redo (a load, a removal): it stays longer (status §1, `messageMs`), its Undo within reach.
    */
   readonly costly?: boolean;
+  /**
+   * Said (default true); false: shown (and logged) only, not said (status §1: the part it came from said the same
+   * words, a help view's key change, so one path speaks).
+   */
+  readonly spoken?: boolean;
 }
 
 /** The default time a message stays (ms, status §1): most actions are read at a glance. */
@@ -272,7 +277,7 @@ export class StatusModel extends ReactiveModel {
     };
     batch(() => {
       this.#current.set(message);
-      this.announce(text);
+      if (options.spoken !== false) this.announce(text);
     });
     this.#timers.clearTimeout(this.#fade);
     this.#fade = undefined;

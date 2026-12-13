@@ -10,7 +10,7 @@
 // hidden track draws nothing (the application lists it).
 
 import { SeqRuntime } from '@molstar/seq-core/data';
-import { createSeqSpec } from '@molstar/seq-core/lang';
+import { createSeqSpec, refText } from '@molstar/seq-core/lang';
 import { LettersType, RangesType, TracksLayout } from '@molstar/seq-core/render';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HoverProvider, LegendProvider, NavigateProvider } from '../behaviors/index.js';
@@ -82,7 +82,7 @@ const layersData = (v: SeqViewer) =>
   v.spec.root.value
     .children!.find((c) => c.id === 'views')!
     .children![0].children![0].children!.find((c) => c.id === 'domains')!
-    .children!.map((l) => l.params!.data);
+    .children!.map((l) => refText(l.params!.data));
 const mid = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2];
 
 describe('the "n filtered" chip without the `headers` behavior', () => {

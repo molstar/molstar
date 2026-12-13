@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { OcclusionPyramid } from './compute/cell-cull.js';
@@ -570,6 +571,8 @@ export type CullValues = {
   readonly invariantBoundingSphere?: ValueCell<Sphere3D>;
   /** the transient transform of an object shown moved (`TransformData.uObjectTransform`): the grid moved by it */
   readonly uObjectTransform?: ValueCell<Mat4>;
+  /** the placement `uObjectTransform` applies too, the bounds placed by it already (`DrawnBoundsValues`) */
+  readonly objectPlacement?: ValueCell<Mat4>;
 };
 
 /** The moved copies of instance grids (`getCullGrid`), by the grid's cell */

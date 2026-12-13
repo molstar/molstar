@@ -25,7 +25,7 @@ function serve() {
     const b = Math.min(Number(m[2]), Size - 1);
     return new Response(body.slice(a, b + 1), {
       status: 206,
-      headers: { 'Content-Range': `bytes ${a}-${b}/${Size}` },
+      headers: { 'Content-Range': `bytes ${a}-${b}/${Size}`, ETag: '"p1"' },
     });
   });
   return log;
@@ -43,6 +43,8 @@ describe('policyAssets.openRange', () => {
     const reader = policyAssets(new DefaultAssetManager(), policy);
     const r = await reader.openRange!('https://data.example.org/a.bw', signal);
     expect(r.size).toBe(Size);
+    // the manager's reader's validators, passed through
+    expect(r.validators).toStrictEqual({ etag: '"p1"' });
     const [x] = await r.read([{ offset: 200_000, length: 10 }], signal);
     expect(x).toEqual(body.slice(200_000, 200_010));
     expect(log.length).toBe(2);

@@ -9,6 +9,7 @@
  *
  * - added `ungzip` (every member of a multi-member stream)
  * - added `unzip`'s `only` (one entry read without inflating the rest)
+ * - added `ungzip`'s bound (what the stream's size can hold, `GzipLimits`)
  */
 
 import { writeUint, writeUshort, sizeUTF8, writeUTF8, readUshort, readUint, readUTF8 } from './bin.js';
@@ -208,25 +209,57 @@ export function gzipDeclaredSize(data: Uint8Array): number {
 }
 
 // https://tools.ietf.org/html/rfc1952
+/** What a gzip stream may inflate to, besides what its size can hold (`MaxDeflateRatio`): at most `maxBytes`. */
+export interface GzipLimits {
+  readonly maxBytes: number;
+}
+
 /**
  * The inflated bytes of a gzip stream: every member of it, joined (several members: BGZF's blocks, `cat a.gz b.gz`).
- * Into `buf` when given, never past it. A member cut short, or bytes after a member that are not one, throw.
+ * Into `buf` when given, never past it; else at most what the stream's size can hold (`MaxDeflateRatio`) and
+ * `limits.maxBytes`: a declared size (ISIZE) past either is never allocated (BGZF's summed sizes are refused), and an
+ * output that grows past either is stopped there. A member cut short, or bytes after a member that are not one, throw.
  */
-export async function ungzip(runtime: RuntimeContext, file: Uint8Array<ArrayBuffer>, buf?: Uint8Array<ArrayBuffer>) {
+export async function ungzip(
+  runtime: RuntimeContext,
+  file: Uint8Array<ArrayBuffer>,
+  buf?: Uint8Array<ArrayBuffer>,
+  limits?: GzipLimits,
+) {
+  const most = buf ? buf.length : gzipBound(file, limits);
   // The platform's gzip decoder checks the CRC-32 and the size itself, where the path below runs a CRC-32 in JS over
   // the output (perf-audit-2 01/P1). It refuses several members (trailing junk), so a BGZF file, told by its first
   // block's size, goes to the members' path at once; a file it refuses otherwise (plain members, a wrong CRC,
   // truncated) takes that path too.
   const first = gzipMemberHeader(file, 0);
   const several = first?.bsize !== undefined && first.bsize + 1 < file.length;
-  if (!several && checkCompressionStreamSupport('gzip')) {
+  // a declared size past the bound is never allocated: the trailer may be junk after a member, so such a stream goes to
+  // the members' path, which finds each member's own and stops a grown output at the bound
+  const declared = buf ? buf.length : gzipDeclaredSize(file);
+  if (!several && declared <= most && checkCompressionStreamSupport('gzip')) {
     try {
-      return await inflateStream(runtime, file, 'gzip', buf ?? new Uint8Array(gzipDeclaredSize(file)));
+      return await inflateStream(runtime, file, 'gzip', buf ?? new Uint8Array(declared));
     } catch (e) {
       if (Task.isAbort(e)) throw e;
     }
   }
-  return ungzipMembers(runtime, file, buf);
+  return ungzipMembers(runtime, file, buf, most, limits);
+}
+
+/** The most a gzip stream of this size may inflate to: what deflate can hold (`MaxDeflateRatio`), and `maxBytes`. */
+function gzipBound(file: Uint8Array, limits: GzipLimits | undefined) {
+  const held = file.length * MaxDeflateRatio + 1024;
+  return limits ? Math.min(held, limits.maxBytes) : held;
+}
+
+/** Refuses BGZF's summed sizes over what the stream can hold or over `maxBytes`, before they are allocated. */
+function checkGzipDeclared(size: number, file: Uint8Array, limits: GzipLimits | undefined, what: string) {
+  if (size > file.length * MaxDeflateRatio + 1024) {
+    throw new Error(`${what} ${size} bytes inflated, more than ${file.length} compressed bytes can hold`);
+  }
+  if (limits && size > limits.maxBytes) {
+    throw new Error(`${what} ${size} bytes inflated, over the bound of ${limits.maxBytes} bytes`);
+  }
 }
 
 /**
@@ -287,7 +320,13 @@ function zerosFrom(file: Uint8Array, o: number) {
  * inflated as one member with its own ISIZE, into one output: the caller's buffer, a buffer of the ISIZEs' sum (BGZF),
  * else one grown by doubling (amortized, never a buffer a member).
  */
-async function ungzipMembers(runtime: RuntimeContext, file: Uint8Array<ArrayBuffer>, buf?: Uint8Array<ArrayBuffer>) {
+async function ungzipMembers(
+  runtime: RuntimeContext,
+  file: Uint8Array<ArrayBuffer>,
+  buf: Uint8Array<ArrayBuffer> | undefined,
+  most: number,
+  limits: GzipLimits | undefined,
+) {
   // When every member has its BSIZE (BGZF), the whole size is the sum of their ISIZEs, known before inflating
   if (!buf) {
     let total = 0;
@@ -300,18 +339,17 @@ async function ungzipMembers(runtime: RuntimeContext, file: Uint8Array<ArrayBuff
       o = end;
     }
     if ((o === file.length || zerosFrom(file, o)) && o > 0) {
-      if (total > file.length * MaxDeflateRatio + 1024) {
-        throw new Error(`gzip members declare ${total} bytes inflated, more than ${file.length} bytes can hold`);
-      }
+      checkGzipDeclared(total, file, limits, 'gzip members declare');
       buf = new Uint8Array(total);
     }
   }
   const growable = !buf;
   // the output and how much of it is written; a growable one starts at a few times the file, at most 1 MiB
-  const out = { buf: buf ?? new Uint8Array(Math.min(file.length * 4, 1 << 20)), off: 0 };
+  const out = { buf: buf ?? new Uint8Array(Math.min(file.length * 4, 1 << 20, most)), off: 0 };
   const reserve = (n: number) => {
     if (out.off + n <= out.buf.length) return;
     if (!growable) throw new Error(`inflates past its declared ${out.buf.length} bytes`);
+    if (out.off + n > most) throw new Error(`inflates past its bound of ${most} bytes`);
     const next = new Uint8Array(Math.max(out.buf.length * 2, out.off + n));
     next.set(out.buf.subarray(0, out.off));
     out.buf = next;
@@ -345,7 +383,7 @@ async function ungzipMembers(runtime: RuntimeContext, file: Uint8Array<ArrayBuff
       await inflateMember(runtime, file.subarray(h.data, end - 8), member, false);
       out.off += member.off;
     } else {
-      const { used } = await inflateMember(runtime, file.subarray(h.data), out, growable);
+      const { used } = await inflateMember(runtime, file.subarray(h.data), out, growable, most);
       end = h.data + used + 8;
       if (end > file.length) throw new Error(`the gzip member at byte ${o} is cut short`);
     }

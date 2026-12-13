@@ -23,6 +23,14 @@ export interface AssetRangeReader {
   /** The asset's size in bytes, known after open (`Content-Range` total, `stat`, `Blob.size`). */
   readonly size: number;
   /**
+   * The validators of the revision read, known after open and constant for the reader's life (a change between pages
+   * is refused): HTTP's `ETag` and `Last-Modified` as the server sent them (a weak `W/` tag kept), a `File`'s or a
+   * `file://` URL's modification time as an HTTP date. A field the source does not give, or a cross-origin server does
+   * not expose, is absent; the whole-asset fallback gives none. Readers of one asset share one object. A consumer
+   * compares them, with `size`, across opens.
+   */
+  readonly validators: { readonly etag?: string; readonly lastModified?: string };
+  /**
    * One result per range, in order, each a copy-free view of cached pages where one page covers it. Ranges past the
    * end are clipped; an empty result is a zero-length array. Rejects as aborted with the signal's reason.
    */

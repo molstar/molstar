@@ -58,8 +58,8 @@ export interface ChoicesProps {
 }
 
 /**
- * A labelled row of equal-width choices (quick styles: Default, Cartoon, Spacefill, Surface; wiggle: Dynamics,
- * Uncertainty, Clear), at control height, each row of them a form row (styles §4): equal columns that share the width,
+ * A labelled row of equal-width choices (quick styles: Default, Outline, Filled, Smooth; motion: Drift,
+ * Jitter, Clear), at control height, each row of them a form row (styles §4): equal columns that share the width,
  * each at least as wide as the widest choice, wrapping into more rows when they do not fit; a label is never cut. With `active`, a single-select group (WAI-ARIA radio group: `role="radio"`, `aria-checked`, a
  * roving tab stop on the checked choice, else the first enabled; `radioGroup`): a change rewrites the two choices it
  * concerns. Without it, plain buttons.

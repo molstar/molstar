@@ -15,7 +15,7 @@ import type { StructViewContext } from '@molstar/struct-viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
-import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
+import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { RowMore, ViewEmpty, ViewToolbar, viewPart } from '@molstar/ui/shell/view-frame';
 import { type KinemageRow, KinemagePanelModel } from './panel-model.js';
@@ -43,7 +43,8 @@ function menuAt(model: KinemagePanelModel, row: KinemageRow, anchor: HTMLElement
 /** A row as Scene draws one: the eye, then the "…". */
 function rowView(model: KinemagePanelModel, row: KinemageRow): TreeRowView {
   const eye = model.hasEye(row) ? row : undefined;
-  const label = row.type === 'master' ? `Turn ${row.label} on or off` : `Show or hide ${row.label}`;
+  // an eye as Scene's (ui's styles §10): one name, pressed while shown, `aria-pressed` its state
+  const label = `Visibility of ${row.label}`;
   const trailing = (
     <span style="display: contents;">
       {eye ? (
@@ -52,6 +53,8 @@ function rowView(model: KinemagePanelModel, row: KinemageRow): TreeRowView {
           size="xs"
           title={label}
           aria-label={label}
+          pressed={eye.visible}
+          data-eye=""
           rowState={new State(!eye.visible)}
           busy={model.pending.busy(row.key)}
           onClick={(e: MouseEvent) => {
@@ -133,7 +136,11 @@ export const KinemagePanel = domView<StructViewContext>(({ ctx }) => {
               expandable={(r) => r.expandable}
               expanded={model.expanded}
               onToggle={(r, open) => model.setOpen(r, open)}
-              selected={model.picked}
+              selection={selectionOfOne(model.picked, {
+                rows: () => model.rows.value.map((r) => r.key),
+                pick: (key) => model.picked.set(key),
+                unpick: () => model.picked.set(undefined),
+              })}
               place={(r) => [r.posinset, r.setsize]}
               onPick={(r) => void model.pick(r)}
               onActivate={(r) => void model.activate(r)}

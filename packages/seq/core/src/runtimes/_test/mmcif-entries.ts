@@ -11,7 +11,7 @@ import { validateAndNormalize } from '@molstar/core/repr/schema';
 import type { CategoryColumn, Node } from '@molstar/core/repr/tree';
 import { parseCifText } from '@molstar/io/reader/cif/text/parser';
 import type { CifFrame } from '@molstar/io/reader/cif/data-model';
-import { checkDataNode, SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seq-core/lang';
+import { checkDataNode, refText, SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seq-core/lang';
 import { expect } from 'vitest';
 import { DefaultOpenLimits, type OpenedSource } from '../../data/protocol.js';
 import { type MmcifOptions, openMmcif } from '../mmcif.js';
@@ -74,7 +74,7 @@ export function summary(source: OpenedSource): Summary {
             ? values(c.children![0].params!.labels as CategoryColumn).filter((x) => x !== null)
             : [];
           out.units[c.id!] =
-            `of ${q.of.split(' ').pop().slice(0, -1).replace(/"/g, '')} auth ${q.auth_chain} observed ${runs(q.observed)} labels ${labels[0]}..${labels[labels.length - 1]} (${labels.length})`;
+            `of ${refText(q.of)!.split(' ').pop()!.slice(0, -1).replace(/"/g, '')} auth ${q.auth_chain} observed ${runs(q.observed)} labels ${labels[0]}..${labels[labels.length - 1]} (${labels.length})`;
         } else if (c.kind === 'pairs') for (const t of values(q.rows.type)) out.links[t!] = (out.links[t!] ?? 0) + 1;
       }
   }

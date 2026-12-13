@@ -37,9 +37,9 @@ const formats: CommandFormats<Ctx> = {
 };
 
 const REPRS: [string, string][] = [
-  ['cartoon', 'Cartoon'],
-  ['sticks', 'Sticks'],
-  ['spacefill', 'Spacefill'],
+  ['outline', 'Outline'],
+  ['spots', 'Spots'],
+  ['solids', 'Solids'],
 ];
 
 function setup(extra: Partial<CommandDefinition<Ctx>> = {}) {
@@ -52,7 +52,7 @@ function setup(extra: Partial<CommandDefinition<Ctx>> = {}) {
     title: 'Show…',
     category: 'Look',
     params: () => ({
-      repr: PD.Select('cartoon', REPRS),
+      repr: PD.Select('outline', REPRS),
       color: PD.Optional(PD.Text('red')) as PD.Any,
       whole: PD.Boolean(true),
       opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
@@ -101,12 +101,12 @@ describe('the sentence and the options', () => {
   it('tells each field empty, required, active, its default and whether it differs from it', () => {
     const { inv } = setup();
     const field = (id: string) => inv.sentence.value.find((f) => f.id === id);
-    expect(field('repr')).toMatchObject({ empty: true, required: true, active: true, defaultDisplay: 'Cartoon' });
+    expect(field('repr')).toMatchObject({ empty: true, required: true, active: true, defaultDisplay: 'Outline' });
     expect(field('color')).toMatchObject({ empty: true, required: false, defaultValue: 'red', defaultDisplay: 'red' });
-    inv.set('repr', 'cartoon');
-    expect(field('repr')).toMatchObject({ value: 'cartoon', display: 'Cartoon', differs: false, active: false });
-    inv.set('repr', 'sticks');
-    expect(field('repr')).toMatchObject({ display: 'Sticks', differs: true });
+    inv.set('repr', 'outline');
+    expect(field('repr')).toMatchObject({ value: 'outline', display: 'Outline', differs: false, active: false });
+    inv.set('repr', 'spots');
+    expect(field('repr')).toMatchObject({ display: 'Spots', differs: true });
     inv.set('whole', false);
     expect(field('whole')).toMatchObject({ display: 'off', differs: true });
     inv.set('opacity', 3);
@@ -123,7 +123,7 @@ describe('the sentence and the options', () => {
     expect(inv.state.value.field).toBe('repr');
     // Drawn once the required fields are set.
     for (const [k, v] of [
-      ['repr', 'sticks'],
+      ['repr', 'spots'],
       ['whole', true],
       ['opacity', 1],
       ['size', 1],
@@ -131,7 +131,7 @@ describe('the sentence and the options', () => {
       inv.set(k, v);
     expect(preview.set).not.toHaveBeenCalled();
     inv.set('quality', 'high');
-    expect(preview.set).toHaveBeenLastCalledWith(expect.objectContaining({ repr: 'sticks', tint: 0xff0000 }));
+    expect(preview.set).toHaveBeenLastCalledWith(expect.objectContaining({ repr: 'spots', tint: 0xff0000 }));
     inv.set('size', 99);
     await inv.confirm();
     expect(checked.at(-1)).toMatchObject({ tint: 0xff0000, size: 99 });
@@ -142,7 +142,7 @@ describe('the sentence and the options', () => {
     expect(inv.options.value.changed).toEqual([]);
     inv.set('tint', 0x00ff00);
     await inv.confirm();
-    expect(ran).toEqual([expect.objectContaining({ repr: 'sticks', size: 1, tint: 0x00ff00 })]);
+    expect(ran).toEqual([expect.objectContaining({ repr: 'spots', size: 1, tint: 0x00ff00 })]);
   });
 
   it('a hidden param is set too; an unknown one is not', () => {
@@ -165,7 +165,7 @@ describe('the sentence and the options', () => {
           name: PD.Text('model'),
           format: PD.Group({}, { label: 'format' }),
           kind: PD.Value<string>('cif', { isHidden: true }),
-          ...(v.kind === 'bcif' ? { compress: PD.Boolean(true) } : {}),
+          ...(v.kind === 'bin' ? { compress: PD.Boolean(true) } : {}),
         }),
         reshapes: ['kind'],
         run: () => ({}),
@@ -176,10 +176,10 @@ describe('the sentence and the options', () => {
     const inv = r.invocation;
     inv.set('name', 'out');
     expect(inv.state.value.fields.map((f) => f.id)).toEqual(['name']);
-    inv.set('kind', 'bcif');
+    inv.set('kind', 'bin');
     expect(inv.state.value.fields.map((f) => f.id)).toEqual(['name', 'compress']);
     expect(inv.values()).toEqual({ name: 'out' });
-    expect(inv.args()).toMatchObject({ name: 'out', kind: 'bcif', compress: true });
+    expect(inv.args()).toMatchObject({ name: 'out', kind: 'bin', compress: true });
     inv.clear('kind');
     expect(inv.state.value.fields.map((f) => f.id)).toEqual(['name']);
   });
@@ -204,17 +204,17 @@ describe('choices of the active field', () => {
     const { inv } = setup();
     expect(inv.choices.value).toMatchObject({ field: 'repr', kind: 'select' });
     expect(inv.choices.value?.items.map((c) => [c.value, c.current])).toEqual([
-      ['cartoon', false],
-      ['sticks', false],
-      ['spacefill', false],
+      ['outline', false],
+      ['spots', false],
+      ['solids', false],
     ]);
-    inv.set('repr', 'sticks', { stay: true });
-    expect(inv.choices.value?.items.filter((c) => c.current).map((c) => c.value)).toEqual(['sticks']);
+    inv.set('repr', 'spots', { stay: true });
+    expect(inv.choices.value?.items.filter((c) => c.current).map((c) => c.value)).toEqual(['spots']);
     inv.type('s');
-    expect(inv.choices.value?.items.map((c) => c.value)).toEqual(['sticks', 'spacefill']);
+    expect(inv.choices.value?.items.map((c) => c.value)).toEqual(['spots', 'solids']);
     expect(inv.state.value.pick).toBe(0);
-    inv.type('spacefill');
-    expect(inv.choices.value?.items[0]?.value).toBe('spacefill');
+    inv.type('solids');
+    expect(inv.choices.value?.items[0]?.value).toBe('solids');
   });
 
   it('a boolean: its two values; a format: its completions, what is typed as read first, and its hint', () => {
@@ -261,15 +261,15 @@ describe('choices of the active field', () => {
   });
 
   it('a text without a format lists nothing; the highlighted choice is previewed', () => {
-    const { inv, preview } = setup({ params: () => ({ name: PD.Text(''), repr: PD.Select('cartoon', REPRS) }) });
+    const { inv, preview } = setup({ params: () => ({ name: PD.Text(''), repr: PD.Select('outline', REPRS) }) });
     expect(inv.choices.value).toMatchObject({ field: 'name', items: [] });
     inv.set('name', 'x');
     inv.move(1);
-    expect(preview.set).toHaveBeenLastCalledWith({ name: 'x', repr: 'cartoon' });
+    expect(preview.set).toHaveBeenLastCalledWith({ name: 'x', repr: 'outline' });
     inv.move(1);
-    expect(preview.set).toHaveBeenLastCalledWith({ name: 'x', repr: 'sticks' });
+    expect(preview.set).toHaveBeenLastCalledWith({ name: 'x', repr: 'spots' });
     inv.point(0);
-    expect(preview.set).toHaveBeenLastCalledWith({ name: 'x', repr: 'cartoon' });
+    expect(preview.set).toHaveBeenLastCalledWith({ name: 'x', repr: 'outline' });
   });
 });
 
@@ -299,7 +299,7 @@ describe('moving between fields', () => {
   it('taking a value moves on to the next empty required field, then the next empty one', () => {
     const { inv } = setup();
     inv.accept(1);
-    expect(inv.values().repr).toBe('sticks');
+    expect(inv.values().repr).toBe('spots');
     expect(inv.state.value.field).toBe('whole');
     expect(inv.state.value.missing).toEqual(['whole', 'opacity', 'size', 'quality']);
   });

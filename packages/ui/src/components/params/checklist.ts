@@ -12,9 +12,9 @@ export const ChecklistSearchPast = 5;
 
 /**
  * What a closed multi-select says (params §3): nothing chosen, `none` (the param's `emptyValue`, else the form's
- * None); every one of two or more, `all` (the form's `everyChosen`: a host's "All representations"); one or two, their
- * names ("Cartoon, Ball & Stick"); more, the count ("3 of 7"). Values outside the options (`other`: a type not listed)
- * are counted after ("Cartoon + 1 other"), and every option is then not all. Why a count past two: names past two
+ * None); every one of two or more, `all` (the form's `everyChosen`: a host's "All drawings"); one or two, their
+ * names ("Outline, Dots & Lines"); more, the count ("3 of 7"). Values outside the options (`other`: a type not listed)
+ * are counted after ("Outline + 1 other"), and every option is then not all. Why a count past two: names past two
  * are cut off in a field a column wide.
  */
 export function checklistSummary(

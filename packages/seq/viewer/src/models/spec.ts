@@ -21,7 +21,7 @@ import {
   type Patch,
   type PatchResult,
 } from '@molstar/core/repr/patch';
-import { hashNode, type Issue, issueOf, type Node, printAddress, resolveAddress } from '@molstar/core/repr/tree';
+import { type Issue, issueOf, type Node, printAddress, resolveAddress, revisionOf } from '@molstar/core/repr/tree';
 import { checkSpecBounds, SeqLanguage, SeqValidateOptions } from '@molstar/seq-core/lang';
 // the change validators are their own entry: reading a spec carries no editing (core _spec, "Checks of a change")
 import { SeqPatchValidator, seqBoundsValidator, seqPatchValidator } from '@molstar/seq-core/lang/changes';
@@ -148,7 +148,8 @@ export function sameIssues(a: readonly Issue[], b: readonly Issue[]): boolean {
 
 const commitOf = (root: Node, parents: readonly string[]): SpecCommit => ({
   root,
-  revision: hashNode(root),
+  // named by both hashes: a remark-only edit is a revision (repr's `revisionOf`)
+  revision: revisionOf(root),
   parents,
 });
 
@@ -201,7 +202,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
   readonly head: ReadonlyState<SpecCommit>;
   /** The committed root (the base an edit patches): what the history checkpoints and a save writes. */
   readonly root: ReadonlyState<Node>;
-  /** The root's hash: equal roots, equal revisions. */
+  /** The root's revision (`revisionOf`, both hashes): equal roots and remarks, equal revisions. */
   readonly revision: ReadonlyState<string>;
   /** A gesture's patch over the root (a drag resizing a track, a theme tried on hover): shown, never saved or in history. */
   readonly preview: ReadonlyState<Patch | undefined>;
@@ -459,7 +460,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
         conflicts: m.conflicts,
         partial: m.partial,
       };
-    if (m.root === head.root || hashNode(m.root) === head.revision)
+    if (m.root === head.root || revisionOf(m.root) === head.revision)
       return { ok: true, changed: false, commit: head, changes: NoChanges, issues: m.issues, rebased: true };
     // `merge3` infers no move: theirs' own, where they still stand (the session follows them as the refs did)
     const moved = theirs.changes.moved.filter(
@@ -528,7 +529,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
     if (bounded.length) return 'out-of-bounds';
     // before the commit, so what listens to the new root already sees a loaded spec
     this._loaded.set(true);
-    if (next === head.root || hashNode(next) === head.revision) {
+    if (next === head.root || revisionOf(next) === head.revision) {
       this._compose();
       return false;
     }

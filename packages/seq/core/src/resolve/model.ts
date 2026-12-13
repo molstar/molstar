@@ -30,7 +30,7 @@ import {
   type SystemInfo,
 } from '@molstar/seq-core/data';
 import { channelSource } from '@molstar/seq-core/data/channels';
-import { type SeqKinds, SeqLanguage } from '@molstar/seq-core/lang';
+import { refsAsText, type SeqKinds, SeqLanguage } from '@molstar/seq-core/lang';
 import {
   type ItemsRead,
   type Location,
@@ -498,7 +498,8 @@ export function resolveSpec(spec: Node, options: ResolveOptions = {}): StaticMod
   return build(spec, options, (_, make) => make());
 }
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /** The kinds a data reference to a system takes: a sequence, a molecule's residues, a unit of a complex. */
 const SystemRefs: readonly string[] = SeqLanguage.kinds.map.params.from.kinds.filter((k) => k !== 'assembly');

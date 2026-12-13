@@ -58,6 +58,24 @@ export interface FetchDataParams<T extends DataType = 'string'> {
   maxBytes?: number;
 }
 
+/**
+ * A download the server answered with a status that is not a success (`status`, outside 200–399): the status as data,
+ * so a caller tells a 404 from a 500 without reading the message, which stays `Download failed with status code N`.
+ */
+export class HttpStatusError extends Error {
+  /** The error's kind, for callers that tell errors apart by a code. */
+  readonly code = 'http-status';
+  constructor(
+    /** The HTTP status the server answered. */
+    readonly status: number,
+    /** The URL of the download. */
+    readonly source?: string,
+  ) {
+    super(`Download failed with status code ${status}`);
+    this.name = 'HttpStatusError';
+  }
+}
+
 /** A body or file is larger than `maxBytes` (`FetchDataParams`). */
 export class SizeLimitExceeded extends Error {
   constructor(
@@ -311,7 +329,7 @@ function fetchDataInternal<T extends DataType>(
       }
       if (signal?.aborted) throw signalAborted(signal);
       if (!(response.status >= 200 && response.status < 400)) {
-        throw new Error(`Download failed with status code ${response.status}`);
+        throw new HttpStatusError(response.status, url);
       }
       const data = await readResponseBody(ctx, 'Downloading...', response, signal, limits?.maxBytes, url);
 

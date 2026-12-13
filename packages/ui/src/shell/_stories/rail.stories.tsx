@@ -11,6 +11,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, page, story } from '../../_stories/support.js';
 import type { Child } from '../../dom/index.js';
 import { domView } from '../../dom/index.js';
+import { findView } from '../layout.js';
 import { ViewEmpty, ViewStack } from '../view-frame.js';
 import { type DemoOptions, DemoShell } from './demo.js';
 
@@ -123,5 +124,35 @@ export const States = stage(() => (
       <RailBox label="Folded" height={560} />
     </div>
     <Note>Right-click a rail button (or Shift+F10 on it) for its menu: Hide, Show a hidden view, Reset layout.</Note>
+  </>
+));
+
+/**
+ * A changed view's mark (shell §3.2, `ShellModel.markChanged`): an accent dot at the top right of the view's rail button
+ * and of its tab while something changed in it out of sight, read in the button's name ("Help, changed"); gone when the
+ * view shows. Help (the rail's foot) and Inspect (a tab behind Loading) are marked; Layers shows, so marking it does
+ * nothing. Press Help or the Inspect tab: its mark goes.
+ */
+export const Changed = stage(() => (
+  <>
+    <div style={row}>
+      <RailBox
+        label="Help and Inspect changed"
+        height={560}
+        width={560}
+        options={{
+          setup: (s) => {
+            s.show('layers');
+            s.splitBelow('loading');
+            const lower = s.layout.value;
+            const group = findView(lower, 'loading')?.group.id;
+            if (group) s.move('inspect', { kind: 'tab', group });
+            s.select('loading');
+            for (const ref of ['help', 'inspect', 'layers']) s.markChanged(ref);
+          },
+        }}
+      />
+    </div>
+    <Note>The mark only says "look here"; a badge (a count the app keeps) is drawn over it when a view has both.</Note>
   </>
 ));

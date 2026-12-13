@@ -18,6 +18,7 @@ import { applyProps, propsOfLook } from '../view-props.js';
 import { testStructPlugin } from '../../../testing.js';
 import { DeviceParams } from '../device.js';
 import { standInCanvasHost } from './stand-in.js';
+import { fakeImagePass, withImagePass } from '../../../testing-canvas.js';
 
 let p: SceneTestPlugin;
 beforeAll(async () => {
@@ -321,7 +322,7 @@ describe('the background follows the theme unless the person set one (plugin ›
     await p.settle();
     expect(p.models.canvas.shownBackground().value).toBe(0x000000);
     // a host's edit is not the person's: the theme's still shows over it
-    await p.plugin.commands.run('canvas.set', { look: { background: { color: 0x336699 } } });
+    await p.plugin.commands.run('canvas.set', { look: { background: { color: 0x336699 } } }, { origin: 'host' });
     await p.settle();
     expect(p.models.canvas.shownBackground().value).toBe(0x000000);
     // the person picks white, the defaults' color: theirs all the same
@@ -340,6 +341,43 @@ describe('the background follows the theme unless the person set one (plugin ›
     expect(p.models.canvas.shownBackground().value).toBe(0xffffff);
     await p.plugin.behaviors.setEnabled(id, false);
     await p.settle();
+  });
+
+  it("a run with no origin is a person's (the runner's rule): a look row's edit, its transaction, keeps the color", async () => {
+    const id = 'look.behavior.background-follows-ui';
+    await p.plugin.behaviors.setEnabled(id, true);
+    p.models.settings.setUiTheme('dark');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
+    // the row's edit: `models.canvas.edit`, sent as `canvas.set` with the gesture and no origin
+    const tx = p.models.canvas.edit(undefined, 'background.color');
+    tx.update(0x336699);
+    await tx.commit();
+    await p.settle();
+    expect(p.models.canvas.look().value.background.color).toBe(0x336699);
+    expect(p.models.canvas.backgroundSet().value).toBe(true);
+    expect(p.models.canvas.shownBackground().value).toBeUndefined();
+    await p.run('history.undo');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
+    await p.plugin.behaviors.setEnabled(id, false);
+    await p.settle();
+  });
+});
+
+describe('a transparent background (plugin › Canvas › Look and device)', () => {
+  it('the canvas shows checkers behind it; an image exported has none, only the transparency', async () => {
+    const fake = fakeImagePass();
+    const standIn = withImagePass(standInCanvasHost([320, 200]), fake);
+    await p.plugin.attachCanvas(standIn.host);
+    await p.run('canvas.set', { look: { background: { transparent: true } } });
+    await p.settle();
+    // the canvas's element draws the checkers (the device's default, on)
+    expect(standIn.props).toMatchObject({ transparentBackground: true, checkeredTransparentBackground: true });
+    await p.run('export.image', { size: { width: 64, height: 48 } });
+    // the export's pass: transparent, nothing of the checkers (the engine draws them in the element's style only)
+    expect(fake.props.at(-1)).toMatchObject({ transparentBackground: true });
+    expect(fake.props.at(-1)).not.toHaveProperty('checkeredTransparentBackground');
   });
 });
 

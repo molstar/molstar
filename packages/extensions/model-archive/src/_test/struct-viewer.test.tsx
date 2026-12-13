@@ -472,6 +472,15 @@ describe("the plot's gestures", () => {
   });
 });
 
+/** The tree rows drawn under `row` (deeper, before the next row at its level or above): none for a data row. */
+function rowsUnder(tree: HTMLElement, row: HTMLElement): HTMLElement[] {
+  const items = [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  const level = (r: HTMLElement) => Number(r.getAttribute('aria-level'));
+  const after = items.slice(items.indexOf(row) + 1);
+  const end = after.findIndex((r) => level(r) <= level(row));
+  return end < 0 ? after : after.slice(0, end);
+}
+
 describe('Scene\'s other row "PAE"', () => {
   const scene = () => el!.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
   const rowOf = (key: string) =>
@@ -487,7 +496,6 @@ describe('Scene\'s other row "PAE"', () => {
     await settle();
     await settle();
   }
-  const compactOf = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`);
   /** The PAE pane opened in the panel's place (viewer › Layout): Scene shown again. */
   async function showScene() {
     await viewer!.run('view.open', { view: 'scene' });
@@ -518,40 +526,22 @@ describe('Scene\'s other row "PAE"', () => {
     expect(primary().textContent).toContain('Open the PAE plot');
   });
 
-  it('the compact body under the row (viewer › Scene › Other rows): the action alone, the source once on the row; refused, disabled with the reason', async () => {
+  it('a tree row is data (viewer › Scene › Other rows): nothing under the row; its Open fetches and opens, never picking it', async () => {
     await sceneOf(withoutScore(afdbCif()), recordingAssets(afdbAnswers(residuesOf())));
     await pick();
-    const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`)!;
-    // the row keeps its icon (it does not open); its compact body is under it
+    // the row keeps its icon (it does not open), and the next row is not under it
     expect(paeRow()!.getAttribute('aria-expanded')).toBeNull();
-    expect(paeRow()!.textContent).toContain('Not loaded · AlphaFold DB');
-    expect(compact().textContent?.trim()).toBe('Fetch PAE');
+    expect(rowsUnder(scene(), paeRow()!)).toEqual([]);
     // another row picked (the structure's), so the press below shows whether it picks
     await click(scene().querySelector<HTMLElement>(`[data-scene-key="${structures()[0]}"]`));
-    // its Open's press is its own: the row is not picked by it
-    await click(button(compact(), 'Fetch PAE'));
+    // the row's own Open (its trailing button): fetches and opens, its press its own
+    await click(buttons(paeRow()!).find((b) => b.getAttribute('aria-label') === 'Open the PAE plot')!);
     await plugin!.settle();
     await settle();
     await showScene();
     expect(paeRow()!.getAttribute('aria-selected')).toBe('false');
     expect(paeRow()!.textContent).toContain('6 residues · 1 chain');
-    expect(compact().textContent?.trim()).toBe('Open the PAE plot');
     expect(viewer!.panes.value).toContain(PaePlaceIds.pane);
-    expect(button(compact(), 'Open the PAE plot')).toBeTruthy();
-  });
-
-  it("the compact body's Open, refused: disabled with the reason as its tip", async () => {
-    const listed = embeddedSecurityDefaults({ hosts: ['example.org'] });
-    await sceneOf(afdbCif(), recordingAssets(afdbAnswers(residuesOf())), {
-      host: 'embedded',
-      embedded: { ...embeddedSecurityDefaults(), person: listed.file },
-    });
-    await pick();
-    const compact = scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`)!;
-    const open = buttons(compact).find((b) => /Fetch PAE/.test(b.textContent ?? ''))!;
-    expect(compact.textContent?.trim()).toBe('Fetch PAE');
-    expect(open.disabled).toBe(true);
-    expect(open.getAttribute('data-tip')).toContain('alphafold.ebi.ac.uk');
   });
 
   it('1TQN: no PAE row', async () => {
@@ -573,7 +563,6 @@ describe('Scene\'s other row "PAE"', () => {
     const row = paeRow()!;
     expect(row).toBeTruthy();
     expect(row.textContent).toContain('Not available: This model has no PAE');
-    expect(compactOf()).toBeNull();
     expect(buttons(row).find((b) => b.getAttribute('aria-label') === 'Open the PAE plot')!.disabled).toBe(true);
     expect(viewer!.status.log.entries.value.filter((e) => e.text.includes('has no PAE'))).toHaveLength(1);
   });

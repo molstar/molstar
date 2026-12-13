@@ -178,3 +178,51 @@ describe('a menu action says whether its menu is open', () => {
     root.remove();
   });
 });
+
+describe('the app’s data-* attributes', () => {
+  it('Button writes them; a reactive one is followed, undefined removes it; its own stay its', () => {
+    const key = new State<string | undefined>('first');
+    const b = mount(() => <Button title="Run" icon="play" data-testid="run" data-key={key} data-tip="ignored" />);
+    expect(b.getAttribute('data-testid')).toBe('run');
+    expect(b.getAttribute('data-key')).toBe('first');
+    // its own tip is its title's
+    expect(b.getAttribute('data-tip')).toBe('Run');
+    key.set('second');
+    expect(b.getAttribute('data-key')).toBe('second');
+    key.set(undefined);
+    expect(b.hasAttribute('data-key')).toBe(false);
+    key.set('back');
+    expect(b.getAttribute('data-key')).toBe('back');
+  });
+
+  it('OverlayButton writes them, a reactive one followed', () => {
+    const at = new State<string | undefined>('corner');
+    const b = mount(() => <OverlayButton label="Remove" data-box="3" data-at={at} />);
+    expect(b.getAttribute('data-box')).toBe('3');
+    expect(b.getAttribute('data-at')).toBe('corner');
+    at.set(undefined);
+    expect(b.hasAttribute('data-at')).toBe(false);
+  });
+
+  it('an ActionToolbar item writes them on its button; data-action stays the toolbar’s', () => {
+    const kind = new State<string | undefined>('a');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <ActionToolbar
+          label="Actions"
+          actions={[{ id: 'cut', label: 'Cut', icon: 'scissors', run() {}, 'data-kind': kind, 'data-action': 'mine' }]}
+        />
+      ),
+      container,
+    );
+    const b = container.querySelector('button')!;
+    expect(b.getAttribute('data-kind')).toBe('a');
+    expect(b.dataset.action).toBe('cut');
+    kind.set('b');
+    expect(b.getAttribute('data-kind')).toBe('b');
+    kind.set(undefined);
+    expect(b.hasAttribute('data-kind')).toBe(false);
+  });
+});

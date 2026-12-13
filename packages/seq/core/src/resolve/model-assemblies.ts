@@ -8,6 +8,7 @@
 // `resolveAssemblies`; before it, each assembly pending (its sources named, nothing derived) and the chunk's load the
 // model waits on; a failed load said once, never retried by a resolve.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { exactAddress, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
 import type { Coverage } from '@molstar/seq-core/data';
 import { type AssemblyEntry, genomeLoaded, genomeLoadFailure, loadGenome, pendingAssembly } from './genome.js';
@@ -31,7 +32,8 @@ export interface AssemblyBuild {
   readonly issues: Issue[];
 }
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /** The assemblies by address (their systems added to the build's), and the genome chunk's load while it is awaited. */
 export function resolveAssemblies(b: AssemblyBuild): {

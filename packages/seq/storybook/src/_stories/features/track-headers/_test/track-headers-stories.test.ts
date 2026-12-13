@@ -123,7 +123,7 @@ describe('the built-ins on p53', () => {
       }
     }
     expect(menuLine(v, trackOf(v, 'letters').target)).toBe(
-      'Hide track, Color, Move down | Show hidden, Reverse, Collapse or expand hidden stretches',
+      'Hide track, Color, Move down | Show hidden, Reverse, Collapse or expand hidden stretches, Fold',
     );
   });
 

@@ -8,7 +8,19 @@
 // in. DOM-free: targets are read through `getAttribute`, `tagName`, `parentNode` where they have them.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import { chordId, chordMatches, codeKey, isPlainChord, type KeyEventLike, typesNothing } from './keys.js';
+import {
+  attributeOf,
+  chordId,
+  chordMatches,
+  codeKey,
+  editsText,
+  isFieldChord,
+  isPlainChord,
+  type KeyEventLike,
+  modifiersMatch,
+  typesNothing,
+  typesText,
+} from './keys.js';
 import type { CommandDefinition, KeyBindings, KeyChord, KeymapStore } from './types.js';
 
 /** The attribute that names a key scope on an element around the focus (commands §6.2). */
@@ -26,19 +38,29 @@ export interface KeymapLayers {
   readonly user: KeyBindings;
 }
 
-/** Commands on one key in one scope: only the first that can run takes it. */
+/**
+ * Commands on one key in one scope and context: the first registered that can run takes it (a refusing one before it
+ * hands on to it); refused only when none can run (commands §6.2, §6.4).
+ */
 export interface KeyConflict<Ctx> {
   chord: KeyChord;
   scope: string;
+  /** The key context they share (commands §6.2), if any. */
+  context?: string;
   commands: readonly CommandDefinition<Ctx>[];
 }
 
 type Keyed = Pick<CommandDefinition<unknown>, 'id' | 'shortcut'>;
 
-/** One key in a scope and globally: inside the scope `runs` takes it first, `shadowed` only elsewhere (commands §6.4). */
+/**
+ * One key in a scope (or a context) and globally: inside the scope (while the context is active) `runs` takes it first,
+ * `shadowed` only elsewhere (commands §6.4).
+ */
 export interface KeyShadow<Ctx> {
   chord: KeyChord;
   scope: string;
+  /** The key context `runs` works in (`scope` then `global`), if the shadow is a context's. */
+  context?: string;
   runs: CommandDefinition<Ctx>;
   shadowed: readonly CommandDefinition<Ctx>[];
 }
@@ -46,6 +68,11 @@ export interface KeyShadow<Ctx> {
 /** Where a command's key works: `global` unless it names a scope. */
 export function scopeOf(command: { scope?: string }): string {
   return command.scope && command.scope !== 'global' ? command.scope : 'global';
+}
+
+/** The key context a command's key works in (commands §6.2), if any. */
+export function contextOf(command: { context?: string }): string | undefined {
+  return command.context || undefined;
 }
 
 /** A chord as stored, or undefined when it is none (an object with a non-empty string `key`). */
@@ -153,26 +180,33 @@ export class Keymap {
     this.#setUser({});
   }
 
-  /** Commands sharing a key in one scope; a scoped command over a global one is not a conflict (commands §6.4). */
+  /**
+   * Commands sharing a key in one scope and context; a scoped or a context's command over a global one is not a
+   * conflict (commands §6.4).
+   */
   conflicts<Ctx>(commands: readonly CommandDefinition<Ctx>[]): KeyConflict<Ctx>[] {
-    const by = new Map<string, { chord: KeyChord; scope: string; commands: CommandDefinition<Ctx>[] }>();
+    const by = new Map<string, KeyConflict<Ctx> & { commands: CommandDefinition<Ctx>[] }>();
     for (const c of commands) {
       const scope = scopeOf(c);
+      const context = contextOf(c);
       for (const chord of this.shortcuts(c)) {
-        const k = `${scope} ${chordId(chord)}`;
+        const k = `${scope} ${context ?? ''} ${chordId(chord)}`;
         const at = by.get(k);
-        if (!at) by.set(k, { chord, scope, commands: [c] });
+        if (!at) by.set(k, { chord, scope, ...(context ? { context } : {}), commands: [c] });
         else if (!at.commands.includes(c)) at.commands.push(c);
       }
     }
     return [...by.values()].filter((x) => x.commands.length > 1);
   }
 
-  /** Keys a scoped command takes inside its scope before the global commands on them (not conflicts). */
+  /**
+   * Keys a scoped command takes inside its scope, or a context's while it is active, before the global commands on them
+   * (not conflicts).
+   */
   shadows<Ctx>(commands: readonly CommandDefinition<Ctx>[]): KeyShadow<Ctx>[] {
     const global = new Map<string, CommandDefinition<Ctx>[]>();
     for (const c of commands)
-      if (scopeOf(c) === 'global')
+      if (scopeOf(c) === 'global' && !contextOf(c))
         for (const k of this.shortcuts(c)) {
           const id = chordId(k);
           const at = global.get(id);
@@ -183,25 +217,28 @@ export class Keymap {
     const seen = new Set<string>();
     for (const c of commands) {
       const scope = scopeOf(c);
-      if (scope === 'global') continue;
+      const context = scope === 'global' ? contextOf(c) : undefined;
+      if (scope === 'global' && !context) continue;
       for (const chord of this.shortcuts(c)) {
         const id = chordId(chord);
         const shadowed = global.get(id);
-        if (!shadowed || seen.has(`${scope} ${id}`)) continue;
-        seen.add(`${scope} ${id}`);
-        out.push({ chord, scope, runs: c, shadowed });
+        const k = `${scope} ${context ?? ''} ${id}`;
+        if (!shadowed || seen.has(k)) continue;
+        seen.add(k);
+        out.push({ chord, scope, ...(context ? { context } : {}), runs: c, shadowed });
       }
     }
     return out;
   }
 
-  /** The other commands that a key would share with this one, in its scope. */
+  /** The other commands that a key would share with this one, in its scope and context. */
   sharing<Ctx>(id: string, chord: KeyChord, commands: readonly CommandDefinition<Ctx>[]): CommandDefinition<Ctx>[] {
     const self = commands.find((c) => c.id === id);
     const scope = self ? scopeOf(self) : 'global';
+    const context = self ? contextOf(self) : undefined;
     const want = chordId(chord);
     return commands.filter((c) => {
-      if (c.id === id || scopeOf(c) !== scope) return false;
+      if (c.id === id || scopeOf(c) !== scope || contextOf(c) !== context) return false;
       return this.shortcuts(c).some((k) => chordId(k) === want);
     });
   }
@@ -222,6 +259,8 @@ interface KeyEntry<Ctx> {
   command: CommandDefinition<Ctx>;
   chord: KeyChord;
   scope: string;
+  /** The key context it works in (commands §6.2), if any. */
+  context: string | undefined;
   /** Its place in the list of commands: the order among hits of one rank. */
   order: number;
 }
@@ -243,6 +282,8 @@ export class KeyIndex<Ctx> {
   #layers: KeymapLayers | undefined;
   #byKey = new Map<string, KeyEntry<Ctx>[]>();
   #bound = new Map<string, KeyChord[]>();
+  /** Event keys in lower case, by key: a named key's `toLowerCase` is a new string at every keydown. */
+  readonly #lower = new Map<string, string>();
 
   constructor(keymap: Keymap) {
     this.#keymap = keymap;
@@ -255,7 +296,13 @@ export class KeyIndex<Ctx> {
     for (let order = 0; order < commands.length; order++) {
       const command = commands[order];
       for (const chord of this.#keymap.shortcuts(command))
-        push(byKey, chord.key.toLowerCase(), { command, chord, scope: scopeOf(command), order });
+        push(byKey, chord.key.toLowerCase(), {
+          command,
+          chord,
+          scope: scopeOf(command),
+          context: contextOf(command),
+          order,
+        });
     }
     const bound = new Map<string, KeyChord[]>();
     for (const layer of [layers.user, layers.app])
@@ -266,10 +313,21 @@ export class KeyIndex<Ctx> {
     this.#bound = bound;
   }
 
+  #lowerOf(key: string): string {
+    let lower = this.#lower.get(key);
+    if (lower === undefined) {
+      lower = key.toLowerCase();
+      // keys are few; a layout that makes many (a dead key's results) only refills it
+      if (this.#lower.size >= 512) this.#lower.clear();
+      this.#lower.set(key, lower);
+    }
+    return lower;
+  }
+
   /** Does a chord of the app's or the person's layer match the event (its command may be one not made yet)? */
   bound(commands: readonly CommandDefinition<Ctx>[], e: KeyEventLike, mac: boolean): boolean {
     this.#at(commands);
-    const key = e.key.toLowerCase();
+    const key = this.#lowerOf(e.key);
     const code = codeKey(e, key);
     return (
       matchesAny(this.#bound.get(key), e, mac) || (code !== undefined && matchesAny(this.#bound.get(code), e, mac))
@@ -278,17 +336,22 @@ export class KeyIndex<Ctx> {
 
   /**
    * The command the event runs (commands §6.1–6.2): among those on its key that the target allows (a text field takes
-   * only ⌘/Ctrl chords without Alt; a control that steps with arrows keeps plain keys) and whose scope is around it,
-   * the nearest scope first, global last, then the first registered; the first that can run, else the nearest.
+   * only ⌘/Ctrl chords without Alt and keeps its editing chords, `fieldKeepsChord`; a control that steps with arrows
+   * keeps plain keys), whose scope is around it and whose context is active: element scopes nearest first, then the
+   * contexts as `active` lists them (the last entered first), global last, then the first registered. The first that can
+   * run takes it. A context's command that cannot run (and does not `yields`) holds its rank: one of a later rank never
+   * takes the key, but another of its own rank that can run does; none can, it is refused. A scoped or global one always
+   * hands on. None taking it, the nearest (refused). The hit is the index's own entry: a keydown allocates nothing.
    */
   find(
     commands: readonly CommandDefinition<Ctx>[],
     e: KeyEventLike,
     mac: boolean,
     blocked: (c: CommandDefinition<Ctx>) => string | undefined,
+    contexts: readonly string[] = NoContexts,
   ): KeyHit<Ctx> | undefined {
     this.#at(commands);
-    const key = e.key.toLowerCase();
+    const key = this.#lowerOf(e.key);
     const code = codeKey(e, key);
     const first = this.#byKey.get(key);
     const second = code !== undefined && code !== key ? this.#byKey.get(code) : undefined;
@@ -297,32 +360,66 @@ export class KeyIndex<Ctx> {
     const path = e.composedPath?.();
     const target = path?.length ? path[0] : e.target;
     const typing = typesText(target);
+    // a text field keeps its editing chords (`fieldKeepsChord`, commands §6.1)
+    if (typing && isFieldChord(e, mac) && editsText(target)) return undefined;
     const owns = !typing && usesKeys(target);
     let hit: KeyEntry<Ctx> | undefined;
     let hitRank = 0;
     let runnable: KeyEntry<Ctx> | undefined;
     let runnableRank = 0;
+    let refused: KeyEntry<Ctx> | undefined;
+    let refusedRank = 0;
     for (let pass = 0; pass < 2; pass++) {
       const bucket = pass === 0 ? first : second;
       if (!bucket) continue;
       for (const at of bucket) {
         const { chord } = at;
-        if ((typing && !typesNothing(chord)) || (owns && isPlainChord(chord)) || !chordMatches(chord, e, mac)) continue;
-        const rank = at.scope === 'global' ? Number.POSITIVE_INFINITY : scopeRank(path, target, at.scope);
+        // its key matched by the bucket (the event's key, then its code): the modifiers are left to check
+        if ((typing && !typesNothing(chord)) || (owns && isPlainChord(chord)) || !modifiersMatch(chord, e, mac))
+          continue;
+        const rank = rankOf(at, path, target, contexts);
         if (rank < 0) continue;
         if (!hit || before(rank, at, hitRank, hit)) {
           hit = at;
           hitRank = rank;
         }
-        if ((!runnable || before(rank, at, runnableRank, runnable)) && !blocked(at.command)) {
+        // the walk's whole rank is read: a refusing command never hides a runnable one of its rank (commands §6.2)
+        if (runnable && !before(rank, at, runnableRank, runnable)) continue;
+        if (!blocked(at.command)) {
           runnable = at;
           runnableRank = rank;
+        } else if (
+          at.context !== undefined &&
+          at.scope === 'global' &&
+          !at.command.yields &&
+          (!refused || before(rank, at, refusedRank, refused))
+        ) {
+          refused = at;
+          refusedRank = rank;
         }
       }
     }
-    const found = runnable ?? hit;
-    return found ? { command: found.command, chord: found.chord } : undefined;
+    if (runnable && (!refused || runnableRank <= refusedRank)) return runnable;
+    return refused ?? hit;
   }
+}
+
+const NoContexts: readonly string[] = [];
+
+/** Where an entry's scope ranks: nearest scopes from 0, then contexts (the last entered first), global last; -1 not. */
+const ContextRanks = 1 << 20;
+function rankOf(
+  at: KeyEntry<unknown>,
+  path: readonly unknown[] | undefined,
+  target: unknown,
+  contexts: readonly string[],
+): number {
+  if (at.context !== undefined) {
+    const c = contexts.indexOf(at.context);
+    if (c < 0) return -1;
+    if (at.scope === 'global') return ContextRanks + c;
+  }
+  return at.scope === 'global' ? Number.POSITIVE_INFINITY : scopeRank(path, target, at.scope);
 }
 
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {
@@ -341,49 +438,22 @@ function before(rank: number, a: KeyEntry<unknown>, bRank: number, b: KeyEntry<u
   return rank < bRank || (rank === bRank && a.order < b.order);
 }
 
-type Node = {
-  tagName?: string;
-  type?: string;
-  isContentEditable?: boolean;
-  getAttribute?(name: string): string | null;
-  parentNode?: unknown;
-  host?: unknown;
-};
-
-function attribute(node: unknown, name: string): string | null {
-  const n = node as Node | null | undefined;
-  return n && typeof n.getAttribute === 'function' ? n.getAttribute(name) : null;
-}
-
 /**
  * How near the scope is to the target (commands §6.2): the index of the first element naming it on the event's composed
  * path (across shadow roots), or, without a path, among the target and its ancestors; -1 when it is not around.
  */
 function scopeRank(path: readonly unknown[] | undefined, target: unknown, scope: string): number {
   if (path?.length) {
-    for (let i = 0; i < path.length; i++) if (attribute(path[i], ScopeAttribute) === scope) return i;
+    for (let i = 0; i < path.length; i++) if (attributeOf(path[i], ScopeAttribute) === scope) return i;
     return -1;
   }
-  let node = target as Node | null | undefined;
+  type Up = { parentNode?: unknown; host?: unknown };
+  let node = target as Up | null | undefined;
   for (let i = 0; node && i < 256; i++) {
-    if (attribute(node, ScopeAttribute) === scope) return i;
-    node = (node.parentNode ?? node.host) as Node | null | undefined;
+    if (attributeOf(node, ScopeAttribute) === scope) return i;
+    node = (node.parentNode ?? node.host) as Up | null | undefined;
   }
   return -1;
-}
-
-const NotText = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit']);
-
-/** Does the target take typed text (a text input, a textarea, a select, an editable element)? */
-function typesText(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const t = target as Node;
-  if (t.isContentEditable) return true;
-  const editable = attribute(t, 'contenteditable');
-  if (editable !== null && editable !== 'false') return true;
-  const tag = t.tagName?.toUpperCase();
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
 }
 
 const KeyRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'option', 'treeitem', 'listbox']);
@@ -391,11 +461,11 @@ const KeyRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'o
 /** Does the target move with the arrow keys itself (a range or radio input, a widget with a role that does)? */
 function usesKeys(target: unknown): boolean {
   if (!target || typeof target !== 'object') return false;
-  const t = target as Node;
+  const t = target as { tagName?: string; type?: string };
   if (t.tagName?.toUpperCase() === 'INPUT') {
     const type = (t.type ?? '').toLowerCase();
     if (type === 'range' || type === 'radio') return true;
   }
-  const role = attribute(t, 'role');
+  const role = attributeOf(t, 'role');
   return role !== null && KeyRoles.has(role);
 }

@@ -28,6 +28,12 @@ export function story(content: () => Child): HTMLElement {
   return el;
 }
 
+/**
+ * The background of a stage's stand-in canvas in the stories: a theme token, so the canvas follows the theme (dark in
+ * dark; the stage's own default is white) and the chrome over it takes its ink from the resolved color (stage §2).
+ */
+export const StandInBackground = 'var(--msui-surface-sunken)';
+
 export const page = 'display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5); max-width: 960px;';
 export const heading =
   'margin: var(--msui-space-3) 0 0; font-size: var(--msui-text-md); line-height: var(--msui-leading-md); font-weight: var(--msui-weight-strong);';
