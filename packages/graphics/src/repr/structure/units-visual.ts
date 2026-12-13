@@ -156,6 +156,10 @@ interface UnitsVisualBuilder<P extends StructureParams, G extends Geometry> {
     graphics?: GraphicsContext,
     perVertexOnGpu?: boolean,
   ) => void;
+  /**
+   * Releases what a geometry owns on the GPU. Must be idempotent: a geometry made after the visual's destroy is
+   * disposed, and `createGeometry` may have refilled the one the destroy already disposed (its arena, textures)
+   */
   dispose?: (geometry: G) => void;
 }
 
