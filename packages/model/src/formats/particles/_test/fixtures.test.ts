@@ -64,6 +64,32 @@ describe('particle fixtures in data/examples/particles', () => {
     expectUnitRotations(list);
   });
 
+  it('makes a list of instance points as of points: placed, with no rotation', async () => {
+    const location = { x: 1, y: 2, z: 3 };
+    const text = [
+      JSON.stringify({ type: 'instancePoint', location, instance_id: 7 }),
+      JSON.stringify({ type: 'point', location }),
+      JSON.stringify({
+        type: 'orientedPoint',
+        location,
+        xyz_rotation_matrix: [
+          [1, 0, 0],
+          [0, -1, 0],
+          [0, 0, -1],
+        ],
+      }),
+    ].join('\n');
+    const data = unwrap(await parseCryoEtDataPortalNdjson(text).run());
+
+    const all = createParticleListFromCryoEtDataPortalNdjson(data, { pixelSize: 2 });
+    expect(Array.from(all.coordinates)).toEqual([2, 4, 6, 2, 4, 6, 2, 4, 6]);
+    expect(Array.from(all.rotations!)).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0]);
+
+    const instances = createParticleListFromCryoEtDataPortalNdjson(data, { pixelSize: 2, type: 'instancePoint' });
+    expect(instances.count).toBe(1);
+    expect(instances.rotations).toBeUndefined();
+  });
+
   it('reads the RELION STAR file', async () => {
     const cif = unwrap(await CIF.parseText(readText('relion-subtomo.star')).run());
     const data = unwrap(parseRelionStar(cif));
