@@ -191,6 +191,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   pointer-events: none;
   display: flex;
   position: absolute;
+  container-type: inline-size;
 }
 
 .msui-stage-lead {
@@ -198,6 +199,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   gap: var(--msui-space-2);
   flex: 0 auto;
   grid-template-columns: minmax(0, auto);
+  align-content: start;
+  align-self: stretch;
   min-width: 0;
   display: grid;
 }

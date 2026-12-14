@@ -15,6 +15,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 | `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                                           |
 | `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                                               |
 | `toolbar-line-types.ts`                              | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2)             |
+| `stage-card.tsx`, `stage-block.tsx`                  | `StageCard`, the lead's card; `StageBlock`, a block as the line's (§2)                                                      |
 | `stage-tools.ts`                                     | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                                        |
 | `toolbar-line-subject.tsx`                           | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)                        |
 | `toolbar-line-parts.ts`                              | the line's parts: what a fit shows and hides, the focus handed on, the idle hide, the items' plan, `lineButtonWidth` (§3.2) |
@@ -74,6 +75,21 @@ spec's sections (`stage §2`). The code is the truth for how.
 - **The lead stacks** (`lead`): its items one over another (a playback deck over a frames bar), each one line cut on its
   own to the column (an ellipsis, whole on hover, marked as a line's are), the column yielding to the top-right column
   beside it. Why: an app's lead holds several bars at once, and side by side the first was cut to nothing.
+- **The card** (`StageCard`, `stage-card.tsx`): the last item of the lead, under the toolbar line and any deck. Why: the
+  top left has one owner, so nothing is placed by hand over something else.
+  - A title (its region's name), a body, an optional `footer` (a step's arrows), Fold and Close (`onClose`; none, no
+    Close). The body wraps and scrolls: the lead's one exception to a line cut. Why: a caption is read whole.
+  - Its width is a share of the stage (40%, 220 to 320 px: the lead's line is a size container), its height the room the
+    lead has left above the bottom row: the lead is as high as that room, and the card alone shrinks in it. The header
+    and the footer are the line's 36, their buttons 28.
+  - Folded it is its title alone, as high as the line's blocks. Until the person says, it is folded while the stage is
+    compact (`folded`, a state the app may keep, so a card made anew for each step stays as it was left). Why: at 420 px
+    the open card covers half the stage.
+  - What scrolls is a Tab stop, what does not is none; another title is read from its start. Closed with the focus in
+    it, the focus goes to the canvas that takes keys. Escape is not the card's: the app's ladder closes it or not.
+- **A block beside or under the line** (`StageBlock`, `StageBlockWords`, `stage-block.tsx`; a deck, a pane's label): the
+  line's block (§3.2), its buttons and a toolbar in it bare. Why one part: the app draws no surface of its own over the
+  stage.
 - **The top-right column** (`topRight`, `data-msui-stage-top-right`): below the band and the edge, one column at the
   right edge of the lead's line: the hover label first while it is at the top right, then the app's (legends), each its
   own width. Stacked, never overlapping: what is under the label moves down while it shows, and up once it has faded (it
@@ -436,7 +452,7 @@ whether a toolbar is per stage or shared over the main area is the app's.
 | `lineFit`                 | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                               |
 | `CornerStack`             | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`                                                                                                                                                                                                          |
 | `relayHover(from, stage)` | returns its disposer                                                                                                                                                                                                                                                                                          |
-| `StageLabels`             | `more(n)` ("N more"), `fewer` ("Fewer"); `DefaultStageLabels`                                                                                                                                                                                                                                                 |
+| `StageLabels`             | `more(n)` ("N more"), `fewer` ("Fewer"), `fold`, `unfold`, `close` (a card's); `DefaultStageLabels`                                                                                                                                                                                                           |
 | `ToolbarLineLabels`       | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options"), `activity` ("Activity")                                                                                                                                                                                               |
 
 ## Tests

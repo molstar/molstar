@@ -1,0 +1,78 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The card (stage §2, The card): a block over the stage whose body is read whole: the lead's one item that wraps. Its
+   width a share of the stage (the lead's line is the container), its height the room the lead has left: the body
+   shrinks and scrolls, the header and the footer stay. Folded it is the header, as high as the line's blocks. */
+.card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  width: clamp(calc(55 * var(--msui-unit)), 40cqi, calc(80 * var(--msui-unit)));
+  min-height: calc(9 * var(--msui-unit));
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  color: var(--msui-text);
+  white-space: normal;
+  /* nothing in it reaches past it but what is meant to (a ring, a shadow): no clip */
+  overflow: visible;
+}
+
+/* The header and the footer: the line's 36, their buttons 28, the block's pad around them; the title as far in as a
+   button's words. */
+.header,
+.footer {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  box-sizing: border-box;
+  height: calc(9 * var(--msui-unit));
+  padding: 0 var(--msui-surface-pad);
+
+  & button {
+    --msui-button-height: calc(7 * var(--msui-unit));
+  }
+
+  /* Fold is not a pressed button while the card is open: its chevron says it */
+  & button[aria-expanded="true"]:not(:hover, :active) {
+    background: none;
+  }
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: var(--msui-space-2);
+  font-weight: var(--msui-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  min-height: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.content {
+  padding: 0 var(--msui-space-3) var(--msui-space-2);
+  color: var(--msui-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  gap: var(--msui-space-1);
+
+  &[hidden] {
+    display: none;
+  }
+}

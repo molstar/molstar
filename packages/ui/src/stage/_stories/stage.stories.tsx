@@ -22,6 +22,7 @@ import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 import { BottomRowDemo } from './bottom-row.js';
+import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
 
 const meta: Meta = { title: 'Stage/Stage' };
@@ -323,3 +324,15 @@ export const Playback: StoryObj = {
       );
     }),
 };
+
+/**
+ * A card at the top left, the last of the lead.
+ *
+ * Try: step with the card's arrows; fold it and close it; turn the deck on; turn Long text on and scroll it; drag First
+ * past Second in the card and press Escape in mid drag; narrow the stage to its least.
+ *
+ * What should happen: the card is under the line, and under the deck where there is one; every block is as high as the
+ * line's; a long text scrolls in the room above the bottom row; Escape in mid drag leaves the card open, and closes it
+ * after; under 480 px wide the card is its title alone until it is unfolded.
+ */
+export const Card: StoryObj = { render: () => story(() => <StageCardDemo />) };

@@ -186,6 +186,8 @@
     var(--msui-stage-edge)
   );
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
+  /* a share of its width is a share of the stage's (the card's) */
+  container-type: inline-size;
   display: flex;
   align-items: flex-start;
   gap: var(--msui-space-2);
@@ -201,6 +203,9 @@
   justify-items: start;
   gap: var(--msui-space-2);
   min-width: 0;
+  /* the room above the bottom row, its height definite: an item that scrolls (the card) shrinks to what is left */
+  align-self: stretch;
+  align-content: start;
 }
 
 :where(.lead) > * {
