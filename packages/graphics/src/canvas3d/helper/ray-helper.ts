@@ -80,7 +80,7 @@ export class RayHelper {
       renderer.update(camera, scene, frame, false, false);
       renderer.prepareCullView(scene.primitives);
       // and the overlay's and the screen layer's for their cameras of it
-      prepareLayerCulls(renderer, camera, helper, frame);
+      prepareLayerCulls(renderer, camera, helper, frame, true);
     }
     this.pickPass.render(this.renderBuilder, renderer, camera, scene, helper, frame, false);
     // a page store's picks resolved before they are read (`PickPass.resolvePaged`); its kernel compiling, none picked

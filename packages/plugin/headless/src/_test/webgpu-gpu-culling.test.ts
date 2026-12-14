@@ -739,17 +739,31 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       expect(r.renderObjects.some((o) => isMergedRenderObject(o))).toBe(true);
       const pixelRatio = canvas.graphics.pixelRatio;
       let time = now();
-      let picked: number | undefined;
-      // its culling's kernels may compile after the frame's
-      for (let i = 0; i < 20 && picked === undefined; ++i) {
-        canvas.commit(true);
-        canvas.requestDraw();
-        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-        await canvas.graphics.resources.pending.whenReady();
-        const pick = await canvas.asyncIdentify(Vec2.create(Size / 2 / pixelRatio, Size / 2 / pixelRatio))?.wait();
-        picked = pick?.id.objectId;
-      }
-      expect(picked).toBeGreaterThanOrEqual(0);
+      const pickCenter = async () => {
+        let picked: number | undefined;
+        // its culling's kernels may compile after the frame's
+        for (let i = 0; i < 20 && picked === undefined; ++i) {
+          canvas.commit(true);
+          canvas.requestDraw();
+          canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+          await canvas.graphics.resources.pending.whenReady();
+          const pick = await canvas.asyncIdentify(Vec2.create(Size / 2 / pixelRatio, Size / 2 / pixelRatio))?.wait();
+          picked = pick?.id.objectId;
+        }
+        return picked;
+      };
+      const drawn = await pickCenter();
+      expect(drawn).toBeGreaterThanOrEqual(0);
+
+      // only picked, its parts behind the scene too: no frame draws the overlay, the pick culls it for its view, a new one
+      r.setState({ pickOnly: true, occludedAlpha: 1 });
+      canvas.update(r);
+      const { position } = canvas.camera.state;
+      canvas.camera.setState({ position: Vec3.add(Vec3(), position, Vec3.create(4, 3, 0)) }, 0);
+      expect(await pickCenter()).toBe(drawn);
+      r.setState({ pickOnly: false });
+      canvas.update(r);
+
       plugin.renderer.imagePass.setProps({ overlay: true });
       const { data } = await plugin.getImageRaw({ width: Size, height: Size });
       const background = [data[0], data[1], data[2]];

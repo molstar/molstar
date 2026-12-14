@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { prepareOverlayCull } from '../passes/overlay.js';
 import { createRenderBuilder, type PassBuilder } from '../passes/pass-builder.js';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
@@ -132,17 +133,25 @@ export class PickHelper {
       renderer.setPixelRatio(this.pickRatio);
     }
 
+    // the overlay picked but not drawn: no frame culled its objects for the camera (`OverlayPass.render` does where it
+    // draws them), so they are before the eye's pick pass opens
+    const { overlay } = helper;
+    const cullsOverlay = b.drawing && overlay.isPicked && !overlay.isEnabled;
+
     if (StereoCamera.is(camera)) {
       if (b.drawing) renderer.setViewport(pickX, pickY, halfPickWidth, pickHeight);
+      if (cullsOverlay) prepareOverlayCull(renderer, camera.left, helper, f);
       this.pickPass.render(b, renderer, camera.left, scene, helper, f);
 
       // preparing: the right eye draws as the left one
       if (b.drawing) {
         renderer.setViewport(pickX + halfPickWidth, pickY, pickWidth - halfPickWidth, pickHeight);
+        if (cullsOverlay) prepareOverlayCull(renderer, camera.right, helper, f);
         this.pickPass.render(b, renderer, camera.right, scene, helper, f);
       }
     } else {
       if (b.drawing) renderer.setViewport(pickX, pickY, pickWidth, pickHeight);
+      if (cullsOverlay) prepareOverlayCull(renderer, camera, helper, f);
       this.pickPass.render(b, renderer, camera, scene, helper, f);
     }
 
