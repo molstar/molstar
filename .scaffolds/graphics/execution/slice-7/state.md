@@ -9,6 +9,12 @@ Stage 1 built, reviewed and merged on the integration branch; Stage 2's draft no
 ## In progress
 
 Nothing. CANVAS's first stage is merged (`c61b25d1f`), its changelog and breaking entries written.
+Checked on the branch with Dawn: type check passes; graphics and plugin quick, 2 fail of 3377 passing; canvas3d and
+headless medium, 22 fail of 264 passing. By name, every one is in the lane's run of the base (2 quick, 24 medium): the
+GPU's surfaces, on this machine.
+
+The volumes' draft (G22–G24) is written: `drafts/volumes.md`, no code. Two of its claims were read in the code here and
+hold: the plane mode's quad sized in cells (`slice.ts`, `createPlaneImage`), grid mode half a cell off.
 
 ## Owners
 
@@ -16,11 +22,14 @@ None yet.
 
 ## Next
 
-1. Stage 2: the volumes' draft.
+1. GATE 2: the author's answer to `drafts/volumes.md`'s eight questions; then its six parts, the placements first.
 
 ## Blockers and open questions
 
-None. The WebGL image shader's edit was never drawn: no native GL here; look at it in a browser at the gate. Followup: a
+GATE 2 is open: `drafts/volumes.md`. With its first part goes a bug found on the way: `repr/volume/visual.ts`,
+`eachInstance` marks by the loop's index where a loci's instances are not an interval (isosurfaces and whole volumes).
+
+The WebGL image shader's edit was never drawn: no native GL here; look at it in a browser at the gate. Followup: a
 structure representation's `setState({ pickOnly })` does not reach its render objects (a shape's does).
 
 ## Verify

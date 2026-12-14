@@ -8,7 +8,9 @@ Gate 0 answered as recommended; Stage 1 under way; C8 merged (`2ac6ad8ec`).
 
 ## In progress
 
-- 2026-12-14: MATH, strong, the brief's items, on `shared/math`.
+- 2026-12-14: MATH ended, six commits on `shared/math`, C3–C7; its review by a fresh agent is under way. Nothing of it
+  is merged. Its report: quick, heavy and allocation tests, type check, lint and format pass; nothing calls the new
+  exports yet.
 
 ## Owners
 
