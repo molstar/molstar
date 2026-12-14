@@ -10,12 +10,27 @@ import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../../components/button/button.js';
 import { installTooltips } from '../../../components/tooltip/tooltip.js';
 import { type Child, effect, onCleanup } from '../../../dom/index.js';
+import { classes } from '../../../stage/_generated/toolbar-line.module.css.js';
 import type { StageModel } from '../../../stage/stage-model.js';
 
 // What the stage's mocks share: a resizable frame, a raised surface, a drawing.
 
 export const Raised =
-  'background: var(--msui-surface-raised); box-shadow: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float); border-radius: var(--msui-radius-md); color: var(--msui-text);';
+  'background: var(--msui-surface-raised); box-shadow: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float); border-radius: var(--msui-radius-lg); color: var(--msui-text);';
+
+/** A block of the stage's chrome, as the toolbar line draws its own: its height, its buttons', its pad, its edge. */
+export function Block(props: { children: Child; label?: string }) {
+  return (
+    <div
+      class={`${classes.segment} ${classes.options}`}
+      role="group"
+      aria-label={props.label}
+      style="box-sizing: border-box; height: calc(9 * var(--msui-unit)); color: var(--msui-text);"
+    >
+      {props.children}
+    </div>
+  );
+}
 
 export interface Shape {
   readonly id: number;

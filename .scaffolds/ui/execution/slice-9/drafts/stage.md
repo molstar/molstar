@@ -32,6 +32,13 @@ Covers N40–N45 ([sources](../../../sources/README.md)). The mocks: `packages/u
 - **The chip's place is a question**: the line puts it first (stage §3.2), so the tools move right as a tool is picked,
   under the pointer that picked it. The mock puts it after the subject.
 
+- **Every block over the stage is the line's block**: 36 high, its buttons 28, its pad, edge and radius the same; what
+  is drawn beside or under the line (the subject, the deck, a pane's label) uses it and no surface of its own, and a
+  button inside a block is bare, never a block in a block. Why: the author's remark on the mock (2026-12-14): "different
+  height, clipped borders".
+- **A slot never cuts a block's edge or shadow** (stage §2). Why: the author's remark on the same mock, of the
+  background "outside" the block.
+
 ## 4. The panes (N43; mock: Panes)
 
 - **No grid of the stage's own.** The shell's region splits and grids panes, resizes them and fills the area with one

@@ -11,6 +11,7 @@ import { Toolbar } from '../../../components/toolbar/toolbar.js';
 import { SegmentedStrip } from '../../../components/segmented/strip.js';
 import { drag, For, onCleanup } from '../../../dom/index.js';
 import { demoGroups } from '../../../stage/_stories/demo.js';
+import { classes } from '../../../stage/_generated/toolbar-line.module.css.js';
 import { StageModel } from '../../../stage/stage-model.js';
 import { StageToolbar } from '../../../stage/toolbar.js';
 import { Frame, SomeShapes, Toggle } from './stage-support.js';
@@ -80,42 +81,45 @@ export function PanesMock() {
         style="position: absolute; top: var(--msui-space-2); left: var(--msui-space-2);"
         onDblClick={() => full.set(full.value === i ? undefined : i)}
       >
-        <Toolbar
-          elevated
-          captions="beside"
-          groups={[
-            {
-              id: 'label',
-              items: [
-                {
-                  id: 'shows',
-                  icon: 'eye',
-                  title: 'What this pane shows',
-                  caption: shows[i],
-                  menu: [
-                    ...Shows.map((s) => ({
-                      id: s,
-                      label: s,
-                      group: 'shows',
-                      choice: true,
-                      pressed: derive(shows[i], (v) => v === s),
-                      run: () => shows[i].set(s),
-                    })),
-                    {
-                      id: 'fill',
-                      label: 'Fill the area',
-                      group: 'area',
-                      hint: 'double-click',
-                      pressed: derive(full, (f) => f === i),
-                      run: () => full.set(full.value === i ? undefined : i),
-                    },
-                  ],
-                },
-              ],
-            },
-          ]}
-          aria-label="Pane"
-        />
+        <div class={classes.segment}>
+          <Toolbar
+            elevated
+            grouping="separators"
+            captions="beside"
+            groups={[
+              {
+                id: 'label',
+                items: [
+                  {
+                    id: 'shows',
+                    icon: 'eye',
+                    title: 'What this pane shows',
+                    caption: shows[i],
+                    menu: [
+                      ...Shows.map((s) => ({
+                        id: s,
+                        label: s,
+                        group: 'shows',
+                        choice: true,
+                        pressed: derive(shows[i], (v) => v === s),
+                        run: () => shows[i].set(s),
+                      })),
+                      {
+                        id: 'fill',
+                        label: 'Fill the area',
+                        group: 'area',
+                        hint: 'double-click',
+                        pressed: derive(full, (f) => f === i),
+                        run: () => full.set(full.value === i ? undefined : i),
+                      },
+                    ],
+                  },
+                ],
+              },
+            ]}
+            aria-label="Pane"
+          />
+        </div>
       </div>
       <div
         style={derive(

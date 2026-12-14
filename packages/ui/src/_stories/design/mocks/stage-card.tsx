@@ -7,14 +7,16 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
-import { Toolbar, type ToolbarItem } from '../../../components/toolbar/toolbar.js';
+import { Button } from '../../../components/button/button.js';
+import { Icon } from '../../../components/icon/icon.js';
+import type { ToolbarItem } from '../../../components/toolbar/toolbar.js';
 import { type Child, effect, on, onCleanup, Show } from '../../../dom/index.js';
 import { DemoCanvas, demoGroups } from '../../../stage/_stories/demo.js';
 import { Stage } from '../../../stage/stage.js';
 import { StageModel } from '../../../stage/stage-model.js';
 import { StageToolbar } from '../../../stage/toolbar.js';
 import { ToolbarLine } from '../../../stage/toolbar-line.js';
-import { Frame, Raised, Toggle } from './stage-support.js';
+import { Block, Frame, Raised, Toggle } from './stage-support.js';
 
 // The top-left card and the idle chrome, mocked: the card is the lead slot's last item; `idle` is one state every slot
 // of the chrome reads, told by the stage's pointer moves and keys.
@@ -26,8 +28,6 @@ const Steps = [
 ] as const;
 
 const IdleMs = 3000;
-
-const one = (item: ToolbarItem) => [{ id: item.id, items: [item] }];
 
 export function CardMock() {
   const width = new State(960);
@@ -84,12 +84,15 @@ export function CardMock() {
     run: () => playing.set(!playing.value),
   };
   const theDeck = (
-    <div
-      style={`${Raised} display: flex; align-items: center; gap: var(--msui-space-2); padding: 2px var(--msui-space-2) 2px 2px;`}
-    >
-      <Toolbar groups={one(play)} aria-label="Playback" />
-      <span style="white-space: nowrap;">{derive(at, (i) => `Step ${i + 1} of ${Steps.length}`)}</span>
-    </div>
+    <Block label="Playback">
+      <Button
+        variant="ghost"
+        icon={derive(playing, (p) => <Icon name={p ? 'pause' : 'play'} />)}
+        title={derive(playing, (p) => (p ? 'Pause' : 'Play'))}
+        onClick={() => playing.set(!playing.value)}
+      />
+      <span style="padding-right: var(--msui-space-1);">{derive(at, (i) => `Step ${i + 1} of ${Steps.length}`)}</span>
+    </Block>
   );
   const theCard = (
     <section
@@ -101,24 +104,13 @@ export function CardMock() {
         <strong style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--msui-weight-strong);">
           {derive(at, (i) => Steps[i][0])}
         </strong>
-        <Toolbar
-          groups={[
-            {
-              id: 'card',
-              items: [
-                {
-                  id: 'fold',
-                  icon: 'chevron-down',
-                  title: 'Fold',
-                  pressed: folded,
-                  run: () => folded.set(!folded.value),
-                },
-                { id: 'close', icon: 'x', title: 'Close', run: () => card.set(false) },
-              ],
-            },
-          ]}
-          aria-label="Card"
+        <Button
+          variant="ghost"
+          icon={derive(folded, (f) => <Icon name={f ? 'chevron-right' : 'chevron-down'} />)}
+          title={derive(folded, (f) => (f ? 'Unfold' : 'Fold'))}
+          onClick={() => folded.set(!folded.value)}
         />
+        <Button variant="ghost" icon="x" title="Close" onClick={() => card.set(false)} />
       </header>
       <div
         tabIndex={0}
@@ -133,18 +125,8 @@ export function CardMock() {
       <footer
         style={derive(folded, (f) => `align-items: center; gap: 4px; padding: 4px; display: ${f ? 'none' : 'flex'};`)}
       >
-        <Toolbar
-          groups={[
-            {
-              id: 'steps',
-              items: [
-                { id: 'back', icon: 'chevron-left', title: 'Back', run: () => go(-1) },
-                { id: 'next', icon: 'chevron-right', title: 'Next', run: () => go(1) },
-              ],
-            },
-          ]}
-          aria-label="Steps"
-        />
+        <Button variant="ghost" icon="chevron-left" title="Back" onClick={() => go(-1)} />
+        <Button variant="ghost" icon="chevron-right" title="Next" onClick={() => go(1)} />
         <span style="color: var(--msui-text-muted);">{derive(at, (i) => `${i + 1} / ${Steps.length}`)}</span>
       </footer>
     </section>

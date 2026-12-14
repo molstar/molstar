@@ -10,9 +10,11 @@ import { derive, State } from '@molstar/core/reactive';
 import { Breadcrumb } from '../../../components/breadcrumb/breadcrumb.js';
 import { Toolbar, type ToolbarItem } from '../../../components/toolbar/toolbar.js';
 import { drag, For, on, onCleanup, Show } from '../../../dom/index.js';
+import { classes } from '../../../stage/_generated/toolbar-line.module.css.js';
 import { type StageTool, Stage, ToolChip } from '../../../stage/stage.js';
 import { StageModel } from '../../../stage/stage-model.js';
-import { colorOf, Frame, Raised, type Shape, SomeShapes } from './stage-support.js';
+import { SelectionSummary } from '../../../status/selection-summary.js';
+import { Block, colorOf, Frame, type Shape, SomeShapes } from './stage-support.js';
 
 // The line and the tools, mocked. The contract it plays: a tool is an id, a title, a hint, modes and `down`, whose
 // answer is the drag it claims (`move`, `up`, `cancel`), or nothing, and the canvas has the press.
@@ -230,45 +232,40 @@ export function ToolsMock() {
     };
   });
   const line = (
-    <div style="display: flex; align-items: center; gap: var(--msui-space-2); width: 100%; pointer-events: none;">
-      <div style="pointer-events: auto; flex: none;">
-        <Toolbar groups={[{ id: 'tools', label: 'Tools', items }]} captions="beside" elevated aria-label="Tools" />
+    <div class={classes.line}>
+      <div class={classes.segment}>
+        <Toolbar
+          groups={[{ id: 'tools', label: 'Tools', items }]}
+          captions="beside"
+          grouping="separators"
+          elevated
+          aria-label="Tools"
+        />
       </div>
-      <div
-        style={`${Raised} pointer-events: auto; display: flex; align-items: center; min-width: 0; height: 32px; padding: 0 var(--msui-space-2);`}
-      >
+      <Block label="Subject">
         <Show when={derive(some, (s) => !s)}>
           {() => (
-            <Breadcrumb
-              steps={path}
-              go={(s) => path.set(path.value.slice(0, path.value.findIndex((p) => p.id === s.id) + 1))}
-            />
+            <div style="padding: 0 var(--msui-space-1); min-width: 0;">
+              <Breadcrumb
+                steps={path}
+                go={(s) => path.set(path.value.slice(0, path.value.findIndex((p) => p.id === s.id) + 1))}
+              />
+            </div>
           )}
         </Show>
         <Show when={some}>
           {() => (
-            <span style="display: inline-flex; gap: var(--msui-space-2); align-items: center; white-space: nowrap;">
-              {derive([picked, level], (p, l) => `${p.size} ${l.toLowerCase()}${p.size === 1 ? '' : 's'}`)}
-              <Toolbar
-                groups={[
-                  {
-                    id: 'sel',
-                    items: [
-                      {
-                        id: 'remove',
-                        icon: 'x',
-                        title: 'Clear the selection',
-                        run: () => picked.set(new Set()),
-                      },
-                    ],
-                  },
-                ]}
-                aria-label="Selection"
+            <div class={classes.subject}>
+              <SelectionSummary
+                count={derive(picked, (p) => p.size)}
+                label={derive([picked, level], (p, l) => `${p.size} ${l.toLowerCase()}${p.size === 1 ? '' : 's'}`)}
+                clear={() => picked.set(new Set())}
+                size="sm"
               />
-            </span>
+            </div>
           )}
         </Show>
-      </div>
+      </Block>
       <ToolChip tool={chip} onDone={() => tool.set('select')} onMode={(m) => mode.set(m)} placement="line" />
     </div>
   );
