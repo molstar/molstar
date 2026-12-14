@@ -31,6 +31,7 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 | `slice-3` (built; last gate) | a target's geometry replaced in place (G4, after the model scaffold's `slice-1`, M1); text sized in screen pixels (G5) | `execution/slice-3/` |
 | `slice-4` (built; last gate) | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
 | `slice-5` (built; last gate) | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
+| `slice-6` (parked before Gate 0: notes) | the object's transform in named parts; a marker layer that counts its own writes; the store's update decided apart; a note on the boundary helper's `'ritter'` mode (core's): design first | `execution/slice-6/` |
 
 Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across
 realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `../core/execution/slice-5/`;

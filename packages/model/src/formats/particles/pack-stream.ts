@@ -638,15 +638,21 @@ export async function createParticleTileSetFromPack(
 
   // a target's sites read once (the targets' tiles share it)
   const siteBlock = getBlock(doc, 'site');
+  const traceBlock = getBlock(doc, 'site.trace');
   const targetReads = new Map<number, Promise<ParticleTarget>>();
   const readTarget = (id: number): Promise<ParticleTarget> => {
     let read = targetReads.get(id);
     if (!read) {
       const s = byId.get(id)?.sites;
       if (!s || !siteBlock) return Promise.reject(new Error(`particle tiles: no target ${id}`));
-      read = readItems(stream.source, siteBlock, s.offset, s.count).then((data) => {
+      // its trace with it, where it has one
+      const trace =
+        s.trace && traceBlock ? readItems(stream.source, traceBlock, s.trace.offset, s.trace.count) : undefined;
+      read = Promise.all([readItems(stream.source, siteBlock, s.offset, s.count), trace]).then(([data, traceData]) => {
         if (!(data instanceof Int16Array)) throw new Error("particle pack block 'site' not int16");
-        const target = createParticlePackSitesTarget(s, data, siteTypes);
+        if (traceData && !(traceData instanceof Int16Array))
+          throw new Error("particle pack block 'site.trace' not int16");
+        const target = createParticlePackSitesTarget(s, data, siteTypes, traceData);
         return siteStride > 1 && target.kind === 'sites'
           ? { ...target, sites: ParticleSites.coarsen(target.sites, siteStride) }
           : target;

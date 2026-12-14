@@ -100,7 +100,7 @@ export namespace SegmentedArray {
   }
 
   /** whether `a` is `b` or extends it (`from`) */
-  function isExtensionOf(a: SegmentedArray, b: SegmentedArray) {
+  export function isExtensionOf(a: SegmentedArray, b: SegmentedArray) {
     for (let x: SegmentedArray | undefined = a; x; x = x.from) if (x === b) return true;
     return false;
   }

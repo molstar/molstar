@@ -31,4 +31,34 @@ describe('range allocator', () => {
     expect(aligned.fits(5)).toBe(true);
     expect(aligned.fits(9)).toBe(false);
   });
+
+  it('shrinks to where its last range in use ends, not under it', () => {
+    const ranges = createRangeAllocator(100, 1);
+    const bases = Array.from({ length: 10 }, () => ranges.allocate(10));
+    expect(ranges.end).toBe(100);
+    // nothing free at the end: as it is
+    ranges.free(bases[3], 10);
+    ranges.shrink(50);
+    expect(ranges.capacity).toBe(100);
+    for (const i of [6, 7, 8, 9]) ranges.free(bases[i], 10);
+    expect(ranges.end).toBe(60);
+    // part of the free end kept
+    ranges.shrink(80);
+    expect(ranges.capacity).toBe(80);
+    expect(ranges.end).toBe(60);
+    expect(ranges.fits(20)).toBe(true);
+    expect(ranges.fits(21)).toBe(false);
+    // not under the end; none larger
+    ranges.shrink(10);
+    expect(ranges.capacity).toBe(60);
+    expect(ranges.end).toBe(60);
+    ranges.shrink(90);
+    expect(ranges.capacity).toBe(60);
+    expect(ranges.used).toBe(50);
+    // the range freed before it still free, the capacity grown again
+    expect(ranges.allocate(10)).toBe(30);
+    expect(ranges.allocate(1)).toBe(-1);
+    ranges.grow(70);
+    expect(ranges.allocate(10)).toBe(60);
+  });
 });

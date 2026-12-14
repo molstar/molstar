@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The hosts' one contract (viewer › Hosts): v5's viewer options (`Viewer.create(element, options)`) as
@@ -12,6 +13,7 @@
 // shapes. Its own entry (`@molstar/struct-viewer/host`): it composes the default plugin, which the root never imports.
 
 import { isDebugMode, isTimingMode, setDebugMode, setTimingMode } from '@molstar/core/util/debug';
+import { getStatsDisplayOn } from '@molstar/graphics/canvas3d/helper/stats-display';
 import {
   type CanvasHost,
   createStructPlugin,
@@ -70,6 +72,8 @@ export interface StructHostOptions {
   readonly powerPreference?: 'default' | 'high-performance' | 'low-power';
   /** v5's `allowMajorPerformanceCaveat`, its default off: a context the browser marks slow (software) is refused. */
   readonly allowMajorPerformanceCaveat?: boolean;
+  /** For development: the canvas's display of frame times and memory on, a device setting for this run (`stats`). */
+  readonly stats?: boolean;
   /** v5's `illumination`: the look's illumination on in a new view (`config.canvas.lookDefaults`). */
   readonly illumination?: boolean;
   /** v5's `viewportBackgroundColor` (a number or `#rrggbb`): the look's background in a new view; not the theme's. */
@@ -135,6 +139,7 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
   // the device's choice has no plain `webgl` (WebGL2, then WebGL1): the canvas host takes it as given
   if (o.graphicsBackend !== undefined && o.graphicsBackend !== 'webgl') device.backend = o.graphicsBackend;
   if (o.powerPreference !== undefined) device.powerPreference = o.powerPreference;
+  if (o.stats !== undefined) device.stats = o.stats ? getStatsDisplayOn() : { name: 'off', params: {} };
   if (Object.keys(device).length) {
     const overrides = config.settings?.overrides ?? {};
     config.settings = {

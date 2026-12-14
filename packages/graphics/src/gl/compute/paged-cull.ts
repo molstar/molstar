@@ -215,6 +215,8 @@ const PagedCullUniforms = {
   uLevels: UniformSpec('m4'),
   /** 0 without levels (all at level 0) */
   uLevelCount: UniformSpec('i'),
+  /** not 0: a level by the distance of an instance's nearest point (`PagedCullView.levelNearest`) */
+  uLevelNearest: UniformSpec('i'),
   /**
    * the active entries: the dispatch's pages, a page's particles a thread each; an entry its page and its copy (two
    * words: `NoCopy` a page drawn as it is, else a template's page placed by its copy, `uCopiesBase`)
@@ -305,6 +307,11 @@ const PagedCullUniforms = {
   uRasterOrtho: UniformSpec('f'),
   uRasterBase: UniformSpec('i'),
   uRasterRowsBase: UniformSpec('i'),
+  /**
+   * the tables' level rows (`PagedCuller.setLevelRows`: three vec4s a member), below 0 without: every member's
+   * levels the view's (`uLevels`, `uLevelCount`, `uLevelNearest`)
+   */
+  uLevelRowsBase: UniformSpec('i'),
   /**
    * the largest member's reach: a group's sphere padded by it times the group's largest scale (`groupBoxes`' w, the
    * compose's), a copy's by it times its block's (the copies' fourth vec4's y), what a group or a copy tested whole
@@ -592,6 +599,12 @@ export interface PagedCullView {
   readonly levels: Mat4;
   /** 0 without levels */
   readonly levelCount: number;
+  /**
+   * an instance's level by the distance of its nearest point (its sphere's, not below 0), as the vertex stage places
+   * an instance of levels that are draws of their own (a mesh's ranges of its indices, a tube's grids:
+   * `cull_level_instance_wgsl`); else by its center's (an item's: a sphere's)
+   */
+  readonly levelNearest?: boolean;
   /** the ghost of what the clip objects remove too, into a region a member after the levels' and the raster's */
   readonly ghost?: boolean;
   /** the raster's regions (the levels' again, level-major after theirs): its split's instances into them (`raster`) */
@@ -632,6 +645,9 @@ export const PagedMaxCoarseBias = 8;
 /** a level finer draws at most this many times a copy's instances (a level every eighth particle of a target) */
 const PagedLevelRatio = 8;
 
+/** the floats of a member's level row (`PagedCuller.setLevelRows`): three vec4s */
+export const PagedLevelRowFloats = 12;
+
 /** The clip objects a cull is of (`packStorageClipObjects`'s, `ClipStorageVec4s` a clip object) */
 export interface PagedCullClip {
   readonly data: Float32Array;
@@ -659,6 +675,13 @@ export interface PagedCuller {
    * the tables' layouts
    */
   setRasterRows: (rows: Float32Array) => void;
+  /**
+   * per member its levels' distance ranges (`PagedLevelRowFloats` floats a member: the levels' least distances, their
+   * ends, then its count of levels (0: all at level 0) and whether a level is by its nearest point,
+   * `PagedCullView.levelNearest`), kept through the tables' layouts; none: every member's the view's. For members of
+   * several objects with ranges of their own (a store's objects); `PagedCullView.levelCount` then the most of them
+   */
+  setLevelRows: (rows: Float32Array | undefined) => void;
   /**
    * the vec4s before the poses in `poses` (their `CulledData`'s header and segments, its slots' first their count):
    * another count of them moves the poses (a copy)
@@ -792,6 +815,7 @@ export function createPagedCuller(
     uCameraPlane: ValueCell.create(Vec4()),
     uLevels: ValueCell.create(Mat4()),
     uLevelCount: ValueCell.create(0),
+    uLevelNearest: ValueCell.create(0),
     uActiveCount: ValueCell.create(0),
     uRowThreads: ValueCell.create(0),
     uRunsBase: ValueCell.create(0),
@@ -830,6 +854,7 @@ export function createPagedCuller(
     uRasterOrtho: ValueCell.create(0),
     uRasterBase: ValueCell.create(0),
     uRasterRowsBase: ValueCell.create(0),
+    uLevelRowsBase: ValueCell.create(-1),
     uMaxReach: ValueCell.create(0),
     uPageBitsBase: ValueCell.create(0),
     uBitsRoom: ValueCell.create(0),
@@ -1271,6 +1296,14 @@ export function createPagedCuller(
     if (!rasterRows || tablesPages < 0) return;
     const n = Math.min(rasterRows.length / 4, tablesMembers);
     if (n > 0) tables.ref.value.write(rasterRows.subarray(0, n * 4), uniforms.uRasterRowsBase.ref.value * 16);
+  };
+  let levelRows: Float32Array | undefined;
+  /** the level rows' first vec4 in the tables (after the raster rows) */
+  let levelRowsAt = -1;
+  const writeLevelRows = () => {
+    const n = levelRows && tablesPages >= 0 ? Math.min(levelRows.length / PagedLevelRowFloats, tablesMembers) : 0;
+    ValueCell.updateIfChanged(uniforms.uLevelRowsBase, n > 0 ? levelRowsAt : -1);
+    if (n > 0) tables.ref.value.write(levelRows!.subarray(0, n * PagedLevelRowFloats), levelRowsAt * 16);
   };
   let posesFront: Uint32Array = new Uint32Array(0);
   const writeFront = () => {
@@ -2038,7 +2071,8 @@ export function createPagedCuller(
         ValueCell.updateIfChanged(uniforms.uClipBase, clipBase);
         const rasterRowsBase = clipBase + Clip.MaxObjectCount * ClipStorageVec4s;
         ValueCell.updateIfChanged(uniforms.uRasterRowsBase, rasterRowsBase);
-        const selectedBase = rasterRowsBase + tablesMembers;
+        levelRowsAt = rasterRowsBase + tablesMembers;
+        const selectedBase = levelRowsAt + tablesMembers * (PagedLevelRowFloats / 4);
         ValueCell.updateIfChanged(uniforms.uSelectedBase, selectedBase);
         // the selected entries a vec4 each (a thread's store its own vector: `paged-cull-select`)
         const copiesBase = selectedBase + 1 + tablesActive;
@@ -2050,6 +2084,7 @@ export function createPagedCuller(
         ensure(tables, vec4s * 16);
         writeClip();
         writeRasterRows();
+        writeLevelRows();
         tables.ref.value.write(src.records.subarray(0, src.pageCapacity * RecordVec4s * 4), 0);
         tables.ref.value.write(src.runs.subarray(0, src.runCapacity * 4), runsBase * 16);
         if (tablesExtras > 0) tables.ref.value.write(src.extras.subarray(0, tablesExtras * 2), extrasBase * 16);
@@ -2204,6 +2239,7 @@ export function createPagedCuller(
       setOrderRange(view, objectTransform);
 
       ValueCell.updateIfChanged(uniforms.uLevelCount, view.levelCount);
+      ValueCell.updateIfChanged(uniforms.uLevelNearest, view.levelNearest ? 1 : 0);
       const levels = Math.max(1, view.levelCount);
       const ghost = !!view.ghost;
       const raster = !!view.rasterRegions;
@@ -2336,6 +2372,10 @@ export function createPagedCuller(
     setRasterRows(rows) {
       rasterRows = rows;
       writeRasterRows();
+    },
+    setLevelRows(rows) {
+      levelRows = rows;
+      writeLevelRows();
     },
     setPosesFront(front) {
       const from = posesFront.byteLength;

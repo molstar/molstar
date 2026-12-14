@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { applySurfaceLevel, isSurfaceLevelChanged, SurfaceLevelsParams } from './util/surface-levels.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   UnitsMeshParams,
@@ -87,6 +88,7 @@ export const MolecularSurfaceMeshParams = {
   ...CommonMolecularSurfaceCalculationParams,
   ...CommonSurfaceParams,
   ...ColorSmoothingParams,
+  ...SurfaceLevelsParams,
   tryUseGpu: PD.Boolean(true, { description: 'The exact field and its isosurface with compute kernels (WebGPU).' }),
 };
 export type MolecularSurfaceMeshParams = typeof MolecularSurfaceMeshParams;
@@ -111,7 +113,8 @@ function setUpdateState(
     newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
     newProps.traceOnly !== currentProps.traceOnly ||
     newProps.includeParent !== currentProps.includeParent ||
-    newProps.floodfill !== currentProps.floodfill;
+    newProps.floodfill !== currentProps.floodfill ||
+    isSurfaceLevelChanged(newProps, currentProps);
 
   if (newProps.smoothColors.name !== currentProps.smoothColors.name) {
     state.updateColor = true;
@@ -170,12 +173,27 @@ async function createMolecularSurfaceMesh(
   return surface;
 }
 
+/**
+ * The surface with the range it is drawn over where it is a level of detail (`getSurfaceLevels`). One function for
+ * every visual made: a merged visual is kept by its builder's.
+ */
+async function createLeveledMolecularSurfaceMesh(
+  ctx: VisualContext,
+  unit: Unit,
+  structure: Structure,
+  theme: Theme,
+  props: MolecularSurfaceMeshProps,
+  mesh?: Mesh,
+) {
+  return applySurfaceLevel(await createMolecularSurfaceMesh(ctx, unit, structure, theme, props, mesh), props);
+}
+
 export function MolecularSurfaceMeshVisual(materialId: number): UnitsVisual<MolecularSurfaceMeshParams> {
   return UnitsMeshVisual<MolecularSurfaceMeshParams>(
     {
       defaultProps: PD.getDefaultValues(MolecularSurfaceMeshParams),
       signatureDefines: getSurfaceSignatureDefines,
-      createGeometry: createMolecularSurfaceMesh,
+      createGeometry: createLeveledMolecularSurfaceMesh,
       createLocationIterator: ElementIterator.fromGroup,
       getLoci: getElementLoci,
       eachLocation: eachElement,
@@ -608,7 +626,7 @@ export async function computeArenaMolecularSurface<G extends { readonly meta: { 
   /** the field on the CPU, where the GPU can't compute it: on the update's task context, else (`own`) its own */
   cpuField: (own: boolean) => Promise<MolecularSurfaceData>,
   /** what the surface is of: marked where the GPU can't draw it, the CPU geometry from the next update */
-  surfaceOf: Structure | Unit,
+  surfaceOf: Structure | Unit | undefined,
   kernels: readonly KernelRequest[],
   estimate: number,
   geometry?: G,
@@ -649,7 +667,7 @@ async function computeArenaSurface<G extends { readonly meta: { [k: string]: unk
   /** the field on the CPU, where the GPU can't compute it: on the update's task context, else (`own`) its own */
   cpuField: (own: boolean) => Promise<MolecularSurfaceData>,
   /** what the surface is of: marked where the GPU can't draw it, the CPU geometry from the next update */
-  surfaceOf: Structure | Unit,
+  surfaceOf: Structure | Unit | undefined,
   kernels: readonly KernelRequest[],
   estimate: number,
   geometry?: G,
@@ -697,7 +715,7 @@ async function computeArenaSurface<G extends { readonly meta: { [k: string]: unk
         // its band beyond a storage buffer either way: the CPU geometry from the next update
         // (`getGpuFallbackReason`); an extraction again keeps the surface drawn, a first draws none and its
         // representation recreates the visual as the CPU's right after (`selectVisual`)
-        setGpuUnfit(surfaceOf, props);
+        if (surfaceOf) setGpuUnfit(surfaceOf, props);
         graphics.resources.outOfMemory.next(
           `A molecular surface (${gpu.reason}) is too large for the GPU's storage buffers: computed on the CPU.`,
         );
@@ -745,6 +763,39 @@ async function createComputeMolecularSurface(
   return surface;
 }
 
+/**
+ * The molecular surface of `input` (positions within `sphere`, a group each) extracted on the GPU into the vertex
+ * arena, as a structure's; nothing where the compute kernels are not supported
+ */
+export function createPositionMolecularSurfaceTextureMesh(
+  graphics: GraphicsContext | undefined,
+  input: MolecularSurfaceComputeInput,
+  props: MolecularSurfaceGpuProps,
+  sphere: Sphere3D,
+  groupCount: number,
+  cpuField: (own: boolean) => Promise<MolecularSurfaceData>,
+  textureMesh?: TextureMesh,
+): Promise<TextureMesh> | undefined {
+  if (!graphics || !isMolecularSurfaceComputeSupported(graphics)) return undefined;
+  return computeArenaMolecularSurface(
+    graphics,
+    'triangles',
+    computeTextureMeshIsosurface,
+    input,
+    props,
+    sphere,
+    groupCount,
+    cpuField,
+    undefined,
+    NoKernels,
+    estimateVertexCount(input.atoms.count, input.resolution),
+    textureMesh,
+  ).then((surface) => {
+    surface.meta.vertexBox = TextureMesh.getGridVertexBox(input.grid.dim, input.transform);
+    return surface;
+  });
+}
+
 function createMolecularSurfaceTextureMesh(
   ctx: VisualContext,
   unit: Unit,
@@ -770,6 +821,20 @@ function createMolecularSurfaceTextureMesh(
     },
     unit,
     textureMesh,
+  );
+}
+
+/** As `createLeveledMolecularSurfaceMesh`, of the surface made on the GPU */
+function createLeveledMolecularSurfaceTextureMesh(
+  ctx: VisualContext,
+  unit: Unit,
+  structure: Structure,
+  theme: Theme,
+  props: MolecularSurfaceMeshProps,
+  textureMesh?: TextureMesh,
+) {
+  return createMolecularSurfaceTextureMesh(ctx, unit, structure, theme, props, textureMesh).then((s) =>
+    applySurfaceLevel(s, props),
   );
 }
 
@@ -831,7 +896,7 @@ export function MolecularSurfaceTextureMeshVisual(materialId: number): UnitsVisu
       defaultProps: PD.getDefaultValues(MolecularSurfaceMeshParams),
       // its fields batched (`computeArenaMolecularSurface`)
       batched: true,
-      createGeometry: createMolecularSurfaceTextureMesh,
+      createGeometry: createLeveledMolecularSurfaceTextureMesh,
       createLocationIterator: ElementIterator.fromGroup,
       getLoci: getElementLoci,
       eachLocation: eachElement,

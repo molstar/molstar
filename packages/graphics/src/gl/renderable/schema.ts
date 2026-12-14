@@ -760,9 +760,30 @@ export const WiggleSchema = {
 export type WiggleSchema = typeof WiggleSchema;
 export type WiggleValues = Values<WiggleSchema>;
 
+/**
+ * An item kind's levels of detail by patterns: items with no vertices of their own (the vertex stage makes a vertex
+ * of an id), a level a coarser pattern of the same ids, chosen without a build. No kind's own: the draws, the merge
+ * and the culls read these
+ */
+export const ItemLevelsSchema = {
+  /**
+   * the shared index patterns its items are drawn by, the finest first (`ItemIndexPattern[]`: of one count of vertex
+   * ids an item); its draws are counted by its shader code's pattern, a level drawn its own pattern's of as many items
+   */
+  itemPatterns: ValueSpec('unknown'),
+  /** the pattern drawn: which of `itemPatterns`; with levels by the distance the finest of them */
+  itemLevel: ValueSpec('number'),
+  /**
+   * its levels by the distance (one drawn an instance, by the Å a pixel covers; each all of its items): a level's list
+   * of draws by the pattern `getItemListLevels` names for it from `itemLevel` on; none: `itemLevel`'s
+   */
+  lodLevels: ValueSpec('unknown'),
+} as const;
+
 export const BaseSchema = {
   dGeometryType: DefineSpec('string', [
     'cylinders',
+    'tubes',
     'directVolume',
     'gaussianSplats',
     'image',

@@ -29,6 +29,7 @@ import type { GeometryRequest } from '../request.js';
 import type { ComputeContext } from '@molstar/graphics/gl/compute';
 import type { ArenaAllocation } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { ArenaSurface } from '../arena-surface.js';
+import type { LodLevelsValue } from '../lod-levels.js';
 import { createInteriorValues, getInteriorParam, updateInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
 
@@ -54,6 +55,11 @@ export interface TextureMesh {
    * its pages returned by `TextureMesh.destroy`
    */
   readonly arena: ArenaSurface;
+  /**
+   * The distances it is drawn over where it is one level of detail of several surfaces' (`applySurfaceLevel`: a surface
+   * a grid, each its own geometry); none: at any
+   */
+  readonly lodLevels: ValueCell<LodLevelsValue>;
 
   readonly boundingSphere: Sphere3D;
 
@@ -155,6 +161,7 @@ export namespace TextureMesh {
         doubleBuffer: new DoubleBuffer(),
         vertexCountCell: ValueCell.create(vertexCount),
         arena,
+        lodLevels: ValueCell.create([] as LodLevelsValue),
         boundingSphere: Sphere3D.clone(boundingSphere),
         meta: { arena },
       };
@@ -416,6 +423,7 @@ export namespace TextureMesh {
       drawCount: textureMesh.vertexCountCell,
       uVertexCount: textureMesh.vertexCountCell,
       drawIndirect: textureMesh.arena.drawIndirect,
+      lodLevels: textureMesh.lodLevels,
       dIsoArena: textureMesh.arena.active,
       sIsoTable: textureMesh.arena.table,
       uIsoTableBase: textureMesh.arena.tableBase,

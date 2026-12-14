@@ -205,6 +205,7 @@ export const CanvasPropSides = {
   interaction: D,
   pointer: D,
   xr: D,
+  stats: D,
 } as const satisfies { readonly [K in keyof Canvas3DProps]: PropSide | Readonly<Record<string, PropSide>> };
 
 /** The look's effect sections by the effect's id (its key in the canvas's post-processing props). */

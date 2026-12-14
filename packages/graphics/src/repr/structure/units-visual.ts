@@ -38,9 +38,17 @@ import type { Mat4 } from '@molstar/core/math/linear-algebra';
 import type { Overpaint } from '@molstar/graphics/theme/overpaint';
 import type { Transparency } from '@molstar/graphics/theme/transparency';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import {
+  MaxMeshLodLevels,
+  MeshLodFade,
+  type MeshLodLevel,
+  setMeshLodLevels,
+} from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
+import { isPromiseLike } from '@molstar/core/util/type-helpers';
 import { SizeTheme } from '@molstar/graphics/theme/size';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
+import { Tubes } from '@molstar/graphics/geo/geometry/tubes/tubes';
 import { Points } from '@molstar/graphics/geo/geometry/points/points';
 import { Lines } from '@molstar/graphics/geo/geometry/lines/lines';
 import { Text } from '@molstar/graphics/geo/geometry/text/text';
@@ -58,6 +66,7 @@ import {
   StructureDirectVolumeParams,
   StructureTextureMeshParams,
   StructureCylindersParams,
+  StructureTubesParams,
   StructureImageParams,
 } from './params.js';
 import type { Clipping } from '@molstar/graphics/theme/clipping';
@@ -119,7 +128,28 @@ interface UnitsVisualBuilder<P extends StructureParams, G extends Geometry> {
     theme: Theme,
     props: PD.Values<P>,
     geometry?: G,
+    /** with `levelsOnDemand`: the finest level of detail to make (0: every level) */
+    finest?: number,
+    /** with `pieces`: which piece of the unit's geometry to make (none: whole) */
+    piece?: number,
   ): Promise<G> | G;
+  /**
+   * In how many pieces a merged visual makes `unit`'s geometry (`createGeometry`'s `piece`): each a member of its
+   * own, drawn, culled and at its level of detail by itself (a long chain: its near part fine, its far part coarse),
+   * its groups the unit's. By the unit alone. 1 or none: whole
+   */
+  pieces?: (unit: Unit, structure: Structure, props: PD.Values<P>) => number;
+  /**
+   * How many levels of detail `props` give its geometry where they are made as a view wants them (`createGeometry`'s
+   * `finest`: the coarsest alone at first, a merged visual's `MergedWants`); 0 where every level is made at once
+   */
+  levelsOnDemand?: (props: PD.Values<P>) => number;
+  /**
+   * With `levelsOnDemand`: the bytes of geometry kept with a finer level than the coarsest (about: `Geometry`'s
+   * vertices and indices; the coarsest levels, made at first, not counted), over which the
+   * levels no view drew for a while are let go, the longest unused first; 0 or none: all kept
+   */
+  levelsMemory?: (props: PD.Values<P>) => number;
   createLocationIterator(structureGroup: StructureGroup, props: PD.Values<P>): LocationIterator;
   getLoci(pickingId: PickingId, structureGroup: StructureGroup, id: number): Loci;
   eachLocation(
@@ -771,7 +801,87 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
 
 export const UnitsMeshParams = { ...StructureMeshParams, ...StructureParams };
 export type UnitsMeshParams = typeof UnitsMeshParams;
-export interface UnitsMeshVisualBuilder<P extends UnitsMeshParams> extends UnitsVisualBuilder<P, Mesh> {}
+
+/**
+ * The coarser levels of detail of a builder's meshes: the same surface with fewer triangles, its groups the finest's
+ * (what is picked, marked and colored by). The builder owns the errors and meets them; where a level is drawn is by
+ * them and the tolerance alone (`setMeshLodLevels`)
+ */
+export interface UnitsMeshLevels<P extends UnitsMeshParams> {
+  /**
+   * How far (Å) the surfaces of levels 1.. are off the finest's at most, ascending, at most three. By the props alone:
+   * the members of a merged object share their levels' ranges
+   */
+  errors(props: PD.Values<P>): readonly number[];
+  /** Level `level` (1..) of `unit`'s mesh, within `errors(props)[level - 1]` of the finest */
+  create(ctx: VisualContext, unit: Unit, structure: Structure, theme: Theme, props: PD.Values<P>, level: number): Mesh;
+  /** whether level `level` (1..) is of flat pieces with a front face on either side (`MeshLodLevel.flat`) */
+  flat?(props: PD.Values<P>, level: number): boolean;
+}
+
+export interface UnitsMeshVisualBuilder<P extends UnitsMeshParams> extends UnitsVisualBuilder<P, Mesh> {
+  /** its meshes' coarser levels, made with the finest where the props' `lodTolerance` is above 0 */
+  levels?: UnitsMeshLevels<P>;
+}
+
+/** The pixels a mesh's coarser levels may be off by where they are drawn: 0 without levels */
+function getLodTolerance(props: object) {
+  const tolerance = (props as { lodTolerance?: number }).lodTolerance;
+  return tolerance !== undefined && tolerance > 0 ? tolerance : 0;
+}
+
+type CreateMesh<P extends UnitsMeshParams> = UnitsMeshVisualBuilder<P>['createGeometry'];
+
+/** by a builder's `createGeometry`: one function for the visuals of a builder (a merged visual is of one) */
+const LeveledCreateMesh = new WeakMap<object, CreateMesh<any>>();
+
+/** `builder.createGeometry`, its mesh with the builder's coarser levels where the props ask for them */
+function getLeveledCreateMesh<P extends UnitsMeshParams>(builder: UnitsMeshVisualBuilder<P>): CreateMesh<P> {
+  const { levels, createGeometry } = builder;
+  if (!levels) return createGeometry;
+  let leveled = LeveledCreateMesh.get(createGeometry) as CreateMesh<P> | undefined;
+  if (!leveled) {
+    leveled = (ctx, unit, structure, theme, props, geometry, finest = 0) => {
+      const tolerance = getLodTolerance(props);
+      if (tolerance === 0) return createGeometry(ctx, unit, structure, theme, props, geometry);
+      const errors = levels.errors(props);
+      const from = Math.min(finest, errors.length);
+      const addLevels = (m: Mesh) => {
+        const coarser: MeshLodLevel[] = [];
+        for (let j = from; j < errors.length; ++j) {
+          coarser.push({
+            mesh: levels.create(ctx, unit, structure, theme, props, j + 1),
+            error: errors[j],
+            flat: levels.flat?.(props, j + 1),
+          });
+        }
+        const flat = from > 0 && !!levels.flat?.(props, from);
+        return setMeshLodLevels(m, coarser, tolerance, MeshLodFade, errors.slice(0, from), flat);
+      };
+      if (from > 0) {
+        // the levels from a coarser one on (made as a view wants them): that one in the finer ones' ranges
+        const base = levels.create(ctx, unit, structure, theme, props, from);
+        if (!geometry) return addLevels(base);
+        Mesh.create(
+          base.vertexBuffer.ref.value,
+          base.indexBuffer.ref.value,
+          base.normalBuffer.ref.value,
+          base.groupBuffer.ref.value,
+          base.vertexCount,
+          base.triangleCount,
+          geometry,
+        );
+        ValueCell.updateIfChanged(geometry.varyingGroup, base.varyingGroup.ref.value);
+        geometry.setBoundingSphere(base.boundingSphere);
+        return addLevels(geometry);
+      }
+      const mesh = createGeometry(ctx, unit, structure, theme, props, geometry);
+      return isPromiseLike(mesh) ? mesh.then(addLevels) : addLevels(mesh);
+    };
+    LeveledCreateMesh.set(createGeometry, leveled);
+  }
+  return leveled;
+}
 
 export function UnitsMeshVisual<P extends UnitsMeshParams>(
   builder: UnitsMeshVisualBuilder<P>,
@@ -780,6 +890,14 @@ export function UnitsMeshVisual<P extends UnitsMeshParams>(
   return UnitsVisual<Mesh, P>(
     {
       ...builder,
+      createGeometry: getLeveledCreateMesh(builder),
+      levelsOnDemand: builder.levels
+        ? (props) =>
+            getLodTolerance(props) > 0 && (props as { lodOnDemand?: boolean }).lodOnDemand
+              ? Math.min(builder.levels!.errors(props).length, MaxMeshLodLevels - 1) + 1
+              : 0
+        : undefined,
+      levelsMemory: (props) => ((props as { lodMemory?: number }).lodMemory ?? 0) * 1024 * 1024,
       setUpdateState: (
         state: VisualUpdateState,
         newProps: PD.Values<P>,
@@ -799,6 +917,7 @@ export function UnitsMeshVisual<P extends UnitsMeshParams>(
           currentStructureGroup,
         );
         if (!SizeTheme.areEqual(newTheme.size, currentTheme.size)) state.createGeometry = true;
+        if (builder.levels && getLodTolerance(newProps) !== getLodTolerance(currentProps)) state.createGeometry = true;
       },
       geometryUtils: Mesh.Utils,
     },
@@ -882,6 +1001,19 @@ export function UnitsCylindersVisual<P extends UnitsCylindersParams>(
     },
     materialId,
   );
+}
+
+// tubes
+
+export const UnitsTubesParams = { ...StructureTubesParams, ...StructureParams };
+export type UnitsTubesParams = typeof UnitsTubesParams;
+export interface UnitsTubesVisualBuilder<P extends UnitsTubesParams> extends UnitsVisualBuilder<P, Tubes> {}
+
+export function UnitsTubesVisual<P extends UnitsTubesParams>(
+  builder: UnitsTubesVisualBuilder<P>,
+  materialId: number,
+): UnitsVisual<P> {
+  return UnitsVisual<Tubes, P>({ ...builder, geometryUtils: Tubes.Utils }, materialId);
 }
 
 // points

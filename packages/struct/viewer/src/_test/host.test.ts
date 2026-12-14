@@ -151,7 +151,10 @@ describe('embedding: a viewer in an element by one call', () => {
       pixelScale: 1.5,
       transparency: 'blended',
       pdbProvider: 'rcsb',
+      stats: true,
     });
+    // the canvas's display of frame times and memory, on for the run
+    expect(host.plugin.models.settings.get('device')).toMatchObject({ stats: { name: 'on' } });
     expect(host.viewer.shell.railShown.value).toBe(false);
     expect(host.viewer.theme.value).toBe('dark');
     expect(host.plugin.models.settings.get('device')).toMatchObject({ pixelScale: 1.5, transparency: 'blended' });

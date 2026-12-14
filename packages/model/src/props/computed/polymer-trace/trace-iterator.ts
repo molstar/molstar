@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
@@ -11,20 +11,19 @@ import {
   type ElementIndex,
   type ResidueIndex,
   type Structure,
-} from '@molstar/model/model/structure';
-import { MoleculeType, SecondaryStructureType } from '@molstar/model/model/structure/model/types';
+} from '../../../model/structure.js';
+import { MoleculeType, SecondaryStructureType } from '../../../model/structure/model/types.js';
 import type { Iterator } from '@molstar/core/data/iterator';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { SortedRanges } from '@molstar/core/data/int/sorted-ranges';
 import type {
   CoarseSphereConformation,
   CoarseGaussianConformation,
-} from '@molstar/model/model/structure/model/properties/coarse';
-import { getPolymerRanges } from '../polymer.js';
-import type { AtomicConformation } from '@molstar/model/model/structure/model/properties/atomic';
-import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
-import { HelixOrientationProvider } from '@molstar/model/props/computed/helix-orientation';
-import type { SecondaryStructure } from '@molstar/model/model/structure/model/properties/secondary-structure';
+} from '../../../model/structure/model/properties/coarse.js';
+import type { AtomicConformation } from '../../../model/structure/model/properties/atomic.js';
+import { SecondaryStructureProvider } from '../secondary-structure.js';
+import { HelixOrientationProvider } from '../helix-orientation.js';
+import type { SecondaryStructure } from '../../../model/structure/model/properties/secondary-structure.js';
 import { Segmentation } from '@molstar/core/data/int/segmentation';
 import type { SortedArray } from '@molstar/core/data/int/sorted-array';
 
@@ -42,6 +41,17 @@ type PolymerTraceIteratorOptions = {
   ignoreSecondaryStructure?: boolean;
   useHelixOrientation?: boolean;
 };
+
+export function getPolymerRanges(unit: Unit): SortedRanges<ElementIndex> {
+  switch (unit.kind) {
+    case Unit.Kind.Atomic:
+      return unit.model.atomicRanges.polymerRanges;
+    case Unit.Kind.Spheres:
+      return unit.model.coarseHierarchy.spheres.polymerRanges;
+    case Unit.Kind.Gaussians:
+      return unit.model.coarseHierarchy.gaussians.polymerRanges;
+  }
+}
 
 /**
  * Iterates over individual residues/coarse elements in polymers of a unit while

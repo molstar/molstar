@@ -14,9 +14,15 @@ import {
 } from '@molstar/graphics/gl/render-object';
 import { type GpuCullingValue, resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
-import type { MergeRecord } from '@molstar/graphics/gl/renderable/merged';
+import {
+  getMergeArena,
+  getMergeLodKey,
+  type MergedWants,
+  type MergeRecord,
+} from '@molstar/graphics/gl/renderable/merged';
 import { type Loci, EmptyLoci } from '@molstar/model/model/loci';
 import type { ValueCell } from '@molstar/core/util/value-cell';
+import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Visual } from './visual.js';
@@ -28,7 +34,7 @@ import { Visual } from './visual.js';
  * `uLod` and `lodLevels` are kept by value, as `getMergeKey` reads them: `BaseGeometry.updateValues` sets `uLod` on
  * every update, and a structure update `lodLevels`, with the same values (perf-audit-3 07/P17).
  */
-type MergeFingerprint = { cells: ValueCell<any>[]; versions: number[]; lod: number[] };
+type MergeFingerprint = { cells: ValueCell<any>[]; versions: number[]; lod: number[]; color: number[] | undefined };
 const mergeFingerprints = new WeakMap<GraphicsRenderObject, MergeFingerprint>();
 
 /** The `*Type` cells `canMergeValues` reads (not `markerType` and the index types, set on updates it doesn't read) */
@@ -75,6 +81,13 @@ function isLodOf(values: { [k: string]: ValueCell<any> }, lod: readonly number[]
   return true;
 }
 
+/** `uColor` of a uniform color type as numbers, as `getMergeKey` reads it; none of another type */
+function uniformColorOf(values: { [k: string]: ValueCell<any> }) {
+  if (values.colorType?.ref.value !== 'uniform' || !values.uColor) return undefined;
+  const c = values.uColor.ref.value as ArrayLike<number>;
+  return [c[0], c[1], c[2]];
+}
+
 function recordMergeFingerprint(ro: GraphicsRenderObject) {
   const values = ro.values as unknown as { [k: string]: ValueCell<any> };
   const keys = Object.keys(values);
@@ -85,7 +98,7 @@ function recordMergeFingerprint(ro: GraphicsRenderObject) {
     cells.push(values[k]);
     versions.push(values[k].ref.version);
   }
-  mergeFingerprints.set(ro, { cells, versions, lod: lodOf(values) });
+  mergeFingerprints.set(ro, { cells, versions, lod: lodOf(values), color: uniformColorOf(values) });
 }
 
 function isMergeFingerprintUnchanged(ro: GraphicsRenderObject) {
@@ -97,7 +110,12 @@ function isMergeFingerprintUnchanged(ro: GraphicsRenderObject) {
   for (let i = 0, il = f.cells.length; i < il; ++i) {
     if (f.cells[i].ref.version !== f.versions[i]) return false;
   }
-  return isLodOf(values, f.lod);
+  if (!isLodOf(values, f.lod)) return false;
+  // the one color of a uniform color type (`getMergeKey`), by its components: set in place, and set again unchanged
+  const color = uniformColorOf(values);
+  return (
+    color === f.color || (color !== undefined && f.color !== undefined && color.every((c, i) => c === f.color![i]))
+  );
 }
 
 /**
@@ -135,11 +153,14 @@ export function resolveMergedCulling(
   return { merge, gpu, rasterOnly };
 }
 
-/** One visual and its renderObject, ready to be grouped/merged by `mergeRenderObjectsByType`. */
-export type MergeableEntry<V> = { visual: V; renderObject: GraphicsRenderObject };
+/**
+ * One visual and its renderObject, ready to be grouped/merged by `mergeRenderObjectsByType`; `group`: merged with the
+ * ones of the same group alone (a level of detail that is an object of its own: its range another)
+ */
+export type MergeableEntry<V> = { visual: V; renderObject: GraphicsRenderObject; group?: string };
 
 /**
- * A currently-merged group of render objects, keyed by their shared geometry type: the visuals and their objects' ids,
+ * A currently-merged group of render objects, keyed by their shared geometry type (and vertex arena): the visuals and their objects' ids,
  * in the merged object's records' order
  */
 export type MergedEntry<V> = { object: MergedGraphicsRenderObject; visuals: V[]; ids: number[]; key: string };
@@ -167,6 +188,11 @@ export function mergeRenderObjectsByType<V>(
   graphics?: GraphicsContext,
   /** the representation's transient transform (`Representation.State.previewTransform`), set on what is drawn */
   previewTransform?: Mat4,
+  /**
+   * a group's members whose finer levels of detail are made as a view wants them (`MergedWants`), by the group's key
+   * (its type, arena and `MergeableEntry.group`): the same object over the updates the merged object is kept
+   */
+  getWants?: (key: string, entries: readonly MergeableEntry<V>[]) => MergedWants | undefined,
 ): Map<string, MergedEntry<V>> {
   renderObjects.length = 0;
   const nextMerged = new Map<string, MergedEntry<V>>();
@@ -174,30 +200,47 @@ export function mergeRenderObjectsByType<V>(
 
   const byType = new Map<string, MergeableEntry<V>[]>();
   for (const e of entries) {
-    const group = byType.get(e.renderObject.type);
+    // surfaces in the vertex arena merge by arena (`canMergeValues`): a group an arena, not one of them all unmerged
+    const arena = getMergeArena(e.renderObject.values as unknown as MergeRecord);
+    let typeKey = arena < 0 ? e.renderObject.type : `${e.renderObject.type}|${arena}`;
+    // levels that are ranges of a member's indices merge by their ranges (`getMergeLodKey`: an object is of one set):
+    // a group a set of ranges, not one of them all unmerged (targets of two qualities: two finest grids)
+    const lodLevels = (e.renderObject.values as { lodLevels?: ValueCell<LodLevelsValue | undefined> }).lodLevels;
+    if (lodLevels?.ref.value?.ranges) typeKey += `|${getMergeLodKey(lodLevels)}`;
+    const groupKey = e.group === undefined ? typeKey : `${typeKey}|${e.group}`;
+    const group = byType.get(groupKey);
     if (group) group.push(e);
-    else byType.set(e.renderObject.type, [e]);
+    else byType.set(groupKey, [e]);
   }
-  byType.forEach((group, type) => {
+  byType.forEach((group, groupKey) => {
+    const { type } = group[0].renderObject;
+    const leveled = group[0].group !== undefined;
     const { merge, gpu, rasterOnly } = resolveMergedCulling(
       type,
       group.map((e) => e.renderObject.values as unknown as MergeRecord),
       gpuCulling,
       gpuSupported,
       graphics,
+      leveled,
     );
-    if (!merge) return;
+    // a level's members merged whatever their count: told their levels by the merged object's cull
+    if (!merge && !leveled) return;
 
     const key = `${group.map((e) => e.renderObject.id).join(',')}|${gpu}|${rasterOnly}`;
-    const prev = prevMergedByType.get(type);
-    const same = !!prev && prev.key === key && !(graphics && hasForeignResources(prev.object, graphics));
+    const prev = prevMergedByType.get(groupKey);
+    const wants = leveled ? getWants?.(groupKey, group) : undefined;
+    const same =
+      !!prev &&
+      prev.key === key &&
+      prev.object.merged.wants === wants &&
+      !(graphics && hasForeignResources(prev.object, graphics));
     // the members checked again only where one of them changed what merging reads (the key: the same members, the
     // same culling and so the same least count)
     if (!same || !group.every((e) => isMergeFingerprintUnchanged(e.renderObject))) {
       if (
         !canMergeRenderObjects(
           group.map((e) => e.renderObject),
-          gpu ? 1 : 2,
+          gpu || leveled ? 1 : 2,
         )
       )
         return;
@@ -209,13 +252,13 @@ export function mergeRenderObjectsByType<V>(
       : {
           object: createMergedRenderObject(
             group.map((e) => e.renderObject),
-            { gpuCulling: gpu, rasterOnly },
+            { gpuCulling: gpu, rasterOnly, wants },
           ),
           visuals: group.map((e) => e.visual),
           ids: group.map((e) => e.renderObject.id),
           key,
         };
-    nextMerged.set(type, entry);
+    nextMerged.set(groupKey, entry);
     renderObjects.push(entry.object);
     for (const e of group) consumed.add(e.renderObject);
   });

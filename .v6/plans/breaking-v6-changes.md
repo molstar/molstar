@@ -1794,3 +1794,10 @@ projected as a sphere's radius is. Code setting `lineSizeAttenuation: true` sets
 twice the size (2.07: the old look at 45° and a pixel ratio of 1); saved booleans are dropped (no exact conversion) and
 the defaults taken. The defaults that were attenuated keep their look so: the distance measurement's `linesSize` 0.15
 (was 0.075), the angle's and dihedral's 0.08 (was 0.04), particle fibers' `sizeFactor` 1 (was 0.5).
+
+## Polymer trace iterator in the model package
+
+`PolymerTraceIterator` and its atomic and coarse iterators are `@molstar/model`'s
+(`@molstar/model/props/computed/polymer-trace/trace-iterator`, with `getPolymerRanges`); the module
+`@molstar/graphics/repr/structure/visual/util/polymer/trace-iterator` is gone. `@molstar/graphics/repr/structure/visual/util/polymer`
+re-exports them as before. A particle pack's traces are made without graphics so.

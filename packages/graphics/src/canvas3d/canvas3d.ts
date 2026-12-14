@@ -60,15 +60,13 @@ import {
   Canvas3dInteractionHelperParams,
 } from './helper/interaction-events.js';
 import { PointerHelperParams } from './helper/pointer-helper.js';
+import { StatsDisplayParams } from './helper/stats-display.js';
 import { DefaultXRManagerAttribs, XRManager, XRManagerParams } from './helper/xr-manager.js';
 import { HiZParams } from './passes/hi-z.js';
-import {
-  ClipGhostOptionParams,
-  IlluminationParams,
-  MultiSampleParams,
-  migrateDofParams,
-  migrateSsaoParams,
-} from './passes/params.js';
+import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './passes/params.js';
+import { migrateCanvas3DProps } from './props-migration.js';
+
+export { migrateCanvas3DProps } from './props-migration.js';
 import { ImagePass, type ImageProps } from './passes/image.js';
 import { isMaterialColorMarker, MarkingParams } from './passes/marking.js';
 import type { TransparencyMode } from './passes/draw.js';
@@ -230,6 +228,17 @@ export const Canvas3DParams = {
   interaction: PD.Group(Canvas3dInteractionHelperParams),
 
   pointer: PD.Group(PointerHelperParams),
+  stats: PD.MappedStatic(
+    'off',
+    {
+      on: PD.Group(StatsDisplayParams),
+      off: PD.Group({}),
+    },
+    {
+      cycle: true,
+      description: 'For development: show frame times and the memory in use on screen (`StatsDisplay`)',
+    },
+  ),
   xr: PD.Group(XRManagerParams, { label: 'XR' }),
 };
 export const DefaultCanvas3DParams = PD.getDefaultValues(Canvas3DParams);
@@ -313,32 +322,6 @@ export function getCanvas3DParams(effects: EffectList): typeof Canvas3DParams {
     ...Canvas3DParams,
     postprocessing: PD.Group(getPostprocessingParams(effects)),
   } as unknown as typeof Canvas3DParams;
-}
-
-type PropsRecord = Record<string, unknown>;
-
-const isRecord = (v: unknown): v is PropsRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** The effects whose saved params map onto renamed ones (`passes/params.ts`) */
-const EffectMigrations: Record<string, (params: unknown) => unknown> = {
-  occlusion: migrateSsaoParams,
-  dof: migrateDofParams,
-};
-
-/**
- * Saved canvas props with the old values of renamed params mapped onto the new ones, where the old meaning converts
- * exactly (graphics spec, effects.md §1; `migrateSsaoParams`, `migrateDofParams`). `props` is not changed
- */
-export function migrateCanvas3DProps(props: unknown): unknown {
-  if (!isRecord(props) || !isRecord(props.postprocessing)) return props;
-  let postprocessing = props.postprocessing;
-  for (const [id, migrate] of Object.entries(EffectMigrations)) {
-    const effect = postprocessing[id];
-    if (!isRecord(effect)) continue;
-    const params = migrate(effect.params);
-    if (params !== effect.params) postprocessing = { ...postprocessing, [id]: { ...effect, params } };
-  }
-  return postprocessing === props.postprocessing ? props : { ...props, postprocessing };
 }
 
 /**
@@ -1761,6 +1744,7 @@ namespace Canvas3D {
       const cameraChanged = camera.update();
       // the scale line at the camera, before the frame's passes (a few operations when unchanged)
       helper.scaleLine.update(camera, graphics.pixelRatio);
+      helper.stats.update(now());
       const xrChanged = xrManager.update(xrFrame);
       if (!xrChanged && xrFrame) return false;
 
@@ -1950,7 +1934,10 @@ namespace Canvas3D {
         forceNextRender = true;
         return false;
       }
+      // a frame's time on the CPU for the stats display: read only where it is on
+      const frameStart = helper.stats.isEnabled ? now() : 0;
       if (render(!!options?.force, options?.xrFrame, options?.plan)) {
+        if (helper.stats.isEnabled) helper.stats.frame(frameStart, now() - frameStart);
         drewInTick = true;
         lastPlanned = !!options?.plan;
         if (notifyDidDraw) didDraw.next((now() - startTime) as now.Timestamp);
@@ -2188,9 +2175,17 @@ namespace Canvas3D {
     }
 
     const sceneCommitTimeoutMs = 250;
+    /**
+     * what the next commit takes is what representations changed alone (`Canvas3DRepresentationsHost.objectsChanged`:
+     * geometry made as a view wants it, drawn once it is ready, another level of detail in its place till then): no
+     * frame held for it
+     */
+    let commitAlone = false;
     function commitScene(isSynchronous: boolean) {
       const sceneChanged = scene.needsCommit;
       if (!commitMainScene(isSynchronous)) return false;
+      const alone = commitAlone;
+      commitAlone = false;
       // after the scene: a representation moved between the layers is removed from the scene (its renderable disposed,
       // with resources it may share with the new one) before the overlay creates its renderable
       const overlayChanged = commitOverlay();
@@ -2203,7 +2198,7 @@ namespace Canvas3D {
         // A commit that switches the colour targets' type (the first emitter: half-float) holds for a prepare of the whole
         // scene too: the objects drawn so far have no pipelines for the targets of the new type
         if (propsPreparing > 0 || colorTypeChanges()) holdFramesUntilPrepared();
-        else holdFramesWhileCompiling();
+        else if (!alone) holdFramesWhileCompiling();
       }
       return true;
     }
@@ -2270,6 +2265,10 @@ namespace Canvas3D {
       busy,
       holdFramesUntilPrepared,
       markPreparedObjectsAdded: preparer.markPreparedObjectsAdded,
+      objectsChanged: (alone) => {
+        if (!alone) commitAlone = false;
+        else if (!scene.needsCommit) commitAlone = true;
+      },
       changed: () => {
         forceDrawAfterAllCommited = true;
       },
@@ -2326,6 +2325,7 @@ namespace Canvas3D {
         interaction: { ...interactionHelper.props },
 
         pointer: { ...helper.pointer.props },
+        stats: helper.stats.props,
         xr: { ...xrManager.props },
       };
     }
@@ -2423,6 +2423,7 @@ namespace Canvas3D {
       helper.axes.setProps(helper.axes.props);
 
       helper.pointer.setContext(graphics);
+      helper.stats.setContext(graphics);
       xrManager.setContext(graphics);
       supportedPropsLimiter = createSupportedPropsLimiter(graphics);
       limitToSupported(p);
@@ -2815,6 +2816,10 @@ namespace Canvas3D {
         if (props.interaction) interactionHelper.setProps(props.interaction);
 
         if (props.pointer) helper.pointer.setProps(props.pointer);
+        if (props.stats) {
+          helper.stats.setProps(props.stats);
+          requestDraw();
+        }
         if (props.xr) xrManager.setProps(props.xr);
 
         if (cameraState.mode === 'orthographic') {

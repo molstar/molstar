@@ -16,6 +16,56 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 
 - **A target a member**: a pool of records, one a target, the last of no geometry, made with headroom (half again the
   store's members, at least 16, at least the catalog's targets). Why: the object is made once, not as targets arrive.
+- **An object a merge** (`getStoreObjectKey`): a store's members are one index space (a run names a member, a page's
+  poses are composed whatever its targets), drawn by several merged objects over the same pages. A member is of one
+  object, that of its kind (spheres; a mesh: a structure's or sites' made on the CPU, a shape's own; a trace's tube; a
+  surface made on the GPU, in the vertex arena) and of what a merged object is one of: a mesh's level ranges
+  (`getMergeLodKey`), a tube's finest grid, a surface's arena and tolerance. An object's pool holds a record for every
+  member of the store, the empty one for those not its own (their reach below 0: the cull gives them no instance, the
+  prediction no sphere). Why: flat lists group members by merge key, so a store of one object drew one kind, the ranges
+  and the grid of its first member (a cartoon's quality by the targets' order, `cartoonLodMemory` without effect); the
+  empty records spare a map from a store's member to an object's. A target of no kind a store draws is left out of its
+  runs.
+- **A surface made on the GPU: a record's cells read again, its levels tables of one member**
+  (`paged-surface-levels.ts`). A record's cells are its pool's, not its surface's: what a surface writes once extracted
+  (its count, its table's base) and its arena's buffers (others once the arena grew) are copied again (`refreshArena`),
+  a member awaited until its surface is final. With levels of detail a member is its coarsest level's surface; a finer
+  level is a surface of its own, of all the target's copies (a member is a record over the pages: no near copies), made
+  where the cull's draw records counted copies at it (`paged.wants`: read back, no copy on the CPU). The record's levels
+  name per level the finest surface made at it or coarser: its range of the arena's triangles and its page table
+  (`LodLevelsValue.isoBases`, read in the shader by the list's level). Why: one object draws every level from the cull's
+  regions by target and level, nothing is dropped where a level is not made (`levels-of-detail.md §1`), and the objects
+  a type has stay few.
+- **A level's surface of another arena: a record in that arena's object.** An object binds one arena's buffers, and
+  arenas are by page size and of a size each, so a member's finer surface is mostly not in its coarsest's. The object of
+  that arena (made where there is none) has a record of the member too (`StoreObject.extras`), of the levels whose
+  surface is its arena's; the member's own record draws nothing at them. Why it is one draw a copy: the cull's regions
+  are by target and level, read by every object. A member's count, color and reach are written to its extra records as
+  to its own.
+- **At most `MaxStoreTypeObjects` objects a type**: a member of a further merge joins the type's first object (a mesh
+  there at its finest in each of that object's ranges, `setStoreMemberLevels`). Why: an object is a pool of the store's
+  members, its records and lists; targets of a type are made on one ladder of errors, so more merges than that are a
+  host's odd case.
+- **One cull a store** (`PagedShare`, `merged-paged-culler.ts`): the objects share one culler by their sources'
+  `paged.shared` (the store's changes taken once, a member's reach whatever its object). Its regions are of one shape
+  for all (the most levels of the objects, the raster's and the ghost's blocks where any asked: an object's records are
+  laid out by it), a member's level ranges are its object's (a row a member in the kernel's tables,
+  `PagedCuller.setLevelRows`), the poses' front and the raster rows a member's object's. A view is culled once: the
+  first object's dispatch culls, the others' find the view culled and write their records alone. A cull that replaces
+  one other objects wrote records of (a shape or a split asked for after them) writes theirs again (`refresh`); one of
+  another view marks them (`MergedCuller.viewLost`: dispatched again before drawn). Why: a culler an object held the
+  poses again (32 B a particle) and culled every page again a frame. The shape is the view's at a frame's first dispatch
+  (the raster's and the ghost's blocks where the renderer draws them at all, whatever the object): culls of two shapes
+  in one submission mix their writes of the regions' firsts and rooms. A store of one object culls as before (its view's
+  levels, no rows). A list with templates stays one object of spheres.
+- **A level picked once** (a mesh's, a tube's: levels that are draws of their own): the cull picks an instance's level
+  by its nearest point's distance (`PagedCullView.levelNearest`), and the vertex stage does not test it again
+  (`dCulledPaged` in `cull_level_instance_wgsl`). Why: the two place an instance by other spheres (the cull's its reach
+  from its particle), so one either side of a boundary was drawn by neither (levels-of-detail.md §1); by its center a
+  copy larger than a range's width was at a coarser level than what is seen of it.
+- **A tube** is one geometry of any count of points (a member one record of the cull, a grid's shared indices of the
+  largest member's points exactly; where no buffer holds them the next coarser grid is drawn, decided where the records
+  are laid out, before anything is submitted), drawn at the grid of an instance's distance by the levels' patterns.
 - **A member made once a target**, kept by its id; a slot given another target fills its member's record again and
   replaces its geometry in place (`Merged.replaceGeometry`), the object kept.
 - **Yields while nothing is drawn**: an update that writes every page (the first, a reset) yields to its runtime

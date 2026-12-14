@@ -19,6 +19,10 @@ export interface RangeAllocator {
   free(offset: number, size: number): void;
   /** `capacity` larger (none smaller): the units past the old free, merged with a free range ending there */
   grow(capacity: number): void;
+  /** where the last range in use ends: the capacity without the free range ending at it */
+  readonly end: number;
+  /** `capacity` smaller, not under `end` (none larger): the free units past it dropped */
+  shrink(capacity: number): void;
 }
 
 export function createRangeAllocator(initialCapacity: number, alignment: number): RangeAllocator {
@@ -87,6 +91,19 @@ export function createRangeAllocator(initialCapacity: number, alignment: number)
       if (last >= 0 && free[last] + free[last + 1] === capacity) free[last + 1] += n;
       else free.push(capacity, n);
       capacity = size;
+    },
+    get end() {
+      const last = free.length - 2;
+      return last >= 0 && free[last] + free[last + 1] === capacity ? free[last] : capacity;
+    },
+    shrink(size) {
+      const last = free.length - 2;
+      if (last < 0 || free[last] + free[last + 1] !== capacity) return;
+      const n = Math.max(align(size), free[last]);
+      if (n >= capacity) return;
+      if (n === free[last]) free.length = last;
+      else free[last + 1] = n - free[last];
+      capacity = n;
     },
   };
 }

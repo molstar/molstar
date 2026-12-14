@@ -162,6 +162,7 @@ const V5Rows: Readonly<
   'advanced.pixelScale': ['performance', 'pixelScale'],
   'advanced.transparency': ['performance', 'transparency'],
   'advanced.backend': ['backend', 'backend'],
+  'advanced.stats': ['performance', 'stats'],
 };
 
 describe('the canvas settings card (viewer › Looks › Canvas settings)', () => {

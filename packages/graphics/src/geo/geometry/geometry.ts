@@ -26,6 +26,7 @@ import type { RenderObjectValues } from '@molstar/graphics/gl/render-object';
 import { TextureMesh } from './texture-mesh/texture-mesh.js';
 import { Image } from './image/image.js';
 import { CylinderStride, Cylinders } from './cylinders/cylinders.js';
+import { TubeStride, Tubes } from './tubes/tubes.js';
 import { GaussianSplats } from './gaussian-splats/gaussian-splats.js';
 import { arrayMaxPackedIntToRGBA } from '@molstar/core/util/number-packing';
 
@@ -34,6 +35,7 @@ export type GeometryKind =
   | 'points'
   | 'spheres'
   | 'cylinders'
+  | 'tubes'
   | 'text'
   | 'lines'
   | 'direct-volume'
@@ -49,19 +51,21 @@ export type Geometry<T extends GeometryKind = GeometryKind> = T extends 'mesh'
       ? Spheres
       : T extends 'cylinders'
         ? Cylinders
-        : T extends 'text'
-          ? Text
-          : T extends 'lines'
-            ? Lines
-            : T extends 'direct-volume'
-              ? DirectVolume
-              : T extends 'image'
-                ? Image
-                : T extends 'texture-mesh'
-                  ? TextureMesh
-                  : T extends 'gaussian-splats'
-                    ? GaussianSplats
-                    : never;
+        : T extends 'tubes'
+          ? Tubes
+          : T extends 'text'
+            ? Text
+            : T extends 'lines'
+              ? Lines
+              : T extends 'direct-volume'
+                ? DirectVolume
+                : T extends 'image'
+                  ? Image
+                  : T extends 'texture-mesh'
+                    ? TextureMesh
+                    : T extends 'gaussian-splats'
+                      ? GaussianSplats
+                      : never;
 
 type GeometryParams<T extends GeometryKind> = T extends 'mesh'
   ? Mesh.Params
@@ -71,19 +75,21 @@ type GeometryParams<T extends GeometryKind> = T extends 'mesh'
       ? Spheres.Params
       : T extends 'cylinders'
         ? Cylinders.Params
-        : T extends 'text'
-          ? Text.Params
-          : T extends 'lines'
-            ? Lines.Params
-            : T extends 'direct-volume'
-              ? DirectVolume.Params
-              : T extends 'image'
-                ? Image.Params
-                : T extends 'texture-mesh'
-                  ? TextureMesh.Params
-                  : T extends 'gaussian-splats'
-                    ? GaussianSplats.Params
-                    : never;
+        : T extends 'tubes'
+          ? Tubes.Params
+          : T extends 'text'
+            ? Text.Params
+            : T extends 'lines'
+              ? Lines.Params
+              : T extends 'direct-volume'
+                ? DirectVolume.Params
+                : T extends 'image'
+                  ? Image.Params
+                  : T extends 'texture-mesh'
+                    ? TextureMesh.Params
+                    : T extends 'gaussian-splats'
+                      ? GaussianSplats.Params
+                      : never;
 
 export interface GeometryUtils<
   G extends Geometry,
@@ -157,6 +163,8 @@ export namespace Geometry {
         return geometry.sphereCount * 2 * 3;
       case 'cylinders':
         return geometry.cylinderCount * 4 * 3;
+      case 'tubes':
+        return Tubes.getDrawCount(geometry);
       case 'text':
         return geometry.charCount * 2 * 3;
       case 'lines':
@@ -187,6 +195,8 @@ export namespace Geometry {
         return geometry.sphereCount;
       case 'cylinders':
         return geometry.cylinderCount * 2;
+      case 'tubes':
+        return geometry.pointCount;
       case 'text':
         return geometry.charCount;
       case 'lines':
@@ -213,6 +223,8 @@ export namespace Geometry {
         return getPositionGroupGroupCount(geometry.positionGroup.ref.value, geometry.sphereCount);
       case 'cylinders':
         return getPositionGroupGroupCount(geometry.cylinderData.ref.value, geometry.cylinderCount, CylinderStride);
+      case 'tubes':
+        return getPositionGroupGroupCount(geometry.pointData.ref.value, geometry.pointCount, TubeStride);
       case 'lines':
         if (geometry.arena.active.ref.value) return geometry.arena.groupCount;
         return getPositionGroupGroupCount(geometry.lineData.ref.value, geometry.lineCount, LineStride);
@@ -242,6 +254,8 @@ export namespace Geometry {
         return Spheres.Utils as any;
       case 'cylinders':
         return Cylinders.Utils as any;
+      case 'tubes':
+        return Tubes.Utils as any;
       case 'text':
         return Text.Utils as any;
       case 'lines':

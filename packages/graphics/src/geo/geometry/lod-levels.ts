@@ -37,8 +37,32 @@ export function areLodLevelsEqual(a: LodLevels, b: LodLevels) {
  * level draws its first `count / 6` quads, quad `p` item `p * stride`), sphere scale and stride (adjusted for the size
  * factor and nested, `getNestedStrides`); `renderable.ts` `LodLevelsValue`
  */
-export type LodLevelsValue = [min: number, max: number, count: number, scale: number, stride: number][] & {
+export type LodLevelsValue = [
+  min: number,
+  max: number,
+  count: number,
+  scale: number,
+  stride: number,
+  /** the level's first index or vertex (0 without): its draw's, `count` from there; a mesh's level (`ranges`) */
+  first?: number,
+][] & {
   readonly pixelSize?: number;
+  /**
+   * each level a range of the indices of its own (a mesh's, `mesh-levels.ts`: `first` and `count`), not every
+   * stride-th item of the same ones: an instance is drawn at one of them or not at all, without a grid too
+   */
+  readonly ranges?: boolean;
+  /**
+   * with `ranges`: the share of a boundary's distance before it over which an instance is drawn at both levels, a
+   * fragment by one of them (a dither, complementary: every pixel once); 0 or none for a switch at the boundary
+   */
+  readonly fade?: number;
+  /**
+   * with `ranges`, of a surface in the vertex arena whose levels are surfaces of their own (a page store's member): per
+   * level its surface's page table's base in the arena's table buffer (`segmentIsoTableBase`: by the list's level),
+   * each below 2^24 (a float's exact integers); `first` then its triangles' first index from the member's own
+   */
+  readonly isoBases?: readonly number[];
   readonly radius?: number;
   /** the items every `base`-th of a whole's (`getLodLevelsValue`), 1 without */
   readonly base?: number;

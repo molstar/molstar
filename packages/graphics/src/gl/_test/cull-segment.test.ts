@@ -157,6 +157,200 @@ describe('culling a segment', () => {
     expect(reference.flat().length).toBeGreaterThan(0);
   });
 
+  it("draws the instances a cap's plane cuts in view, each at the one level of its nearest point", () => {
+    // askew: the plane through instances at differing distances
+    const eye = Vec3.create(60, 80, -40);
+    const { frustum, cameraPlane } = view(eye, Vec3.create(95, 95, 95));
+    // the instances' spheres in their drawn order (the grid's)
+    const count = grid.cellOffsets[grid.cellCount];
+    const spheres = new Float32Array(count * 4);
+    for (let k = 0; k < count; ++k) {
+      spheres.set(
+        [grid.cellTransform[k * 16 + 12], grid.cellTransform[k * 16 + 13], grid.cellTransform[k * 16 + 14], 2],
+        k * 4,
+      );
+    }
+    // a plane through the instances, a boundary of the levels within the reach of those it cuts
+    const distance = Plane3D.distanceToPoint(cameraPlane, Vec3.create(90, 90, 50));
+    const boundary = distance - 1.37;
+    const value = Object.assign(
+      [
+        [0, boundary, 600, 1, 1, 0],
+        [boundary, 1e7, 60, 1, 1, 600],
+      ],
+      { ranges: true },
+    ) as unknown as LodLevelsValue;
+    const lodLevels = ValueCell.create(value);
+    const mdb = createSegmentedMdbList();
+    const cut = { plane: cameraPlane, frustum, distance, clipObjects: undefined, clipIndex: -1, frame: {} as never };
+    mdb.cutSegment({ ...values, lodLevels }, ZeroCullSegment, mdb.prepare(lodLevels, 1, true, LodView()), spheres, cut);
+    const drawn = mdb.list.map((l) => {
+      const out: number[] = [];
+      for (let i = 0; i < l.count; ++i) {
+        for (let k = 0; k < l.instanceCounts[i]; ++k) out.push(l.baseInstances[i] + k);
+      }
+      return out.sort((a, b) => a - b);
+    });
+    // every instance looked at (not by the grid's cells): its sphere at the plane and in the frustum
+    const reference: number[][] = [[], []];
+    const s = Sphere3D();
+    for (let k = 0; k < count; ++k) {
+      Sphere3D.fromArray(s, spheres, k * 4);
+      const d = Plane3D.distanceToPoint(cameraPlane, s.center);
+      if (d - 2 >= distance || d + 2 < distance || !Frustum3D.intersectsSphere3D(frustum, s)) continue;
+      reference[d - 2 < boundary ? 0 : 1].push(k);
+    }
+    const nearest = (k: number) =>
+      Plane3D.distanceToPoint(cameraPlane, Sphere3D.fromArray(s, spheres, k * 4).center) - 2;
+    for (let j = 0; j < 2; ++j) {
+      // at its level, and at the other one only within the margin of the boundary (the vertex stage's numbers differ)
+      const extra = drawn[j].filter((k) => !reference[j].includes(k));
+      expect(drawn[j].filter((k) => reference[j].includes(k))).toEqual(reference[j]);
+      for (const k of extra) expect(Math.abs(nearest(k) - boundary)).toBeLessThan(0.2);
+      expect(reference[j].length).toBeGreaterThan(0);
+    }
+    // not at every level its sphere reaches: most reach both
+    const both = reference.flat().filter((k) => nearest(k) < boundary && nearest(k) + 4 > boundary);
+    expect(drawn[0].length + drawn[1].length).toBeLessThan(reference.flat().length + both.length / 2);
+  });
+
+  it('draws the instances of a cell across the distance range or two levels of ranges one by one, with their spheres', () => {
+    const eye = Vec3.create(60, 80, -40);
+    const { frustum, cameraPlane } = view(eye, Vec3.create(95, 95, 95));
+    const count = grid.cellOffsets[grid.cellCount];
+    const spheres = new Float32Array(count * 4);
+    for (let k = 0; k < count; ++k) {
+      spheres.set(
+        [grid.cellTransform[k * 16 + 12], grid.cellTransform[k * 16 + 13], grid.cellTransform[k * 16 + 14], 2],
+        k * 4,
+      );
+    }
+    // boundaries within cells (20 Å): a range's end, and between two levels
+    const end = Plane3D.distanceToPoint(cameraPlane, Vec3.create(90, 90, 90)) + 3.3;
+    const boundary = end - 51.7;
+    const s = Sphere3D();
+    const distance = (k: number) => Plane3D.distanceToPoint(cameraPlane, Sphere3D.fromArray(s, spheres, k * 4).center);
+    const inView = (k: number) => Frustum3D.intersectsSphere3D(frustum, Sphere3D.fromArray(s, spheres, k * 4));
+    const drawnOf = (mdb: ReturnType<typeof createSegmentedMdbList>) =>
+      mdb.list.map((l) => {
+        const out: number[] = [];
+        for (let i = 0; i < l.count; ++i) {
+          for (let k = 0; k < l.instanceCounts[i]; ++k) out.push(l.baseInstances[i] + k);
+        }
+        return out.sort((a, b) => a - b);
+      });
+    const cull = (lodLevels: ValueCell<LodLevelsValue> | undefined, withSpheres: boolean) => {
+      const mdb = createSegmentedMdbList();
+      const v = { ...values, uLod: ValueCell.create(Vec4.create(0, end, 0, 0)), lodLevels };
+      mdb.cullSegment(
+        v,
+        ZeroCullSegment,
+        mdb.prepare(lodLevels, grid.cellCount, false, LodView()),
+        cameraPlane,
+        frustum,
+        null,
+        createGraphicsStats(),
+        false,
+        false,
+        withSpheres ? () => spheres : undefined,
+      );
+      return drawnOf(mdb);
+    };
+
+    // without levels: those within the range and in view, not the cells' whole
+    const within: number[] = [];
+    for (let k = 0; k < count; ++k) if (distance(k) - 2 <= end && distance(k) + 2 >= 0 && inView(k)) within.push(k);
+    const byCell = cull(undefined, false)[0];
+    const byInstance = cull(undefined, true)[0];
+    // none lost of those within, none drawn past the range; fewer than by the cells
+    for (const k of within) expect(byInstance).toContain(k);
+    for (const k of byInstance) expect(distance(k) - 2).toBeLessThanOrEqual(end);
+    expect(byInstance.length).toBeLessThan(byCell.length);
+    expect(within.length).toBeGreaterThan(100);
+
+    // levels of ranges: each at the one level of its nearest point (within a margin at the boundary)
+    const value = Object.assign(
+      [
+        [0, boundary, 600, 1, 1, 0],
+        [boundary, 1e7, 60, 1, 1, 600],
+      ],
+      { ranges: true },
+    ) as unknown as LodLevelsValue;
+    const levels = cull(ValueCell.create(value), true);
+    const cells = cull(ValueCell.create(value), false);
+    for (const k of within) {
+      const nearest = Math.max(distance(k) - 2, 0);
+      const level = nearest < boundary ? 0 : 1;
+      expect(levels[level]).toContain(k);
+      if (Math.abs(nearest - boundary) > 0.2) expect(levels[1 - level]).not.toContain(k);
+    }
+    expect(levels[0].length).toBeGreaterThan(0);
+    expect(levels[1].length).toBeGreaterThan(0);
+    expect(levels[0].length + levels[1].length).toBeLessThan(cells[0].length + cells[1].length);
+  });
+
+  it("draws a level of ranges by its range of the indices: its first index after the segment's", () => {
+    const { frustum, cameraPlane } = view(Vec3.create(95, 95, -300), Vec3.create(95, 95, 95));
+    // a mesh's levels: 600 indices, then 60 from 600, then 6 from 660
+    const value = Object.assign(
+      [
+        [0, 380, 600, 1, 1, 0],
+        [380, 450, 60, 1, 1, 600],
+        [450, 1e7, 6, 1, 1, 660],
+      ],
+      { ranges: true },
+    ) as unknown as LodLevelsValue;
+    const lodLevels = ValueCell.create(value);
+    const mdb = createSegmentedMdbList();
+    const segment = { first: 0, offset: 4000, instanceBase: 0 };
+    mdb.cullSegment(
+      { ...values, lodLevels },
+      segment,
+      mdb.prepare(lodLevels, grid.cellCount, true, LodView()),
+      cameraPlane,
+      frustum,
+      null,
+      createGraphicsStats(),
+      false,
+    );
+    const reference = referenceDraws(grid, value, frustum, cameraPlane);
+    mdb.list.forEach((l, j) => {
+      expect(l.count).toBe(reference[j].length / 2);
+      expect(l.count).toBeGreaterThan(0);
+      for (let i = 0; i < l.count; ++i) {
+        expect([l.counts[i], l.firsts[i], l.offsets[i]]).toEqual([value[j][2], value[j][5], 4000 + value[j][5]! * 4]);
+      }
+    });
+
+    // without a grid: the level its sphere reaches by its range, not by all the indices at each
+    const gridless = { ...values, lodLevels, instanceCellSize: ValueCell.create(0) };
+    const whole = (center: Vec3) => {
+      mdb.cullSegment(
+        { ...gridless, boundingSphere: ValueCell.create(Sphere3D.create(center, 10)) },
+        segment,
+        mdb.prepare(lodLevels, 1, true, LodView()),
+        cameraPlane,
+        frustum,
+        null,
+        createGraphicsStats(),
+        true,
+      );
+      return mdb.list.map((l) => (l.count ? [l.counts[0], l.offsets[0], l.instanceCounts[0]] : []));
+    };
+    const instances = values.instanceCount.ref.value;
+    expect(whole(Vec3.create(95, 95, -100))).toEqual([[600, 4000, instances], [], []]);
+    expect(whole(Vec3.create(95, 95, 115))).toEqual([[], [60, 4000 + 600 * 4, instances], []]);
+    expect(whole(Vec3.create(95, 95, 300))).toEqual([[], [], [6, 4000 + 660 * 4, instances]]);
+
+    // no view: every level's range of every instance (the vertex stage draws an instance at one of them)
+    mdb.fullSegment(gridless, segment, mdb.prepare(lodLevels, 1, true, LodView()));
+    expect(mdb.list.map((l) => [l.counts[0], l.offsets[0], l.instanceCounts[0]])).toEqual([
+      [600, 4000, instances],
+      [60, 4000 + 600 * 4, instances],
+      [6, 4000 + 660 * 4, instances],
+    ]);
+  });
+
   it('culls a grid moved by a transient transform as its cells moved, and as before once it is the identity', () => {
     const { frustum, cameraPlane } = view(Vec3.create(95, 95, -300), Vec3.create(95, 95, 95));
     const level = [

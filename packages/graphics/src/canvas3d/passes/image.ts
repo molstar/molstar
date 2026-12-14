@@ -27,6 +27,7 @@ import { Viewport } from '../camera/util.js';
 import type { Helper } from '../helper/helper.js';
 import { CameraAxes, CameraHelperParams } from '../helper/camera-helper.js';
 import { ScaleLine } from '../helper/scale-line.js';
+import { StatsDisplay } from '../helper/stats-display.js';
 import { ScreenHelper } from '../helper/screen-helper.js';
 import { getMarkingEdgeOffset, MarkingParams } from './marking.js';
 import type { AssetManager } from '@molstar/core/util/assets';
@@ -259,6 +260,8 @@ export class ImagePass {
       screen,
       axes: new CameraAxes(screen, this.props.cameraHelper),
       scaleLine,
+      // never in an image: left off
+      stats: new StatsDisplay(screen, graphics),
       debug: helper.debug,
       pointer: helper.pointer,
       overlay: helper.overlay.withEnabled(() => this.props.overlay),

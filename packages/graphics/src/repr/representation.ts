@@ -210,6 +210,11 @@ interface Representation<D, P extends PD.Params = PD.Params, S extends Represent
   readonly state: Readonly<S>;
   readonly theme: Readonly<Theme>;
   createOrUpdate: (props?: Partial<PD.Values<P>>, data?: D) => Task<void>;
+  /**
+   * Set by what draws it (`Canvas3D`): called where its render objects changed outside an update (geometry made as a
+   * view wants it), in place of `updated` (what draws it synced by hand does not hear that)
+   */
+  setObjectsChanged?: (changed: (() => void) | undefined) => void;
   setState: (state: Partial<S>) => void;
   setTheme: (theme: Theme) => void;
   getLoci: (pickingId: PickingId) => ModelLoci;
@@ -614,6 +619,9 @@ namespace Representation {
           marked = reprList[i].mark(loci, action) || marked;
         }
         return marked;
+      },
+      setObjectsChanged: (changed) => {
+        for (let i = 0, il = reprList.length; i < il; ++i) reprList[i].setObjectsChanged?.(changed);
       },
       getStructureRootHashes: () => {
         // all of `reprList`, as `mark` marks all of them (also those of visuals left out by the props)

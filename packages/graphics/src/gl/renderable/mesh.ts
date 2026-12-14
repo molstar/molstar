@@ -38,6 +38,8 @@ export const MeshSchema = {
   /** unit normals, three floats on the CPU, octahedral in two snorm16 on the GPU (`oct-normals.ts`) */
   aNormal: AttributeSpec('oct16', 2, 0),
   elements: ElementsSpec('uint32'),
+  /** its levels of detail (`Mesh.lodLevels`): ranges of its indices, one drawn by the Å a pixel covers */
+  lodLevels: ValueSpec('unknown'),
   dVaryingGroup: DefineSpec('boolean'),
   dFlatShaded: DefineSpec('boolean'),
   uDoubleSided: UniformSpec('b', 'material'),

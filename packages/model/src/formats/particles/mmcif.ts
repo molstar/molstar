@@ -59,6 +59,11 @@ export interface MmcifAssemblyParticleListOptions {
    * as `ParticleList.targetMapping`. Defaults to `true`.
    */
   readonly resolveTargets?: boolean;
+  /**
+   * The targets' sites with their polymers' trace (`ParticleSites.trace`, what a target is drawn as a cartoon from):
+   * a model built of the file for it. Off by default
+   */
+  readonly traces?: boolean;
 }
 
 /**
@@ -110,6 +115,12 @@ export async function createParticleListFromMmcifAssembly(
       : await buildCellpackStandardParticleList(ctx, cifFile, block, options, variant);
 
   if (built.targetMapping.size === 0) return built.list;
+  if (options.traces) {
+    // loaded where asked for: the reader itself builds no model
+    const { addMmcifSiteTraces } = await import('./mmcif-trace.js');
+    const targetMapping = await addMmcifSiteTraces(ctx, cifFile, block, built.targetMapping, built.chains);
+    return { ...built.list, targetMapping };
+  }
   return { ...built.list, targetMapping: built.targetMapping };
 }
 
@@ -117,6 +128,8 @@ interface BuiltMmcifParticleList {
   readonly list: ParticleList;
   /** Target ID → the reference structure instanced at each particle with that ID. */
   readonly targetMapping: ReadonlyMap<number, ParticleTarget>;
+  /** a target's chain (`label_asym_id`) where a target is a chain; undefined where it is a model (PetWorld's) */
+  readonly chains?: ReadonlyMap<number, string>;
 }
 
 /**
@@ -655,6 +668,7 @@ async function buildCellpackStandardParticleList(
       _propertyData: Object.create(null),
     },
     targetMapping,
+    chains: chainMapping,
   };
 }
 

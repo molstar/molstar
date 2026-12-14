@@ -121,6 +121,62 @@ export const assign_lod_factor_wgsl = /* wgsl */ `
 `;
 
 /**
+ * One level of detail an instance, of levels that are ranges of a mesh's indices (a level's draw: `uLod`'s scale not
+ * 0), after `out.position` and with the instance's `transform`: the instance drawn by the level whose range holds the
+ * distance of its bounds' nearest point (its sphere's, as the culls place it), dropped by the others' draws. The
+ * culls' lists are by a sphere's overlap with the ranges: an instance across a boundary is in two. Over a band before
+ * a boundary an instance is drawn at both levels, a fragment by one (\`vLevelFade\`, \`fadeLevel\`): 0 for the whole
+ * instance, from 1 the coarser level's share of the pixels less 1, to -1 the same of the finer level's draw; 8 more
+ * for a level of flat pieces, whose back faces are not drawn (\`MeshLodLevel.flat\`)
+ */
+export const cull_level_instance_wgsl = /* wgsl */ `
+    out.vLevelFade = 0.0;
+    let levelLod = uDraw.uLod;
+    if (levelLod.w != 0.0 && (levelLod.x != 0.0 || levelLod.y != 0.0)) {
+        let levelSphere = invariantBoundingSphere(in);
+        let levelTransform = uObject.uObjectTransform * transform;
+        let levelCenter = (uGlobal.uModel * (levelTransform * vec4<f32>(levelSphere.xyz, 1.0))).xyz;
+        let levelScale = sqrt(max(
+            dot(levelTransform[0].xyz, levelTransform[0].xyz),
+            max(dot(levelTransform[1].xyz, levelTransform[1].xyz), dot(levelTransform[2].xyz, levelTransform[2].xyz))
+        ));
+        // unscaled, as the instances are culled (any camera scale)
+        let levelCenterDistance = (dot(uGlobal.uCameraPlane.xyz, levelCenter) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale;
+        let levelDistance = max(levelCenterDistance - levelSphere.w * levelScale, 0.0);
+        // the range from a band before the level's boundary (\`z\` its share of the boundary's distance, 0 for none)
+        let levelBoundary = levelLod.x / (1.0 - levelLod.z);
+        let levelEnd = levelLod.y * (1.0 - levelLod.z);
+        // a page store's cull picked the instance's one level (\`paged-cull.ts\`, by another sphere of it: its reach from
+        // its particle): not tested again, an instance the two place either side of a boundary would be drawn by none
+        #if defined(dCulledPaged)
+            let levelPicked = true;
+        #else
+            let levelPicked = false;
+        #endif
+        if (levelPicked) {
+        } else if (levelDistance < levelLod.x || levelDistance >= levelLod.y) {
+            // move out of [0, w] to 'discard' in the vertex stage
+            out.position.z = 2.0 * out.position.w;
+        } else if (levelDistance < levelBoundary) {
+            // fading in, the coarser of two levels
+            out.vLevelFade = 1.0 + (levelDistance - levelLod.x) / (levelBoundary - levelLod.x);
+        } else if (levelDistance >= levelEnd && levelLod.z > 0.0) {
+            // fading out, the finer one
+            out.vLevelFade = -1.0 - (levelDistance - levelEnd) / (levelLod.y - levelEnd);
+        }
+        // a level of flat pieces (its scale below 0, a merged member's its own): 8 more
+        #if defined(dSegmented)
+            let levelFlat = segmentLod(in)[clamp(uDraw.uLodLevel, 0, 3)] < 0.0;
+        #else
+            let levelFlat = levelLod.w < 0.0;
+        #endif
+        if (levelFlat) {
+            out.vLevelFade += 8.0;
+        }
+    }
+`;
+
+/**
  * Grid textures (smoothed colors etc.) by the prefix of their uniforms and the type define (the color type's grid value
  * is 'grid', see `getColorTypeDefine`; the layers' are their grid types), see `grid_value_wgsl`
  */

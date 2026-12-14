@@ -552,6 +552,15 @@ namespace Renderer {
      */
     const cullPlane = Plane3D();
     const cullFrustum = Frustum3D();
+    /** a cap's surface as it cuts instances, for an object's cap (`drawObject`) */
+    const capCut = {
+      plane: cullPlane,
+      frustum: cullFrustum,
+      distance: 0,
+      clipObjects: undefined as Clip.Objects | undefined,
+      clipIndex: -1,
+      frame: undefined as unknown as Frame,
+    };
     const lodView = LodView();
     /** the culling view of the last update (camera plane, frustum, level scales), see `LodView.version` */
     const lastView = new Float64Array(30);
@@ -994,7 +1003,17 @@ namespace Renderer {
         r.cull(cullPlane, cullFrustum, occluded, ctx.stats, currentFrame, view, clipGhost);
       } else {
         r.uncull(view, clipGhost);
+        if (!clipGhost) r.tellWants?.(cullPlane, cullFrustum, view);
       }
+    };
+
+    /** a cap's surface (-1 the near plane's, else the clip object's index) as it cuts `r`'s instances, in this frame */
+    const setCapCut = (r: GraphicsRenderable, cap: number) => {
+      capCut.distance = cap === -1 ? globalUniforms.uNear.ref.value / modelScale : -1;
+      capCut.clipObjects = cap === -1 ? undefined : r.getClipInfo()?.objects;
+      capCut.clipIndex = cap;
+      capCut.frame = currentFrame;
+      return capCut;
     };
 
     /**
@@ -1007,6 +1026,11 @@ namespace Renderer {
       flag: Flag,
       passState: RenderState,
       segments?: readonly number[],
+      /**
+       * a cap's (-1 the near plane's, else the clip object's index): of an object drawing several the instances it
+       * cuts alone (`Renderable.renderSegments`)
+       */
+      cap?: number,
     ) => {
       // culled all the same: the views of a frame culled already draw (and raster) by its lists (`getRasterInput`)
       cullObject(r);
@@ -1018,7 +1042,9 @@ namespace Renderer {
       ctx.setRenderState(state);
 
       if (drawingSecond) r.renderSecond!(variant, globals);
-      else if (segments && segments.length > 0) r.renderSegments!(variant, globals, segments);
+      else if (segments && cap !== undefined && r.renderSegments) {
+        r.renderSegments(variant, globals, segments, setCapCut(r, cap));
+      } else if (segments && segments.length > 0) r.renderSegments!(variant, globals, segments);
       else if (drawingMarked && r.renderMarked) r.renderMarked(variant, globals);
       else r.render(variant, globals);
     };
@@ -1152,6 +1178,8 @@ namespace Renderer {
         cullPlane.constant /= s;
         for (let i = 0; i < 6; ++i) cullFrustum[i as Frustum3D.PlaneIndex].constant /= s;
       }
+      // before anything is culled for the view: what the objects that go by it change is drawn in its frame
+      scene.tellView(cullPlane, cullFrustum, lodView);
       // compared at the first cull after this update: updates of other cameras between (picking) don't cull
       viewChecked = false;
       setViewPlanes();
@@ -1366,6 +1394,7 @@ namespace Renderer {
       isCapsDrawn: () => solidInteriorCapSupported && canRenderSolidInteriorCaps(),
       hasSolidInteriorCap,
       getSolidInteriorCaps,
+      getCapVersion: (r, cap, segments) => r.getSegmentsVersion?.(segments, setCapCut(r, cap)) ?? 0,
       isSameView,
       setDrawingFromList: (value) => {
         drawingFromList = value;

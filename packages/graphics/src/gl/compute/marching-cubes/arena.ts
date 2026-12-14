@@ -172,6 +172,8 @@ export interface VertexArena {
    */
   holds: number;
   releaseTimer?: ReturnType<typeof setTimeout>;
+  /** its triangle buffer made smaller once that long without a range freed (`trimTriangleBuffer`) */
+  trimTimer?: ReturnType<typeof setTimeout>;
   readonly owner: VertexArenas;
 }
 
@@ -263,12 +265,46 @@ function getGrownTriangles(compute: ComputeContext, arena: VertexArena, triangle
 /** `arena`'s triangle buffer replaced by `grown` (of `capacity` triangles), its contents copied: the listeners called */
 function setTriangleBuffer(arena: VertexArena, grown: StorageBuffer, capacity: number) {
   const old = arena.triangles.ref.value;
-  old.copyTo(grown, 0, 0, old.byteLength);
+  old.copyTo(grown, 0, 0, Math.min(old.byteLength, grown.byteLength));
   // destroyed after the commands recorded with it
   old.destroy();
-  arena.triangleRanges.grow(capacity);
+  if (capacity < arena.triangleRanges.capacity) arena.triangleRanges.shrink(capacity);
+  else arena.triangleRanges.grow(capacity);
   ValueCell.update(arena.triangles, grown);
   for (const listener of arena.owner.listeners) listener();
+}
+
+/**
+ * A triangle buffer of an arena is made smaller where its ranges in use end before this share of it (surfaces let
+ * go: levels of detail a view left), to that end and the headroom a growth adds
+ */
+const TrimTriangleShare = 0.5;
+
+/**
+ * `arena`'s triangle buffer made smaller, to where its last range in use ends and a growth's headroom
+ * (`GrowthFactor`), where that is under `TrimTriangleShare` of it: the ranges stay where they are (what draws them
+ * reads the buffer again, as after a growth), so what a range at its end holds stays. Not with an extraction pending
+ * (its range reserved; its commands recorded with the buffer)
+ */
+function trimTriangleBuffer(compute: ComputeContext, arena: VertexArena) {
+  if (!arena.owner.list.includes(arena) || arena.reserved > 0) return;
+  const ranges = arena.triangleRanges;
+  const capacity = Math.max(InitialTriangles, Math.ceil(ranges.end * GrowthFactor));
+  if (capacity > ranges.capacity * TrimTriangleShare) return;
+  setTriangleBuffer(arena, compute.createBuffer(capacity * TriangleBytes, 'isosurface triangles'), capacity);
+}
+
+/** A range of `arena`'s triangles was freed: its buffer made smaller once none was for `ArenaIdleMs` */
+function scheduleTriangleTrim(compute: ComputeContext, arena: VertexArena) {
+  if (arena.triangleRanges.end > arena.triangleRanges.capacity * TrimTriangleShare) return;
+  clearTimeout(arena.trimTimer);
+  arena.trimTimer = setTimeout(() => {
+    arena.trimTimer = undefined;
+    // not with an extraction pending: looked at again where that trims its range to its count (a range freed)
+    trimTriangleBuffer(compute, arena);
+  }, ArenaIdleMs);
+  // not keeping Node (headless rendering, tests) alive: its timers are objects, browsers' numbers
+  if (typeof arena.trimTimer === 'object') arena.trimTimer.unref();
 }
 
 /**
@@ -458,6 +494,8 @@ function releaseArena(arena: VertexArena) {
   const index = list.indexOf(arena);
   if (index < 0) return;
   list.splice(index, 1);
+  clearTimeout(arena.trimTimer);
+  arena.trimTimer = undefined;
   // destroyed after the commands recorded with them
   arena.vertices.ref.value.destroy();
   arena.free.destroy();
@@ -817,6 +855,7 @@ export function releaseVertexArenaPages(reservation: VertexArenaReservation) {
   if (!range) return;
   reservation.triangles = undefined;
   reservation.arena.triangleRanges.free(range.base, range.capacity);
+  scheduleTriangleTrim(reservation.arena.owner.compute, reservation.arena);
 }
 
 /** Whether the arenas of `compute` ran out of memory (an arena not grown or created, see `reserveVertexArenaPages`) */
@@ -947,6 +986,7 @@ export function trimArenaTriangles(surface: ArenaAllocation, triangles: number) 
   if (keep >= surface.triangleCapacity) return;
   surface.arena.triangleRanges.free(surface.triangleBase + keep, surface.triangleCapacity - keep);
   surface.triangleCapacity = keep;
+  scheduleTriangleTrim(surface.arena.owner.compute, surface.arena);
 }
 
 /** Bytes of a surface's range of triangles (or lines) */
@@ -1245,7 +1285,14 @@ function recordExtraction(
 
   const kept = surface.kernels;
   // a unit's bricks among a batch's another variant (its schema and define): kept apart, not updated from the other
-  const variant = input.kind === 'bricks' && input.segment ? ' segment' : '';
+  // and a surface's input of another kind than before (a target's Gaussian surface extracted with others, by
+  // segments, then its molecular one alone in the same allocation): each its kernels
+  const variant =
+    input.kind === 'bricks'
+      ? `${input.segments !== undefined ? ' segments' : ''}${input.segment ? ' segment' : ''}`
+      : input.kind === 'texture'
+        ? ` texture ${input.channel} ${input.packedGroup}`
+        : ' buffer';
   const countKernel = kept.get(
     compute,
     `count${variant}`,
@@ -1643,6 +1690,7 @@ export function destroyArenaAllocation(compute: ComputeContext, surface: ArenaAl
   // its table's and triangles' ranges back (an arena of another context is gone with its buffers)
   surface.arena.tableRanges.free(surface.tableBase, surface.tableWords);
   surface.arena.triangleRanges.free(surface.triangleBase, surface.triangleCapacity);
+  if (contexts.get(compute)?.list.includes(surface.arena)) scheduleTriangleTrim(compute, surface.arena);
   releaseRetiredTables(surface);
   surface.drawArgs.destroy();
   surface.kernels.destroy();

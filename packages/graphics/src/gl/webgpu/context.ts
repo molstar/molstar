@@ -214,6 +214,8 @@ export interface WebGPUDrawContext extends WebGPUBindingContext, WebGPUResourceE
   readonly boxIndices: QuadIndices<GPUBuffer>;
   /** The index buffer of line items, shared by all */
   readonly lineIndices: QuadIndices<GPUBuffer>;
+  /** The index buffer of the items of another pattern (a tube grid's), shared by all */
+  readonly patternIndices: (items: ItemIndexPattern) => QuadIndices<GPUBuffer>;
 }
 
 /**
@@ -253,6 +255,8 @@ export interface WebGPUContext extends GraphicsContext {
   readonly boxIndices: QuadIndices<GPUBuffer>;
   /** The index buffer of line items, shared by all */
   readonly lineIndices: QuadIndices<GPUBuffer>;
+  /** The index buffer of the items of another pattern (a tube grid's), shared by all */
+  readonly patternIndices: (items: ItemIndexPattern) => QuadIndices<GPUBuffer>;
   /** Textures shared by render items, as WebGL's `resources.sharedTextures` */
   readonly sharedTextures: SharedTextures;
   /**
@@ -1763,6 +1767,17 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     }, 0);
   }
 
+  /** the shared indices of the other patterns (tube grids), by their names */
+  const otherIndices = new Map<string, QuadIndices<GPUBuffer>>();
+  function patternIndices(items: ItemIndexPattern) {
+    let indices = otherIndices.get(items.name);
+    if (!indices) {
+      indices = createItemIndices(items);
+      otherIndices.set(items.name, indices);
+    }
+    return indices;
+  }
+
   /** The shared index buffer of the items of `items` (`quad-indices.ts`), a buffer of its own */
   function createItemIndices(items: ItemIndexPattern) {
     return createQuadIndices(
@@ -1829,6 +1844,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     quadIndices: createItemIndices(QuadItems),
     boxIndices: createItemIndices(BoxItems),
     lineIndices: createItemIndices(LineItems),
+    patternIndices,
   };
 
   // stubs
@@ -1999,6 +2015,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     quadIndices: drawContext.quadIndices,
     boxIndices: drawContext.boxIndices,
     lineIndices: drawContext.lineIndices,
+    patternIndices,
     sharedTextures: drawContext.sharedTextures,
     capabilities,
     resources,

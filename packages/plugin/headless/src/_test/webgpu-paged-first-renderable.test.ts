@@ -113,7 +113,7 @@ describe.skipIf(!WebGPU.module)("a page store's first update and renderable on W
           await paged.update({ runtime: SyncRuntimeContext }, slots, Theme.createEmpty(), props);
           times.update = performance.now() - t;
           t = performance.now();
-          scene.add(paged.renderObject!);
+          scene.add(paged.renderObjects[0]!);
           scene.commit();
           times.renderable = performance.now() - t;
           t = performance.now();

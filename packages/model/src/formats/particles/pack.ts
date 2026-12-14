@@ -16,6 +16,7 @@ import {
   ParticleRangeBoundsValues,
   ParticleRotations,
   ParticleSites,
+  ParticleSiteTrace,
   ParticleTarget,
   ParticleValues,
 } from '../../model/particles/particle-list.js';
@@ -116,6 +117,11 @@ export interface ParticlePackSites {
    * (`ParticleSitesQuantized.extremes`); a pack without them (older, the same version) has its boxes computed where read
    */
   readonly extremes?: readonly number[];
+  /**
+   * its polymers' trace (`ParticleSites.trace`), where it has one: the points `[offset, offset + count)` of the
+   * `site.trace` block (`ParticleSiteTrace.pack`: by the sites' `origin` and `scale`)
+   */
+  readonly trace?: { readonly offset: number; readonly count: number };
 }
 
 export interface ParticlePackTarget {
@@ -628,14 +634,23 @@ export function createParticleListFromPack(pack: ParticlePack): ParticleList {
   if (siteData && !(siteData instanceof Int16Array)) throw new Error("particle pack block 'site' not int16");
   const { targetInfo, targetName, measures, entityInfo, compartmentInfo } = getParticlePackInfo(doc);
   const siteTypes = getParticlePackSiteTypes(doc);
+  const traceData = getParticlePackArray(pack, 'site.trace');
+  if (traceData && !(traceData instanceof Int16Array)) throw new Error("particle pack block 'site.trace' not int16");
   const targetMapping = new Map<number, ParticleTarget>();
   for (const t of doc.targets) {
     const s = t.sites;
     if (!s) continue;
     if (!siteData) throw new Error('particle pack target with sites but no site block');
+    if (s.trace && !traceData) throw new Error('particle pack target with a trace but no trace block');
+    const stride = ParticleSiteTrace.PackedStride;
     targetMapping.set(
       t.id,
-      createParticlePackSitesTarget(s, siteData.subarray(s.offset * 4, (s.offset + s.count) * 4), siteTypes),
+      createParticlePackSitesTarget(
+        s,
+        siteData.subarray(s.offset * 4, (s.offset + s.count) * 4),
+        siteTypes,
+        s.trace && traceData?.subarray(s.trace.offset * stride, (s.trace.offset + s.trace.count) * stride),
+      ),
     );
   }
   // the templates: a list each, read once for the targets placing it (views of the same bytes)
@@ -787,6 +802,8 @@ export function createParticlePackSitesTarget(
   s: ParticlePackSites,
   data: Int16Array,
   types: ReturnType<typeof getParticlePackSiteTypes>,
+  /** its trace's points (`ParticlePackSites.trace`: theirs alone), where it has one */
+  trace?: Int16Array,
 ): ParticleTarget {
   let chains: ParticleSites['chains'];
   if (s.chains) {
@@ -811,6 +828,9 @@ export function createParticlePackSitesTarget(
     },
     s.label,
     chains,
+    undefined,
+    // decoded (a few bytes a residue)
+    trace && ParticleSiteTrace.unpack(trace, Vec3.create(s.origin[0], s.origin[1], s.origin[2]), s.scale),
   );
   return { kind: 'sites', sites, center: Vec3.create(s.center[0], s.center[1], s.center[2]) };
 }
@@ -1051,6 +1071,9 @@ function buildPack(
     if (target?.kind === 'sites') siteCount += target.sites.count;
   }
   const siteData = new Int16Array(siteCount * 4);
+  // the traces of the targets that have one, a block
+  const traces: Int16Array[] = [];
+  let traceOffset = 0;
   // the types: the distinct radii (as float32) and, where every target's sites have them, elements; an index a site
   let withElements = siteCount > 0;
   for (const t of targetOrder) {
@@ -1157,7 +1180,12 @@ function buildPack(
         center: [center[0], center[1], center[2]],
         chains,
         extremes: Array.from(extremes),
+        trace: s.trace && { offset: traceOffset, count: s.trace.count },
       };
+      if (s.trace) {
+        traces.push(ParticleSiteTrace.pack(s.trace, origin, scale));
+        traceOffset += s.trace.count;
+      }
       // its reach and volume as a reader computes them: of its sites as written, its types' radii and elements
       const read = ParticleSites.ofQuantized(s.count, {
         data: written,
@@ -1189,6 +1217,15 @@ function buildPack(
     });
   }
   if (siteCount > 0) blocks.push({ name: 'site', type: 'int16', components: 4, values: siteData });
+  if (traceOffset > 0) {
+    const traceData = new Int16Array(traceOffset * ParticleSiteTrace.PackedStride);
+    let at = 0;
+    for (const t of traces) {
+      traceData.set(t, at);
+      at += t.length;
+    }
+    blocks.push({ name: 'site.trace', type: 'int16', components: ParticleSiteTrace.PackedStride, values: traceData });
+  }
   if (tiling) {
     blocks.push({ name: 'target.runs', type: 'int32', components: 2, values: tiling.runs });
     blocks.push({ name: 'tile.ranges', type: 'int32', components: 3, values: tiling.ranges });

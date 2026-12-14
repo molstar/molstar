@@ -77,7 +77,7 @@ describe('a page store disposes what it drops', () => {
       [2, site()],
     ]);
     await paged.update(ctx, slotsOf(createList(targets), [[0, 0, 12]]), theme, props);
-    const first = paged.renderObject!;
+    const first = paged.renderObjects[0]!;
     expect(first).toBeDefined();
     expect(first.state.disposed ?? false).toBe(false);
 
@@ -87,7 +87,7 @@ describe('a page store disposes what it drops', () => {
       [2, targets.get(2)!],
     ]);
     await paged.update(ctx, slotsOf(createList(changed), [[0, 0, 12]]), theme, props);
-    const second = paged.renderObject!;
+    const second = paged.renderObjects[0]!;
     expect(second).not.toBe(first);
     expect(first.state.disposed).toBe(true);
     expect(second.state.disposed ?? false).toBe(false);
@@ -103,7 +103,7 @@ describe('a page store disposes what it drops', () => {
     );
     const before = slotsOf(list, [[0, 0, 6]]);
     await paged.update(ctx, before, theme, props);
-    const first = paged.renderObject!;
+    const first = paged.renderObjects[0]!;
     await paged.update(
       ctx,
       slotsOf(
@@ -117,7 +117,7 @@ describe('a page store disposes what it drops', () => {
       theme,
       props,
     );
-    expect(paged.renderObject).toBe(first);
+    expect(paged.renderObjects[0]).toBe(first);
     expect(first.state.disposed ?? false).toBe(false);
   });
 
@@ -130,10 +130,10 @@ describe('a page store disposes what it drops', () => {
       ]),
     );
     await paged.update(ctx, slotsOf(list, [[0, 0, 12]]), theme, props);
-    const first = paged.renderObject!;
+    const first = paged.renderObjects[0]!;
     // the same targets, a list not the next version: reset, the members kept (their states those the objects copy)
     await paged.update(ctx, slotsOf(list, [[8, 0, 12]]), theme, props);
-    const second = paged.renderObject!;
+    const second = paged.renderObjects[0]!;
     expect(second).not.toBe(first);
     expect(first.state.disposed).toBe(true);
     expect(second.state).not.toBe(first.state);
@@ -154,9 +154,9 @@ describe('a page store disposes what it drops', () => {
       ]),
     );
     await paged.update(ctx, slotsOf(list, [[0, 0, 12]]), theme, props);
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
     paged.destroy();
-    expect(paged.renderObject).toBeUndefined();
+    expect(paged.renderObjects[0]).toBeUndefined();
     expect(object.state.disposed).toBe(true);
   });
 });
@@ -174,7 +174,7 @@ describe('a page store keeps a page given other targets alone', () => {
     const page = pageOf(list, 0, 0, 12);
     const before = ParticleSlots.create(list, 64, [page]);
     await paged.update(ctx, before, theme, props);
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
 
     // another mapping of the same targets (no id new, none given another target): no member changes
     const same = new Map(targets);
@@ -185,7 +185,7 @@ describe('a page store keeps a page given other targets alone', () => {
     await paged.update(ctx, next, theme, props);
     expect(add).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
-    expect(paged.renderObject).toBe(object);
+    expect(paged.renderObjects[0]).toBe(object);
     expect(object.state.disposed ?? false).toBe(false);
   });
 

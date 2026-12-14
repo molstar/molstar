@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -41,6 +41,8 @@ export const DefaultViewerOptions = {
   powerPreference: PluginConfig.General.PowerPreference.defaultValue,
   resolutionMode: PluginConfig.General.ResolutionMode.defaultValue,
   illumination: false,
+  /** the canvas's display of frame times and memory, for development (the page's `stats=1`) */
+  stats: false,
 
   viewportShowReset: PluginConfig.Viewport.ShowReset.defaultValue,
   viewportShowScreenshotControls: PluginConfig.Viewport.ShowScreenshotControls.defaultValue,

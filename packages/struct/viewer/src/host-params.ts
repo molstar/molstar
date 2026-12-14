@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // v5's viewer URL parameters by name (viewer › Hosts › Parameters; F-URL-1…3, EC-244): read into the hosts' options
@@ -21,7 +22,7 @@ export interface HostParams {
   readonly problems: readonly string[];
 }
 
-/** Every name read, v5's and the app's own (`embedded`, `theme`, `assembly`, `all-models`). */
+/** Every name read, v5's and the app's own (`embedded`, `theme`, `assembly`, `all-models`, `stats`). */
 export const HostParamNames = [
   'snapshot-id',
   'snapshot-url',
@@ -61,6 +62,7 @@ export const HostParamNames = [
   'resolution-mode',
   'debug-mode',
   'timing-mode',
+  'stats',
   'embedded',
   'theme',
 ] as const;
@@ -179,6 +181,7 @@ export function readHostParams(source: ParamSource): HostParams {
   if (resolution) options.resolutionMode = resolution;
   if (flag('debug-mode')) options.debug = true;
   if (flag('timing-mode')) options.timing = true;
+  if (flag('stats')) options.stats = true;
 
   // the loads, in F-URL-1's order: snapshot, structure URL, MolViewSpec, database ids, any URL
   const loads: StructHostLoad[] = [];

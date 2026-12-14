@@ -26,7 +26,7 @@ import { NucleotideAtomicBondParams, NucleotideAtomicBondVisual } from '../visua
 import { NucleotideAtomicElementParams, NucleotideAtomicElementVisual } from '../visual/nucleotide-atomic-element.js';
 import { PolymerDirectionParams, PolymerDirectionVisual } from '../visual/polymer-direction-wedge.js';
 import { PolymerGapParams, PolymerGapVisual } from '../visual/polymer-gap-cylinder.js';
-import { PolymerTraceParams, PolymerTraceVisual } from '../visual/polymer-trace-mesh.js';
+import { PolymerTraceParams, PolymerTraceVisual } from '../visual/polymer-trace.js';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import type { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { HelixOrientationProvider } from '@molstar/model/props/computed/helix-orientation';

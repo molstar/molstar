@@ -22,72 +22,41 @@ import {
   type InstanceGridValues,
   type TransformPart,
   type TransformValues,
-  writeAffineRowsRange,
 } from '../transform-parts.js';
-import { OctNormalItemSize } from '../oct-normals.js';
 import { ValueCell } from '@molstar/core/util';
 import { Mat4, type Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { UserTiming } from '@molstar/core/task/util/user-timing';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
+import { now } from '@molstar/core/util/now';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { createEmptyInstanceGrid } from '@molstar/core/math/geometry/instance-grid';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { createDataArray, type DataArray, type DrawnBoundsValues, getDrawnBoundingSphere } from './util.js';
-import { getMergeLodKey } from './merge-lod-key.js';
 
 export { getMergeLodKey, withMergeLodKey } from './merge-lod-key.js';
 import { SegmentedArray, type SegmentedArrayType } from '../segmented-array.js';
 import {
-  GlobalUniformSchema,
-  GlobalTextureSchema,
-  GlobalDefineSchema,
-  InternalSchema,
   type InternalValues,
-  SegmentSchema,
   SegmentTexels,
   type SegmentValues,
   type GlobalDefines,
   type GlobalDefineValues,
   type RenderableSchema,
-  type RenderableValues,
-  type BaseValues,
   DefineSpec,
   type Values,
+  GlobalUniformSchema,
+  GlobalTextureSchema,
+  GlobalDefineSchema,
+  InternalSchema,
+  SegmentSchema,
 } from './schema.js';
 import { StorageBufferSpec } from '../compute.js';
-import { createSphereResolveValues, SpheresSchema } from './spheres.js';
-import { MeshSchema } from './mesh.js';
-import { TextureMeshSchema } from './texture-mesh.js';
-import { CylindersSchema } from './cylinders.js';
-import { LinesSchema } from './lines.js';
-import { PointsSchema } from './points.js';
-import {
-  SpheresShaderCode,
-  MeshShaderCode,
-  CylindersShaderCode,
-  LinesShaderCode,
-  PointsShaderCode,
-  type ShaderCode,
-} from '../shader-code.js';
-import type {
-  DrawMode,
-  GlobalBindings,
-  GraphicsRenderVariant,
-  MultiDrawBaseData,
-  Transparency,
-} from '../render-item.js';
+import { createSphereResolveValues } from './spheres.js';
+import type { GlobalBindings, GraphicsRenderVariant, MultiDrawBaseData, Transparency } from '../render-item.js';
 import type { GraphicsContext } from '../context.js';
 
-import {
-  CellCullKernel,
-  CellCullSchema,
-  CullArgsKernel,
-  CullArgsSchema,
-  InstanceCopyKernel,
-  InstanceCopySchema,
-} from '../compute/cell-cull.js';
-import { getMaxItemCount, isItemIndexing } from '../quad-indices.js';
+import { getMaxItemCount, isItemIndexing, type ItemIndexPattern } from '../quad-indices.js';
 import type { GraphicsStats } from '../stats.js';
 import {
   type Renderable,
@@ -104,672 +73,58 @@ import {
   type CullValues,
   type CullBatch,
   type Frame,
+  type InstanceCut,
   createClipInfoCache,
   createInstancePositions,
+  setInstanceSpheres,
   createMarkedKey,
   getMarkedDrawVersion,
   isMarkedFew,
 } from '../renderable.js';
 
-export type MergeableValues = RenderableValues & BaseValues;
+import {
+  BaseTexSpecs,
+  getTexArrayCtor,
+  EmptyInstances,
+  SourceOptionalLayers,
+  canCullOnGpu,
+  MergedTypeDescriptors,
+  getMergedTypeDescriptor,
+  isArenaValues,
+  getMergeRecordKeys,
+  getMergeKey,
+  getArenaKey,
+  conformLodLevels,
+  type MergeableValues,
+  type MergeRecord,
+  type MergedType,
+  type MergedTexSpec,
+  type VertexAttribute,
+} from './merge-key.js';
 
-/** The cells of a member a merged object reads (`MergeRecord`), named; with them its geometry and layers by key */
-export const MergeRecordKeys = [
-  'instanceCount',
-  'uGroupCount',
-  'uVertexCount',
-  'drawCount',
-  'aTransform',
-  'aInstance',
-  'boundingSphere',
-  'invariantBoundingSphere',
-  'instanceGrid',
-  'instanceCellSize',
-  'markerStatus',
-  'markerAverage',
-  'markerType',
-  'transparencyAverage',
-  'transparencyMin',
-  'emissiveAverage',
-  'wiggleAverage',
-  'hasReflection',
-] as const;
-
-/** The cells of a member a merged object reads where its values have them (`MergeRecord`) */
-export const MergeRecordOptionalKeys = [
-  'sizeType',
-  'tSize',
-  'tSiteColor',
-  'instancePoses',
-  'lodLevels',
-  'padding',
-  'uSiteOrigin',
-  'uSiteScale',
-  'markerInstanceCounts',
-  'markedInstanceCount',
-  // a surface in the vertex arena: its page table's first word in the arena's table buffer (the segment data's), the
-  // vertices of its table (its data's by vertex, `getDataVertexCount`), its draw arguments (the count read back: what
-  // its segment draws, `Merged.drawnCounts`)
-  'uIsoTableBase',
-  'uIsoVertexCapacity',
-  'drawIndirect',
-] as const;
-
-/**
- * What a merged object reads of a member (`createMergedValues`, its renderable and cullers): its counts, instances,
- * bounds, grid, levels, markers' and layers' aggregates, and by key its geometry (the type's vertex attributes,
- * `elements`) and layers (the merged textures). A member's values are its record (a record view,
- * `createMergedRenderObject`); what all members share (defines, uniforms, props, the clip) is the object's shared values, not a member's
- */
-export type MergeRecord = Pick<BaseValues, (typeof MergeRecordKeys)[number]> & {
-  readonly [key: string]: ValueCell<any> | undefined;
-};
-
-/**
- * The cells of a segment its own beside its record's (`MergeRecordKeys`, `getMergeRecordKeys`): what differs by segment
- * but the merged object does not read (it has its own, `createMergedValues`): its instance count's uniform, its
- * invariant sphere's, its geometry's meta (meshes), its transform's (read back by the transform writers,
- * `createUnitsTransform`, `Visual.setTransform`). A record's prototype is its part's shared values: a segment's writes
- * of a cell not its own would land in them, the last segment's value then every segment's (a member view's,
- * `getMergedMembers`: the geometry export)
- */
-export const MergeSegmentKeys = [
-  'uInstanceCount',
-  'uInvariantBoundingSphere',
-  'meta',
-  'transform',
-  'extraTransform',
-  'hasExtraTransform',
-] as const;
-
-/**
- * The keys a segment of a merged object of `type` owns (`MergeRecordKeys`, `MergeSegmentKeys`), of those `values` has;
- * the rest its part's shared values'
- */
-export function getMergeSegmentKeys(type: MergedType, values: MergeableValues): string[] {
-  const keys = getMergeRecordKeys(type, values);
-  for (const k of MergeSegmentKeys) if (values[k] !== undefined && !keys.includes(k)) keys.push(k);
-  return keys;
-}
-
-export const MergedTypes = ['spheres', 'mesh', 'cylinders', 'lines', 'points', 'texture-mesh'] as const;
-
-/**
- * Vec4s per instance of merged instance data read by index (the WebGL2 `dInstanceData` texture): the transform's rows,
- * the instance and its segment's index (the integers as their bits, `floatBitsToUint`, `floatBitsToInt`: exact past
- * 2^24). The segments' groups (`aSegment.xyz`, the same for each instance of a segment) in a table
- * after the instances, a slot each (its first vec4): 64 bytes an instance (80 with the groups per instance)
- */
-export const InstanceDataVec4s = 4;
-
-/** The segments of merged `values`' instances: the largest segment index + 1 */
-export function getInstanceDataSegmentCount(values: RenderableValues) {
-  // an object not merged (an expanded one, `dInstanceExpansion`): none
-  if (!values.aSegment) return 0;
-  const count: number = values.instanceCount.ref.value;
-  const segment = values.aSegment.ref.value as Int32Array;
-  let max = -1;
-  for (let i = 0; i < count; ++i) if (segment[i * 4 + 3] > max) max = segment[i * 4 + 3];
-  return max + 1;
-}
-
-/**
- * Packs the instance data of the instances `first` to `first + count` of merged `values` into `out` (slots of
- * `InstanceDataVec4s` vec4s): per instance its transform's rows and (instance, segment index); per segment of these
- * instances, at slot `segmentSlot` + its index, its groups (`aSegment.xyz`)
- */
-export function packInstanceData(
-  values: RenderableValues,
-  out: Float32Array,
-  first: number,
-  count: number,
-  segmentSlot: number,
-) {
-  const instance = values.aInstance.ref.value as Uint32Array;
-  // an expanded object's: per instance its template particle (`expansionLocals`), the third word
-  const locals = values.expansionLocals?.ref.value as Uint32Array | undefined;
-  // an object not merged (an expanded one, `dInstanceExpansion`): its instances' alone
-  const segment = values.aSegment?.ref.value as Int32Array | undefined;
-  const bits = new Uint32Array(out.buffer, out.byteOffset, out.length);
-  const signed = new Int32Array(out.buffer, out.byteOffset, out.length);
-  const stride = InstanceDataVec4s * 4;
-  // the transform's rows (`affine-rows.ts`, by the encoding), the instance and its segment's index
-  writeAffineRowsRange(values as unknown as TransformValues, first, count, out, 0, stride);
-  for (let k = 0; k < count; ++k) {
-    const i = first + k;
-    const o = k * stride;
-    bits[o + 12] = instance[i];
-    if (locals) bits[o + 14] = locals[i];
-    else out[o + 14] = 0;
-    out[o + 15] = 0;
-    if (!segment) {
-      signed[o + 13] = 0;
-      continue;
-    }
-    const s = segment[i * 4 + 3];
-    signed[o + 13] = s;
-    // its segment's groups, the same from each of its instances
-    const t = (segmentSlot + s) * stride;
-    signed[t] = segment[i * 4];
-    signed[t + 1] = segment[i * 4 + 1];
-    signed[t + 2] = segment[i * 4 + 2];
-    signed[t + 3] = 0;
-  }
-}
-export type MergedType = (typeof MergedTypes)[number];
-
-export function isMergeableType(type: string): type is MergedType {
-  return MergedTypes.includes(type as MergedType);
-}
-
-//
-
-/** `table`: a member's own entries packed after the members' before (spheres' `siteType` sizes, a table by type) */
-type Granularity = 'instance' | 'group' | 'groupInstance' | 'vertex' | 'vertexInstance' | 'item' | 'table' | 'none';
-
-type MergedTexSpec = {
-  tex: string;
-  itemSize: number;
-  float?: boolean;
-  /** int16 components (`rgba16i`: spheres' quantized centers) */
-  int16?: boolean;
-  granularity: (v: MergeableValues) => Granularity;
-  /** texel count multiplier, e.g. for dual colors */
-  factor?: (v: MergeableValues) => number;
-  /**
-   * whether its table is read by the segment's index (a member's texel at its index: `ColorTypeIndex` 'object'), not
-   * by a base in the segment's data: merged by member, never by allocation (`isAllocTexture`)
-   */
-  bySegment?: (v: MergeableValues) => boolean;
-};
-
-/** The array type of the layer of `spec` */
-function getTexArrayCtor(spec: MergedTexSpec) {
-  return spec.float ? Float32Array : spec.int16 ? Int16Array : Uint8Array;
-}
-
-/** The granularity of spheres' second color (`SiteColorSchema`) */
-function getSiteColorGranularity(v: MergeableValues): Granularity {
-  const type = (v as { dSiteColor?: ValueCell<string> }).dSiteColor?.ref.value;
-  return type === 'siteType' ? 'table' : type === 'group' ? 'group' : 'none';
-}
-
-/** Whether spheres' values draw quantized centers (`dSites`): their `tSite` merged, else `tPositionGroup` */
-/** a page store's `aInstance`: none (its ids its culled poses') */
-const EmptyInstances = new Uint32Array(0);
-
-const hasSites = (v: MergeableValues) => !!(v as { dSites?: ValueCell<boolean> }).dSites?.ref.value;
-
-function pickGranularity(type: string): Granularity {
-  switch (type) {
-    case 'instance':
-      return 'instance';
-    case 'group':
-      return 'group';
-    case 'groupInstance':
-      return 'groupInstance';
-    case 'vertex':
-      return 'vertex';
-    case 'vertexInstance':
-      return 'vertexInstance';
-    case 'siteType':
-    // a texel a member: packed in order, member i's at i (its segment, `ColorTypeIndex` 'object')
-    case 'object':
-      return 'table';
-    default:
-      return 'none';
-  }
-}
-
-/** The layers a source may hold while off (`MergedInstanceSource.layers`): on later by their define alone */
-const SourceOptionalLayers = new Set([
-  'tOverpaint',
-  'tTransparency',
-  'tClipping',
-  'tEmissive',
-  'tSubstance',
-  'tWiggle',
-]);
-
-const BaseTexSpecs: MergedTexSpec[] = [
-  {
-    tex: 'tColor',
-
-    itemSize: 4,
-    granularity: (v) => pickGranularity(v.colorType.ref.value),
-    factor: (v) => (v.dDualColor?.ref.value ? 2 : 1),
-    bySegment: (v) => v.colorType.ref.value === 'object',
-  },
-  { tex: 'tSize', itemSize: 4, granularity: (v) => pickGranularity(v.sizeType.ref.value) },
-  { tex: 'tMarker', itemSize: 1, granularity: (v) => pickGranularity(v.markerType.ref.value) },
-  {
-    tex: 'tOverpaint',
-
-    itemSize: 4,
-    granularity: (v) => (v.dOverpaint.ref.value ? pickGranularity(v.overpaintType.ref.value) : 'none'),
-  },
-  {
-    tex: 'tTransparency',
-
-    itemSize: 1,
-    granularity: (v) => (v.dTransparency.ref.value ? pickGranularity(v.transparencyType.ref.value) : 'none'),
-  },
-  {
-    tex: 'tEmissive',
-
-    itemSize: 1,
-    granularity: (v) => (v.dEmissive.ref.value ? pickGranularity(v.emissiveType.ref.value) : 'none'),
-  },
-  {
-    tex: 'tSubstance',
-
-    itemSize: 4,
-    granularity: (v) => (v.dSubstance.ref.value ? pickGranularity(v.substanceType.ref.value) : 'none'),
-  },
-  {
-    tex: 'tClipping',
-
-    itemSize: 1,
-    granularity: (v) => (v.dClipping.ref.value ? pickGranularity(v.clippingType.ref.value) : 'none'),
-  },
-  {
-    tex: 'tWiggle',
-
-    itemSize: 1,
-    granularity: (v) => (v.dWiggle.ref.value ? pickGranularity(v.wiggleType.ref.value) : 'none'),
-  },
-];
-
-type VertexAttribute = {
-  key: string;
-  itemSize: number;
-  ctor: Float32ArrayConstructor | Uint32ArrayConstructor | Int32ArrayConstructor;
-};
-
-function getVertexAttributes(schema: RenderableSchema): VertexAttribute[] {
-  const ret: VertexAttribute[] = [];
-  for (const k of Object.keys(schema)) {
-    const spec = schema[k];
-    // `aVertex` (the emulated vertex id of WebGL1) is not member data: the render item fills it with serial ids
-    if (k === 'aVertex') continue;
-    if (spec.type === 'attribute' && spec.divisor === 0) {
-      // the members' arrays as they are on the CPU: encoded normals three floats a vertex (`oct-normals.ts`)
-      // the arrays by the kind: integers as integers (`aGroup`)
-      const ctor = spec.kind === 'uint32' ? Uint32Array : spec.kind === 'int32' ? Int32Array : Float32Array;
-      ret.push({ key: k, itemSize: spec.kind === 'oct16' ? OctNormalItemSize : spec.itemSize, ctor });
-    }
-  }
-  return ret;
-}
-
-type MergedTypeDescriptor = {
-  readonly drawMode: DrawMode;
-  readonly shaderCode: ShaderCode;
-  readonly schema: RenderableSchema;
-  readonly hasElements: boolean;
-  /** texel count of 'item'-granularity textures: the impostors' data, from their items drawn (`drawCount`) */
-  itemTexels: (v: MergeRecord) => number;
-  /** kind-specific textures to merge */
-  readonly extraTextures: MergedTexSpec[];
-  readonly vertexAttributes: VertexAttribute[];
-  /**
-   * a segment drawn from its first vertex 0 (`segments.drawBases` 0): its vertices fetched by a vertex index of its own
-   * (surfaces in the vertex arena, through their page tables), not taken from merged vertex buffers
-   */
-  readonly localVertexIndex?: boolean;
-};
-
-/**
- * Spheres from which `gpuCulling: 'auto'` culls on the GPU where the device has the sphere raster, which takes merged
- * objects culled there only: faster at 300k spheres and up on both GPUs measured (3J3Q 1.48 -> 0.63 ms, 61.9 -> 11.5 ms on
- * an integrated GPU), about 0.1 ms slower at a few hundred. Such an object is merged for
- * it (merged spheres at any count, `resolveMergedCulling`), the renderer culling it on the GPU only where the raster
- * takes it (`'auto'` from this count) (`Renderable.rasterSpheres`,
- * `sphereRasterObjects`), else on the CPU
- */
-export const AutoGpuCullingMinRasterSpheres = 100_000;
-
-/** Whether merged objects can be culled on the GPU (`gpuCulling`): compute and indirect draws by first instance */
-export function canCullOnGpu(ctx: GraphicsContext | undefined) {
-  const compute = ctx?.compute;
-  return (
-    !!compute &&
-    !!ctx.capabilities.indirectInstanceRanges &&
-    // the instance copy binds 6 storage buffers, within the core limits' 8
-    compute.isKernelSupported(CellCullKernel, CellCullSchema) &&
-    compute.isKernelSupported(InstanceCopyKernel, InstanceCopySchema) &&
-    compute.isKernelSupported(CullArgsKernel, CullArgsSchema)
-  );
-}
-
-const MergedTypeDescriptors: { [k in MergedType]: MergedTypeDescriptor } = {
-  spheres: {
-    drawMode: 'triangles',
-    shaderCode: SpheresShaderCode,
-    schema: SpheresSchema,
-    hasElements: false,
-    // one position texel per sphere, drawn as 6 indices; quantized centers (`dSites`) their sites', the other the first
-    // member's placeholder (`none`)
-    itemTexels: (v) => v.drawCount.ref.value / 6,
-    extraTextures: [
-      { tex: 'tPositionGroup', itemSize: 4, float: true, granularity: (v) => (hasSites(v) ? 'none' : 'item') },
-      { tex: 'tSite', itemSize: 4, int16: true, granularity: (v) => (hasSites(v) ? 'item' : 'none') },
-      // the second color: a table by site type (a member's packed after the others', its first entry in its segment
-      // data, `siteColorTableBases`) or a texel a group
-      { tex: 'tSiteColor', itemSize: 4, granularity: (v) => getSiteColorGranularity(v) },
-    ],
-    vertexAttributes: getVertexAttributes(SpheresSchema),
-  },
-  mesh: {
-    drawMode: 'triangles',
-    shaderCode: MeshShaderCode,
-    schema: MeshSchema,
-    hasElements: true,
-    itemTexels: () => 0,
-    extraTextures: [],
-    vertexAttributes: getVertexAttributes(MeshSchema),
-  },
-  cylinders: {
-    drawMode: 'triangles',
-    shaderCode: CylindersShaderCode,
-    schema: CylindersSchema,
-    hasElements: false,
-    // three data texels per cylinder, drawn as 12 indices
-    itemTexels: (v) => (v.drawCount.ref.value / 12) * 3,
-    extraTextures: [{ tex: 'tCylinder', itemSize: 4, float: true, granularity: () => 'item' }],
-    vertexAttributes: getVertexAttributes(CylindersSchema),
-  },
-  lines: {
-    drawMode: 'triangles',
-    shaderCode: LinesShaderCode,
-    schema: LinesSchema,
-    hasElements: false,
-    // two data texels per line, drawn as 6 indices
-    itemTexels: (v) => (v.drawCount.ref.value / 6) * 2,
-    extraTextures: [{ tex: 'tLine', itemSize: 4, float: true, granularity: () => 'item' }],
-    vertexAttributes: getVertexAttributes(LinesSchema),
-  },
-  points: {
-    drawMode: 'triangles',
-    shaderCode: PointsShaderCode,
-    schema: PointsSchema,
-    hasElements: false,
-    // one position texel per point, drawn as 6 indices
-    itemTexels: (v) => v.drawCount.ref.value / 6,
-    extraTextures: [{ tex: 'tPositionGroup', itemSize: 4, float: true, granularity: () => 'item' }],
-    vertexAttributes: getVertexAttributes(PointsSchema),
-  },
-  // surfaces in the vertex arena (`dIsoArena`, WebGPU): of one arena, its vertices and table buffer bound once, each
-  // segment's page table at its base (the segment data's, `segmentIsoTableBase`), its vertices fetched from 0
-  'texture-mesh': {
-    drawMode: 'triangles',
-    shaderCode: MeshShaderCode,
-    schema: TextureMeshSchema,
-    hasElements: false,
-    itemTexels: () => 0,
-    extraTextures: [],
-    vertexAttributes: getVertexAttributes(TextureMeshSchema),
-    localVertexIndex: true,
-  },
-};
-
-/**
- * Lines in the vertex arena (`dIsoArena`, WebGPU: an isosurface's wireframe), as its texture meshes: of one arena, each
- * segment's page table at its base, its lines drawn from vertex 0 (6 a line, unindexed), their ends fetched through
- * its table; no data of their own (`tLine` empty)
- */
-const ArenaLinesDescriptor: MergedTypeDescriptor = {
-  ...MergedTypeDescriptors.lines,
-  itemTexels: () => 0,
-  extraTextures: [],
-  localVertexIndex: true,
-};
-
-/** The descriptor of a merged object of `type` whose members are like `values` (lines of the vertex arena apart) */
-function getMergedTypeDescriptor(type: MergedType, values: MergeableValues): MergedTypeDescriptor {
-  return type === 'lines' && isArenaValues(values) ? ArenaLinesDescriptor : MergedTypeDescriptors[type];
-}
-
-/** Whether `values` are of a geometry in the vertex arena (`dIsoArena`) */
-function isArenaValues(values: MergeableValues | MergeRecord) {
-  return !!(values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value;
-}
-
-/** The keys of the records of a merged object of `type` with the shared values `shared` (`MergeRecord`) */
-export function getMergeRecordKeys(type: MergedType, shared: MergeableValues): string[] {
-  const { vertexAttributes, hasElements, extraTextures } = getMergedTypeDescriptor(type, shared);
-  const keys: string[] = [...MergeRecordKeys];
-  for (const k of MergeRecordOptionalKeys) if (shared[k] !== undefined) keys.push(k);
-  for (const { key } of vertexAttributes) keys.push(key);
-  if (hasElements) keys.push('elements');
-  for (const { tex } of [...extraTextures, ...BaseTexSpecs]) {
-    if (shared[tex] !== undefined && !keys.includes(tex)) keys.push(tex);
-  }
-  return keys;
-}
-
-/** The record of `values` (of `type`, `getMergeRecordKeys`): its cells of the record's keys alone, not copied */
-export function pickMergeRecord(type: MergedType, values: MergeableValues, keys = getMergeRecordKeys(type, values)) {
-  const record: { [k: string]: ValueCell<any> | undefined } = {};
-  for (const k of keys) record[k] = values[k];
-  return record as MergeRecord;
-}
-
-//
-
-function isDefineKey(k: string) {
-  return k.length > 1 && k[0] === 'd' && k[1] >= 'A' && k[1] <= 'Z';
-}
-
-/**
- * Signature of everything that must be equal across members sharing a merged
- * render item: define values, granularity resolution, and lod configuration.
- *
- * Note: `lodLevels[j]`'s `scale` (index 3) is intentionally excluded - it is
- * data-dependent per member (see `Spheres.getLodLevelsValue`, based on that
- * member's own sphere count), not part of the user-configured lod preset
- * (only min/max are). Per-member scales are instead carried in the
- * segment data (`tSegment`, see `SegmentSchema`) and selected in the shader
- * via `uLodLevel`, so they never need to match here.
- */
-export function getMergeKey(values: MergeableValues): string {
-  // checked per member on every update of a merged representation: computed again only where a cell it reads changed
-  let cached = mergeKeys.get(values);
-  if (!cached) {
-    const keys = intern(internedDefineKeys, Object.keys(values).filter(isDefineKey).sort());
-    // the color type: types of one define read their layer by another granularity (`object` and `instance`)
-    const cells = [...keys.map((k) => values[k]), values.uInstanceGranularity, values.colorType, values.uLod];
-    if (values.lodLevels) cells.push(values.lodLevels);
-    // a surface in the vertex arena: its arena (`getArenaKey`) read again where its vertices' buffer changed (grown, or
-    // the surface moved)
-    const isoVertices = (values as { sIsoVertices?: ValueCell<unknown> }).sIsoVertices;
-    if (isoVertices) cells.push(isoVertices);
-    // the index of `uLod` (compared by its components), not looked up per cell: values have too many keys for fast reads
-    const lod = keys.length + 2;
-    cached = { keys, cells, lod, versions: cells.map(() => -1), seen: cells.map(() => undefined), key: '' };
-    mergeKeys.set(values, cached);
-  }
-  // updates bump versions of cells whose values stay (`ValueCell.update` of the same define): compared by value
-  const { cells, versions, seen, lod } = cached;
-  let changed = false;
-  for (let i = 0, il = cells.length; i < il; ++i) {
-    const cell = cells[i];
-    if (cell.ref.version === versions[i]) continue;
-    versions[i] = cell.ref.version;
-    const value = cell.ref.value;
-    if (i === lod) {
-      const last = seen[i] as Vec4 | undefined;
-      if (!last || !Vec4.exactEquals(last, value as Vec4)) {
-        seen[i] = Vec4.clone(value as Vec4);
-        changed = true;
-      }
-    } else if (value !== seen[i]) {
-      seen[i] = value;
-      changed = true;
-    }
-  }
-  if (changed) cached.key = intern(internedMergeKeys, computeMergeKey(values, cached.keys));
-  return cached.key;
-}
-
-/**
- * Whether `values` has the merge key of `shared` (`getMergeKey`), compared cell by cell, not as a string: a member's
- * part found without its key (a new member's values are new, its key computed in full: the NPC's 94 k members, about
- * 1 s and 1 GB of strings). The same rules as `computeMergeKey`: the same define keys and values, instance granularity,
- * color type, `uLod` by its components, level ranges and the arena drawn from
- */
-export function sharesMergeKey(values: MergeableValues, shared: MergeableValues, inherited = false): boolean {
-  // its define keys counted below by `for...in`, which also lists inherited ones: values whose prototype's cells are
-  // theirs (`inherited`: a merged member's over its visual's template) by them, others with a prototype (a record, its
-  // shared values its prototype) by the keys' strings
-  if (!inherited && Object.getPrototypeOf(values) !== Object.prototype) {
-    return getMergeKey(values) === getMergeKey(shared);
-  }
-  getMergeKey(shared);
-  const { keys, seen, lod } = mergeKeys.get(shared)!;
-  const v = values as unknown as { [k: string]: ValueCell<unknown> | undefined };
-  // the same define keys: those of `shared` with their values, and no other
-  for (let i = 0, il = keys.length; i < il; ++i) {
-    const cell = v[keys[i]];
-    if (!cell || cell.ref.value !== seen[i]) return false;
-  }
-  if (countDefineKeys(values, inherited) !== keys.length) return false;
-  if (values.uInstanceGranularity.ref.value !== seen[keys.length]) return false;
-  if (values.colorType.ref.value !== seen[keys.length + 1]) return false;
-  if (!Vec4.exactEquals(values.uLod.ref.value as Vec4, seen[lod] as Vec4)) return false;
-  if (getMergeLodKey(values.lodLevels) !== getMergeLodKey(shared.lodLevels)) return false;
-  const arena = (values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value;
-  return !arena || getArenaKey(values) === getArenaKey(shared);
-}
-
-/**
- * The define keys of `values`, with its prototype's where `inherited` (one level: a member's values over its visual's
- * template): the template's counted once (`templateDefineKeys`), the member's own by its own keys. A `for...in` over
- * them was 6.5 µs a member against 0.2 µs over plain values (no cached key list with a prototype of properties)
- */
-function countDefineKeys(values: object, inherited: boolean) {
-  let count = 0;
-  if (!inherited) {
-    for (const k in values) if (isDefineKey(k)) ++count;
-    return count;
-  }
-  const proto = Object.getPrototypeOf(values) as object;
-  let inProto = templateDefineKeys.get(proto);
-  if (!inProto) {
-    inProto = new Set(Object.keys(proto).filter(isDefineKey));
-    templateDefineKeys.set(proto, inProto);
-  }
-  count = inProto.size;
-  for (const k of Object.keys(values)) if (isDefineKey(k) && !inProto.has(k)) ++count;
-  return count;
-}
-
-/** A template's define keys (`countDefineKeys`): its cells are replaced, never its keys */
-const templateDefineKeys = new WeakMap<object, Set<string>>();
-
-/**
- * Equal merge keys as one string and equal define key lists as one array: kept per member (100k members, several
- * hundred characters each). Strings compare by value, so interning changes no result; cleared when large, the kept
- * ones then stay distinct copies
- */
-const internedMergeKeys = new Map<string, string>();
-const internedDefineKeys = new Map<string, string[]>();
-
-function intern<T extends string | string[]>(table: Map<string, T>, value: T): T {
-  const key = typeof value === 'string' ? value : value.join();
-  const interned = table.get(key);
-  if (interned !== undefined) return interned;
-  if (table.size >= 1024) table.clear();
-  table.set(key, value);
-  return value;
-}
-
-/** `getMergeKey` per values, with the define keys and the cells it reads and their versions when it was computed */
-const mergeKeys = new WeakMap<
-  MergeableValues,
-  { keys: string[]; cells: ValueCell<unknown>[]; lod: number; versions: number[]; seen: unknown[]; key: string }
->();
-
-function computeMergeKey(values: MergeableValues, defineKeys: readonly string[]) {
-  const parts: string[] = [];
-  for (const k of defineKeys) {
-    parts.push(`${k}:${values[k].ref.value}`);
-  }
-  parts.push(`ig:${values.uInstanceGranularity.ref.value}`);
-  parts.push(`ct:${values.colorType.ref.value}`);
-  parts.push(`uLod:${(values.uLod.ref.value as Vec4).join(',')}`);
-  parts.push(getMergeLodKey(values.lodLevels));
-  if ((values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) parts.push(`arena:${getArenaKey(values)}`);
-  return parts.join('|');
-}
-
-const arenaKeys = new WeakMap<object, number>();
-let nextArenaKey = 0;
-/**
- * The vertex arena of a surface drawn from one (its geometry's `ArenaSurface`, held by `meta` as `arena`: read by its
- * shape, `gl/` does not import the geometry layer), as a number: members of one arena merge (one buffer bound)
- */
-function getArenaKey(values: MergeableValues | MergeRecord) {
-  const meta = (values as { meta?: ValueCell<unknown> }).meta?.ref.value as { arena?: { vertexArena?: object } };
-  const arena = meta?.arena?.vertexArena;
-  if (!arena) return -1;
-  let key = arenaKeys.get(arena);
-  if (key === undefined) arenaKeys.set(arena, (key = nextArenaKey++));
-  return key;
-}
-
-const SupportedSizeTypes = ['uniform', 'object', 'instance', 'group', 'groupInstance', 'vertex', 'siteType'];
-/** the color types: the size types' and per vertex and instance (`SegmentTexels`' offset, the shaders' index) */
-const SupportedColorTypes = [...SupportedSizeTypes, 'vertexInstance'];
-const SupportedIgTypes = ['instance', 'groupInstance'];
-/** the layers that may be per vertex and instance (smoothed: overpaint, transparency, emissive, substance) */
-const SupportedVertexLayerTypes = [...SupportedIgTypes, 'vertexInstance'];
-
-/**
- * Whether `members` merge into one object of `type`; `layers` false: their layers' types not checked (values whose
- * layers the merged object sets again its own way, e.g. per-group visuals' smoothed layers, `UnitsRepresentation`)
- */
-export function canMergeValues(
-  type: string,
-  members: readonly MergeableValues[],
-  layers = true,
-  /** colors smoothed into a grid merge too: a per-group mesh's, which a merged visual smooths per vertex instead */
-  gridColors = false,
-): boolean {
-  if (!isMergeableType(type)) return false;
-  // a single member merges as well (culled on the GPU): how many is the caller's (`canMergeRenderObjects`)
-  if (members.length < 1) return false;
-
-  // a palette the theme's (its texture, domain and default shared values), looked up after `tColor`, read by segment
-  const first = members[0];
-  // surfaces in the vertex arena merge as texture meshes, their wireframes as lines (of one arena: the merge key);
-  // texture meshes only so (WebGL's in textures don't)
-  const arena = isArenaValues(first);
-  if (arena ? type !== 'texture-mesh' && type !== 'lines' : type === 'texture-mesh') return false;
-  const colorType = first.colorType.ref.value;
-  const smoothed = gridColors && (colorType === 'volume' || colorType === 'volumeInstance');
-  if (!smoothed && !SupportedColorTypes.includes(colorType)) return false;
-  if (first.sizeType && !SupportedSizeTypes.includes(first.sizeType.ref.value)) return false;
-  if (layers && !canMergeLayers(first)) return false;
-
-  const key = getMergeKey(first);
-  for (let i = 1, il = members.length; i < il; ++i) {
-    if (getMergeKey(members[i]) !== key) return false;
-  }
-  return true;
-}
-
-function canMergeLayers(first: MergeableValues) {
-  if (first.dOverpaint.ref.value && !SupportedVertexLayerTypes.includes(first.overpaintType.ref.value)) return false;
-  if (first.dTransparency.ref.value && !SupportedVertexLayerTypes.includes(first.transparencyType.ref.value)) {
-    return false;
-  }
-  if (first.dEmissive.ref.value && !SupportedVertexLayerTypes.includes(first.emissiveType.ref.value)) return false;
-  if (first.dSubstance.ref.value && !SupportedVertexLayerTypes.includes(first.substanceType.ref.value)) return false;
-  if (first.dClipping.ref.value && !SupportedIgTypes.includes(first.clippingType.ref.value)) return false;
-  if (first.dWiggle.ref.value && !SupportedIgTypes.includes(first.wiggleType.ref.value)) return false;
-  return true;
-}
+export {
+  type MergeableValues,
+  MergeRecordKeys,
+  MergeRecordOptionalKeys,
+  type MergeRecord,
+  MergeSegmentKeys,
+  getMergeSegmentKeys,
+  MergedTypes,
+  InstanceDataVec4s,
+  getInstanceDataSegmentCount,
+  packInstanceData,
+  type MergedType,
+  isMergeableType,
+  AutoGpuCullingMinRasterSpheres,
+  canCullOnGpu,
+  getMergeRecordKeys,
+  pickMergeRecord,
+  getMergeKey,
+  sharesMergeKey,
+  getMergeArena,
+  conformLodLevels,
+  canMergeValues,
+} from './merge-key.js';
 
 export type MergedSegments = {
   count: number;
@@ -835,12 +190,20 @@ export type Merged = {
    * culler reads again of a member (with a source: those its `takeMembers` gave), the rest kept
    */
   readonly memberChanges: Uint32Array;
+  /** the members whose finer levels of detail their owner has yet to make, told which a view wants (`MergedWants`) */
+  readonly wants?: MergedWants;
   /**
    * per member the count its segment draws: its `drawCount` (the layout's), but a surface in the vertex arena's the
    * count read back (`drawIndirect`, the upper bound until then: no new layout), none while in another arena than the
    * object's (drawn from the object's buffers, until an update regroups it); a change advances `cullVersion`
    */
   readonly drawnCounts: readonly ValueCell<number>[];
+  /**
+   * per member its levels of detail as the object's buffers hold them (as of the last `sync`), where they are ranges of
+   * its indices (`LodLevelsValue.ranges`, cells of their own; the members' cells otherwise): a member's cell is written
+   * with its geometry, before the object packs its indices, and a cull in between would draw ranges the buffers lack
+   */
+  readonly lodLevels: readonly (ValueCell<LodLevelsValue> | undefined)[];
   /**
    * With a source: member `i`'s geometry is another (its cells filled from another target's): allocated again at the
    * arrays' ends at the next `sync`, the others' kept and not written again (not a new layout)
@@ -855,6 +218,12 @@ export type Merged = {
 const SourceHeadroom = 1.5;
 const SourceMinRoom = 1 << 14;
 const sourceRoom = (used: number) => Math.max(Math.ceil(used * SourceHeadroom), used + SourceMinRoom);
+/**
+ * The room of arrays appended to without a source: as `sourceRoom`, at most so many elements more (a large object's
+ * arrays near a buffer's size limit; an array out of room is copied on the GPU, not uploaded again)
+ */
+const AppendedMaxRoom = 1 << 22;
+const appendedRoom = (used: number) => Math.min(sourceRoom(used), used + AppendedMaxRoom);
 
 function ensureArray<T extends Uint8Array | Uint32Array | Float32Array>(
   array: T,
@@ -865,6 +234,22 @@ function ensureArray<T extends Uint8Array | Uint32Array | Float32Array>(
 }
 
 const boundaryHelper = new BoundaryHelper('98');
+/** the members up to which a union of their spheres keeps each one's extremes (`sphereExtents`: 3 kB a sphere) */
+const MaxSphereExtents = 4096;
+/** a member's sphere's extremes along the helper's directions, by its cell and of its version (`unionSpheres`) */
+const sphereExtents = new WeakMap<ValueCell<Sphere3D>, { version: number; extents: BoundaryHelper.SphereExtents }>();
+function getSphereExtents(cell: ValueCell<Sphere3D>) {
+  let entry = sphereExtents.get(cell);
+  if (!entry) {
+    entry = { version: -1, extents: boundaryHelper.getSphereExtents(cell.ref.value) };
+    entry.version = cell.ref.version;
+    sphereExtents.set(cell, entry);
+  } else if (entry.version !== cell.ref.version) {
+    boundaryHelper.getSphereExtents(cell.ref.value, entry.extents);
+    entry.version = cell.ref.version;
+  }
+  return entry.extents;
+}
 
 type Cell = ValueCell<any>;
 
@@ -1001,12 +386,18 @@ export interface MergedInstanceSource {
   /**
    * a page store's instances (`ParticlePageStore`, `paged-cull.ts`): culled and composed on the GPU by a culler of its
    * own (`merged-paged-culler.ts`); its changes taken at each sync, its members' reaches (a member's
-   * geometry's from its center: a particle's sphere its scale times it)
+   * geometry's from its center: a particle's sphere its scale times it; below 0: a member of the store that is not
+   * this object's, another object's of the store: none of its instances culled into this one)
    */
   readonly paged: {
     readonly source: PagedCullSource;
     takeChanges(): PagedCullChanges;
     readonly reaches: ArrayLike<number>;
+    /**
+     * of a store drawn by several objects (a source each, the same `shared`): its changes taken once and its members'
+     * reaches whatever their object, for the one culler they share (`merged-paged-culler.ts`); none: a culler its own
+     */
+    readonly shared?: { takeChanges(): PagedCullChanges; readonly reaches: ArrayLike<number> };
     /**
      * its copies' markers (a nested list's: a template particle drawn once a copy from one store index, its store
      * marker every copy's), uploaded where its version changed: the words (two a copy), then the blocks' bytes; none
@@ -1027,6 +418,15 @@ export interface MergedInstanceSource {
     readonly copyLayers?: { readonly version: number; readonly buffer: Uint32Array };
     /** the copies' instances a frame draws at most, by their levels (`PagedCullView.maxInstances`; 0: no cap) */
     readonly maxInstances?: number;
+    /**
+     * told what a view drew, where its `version` is another or once a while (`PagedWantsMs`): the draw records read
+     * back (`records`: `blocks` levels of `segments` records of `stride` bytes, a record's second word its instances),
+     * so its owner knows the levels its members' copies are at without an instance on the CPU
+     */
+    readonly wants?: {
+      readonly version: number;
+      tell(records: Uint32Array, blocks: number, segments: number, stride: number): void;
+    };
   };
 }
 
@@ -1102,6 +502,54 @@ export function getSourceRecordFillKeys(
 }
 
 /**
+ * The members of a merged object whose levels of detail (ranges of their indices, `LodLevelsValue.ranges`) their owner
+ * makes as a view wants them, a coarser one drawn in a missing one's place till then: a cull tells the members in its
+ * frustum and in the object's lod range and the level its view draws of each, by their bounding spheres (a member's
+ * instances together: its nearest point's level), where the view or `version` changed: those that want a finer level
+ * than they have (to make) and those that have a finer one than the coarsest (in use: the others' the owner may let
+ * go). The owner's to write; read as a frame is culled
+ */
+export interface MergedWants {
+  /** by member, the finest level it has: 0 for every level */
+  readonly finest: Uint8Array;
+  /** how many members lack a level or may be let go one: none, nothing tested */
+  count: number;
+  /** advanced by the owner where it wrote `finest` */
+  version: number;
+  /**
+   * the levels a member's is told by where not its own (ranges, `LodLevelsValue.ranges`): an owner that holds the
+   * members' other levels in other objects (a level a geometry of its own), told every member a view draws with
+   * `finest` 0
+   */
+  levels?: LodLevelsValue;
+  /**
+   * a member of many instances told by its nearest instance in the view (its level by that one's distance), not by
+   * the bounds of them all: one geometry placed many times over a scene (a particle target)
+   */
+  byInstance?: boolean;
+  /**
+   * told where a view was not looked at (by instance: every instance of every member read, so a moving view's once a
+   * while, `WantsByInstanceMs`): its owner has it told again if no later view is (a view that stopped there)
+   */
+  late?(): void;
+  /** a view the object is culled for, before its wants (told or not: every view that is another) */
+  view?(cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView): void;
+  /**
+   * set by the owner where the members' geometry is another since the last sync by levels it made alone: appended to
+   * the object's arrays then, not the object laid out whole; unset by the sync
+   */
+  made: boolean;
+  /**
+   * the members a view draws that want a finer level than they have or have a finer one than the coarsest, the levels
+   * it draws of them and their distances from its camera plane; with none too (a view told: the others' unused)
+   */
+  want(members: readonly number[], levels: readonly number[], distances: readonly number[]): void;
+}
+
+/** how often a moving view's wants are told by instance at most (`MergedWants.byInstance`) */
+const WantsByInstanceMs = 100;
+
+/**
  * `record` filled with `values` (of the same type and defines): its cells of `keys` given `values`' value where another
  * (`getSourceRecordFillKeys`: its own cells); with a source, its geometry then another (`Merged.replaceGeometry`)
  */
@@ -1128,6 +576,7 @@ export function createMergedValues(
   rasterOnly = false,
   source?: MergedInstanceSource,
   recordsVersion?: ValueCell<number>,
+  wants?: MergedWants,
 ): Merged {
   const descriptor = getMergedTypeDescriptor(type, shared);
   const { hasElements, vertexAttributes } = descriptor;
@@ -1321,6 +770,30 @@ export function createMergedValues(
   const memberDraws = new Int32Array(n);
   /** members whose geometry is another since the last sync (`replaceGeometry`) */
   const replaced = new Set<number>();
+
+  /**
+   * Without a source: a member whose vertices and indices alone are of other counts by a level of detail its owner made
+   * late (`MergedWants.made`: its instances, groups and layers as they were) is appended at the ends of the vertex attributes and the
+   * elements (`appendGeometry`), its part before unused, not the object laid out whole: that writes every member's
+   * data again. Not with data by vertex beside the attributes (a layer by vertex, an arena surface: their bases by
+   * the members' order)
+   */
+  const appendsGeometry =
+    !source && hasElements && !descriptor.localVertexIndex && !members.some((v) => isArenaValues(v));
+  /** member i's part of the vertex attributes and the elements: its index, another once appended */
+  const geometryPart = fillSerial(new Int32Array(n));
+  /** the members to append at this sync (`updateLayout`) */
+  const appended = new Set<number>();
+  /** the vertex attributes' and the elements' ends, and their room (their lengths, more than the ends once appended to) */
+  const appendEnd = { vertex: 0, draw: 0 };
+  const appendRoom = { vertex: 0, draw: 0 };
+  /**
+   * the parts' room (vertices, indices) by their index, and the parts no member has (a member's before it was placed
+   * elsewhere): a member placed again takes the smallest it fits in and uses half of at least, before the ends (a
+   * level let go leaves its room to the next made, the arrays no longer for it)
+   */
+  const partRoom: number[] = [];
+  const freeParts: number[] = [];
   /** the segment table's rows to write at the next `rebuildSourceInstances`: all after a whole layout, else those replaced */
   let segmentRows: Set<number> | 'all' = 'all';
 
@@ -1348,6 +821,18 @@ export function createMergedValues(
   const drawnCounts: ValueCell<number>[] = arenaDrawn
     ? members.map((v) => ValueCell.create(v.drawCount.ref.value as number))
     : members.map((v) => v.drawCount as ValueCell<number>);
+  // levels that are ranges of a member's indices: as packed (`Merged.lodLevels`), cells of their own
+  const rangeLevels = hasElements && !!shared.lodLevels;
+  const lodLevels = members.map((v) => {
+    const cell = v.lodLevels as ValueCell<LodLevelsValue> | undefined;
+    return rangeLevels && cell ? ValueCell.create(cell.ref.value) : cell;
+  });
+  /** member i's levels as its cell holds them, into `lodLevels` (with its indices packed) */
+  function updateLevels(i: number) {
+    const cell = lodLevels[i];
+    const value = memberCells[i].lodLevels?.ref.value as LodLevelsValue | undefined;
+    if (rangeLevels && cell && value && cell.ref.value !== value) ValueCell.update(cell, value);
+  }
   /** the arena the object draws from (its shared values' buffers) as the drawn counts were read for */
   let drawnArena = -1;
   /**
@@ -1460,6 +945,18 @@ export function createMergedValues(
         layout[o + 4] = c.drawCount.ref.value;
         continue;
       }
+      // its vertices and indices alone of other counts: appended (`appendGeometry`), not a new layout
+      if (
+        appendsGeometry &&
+        wants?.made &&
+        layout[o] === instanceCount &&
+        layout[o + 1] === c.uGroupCount.ref.value &&
+        layout[o + 2] === span &&
+        (layout[o + 3] !== getDataVertexCount(members[i]) || layout[o + 4] !== c.drawCount.ref.value)
+      ) {
+        appended.add(i);
+        continue;
+      }
       if (
         layout[o] !== instanceCount ||
         layout[o + 1] !== c.uGroupCount.ref.value ||
@@ -1535,24 +1032,35 @@ export function createMergedValues(
     ValueCell.update(cell, { array: SegmentedArray.create(ctor, parts, length), count });
   }
 
-  /** the members' spheres, those drawing nothing left out (as the scene leaves out such objects, `Scene`) */
-  function unionSpheres(out: Sphere3D, sphere: (i: number) => Sphere3D) {
+  /**
+   * the members' spheres (their cells), those drawing nothing left out (as the scene leaves out such objects, `Scene`).
+   * Of a few thousand members at most by each sphere's extremes kept with its cell (`sphereExtents`): an object made
+   * again with a member more or less (a part of a structure by the view) reads the others' again, not every extremum
+   * of every member against every direction (300 members: 19 ms a union, two an object)
+   */
+  function unionSpheres(out: Sphere3D, sphereCell: (i: number) => ValueCell<Sphere3D>) {
+    const kept = n <= MaxSphereExtents;
     boundaryHelper.reset();
     for (let i = 0; i < n; ++i) {
       if (!memberCells[i].drawCount.ref.value) continue;
-      const s = sphere(i);
-      if (s.radius) boundaryHelper.includeSphere(s);
+      const cell = sphereCell(i);
+      const s = cell.ref.value;
+      if (!s.radius) continue;
+      if (kept) boundaryHelper.includeExtents(getSphereExtents(cell));
+      else boundaryHelper.includeSphere(s);
     }
     boundaryHelper.finishedIncludeStep();
     for (let i = 0; i < n; ++i) {
       if (!memberCells[i].drawCount.ref.value) continue;
-      const s = sphere(i);
+      const s = sphereCell(i).ref.value;
       if (s.radius) boundaryHelper.radiusSphere(s);
     }
     return boundaryHelper.getSphere(out);
   }
 
   // by the cells resolved once (`memberCells`): a member's values object's named reads slow
+  const placedSphereCell = (i: number) => memberCells[i].boundingSphere as ValueCell<Sphere3D>;
+  const invariantSphereCell = (i: number) => memberCells[i].invariantBoundingSphere as ValueCell<Sphere3D>;
   const placedSphere = (i: number) => memberCells[i].boundingSphere.ref.value as Sphere3D;
   const invariantSphere = (i: number) => memberCells[i].invariantBoundingSphere.ref.value as Sphere3D;
 
@@ -1668,12 +1176,12 @@ export function createMergedValues(
     }
     const ibs = source
       ? unionSpheresBox(own.invariantBoundingSphere.ref.value, invariantSpheres)
-      : unionSpheres(own.invariantBoundingSphere.ref.value, invariantSphere);
+      : unionSpheres(own.invariantBoundingSphere.ref.value, invariantSphereCell);
     ValueCell.update(
       own.boundingSphere,
       source
         ? unionSpheresBox(own.boundingSphere.ref.value, placedSpheres)
-        : unionSpheres(own.boundingSphere.ref.value, placedSphere),
+        : unionSpheres(own.boundingSphere.ref.value, placedSphereCell),
     );
     ValueCell.update(own.invariantBoundingSphere, ibs);
     ValueCell.update(own.uInvariantBoundingSphere, Vec4.fromSphere(own.uInvariantBoundingSphere.ref.value, ibs));
@@ -1832,7 +1340,8 @@ export function createMergedValues(
 
   /** member i's part of `key` read again from the member (its array may be another of the same size) */
   function updatePart(key: string, i: number) {
-    const part = (own[key].ref.value as SegmentedArray).parts[source ? liveAlloc[i] : i] as SegmentedArray.Part;
+    const index = source ? liveAlloc[i] : geometryPart[i];
+    const part = (own[key].ref.value as SegmentedArray).parts[index] as SegmentedArray.Part;
     part.array = members[i][key]!.ref.value;
     part.version += 1;
   }
@@ -1851,7 +1360,9 @@ export function createMergedValues(
     // culler's records count a level's items alike (`layoutRegions`), else a stride over the whole count reads past
     // the member's items
     const gridless = !source && !hasInstanceCells(member);
-    const lodLevels = !gridless ? (member.lodLevels?.ref.value as LodLevelsValue | undefined) : undefined;
+    // but a mesh's levels (ranges of its indices): their scales what its level's draw is told (flat pieces)
+    const memberLevels = member.lodLevels?.ref.value as LodLevelsValue | undefined;
+    const lodLevels = !gridless || memberLevels?.ranges ? memberLevels : undefined;
     const o = (i * SegmentTexels + 1) * 4;
     for (let j = 0; j < 4; ++j) {
       array[o + j] = lodLevels?.[j]?.[3] ?? 1;
@@ -1881,11 +1392,18 @@ export function createMergedValues(
     // low 16 bits (`segmentIsoTableBase`), and its first vertex of the merged data by vertex (`segmentIsoVertexBase`)
     if ((member as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) {
       const base = getIsoTableBase(member);
-      array[o + 4] = Math.floor(base / 65536);
-      array[o + 5] = base % 65536;
-      const vertexBase = isoVertexBases[i];
-      array[o + 6] = Math.floor(vertexBase / 65536);
-      array[o + 7] = vertexBase % 65536;
+      if (source?.paged) {
+        // a page store's: a base a level (a level a surface of its own, `LodLevelsValue.isoBases`; its own without),
+        // read by the list's level; no data by vertex (its layers by instance)
+        const bases = (member.lodLevels?.ref.value as LodLevelsValue | undefined)?.isoBases;
+        for (let j = 0; j < 4; ++j) array[o + 4 + j] = bases?.[j] ?? base;
+      } else {
+        array[o + 4] = Math.floor(base / 65536);
+        array[o + 5] = base % 65536;
+        const vertexBase = isoVertexBases[i];
+        array[o + 6] = Math.floor(vertexBase / 65536);
+        array[o + 7] = vertexBase % 65536;
+      }
     }
   }
 
@@ -2411,7 +1929,7 @@ export function createMergedValues(
     rebuildInstances(instanceTotal);
 
     // a source's arrays by allocation (`buildSourceGeometry`)
-    if (!source) rebuildGeometry();
+    if (!source) rebuildGeometry(vertexTotal, drawTotal);
 
     ValueCell.updateIfChanged(own.drawCount, drawTotal);
     ValueCell.updateIfChanged(own.drawCountMax, drawMax);
@@ -2426,7 +1944,147 @@ export function createMergedValues(
   }
 
   /** the members' vertex attributes, elements and layers as parts, by member */
-  function rebuildGeometry() {
+  /**
+   * The members of `appended` at the ends of the vertex attributes and the elements, the arrays extended by their
+   * parts alone (longer where the room is used up, `appendedRoom`); false, nothing done, where a layer is by vertex,
+   * the members placed draw over half of all or the unused parts would draw more than the used: laid out whole then
+   */
+  function appendGeometry() {
+    const byVertex = texSpecs.some((spec) => {
+      const granularity = spec.granularity(shared);
+      return granularity === 'vertex' || granularity === 'vertexInstance';
+    });
+    const list = Array.from(appended);
+    // each member's part free, then the smallest free part it fits and uses half of at least (its own again where
+    // smaller by less than half), else the ends
+    const free = freeParts.slice();
+    for (const i of list) free.push(geometryPart[i]);
+    const parts: number[] = [];
+    let addedDraw = 0;
+    let listDraw = 0;
+    for (const i of list) {
+      const vertexCount = members[i].uVertexCount.ref.value;
+      const drawCount = members[i].drawCount.ref.value;
+      let best = -1;
+      for (let f = 0; f < free.length; ++f) {
+        const k = free[f] * 2;
+        if (partRoom[k] < vertexCount || partRoom[k + 1] < drawCount || partRoom[k + 1] > drawCount * 2) continue;
+        if (best === -1 || partRoom[k + 1] < partRoom[free[best] * 2 + 1]) best = f;
+      }
+      listDraw += drawCount;
+      if (best === -1) {
+        parts.push(-1);
+        addedDraw += drawCount;
+      } else {
+        parts.push(free[best]);
+        free[best] = free[free.length - 1];
+        free.pop();
+      }
+    }
+    let used = 0;
+    for (let i = 0; i < n; ++i) used += members[i].drawCount.ref.value;
+    // most of it another at once, or more unused than used (the free parts no member took with it): no gain, memory
+    // held
+    if (byVertex || listDraw > used / 2 || appendEnd.draw + addedDraw - used > used) return false;
+
+    appended.clear();
+    freeParts.length = 0;
+    for (const k of free) freeParts.push(k);
+    const placed: number[] = [];
+    const added: number[] = [];
+    for (let l = 0; l < list.length; ++l) {
+      const i = list[l];
+      const o = i * 5;
+      const vertexCount = members[i].uVertexCount.ref.value;
+      const drawCount = members[i].drawCount.ref.value;
+      layout[o + 3] = getDataVertexCount(members[i]);
+      layout[o + 4] = drawCount;
+      if (parts[l] !== -1) {
+        const elements = (own.elements.ref.value as SegmentedArray).parts[parts[l]];
+        segments.vertexBases[i] = elements.bias;
+        segments.drawBases[i] = elements.offset;
+        segments.elementOffsets[i] = elements.offset * 4;
+        geometryPart[i] = parts[l];
+        placed.push(i);
+      } else {
+        segments.vertexBases[i] = appendEnd.vertex;
+        segments.drawBases[i] = appendEnd.draw;
+        segments.elementOffsets[i] = appendEnd.draw * 4;
+        appendEnd.vertex += vertexCount;
+        appendEnd.draw += drawCount;
+        added.push(i);
+      }
+    }
+    if (appendEnd.vertex > appendRoom.vertex) appendRoom.vertex = appendedRoom(appendEnd.vertex);
+    if (appendEnd.draw > appendRoom.draw) appendRoom.draw = appendedRoom(appendEnd.draw);
+    type MutablePart = { -readonly [K in keyof SegmentedArray.Part]: SegmentedArray.Part[K] };
+    /**
+     * `array` with the free parts emptied (their arrays let go), the members placed in a part written there and the
+     * parts of `create` for the others added
+     */
+    const place = (array: SegmentedArray, create: (i: number) => SegmentedArray.Part, length: number) => {
+      for (const k of freeParts) {
+        const part = array.parts[k] as MutablePart;
+        if (part.count === 0) continue;
+        part.array = part.array.subarray(0, 0);
+        part.count = 0;
+        part.version += 1;
+      }
+      for (const i of placed) {
+        const part = array.parts[geometryPart[i]] as MutablePart;
+        const { array: data, count } = create(i);
+        part.array = data;
+        part.count = count;
+        part.version += 1;
+      }
+      return SegmentedArray.extend(array, added.map(create), Math.max(array.length, length));
+    };
+    const first = (own.elements.ref.value as SegmentedArray).parts.length;
+    for (const attr of vertexAttributes) {
+      const array = own[attr.key].ref.value as SegmentedArray;
+      ValueCell.update(
+        own[attr.key],
+        place(array, (i) => vertexPart(attr, i), appendRoom.vertex * attr.itemSize),
+      );
+    }
+    ValueCell.update(own.elements, place(own.elements.ref.value as SegmentedArray, elementsPart, appendRoom.draw));
+    let drawMax = own.drawCountMax.ref.value as number;
+    for (let k = 0; k < added.length; ++k) {
+      const i = added[k];
+      geometryPart[i] = first + k;
+      partRoom[(first + k) * 2] = members[i].uVertexCount.ref.value;
+      partRoom[(first + k) * 2 + 1] = members[i].drawCount.ref.value;
+    }
+    for (const i of list) {
+      // their parts are the members' data as it is: not read again by `sync`
+      for (let a = 0, o = i * attrCount; a < attrCount; ++a)
+        attributeVersions[o + a] = attributeCells[o + a].ref.version;
+      const elements = memberCells[i].elements;
+      if (elements) memberVersions[i].elements = elements.ref.version;
+      drawMax = Math.max(drawMax, members[i].drawCount.ref.value);
+      memberChanges[i] += 1;
+    }
+    // the arrays' extents: the unused parts with them
+    ValueCell.updateIfChanged(own.drawCount, appendEnd.draw);
+    ValueCell.updateIfChanged(own.drawCountMax, drawMax);
+    ValueCell.updateIfChanged(own.uVertexCount, appendEnd.vertex);
+    ValueCell.update(cullVersion, cullVersion.ref.value + 1);
+    return true;
+  }
+
+  function rebuildGeometry(vertexTotal: number, drawTotal: number) {
+    // laid out whole: a part a member in their order, those to append with them (their counts as laid out)
+    fillSerial(geometryPart);
+    for (const i of appended) {
+      layout[i * 5 + 3] = getDataVertexCount(members[i]);
+      layout[i * 5 + 4] = members[i].drawCount.ref.value;
+    }
+    appended.clear();
+    appendEnd.vertex = appendRoom.vertex = vertexTotal;
+    appendEnd.draw = appendRoom.draw = drawTotal;
+    freeParts.length = 0;
+    partRoom.length = 0;
+    for (let i = 0; i < n; ++i) partRoom.push(members[i].uVertexCount.ref.value, members[i].drawCount.ref.value);
     for (const attr of vertexAttributes) {
       const parts = members.map((_, i) => vertexPart(attr, i));
       ValueCell.update(own[attr.key], SegmentedArray.create<SegmentedArrayType>(attr.ctor, parts));
@@ -2466,6 +2124,7 @@ export function createMergedValues(
       mv.wiggleAverage = c.wiggleAverage.ref.version;
       mv.hasReflection = c.hasReflection.ref.version;
       mv.lodLevels = c.lodLevels ? c.lodLevels.ref.version : -1;
+      updateLevels(i);
       mv.sites = getSitesVersion(c);
       mv.isoTableBase = c.uIsoTableBase ? c.uIsoTableBase.ref.version : -1;
       if (arenaDrawn) {
@@ -2509,7 +2168,9 @@ export function createMergedValues(
     // the records' writes seen by a read of all members alone: one of the observed cells (a mark between a write and
     // its update) leaves them to the next sync
     if (version !== undefined && readList === allMembers) syncedRecordsVersion = version;
-    if (updateLayout()) {
+    const laidOut = updateLayout() || (appended.size > 0 && !appendGeometry());
+    if (wants) wants.made = false;
+    if (laidOut) {
       // a whole layout: all of them seen, and counted as changed
       readList = allMembers;
       if (version !== undefined) syncedRecordsVersion = version;
@@ -2599,6 +2260,7 @@ export function createMergedValues(
       const sitesVersion = getSitesVersion(c);
       // a surface in the vertex arena extracted again (its table moved), without an update of the object
       const isoTableBaseVersion = c.uIsoTableBase ? c.uIsoTableBase.ref.version : -1;
+      if (mv.lodLevels !== lodVersion) updateLevels(i);
       if (mv.lodLevels !== lodVersion || mv.sites !== sitesVersion || mv.isoTableBase !== isoTableBaseVersion) {
         writeSegmentLod(i, (own.tSegment.ref.value as DataArray<Float32Array>).array);
         lodChanged = true;
@@ -2746,6 +2408,8 @@ export function createMergedValues(
     source,
     memberChanges,
     drawnCounts,
+    lodLevels,
+    wants,
     replaceGeometry,
   };
 }
@@ -2859,13 +2523,23 @@ export function MergedRenderable(
       isItemIndexing(items) &&
       merged.values.drawCountMax.ref.value / items.pattern.length <= getMaxItemCount(ctx.resources.limits, items));
   // culled on the GPU where asked for and available (`merged-culler.ts`)
-  const gpuCulling = !!(merged.values as { gpuCulling?: ValueCell<boolean> }).gpuCulling?.ref.value;
+  // items with levels by patterns (`ItemLevelsSchema`): a member one draw, its pattern's shared indices of the
+  // largest member's items (`getItemListPattern`)
   const itemPattern = !descriptor.hasElements && !isoArena && isItemIndexing(items) ? items : undefined;
+  const levelValues = merged.values as {
+    itemPatterns?: ValueCell<readonly ItemIndexPattern[] | undefined>;
+    itemLevel?: ValueCell<number>;
+  };
+  const levelPatterns = levelValues.itemPatterns?.ref.value;
+  const itemLevels =
+    levelPatterns && levelValues.itemLevel ? { patterns: levelPatterns, level: levelValues.itemLevel } : undefined;
+  const itemLevelsCulled = !itemLevels || (!!itemPattern && indexed);
+  const gpuCulling = !!(merged.values as { gpuCulling?: ValueCell<boolean> }).gpuCulling?.ref.value && itemLevelsCulled;
   const culler =
     gpuCulling && canCullOnGpu(ctx)
       ? merged.source?.paged
-        ? createPagedMergedCuller(ctx.compute!, ctx.resources, merged, members, indexed, itemPattern)
-        : createMergedCuller(ctx.compute!, ctx.resources, merged, members, indexed, itemPattern)
+        ? createPagedMergedCuller(ctx.compute!, ctx.resources, merged, members, indexed, itemPattern, itemLevels)
+        : createMergedCuller(ctx.compute!, ctx.resources, merged, members, indexed, itemPattern, itemLevels)
       : undefined;
   // members with a pending grid (`InstanceGrid.pending`) drawn as stored where nothing reads them by index: their grids
   // built and applied (the data in their order), as they are for objects culled on the CPU
@@ -3104,7 +2778,8 @@ export function MergedRenderable(
     instanceGrid: indexGrids[i],
     instanceCellSize: v.instanceCellSize,
     boundingSphere: v.boundingSphere,
-    lodLevels: v.lodLevels,
+    // ranges of its indices as the object's buffers hold them (`Merged.lodLevels`)
+    lodLevels: merged.lodLevels[i],
     dClipObjects,
     dClipping,
     clipObjects,
@@ -3144,9 +2819,21 @@ export function MergedRenderable(
     return capacity;
   }
 
+  /** per member its levels made the object's (`conformLodLevels`): of the member's and the object's they were made of */
+  const conformed: ({ value: LodLevelsValue | undefined; to: LodLevelsValue; levels: LodLevelsValue } | undefined)[] =
+    [];
   function getMemberLod(i: number, hasLodLevels: boolean): LodLevelsValue | undefined {
+    if (!hasLodLevels) return undefined;
     // per-member lod counts, the level ranges are equal across members
-    return hasLodLevels ? (memberCull[i].lodLevels!.ref.value as LodLevelsValue) : undefined;
+    const value = memberCull[i].lodLevels?.ref.value as LodLevelsValue | undefined;
+    const to = memberCull[0].lodLevels!.ref.value as LodLevelsValue;
+    // but for levels that are ranges of a member's indices (a mesh's) while the members' change one by one
+    if (!to.ranges || value === to) return value;
+    let c = conformed[i];
+    if (!c || c.value !== value || c.to !== to) {
+      c = conformed[i] = { value, to, levels: conformLodLevels(value, to) };
+    }
+    return c.levels;
   }
 
   /** the level view of the last lists, for the caps' draws of segments (`renderSegments`) */
@@ -3174,6 +2861,106 @@ export function MergedRenderable(
     set.mode = 'full';
   }
 
+  const instanceSphere = Sphere3D();
+  /**
+   * The distance from the camera plane of the nearest of the `count` instances (`spheres`: x, y, z, radius each) the
+   * frustum holds, Infinity with none; not looked for under `enough` (the first found under it given)
+   */
+  function getNearestInstance(
+    spheres: Float32Array,
+    count: number,
+    cameraPlane: Plane3D,
+    frustum: Frustum3D,
+    enough: number,
+  ) {
+    const { normal, constant } = cameraPlane;
+    const nx = normal[0];
+    const ny = normal[1];
+    const nz = normal[2];
+    const { center } = instanceSphere;
+    let best = Infinity;
+    for (let k = 0, o = 0; k < count; ++k, o += 4) {
+      const x = spheres[o];
+      const y = spheres[o + 1];
+      const z = spheres[o + 2];
+      const r = spheres[o + 3];
+      const near = nx * x + ny * y + nz * z + constant - r;
+      // not nearer, or behind the camera plane whole
+      if (near >= best || near + 2 * r < 0) continue;
+      center[0] = x;
+      center[1] = y;
+      center[2] = z;
+      instanceSphere.radius = r;
+      if (!Frustum3D.intersectsSphere3D(frustum, instanceSphere)) continue;
+      best = Math.max(near, 0);
+      if (best < enough) break;
+    }
+    return best;
+  }
+
+  const wantedMembers: number[] = [];
+  const wantedLevels: number[] = [];
+  const wantedDistances: number[] = [];
+  const wantedRange: number[] = [0, 0];
+  const wantedEnds: number[] = [];
+  let wantsView = -1;
+  let wantsVersion = -1;
+  let wantsTime = -Infinity;
+  /**
+   * the members this view wants at a finer level than they have (`MergedWants`) told their owner: once a view and a
+   * version of them (a still frame tells none again), however the object is culled (their test here, on the CPU)
+   */
+  function tellWants(cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) {
+    const wants = merged.wants;
+    if (!wants || wants.count === 0) return;
+    if (lod.version !== 0 && lod.version === wantsView && wants.version === wantsVersion) return;
+    if (wants.byInstance) {
+      const time = now();
+      if (wants.version === wantsVersion && time - wantsTime < WantsByInstanceMs) {
+        wants.late?.();
+        return;
+      }
+      wantsTime = time;
+    }
+    wantsView = lod.version;
+    wantsVersion = wants.version;
+    const levels = wants.levels ?? (memberCull[0].lodLevels?.ref.value as LodLevelsValue | undefined);
+    if (!levels?.ranges) return;
+    // where each level ends, by the distance of a member's nearest point (as the vertex stage draws an instance)
+    wantedEnds.length = 0;
+    for (let j = 0; j < levels.length; ++j) wantedEnds.push(LodView.getRange(levels, j, lod, wantedRange)[1]);
+    const { finest } = wants;
+    const coarsest = levels.length - 1;
+    const [minDistance, maxDistance] = uLod.ref.value;
+    const hasLod = minDistance !== 0 || maxDistance !== 0;
+    wantedMembers.length = 0;
+    wantedLevels.length = 0;
+    wantedDistances.length = 0;
+    for (let i = 0, il = Math.min(members.length, finest.length); i < il; ++i) {
+      const b = members[i].boundingSphere.ref.value;
+      const d = Plane3D.distanceToPoint(cameraPlane, b.center);
+      if (hasLod && (d + b.radius < minDistance || d - b.radius > maxDistance)) continue;
+      let nearest = Math.max(d - b.radius, 0);
+      let level = 0;
+      while (level < coarsest && nearest >= wantedEnds[level]) level++;
+      // neither wanted finer nor a finer one in use
+      if (level >= finest[i] && finest[i] >= coarsest) continue;
+      if (!Frustum3D.intersectsSphere3D(frustum, b)) continue;
+      const count = members[i].instanceCount.ref.value;
+      if (wants.byInstance && count > 1) {
+        // no nearer than the bounds', nor of use past the finest level's end
+        nearest = getNearestInstance(getCutSpheres(i), count, cameraPlane, frustum, Math.max(nearest, wantedEnds[0]));
+        if (nearest === Infinity || (hasLod && nearest > maxDistance)) continue;
+        while (level < coarsest && nearest >= wantedEnds[level]) level++;
+        if (level >= finest[i] && finest[i] >= coarsest) continue;
+      }
+      wantedMembers.push(i);
+      wantedLevels.push(level);
+      wantedDistances.push(nearest);
+    }
+    wants.want(wantedMembers, wantedLevels, wantedDistances);
+  }
+
   function cull(
     cameraPlane: Plane3D,
     frustum: Frustum3D,
@@ -3184,6 +2971,7 @@ export function MergedRenderable(
     clipGhost = false,
   ) {
     syncCullCounts();
+    if (!clipGhost) tellWants(cameraPlane, frustum, lod);
     set = getSet(clipGhost);
     if (!clipGhost) {
       segmentLod = lod;
@@ -3265,6 +3053,7 @@ export function MergedRenderable(
         stats,
         true,
         clipGhost,
+        () => getCutSpheres(i),
       );
     }
 
@@ -3353,14 +3142,120 @@ export function MergedRenderable(
    */
   const segmentMdb = createSegmentedMdbList();
   const shiftedSegmentLists: MultiDrawBaseData[] = [];
-  function renderSegments(variant: GraphicsRenderVariant, globals: GlobalBindings, segments: readonly number[]) {
+  /** what the lists of a cap's cut were made for (`renderSegments` with `cut`): a frame's passes draw by them */
+  const cutKey = {
+    frame: undefined as Frame | undefined,
+    distance: Number.NaN,
+    clipIndex: -1,
+    segments: [] as number[],
+  };
+  let cutLists: MultiDrawBaseData[] = [];
+  function isCutKey(segments: readonly number[], cut: InstanceCut) {
+    if (cutKey.frame !== cut.frame || cutKey.distance !== cut.distance) return false;
+    if (cutKey.clipIndex !== (cut.clipObjects ? cut.clipIndex : -1)) return false;
+    if (cutKey.segments.length !== segments.length) return false;
+    for (let k = 0; k < segments.length; ++k) if (cutKey.segments[k] !== segments[k]) return false;
+    return true;
+  }
+  /**
+   * per member its instances' spheres as drawn (`setInstanceSpheres`), and what they were made of: the member's own
+   * cells, so a change of other members (one added, `cullVersion`) leaves them
+   */
+  const cutSpheres = new WeakMap<
+    object,
+    { spheres: Float32Array; transform: number; poses: number; sphere: number; object: number; count: number }
+  >();
+  const NoSpheres = new Float32Array(0);
+  function getCutSpheres(i: number) {
+    const v = members[i];
+    const values = v as unknown as TransformValues;
+    const objectTransform = merged.values.uObjectTransform;
+    const count = v.instanceCount.ref.value;
+    const transform = values.aTransform.ref.version;
+    const poses = values.instancePoses?.ref.version ?? -1;
+    const sphere = v.invariantBoundingSphere.ref.version;
+    const object = objectTransform.ref.version;
+    let kept = cutSpheres.get(v);
+    if (
+      !kept ||
+      kept.transform !== transform ||
+      kept.poses !== poses ||
+      kept.sphere !== sphere ||
+      kept.object !== object ||
+      kept.count !== count
+    ) {
+      const spheres = setInstanceSpheres(
+        kept?.spheres ?? NoSpheres,
+        getObjectTransforms(values),
+        count,
+        v.invariantBoundingSphere.ref.value,
+        objectTransform.ref.value,
+      );
+      kept = { spheres, transform, poses, sphere, object, count };
+      cutSpheres.set(v, kept);
+    }
+    return kept.spheres;
+  }
+  function renderSegments(
+    variant: GraphicsRenderVariant,
+    globals: GlobalBindings,
+    segments: readonly number[],
+    cut?: InstanceCut,
+  ) {
     syncCullCounts();
+    if (cut) {
+      setCutLists(segments, cut);
+      // none cut (the members' spheres are, their instances not): no draw of an empty list
+      for (let j = 0; j < cutLists.length; ++j) {
+        if (cutLists[j].count > 0) {
+          renderItem.render(variant, globals, cutLists);
+          break;
+        }
+      }
+      return;
+    }
+    cutKey.frame = undefined;
     const hasLodLevels = !!segmentMdb.prepare(memberCull[0].lodLevels, segments.length, true, segmentLod);
     for (let k = 0, kl = segments.length; k < kl; ++k) {
       const i = segments[k];
       segmentMdb.fullSegment(memberCull[i], setSegment(i), getMemberLod(i, hasLodLevels));
     }
     renderItem.render(variant, globals, culler ? shiftLists(segmentMdb.list, shiftedSegmentLists) : segmentMdb.list);
+  }
+  /** a version of the cut lists a cap (-1 the near plane's, else a clip object's): a frame may draw several */
+  const cutVersions = new Map<number, () => number>();
+  function getSegmentsVersion(segments: readonly number[], cut: InstanceCut) {
+    syncCullCounts();
+    setCutLists(segments, cut);
+    const cap = cut.clipObjects ? cut.clipIndex : -1;
+    let version = cutVersions.get(cap);
+    if (!version)
+      cutVersions.set(cap, (version = createDrawVersion((out) => appendMdbDrawKey(cutLists, out), drawVersions)));
+    return version();
+  }
+  /**
+   * The instances the cap's surface cuts alone, of the listed members (all where none is listed), into `cutLists`: a
+   * member's sphere is of all its instances (a list's target: over the whole of it), and every one of them drawn for
+   * the cap of a few costs a frame of its own
+   */
+  function setCutLists(segments: readonly number[], cut: InstanceCut) {
+    if (isCutKey(segments, cut)) return;
+    {
+      {
+        const count = segments.length || members.length;
+        const hasLodLevels = !!segmentMdb.prepare(memberCull[0].lodLevels, count, true, segmentLod);
+        for (let k = 0; k < count; ++k) {
+          const i = segments.length ? segments[k] : k;
+          segmentMdb.cutSegment(memberCull[i], setSegment(i), getMemberLod(i, hasLodLevels), getCutSpheres(i), cut);
+        }
+        cutLists = culler ? shiftLists(segmentMdb.list, shiftedSegmentLists) : segmentMdb.list;
+        cutKey.frame = cut.frame;
+        cutKey.distance = cut.distance;
+        cutKey.clipIndex = cut.clipObjects ? cut.clipIndex : -1;
+        cutKey.segments.length = 0;
+        for (let k = 0; k < segments.length; ++k) cutKey.segments.push(segments[k]);
+      }
+    }
   }
 
   let programVersion = 0;
@@ -3385,11 +3280,15 @@ export function MergedRenderable(
     state,
 
     cull,
+    tellWants: merged.wants ? tellWants : undefined,
+    tellView: merged.wants
+      ? (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) => merged.wants?.view?.(cameraPlane, frustum, lod)
+      : undefined,
     uncull: (lod: LodView, clipGhost = false) => {
       set = getSet(clipGhost);
       set.lastCullFrame = undefined;
       // levels by size on screen convert their ranges with the view (`prepare`)
-      const pixel = ((members[0].lodLevels?.ref.value as LodLevelsValue | undefined)?.pixelSize ?? 0) > 0;
+      const pixel = ((memberCull[0].lodLevels?.ref.value as LodLevelsValue | undefined)?.pixelSize ?? 0) > 0;
       if (set.mode === 'full' && !pixel) return;
       buildFullList(lod);
       set.drawVersion = getDrawVersion();
@@ -3409,7 +3308,11 @@ export function MergedRenderable(
         ) => {
           // once per view of a frame: another view of it (a stereo or XR eye) culled for it too; a page store's by its
           // camera (a jittered sample the same), the others' by their planes (jittered samples cull with the camera's)
-          if (frame === gpuFrame && (culler.paged ? isGpuCamera(cameraPlane) : isGpuView(cameraPlane, frustum))) {
+          if (
+            frame === gpuFrame &&
+            !culler.viewLost &&
+            (culler.paged ? isGpuCamera(cameraPlane) : isGpuView(cameraPlane, frustum))
+          ) {
             return true;
           }
           // the sphere raster's split per instance for objects it can draw
@@ -3425,6 +3328,7 @@ export function MergedRenderable(
             batch,
             ghost,
             twoPhase,
+            { raster, ghost: clipGhost },
           )
             ? frame
             : undefined;
@@ -3446,7 +3350,9 @@ export function MergedRenderable(
       : undefined,
     // its lists the GPU's of another view than `frame`'s: a view culled since (a ray's pick, whose pass culls with its own
     // frame first: the last cull then of that frame, not of `frame`)
-    isGpuCullStale: culler ? (frame: Frame) => visibleSet.mode === 'gpu' && gpuFrame !== frame : undefined,
+    isGpuCullStale: culler
+      ? (frame: Frame) => visibleSet.mode === 'gpu' && (gpuFrame !== frame || !!culler.viewLost)
+      : undefined,
     get rasterSpheres() {
       return rasterOnly ? getRasterSpheres() : undefined;
     },
@@ -3488,6 +3394,7 @@ export function MergedRenderable(
         }
       : undefined,
     renderSegments,
+    getSegmentsVersion,
     getClipInfo: clipInfo.get,
     memberCells: merged.memberCells,
     getSegmentSpheres: () => {

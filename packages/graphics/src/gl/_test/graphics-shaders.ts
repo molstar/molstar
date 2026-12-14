@@ -16,6 +16,7 @@ import type { RenderableSchema } from '../renderable/schema.js';
 import { SpheresSchema } from '../renderable/spheres.js';
 import { TextSchema } from '../renderable/text.js';
 import { TextureMeshSchema } from '../renderable/texture-mesh.js';
+import { TubesSchema } from '../renderable/tubes.js';
 import {
   CylindersShaderCode,
   type DefineType,
@@ -28,6 +29,7 @@ import {
   type ShaderCode,
   SpheresShaderCode,
   TextShaderCode,
+  TubesShaderCode,
 } from '../shader-code.js';
 import { preprocessShader } from '../shader-preprocessor.js';
 
@@ -46,6 +48,9 @@ export const GraphicsShaders: [name: string, shaderCode: ShaderCode, schema: Ren
     ['direct-volume', DirectVolumeShaderCode, DirectVolumeSchema, 'directVolume'],
     ['gaussian-splats', GaussianSplatsShaderCode, GaussianSplatsSchema, 'gaussianSplats'],
   ];
+
+/** The programs of WGSL alone (no GLSL sources): not in the tests that read both */
+export const WgslOnlyShaders: typeof GraphicsShaders = [['tubes', TubesShaderCode, TubesSchema, 'tubes']];
 
 /**
  * Flattened define names (with values for number defines) as set by `addShaderDefines`,

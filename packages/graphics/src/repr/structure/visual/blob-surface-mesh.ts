@@ -68,9 +68,19 @@ import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { getSurfaceSignatureDefines } from '@molstar/graphics/repr/signatures';
+import {
+  applySurfaceLevel,
+  getSurfaceLevels,
+  isSurfaceLevelChanged,
+  SurfaceLevels,
+  SurfaceLevelsParams,
+} from './util/surface-levels.js';
+import type { UnitsLevels } from '../units-levels-representation.js';
+import { getBlobSurfaceLevelResolutions } from './util/blob-surface-levels.js';
 
 const SharedParams = {
   ...BlobDensityParams,
+  ...SurfaceLevelsParams,
   tryUseGpu: PD.Boolean(true, {
     description: 'Compute the surface on the GPU where supported (ellipsoids, spherical harmonics up to degree 6)',
   }),
@@ -127,7 +137,8 @@ async function createBlobSurfaceMesh(
   surface.setBoundingSphere(sphere);
   checkBlobSurfaceBoundingSphere(surface.vertexBuffer.ref.value, surface.vertexCount, sphere);
 
-  return surface;
+  // with the range it is drawn over where it is a level of detail (`BlobSurfaceLevels`)
+  return applySurfaceLevel(surface, props);
 }
 
 export function BlobSurfaceMeshVisual(materialId: number): UnitsVisual<BlobSurfaceMeshParams> {
@@ -144,7 +155,8 @@ export function BlobSurfaceMeshVisual(materialId: number): UnitsVisual<BlobSurfa
         newProps: PD.Values<BlobSurfaceMeshParams>,
         currentProps: PD.Values<BlobSurfaceMeshParams>,
       ) => {
-        state.createGeometry = shouldUpdateBlobGeometry(newProps, currentProps);
+        state.createGeometry =
+          shouldUpdateBlobGeometry(newProps, currentProps) || isSurfaceLevelChanged(newProps, currentProps);
       },
     },
     materialId,
@@ -255,9 +267,19 @@ export function createBlobSurfaceTextureMesh(
   const gathered = getBlobAtoms(structure, unit, theme.size, props, textureMesh);
   return computeGathered(graphics, gathered, props, unit.elements.length, textureMesh, true).then((surface) => {
     (surface.meta as BlobSurfaceMeta).blobAtoms = gathered;
-    return surface;
+    return applySurfaceLevel(surface, props);
   });
 }
+
+/** a level's grid made as it is: adjusted by the levels (`getBlobSurfaceLevelResolutions`) */
+const LevelGridProps = { adjustResolution: false };
+
+/** A blob surface's levels of detail (`SurfaceLevels`), its grids by the blobs' size */
+export const BlobSurfaceLevels: UnitsLevels<any> = {
+  ...SurfaceLevels,
+  getLevels: (props: PD.Values<BlobSurfaceMeshParams>, data?: Structure) =>
+    getSurfaceLevels(props, data, getBlobSurfaceLevelResolutions, LevelGridProps),
+};
 
 /** What the GPU computes of the props: the CPU's passes, at `resolution` */
 function getGpuProps(props: BlobDensityProps, resolution: number): BlobSurfaceGpuProps {
@@ -410,7 +432,8 @@ export function BlobSurfaceTextureMeshVisual(materialId: number): UnitsVisual<Bl
         newProps: PD.Values<BlobSurfaceMeshParams>,
         currentProps: PD.Values<BlobSurfaceMeshParams>,
       ) => {
-        state.createGeometry = shouldUpdateBlobGeometry(newProps, currentProps);
+        state.createGeometry =
+          shouldUpdateBlobGeometry(newProps, currentProps) || isSurfaceLevelChanged(newProps, currentProps);
       },
       dispose: disposeTextureMesh,
     },

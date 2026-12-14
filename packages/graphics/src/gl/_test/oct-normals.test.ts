@@ -69,4 +69,33 @@ describe('oct normals', () => {
     expect(second.parts[1].version).toBe(versions[1] + 1);
     expect(Array.from(second.parts[1].array)).toEqual([0, 32767]);
   });
+
+  it('extend the encoded array as its source is extended: the added parts alone encoded, a part emptied empty', () => {
+    const parts = [
+      { array: new Float32Array([0, 0, 1, 0, 0, 1]), offset: 0, count: 6, bias: 0, version: 0 },
+      { array: new Float32Array([1, 0, 0]), offset: 6, count: 3, bias: 0, version: 0 },
+    ];
+    const source = SegmentedArray.create(Float32Array, parts);
+    const cell = ValueCell.create(source);
+    const encoded = octNormalsCell(cell);
+    const first = encoded.ref.value as unknown as SegmentedArray<Int16Array>;
+    const firstArray = first.parts[0].array;
+
+    parts[1].array = new Float32Array(0);
+    parts[1].count = 0;
+    parts[1].version += 1;
+    const added = { array: new Float32Array([0, 1, 0, 0, 1, 0]), offset: 9, count: 6, bias: 0, version: 0 };
+    ValueCell.update(cell, SegmentedArray.extend(source, [added], 30));
+    const second = encoded.ref.value as unknown as SegmentedArray<Int16Array>;
+    expect(second.from).toBe(first);
+    expect(second.length).toBe(20);
+    expect(second.parts[0]).toBe(first.parts[0]);
+    expect(second.parts[0].array).toBe(firstArray);
+    expect(second.parts.map((p) => [p.offset, p.count])).toEqual([
+      [0, 4],
+      [4, 0],
+      [6, 4],
+    ]);
+    expect(Array.from(second.parts[2].array)).toEqual([0, 32767, 0, 32767]);
+  });
 });

@@ -5,6 +5,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { CustomProperties } from '@molstar/model/model/custom-property';
@@ -144,6 +147,27 @@ function expectSameList(a: ParticleList, b: ParticleList) {
 }
 
 describe('particle pack converter', () => {
+  it("writes the targets' polymer traces where asked for: a pack read back has them, none without", async () => {
+    const examples = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../data/examples');
+    const cif = await parseMmcif(new Uint8Array(fs.readFileSync(path.join(examples, '1cbs_updated.cif'))), false);
+    const options = { assemblyId: '1', variant: 'standard' } as const;
+    const traces = async (asked: boolean) => {
+      const pack = await mmcifToPack(cif, { ...options, traces: asked });
+      const list = createParticleListFromPack(readParticlePack(pack));
+      const counts: number[] = [];
+      for (const t of list.targetMapping!.values()) {
+        if (t.kind === 'sites' && t.sites.trace) counts.push(t.sites.trace.count);
+      }
+      return { counts, bytes: pack.byteLength };
+    };
+    const plain = await traces(false);
+    const traced = await traces(true);
+    expect(plain.counts).toEqual([]);
+    // the protein chain's, a point a residue
+    expect(traced.counts).toEqual([137]);
+    expect(traced.bytes).toBeGreaterThan(plain.bytes);
+  });
+
   for (const cellpack of [true, false]) {
     for (const binary of [true, false]) {
       it(`writes a pack as ${binary ? 'binary' : 'text'} mmCIF the particle reader reads as its list (${cellpack ? "cellPACK's layout" : "PetWorld's"})`, async () => {

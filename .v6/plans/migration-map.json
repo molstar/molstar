@@ -1659,7 +1659,7 @@
   "src/mol-repr/structure/visual/util/polymer/backbone.ts": "packages/graphics/src/repr/structure/visual/util/polymer/backbone.ts",
   "src/mol-repr/structure/visual/util/polymer/curve-segment.ts": "packages/graphics/src/repr/structure/visual/util/polymer/curve-segment.ts",
   "src/mol-repr/structure/visual/util/polymer/gap-iterator.ts": "packages/graphics/src/repr/structure/visual/util/polymer/gap-iterator.ts",
-  "src/mol-repr/structure/visual/util/polymer/trace-iterator.ts": "packages/graphics/src/repr/structure/visual/util/polymer/trace-iterator.ts",
+  "src/mol-repr/structure/visual/util/polymer/trace-iterator.ts": "packages/model/src/props/computed/polymer-trace/trace-iterator.ts",
   "src/mol-repr/util.ts": "packages/graphics/src/repr/util.ts",
   "src/mol-repr/visual.ts": "packages/graphics/src/repr/visual.ts",
   "src/mol-repr/volume/_spec/dot.spec.ts": "packages/graphics/src/repr/volume/_test/dot.test.ts",

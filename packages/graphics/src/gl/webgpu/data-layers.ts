@@ -33,6 +33,7 @@ export const DataLayers = {
   tWiggle: 'r8',
   tPositionGroup: 'rgb32f-i32',
   tCylinder: 'rgb32f-i32',
+  tTube: 'rgb32f-i32',
   tSegment: 'rgba32f',
   tLine: 'rgb32f-i32',
   tText: 'rgb32f-i32',
