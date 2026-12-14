@@ -17,8 +17,9 @@ const press = { key: 'ArrowUp' };
 const held = { ...press, repeat: true };
 
 function setup(more: Partial<CommandDefinition<object>>) {
+  const context = new State<object>({});
   const m = new CommandManager<object>({
-    context: new State<object>({}).asReadonly,
+    context: context.asReadonly,
     formats: { get: () => undefined },
   });
   const ends: (() => void)[] = [];
@@ -34,7 +35,7 @@ function setup(more: Partial<CommandDefinition<object>>) {
       ...more,
     },
   ]);
-  return { m, ends, outcomes };
+  return { m, context, ends, outcomes };
 }
 
 describe('a held key', () => {
@@ -73,10 +74,9 @@ describe('a held key', () => {
   });
 
   it('keeps its key while its run is in flight, though its `when` refuses meanwhile, and a nearer one’s `yields`', async () => {
-    let running = false;
-    const when = () => (running ? 'Moving.' : undefined);
+    const when = (c: object) => ('moving' in c ? 'Moving.' : undefined);
     for (const more of [{}, { context: 'move', yields: true }]) {
-      const { m, ends, outcomes } = setup({ repeats: true, when, ...more });
+      const { m, context, ends, outcomes } = setup({ repeats: true, when, ...more });
       let other = 0;
       m.register([
         {
@@ -91,10 +91,10 @@ describe('a held key', () => {
       m.contexts.register([{ id: 'move', title: 'Move' }]);
       m.contexts.enter('move');
       expect(m.handleKey(press, false)).toBe(true);
-      running = true;
+      context.set({ moving: true });
       expect([m.handleKey(held, false), m.handleKey(held, false)]).toEqual([true, true]);
       expect([ends.length, other, outcomes]).toEqual([1, 0, []]);
-      running = false;
+      context.set({});
       ends[0]();
       await tick();
       expect(m.handleKey(held, false)).toBe(true);
