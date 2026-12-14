@@ -110,6 +110,8 @@ export class MeshRayLookup {
 - **Watertight** (Woop, Benthin and Wald, JCGT 2013): the edge tests of two triangles that share an edge are exact
   negatives, so a ray on the edge hits one of them.
 - **One answer**: of triangles hit at one distance the first by index wins, so the pass and the lookup agree.
+- **Edge-on** to within a rounding, a triangle may be hit at any distance between its corners', where the pass and the
+  lookup may differ.
 - **Both sides are hit**; a caller reads the side from the normal and the direction.
 - **Edge cases**: a triangle of no area is never hit (it has no normal); a hit at the origin counts (`t` is 0); a
   direction of no length, an empty mesh: no hit. `out` is written only on a hit.
@@ -144,6 +146,6 @@ export function intersectDistanceField(out: DistanceFieldRayHit, ray: Ray3D, gri
 - **A crossing either way**: from inside, the hit is where the ray leaves; the gradient points out of the surface, along
   the ray there.
 - **Edge cases**: the grid's own faces are no surface (nothing is known beyond them); a ray that misses the grid or
-  starts past it; a start on the surface is a hit at 0; fewer than two samples on an axis, a direction of no length: no
+  starts past it; a start where the field is 0 is a hit at 0, and one a rounding off it is on one side; fewer than two samples on an axis, a direction of no length: no
   hit. The samples are finite and no farther apart in value than in space, or the skip may pass a crossing.
 - **Callers**: none. The order of the samples is `squaredDistanceTransform3D`'s.

@@ -11,6 +11,7 @@ import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { Vec3 } from '../../linear-algebra/3d/vec3.js';
+import { DistanceFieldRayHit, intersectDistanceField } from '../distance-field-ray.js';
 import { SphereGrid } from '../lookup3d/sphere-grid.js';
 import { MeshRayHit, MeshRayLookup } from '../mesh-ray.js';
 import { Ray3D } from '../primitives/ray3d.js';
@@ -48,6 +49,28 @@ describe('queries allocate nothing', () => {
     let hits = 0;
     const { r } = quickCase(task, 'MeshRayLookup intersect', (i) => {
       if (lookup.intersect(hit, rays[i % 500])) hits++;
+    });
+    expect(hits).toBeGreaterThan(0);
+    expect(r.bytesPerStep, r.note).toBeLessThanOrEqual(zero());
+  });
+  it('intersectDistanceField', ({ task }) => {
+    const rng = new PCG(3);
+    const size = [17, 17, 17];
+    const values = Float32Array.from(
+      { length: 17 ** 3 },
+      (_, i) => Math.hypot((i % 17) - 8, (Math.floor(i / 17) % 17) - 8, Math.floor(i / 289) - 8) - 5,
+    );
+    const grid = { size, origin: [0, 0, 0], spacing: [1, 1, 1], values };
+    const at = () => Vec3.create(30 * rng.float() - 7, 30 * rng.float() - 7, 30 * rng.float() - 7);
+    const center = Vec3.create(9, 7, 8);
+    const rays = Array.from({ length: 500 }, (_, i) => {
+      const origin = at();
+      return Ray3D.create(origin, Vec3.sub(Vec3(), i % 2 === 0 ? center : at(), origin));
+    });
+    const hit = DistanceFieldRayHit();
+    let hits = 0;
+    const { r } = quickCase(task, 'intersectDistanceField', (i) => {
+      if (intersectDistanceField(hit, rays[i % 500], grid)) hits++;
     });
     expect(hits).toBeGreaterThan(0);
     expect(r.bytesPerStep, r.note).toBeLessThanOrEqual(zero());
