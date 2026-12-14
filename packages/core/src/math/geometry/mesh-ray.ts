@@ -36,8 +36,8 @@ export function MeshRayHit(): MeshRayHit {
   return { distance: 0, triangle: -1, position: Vec3(), normal: Vec3() };
 }
 
-/** The sine of a triangle's angle below which its corners are on one line */
-const DegenerateSine = 1e-12;
+/** The height of a triangle over its longest side, as a share of it, up to which its corners are on one line */
+const DegenerateHeight = 1e-12;
 /** The share of the coordinates' size by which a box is widened: far over a double's rounding, far under a detail */
 const BoxSlack = 1e-12;
 const NoBuffer: ArrayLike<number> = [];
@@ -69,8 +69,6 @@ class TriangleTest {
     const { origin, direction } = ray;
     this.distance = Infinity;
     this.triangle = -1;
-    this.vertices = mesh.vertices;
-    this.indices = mesh.indices;
     const ax = Math.abs(direction[0]);
     const ay = Math.abs(direction[1]);
     const az = Math.abs(direction[2]);
@@ -86,7 +84,11 @@ class TriangleTest {
     this.sz = 1 / direction[kz];
     this.sx = direction[kx] * this.sz;
     this.sy = direction[ky] * this.sz;
-    return Number.isFinite(this.sx) && Number.isFinite(this.sy) && Number.isFinite(this.sz) && this.sz !== 0;
+    if (!(Number.isFinite(this.sx) && Number.isFinite(this.sy) && Number.isFinite(this.sz) && this.sz !== 0))
+      return false;
+    this.vertices = mesh.vertices;
+    this.indices = mesh.indices;
+    return true;
   }
 
   test(triangle: number): void {
@@ -138,7 +140,11 @@ class TriangleTest {
 
 const tmpNormal = Vec3();
 
-/** The unit normal of the triangle whose vertices start at `a`, `b` and `c`; false if it has no area */
+/**
+ * The unit normal of the triangle whose vertices start at `a`, `b` and `c`; false if it has no area. The area is
+ * measured by the longest side, so it does not matter which corner comes first: a needle's is as small from each, where
+ * the sine of a corner's angle is small at its tip and 1 at its short edge.
+ */
 function triangleNormal(out: Vec3, vertices: ArrayLike<number>, a: number, b: number, c: number): boolean {
   const px = vertices[b] - vertices[a];
   const py = vertices[b + 1] - vertices[a + 1];
@@ -150,8 +156,11 @@ function triangleNormal(out: Vec3, vertices: ArrayLike<number>, a: number, b: nu
   const ny = pz * qx - px * qz;
   const nz = px * qy - py * qx;
   const n = Math.sqrt(nx * nx + ny * ny + nz * nz);
-  const sides = Math.sqrt((px * px + py * py + pz * pz) * (qx * qx + qy * qy + qz * qz));
-  if (!(n > DegenerateSine * sides)) return false;
+  const rx = qx - px;
+  const ry = qy - py;
+  const rz = qz - pz;
+  const longestSq = Math.max(px * px + py * py + pz * pz, qx * qx + qy * qy + qz * qz, rx * rx + ry * ry + rz * rz);
+  if (!(n > DegenerateHeight * longestSq)) return false;
   Vec3.set(out, nx / n, ny / n, nz / n);
   return true;
 }
@@ -161,8 +170,12 @@ const tester = new TriangleTest();
 
 /**
  * The nearest triangle in front of the ray, either side of it, by a pass over all of them. Returns false and leaves
- * `out` as it is when there is none. A hit at the origin counts; a triangle of no area is never hit, as it has no
- * normal. For many rays on a large mesh make a `MeshRayLookup`.
+ * `out` as it is when there is none. A triangle of no area is never hit, as it has no normal. For many rays on a large
+ * mesh make a `MeshRayLookup`.
+ *
+ * A hit at the origin counts, but only where the arithmetic is exact: an origin computed to be on a triangle is off it
+ * by a rounding, on either side. So a ray that leaves a surface starts off it, moved along the normal by more than the
+ * rounding, or it may hit where it starts.
  */
 export function intersectMesh(out: MeshRayHit, ray: Ray3D, mesh: TriangleMesh): boolean {
   if (!tester.start(mesh, ray)) return false;

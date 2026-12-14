@@ -213,6 +213,48 @@ describe('a ray against a mesh', () => {
     }
   });
 
+  it('hits a needle or not whichever of its corners is first', () => {
+    const tip = [0, 0, 0];
+    // its short edge a share of its length, on both sides of what counts as no area
+    for (const [width, isHit] of [
+      [1e-13, false],
+      [1e-11, true],
+    ] as const) {
+      const corners = [tip, [1, 0, 0], [1, width, 0]];
+      for (const order of [
+        [0, 1, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [0, 2, 1],
+        [2, 1, 0],
+        [1, 0, 2],
+      ]) {
+        const mesh = { vertices: order.flatMap((k) => corners[k]), indices: [0, 1, 2], triangleCount: 1 };
+        const ray = Ray3D.create(Vec3.create(0.999, width / 2, 1), Vec3.create(0, 0, -1));
+        expect(intersectBoth(mesh, new MeshRayLookup(mesh), ray) !== undefined).toBe(isHit);
+      }
+    }
+  });
+
+  it('holds on to no mesh after a ray, with or without a direction', () => {
+    // a mesh that counts the reads of its buffers: one kept is read before the check that refuses the direction
+    let reads = 0;
+    const { vertices, indices, triangleCount } = sphere(4, 6, 1);
+    const mesh: TriangleMesh = {
+      get vertices() {
+        reads++;
+        return vertices;
+      },
+      indices,
+      triangleCount,
+    };
+    const hit = MeshRayHit();
+    expect(intersectMesh(hit, Ray3D.create(Vec3(), Vec3()), mesh)).toBe(false);
+    expect(reads).toBe(0);
+    expect(intersectMesh(hit, Ray3D.create(Vec3.create(0.1, 0.1, 3), Vec3.create(0, 0, -1)), mesh)).toBe(true);
+    expect(reads).toBeGreaterThan(0);
+  });
+
   it('leaves the hit as it was when there is none: nothing there, no mesh, no direction', () => {
     const mesh = { ...sphere(4, 6, 1), triangleCount: 0 };
     const full = sphere(4, 6, 1);
