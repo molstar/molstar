@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { delimiter } from 'node:path';
@@ -54,7 +61,7 @@ async function main() {
       'pnpm native:install [-- --canvas] [--webgpu]  Install gl (and optionally canvas, webgpu) in .cache/native',
     );
     console.log(
-      'pnpm test:native [-- <lane>]       Run a test lane (default pr: quick and medium) with the installed native GL backend',
+      'pnpm test:native [-- <lane> [<vitest arguments>]]  Run a test lane (default pr: quick and medium; webgpu: the headless WebGPU tests) with the installed native backends',
     );
     console.log('pnpm native:run -- <command>      Run a command with the native modules available');
     if (!help) process.exitCode = 2;
@@ -94,12 +101,16 @@ async function main() {
   await requireSetup();
   if (action === 'test') {
     // the lanes of vitest.config.ts (AGENTS.md, Tests); the native GL suite is medium
-    const lanes = ['quick', 'medium', 'heavy', 'pr', 'all'];
-    const lane = args[0] ?? 'pr';
-    if (args.length > 1 || !lanes.includes(lane))
+    // `webgpu`: the files that can hold headless WebGPU tests, Dawn required. What follows the lane is Vitest's (a
+    // folder or file filter, `--shard=1/4`: CI's jobs run a lane in shards)
+    const lanes = ['quick', 'medium', 'heavy', 'pr', 'webgpu', 'all'];
+    const [lane = 'pr', ...vitestArgs] = args;
+    if (!lanes.includes(lane))
       throw new Error(
-        `pnpm test:native takes one lane (${lanes.join(', ')}); use pnpm native:run -- pnpm test:unit <args> for focused native tests.`,
+        `pnpm test:native takes a lane first (${lanes.join(', ')}), then Vitest's arguments (a filter, --shard=1/4).`,
       );
+    if (lane === 'webgpu' && !(await isInstalled('webgpu')))
+      throw new Error("Dawn's Node.js bindings are not installed. Run pnpm native:install -- --webgpu first.");
     if (await isInstalled('gl')) {
       const gl = require('gl');
       const context = gl(1, 1);
@@ -107,7 +118,7 @@ async function main() {
         throw new Error('Native gl is installed but could not create a WebGL context. On Linux, run under Xvfb.');
       context.getExtension('STACKGL_destroy_context')?.destroy();
     }
-    await run(command('pnpm'), ['exec', 'vitest', 'run', '--mode', lane]);
+    await run(command('pnpm'), ['exec', 'vitest', 'run', '--mode', lane, ...vitestArgs]);
   } else {
     if (!args.length)
       throw new Error(

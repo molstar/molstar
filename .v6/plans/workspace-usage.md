@@ -181,6 +181,7 @@ pnpm native:install                    # gl only, for native tests/capture
 pnpm test:native                       # the PR lanes (quick, medium) with the installed backend; -- medium: the GL suite
 pnpm native:install -- --canvas        # gl + canvas, for the rendering CLI
 pnpm native:install -- --webgpu        # gl + webgpu, for the headless WebGPU tests
+pnpm test:native -- webgpu             # the headless WebGPU tests alone (Dawn required), as CI's WebGPU jobs
 pnpm native:run -- node cli/mvs-render/lib/mvs-render.js --help
 pnpm native:run -- pnpm --dir smoke smoke:headless
 ```

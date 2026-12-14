@@ -35,9 +35,10 @@ jobs:
       - name: Type-check @molstar/ui's stories and tests
         run: pnpm -C packages/ui run typecheck:storybook
 
-  # The test lanes (AGENTS.md, Tests): the quick lane in shards, the medium lane (with the native GL suite) and the
-  # WebGPU tests on Dawn beside them; the heavy lane and the visual smoke tests run nightly and on demand
-  # (tests-heavy.yml, visual-tests.yml).
+  # The test lanes (AGENTS.md, Tests): the quick lane, the medium lane (with the native GL suite) and the WebGPU tests
+  # on Dawn beside them, each in shards (a job's time is its tests': its setup is half a minute, so a lane's time is
+  # its slowest shard's and more tests take more shards, not more minutes); the heavy lane and the visual smoke tests
+  # run nightly and on demand (tests-heavy.yml, visual-tests.yml).
   test:
     name: Quick tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
@@ -60,8 +61,12 @@ jobs:
         run: pnpm test:unit --shard=${{ matrix.shard }}/4
 
   medium:
-    name: Medium tests (native GL)
+    name: Medium tests (native GL, ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -85,16 +90,22 @@ jobs:
       - name: Install virtual display
         run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
       - name: Test
-        run: xvfb-run --auto-servernum pnpm test:native -- medium
+        run: xvfb-run --auto-servernum pnpm test:native -- medium --shard=${{ matrix.shard }}/4
 
   # The headless WebGPU tests (`describe.skipIf(!WebGPU.module)`, the quick and medium lanes) on Dawn's Node.js bindings
   # over a software Vulkan (Mesa's lavapipe: the runners have no GPU). Required: without Dawn or an adapter they fail instead of
-  # skipping (`MOLSTAR_REQUIRE_WEBGPU`). `auto` prefers WebGPU, and nothing else in CI renders with it.
+  # skipping (`--mode webgpu` sets `MOLSTAR_REQUIRE_WEBGPU`). `auto` prefers WebGPU, and nothing else in CI renders with
+  # it. Only the files that can reach Dawn (`--mode webgpu`, vitest.config.ts): the others run in the jobs above. In
+  # shards, as rendering on the CPU is the slowest of the lanes and a runner's memory holds two workers.
   webgpu:
-    name: WebGPU tests (Dawn)
+    name: WebGPU tests (Dawn, ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # a hang (a test blocking in a Dawn call, a worker that does not exit) fails here, not after GitHub's 6 hours
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -117,16 +128,14 @@ jobs:
       - name: Install Dawn's Node.js bindings
         run: pnpm native:install -- --webgpu
       - name: Test
-        env:
-          MOLSTAR_REQUIRE_WEBGPU: '1'
         # rendered on the CPU, many times slower than a GPU: a longer timeout than the quick lane's 30 s (a test of tens of
         # frames of millions of spheres takes over 30 s there). The memory logged every 5 s: the devices' memory is in RAM
         # on lavapipe, and contexts once held to the end of the run (their device's error listener) filled the runner's
         # 16 GB at about 2 min; two workers
         run: |
           (while sleep 5; do echo "memory: $(free -m | awk 'NR==2 {print $3 " of " $2 " MB used"}')"; done) &
-          xvfb-run --auto-servernum pnpm native:run -- pnpm test:unit packages/plugin/headless packages/graphics packages/struct/plugin/src/features/export \
-            --mode pr --testTimeout=180000 --hookTimeout=180000 --maxWorkers=2 --reporter=verbose
+          xvfb-run --auto-servernum pnpm test:native -- webgpu --shard=${{ matrix.shard }}/4 \
+            --testTimeout=180000 --hookTimeout=180000 --maxWorkers=2 --reporter=verbose
 
   types:
     name: Full declaration check
