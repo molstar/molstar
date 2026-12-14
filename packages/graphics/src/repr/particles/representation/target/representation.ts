@@ -248,6 +248,16 @@ export function ParticleTargetRepresentation(
   let nearMadeAt = -Infinity;
   /** a level was set not drawn as a frame was culled: what draws them told after it */
   let nearTold = false;
+  // TEMP-DIAG: what the levels did, for a test to print
+  let dbgLast = '';
+  const dbg = (...parts: unknown[]) => {
+    const log = (globalThis as { __lodDebug?: string[] }).__lodDebug;
+    if (!log) return;
+    const line = parts.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ');
+    if (line === dbgLast) return;
+    dbgLast = line;
+    if (log.length < 400) log.push(`${Math.round(now())} ${line}`);
+  };
   function clearNear() {
     nearRegions.length = 0;
     viewRegions.length = 0;
@@ -294,6 +304,12 @@ export function ParticleTargetRepresentation(
       if (!nearValid[j] && onDemand.setOff(j, true)) nearTold = true;
       if (!nearFresh[j]) stale = true;
     }
+    dbg(
+      'near',
+      { placed, moving, valid: nearValid, fresh: nearFresh, told: nearTold, stale },
+      viewRegions.map((r) => (r === 'all' ? 'all' : r && Math.round(r.radius))),
+      nearRegions.map((r) => (r === 'all' ? 'all' : r && Math.round(r.radius))),
+    );
     if (nearTold || stale) scheduleNear(nearTold || nearValid.includes(false));
   }
   /** nothing of the levels made (`setLevelsHeld`) */
@@ -341,6 +357,7 @@ export function ParticleTargetRepresentation(
         if (!nearValid[j]) nearStale[j] = true;
         nearPending[j] = viewRegions[j];
       }
+      dbg('remake', levels);
       if (levels.length === 0) return;
       Mat4.copy(nearTransform, _state.transform);
       let changed = false;
@@ -352,6 +369,7 @@ export function ParticleTargetRepresentation(
           if (!info) continue;
           const indices = getNearIndices(list, info.indices, region, nearPad(e.id), _state.transform, e.id);
           const current = e.visual.particleIndices;
+          dbg('remake-level', j, OrderedSet.size(indices), current === undefined ? -1 : OrderedSet.size(current));
           if (current !== undefined && (indices === current || OrderedSet.areEqual(indices, current))) continue;
           await e.visual.createOrUpdate({ graphics, runtime }, _theme, info.props[j], list, indices, info.target);
           if (destroyed || drawn !== list) return;
@@ -413,6 +431,7 @@ export function ParticleTargetRepresentation(
     getFinest: (id) => leveled.get(id)?.finest ?? levelCount - 1,
     async update(changed, added, runtime) {
       const list = drawn;
+      dbg('update', [...changed], added, !!list, destroyed);
       if (!list || destroyed) return false;
       const layers = getStateLayers(_state);
       for (const { level, item } of added) {
@@ -426,6 +445,7 @@ export function ParticleTargetRepresentation(
         }
         const indices = getLevelIndices(list, item, level, info.indices);
         await visual.createOrUpdate({ graphics, runtime }, _theme, info.props[level], list, indices, info.target);
+        dbg('made', level, item, OrderedSet.size(indices), !!visual.renderObject, visual.renderObject?.type);
         if (destroyed || drawn !== list) return false;
         const ro = visual.renderObject;
         if (!ro) continue;
@@ -512,6 +532,12 @@ export function ParticleTargetRepresentation(
           lateTimer = undefined;
           items.length = 0;
           for (let i = 0, il = members.length; i < il; ++i) items.push(ids[members[i]] ?? -1);
+          dbg(
+            'want',
+            items,
+            [...levels],
+            distances.map((d) => Math.round(d)),
+          );
           onDemand.tell(items, levels, distances);
         },
       };

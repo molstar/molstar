@@ -544,7 +544,19 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         expect(kept.objects).toEqual(['texture-mesh']);
         expect(differing(kept.images[1], images[0])).toBeLessThan(20);
         // at a copy: every level made, the copy as at the finest grid alone
+        // TEMP-DIAG
+        const lodDebug: string[] = [];
+        (globalThis as { __lodDebug?: string[] }).__lodDebug = lodDebug;
         const at = await gaussian({ lodTolerance: Tolerance }, [], 6);
+        (globalThis as { __lodDebug?: string[] }).__lodDebug = undefined;
+        {
+          const limits = plugin.canvas3d!.graphics as unknown as { limits?: unknown; capabilities?: unknown };
+          process.stderr.write(
+            `LOD-DIAG gaussian objects ${JSON.stringify(at.objects)} counts ${JSON.stringify(at.counts)}\n`,
+          );
+          process.stderr.write(`LOD-DIAG caps ${JSON.stringify(limits.capabilities)}\n`);
+          for (const line of lodDebug) process.stderr.write(`LOD-DIAG ${line}\n`);
+        }
         const atFine = await gaussian({ lodTolerance: 0 }, []);
         const atCoarse = await gaussian({ lodTolerance: 0, resolution: grids[grids.length - 1] }, []);
         expect(at.objects).toEqual(grids.map(() => 'texture-mesh'));
