@@ -55,8 +55,9 @@ export class SphereGrid {
     capacity = 64,
   ) {
     if (!(cellSize > 0 && cellSize < Infinity)) throw new RangeError(`SphereGrid: the cell size is ${cellSize}`);
+    if (!(capacity > 0 && capacity < Infinity)) throw new RangeError(`SphereGrid: the capacity is ${capacity}`);
     for (let level = 0; level < LevelCount; ++level) this.invCell[level] = 1 / (cellSize * 2 ** level);
-    const n = Math.max(1, Math.ceil(capacity));
+    const n = Math.ceil(capacity);
     this.spheres = new Float64Array(4 * n);
     this.hashes = new Int32Array(n);
     this.next = new Int32Array(n);

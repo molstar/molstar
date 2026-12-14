@@ -102,10 +102,6 @@ describe('SphereGrid', () => {
     grid.add(1e15, -1e15, 1e15, 1);
     expect(grid.overlaps(1e15 + 1, -1e15, 1e15, 0.5)).toBe(true);
     expect(grid.overlaps(1e15 + 4, -1e15, 1e15, 0.5)).toBe(false);
-    // where the next cell's index is the same double
-    grid.add(1e18, 0, 0, 1);
-    expect(grid.overlaps(1e18, 1.5, 0, 1)).toBe(true);
-    expect(grid.overlaps(1e18, 5000, 0, 1)).toBe(false);
   });
 
   it('is empty again when cleared', () => {
@@ -132,6 +128,41 @@ describe('SphereGrid', () => {
     }
     expect(grid.count).toBe(0);
     for (const cellSize of [0, -1, NaN, Infinity]) expect(() => new SphereGrid(cellSize)).toThrow(RangeError);
+    for (const capacity of [0, -1, NaN, Infinity]) expect(() => new SphereGrid(2, capacity)).toThrow(RangeError);
+  });
+
+  it('reaches a sphere as large as its cell takes, at the very distance where they meet', () => {
+    const rng = new PCG(12);
+    const unit = () => rng.float() - 0.5;
+    const grid = new SphereGrid(2);
+    // so far apart that a query is near one, and so many that it reads the cells
+    const balls = Array.from({ length: 500 }, (_, i): Ball => {
+      return [100 * (i % 10) + unit(), 100 * (Math.floor(i / 10) % 10) + unit(), 100 * Math.floor(i / 100) + unit(), 1];
+    });
+    for (const b of balls) grid.add(...b);
+    for (let i = 0; i < 2000; ++i) {
+      const [x, y, z, r] = balls[i % balls.length];
+      const q = 0.2 + rng.float();
+      // near an axis, where the box of the query ends at the sphere's center
+      const d = [0.1 * unit(), 0.1 * unit(), 0.1 * unit()];
+      d[i % 3] = rng.float() < 0.5 ? -1 : 1;
+      const length = Math.hypot(...d);
+      const at = (share: number): Ball => {
+        const s = ((r + q) * share) / length;
+        return [x + s * d[0], y + s * d[1], z + s * d[2], q];
+      };
+      expect(grid.overlaps(...at(1 - 1e-9))).toBe(true);
+      expect(grid.overlaps(...at(1 + 1e-9))).toBe(false);
+    }
+  });
+
+  it('answers where a cell index has no next one, with spheres enough to read the cells', () => {
+    const grid = new SphereGrid(2);
+    for (let i = 0; i < 1000; ++i) grid.add(10 * i, 0, 0, 1);
+    grid.add(1e18, 0, 0, 1);
+    expect(grid.overlaps(1e18, 1.5, 0, 1)).toBe(true);
+    expect(grid.overlaps(1e18, 50, 0, 1)).toBe(false);
+    expect(grid.overlaps(-1e18, 0, 0, 1)).toBe(false);
   });
 
   itWithin('queries many spheres, a few large ones among them', (within) => {
