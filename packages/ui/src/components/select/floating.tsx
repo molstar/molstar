@@ -29,7 +29,9 @@ const LeastRoom = 80;
  * set once, when it opens: it then keeps that place by the anchor (a fold opened in it grows it downward). `above`:
  * over the anchor (under it when there is no room above). `left`, `right`: beside the anchor (a toolbar's menu, a
  * submenu), flipped to the other side where it would leave the window; not widened to the anchor. `below` and `above`
- * give an options list the room on the side taken (`--msui-floating-room`): it scrolls in that, never over the anchor.
+ * give an options list the room on the side taken (`--msui-floating-room`): it scrolls in that, never over the anchor,
+ * opened with the option focused about its middle, and it keeps that side while its options change (a search): the side
+ * is chosen again only when the anchor moved or the window resized.
  */
 export function Floating(props: {
   anchor: HTMLElement;
@@ -72,8 +74,15 @@ export function Floating(props: {
   // scroll or resize reads the layout once and then writes (no layout forced after a write).
   let minWidth = -1;
   let columnWidth = -1;
+  // An options list itself (select.module.css, `.floating > .list`): what is given a room and keeps its side.
+  const isList = !beside && placement !== 'over' && !!el.firstElementChild?.classList.contains(classes.list);
   // The room a list was given last, px as laid out; none while there is enough for any.
   let room: number | undefined;
+  // The side taken (`below`, `above`), and the anchor's place and the window's height it was chosen for.
+  let under: boolean | undefined;
+  let chosenTop = 0;
+  let chosenBottom = 0;
+  let chosenWindow = 0;
   // `over`: its top from the anchor's, measured once on opening.
   let overOffset: number | undefined;
   const place = () => {
@@ -116,12 +125,20 @@ export function Floating(props: {
         top = r.top + overOffset;
       } else {
         const below = window.innerHeight - r.bottom;
-        const fitsBelow = below >= h + 8 || below >= r.top;
-        const fitsAbove = r.top >= h + 8 || r.top >= below;
-        const under = placement === 'above' ? !fitsAbove : fitsBelow;
+        const moved = r.top !== chosenTop || r.bottom !== chosenBottom || window.innerHeight !== chosenWindow;
+        if (under === undefined || !isList || moved) {
+          // a list cut to its room wants more than its height says
+          const want = (room === undefined ? h : Math.max(h, ListHeight * k)) + 8;
+          const fitsBelow = below >= want || below >= r.top;
+          const fitsAbove = r.top >= want || r.top >= below;
+          under = placement === 'above' ? !fitsAbove : fitsBelow;
+          chosenTop = r.top;
+          chosenBottom = r.bottom;
+          chosenWindow = window.innerHeight;
+        }
         // Written (and the height read again) only when the room runs short, so a scroll elsewhere forces no layout.
         const free = ((under ? below : r.top) - gap - 8) / k;
-        const given = free < ListHeight ? Math.max(LeastRoom, free) : undefined;
+        const given = isList && free < ListHeight ? Math.max(LeastRoom, free) : undefined;
         if (given !== room) {
           room = given;
           if (given === undefined) el.style.removeProperty('--msui-floating-room');
@@ -155,8 +172,11 @@ export function Floating(props: {
     el.showPopover?.();
     place();
     // The list focused its current option while still hidden (that does nothing): now that it shows, again.
+    const option = el.querySelector<HTMLElement>('[aria-selected="true"]:not([aria-disabled="true"])');
+    // `over` brought it into view as it was measured
+    if (option && isList) toMiddle(option, el);
     (
-      el.querySelector<HTMLElement>('[aria-selected="true"]:not([aria-disabled="true"])') ??
+      option ??
       el.querySelector<HTMLElement>(Navigable) ??
       el.querySelector<HTMLElement>('[role="listbox"][tabindex]')
     )?.focus({ preventScroll: true });
@@ -182,6 +202,18 @@ export function floatingAnchor(el: Element): HTMLElement | undefined {
   return layer ? anchors.get(layer) : undefined;
 }
 
+/** Scrolls `option` to the middle of its list, as far as the list scrolls: the viewport scrolled, if any. */
+function toMiddle(option: HTMLElement, el: HTMLElement): HTMLElement | undefined {
+  for (let p = option.parentElement; p && p !== el; p = p.parentElement) {
+    if (p.scrollHeight <= p.clientHeight + 1) continue;
+    const vr = p.getBoundingClientRect();
+    const or = option.getBoundingClientRect();
+    p.scrollTop += or.top - vr.top - (vr.height - or.height) / 2;
+    return p;
+  }
+  return undefined;
+}
+
 /**
  * Where an `over` list goes, from its anchor's top: the current option (else the first) scrolled to the middle of its
  * list, then centered on the anchor. Read once, on opening (the layout of a list just shown).
@@ -190,17 +222,8 @@ function measureOver(el: HTMLElement, anchor: DOMRect): number {
   const option =
     el.querySelector<HTMLElement>('[aria-selected="true"]') ?? el.querySelector<HTMLElement>('[role=option]');
   if (!option) return anchor.height + 2;
-  // Its scrolling viewport (a long list): the option in its middle, as far as the list scrolls.
-  let viewport: HTMLElement | undefined;
-  for (let p = option.parentElement; p && p !== el; p = p.parentElement) {
-    if (p.scrollHeight > p.clientHeight + 1) {
-      viewport = p;
-      const vr = p.getBoundingClientRect();
-      const or = option.getBoundingClientRect();
-      p.scrollTop += or.top - vr.top - (vr.height - or.height) / 2;
-      break;
-    }
-  }
+  // Its scrolling viewport (a long list).
+  const viewport = toMiddle(option, el);
   const o = option.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   let offset = anchor.height / 2 - (o.top - r.top + o.height / 2);

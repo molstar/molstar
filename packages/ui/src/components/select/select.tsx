@@ -175,11 +175,10 @@ export function SelectButton(props: {
  * moving from it (its rows are no Tab stops), Enter or a click picks, Esc or Tab closes, and so does a press elsewhere
  * (dismiss.ts); closed from the list (a pick, a key), the focus goes back to its button. Options with a group are listed
  * under it: each group a fold, the current option's and `openGroups` open, the others closed; options without one come
- * first. A group's
- * head is a small muted capital label with a rule above it, its options indented under it, so a category never reads as
- * an option. A long list (`SearchFrom` options or more) has a search field on top: a character typed in the list moves
- * the focus to it with that character, the matches (by label or group) show with their groups open, ArrowDown moves
- * into them, Enter picks the first.
+ * first. A group's head is a small muted capital label with a rule above it, its options indented under it, so a
+ * category never reads as an option. A long list (`SearchFrom` options or more) has a search field on top: a character
+ * typed in the list moves the focus to it with that character, the matches (by label or group) show with their groups
+ * open, ArrowDown moves into them, Enter picks the first.
  */
 export function OptionList(props: {
   options: readonly SelectOption[];

@@ -21,10 +21,14 @@ const grouped: SelectOption[] = [
   ...Array.from({ length: 10 }, (_, i) => [`${i + 1}`, `Option ${i + 1}`, i < 5 ? 'First' : 'Second'] as const),
 ];
 
-const Selects = [
+const forty: SelectOption[] = Array.from({ length: 40 }, (_, i) => [`${i}`, `Option ${i}`] as const);
+
+const Selects: { id: string; top: number; options: SelectOption[]; value?: string }[] = [
   { id: 'top', top: 40, options: long },
   { id: 'grouped', top: 100, options: grouped },
   { id: 'end', top: 230, options: long },
+  { id: 'late', top: 40, options: forty, value: '30' },
+  { id: 'typed', top: 190, options: long },
 ];
 
 adoptStyles(document);
@@ -34,8 +38,8 @@ document.body.append(container);
 render(
   () =>
     Selects.map((s, i) => (
-      <div id={s.id} style={`position: absolute; left: ${20 + i * 260}px; top: ${s.top}px; width: 200px;`}>
-        <Select placement="below" options={s.options} value="0" aria-label={s.id} />
+      <div id={s.id} style={`position: absolute; left: ${20 + i * 155}px; top: ${s.top}px; width: 140px;`}>
+        <Select placement="below" options={s.options} value={s.value ?? '0'} aria-label={s.id} />
       </div>
     )) as never,
   container,
@@ -53,6 +57,19 @@ const selectBelow = {
   },
   async openGroups(id: string): Promise<void> {
     for (const h of document.querySelectorAll<HTMLElement>(`#${id} [data-group-head]`)) h.click();
+    await frame();
+    await frame();
+  },
+  /** How far the focused option's middle is from its list's, as a share of the list's height (past 0.5: out of sight). */
+  offMiddle(): number {
+    const option = document.activeElement!;
+    const r = option.getBoundingClientRect();
+    let view = option.parentElement!;
+    while (view.scrollHeight <= view.clientHeight + 1) view = view.parentElement!;
+    const v = view.getBoundingClientRect();
+    return Math.abs(r.top + r.height / 2 - v.top - v.height / 2) / v.height;
+  },
+  async settle(): Promise<void> {
     await frame();
     await frame();
   },

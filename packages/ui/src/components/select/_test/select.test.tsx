@@ -637,6 +637,32 @@ describe('Floating', () => {
     expect(css).toMatch(/& > \.list \{\s*max-height: min\(240px, var\(--msui-floating-room\)\);/);
   });
 
+  it('only an options list is given a room, its height read again: not a popover’s other content', async () => {
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    anchor.getBoundingClientRect = () =>
+      ({ top: 130, bottom: 150, left: 10, right: 110, width: 100, height: 20, x: 10, y: 130 }) as DOMRect;
+    const read = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(240);
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(300);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => (
+        <Floating anchor={anchor}>
+          <div role="dialog" />
+        </Floating>
+      ),
+      container,
+    );
+    await flush();
+    const floating = container.firstElementChild as HTMLElement;
+    expect([floating.dataset.side, floating.style.getPropertyValue('--msui-floating-room')]).toEqual(['below', '']);
+    expect(read).toHaveBeenCalledTimes(1);
+    dispose();
+    read.mockRestore();
+    innerHeight.mockRestore();
+  });
+
   it('places itself on page scrolls, not on scrolls of its own content, and writes its min width once', async () => {
     const anchor = document.createElement('button');
     document.body.append(anchor);
