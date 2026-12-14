@@ -510,9 +510,11 @@ describe('range reads of a URL', () => {
     const failure = (asset: Asset) => open(new DefaultAssetManager(), asset).catch((e: unknown) => e);
     const wrongUrl = await failure(Asset.Url('not a url'));
     expect(wrongUrl).toBeInstanceOf(TypeError);
+    expect((wrongUrl as Error).message).toContain('not a url');
     expect(wrongUrl).not.toHaveProperty('code', 'network');
     const wrongHeader = await failure(Asset.Url(url, { headers: { 'not a name': 'x' } }));
     expect(wrongHeader).toBeInstanceOf(TypeError);
+    expect((wrongHeader as Error).message).toContain('not a name');
     expect(wrongHeader).not.toHaveProperty('code', 'network');
   });
 
