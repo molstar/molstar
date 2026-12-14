@@ -191,7 +191,7 @@ describe('StatusLine', () => {
     const long = 'x'.repeat(200);
     expect(status.post(long, 'info', offer).ms).toBe(20000);
     flush();
-    expect(host.querySelector('svg')!.getAttribute('style')).toContain('20000ms');
+    expect(host.querySelector('svg[class*="ring"]')!.getAttribute('style')).toContain('20000ms');
     vi.advanceTimersByTime(19999);
     expect(on()).toBe(long);
     vi.advanceTimersByTime(1);
