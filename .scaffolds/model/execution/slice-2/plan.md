@@ -88,3 +88,10 @@ The server.
 ## Briefs to write
 
 None here: the io scaffold's READERS brief holds these items.
+
+Re-planned 2026-12-14: one pull request for this work and its siblings in the other scaffolds (the author, 2026-12-14: "ok, i am thinking we leave STORE and "clip unions and handles" for later and we do rest in a
+single PR?").
+
+Gate 0 answered 2026-12-14. Gate 0 taken as recommended on every question, on the author's "ok" to starting with the recommended answers; each answer
+stands for the author's review of the pull request, and a lane that finds one wrong says so in the findings and takes
+the smaller change.

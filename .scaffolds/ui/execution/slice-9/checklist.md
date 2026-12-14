@@ -1,12 +1,17 @@
 # Checklist: slice-9
 
 <!-- Stage 0: designs -->
-- [ ] `loop.md` filled from the method's template for this work
-- [ ] GATE 0: the plan agreed, questions 1–4 answered (the author's words in the tick's commit)
+- [x] `loop.md` filled from the method's template for this work
+- [x] GATE 0: the plan agreed, questions 1–4 as recommended (the author, 2026-12-14: "ok")
 
 <!-- Stage 1 -->
 - [ ] **PARTS** (`briefs/parts.md`, fast) the command fields; the fields, rows and lists; the status line and its row
 - [ ] GATE 1: merged; the workspace's quick lane
+
+<!-- Stage 2 -->
+- [ ] the stage's draft and mocks (PARTS resumed) and its review
+- [ ] GATE 2: the draft agreed, its mocks played
+- [ ] **PARTS** (`briefs/stage.md`, strong) N40–N45
 
 <!-- Last stage -->
 - [ ] GATE: last

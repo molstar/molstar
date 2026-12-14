@@ -110,3 +110,12 @@ G18 to G35.
 ## Briefs to write
 
 CANVAS, after GATE 0.
+
+Re-planned 2026-12-14: one pull request for this work and its siblings in the other scaffolds (the author, 2026-12-14: "ok, i am thinking we leave STORE and "clip unions and handles" for later and we do rest in a
+single PR?"). The volumes'
+work (G22–G24) joins this one as its Stage 2, by CANVAS resumed, a draft first, with a worker's entry in the app build;
+the page store's (G18, G27–G35) and the clips' (G25, G26) are later works. The design's draft is CANVAS' first item.
+
+Gate 0 answered 2026-12-14. Gate 0 taken as recommended on every question, on the author's "ok" to starting with the recommended answers; each answer
+stands for the author's review of the pull request, and a lane that finds one wrong says so in the findings and takes
+the smaller change.

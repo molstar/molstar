@@ -99,3 +99,12 @@ Mode 12 and mode 101 maps; the Zarr reader.
 ## Briefs to write
 
 READERS, after GATE 0.
+
+Re-planned 2026-12-14: one pull request for this work and its siblings in the other scaffolds (the author, 2026-12-14: "ok, i am thinking we leave STORE and "clip unions and handles" for later and we do rest in a
+single PR?"). I4, the
+Zarr reader, joins this work as its Stage 2, by READERS resumed: its sources read and a draft first, agreed by the
+author with the codecs' dependencies (a question of its own) before any code.
+
+Gate 0 answered 2026-12-14. Gate 0 taken as recommended on every question, on the author's "ok" to starting with the recommended answers; each answer
+stands for the author's review of the pull request, and a lane that finds one wrong says so in the findings and takes
+the smaller change.
