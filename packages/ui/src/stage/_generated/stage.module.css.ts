@@ -235,8 +235,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-stage[data-reserve] .msui-stage-status {
-  max-width: min(var(--msui-stage-status-most),
-    calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
+  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
 }
 
 .msui-stage-chips {

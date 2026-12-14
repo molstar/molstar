@@ -430,7 +430,7 @@ export function Stage(props: StageProps) {
       stacked || barred || model.compact.value
         ? free - gap - (barred ? cornerWidth : toolsWidth)
         : Number.POSITIVE_INFINITY;
-    const active = deepActiveElement(root.ownerDocument);
+    const active = deepActiveElement(root.ownerDocument) ?? null;
     let lost = false;
     for (let i = chips.length - 1; i >= 0; i--) {
       room -= widths[i];

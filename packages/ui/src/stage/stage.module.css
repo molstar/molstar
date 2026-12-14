@@ -243,10 +243,7 @@
 
 /* The row's middle kept clear (`reserve`): the status stops at its side of it, never pushing it off the middle. */
 .stage[data-reserve] .status {
-  max-width: min(
-    var(--msui-stage-status-most),
-    calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2))
-  );
+  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
 }
 
 .chips {

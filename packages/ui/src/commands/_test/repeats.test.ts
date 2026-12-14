@@ -74,7 +74,7 @@ describe('a held key', () => {
   });
 
   it('keeps its key while its run is in flight, though its `when` refuses meanwhile, and a nearer one’s `yields`', async () => {
-    const when = (c: object) => ('moving' in c ? 'Moving.' : undefined);
+    const when = (c: object) => ('moving' in c ? 'Moving.' : true);
     for (const more of [undefined, { context: 'move', yields: true }]) {
       const { m, context, ends, outcomes } = setup({ repeats: true, when, ...more });
       let other = 0;
