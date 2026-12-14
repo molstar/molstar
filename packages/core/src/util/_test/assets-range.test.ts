@@ -461,6 +461,23 @@ describe('range reads of a URL', () => {
     });
   });
 
+  it('a request no server answered, and a page broken off, are network errors', async () => {
+    const down = new TypeError('fetch failed');
+    vi.stubGlobal('fetch', () => Promise.reject(down));
+    await expect(open(new DefaultAssetManager(), Asset.Url(url))).rejects.toMatchObject({
+      code: 'network',
+      source: url,
+      cause: down,
+    });
+    const terminated = new TypeError('terminated');
+    const broken = new ReadableStream<Uint8Array>({ pull: (c) => c.error(terminated) });
+    vi.stubGlobal('fetch', async () => new Response(broken));
+    await expect(open(new DefaultAssetManager(), Asset.Url(url))).rejects.toMatchObject({
+      code: 'network',
+      cause: terminated,
+    });
+  });
+
   it('an aborted open rejects as aborted', async () => {
     const gated = serve({ [url]: { body: data, gate: new Promise<void>(() => {}) } });
     const stop = new AbortController();

@@ -76,6 +76,24 @@ export class HttpStatusError extends Error {
   }
 }
 
+/**
+ * A download with no HTTP answer, or one cut off before its body's end (no connection, DNS, CORS, a refused redirect):
+ * what `fetch` said is the `cause`. Told from `HttpStatusError`, where the server answered, and from an abort.
+ */
+export class NetworkError extends Error {
+  /** The error's kind, for callers that tell errors apart by a code. */
+  readonly code = 'network';
+  constructor(
+    message: string,
+    /** The URL of the download. */
+    readonly source?: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = 'NetworkError';
+  }
+}
+
 /** A body or file is larger than `maxBytes` (`FetchDataParams`). */
 export class SizeLimitExceeded extends Error {
   constructor(
@@ -325,7 +343,7 @@ function fetchDataInternal<T extends DataType>(
           ...(limits?.redirect !== undefined ? { redirect: limits.redirect } : {}),
         });
       } catch (e) {
-        throw downloadError(e, signal);
+        throw downloadError(e, signal, url);
       }
       if (signal?.aborted) throw signalAborted(signal);
       if (!(response.status >= 200 && response.status < 400)) {
@@ -358,13 +376,18 @@ export function checkMaxBytes(maxBytes: number | undefined) {
     throw new Error(`maxBytes must be a number of bytes, not ${maxBytes}`);
 }
 
+/** The caller's signal aborts the task; otherwise a network failure. */
+function downloadError(e: unknown, signal: AbortSignal | undefined, url: string | undefined) {
+  return signal?.aborted ? signalAborted(signal) : networkError(e, url);
+}
+
 /**
- * The caller's signal aborts the task; otherwise a network failure. A browser hides why a request failed (XHR gave the
- * generic message); Node.js says why, as its path did before.
+ * The `NetworkError` of what `fetch`, or reading its body, failed with. A browser hides why (XHR gave the generic
+ * message); Node.js says why, and its message is kept.
  */
-function downloadError(e: unknown, signal: AbortSignal | undefined) {
-  if (signal?.aborted) return signalAborted(signal);
-  return RUNNING_IN_NODEJS ? e : new Error(genericError(true), { cause: e });
+export function networkError(e: unknown, url: string | undefined) {
+  const message = RUNNING_IN_NODEJS ? (e instanceof Error ? e.message : String(e)) : genericError(true);
+  return new NetworkError(message, url, { cause: e });
 }
 
 function signalAborted(signal: AbortSignal) {
@@ -403,7 +426,7 @@ async function readResponseBody(
     try {
       next = await reader.read();
     } catch (e) {
-      throw downloadError(e, signal);
+      throw downloadError(e, signal, url);
     }
     if (next.done) break;
 

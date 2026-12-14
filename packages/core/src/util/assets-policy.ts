@@ -226,9 +226,9 @@ export function isSizeLimit(e: unknown) {
   return e instanceof SizeLimitExceeded || (e as { name?: string } | undefined)?.name === 'SizeLimitExceeded';
 }
 
-/** Whether `fetch` failed on a redirect it was told to refuse: Node.js says so (in the error or its cause), a browser does not. */
+/** Whether `fetch` failed on a redirect it was told to refuse: Node.js says so (in a cause of the `NetworkError`), a browser does not. */
 export function isRefusedRedirect(e: unknown) {
-  for (let x: any = e, i = 0; x && i < 3; x = x.cause, i++) if (/redirect/i.test(String(x.message ?? ''))) return true;
+  for (let x: any = e, i = 0; x && i < 4; x = x.cause, i++) if (/redirect/i.test(String(x.message ?? ''))) return true;
   return false;
 }
 

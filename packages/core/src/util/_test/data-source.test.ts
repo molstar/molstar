@@ -16,6 +16,7 @@ import {
   fetchData,
   fetchDataMany,
   HttpStatusError,
+  NetworkError,
   readFromFile,
   setFSModule,
   SizeLimitExceeded,
@@ -167,11 +168,16 @@ describe('fetchData', () => {
     expect(fetch.mock.calls[0][1].signal!.aborted).toBe(true);
   });
 
-  it('fails on a network error with the error Node.js gives', async () => {
+  it('fails on a network error by its name, with the message and the error Node.js gives', async () => {
     // a browser hides the cause: there it is the generic message ("Failed to download data. ..."), as with XHR
     const refused = new TypeError('fetch failed');
     stubFetch(() => Promise.reject(refused));
-    await expect(fetchData('https://example.org/x').run()).rejects.toBe(refused);
+    const e = await fetchData('https://example.org/x')
+      .run()
+      .catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(NetworkError);
+    expect(e).toMatchObject({ code: 'network', source: 'https://example.org/x', message: 'fetch failed' });
+    expect((e as Error).cause).toBe(refused);
 
     const terminated = new TypeError('terminated');
     const broken = new ReadableStream<Uint8Array>({
@@ -180,7 +186,11 @@ describe('fetchData', () => {
       },
     });
     stubFetch(() => new Response(broken));
-    await expect(fetchData('https://example.org/x').run()).rejects.toBe(terminated);
+    await expect(fetchData('https://example.org/x').run()).rejects.toMatchObject({
+      code: 'network',
+      message: 'terminated',
+      cause: terminated,
+    });
   });
 
   it('stops reading when the task is aborted', async () => {
