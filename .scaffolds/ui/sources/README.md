@@ -97,3 +97,4 @@ Line numbers are `master` at `81016e152`.
 | N43 | **Several stages in the main area as a grid**, a label each. | `shell/_spec/README.md`, section 2.1: the region splits and grids panes; whether that is enough is read first | partly | the stage's work |
 | N44 | **A tool that claims drags and clicks, with modes, as a shared contract.** | `packages/struct/plugin/src/features/tools/tool.ts`: one app's, by clicks | missing | the stage's work |
 | N45 | **`reorder` along a horizontal axis.** | `components/reorder/drag-to-reorder.ts`: rows, one under another | missing | the stage's work |
+| N46 | **A status message that says how long it stays**, for one whose actions are an offer to read and answer (about 20 s). | `status/status-model.ts:72` (`messageMs`): `fadeMs`, twice it when `costly`, at most three times; `post` takes no time | missing | open: the author's to place |
