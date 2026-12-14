@@ -103,7 +103,7 @@ export namespace SimpleBuffer {
 
   export const IsNativeEndianLittle = new Uint16Array(new Uint8Array([0x12, 0x34]).buffer)[0] === 0x3412;
 
-  /** source and target can't be the same */
+  /** `target` may hold the same bytes as `source`: each pair of bytes is read before it is written */
   export function flipByteOrder(
     source: SimpleBuffer,
     target: Uint8Array,
@@ -112,8 +112,10 @@ export namespace SimpleBuffer {
     offset: number,
   ) {
     for (let i = 0, n = byteCount; i < n; i += elementByteSize) {
-      for (let j = 0; j < elementByteSize; j++) {
-        target[offset + i + elementByteSize - j - 1] = source[offset + i + j];
+      for (let a = offset + i, b = a + elementByteSize - 1; a <= b; a++, b--) {
+        const t = source[a];
+        target[a] = source[b];
+        target[b] = t;
       }
     }
   }

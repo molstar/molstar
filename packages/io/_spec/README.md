@@ -57,6 +57,16 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
 5. **Values are columns.** A reader exposes `Column`s (core `data/db`) or `CifField`s, read per row or as arrays;
    numbers parse from the bytes (`parseIntBytes`, `parseFloatBytes`, core `number-parser`), bit-identical to the string
    parsers. `.` and `?` are CIF's not-present and unknown (`valueKind`), read as `''` and 0.
+6. **What a reader passes over is a warning of its result** (`ReaderResult.Success.warnings`), never silence: the CryoET
+   NDJSON reader counts the lines it did not read by their type. Why: a file of a newer schema opens with less than it
+   holds, and only the reader knows. A file with nothing the reader reads is an error, not an empty result: a file of
+   another kind would otherwise open as nothing.
+7. **A map's header and values are read apart** (`readCcp4Header`, `readCcp4Slices` over a `FileHandle`), so a server
+   reads a slab at a time. Every read is awaited before the result is given: a handle's reads may be deferred, and one
+   that fails is the reader's error. Values keep the file's type (CCP4 modes 0, 1, 2 and 6: `Int8Array`, `Int16Array`,
+   `Float32Array`, `Uint16Array`), in either byte order; a map converted from mode 2 to 0 is the exception, scaled back
+   to floats. Why: a 16-bit map is half its size as floats. A consumer branches on `getCcp4ValueType`, every type of
+   `TypedArrayValueType` in it.
 
 ## Decisions
 

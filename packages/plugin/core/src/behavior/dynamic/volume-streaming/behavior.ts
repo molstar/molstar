@@ -16,9 +16,13 @@ import { Color } from '@molstar/core/util/color';
 import { PluginBehavior } from '../../behavior.js';
 import { VolumeStreamingObjectType } from './id.js';
 import { LRUCache } from '@molstar/core/util/lru-cache';
-import { urlCombine } from '@molstar/core/util/url';
 import { CIF } from '@molstar/io/reader/cif';
 import { volumeFromDensityServerData } from '@molstar/model/formats/volume/density-server';
+import {
+  getVolumeServerBoxUrl,
+  getVolumeServerCellUrl,
+  type VolumeServerEntry,
+} from '@molstar/model/formats/volume/volume-server';
 import { PluginCommands } from '@molstar/plugin/commands';
 import { StateSelection } from '@molstar/core/state';
 import { StructureElement, Structure } from '@molstar/model/model/structure';
@@ -404,18 +408,6 @@ export namespace VolumeStreaming {
     }
 
     private async queryData(box?: Box3D) {
-      let url = urlCombine(this.data.serverUrl, `${this.info.kind}/${this.info.dataId.toLowerCase()}`);
-
-      if (box) {
-        const { min: a, max: b } = box;
-        url +=
-          `/box` +
-          `/${a.map((v) => Math.round(1000 * v) / 1000).join(',')}` +
-          `/${b.map((v) => Math.round(1000 * v) / 1000).join(',')}`;
-      } else {
-        url += `/cell`;
-      }
-
       let detail = this.params.entry.params.detailLevel;
       if (this.params.entry.params.view.name === 'auto' && this.params.entry.params.view.params.isSelection) {
         detail = this.params.entry.params.view.params.selectionDetailLevel;
@@ -424,7 +416,12 @@ export namespace VolumeStreaming {
         detail = this.decideDetail(box, this.params.entry.params.view.params.dynamicDetailLevel);
       }
 
-      url += `?detail=${detail}`;
+      const source: VolumeServerEntry = {
+        serverUrl: this.data.serverUrl,
+        source: this.info.kind,
+        id: this.info.dataId,
+      };
+      const url = box ? getVolumeServerBoxUrl(source, box, detail) : getVolumeServerCellUrl(source, detail);
 
       const entry = LRUCache.get(this.cache, url);
       if (entry) return entry.data;

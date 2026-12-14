@@ -10,6 +10,7 @@ import {
   checkMaxBytes,
   fetchData,
   HttpStatusError,
+  NetworkError,
   SizeLimitExceeded,
   type FetchDataParams,
   type DataType,
@@ -24,7 +25,7 @@ import { gzipDeclaredSize, isGzip, MaxDeflateRatio, ungzip } from './zip/zip.js'
 import type { AssetRangeReader, RangeReadOptions } from './assets-range.js';
 import { defaultRanges } from './internal/range-pages.js';
 
-export { AssetManager, DefaultAssetManager, Asset, HttpStatusError, SizeLimitExceeded };
+export { AssetManager, DefaultAssetManager, Asset, HttpStatusError, NetworkError, SizeLimitExceeded };
 export {
   type AssetRange,
   AssetRangeError,

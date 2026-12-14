@@ -125,6 +125,13 @@ The code is the truth for how; this file records the rules the code relies on, e
 - `HttpStatusError` (the same modules) is a download answered with a status outside 200–399, whole or by range: its
   `status`, its `code` `'http-status'` and its `source`, the URL; its message is `Download failed with status code N`,
   as before. Why: a caller tells a missing file (404) from a failing server by data, not by parsing a message.
+- `NetworkError` (the same modules) is a download with no HTTP answer, or one cut off before its body's end, whole or by
+  range: its `code` `'network'`, its `source`, the URL, and as its `cause` what `fetch` said; its message is `fetch`'s
+  in Node.js and the generic one in a browser, which hides why. Why: a caller that retries, or says "no connection",
+  tells it from a status and from an error of the reader by data. An abort is never one: it rejects as aborted. Nor is a
+  mistake in the call (an invalid URL or header name): it rejects with `fetch`'s own `TypeError`, as no retry mends it,
+  told by making the `Request` again once `fetch` has failed, without sending it (`util/internal/network-error.ts`). A
+  refused redirect is one to `fetch`, so the policy looks for it along the causes (`isRefusedRedirect`).
 
 ## 9. The conformance suite
 

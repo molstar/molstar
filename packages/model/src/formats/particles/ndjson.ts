@@ -7,9 +7,10 @@
  */
 
 import { Mat4, Quat } from '@molstar/core/math/linear-algebra';
+import { assertUnreachable } from '@molstar/core/util/type-helpers';
 import type { ParticleList } from '@molstar/model/model/particles/particle-list';
 import { CustomProperties } from '@molstar/model/model/custom-property';
-import type { CryoEtDataPortalNdjsonFile } from '@molstar/io/reader/cryoet/ndjson';
+import type { CryoEtDataPortalNdjsonFile, CryoEtDataPortalNdjsonRecord } from '@molstar/io/reader/cryoet/ndjson';
 import type { ModelFormat } from '../format.js';
 
 function setRotationFromRowMajor3x3(out: Mat4, values: ReadonlyArray<ReadonlyArray<number>>) {
@@ -24,6 +25,20 @@ function setRotationFromRowMajor3x3(out: Mat4, values: ReadonlyArray<ReadonlyArr
   Mat4.setValue(out, 2, 1, values[2][1]);
   Mat4.setValue(out, 2, 2, values[2][2]);
   return out;
+}
+
+/** The record's rotation into `out`; a point and an instance point have none: the identity */
+function setRecordRotation(out: Quat, record: CryoEtDataPortalNdjsonRecord, tmp: Mat4) {
+  switch (record.type) {
+    case 'orientedPoint':
+      setRotationFromRowMajor3x3(tmp, record.xyz_rotation_matrix);
+      return Quat.normalize(out, Quat.fromMat4(out, tmp));
+    case 'point':
+    case 'instancePoint':
+      return Quat.setIdentity(out);
+    default:
+      assertUnreachable(record);
+  }
 }
 
 export interface CryoEtDataPortalParticleListOptions {
@@ -86,12 +101,7 @@ export function createParticleListFromCryoEtDataPortalNdjson(
     coordinates[cOffset + 2] = record.location.z * pixelSize;
 
     if (rotations) {
-      if (record.type === 'orientedPoint') {
-        setRotationFromRowMajor3x3(rotation, record.xyz_rotation_matrix);
-        Quat.normalize(quaternion, Quat.fromMat4(quaternion, rotation));
-      } else {
-        Quat.setIdentity(quaternion);
-      }
+      setRecordRotation(quaternion, record, rotation);
       const qOffset = count * 4;
       rotations[qOffset + 0] = quaternion[0];
       rotations[qOffset + 1] = quaternion[1];
