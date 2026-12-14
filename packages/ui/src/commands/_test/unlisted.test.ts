@@ -74,4 +74,31 @@ describe('an unlisted command', () => {
     expect(new KeysModel(m).listed.value.map((c) => c.id)).toEqual(['left']);
     expect([m.recents.value, saved]).toEqual([[], []]);
   });
+
+  it('a group whose commands are all unlisted, at any depth, is not browsed; an empty one is as before', () => {
+    const { m } = setup(false);
+    m.registerGroups([
+      { id: 'hidden', title: 'Hidden' },
+      { id: 'inner', title: 'Inner', parent: 'hidden' },
+      { id: 'mixed', title: 'Mixed' },
+      { id: 'below', title: 'Below', parent: 'mixed' },
+      { id: 'empty', title: 'Empty' },
+    ]);
+    const cmd = (id: string, group: string, listed: boolean) => ({
+      id,
+      title: id,
+      category: 'Move',
+      group,
+      listed,
+      run: () => ({}),
+    });
+    m.register([
+      cmd('a', 'hidden', false),
+      cmd('b', 'inner', false),
+      cmd('c', 'mixed', false),
+      cmd('d', 'below', true),
+    ]);
+    expect(m.children(undefined).groups.map((g) => g.id)).toEqual(['move', 'mixed', 'empty']);
+    expect(m.children('mixed').groups.map((g) => g.id)).toEqual(['below']);
+  });
 });

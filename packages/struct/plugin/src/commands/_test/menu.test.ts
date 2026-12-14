@@ -48,6 +48,8 @@ const Menus: StructFeature = {
     command('menu-test.c', 'menu-test.inner'),
     command('menu-test.d', 'menu-test.small'),
     command('menu-test.e', 'menu-test.small'),
+    // a key's command, never in the menu: no third of its group
+    command('menu-test.f', 'menu-test.small', { listed: false }),
   ],
   groups: [
     { id: 'menu-test.big', title: 'Big' },
@@ -161,6 +163,7 @@ describe('groups, prefixes and forms', () => {
     // a group too small to show: its commands browse as ungrouped ones
     expect(top).toEqual(expect.arrayContaining(['menu-test.d', 'menu-test.e']));
     expect(top).not.toContain('menu-test.a');
+    expect(top).not.toContain('menu-test.f');
   });
 
   it('the menu model holds its minimum; released in any order, the latest still held applies', () => {

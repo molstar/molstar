@@ -258,10 +258,10 @@ alone. A blocked direct match lists what the whole text matches after it.
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
   a tie), and neither `recent` nor `matches` lists them again. Why from the context: what comes first depends on the
   app's state (loading while nothing is loaded), and the command knows what it is for.
-- **Unlisted** (`listed: false`): neither a query (suggested, recent, matches, direct) nor `children` gives it, and its
-  runs never enter `recents`. Its key, `open`, `run` and every list of keys (Help, the menu's `?`) are as any command's.
-  Why a field and not an effect: the effect says what may run beside it, not who may see it; why the keys still show: a
-  key that works is never a secret.
+- **Unlisted** (`listed: false`): neither a query (suggested, recent, matches, direct) nor `children` gives it, nor a
+  group whose commands, at any depth, are all unlisted, and its runs never enter `recents`. Its key, `open`, `run` and
+  every list of keys (Help, the menu's `?`) are as any command's. Why a field and not an effect: the effect says what
+  may run beside it, not who may see it; why the keys still show: a key that works is never a secret.
 - **Aliases** (`alias`): other names a search finds it by ("fetch" finds Download sample), and the words of a direct
   run. Why on the command: what a person calls it is not always its title.
 - **An alias with words yields** when the whole text names another command (fuzzy over its title or an alias, the words
@@ -597,8 +597,11 @@ Runs a command's key from a keydown the host forwards while the menu is closed; 
   public: two apps had copies of the field rule.
 - **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
   before is in flight is taken and dropped, and a refusal is said at the press, never at a repeat. A command with
-  `params` never repeats: its key opens its form. Why off by default: most commands are one act per press, and a toggle
-  held would flicker. Why dropped, not queued: a slow run would go on after the key is up.
+  `params` never repeats: its key opens its form. **A repeat is its press's**: only the command that took the press (run
+  or refused) is run by that key's repeats, so a held ⌘Z whose ⌘ is let go repeats as a plain Z that runs nothing. While
+  the run is in flight the key is the command's whatever its `when` says (the run itself may be why it refuses), also
+  one that `yields`: never left to the page nor handed on. Why off by default: most commands are one act per press, and
+  a toggle held would flicker. Why dropped, not queued: a slow run would go on after the key is up.
 - **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
   each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
   per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on

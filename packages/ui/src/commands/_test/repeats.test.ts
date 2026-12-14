@@ -71,4 +71,64 @@ describe('a held key', () => {
     expect([m.handleKey(z, false), m.handleKey({ ...z, repeat: true }, false)]).toEqual([true, true]);
     expect(outcomes).toEqual(['blocked']);
   });
+
+  it('keeps its key while its run is in flight, though its `when` refuses meanwhile, and a nearer one’s `yields`', async () => {
+    let running = false;
+    const when = () => (running ? 'Moving.' : undefined);
+    for (const more of [{}, { context: 'move', yields: true }]) {
+      const { m, ends, outcomes } = setup({ repeats: true, when, ...more });
+      let other = 0;
+      m.register([
+        {
+          id: 'other',
+          title: 'Other',
+          category: 'Move',
+          shortcut: { key: 'ArrowUp' },
+          repeats: true,
+          run: () => (other++, {}),
+        },
+      ]);
+      m.contexts.register([{ id: 'move', title: 'Move' }]);
+      m.contexts.enter('move');
+      expect(m.handleKey(press, false)).toBe(true);
+      running = true;
+      expect([m.handleKey(held, false), m.handleKey(held, false)]).toEqual([true, true]);
+      expect([ends.length, other, outcomes]).toEqual([1, 0, []]);
+      running = false;
+      ends[0]();
+      await tick();
+      expect(m.handleKey(held, false)).toBe(true);
+      expect([ends.length, other]).toEqual([2, 0]);
+    }
+  });
+
+  it('is its press’s command only: a modifier let go, or a press another took, runs nothing', async () => {
+    const { m } = setup({ shortcut: { key: 'ArrowUp' } });
+    const ran: string[] = [];
+    const cmd = (id: string, shortcut: object) => ({
+      id,
+      title: id,
+      category: 'Edit',
+      shortcut: shortcut as never,
+      repeats: true,
+      run: () => (ran.push(id), {}),
+    });
+    m.register([cmd('undo', { key: 'z', mod: true }), cmd('zoom', { key: 'z' })]);
+    const z = { key: 'z', code: 'KeyZ' };
+    m.handleKey({ ...z, ctrlKey: true }, false);
+    await tick();
+    m.handleKey({ ...z, ctrlKey: true, repeat: true }, false);
+    await tick();
+    expect(m.handleKey({ ...z, repeat: true }, false)).toBe(false);
+    expect(ran).toEqual(['undo', 'undo']);
+    // a press a part of the page took: its repeats are not the command's, though the key was its before
+    m.handleKey({ ...z, ctrlKey: true, defaultPrevented: true }, false);
+    expect(m.handleKey({ ...z, ctrlKey: true, repeat: true }, false)).toBe(false);
+    expect(ran).toEqual(['undo', 'undo']);
+    // its own press, then its repeats
+    m.handleKey(z, false);
+    await tick();
+    expect(m.handleKey({ ...z, repeat: true }, false)).toBe(true);
+    expect(ran).toEqual(['undo', 'undo', 'zoom', 'zoom']);
+  });
 });
