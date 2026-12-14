@@ -16,6 +16,9 @@ GPU's surfaces, on this machine.
 The volumes' draft (G22–G24) is written: `drafts/volumes.md`, no code. Two of its claims were read in the code here and
 hold: the plane mode's quad sized in cells (`slice.ts`, `createPlaneImage`), grid mode half a cell off.
 
+CANVAS builds the draft's first part, the fixes alone (the slices' placements, the marks by instance): in either answer to
+GATE 2.
+
 ## Owners
 
 None yet.
