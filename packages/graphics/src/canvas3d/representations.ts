@@ -131,8 +131,11 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function add(repr: Representation.Any, alone = false) {
     registerAutoUpdate(repr);
-    // its objects changed outside an update (geometry made as a view wants it): synced as an update's
-    repr.setObjectsChanged?.(() => add(repr, true));
+    // its objects changed outside an update (geometry made as a view wants it): synced as an update's, while the
+    // canvas holds it (not one removed since, its work of then finishing later)
+    repr.setObjectsChanged?.(() => {
+      if (reprUpdatedSubscriptions.has(repr)) add(repr, true);
+    });
     host.objectsChanged(alone);
     host.busy();
     host.markPreparedObjectsAdded(repr);
@@ -206,6 +209,7 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function remove(repr: Representation.Any) {
     unregisterAutoUpdate(repr);
+    repr.setObjectsChanged?.(undefined);
     host.objectsChanged(false);
     host.busy();
     host.markPreparedObjectsAdded(repr);
@@ -255,7 +259,10 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function clear() {
     const { scene, helper } = parts;
-    reprUpdatedSubscriptions.forEach((v) => v.unsubscribe());
+    reprUpdatedSubscriptions.forEach((v, repr) => {
+      v.unsubscribe();
+      repr.setObjectsChanged?.(undefined);
+    });
     reprUpdatedSubscriptions.clear();
     reprRenderObjects.clear();
     // the representations' screen scenes, not the corner axes'

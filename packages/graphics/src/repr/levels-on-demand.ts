@@ -67,6 +67,8 @@ export interface LevelsOnDemand {
   setCount(count: number): void;
   /** no level holds an item: other levels, or other items */
   reset(): void;
+  /** an item no level holds or is wanted at any more: its geometries are another's (the item made again) */
+  forget(item: number): void;
   /** the items a view draws, the level of each by its distance, and their distances */
   tell(items: readonly number[], levels: readonly number[], distances: readonly number[]): void;
   /** every item a finer level holds: its geometry read again where made again, its levels drawn anew */
@@ -101,13 +103,18 @@ const LetGoCooldownMs = 1000;
 export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDemandHost): LevelsOnDemand {
   /** by level but the coarsest, the items it holds */
   const held: Map<number, Held>[] = [];
-  /** the items a view wants at a level that does not hold them, by level and item: their distances */
-  const pending = new Map<number, { level: number; item: number; distance: number }>();
+  /**
+   * the items a view wants at a level that does not hold them, by level and item: their distances, and when a view
+   * last wanted them (`told`: one no view wants any more is not made, `turn`)
+   */
+  const pending = new Map<number, { level: number; item: number; distance: number; told: number }>();
   const pendingKey = (level: number, item: number) => item * 8 + level;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   /** levels to let go at the next turn, with nothing to make too */
   let letGoWanted = false;
+  /** when a view was last told: what it drew then is drawn still (a still view tells once), `letGo` */
+  let lastTold = 0;
   let retellTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   /** by level, whether its geometries are not drawn (`setOff`) */
@@ -186,6 +193,7 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
     const c = host.coarsest();
     if (c === 0 || disposed) return;
     const time = now();
+    lastTold = time;
     for (let i = 0, il = items.length; i < il; ++i) {
       const item = items[i];
       if (item < 0) continue;
@@ -200,8 +208,11 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
         if (isHeld) continue;
         const key = pendingKey(j, item);
         const p = pending.get(key);
-        if (p) p.distance = Math.min(p.distance, distances[i]);
-        else pending.set(key, { level: j, item, distance: distances[i] });
+        // as this view wants it: not by a distance it had on the way here
+        if (p) {
+          p.distance = distances[i];
+          p.told = time;
+        } else pending.set(key, { level: j, item, distance: distances[i], told: time });
       }
     }
     // over the memory to keep: the levels no view drew for a while let go; the ones this view does not draw (it
@@ -264,16 +275,25 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
     return bytes;
   }
 
+  /** whether a level holds an item the last view told did not draw (what may be let go once that is a while ago) */
+  function hasUnseen() {
+    for (let j = 0; j < host.coarsest(); ++j) {
+      for (const entry of held[j].values()) if (entry.seen < lastTold) return true;
+    }
+    return false;
+  }
+
   /**
    * Over the memory to keep: the items' finest levels no view drew for a while dropped, the longest ago first, till
-   * under it; the levels changed
+   * under it; the levels changed. A while before the view last told, not before now: a still view tells once, and
+   * what it drew then it draws still
    */
   function letGo(changed: Set<number>) {
     const memory = host.getMemory() * 1024 * 1024;
     if (memory <= 0) return;
     let bytes = heldBytes();
     if (bytes <= memory) return;
-    const time = now();
+    const time = lastTold;
     const c = host.coarsest();
     const items: { level: number; item: number; seen: number }[] = [];
     for (let j = 0; j < c; ++j) {
@@ -286,6 +306,8 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
     for (const { level, item } of items) {
       if (bytes <= memory) break;
       if (level > 0 && held[level - 1].has(item)) continue;
+      // nor one a finer level is to be made over (it would wait for this one for good)
+      if (level > 0 && pending.has(pendingKey(level - 1, item))) continue;
       const values = host.getValues(level, item);
       if (values) bytes -= kind.getBytes(values);
       held[level].delete(item);
@@ -301,11 +323,16 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
     const c = host.coarsest();
     const changed = new Set<number>();
     letGoWanted = false;
+    // what no view wants any more (wanted on the way to this one) is not made, and holds no coarser level (`letGo`)
+    for (const [key, p] of pending) if (lastTold - p.told > LetGoCooldownMs) pending.delete(key);
     letGo(changed);
-    // what is left over the memory was drawn too lately: looked at again later
-    if (isOverMemory()) retellLater();
+    // what is left over the memory was drawn too lately: looked at again later, where the view left some of it (the
+    // view's own is kept, and made, over the memory: what it draws)
+    if (isOverMemory() && hasUnseen()) retellLater();
     const items = [...pending.values()].filter((p) => p.level < c && !held[p.level].has(p.item));
     pending.clear();
+    const wanted = new Set<number>();
+    for (const p of items) wanted.add(pendingKey(p.level, p.item));
     // nearest first, an item's coarser levels before its finer ones (what draws in their place sooner)
     items.sort((a, b) => a.distance - b.distance || b.level - a.level);
     const added: { level: number; item: number }[] = [];
@@ -314,9 +341,10 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
     let i = 0;
     for (; i < items.length && cost < TurnCost; ++i) {
       const { level, item } = items[i];
-      // a level holds what every coarser one does
+      // a level holds what every coarser one does: made after it, where that one is wanted too (else no turn
+      // would make it: dropped, asked again by a view that wants it)
       if (level + 1 < c && !held[level + 1].has(item)) {
-        pending.set(pendingKey(level, item), items[i]);
+        if (wanted.has(pendingKey(level + 1, item))) pending.set(pendingKey(level, item), items[i]);
         continue;
       }
       held[level].set(item, { seen: time, ready: false, token: undefined });
@@ -345,6 +373,12 @@ export function createLevelsOnDemand(kind: LevelsOnDemandKind, host: LevelsOnDem
       off.length = 0;
       for (const h of held) h.clear();
       pending.clear();
+    },
+    forget(item) {
+      for (let j = 0; j < held.length; ++j) {
+        held[j].delete(item);
+        pending.delete(pendingKey(j, item));
+      }
     },
     tell,
     refreshAll,

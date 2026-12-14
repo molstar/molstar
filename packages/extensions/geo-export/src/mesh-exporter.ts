@@ -8,6 +8,7 @@
 import { sort, arraySwap } from '@molstar/core/data/util';
 import { type GraphicsRenderObject, getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import type { MeshValues } from '@molstar/graphics/gl/renderable/mesh';
+import { type LodLevelsValue, LodWholeCount } from '@molstar/graphics/gl/renderable';
 import type { LinesValues } from '@molstar/graphics/gl/renderable/lines';
 import type { PointsValues } from '@molstar/graphics/gl/renderable/points';
 import type { SpheresValues } from '@molstar/graphics/gl/renderable/spheres';
@@ -119,6 +120,31 @@ export type MeshGeoData = {
    */
   dataVertexCount?: number;
 };
+
+/** whether every level of `levels` is all of its geometry or none of it: a level a geometry of its own */
+function isWholeLevels(levels: LodLevelsValue) {
+  for (let j = 0; j < levels.length; ++j) if (levels[j][2] !== 0 && levels[j][2] !== LodWholeCount) return false;
+  return true;
+}
+
+/**
+ * Whether a geometry that is one level of detail of what it shows (`levels`: its range and, a coarser level's, the
+ * range before it, each drawn whole or not) is not the finest one made: a finer one is drawn before its range
+ */
+function isCoarserLevelGeometry(levels: LodLevelsValue | undefined) {
+  if (!levels?.ranges || levels.length === 0 || !isWholeLevels(levels)) return false;
+  return levels[levels.length - 1][2] === 0;
+}
+
+/** The indices of the finest level made of a mesh whose levels are ranges of its indices; none without such levels */
+function getFinestLevelRange(levels: LodLevelsValue | undefined) {
+  if (!levels?.ranges || levels.length === 0 || isWholeLevels(levels)) return undefined;
+  for (let j = 0; j < levels.length; ++j) {
+    const count = levels[j][2];
+    if (count > 0 && count !== LodWholeCount) return { first: levels[j][5] ?? 0, count };
+  }
+  return undefined;
+}
 
 export abstract class MeshExporter<D extends RenderObjectExportData> implements RenderObjectExporter<D> {
   abstract readonly fileExtension: string;
@@ -591,6 +617,13 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
       indices = values.elements.ref.value;
       vertexCount = values.uVertexCount.ref.value;
       drawCount = values.drawCount.ref.value;
+      // levels of detail that are ranges of the indices: the finest one made alone (the others are the same surface
+      // again, coarser); its vertices among all of them
+      const range = getFinestLevelRange(values.lodLevels?.ref.value as LodLevelsValue | undefined);
+      if (range) {
+        indices = indices.subarray(range.first, range.first + range.count);
+        drawCount = range.count;
+      }
     }
 
     await this.addMeshWithColors({
@@ -1172,6 +1205,9 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     }
     if (renderObject.values.drawCount.ref.value === 0) return;
     if (renderObject.values.instanceCount.ref.value === 0) return;
+    // a level of detail that is a geometry of its own: the finest one made of what it shows alone
+    const levels = (renderObject.values as { lodLevels?: ValueCell<LodLevelsValue> }).lodLevels?.ref.value;
+    if (isCoarserLevelGeometry(levels)) return;
     // data written on the GPU (smoothed colors and layers, `DataArray.gpu`, merged or not) read back as drawn
     const values = await readGpuDataArrays(renderObject.values);
     if (values !== renderObject.values) renderObject = { ...renderObject, values } as GraphicsRenderObject;

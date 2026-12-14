@@ -1466,8 +1466,10 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     };
     // the near plane's cut of many in a grid: by its batches and cells (their spheres hold their instances', which
     // are consecutive), a few of them at the plane in the frustum; every level's object of a list walks its copies
-    if (inView && !clipObjects && hasInstanceCells(values)) {
-      const { cellOffsets, cellSpheres, batchOffsets, batchSpheres, batchCount } = getCullGrid(values);
+    // a grid not built yet (a member culled on the GPU keeps its pending one) holds no batches: every instance then
+    const grid = inView && !clipObjects && hasInstanceCells(values) ? getCullGrid(values) : undefined;
+    if (grid && grid.batchCount > 0) {
+      const { cellOffsets, cellSpheres, batchOffsets, batchSpheres, batchCount } = grid;
       for (let b = 0; b < batchCount; ++b) {
         const cBegin = batchOffsets[b];
         const cEnd = batchOffsets[b + 1];

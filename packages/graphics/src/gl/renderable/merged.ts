@@ -827,11 +827,15 @@ export function createMergedValues(
     const cell = v.lodLevels as ValueCell<LodLevelsValue> | undefined;
     return rangeLevels && cell ? ValueCell.create(cell.ref.value) : cell;
   });
-  /** member i's levels as its cell holds them, into `lodLevels` (with its indices packed) */
+  /**
+   * member i's levels as its cell holds them, into `lodLevels` (with its indices packed): called where the member's
+   * cell advanced, so the object's advances too, also for counts written in place (a level turned on or off as it is
+   * made on demand: the same array), which a culler's layout goes by
+   */
   function updateLevels(i: number) {
     const cell = lodLevels[i];
     const value = memberCells[i].lodLevels?.ref.value as LodLevelsValue | undefined;
-    if (rangeLevels && cell && value && cell.ref.value !== value) ValueCell.update(cell, value);
+    if (rangeLevels && cell && value) ValueCell.update(cell, value);
   }
   /** the arena the object draws from (its shared values' buffers) as the drawn counts were read for */
   let drawnArena = -1;

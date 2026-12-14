@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { RuntimeContext } from '@molstar/core/task';
@@ -60,6 +61,8 @@ export interface StoreSurfaceLevelsHost {
   make(target: number, props: ParticleTargetProps, runtime: RuntimeContext): Promise<TargetMember | undefined>;
   /** the surfaces a level's row draws are others: the members' records written again (`StoreSurfaceLevels.getLevels`) */
   written(): void;
+  /** a finer level's surface nothing draws any more (let go, its target gone or made again): returned to its arena */
+  release(member: TargetMember): void;
   /** what is drawn changed */
   told(): void;
   /** `turn` run once the owner's updates before it are done, one at a time */
@@ -140,21 +143,30 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
           const t = targets.get(item);
           if (!t || level >= t.cap || t.made[level]) continue;
           const member = await host.make(item, levelMemberProps(t.props[level]), runtime);
-          if (!host.isLive()) return false;
-          if (!member || targets.get(item) !== t) continue;
+          if (!host.isLive() || !member || targets.get(item) !== t) {
+            // made for nothing: its target gone or made again meanwhile
+            if (member) host.release(member);
+            if (!host.isLive()) return false;
+            continue;
+          }
           t.made[level] = member;
           byValues.set(member.renderObject.values as LevelValues, { of: t, level });
         }
+        const letGo: TargetMember[] = [];
         for (const j of changed) {
           if (j >= count - 1) continue;
           const held = new Set(onDemand.getHeld(j));
           for (const [id, t] of targets) {
-            if (held.has(id) || !t.made[j]) continue;
+            const member = t.made[j];
+            if (held.has(id) || !member) continue;
+            letGo.push(member);
             t.made[j] = undefined;
             t.drawn[j] = false;
           }
         }
         host.written();
+        // after the records draw a coarser one in their place
+        for (const member of letGo) host.release(member);
         return true;
       },
       written: () => host.written(),
@@ -167,6 +179,19 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
       isLive: () => host.isLive() && count > 1,
     },
   );
+
+  /** a target's finer surfaces returned (its coarsest the member's: its owner's) */
+  function releaseFiner(t: TargetLevels) {
+    for (let j = 0; j < count - 1; ++j) {
+      const member = t.made[j];
+      if (member) host.release(member);
+      t.made[j] = undefined;
+      t.drawn[j] = false;
+    }
+  }
+  function releaseAll() {
+    for (const t of targets.values()) releaseFiner(t);
+  }
 
   return {
     get version() {
@@ -188,9 +213,15 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
       if (props.length !== count) {
         // other levels: none holds what it did
         onDemand.reset();
+        releaseAll();
         targets.clear();
         count = props.length;
         onDemand.setCount(count - 1);
+      }
+      const before = targets.get(id);
+      if (before) {
+        releaseFiner(before);
+        onDemand.forget(id);
       }
       targets.set(id, {
         props,
@@ -260,10 +291,16 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
       onDemand.tell(ids, levels, levels);
     },
     delete(id) {
+      const t = targets.get(id);
+      if (!t) return;
+      releaseFiner(t);
       targets.delete(id);
+      // no level holds it: what is made of it next is wanted, and made, anew (`LevelsOnDemand.tell`)
+      onDemand.forget(id);
     },
     clear() {
       onDemand.reset();
+      releaseAll();
       targets.clear();
     },
     setHeld(held) {
@@ -271,6 +308,7 @@ export function createStoreSurfaceLevels(host: StoreSurfaceLevelsHost): StoreSur
     },
     dispose() {
       onDemand.dispose();
+      releaseAll();
       targets.clear();
     },
   };

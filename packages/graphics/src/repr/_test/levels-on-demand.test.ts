@@ -15,7 +15,7 @@ import {
 type Geometry = { range: boolean; before: boolean; bytes: number };
 
 /** items in three levels (two finer ones before the coarsest), their geometries made by the host as the levels hold them */
-function create(memory = 0, finest?: (item: number) => number) {
+function create(memory = 0, finest?: (item: number) => number, updateMs = 0) {
   const levels: Map<number, Geometry>[] = [new Map(), new Map(), new Map()];
   for (const item of [1, 2, 3]) levels[2].set(item, { range: true, before: true, bytes: 0 });
   const updates: number[][] = [];
@@ -42,6 +42,7 @@ function create(memory = 0, finest?: (item: number) => number) {
     getFinest: finest,
     async update(changed, added) {
       updates.push(added.map((a) => a.item * 10 + a.level));
+      if (updateMs > 0) await new Promise((resolve) => setTimeout(resolve, updateMs));
       for (const j of changed) {
         const held = new Set(onDemand.getHeld(j));
         for (const item of [...levels[j].keys()]) if (!held.has(item)) levels[j].delete(item);
@@ -150,6 +151,67 @@ describe('levels of detail made as a view draws them', () => {
     onDemand.tell([1, 2], [0, 0], [5, 6]);
     await settle();
     expect(updates.length).toBe(2);
+    onDemand.dispose();
+  });
+
+  it('keeps what a still view draws over the memory to keep, and makes the rest of it', async () => {
+    vi.useFakeTimers();
+    const { onDemand, levels, updates, settle, retold } = create(1.5);
+    // three items at the finest level: six geometries of a MiB each wanted, a turn makes four
+    onDemand.tell([1, 2, 3], [0, 0, 0], [10, 20, 30]);
+    await settle();
+    expect(updates[0]).toEqual([11, 10, 21, 20]);
+    // over the memory with the view's own: none of them let go however long the view stands (it tells once), the
+    // farthest item's made too, and no turn after that
+    for (let k = 0; k < 5; ++k) {
+      await vi.advanceTimersByTimeAsync(1500);
+      await settle();
+    }
+    expect(updates).toEqual([
+      [11, 10, 21, 20],
+      [31, 30],
+    ]);
+    for (const item of [1, 2, 3]) expect(levels[0].has(item) && levels[1].has(item)).toBe(true);
+    // nothing the view left: it is not told again either
+    expect(retold()).toBe(0);
+    onDemand.dispose();
+  });
+
+  it('does not make what the view wanted on the way to where it is', async () => {
+    vi.useFakeTimers();
+    // an update of a second and a half: the view moves on while a turn's levels are made
+    const { onDemand, updates, settle } = create(0, undefined, 1500);
+    onDemand.tell([1, 2, 3], [0, 0, 0], [10, 20, 30]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(updates[0]).toEqual([11, 10, 21, 20]);
+    // items 1 and 2 alone in view since, item 3 (still to be made) left behind
+    await vi.advanceTimersByTimeAsync(1200);
+    onDemand.tell([1, 2], [0, 0], [10, 20]);
+    await vi.advanceTimersByTimeAsync(2000);
+    await settle();
+    expect(updates.length).toBe(1);
+    expect([...onDemand.getHeld(1)].sort()).toEqual([1, 2]);
+    onDemand.dispose();
+  });
+
+  it('forgets an item: no level holds it, and a view that draws it has it made anew', async () => {
+    vi.useFakeTimers();
+    const { onDemand, updates, settle } = create();
+    onDemand.tell([1], [0], [10]);
+    await settle();
+    expect([...onDemand.getHeld(0)]).toEqual([1]);
+    // told again as held: nothing to make
+    onDemand.tell([1], [0], [10]);
+    await settle();
+    expect(updates.length).toBe(1);
+
+    onDemand.forget(1);
+    expect([...onDemand.getHeld(0)]).toEqual([]);
+    expect([...onDemand.getHeld(1)]).toEqual([]);
+    onDemand.tell([1], [0], [10]);
+    await settle();
+    expect(updates.length).toBe(2);
+    expect(updates[1]).toEqual([11, 10]);
     onDemand.dispose();
   });
 });

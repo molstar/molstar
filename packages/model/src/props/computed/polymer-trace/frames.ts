@@ -133,9 +133,18 @@ function computePolymerTraceFrames(unit: Unit, structure: Structure, tubularHeli
     ignoreSecondaryStructure: false,
     useHelixOrientation: tubularHelices,
   });
+  // a residue that is not the one after the point before's (a unit of some of a chain's residues: the iterator's
+  // `first` and `last` are the ends of the model's polymer, not of the unit's part of it) starts a chain too, the
+  // one before ended with a cap: no curve over the residues between
+  const residueIndex = coarse ? undefined : (unit as Unit.Atomic).residueIndex;
+  let previous = -2;
   while (it.hasNext && i < count) {
     const v = it.move();
-    if (v.first && i > chainStart) endChain();
+    const residue = residueIndex ? residueIndex[v.center.element] : v.center.element;
+    const gap = i > chainStart && !v.first && residue !== previous + 1;
+    previous = residue;
+    if (gap) caps[i - 1] |= PolymerFrameCap.end;
+    if ((v.first || gap) && i > chainStart) endChain();
     const o = i * 3;
     positions[o] = v.p2[0];
     positions[o + 1] = v.p2[1];
@@ -155,7 +164,7 @@ function computePolymerTraceFrames(unit: Unit, structure: Structure, tubularHeli
               : PolymerFrameKind.Helix
             : PolymerFrameKind.Coil;
     caps[i] =
-      (v.secStrucFirst || v.coarseBackboneFirst || v.first ? PolymerFrameCap.start : 0) |
+      (v.secStrucFirst || v.coarseBackboneFirst || v.first || gap ? PolymerFrameCap.start : 0) |
       (v.secStrucLast || v.coarseBackboneLast || v.last ? PolymerFrameCap.end : 0) |
       (kinds[i] === PolymerFrameKind.Sheet && v.secStrucLast ? PolymerFrameCap.arrow : 0);
     i += 1;

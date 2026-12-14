@@ -84,6 +84,7 @@ import {
   type ParticleTargetRepresentationProps,
   createParticleTargetPropsProvider,
   createTargetMember,
+  destroyTargetGeometry,
   type TargetMember,
   type TargetLayers,
   isTargetOccluderOff,
@@ -638,6 +639,20 @@ export function createTargetPagedObject(
    * surface, the finer ones made as the cull counts copies at them (`createSource`'s `wants`)
    */
   let disposed = false;
+  /**
+   * members dropped whose surfaces are in the vertex arena: returned to it (`destroyTargetGeometry`) once the objects'
+   * records draw others, at the end of an update (frames are drawn between its steps) or at once outside one
+   */
+  let retired: TargetMember[] = [];
+  function retire(member: TargetMember) {
+    if (member.geometry.kind !== 'texture-mesh') return;
+    if (updating && !disposed) retired.push(member);
+    else destroyTargetGeometry(member.geometry);
+  }
+  function releaseRetired() {
+    for (const member of retired) destroyTargetGeometry(member.geometry);
+    retired = [];
+  }
   const surfaceLevels = createStoreSurfaceLevels({
     make: async (target, targetProps, runtime) => {
       const t = currentTargets?.get(target);
@@ -652,6 +667,7 @@ export function createTargetPagedObject(
       );
     },
     written: () => writeSurfaceLevels(true),
+    release: (member) => retire(member),
     told: () => host?.told(),
     run: (turn) => host?.run(turn) ?? Promise.resolve(),
     getMemory: () => (currentProps ? getTargetLodMemory(currentProps.structure) : 0),
@@ -712,6 +728,8 @@ export function createTargetPagedObject(
     if (made && mark) {
       makeRenderObjects();
       if (list) setObjectBounds(list);
+      // and with the layers set: an update applies them to the objects it finds (`applyLayers`)
+      if (StoreLayers.some((l) => (layerState[l.key]?.layers.length ?? 0) > 0)) applyLayers(layerState);
       host?.objectsChanged();
     }
   }
@@ -762,6 +780,8 @@ export function createTargetPagedObject(
       if (before !== undefined && before !== drawn[i]) return false;
     }
     for (let i = 0; i < changed.length; ++i) {
+      const member = byTarget.get(changed[i]);
+      if (member) retire(member);
       byTarget.delete(changed[i]);
       surfaceLevels.delete(changed[i]);
       if (acceptedByTarget.has(changed[i])) acceptedByTarget.set(changed[i], drawn[i]);
@@ -1090,6 +1110,7 @@ export function createTargetPagedObject(
     // an id mapped now that was not: a retargeted page's particles of it have no run in its block, written again
     const gainedTargets = !!currentTargets && hasNewTargets(currentTargets, targets);
     if (newMembers) {
+      for (const member of byTarget.values()) retire(member);
       byTarget = new Map();
       acceptedByTarget = new Map();
       surfaceLevels.clear();
@@ -1318,6 +1339,7 @@ export function createTargetPagedObject(
     currentProps = { ...props };
     updating = undefined;
     currentTargets = targets;
+    releaseRetired();
     // the layers on the store's texels as now laid out: all where laid out again or its templates or their copies
     // changed (the copies' own too), else the pages written alone (the others' texels at the same store indices)
     if (StoreLayers.some((l) => (layerState[l.key]?.layers.length ?? 0) > 0)) {
@@ -1859,6 +1881,8 @@ export function createTargetPagedObject(
       surfaceLevels.dispose();
       unsubscribeArena?.();
       reset();
+      releaseRetired();
+      for (const member of byTarget.values()) retire(member);
       byTarget = new Map();
       acceptedByTarget = new Map();
       list = undefined;

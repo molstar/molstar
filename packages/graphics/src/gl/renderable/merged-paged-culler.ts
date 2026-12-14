@@ -338,7 +338,8 @@ function createPagedShare(
       secondResult = !!pyramid && culler.cullSecond(pyramid);
       if (!secondResult && !firstEnded) culler.endFirst();
       firstEnded = true;
-      share.pending = false;
+      // `pending` stands until the next cull: every object of the store writes its records of this second phase
+      // (`isSecondPending`, once each by `secondDone`)
       return secondResult;
     },
     detach(part) {
@@ -1297,6 +1298,8 @@ function makePagedMergedCuller(
         count: segmentCount,
         uniforms: level.uniforms,
         indirect: { buffer, byteOffset: (firstBlock + j) * segmentCount * stride, indexed },
+        // a raster list or one of the second phase as its level's, wherever it is among the lists drawn
+        itemList: j,
       }),
     );
 
@@ -1358,8 +1361,10 @@ function makePagedMergedCuller(
     const lodLevels = levelsOf(0);
     let uniforms: MultiDrawBaseData['uniforms'] = level?.uniforms ?? [];
     if (levelCount > 0 && lodLevels && level?.uniforms.length) {
-      ValueCell.update(ghostLod, Vec4.set(ghostLod.ref.value, 0, Number.MAX_VALUE, 0, lodLevels[j][3]));
-      ValueCell.updateIfChanged(ghostLodLevel, Math.min(j, 3));
+      // the object's own coarsest: the store's other objects may have more levels (`levelBlocks`)
+      const own = Math.min(j, lodLevels.length - 1);
+      ValueCell.update(ghostLod, Vec4.set(ghostLod.ref.value, 0, Number.MAX_VALUE, 0, lodLevels[own][3]));
+      ValueCell.updateIfChanged(ghostLodLevel, Math.min(own, 3));
       uniforms = level.uniforms.map(([name, cell]) =>
         name === 'uLod' ? ['uLod', ghostLod] : name === 'uLodLevel' ? ['uLodLevel', ghostLodLevel] : [name, cell],
       );
@@ -1375,6 +1380,8 @@ function makePagedMergedCuller(
         count: segmentCount,
         uniforms,
         indirect: { buffer: args.ref.value, byteOffset: ghostBlock() * segmentCount * stride, indexed },
+        // its records the coarsest level's (`blockLevel`)
+        itemList: j,
       },
     ];
     setListRecords(undefined, ghostLists, ghostBlock());

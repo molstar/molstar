@@ -106,9 +106,12 @@ interface Renderer {
   clearDepth: (packed?: boolean) => void;
   /**
    * `side`: a frame of a pass's own within the frame (culled anew, e.g. the tracing's thickness), not counted as one:
-   * the frame updated before it and after it are the same one
+   * the frame updated before it and after it are the same one. `tellView` (default true): the scene's objects that go
+   * by a view (their levels of detail made as one wants them) are told it, and those it changes updated; false for a
+   * camera that is not the drawn one (a ray's: its view asks for nothing) and for an update with a render pass open
+   * (a pick's: such an update may copy or compute, which ends the pass)
    */
-  update: (camera: RenderCamera, scene: Scene, frame: Frame, side?: boolean) => void;
+  update: (camera: RenderCamera, scene: Scene, frame: Frame, side?: boolean, tellView?: boolean) => void;
   /**
    * Culls on the GPU (merged render objects, `Renderable.prepareCull`) with the planes of the last `update`: outside of
    * passes (compute), before the passes of the frame that draw with it; others draw the CPU culling's lists
@@ -1102,7 +1105,7 @@ namespace Renderer {
         return currentFrame;
       },
     });
-    const update = (camera: RenderCamera, scene: Scene, frame: Frame, side = false) => {
+    const update = (camera: RenderCamera, scene: Scene, frame: Frame, side = false, tellView = true) => {
       if (!side && frame !== countedFrame) {
         frameCount += 1;
         countedFrame = frame;
@@ -1179,7 +1182,7 @@ namespace Renderer {
         for (let i = 0; i < 6; ++i) cullFrustum[i as Frustum3D.PlaneIndex].constant /= s;
       }
       // before anything is culled for the view: what the objects that go by it change is drawn in its frame
-      scene.tellView(cullPlane, cullFrustum, lodView);
+      if (tellView) scene.tellView(cullPlane, cullFrustum, lodView);
       // compared at the first cull after this update: updates of other cameras between (picking) don't cull
       viewChecked = false;
       setViewPlanes();

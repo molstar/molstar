@@ -74,9 +74,15 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
   /** the marks set, for the units a level is given later (made unmarked) */
   let marks: { loci: Loci; action: MarkerAction }[] = [];
 
+  /**
+   * the levels given the state before they had a structure: its layers bound to one (overpaint, transparency,
+   * clipping, ...) are dropped then, so it is set again after their first update
+   */
+  const stateless = new Set<UnitsRepresentation<P>>();
   const add = () => {
     const repr = create(ctx, getParams);
     repr.setState(currentState);
+    stateless.add(repr);
     repr.setTheme(currentTheme);
     if (currentGraphics) repr.setGraphics?.(currentGraphics);
     repr.setObjectsChanged?.(() => objectsChanged?.());
@@ -163,7 +169,9 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
         let removed = false;
         // the finest ones: the coarsest, of every unit, is kept as that
         while (reprs.length > next.length) {
-          reprs.shift()!.destroy();
+          const dropped = reprs.shift()!;
+          stateless.delete(dropped);
+          dropped.destroy();
           removed = true;
         }
         while (reprs.length < next.length) add();
@@ -176,6 +184,7 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
           repr.setUnits(j < c ? new Set(onDemand.getHeld(j)) : undefined);
           repr.setView(j === c && view ? { levels: view, tell: onDemand.tell } : undefined);
           await repr.createOrUpdate(next[j], currentData).runInContext(runtime);
+          if (stateless.delete(repr) && currentData) repr.setState(currentState);
           geometryState.add(j, repr.geometryVersion);
         }
         geometryState.snapshot();

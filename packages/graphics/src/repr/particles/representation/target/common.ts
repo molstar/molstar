@@ -1297,6 +1297,8 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
 
     if (updateState.createNew || newGeom) {
       const g = (newGeom ?? geometry)!;
+      // one of another kind in its place (the type changed): its surface in the vertex arena returned
+      if (geometry && geometry !== g) destroyTargetGeometry(geometry);
       geometry = g;
       geometryVersion++;
       renderObject = createRO(g, particles, particleIndices, theme, props, target, scaleByRadius);
@@ -1386,6 +1388,7 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
 
   function destroy() {
     renderObject = undefined;
+    if (geometry) destroyTargetGeometry(geometry);
     geometry = undefined;
     currentTargetData = undefined;
     currentTargetKind = undefined;
@@ -1412,6 +1415,20 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
     setLayers,
     destroy,
   };
+}
+
+/**
+ * What a target's geometry holds on the GPU returned: a surface made there its pages, table and triangles of the
+ * vertex arena (`TextureMesh.destroy`; twice is once). By who made the geometry, once nothing draws it
+ */
+export function destroyTargetGeometry(geometry: Geometry) {
+  if (geometry.kind !== 'texture-mesh') return;
+  const mesh = geometry as TextureMesh;
+  mesh.vertexTexture.ref.value.destroy();
+  mesh.groupTexture.ref.value.destroy();
+  mesh.normalTexture.ref.value.destroy();
+  TextureMesh.destroy(mesh);
+  (mesh.meta as { colorTexture?: { destroy(): void } } | undefined)?.colorTexture?.destroy();
 }
 
 // ---- A member of a store-backed object -------------------------------------

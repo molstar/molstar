@@ -340,6 +340,31 @@ describe("a polymer trace's frames and its control points", () => {
     }
   });
 
+  it('ends a chain where a unit lacks the residues between, with caps: no curve over them', async () => {
+    const structure = await load1crn();
+    await CartoonRepresentationProvider.ensureCustomProperties?.attach(propCtx, structure);
+    const unit = structure.units[0];
+    // residues 1 to 10 and 21 to 30 of the chain (a component of a selection)
+    const { residueIndex } = unit as unknown as { residueIndex: ArrayLike<number> };
+    const kept: number[] = [];
+    for (let i = 0, il = unit.elements.length; i < il; ++i) {
+      const r = residueIndex[unit.elements[i]];
+      if (r < 10 || (r >= 20 && r < 30)) kept.push(unit.elements[i]);
+    }
+    const part = unit.getChild(SortedArray.ofSortedArray(kept) as unknown as StructureElement.Set);
+    const frames = getPolymerTraceFrames(part, Structure.create([part], { parent: structure }));
+    expect(frames.count).toBe(20);
+    // two chains of ten points: no neighbor across the residues left out
+    expect(Array.from(frames.after.subarray(7, 10))).toEqual([2, 1, 0]);
+    expect(Array.from(frames.before.subarray(10, 13))).toEqual([0, 1, 2]);
+    expect(frames.caps[9] & PolymerFrameCap.end).toBe(PolymerFrameCap.end);
+    expect(frames.caps[10] & PolymerFrameCap.start).toBe(PolymerFrameCap.start);
+    // the whole chain's has none there
+    const whole = getPolymerTraceFrames(unit, structure);
+    expect(whole.after[9]).toBe(2);
+    expect(whole.before[10]).toBe(2);
+  });
+
   it('draws them as control points with the profile and sizes of their kind, made again for another size', async () => {
     const structure = await load1crn();
     const { repr, props } = await createCartoon(

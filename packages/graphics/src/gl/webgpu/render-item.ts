@@ -1408,7 +1408,10 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
           if (level.count === 0) continue;
           let listItems = levelDrawn;
           if (levelLists) {
-            listItems = levelItems![getItemListPattern(itemLimits, levelItems!, itemLevel, true, j, memberItems)];
+            listItems =
+              levelItems![
+                getItemListPattern(itemLimits, levelItems!, itemLevel, true, level.itemList ?? j, memberItems)
+              ];
             const indices = getLevelIndices(listItems, memberItems);
             if (!indices) continue;
             state.setIndexBuffer(indices.buffer, 'uint32', 0, indices.buffer.size);

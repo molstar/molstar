@@ -1486,7 +1486,10 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
 
   /** Advances when one of the shared index buffers is replaced (grown): their ids only increase */
   function getSharedIndicesVersion() {
-    return drawContext.quadIndices.id + drawContext.boxIndices.id + drawContext.lineIndices.id;
+    let version = drawContext.quadIndices.id + drawContext.boxIndices.id + drawContext.lineIndices.id;
+    // and the other patterns' (a tube grid's: replaced whenever a longer tube is drawn)
+    for (const indices of otherIndices.values()) version += indices.id;
+    return version;
   }
 
   function recordRenderBundle(draw: () => void): GPURenderBundle | undefined {
