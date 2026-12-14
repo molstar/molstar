@@ -122,6 +122,10 @@ interface VolumeVisualBuilder<P extends VolumeParams, G extends Geometry> {
   ): void;
   initUpdateState?: (state: VisualUpdateState, volume: Volume, newProps: PD.Values<P>, newTheme: Theme) => void;
   mustRecreate?: (volumeKey: VolumeKey, props: PD.Values<P>) => boolean;
+  /**
+   * Releases what `geometry` holds; idempotent, as a geometry made (or made again) while the visual was destroyed is
+   * disposed on arrival
+   */
   dispose?: (geometry: G) => void;
 }
 
@@ -165,6 +169,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
 
   let geometry: G;
   let geometryVersion = -1;
+  /** a geometry made after it (an update pending then) is disposed, not taken */
+  let destroyed = false;
   let locationIt: LocationIterator;
   let positionIt: LocationIterator;
 
@@ -427,11 +433,14 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       prepareUpdate(theme, props, volumeKey?.volume || currentVolume, volumeKey?.key || currentKey, ctx.graphics);
       if (updateState.createGeometry) {
         const newGeometry = createGeometry(ctx, newVolume, newKey, newTheme, newProps, geometry);
-        return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) =>
-          update(g),
-        );
+        return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) => {
+          if (destroyed) dispose?.(g);
+          else update(g);
+        });
       }
-      return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => update());
+      return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => {
+        if (!destroyed) update();
+      });
     },
     getLoci(pickingId: PickingId) {
       if (!renderObject) return EmptyLoci;
@@ -492,7 +501,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       Visual.setThemeStrength(renderObject, strength);
     },
     destroy() {
-      dispose?.(geometry);
+      destroyed = true;
+      if (geometry) dispose?.(geometry);
       if (renderObject) {
         renderObject.state.disposed = true;
         renderObject = undefined;

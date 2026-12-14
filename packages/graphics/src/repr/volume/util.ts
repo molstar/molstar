@@ -347,46 +347,55 @@ export function createVolumeBrickRange(volume: Volume): BrickRange {
 }
 
 /**
+ * Reads the values of `grid` a few layers at a time (at most `maxCount`), normalized by its min and max, one channel per
+ * cell, x fastest, as `type` (half floats as their bits): the array of a call is written again by the next one
+ */
+export function createGridLayers(grid: Grid, type: 'byte' | 'float' | 'halfFloat', maxCount: number) {
+  const {
+    cells,
+    stats: { max, min },
+  } = grid;
+  const [width, height] = cells.space.dimensions as Vec3;
+  // offsets from strides, not `dataOffset` per cell (polymorphic, seven calls a cell)
+  const { data, sx, sy, sz } = getStridedGrid(cells);
+  const layer = width * height;
+  const diff = max - min;
+  const length = layer * maxCount;
+  const array =
+    type === 'byte'
+      ? new Uint8Array(length)
+      : type === 'halfFloat'
+        ? new Uint16Array(length)
+        : new Float32Array(length);
+  // half floats converted a layer at a time
+  const values = type === 'halfFloat' ? new Float32Array(layer) : undefined;
+  return (z0: number, count: number) => {
+    for (let k = 0; k < count; ++k) {
+      const out = array.subarray(k * layer, (k + 1) * layer);
+      let i = 0;
+      for (let y = 0; y < height; ++y) {
+        let offset = (z0 + k) * sz + y * sy;
+        if (type === 'byte') {
+          for (let x = 0; x < width; ++x, offset += sx, ++i) out[i] = ((data[offset] - min) / diff) * 255 + 0.5;
+        } else {
+          const to = values ?? out;
+          for (let x = 0; x < width; ++x, offset += sx, ++i) to[i] = (data[offset] - min) / diff;
+        }
+      }
+      if (values) toHalfFloatArray(values, out as Uint16Array);
+    }
+    return count === maxCount ? array : array.subarray(0, count * layer);
+  };
+}
+
+/**
  * The values of `volume` normalized by its min and max, one channel per cell, x fastest: the direct volume's 3d grid
  * texture, whose normals the shader computes from the filtered values (a quarter of the bytes of values with stored
  * gradients, and faster for float data, where bandwidth dominates)
  */
 export function createVolumeTexture3d(volume: Volume, type: 'byte' | 'float' | 'halfFloat' = 'byte') {
-  const {
-    cells,
-    stats: { max, min },
-  } = volume.grid;
-  const [width, height, depth] = cells.space.dimensions as Vec3;
-  // offsets from strides, not `dataOffset` per cell (polymorphic, seven calls a cell)
-  const { data, sx, sy, sz } = getStridedGrid(cells);
-  const count = width * height * depth;
-  const diff = max - min;
-  if (type === 'byte') {
-    const array = new Uint8Array(count);
-    let i = 0;
-    for (let z = 0; z < depth; ++z) {
-      for (let y = 0; y < height; ++y) {
-        for (let x = 0, offset = z * sz + y * sy; x < width; ++x, offset += sx, ++i) {
-          array[i] = ((data[offset] - min) / diff) * 255 + 0.5;
-        }
-      }
-    }
-    return { array, width, height, depth };
-  }
-  const array = type === 'halfFloat' ? new Uint16Array(count) : new Float32Array(count);
-  const layer = width * height;
-  // half floats converted a layer at a time
-  const values = type === 'halfFloat' ? new Float32Array(layer) : undefined;
-  for (let z = 0; z < depth; ++z) {
-    const out = values ?? (array as Float32Array).subarray(z * layer, (z + 1) * layer);
-    let i = 0;
-    for (let y = 0; y < height; ++y) {
-      let offset = z * sz + y * sy;
-      for (let x = 0; x < width; ++x, offset += sx, ++i) out[i] = (data[offset] - min) / diff;
-    }
-    if (values) toHalfFloatArray(values, (array as Uint16Array).subarray(z * layer, (z + 1) * layer));
-  }
-  return { array, width, height, depth };
+  const [width, height, depth] = volume.grid.cells.space.dimensions as Vec3;
+  return { array: createGridLayers(volume.grid, type, depth)(0, depth), width, height, depth };
 }
 
 /**

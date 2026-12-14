@@ -587,6 +587,20 @@ export function createTexture(
     sourceData = image;
   }
 
+  function loadLayers(array: ArrayBufferView, z: number, count: number) {
+    if (destroyed) return;
+    if (!isWebGL2(gl) || target !== gl.TEXTURE_3D) throw new Error('layers are of 3d textures');
+    ensureStorage();
+    invalidateBindings();
+    gl.bindTexture(target, texture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+    gl.texSubImage3D(target, 0, 0, 0, z, width, height, count, format, type, array);
+    gl.bindTexture(target, null);
+    sourceData = undefined;
+  }
+
   function mipmap() {
     if (destroyed) return;
     if (target !== gl.TEXTURE_2D) {
@@ -684,6 +698,7 @@ export function createTexture(
     load,
     loadData,
     loadRows,
+    loadLayers,
     mipmap,
     getSource: () => ({ kind, format: _format, type: _type, filter: _filter, data: sourceData, mipmap: hasMipmap }),
     setType,

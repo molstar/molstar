@@ -36,3 +36,16 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   box, a texel at most the smallest cell edge. Why: sizes in cells are not lengths, and a texel a length fits one cell
   size only.
 - **A pick answers the nearest cell**, the lower one halfway between two layers. Why: it is the cell drawn there.
+
+## 4. A grid's texture
+
+- **One for a context, grid and data type, counted by its holders** (`repr/volume/grid-texture.ts`): the first visual
+  that draws it makes it, the last lets it go. Why: the volumes and slices of one grid would each hold its cells; kept
+  until the volume goes, it would outlive its use.
+- **Filled a few layers at a time through one small array, yielding between them**, and those who ask meanwhile wait for
+  the same fill. An aborted or failed fill leaves no texture, and one who waited fills its own. Why: converting a large
+  grid takes a frame or ten; an array of all of it is the texture's memory again.
+- **Not moved to another context** (it has no source, `Texture.getSource`): the visuals acquire the new one's. Why: a
+  transfer works object by object, and each would end with a copy of its own.
+- **A visual destroyed while its geometry is made disposes it on arrival** (`VolumeVisual`). Why: its destroy had
+  nothing to let go yet.

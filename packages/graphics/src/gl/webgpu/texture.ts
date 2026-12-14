@@ -377,6 +377,24 @@ export function createWebGPUTexture(
     loaded = image;
   }
 
+  /** `Texture.loadLayers`: a queue write of the layers */
+  function loadLayers(array: ArrayBufferView<ArrayBuffer>, z: number, count: number) {
+    if (destroyed) return;
+    if (dimension !== '3d') throw new Error('layers are of 3d textures');
+    ensureStorage();
+    // queue writes run before the commands recorded so far, which may still read the current contents
+    if (isDebugMode && env.inCallerFrame()) warnCallerFrameWrite();
+    env.flush();
+    env.device.queue.writeTexture(
+      { texture: texture!, origin: { x: 0, y: 0, z } },
+      array,
+      { bytesPerRow: width * channelsOf(format) * bytesPerChannel, rowsPerImage: height },
+      { width, height, depthOrArrayLayers: count },
+    );
+    loaded = undefined;
+    mipmapped = false;
+  }
+
   /** Frees the GPU storage, keeping the size: allocated again by the next write (`ensureStorage`) */
   function releaseStorage() {
     if (!texture || destroyed) return;
@@ -442,6 +460,7 @@ export function createWebGPUTexture(
     define,
     load,
     loadRows,
+    loadLayers,
     mipmap: () => {
       if (!texture || dimension !== '2d' || isDepth || !isFilterableFormat(env.device, gpuFormat)) return;
       const mipLevelCount = getMipLevelCount(width, height);
