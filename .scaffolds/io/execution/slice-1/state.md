@@ -4,14 +4,11 @@ Branch: `claude/upstream-shared-needs-d6b932`   Head: `80a1d5b69` and the state'
 
 ## Where it stands
 
-Gate 0 answered as recommended; Stage 1 under way, nothing merged.
+Stage 1 built, reviewed and merged on the integration branch.
 
 ## In progress
 
-- 2026-12-14: READERS ended, seven commits on `shared/readers` (its report: type check, lint, format and its folders'
-  tests pass); its review by a fresh agent found nothing serious; its one fix round is under way. Nothing of it is
-  merged. For the orchestrator at the merge: two lines for `breaking-v6-changes.md` (the download error's shape in
-  Node.js; the third NDJSON record type). A followup: the plugin shows no reader's warnings.
+Nothing. READERS is merged (`2ac6ad8ec`), its changelog and breaking entries written.
 
 ## Owners
 
@@ -19,11 +16,12 @@ None yet.
 
 ## Next
 
-1. READERS' fix round, its checks run here, the merge.
+1. Gate 1, with the sibling works: the whole quick lane, the checks.
 
 ## Blockers and open questions
 
-None.
+None. Not verified: the portal's `instancePoint` field names against a real file. Followups: the plugin shows no reader's
+warnings; the DCD and DSN6 readers pass an `Error` as a message; a malformed NDJSON line throws.
 
 ## Verify
 

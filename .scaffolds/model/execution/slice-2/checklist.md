@@ -5,7 +5,7 @@
 - [x] GATE 0: the plan agreed, questions 1–3 as recommended (the author, 2026-12-14: "ok")
 
 <!-- Stage 1 -->
-- [ ] **READERS** (the io scaffold's `slice-1` lane) a block's grid; the header and the URLs
+- [x] **READERS** (the io scaffold's `slice-1` lane) a block's grid; the header and the URLs
 - [ ] GATE 1: merged; the workspace's quick lane
 
 <!-- Last stage -->

@@ -7,7 +7,7 @@
 
 <!-- Stage 1 -->
 - [ ] **MATH** (`briefs/math.md`, strong) keyed draws, the sphere grid, polylines, the two rays
-- [ ] C8 merged (READERS, the io scaffold's `slice-1` lane)
+- [x] C8 merged (READERS, the io scaffold's `slice-1` lane)
 - [ ] GATE 1: merged; the workspace's quick lane
 
 <!-- Last stage -->

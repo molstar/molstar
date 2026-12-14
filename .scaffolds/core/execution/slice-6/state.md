@@ -4,7 +4,7 @@ Branch: `claude/upstream-shared-needs-d6b932`   Head: `80a1d5b69` and the state'
 
 ## Where it stands
 
-Gate 0 answered as recommended; Stage 1 under way, nothing merged.
+Gate 0 answered as recommended; Stage 1 under way; C8 merged (`2ac6ad8ec`).
 
 ## In progress
 
@@ -16,8 +16,7 @@ None yet.
 
 ## Next
 
-1. MATH started when one of the three lanes ends.
-2. C8 merged with READERS.
+1. MATH's report: its checks run here, its review, the merge.
 
 ## Blockers and open questions
 

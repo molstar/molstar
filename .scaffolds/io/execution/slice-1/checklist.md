@@ -5,7 +5,7 @@
 - [x] GATE 0: the plan agreed, questions 1–3 as recommended (the author, 2026-12-14: "ok")
 
 <!-- Stage 1 -->
-- [ ] **READERS** (`briefs/readers.md`, strong) mode 6, deferred reads, instance points; then the model's and core's items
+- [x] **READERS** (`briefs/readers.md`, strong) mode 6, deferred reads, instance points; then the model's and core's items
 - [ ] GATE 1: merged; the workspace's quick lane
 
 <!-- Last stage -->

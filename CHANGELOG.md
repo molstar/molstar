@@ -315,6 +315,8 @@ here.
   - query-many: honor `encoding` (`sdf`, `mol`, `mol2` came out as CIF); `filename` per query in tar.gz archives (e.g.
     one SDF per ligand instance); fix archives corrupted by non-ASCII text and empty archives hanging; 400 for invalid
     specs
+- CCP4/MRC maps: read mode 6 (unsigned 16-bit); fix the values of big-endian maps of modes 1 and 2; wait for the values
+  of a map read through a file handle
 
 ## [v5.13.1] - 2026-10-08
 

@@ -1809,3 +1809,22 @@ re-exports them as before. A particle pack's traces are made without graphics so
 or, with `tryUseGpu` on WebGPU, the tube drawn from the trace's control points (`PolymerTraceTubeVisual`), and
 `PolymerTraceParams` has the parameters of both. Code importing the two names from `polymer-trace-mesh` imports them
 from `polymer-trace`; code that wants the mesh whatever the device takes `PolymerTraceMeshVisual`.
+
+## Errors of downloads without an answer
+
+A download that fails with no HTTP answer, or is cut off before its end, rejects with `NetworkError`
+(`@molstar/core/util/data-source`; `code: 'network'`, `source`: the URL). In Node.js it was `fetch`'s own `TypeError`,
+which is now its `cause`: code testing `e instanceof TypeError` tests `e.code === 'network'`, and reads the system's code
+from `e.cause.cause.code` (was `e.cause.code`). A mistake in the call (an invalid URL or header name) is still a
+`TypeError`.
+
+## CryoET Data Portal records
+
+`CryoEtDataPortalNdjsonRecord` (`@molstar/io/reader/cryoet/ndjson`) has a third type, `instancePoint` (with
+`instance_id`): code telling records apart tests each `type`. A particle list made with no `type` filter includes these
+points, which were skipped.
+
+## Volume server value types
+
+`VolumeServerHeader.ValueType` and `ValueArray` have `int16` and `uint16` beside `float32` and `int8`: the server answered
+`int16` already, and `uint16` with maps of mode 6. Code that handles each type handles these two.
