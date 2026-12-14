@@ -23,3 +23,16 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   image with transparent texels (a cutout) such a fragment is drawn by the opaque pass and writes depth, as one of alpha
   1 does: less than a step of 8 bits from opaque, it hides what is behind it, and drawn by the transparent pass it would
   leave holes in the depth of an opaque part.
+
+## 3. Volume slices
+
+- **A cell is drawn centred on its grid point**, as an isosurface has it, in every mode of a slice
+  (`repr/volume/slice.ts`): a slice covers from half a cell before the first grid point to half a cell past the last,
+  the outer cells whole. Why: the value is the grid point's; drawn from there on, it is half a cell off the surface of
+  the same data.
+- **Past the outer grid points the values are the outer ones'** (a periodic volume's wrap), and the box is cut by the
+  image's trim, not by its texels. Why: an interpolated image reads texels outside the box.
+- **A plane's image covers the box**, whatever its transform's scale and skew: a square as wide as the sphere around the
+  box, a texel at most the smallest cell edge. Why: sizes in cells are not lengths, and a texel a length fits one cell
+  size only.
+- **A pick answers the nearest cell**, the lower one halfway between two layers. Why: it is the cell drawn there.

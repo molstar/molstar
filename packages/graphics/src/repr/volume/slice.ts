@@ -23,6 +23,7 @@ import { ColorTheme } from '@molstar/graphics/theme/color';
 import { packIntToRGBAArray } from '@molstar/core/util/number-packing';
 import { createPeriodicVolume, createVolumeSliceCellLocationIterator, eachVolumeLoci } from './util.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Quat } from '@molstar/core/math/linear-algebra/3d/quat';
 import { degToRad } from '@molstar/core/math/misc';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
@@ -142,90 +143,62 @@ export async function createImage(
 
 //
 
-function getFrame(volume: Volume, props: SliceProps) {
-  const { axis, rotation, mode } = props;
+/**
+ * What a slice draws of a grid (`geometry.md §3`): its cells whole, each centred on its grid point, so from half a cell
+ * before the first point to half a cell past the last, in grid coordinates (`trim`) and as a sphere
+ */
+function getSliceBox(grid: Grid) {
+  const gridToCartn = Grid.getGridToCartesianTransform(grid);
+  const dimensions = grid.cells.space.dimensions as Vec3;
 
-  const gridToCartn = Grid.getGridToCartesianTransform(volume.grid);
-  const cartnToGrid = Mat4.invert(Mat4(), gridToCartn);
-  const [nx, ny, nz] = volume.grid.cells.space.dimensions;
-
-  const a = nx;
-  const b = ny;
-  const c = nz;
-
-  const dirA = Vec3.create(a, 0, 0);
-  const dirB = Vec3.create(0, b, 0);
-  const dirC = Vec3.create(0, 0, c);
-
-  const resolution = Math.max(a, b, c) / Math.max(nx, ny, nz);
-
-  const min = Vec3.create(0, 0, 0);
-  const max = Vec3.create(a, b, c);
-  Vec3.transformMat4(min, min, gridToCartn);
-  Vec3.transformMat4(max, max, gridToCartn);
-  const center = Vec3.center(Vec3(), max, min);
-
-  const size = Vec3();
-  const major = Vec3();
-  const minor = Vec3();
-  const normal = Vec3();
-
-  if (axis === 'c') {
-    Vec3.set(size, a, b, c);
-    Vec3.copy(major, dirA);
-    Vec3.copy(minor, dirB);
-    Vec3.copy(normal, dirC);
-  } else if (axis === 'b') {
-    Vec3.set(size, a, c, b);
-    Vec3.copy(major, dirA);
-    Vec3.copy(normal, dirB);
-    Vec3.copy(minor, dirC);
-  } else {
-    Vec3.set(size, b, c, a);
-    Vec3.copy(normal, dirA);
-    Vec3.copy(major, dirB);
-    Vec3.copy(minor, dirC);
+  const corner = Mat4.fromTranslation(Mat4(), Vec3.create(-0.5, -0.5, -0.5));
+  Mat4.mul(corner, gridToCartn, corner);
+  const sphere = Sphere3D.fromDimensionsAndTransform(Sphere3D(), dimensions, corner);
+  // around all corners: a skewed cell's longest diagonal may be any of the four
+  for (const c of sphere.extrema!) {
+    sphere.radius = Math.max(sphere.radius, Vec3.distance(sphere.center, c));
   }
-
-  if (rotation.angle !== 0) {
-    const ra = Vec3();
-    Vec3.scaleAndAdd(ra, ra, dirA, rotation.axis[0]);
-    Vec3.scaleAndAdd(ra, ra, dirB, rotation.axis[1]);
-    Vec3.scaleAndAdd(ra, ra, dirC, rotation.axis[2]);
-    Vec3.normalize(ra, ra);
-
-    const rm = Mat4.fromRotation(Mat4(), degToRad(rotation.angle), ra);
-    Vec3.transformDirection(major, major, rm);
-    Vec3.transformDirection(minor, minor, rm);
-    Vec3.transformDirection(normal, normal, rm);
-  }
-
-  if (mode === 'frame') {
-    const r = Vec3.distance(min, max);
-    const s = Vec3.distance(min, max);
-    Vec3.set(size, s, s, r);
-  }
-
-  Vec3.transformDirection(major, major, gridToCartn);
-  Vec3.transformDirection(minor, minor, gridToCartn);
-  Vec3.transformDirection(normal, normal, gridToCartn);
 
   const trim: Image.Trim = {
     type: 3,
-    center: Vec3.create(a / 2, b / 2, c / 2),
-    scale: Vec3.create(a, b, c),
+    center: Vec3.scale(Vec3(), Vec3.subScalar(Vec3(), dimensions, 1), 0.5),
+    scale: Vec3.clone(dimensions),
     rotation: Quat.identity(),
-    transform: cartnToGrid,
+    transform: Mat4.invert(Mat4(), gridToCartn),
   };
 
-  return { size, major, minor, normal, center, trim, resolution };
+  return { sphere, trim };
+}
+
+/**
+ * The image of a plane, by the rotation `m` whose z axis is the plane's normal and a `point` on it: a square around the
+ * box of the slice (`getSliceBox`), a texel at most the grid's smallest cell edge
+ */
+function getSamplingInfo(grid: Grid, m: Mat4, point: Vec3): SamplingInfo {
+  const { sphere, trim } = getSliceBox(grid);
+
+  const normal = Vec3.normalize(Vec3(), Vec3.create(m[8], m[9], m[10]));
+  const distance = Vec3.dot(normal, Vec3.sub(Vec3(), point, sphere.center));
+  Mat4.setTranslation(m, Vec3.scaleAndAdd(Vec3(), sphere.center, normal, distance));
+
+  const side = 2 * sphere.radius;
+  Mat4.scale(m, m, Vec3.create(side, side, 1));
+
+  const cellEdges = Mat4.getScaling(Vec3(), Grid.getGridToCartesianTransform(grid));
+  const size = Math.ceil(side / Math.min(...cellEdges));
+
+  return { m, width: size, height: size, trim };
 }
 
 type SamplingInfo = {
   m: Mat4;
   width: number;
   height: number;
+  trim: Image.Trim;
 };
+
+/** How far outside the box, in cells, a texel still has the face's value and cell: past the cubic interpolations' reach */
+const OutsideTexels = 4;
 
 type SampledImageMapping = {
   instance: Int16Array;
@@ -238,10 +211,9 @@ function getSampledImage(
   theme: Theme,
   info: SamplingInfo,
   isoValue: Volume.IsoValue,
-  trim: Image.Trim,
   image?: Image,
 ): Image {
-  const { m, width, height } = info;
+  const { m, width, height, trim } = info;
 
   const {
     cells: { space },
@@ -269,10 +241,13 @@ function getSampledImage(
   };
 
   const gridCoords = Vec3();
+  const cell = Vec3();
+  const last = Vec3.create(mx - 1, my - 1, mz - 1);
 
   const pl = PositionLocation(Vec3(), Vec3());
   const getTrilinearlyInterpolated = Grid.makeGetTrilinearlyInterpolated(volume.grid, 'none');
 
+  const isPeriodic = Volume.isPeriodic(volume);
   const periodicMapping = Volume.getPeriodicMapping(volume);
 
   let i = 0;
@@ -280,17 +255,27 @@ function getSampledImage(
     for (let iw = 0; iw < width; ++iw) {
       const i4 = i * 4;
 
-      const y = clamp(iw + 0.5, 0, width - 1) / width - 0.5;
-      const x = clamp(ih + 0.5, 0, height - 1) / height - 0.5;
+      const y = (iw + 0.5) / width - 0.5;
+      const x = (ih + 0.5) / height - 0.5;
       Vec3.set(v, x, -y, 0);
       Vec3.transformMat4(v, v, m);
 
       Vec3.copy(gridCoords, v);
       Vec3.transformMat4(gridCoords, gridCoords, cartnToGrid);
 
-      const ix = Math.trunc(gridCoords[0]);
-      const iy = Math.trunc(gridCoords[1]);
-      const iz = Math.trunc(gridCoords[2]);
+      // the nearest cell. A texel just outside the box (within what the interpolation reads) has the value and the cell
+      // of the face, so that the outer cells are drawn and picked up to the trim. Halfway between two layers (a frame
+      // through the middle of an odd grid) the lower, not either by rounding
+      Vec3.round(cell, Vec3.subScalar(cell, gridCoords, 1e-4));
+      Vec3.min(cell, Vec3.max(cell, cell, Vec3.origin), last);
+      const isNear = Vec3.distance(cell, gridCoords) < OutsideTexels;
+      const [ix, iy, iz] = cell;
+
+      if (!isPeriodic && isNear) {
+        // no values past the outer points
+        Vec3.min(gridCoords, Vec3.max(gridCoords, gridCoords, Vec3.origin), last);
+        Vec3.transformMat4(v, gridCoords, gridToCartn);
+      }
 
       Vec3.copy(pl.position, v);
       const c = color(pl, false);
@@ -304,7 +289,7 @@ function getSampledImage(
       }
       valueArray[i] = val;
 
-      if (ix >= 0 && ix < mx && iy >= 0 && iy < my && iz >= 0 && iz < mz) {
+      if (isNear) {
         packIntToRGBAArray(i, groupArray, i4);
 
         if (periodicMapping) {
@@ -352,11 +337,7 @@ function getSampledImage(
 
   // cut by the iso level: its fragments take the object's alpha
   const im = Image.create(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image, true);
-  im.setBoundingSphere(
-    Volume.isPeriodic(volume)
-      ? Volume.getBoundingSphere(volume, Interval.ofLength(volume.instances.length as Volume.InstanceIndex))
-      : Grid.getBoundingSphere(volume.grid),
-  );
+  im.setBoundingSphere(getSliceBox(volume.grid).sphere);
   im.meta.mapping = mapping;
 
   return im;
@@ -370,31 +351,64 @@ async function createFrameImage(
   props: SliceProps,
   image?: Image,
 ): Promise<Image> {
-  const { offset, isoValue } = props;
+  const { axis, rotation, offset, isoValue } = props;
 
-  const { size, major, minor, normal, center, trim, resolution } = getFrame(volume, props);
-  const scaleFactor = 1 / resolution;
+  const gridToCartn = Grid.getGridToCartesianTransform(volume.grid);
+  const [a, b, c] = volume.grid.cells.space.dimensions;
 
-  const scale = Vec3.create(size[0], size[1], 1);
-  const offsetDir = Vec3.setMagnitude(Vec3(), normal, size[2] / 2);
+  const dirA = Vec3.create(a, 0, 0);
+  const dirB = Vec3.create(0, b, 0);
+  const dirC = Vec3.create(0, 0, c);
 
-  const width = Math.floor(size[1] * scaleFactor);
-  const height = Math.floor(size[0] * scaleFactor);
+  const min = Vec3.create(0, 0, 0);
+  const max = Vec3.create(a, b, c);
+  Vec3.transformMat4(min, min, gridToCartn);
+  Vec3.transformMat4(max, max, gridToCartn);
+  const center = Vec3.center(Vec3(), max, min);
+
+  const major = Vec3();
+  const minor = Vec3();
+  const normal = Vec3();
+
+  if (axis === 'c') {
+    Vec3.copy(major, dirA);
+    Vec3.copy(minor, dirB);
+    Vec3.copy(normal, dirC);
+  } else if (axis === 'b') {
+    Vec3.copy(major, dirA);
+    Vec3.copy(normal, dirB);
+    Vec3.copy(minor, dirC);
+  } else {
+    Vec3.copy(normal, dirA);
+    Vec3.copy(major, dirB);
+    Vec3.copy(minor, dirC);
+  }
+
+  if (rotation.angle !== 0) {
+    const ra = Vec3();
+    Vec3.scaleAndAdd(ra, ra, dirA, rotation.axis[0]);
+    Vec3.scaleAndAdd(ra, ra, dirB, rotation.axis[1]);
+    Vec3.scaleAndAdd(ra, ra, dirC, rotation.axis[2]);
+    Vec3.normalize(ra, ra);
+
+    const rm = Mat4.fromRotation(Mat4(), degToRad(rotation.angle), ra);
+    Vec3.transformDirection(major, major, rm);
+    Vec3.transformDirection(minor, minor, rm);
+    Vec3.transformDirection(normal, normal, rm);
+  }
+
+  Vec3.transformDirection(major, major, gridToCartn);
+  Vec3.transformDirection(minor, minor, gridToCartn);
+  Vec3.transformDirection(normal, normal, gridToCartn);
+
+  // the offset is a fraction of half the grid's diagonal, along the axis
+  const point = Vec3.scaleAndAdd(Vec3(), center, normal, (Vec3.distance(min, max) / 2) * offset);
 
   const m = Mat4.identity();
-  const v = Vec3();
-  const anchor = Vec3();
-
-  Vec3.add(v, center, major);
-  Mat4.targetTo(m, center, v, minor);
-  Vec3.scaleAndAdd(anchor, center, offsetDir, offset);
-  Mat4.setTranslation(m, anchor);
+  Mat4.targetTo(m, center, Vec3.add(Vec3(), center, major), minor);
   Mat4.mul(m, m, Mat4.rotY90);
-  Mat4.scale(m, m, scale);
 
-  const info = { m, width, height };
-
-  return getSampledImage(volume, theme, info, isoValue, trim, image);
+  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), isoValue, image);
 }
 
 async function createPlaneImage(
@@ -410,47 +424,9 @@ async function createPlaneImage(
     isoValue,
   } = props;
 
-  const nn = Vec3.normalize(Vec3(), normal);
-  const gridToCartn = Grid.getGridToCartesianTransform(volume.grid);
-  const cartnToGrid = Mat4.invert(Mat4(), gridToCartn);
-  const [mx, my, mz] = volume.grid.cells.space.dimensions;
+  const m = Mat4.fromPlane(Mat4(), Vec3.normalize(Vec3(), normal), point);
 
-  const a = mx;
-  const b = my;
-  const c = mz;
-
-  const resolution = Math.max(a, b, c) / Math.max(mx, my, mz);
-  const scaleFactor = 1 / resolution;
-
-  const s = Vec3.distance(Vec3.create(0, 0, 0), Vec3.create(a, b, c));
-
-  // Get center on plane
-  const center = Vec3.create(a / 2, b / 2, c / 2);
-  Vec3.transformMat4(center, center, gridToCartn);
-  const toCenter = Vec3.sub(Vec3(), center, point);
-  const distToPlane = Vec3.dot(toCenter, nn);
-  const centerOnPlane = Vec3.scaleAndAdd(Vec3(), center, nn, -distToPlane);
-
-  // Center image on volume (within plane)
-  const m = Mat4.fromPlane(Mat4(), nn, centerOnPlane);
-
-  const size = Vec3.set(Vec3(), s, s, s);
-  Mat4.scale(m, m, size);
-
-  const width = Math.floor(s * scaleFactor);
-  const height = Math.floor(s * scaleFactor);
-
-  const trim: Image.Trim = {
-    type: 3,
-    center: Vec3.create(a / 2, b / 2, c / 2),
-    scale: Vec3.create(a, b, c),
-    rotation: Quat.identity(),
-    transform: cartnToGrid,
-  };
-
-  const info: SamplingInfo = { m, width, height };
-
-  return getSampledImage(volume, theme, info, isoValue, trim, image);
+  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), isoValue, image);
 }
 
 async function createGridImage(
@@ -477,12 +453,14 @@ async function createGridImage(
 
   const { width, height, x, y, z, x0, y0, z0, nx, ny, nz } = getSliceInfo(volume.grid, props);
 
+  // half a cell around the outer grid points: a texel's centre, half a texel in, is its cell's point
+  const [x1, y1, z1] = [x - 0.5, y - 0.5, z - 0.5];
   const corners = new Float32Array(
     dim === 'x' || dim === 'relativeX'
-      ? [x, 0, 0, x, y, 0, x, 0, z, x, y, z]
+      ? [x, -0.5, -0.5, x, y1, -0.5, x, -0.5, z1, x, y1, z1]
       : dim === 'y' || dim === 'relativeY'
-        ? [0, y, 0, x, y, 0, 0, y, z, x, y, z]
-        : [0, 0, z, 0, y, z, x, 0, z, x, y, z],
+        ? [-0.5, y, -0.5, x1, y, -0.5, -0.5, y, z1, x1, y, z1]
+        : [-0.5, -0.5, z, -0.5, y1, z, x1, -0.5, z, x1, y1, z],
   );
 
   const imageArray = new Uint8Array(width * height * 4);
@@ -556,11 +534,7 @@ async function createGridImage(
 
   // cut by the iso level: its fragments take the object's alpha
   const im = Image.create(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image, true);
-  im.setBoundingSphere(
-    Volume.isPeriodic(volume)
-      ? Volume.getBoundingSphere(volume, Interval.ofLength(volume.instances.length as Volume.InstanceIndex))
-      : Grid.getBoundingSphere(volume.grid),
-  );
+  im.setBoundingSphere(getSliceBox(volume.grid).sphere);
   im.meta.mapping = mapping;
 
   return im;
