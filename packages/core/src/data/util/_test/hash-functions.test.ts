@@ -258,6 +258,7 @@ describe('keyedUniform', () => {
       expect(u).toBeLessThan(1);
     }
     expect(keyedUniform(1, 2)).toBe(keyedUniform(1, 2, 0));
+    expect(keyedUniform(1.5, 2.9, 3.1)).toBe(keyedUniform(1, 2, 3));
     expect(keyedUniform(-1, -2, -3)).toBe(keyedUniform(2 ** 32 - 1, 2 ** 32 - 2, 2 ** 32 - 3));
   });
 

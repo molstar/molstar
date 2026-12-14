@@ -48,7 +48,7 @@ export class SphereGrid {
 - **Overlap is strict**: spheres that touch, or are exactly `gap` apart, do not overlap. A negative gap lets spheres
   sink into one another by that much.
 - **Edge cases**: an empty grid; a radius of 0 (a point); a query wider than the grid reads every sphere once instead
-  of every cell; a coordinate that is not finite, a negative radius or a cell size that is not positive throws a
+  of every cell; a coordinate that is not finite, a negative radius or a cell size or a capacity that is not positive throws a
   `RangeError` where it is added.
 - **Callers**: none. `GridLookup3D` and `NearestGrid3D` are built over all their positions at once.
 
@@ -78,7 +78,8 @@ export function resamplePolyline<T extends NumberArray>(
 - **Resampled** along the line as given: the first and the last point are kept exactly; the spacing is the arc length
   over the intervals. A caller with a spacing in mind sizes `out` from `polylineLength`.
 - **Edge cases**: no points give no indices and leave `out` unwritten; one point, or a line of no length, fills `out`
-  with the first point; an `out` of one point takes the first; repeated points are passed over.
+  with the first point; an `out` of one point takes the first; repeated points are passed over. A tolerance that is negative or not a number throws a `RangeError`; the `out` of a
+  resampling is never its `points`. Simplifying is quadratic at worst.
 - **Callers**: none.
 
 ## A ray against a mesh (`math/geometry/mesh-ray`)
@@ -113,7 +114,8 @@ export class MeshRayLookup {
 - **Edge-on** to within a rounding, a triangle may be hit at any distance between its corners', where the pass and the
   lookup may differ.
 - **Both sides are hit**; a caller reads the side from the normal and the direction.
-- **Edge cases**: a triangle of no area is never hit (it has no normal); a hit at the origin counts (`t` is 0); a
+- **Edge cases**: a triangle of no area, measured by its longest side, is never hit (it has no normal); a hit at the origin counts (`t` is 0)
+  where the arithmetic is exact, so a ray that leaves a surface starts off it; a
   direction of no length, an empty mesh: no hit. `out` is written only on a hit.
 - **Callers**: none.
 
