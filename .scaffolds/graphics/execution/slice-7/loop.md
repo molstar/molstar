@@ -6,7 +6,7 @@ only what differs or must not be missed is here. Read this file and [state.md](s
 ## Before anything
 
 - **A cold pickup**: read `state.md`, `checklist.md`, `plan.md`, the designs the plan names, the package's `_spec/`;
-  `git log --oneline -20` on the integration branch, which is `claude/upstream-shared-needs-d6b932`.
+  `git log --oneline -20` on the integration branch, which is `common-library-updates`.
 - **One orchestrator for five works**: io's `slice-1`, model's `slice-2`, core's `slice-6`, graphics' `slice-7`, ui's
   `slice-9`, one integration branch, one pull request. Its message is drafted for the author before anything is pushed.
 

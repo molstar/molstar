@@ -1,6 +1,6 @@
 # State: slice-2   (updated 2026-12-14, by the orchestrator)
 
-Branch: `claude/upstream-shared-needs-d6b932`   Head: `80a1d5b69` and the state's commits
+Branch: `common-library-updates`   Head: `80a1d5b69` and the state's commits
 
 ## Where it stands
 
