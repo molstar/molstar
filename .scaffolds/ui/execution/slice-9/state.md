@@ -8,7 +8,9 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
 
 ## In progress
 
-- 2026-12-14: PARTS, strong, the brief's items, on `shared/parts`.
+- 2026-12-14: PARTS ended, nine commits on `shared/parts`; its review by a fresh agent is under way. Nothing of it is
+  merged. Its report: quick tests, type check, lint and format pass; the dark theme and the stories were not looked at.
+  To judge at the gate: the bottom row's chips at 800 px beside a docked column (about 16 px).
 
 ## Owners
 
