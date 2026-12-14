@@ -8,8 +8,11 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
 
 ## In progress
 
-- 2026-12-14: CANVAS ended, eight commits on `shared/canvas`; its review by a fresh agent is under way. Nothing of it is
-  merged. Its report: type check, lint and format pass; its quick and medium runs fail on Dawn tests that fail on the
+- 2026-12-14: CANVAS ended, eight commits on `shared/canvas`; its review by a fresh agent found two small
+  regressions of the overlay's item and minor points; its one fix round is under way. Nothing of it is merged. For the
+  orchestrator at the merge, lines for `breaking-v6-changes.md`: headless images take the canvas's marking and draw
+  pending marks; `Image.opaque` and `imageOpaque` required of values built by hand; `OverlayHelper.isEnabled` means it
+  draws something; `ShaderManager`'s `hasObjects`. Its report: type check, lint and format pass; its quick and medium runs fail on Dawn tests that fail on the
   base too (2 quick, 22 medium; the base fails 24). The WebGL image shader's edit was never drawn: no native GL here.
 
 ## Owners
