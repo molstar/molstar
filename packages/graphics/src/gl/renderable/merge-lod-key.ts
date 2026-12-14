@@ -12,13 +12,13 @@ import type { LodLevelsValue } from '../renderable.js';
 // ranges keep apart, their scales not.
 
 /**
- * The part of the merge key of `lodLevels`, a member's levels (`getMergeKey`): their ranges and pixel size, not their
- * scales (per member, in the segment data)
+ * The part of the merge key of `lodLevels`, a member's levels (`getMergeKey`): their ranges and pixel size (and whether
+ * ranges of indices, a mesh's), not their scales (per member, in the segment data)
  */
 export function getMergeLodKey(lodLevels: ValueCell<unknown> | undefined) {
   const levels = lodLevels?.ref.value as LodLevelsValue | undefined;
   return (
-    `lod${levels?.pixelSize ? `px${levels.pixelSize}` : ''}:` +
+    `lod${levels?.pixelSize ? `px${levels.pixelSize}` : ''}${levels?.ranges ? `r${levels.fade ?? 0}` : ''}:` +
     (levels ? levels.map((l) => `${l[0]},${l[1]}`).join(';') : '')
   );
 }

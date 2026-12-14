@@ -58,6 +58,8 @@ export interface DrawListHost {
   isCapsDrawn: () => boolean;
   hasSolidInteriorCap: (facts: number) => boolean;
   getSolidInteriorCaps: (r: GraphicsRenderable, mode: SolidInteriorMode, out: number[]) => readonly number[];
+  /** a version of the instances `cap` (-1 the near plane's, else a clip object's) draws of `r`'s `segments`, 0: all */
+  getCapVersion: (r: GraphicsRenderable, cap: number, segments: readonly number[]) => number;
   isSameView: (planes: Float64Array) => boolean;
   /** set while a pass draws from a draw list (its rows unculled while the view moves) */
   setDrawingFromList: (value: boolean) => void;
@@ -83,6 +85,7 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
     isCapsDrawn,
     hasSolidInteriorCap,
     getSolidInteriorCaps,
+    getCapVersion,
     isSameView,
   } = host;
 
@@ -204,6 +207,8 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
         const segments = capSegments[k];
         DrawKey.add(key, segments.length);
         for (let i = 0, il = segments.length; i < il; ++i) DrawKey.add(key, segments[i]);
+        // and the instances of them it cuts: those move with the view
+        DrawKey.add(key, getCapVersion(r, caps[k], segments));
       }
       return key.length;
     }
@@ -218,9 +223,10 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
     let o = c + 4 + caps.length;
     for (let k = 0, kl = caps.length; k < kl; ++k) {
       const segments = capSegments[k];
-      if (o + 1 + segments.length > key.length || v[o] !== segments.length) return -1;
+      if (o + 2 + segments.length > key.length || v[o] !== segments.length) return -1;
       for (let i = 0, il = segments.length; i < il; ++i) if (v[o + 1 + i] !== segments[i]) return -1;
-      o += 1 + segments.length;
+      if (v[o + 1 + segments.length] !== getCapVersion(r, caps[k], segments)) return -1;
+      o += 2 + segments.length;
     }
     return o;
   };

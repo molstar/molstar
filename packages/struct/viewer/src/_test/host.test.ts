@@ -4,6 +4,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -151,7 +152,10 @@ describe('embedding: a viewer in an element by one call', () => {
       pixelScale: 1.5,
       transparency: 'blended',
       pdbProvider: 'rcsb',
+      stats: true,
     });
+    // the canvas's display of frame times and memory, on for the run
+    expect(host.plugin.models.settings.get('device')).toMatchObject({ stats: { name: 'on' } });
     expect(host.viewer.shell.railShown.value).toBe(false);
     expect(host.viewer.theme.value).toBe('dark');
     expect(host.plugin.models.settings.get('device')).toMatchObject({ pixelScale: 1.5, transparency: 'blended' });

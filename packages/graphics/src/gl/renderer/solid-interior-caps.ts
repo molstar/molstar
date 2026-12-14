@@ -44,6 +44,7 @@ export interface SolidInteriorCapsHost {
     flag: Flag,
     passState: RenderState,
     segments?: readonly number[],
+    cap?: number,
   ) => void;
   /** whether `r` is drawn in `variant`, `boundingSphere` set */
   isVisible: (r: GraphicsRenderable, variant: GraphicsRenderVariant) => boolean;
@@ -102,7 +103,7 @@ export function createSolidInteriorCaps(host: SolidInteriorCapsHost): SolidInter
   ) => {
     ctx.clear({ stencil: 0 });
     setSolidInteriorPass(2, clipIndex);
-    drawObject(r, variant, Flag.SolidInteriorMark, getSolidInteriorMarkState(passState), segments);
+    drawObject(r, variant, Flag.SolidInteriorMark, getSolidInteriorMarkState(passState), segments, clipIndex);
   };
 
   const renderSolidInteriorFill = (
@@ -118,9 +119,9 @@ export function createSolidInteriorCaps(host: SolidInteriorCapsHost): SolidInter
     if (resolve) {
       // the OIT depth attachment is otherwise unused: resolve the nearest back face, then only draw that one
       ctx.clear({ depth: 0 });
-      drawObject(r, variant, Flag.SolidInteriorFill, resolve, segments);
+      drawObject(r, variant, Flag.SolidInteriorFill, resolve, segments, clipIndex);
     }
-    drawObject(r, variant, Flag.SolidInteriorFill, fill, segments);
+    drawObject(r, variant, Flag.SolidInteriorFill, fill, segments, clipIndex);
   };
 
   const solidInteriorEye = Vec3();

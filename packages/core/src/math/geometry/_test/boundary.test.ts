@@ -123,3 +123,37 @@ describe('boundary extrema', () => {
     expect(union.radius).toBeLessThan(loose.radius);
   });
 });
+
+describe("a boundary helper's sphere extents", () => {
+  it('include a sphere as the sphere itself does, with extrema, an extrema radius or neither', () => {
+    const a = getBoundary(points(40)).sphere;
+    const b = getBoundary(points(25, 30)).sphere;
+    const plain = Sphere3D.create(Vec3.create(4, 9, -3), 5);
+    const balls = Sphere3D.setExtrema(
+      Sphere3D.create(Vec3.create(-8, 0, 0), 6),
+      [Vec3.create(-12, 0, 0), Vec3.create(-4, 1, 0)],
+      2,
+    );
+    const spheres = [a, b, plain, balls];
+
+    const direct = new BoundaryHelper('98');
+    for (const s of spheres) direct.includeSphere(s);
+    direct.finishedIncludeStep();
+    for (const s of spheres) direct.radiusSphere(s);
+
+    const kept = new BoundaryHelper('98');
+    const extents = spheres.map((s) => kept.getSphereExtents(s));
+    // read again into the same extents: as made anew
+    kept.getSphereExtents(a, extents[1]);
+    kept.getSphereExtents(b, extents[1]);
+    for (const e of extents) kept.includeExtents(e);
+    kept.finishedIncludeStep();
+    for (const s of spheres) kept.radiusSphere(s);
+
+    const x = direct.getSphere();
+    const y = kept.getSphere();
+    expect(Array.from(y.center)).toEqual(Array.from(x.center));
+    expect(y.radius).toBe(x.radius);
+    expect(y.extrema).toEqual(x.extrema);
+  });
+});

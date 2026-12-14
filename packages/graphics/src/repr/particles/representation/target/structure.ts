@@ -36,7 +36,12 @@ export interface StructureTargetProps {
 }
 
 export function structureTargetUseImpostor(props: StructureTargetProps, graphics?: GraphicsContext): boolean {
-  return props.type !== 'blob-surface' && props.tryUseImpostor && checkSphereImpostorSupport(graphics);
+  // a cartoon where it is not drawn as one (sites, a backend without tubes): as spacefill
+  return (
+    (props.type === 'spacefill' || props.type === 'cartoon') &&
+    props.tryUseImpostor &&
+    checkSphereImpostorSupport(graphics)
+  );
 }
 
 /** The scale a size theme contributes to the target's own radii. */

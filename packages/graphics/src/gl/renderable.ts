@@ -66,6 +66,60 @@ const getNextRenderableId = idFactory();
 // from one owner can never equal a token from another, no coordination between owners needed.
 declare const frameBrand: unique symbol;
 export type Frame = { readonly [frameBrand]: never };
+
+/**
+ * A cap's surface as it cuts instances (`Renderable.renderSegments`): the camera's plane and frustum as an object is
+ * culled by (unscaled), the near plane's distance or the clip object (`clipObjects` and its index), and the frame (the
+ * lists of one kept for its passes)
+ */
+export type InstanceCut = {
+  readonly plane: Plane3D;
+  readonly frustum: Frustum3D;
+  readonly distance: number;
+  readonly clipObjects: Clip.Objects | undefined;
+  readonly clipIndex: number;
+  readonly frame: Frame;
+};
+
+/** the share of an instance's distance its level's range is widened by where a cap picks the level (`cutSegment`) */
+const CutLevelMargin = 1e-3;
+/**
+ * Up to as many instances a cell's are looked at one by one where the cell reaches past the distance range or, of levels
+ * of ranges, into more than one level (`SegmentedMdbList.cullSegment`): each of a larger cell's is drawn and dropped
+ * by the vertex stage
+ */
+const CellByInstanceMax = 4096;
+/** from as many instances an object's cap draws those in view alone (`SegmentedMdbList.cutSegment`) */
+const CutInViewInstances = 1024;
+
+const cutSphere = Sphere3D();
+const cutCenter = Vec3();
+
+/**
+ * The instances' spheres as drawn (x, y, z, radius an instance in draw order: `sphere` their invariant one, by the
+ * `transforms` and the object's transient one) into `out`, grown where short
+ */
+export function setInstanceSpheres(
+  out: Float32Array,
+  transforms: InstanceTransforms,
+  count: number,
+  sphere: Sphere3D,
+  objectTransform: Mat4 | undefined,
+) {
+  const spheres = out.length < count * 4 ? new Float32Array(count * 4) : out;
+  const o = objectTransform;
+  const moved = !!o && !Mat4.isIdentity(o);
+  const objectScale = moved ? Mat4.getMaxScaleOnAxis(o) : 1;
+  for (let k = 0, i = 0; k < count; ++k, i += 4) {
+    InstanceTransforms.getPoint(transforms, k, sphere.center, cutCenter);
+    if (moved) Vec3.transformMat4(cutCenter, cutCenter, o);
+    spheres[i] = cutCenter[0];
+    spheres[i + 1] = cutCenter[1];
+    spheres[i + 2] = cutCenter[2];
+    spheres[i + 3] = sphere.radius * InstanceTransforms.getMaxScale(transforms, k) * objectScale;
+  }
+  return spheres;
+}
 /** Mint a new frame token - call this whenever an owner starts a new logical "frame". */
 export function createFrame(): Frame {
   return {} as Frame;
@@ -220,6 +274,16 @@ export interface Renderable<T extends RenderableValues> {
   ) => void;
   /** `clipGhost`: of the ghost pass's lists, as `cull`'s */
   uncull: (lod: LodView, clipGhost?: boolean) => void;
+  /**
+   * of an object with members whose finer levels of detail are yet to be made (`MergedWants`): the ones this view wants
+   * told their owner, where it is drawn not culled (`cull` tells them itself)
+   */
+  tellWants?: (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) => void;
+  /**
+   * of an object whose members' owner goes by the view (`MergedWants.view`): told a view before anything is culled for
+   * it (`Scene.tellView`), what it changes of the members drawn in that view's frame
+   */
+  tellView?: (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) => void;
   /** the kernels its culling on the GPU dispatches (`prepareCull`), compiled ahead by preparing (`Renderer.collect`) */
   readonly cullKernels?: readonly KernelRequest[];
   /**
@@ -297,9 +361,20 @@ export interface Renderable<T extends RenderableValues> {
   getSegmentSpheres?: () => readonly Sphere3D[];
   /**
    * Draws the listed objects of those drawn together (`getSegmentSpheres`, ascending indices), each whole: the
-   * solid-interior caps of the members a cap cuts, not every member drawn
+   * solid-interior caps of the members a cap cuts, not every member drawn. With `cut` (the cap's surface): of the
+   * listed objects (all where none is listed) the instances it cuts alone, each at its level
    */
-  renderSegments?: (variant: GraphicsRenderVariant, globals: GlobalBindings, segments: readonly number[]) => void;
+  renderSegments?: (
+    variant: GraphicsRenderVariant,
+    globals: GlobalBindings,
+    segments: readonly number[],
+    cut?: InstanceCut,
+  ) => void;
+  /**
+   * A version of what `renderSegments` draws of `segments` with `cut` (the instances cut move with the view while the
+   * objects cut stay): a recording of its draws replays while it stays
+   */
+  getSegmentsVersion?: (segments: readonly number[], cut: InstanceCut) => number;
   /**
    * The cells of the objects drawn together (merged render objects' members) that change without an update of the
    * object (their marks) and that `update` reads: a change of them is a change of the object's values (`DrawTable`
@@ -486,6 +561,9 @@ function growMdbData(l: MultiDrawBaseData, min: number) {
  * CSS pixel covers (the last level's maximum `Infinity`),
  * converted to distances per view (`LodView`)
  */
+/** The count of a level that is all of a geometry's draw, whatever it is (`LodWholeCount`): read as it is drawn */
+export const LodWholeCount = 0x7fffffff;
+
 export type LodLevelsValue = [
   minDistance: number,
   maxDistance: number,
@@ -493,8 +571,23 @@ export type LodLevelsValue = [
   scale: number,
   /** the level's stride: it draws every stride-th item (`getLodItem`) */
   stride: number,
+  /** the level's first index or vertex (0 without): its draw's, `count` from there */
+  first?: number,
 ][] & {
   readonly pixelSize?: number;
+  /**
+   * each level a range of the indices of its own (a mesh's levels: `first` and `count`), not every stride-th item of
+   * the same ones: drawn by its range without a grid too; an instance at one level, chosen in the vertex stage
+   */
+  readonly ranges?: boolean;
+  /** with `ranges`: the share of a boundary's distance before it over which an instance fades to the next level */
+  readonly fade?: number;
+  /**
+   * with `ranges`, of a surface in the vertex arena whose levels are surfaces of their own (a page store's member): per
+   * level its surface's page table's base in the arena's table buffer (`segmentIsoTableBase`: by the list's level),
+   * each below 2^24 (a float's exact integers); `first` then its triangles' first index from the member's own
+   */
+  readonly isoBases?: readonly number[];
 };
 
 /** The largest distance of a level converted from pixel sizes (`LodView`), for an open end */
@@ -541,7 +634,8 @@ export namespace LodView {
       out[1] = max;
     } else if (view.depthScale > 0) {
       const k = view.depthScale;
-      out[0] = min / k;
+      // a level's instances fade in over a band before its range (`LodLevelsValue.fade`): culled and drawn from there
+      out[0] = (min / k) * (1 - (levels.fade ?? 0));
       out[1] = Math.min(max / k, MaxLodDistance);
     } else {
       const drawn = min <= view.pixelSize && view.pixelSize < max;
@@ -734,6 +828,7 @@ export interface SegmentedMdbList {
     stats: GraphicsStats,
     wholeSegmentFallback: boolean,
     clipGhost?: boolean,
+    spheres?: () => Float32Array,
   ) => boolean;
   /** append draw entries for the whole segment without culling */
   fullSegment: (values: CullValues, segment: CullSegment, lodLevels: LodLevelsValue | undefined) => void;
@@ -773,6 +868,17 @@ export interface SegmentedMdbList {
     sphere: Sphere3D,
     cameraPlane: Plane3D,
     frustum: Frustum3D,
+  ) => void;
+  /**
+   * Appends a draw an instance a cap's surface cuts (`cut`: the near plane, or a clip object), in the frustum, at its
+   * levels as `markedSegment`; `spheres` the instances' as drawn (`setInstanceSpheres`)
+   */
+  cutSegment: (
+    values: CullValues,
+    segment: CullSegment,
+    lodLevels: LodLevelsValue | undefined,
+    spheres: Float32Array,
+    cut: InstanceCut,
   ) => void;
 }
 
@@ -848,6 +954,32 @@ export function createSegmentedMdbList(): SegmentedMdbList {
   const lodMin: number[] = [];
   const lodMax: number[] = [];
   const lodCount: number[] = [];
+  /** a level's first index or vertex (`LodLevelsValue`'s `first`), after the segment's */
+  const lodFirst: number[] = [];
+  function setLevelDraws(lodLevels: LodLevelsValue | undefined, drawCount: number) {
+    const levelCount = lodLevels ? lodLevels.length : 0;
+    for (let j = 0; j < levelCount; ++j) {
+      lodFirst[j] = lodLevels![j][5] ?? 0;
+      // a level that is all of the draw (`LodWholeCount`): the draw's count as it is now; else its own (a merged
+      // member's as its buffers hold them, which its draw count may be ahead of)
+      const count = lodLevels![j][2];
+      lodCount[j] = count === LodWholeCount ? Math.max(0, drawCount - lodFirst[j]) : count;
+    }
+    // the levels it lacks of those the lists are of (a merged object's, its first member's: a member of fewer while
+    // its own changed and the members are not grouped again yet): all of its draw, not the segment before's ranges
+    for (let j = levelCount; j < lodMin.length; ++j) {
+      lodFirst[j] = 0;
+      lodCount[j] = drawCount;
+    }
+    return levelCount;
+  }
+  /** `emit` of level `j`'s range of a segment: its first vertex, or index (element offsets are in bytes, of 4) */
+  function emitLevel(j: number, first: number, offset: number, count: number, instances: number, base: number) {
+    // a level the segment has nothing of (a member's count: its geometry not drawn at it)
+    if (count === 0) return;
+    const f = lodFirst[j];
+    emit(list[j], first + f, offset + f * 4, count, instances, base);
+  }
 
   function prepare(
     lodCell: ValueCell<unknown> | undefined,
@@ -901,7 +1033,14 @@ export function createSegmentedMdbList(): SegmentedMdbList {
         if (uniformsNeedUpdate || created) {
           ValueCell.update(
             l.uniforms[0][1],
-            Vec4.set(l.uniforms[0][1].ref.value as Vec4, lodMin[j], lodMax[j], 0, lodLevels[j][3]),
+            Vec4.set(
+              l.uniforms[0][1].ref.value as Vec4,
+              lodMin[j],
+              lodMax[j],
+              // the band a level's instances fade over (a mesh's levels, by distance: `cull_level_instance_wgsl`)
+              lod.depthScale > 0 ? (lodLevels.fade ?? 0) : 0,
+              lodLevels[j][3],
+            ),
           );
           if (!segmented) ValueCell.updateIfChanged(l.uniforms[1][1], lodLevels[j][4] ?? 1);
         }
@@ -955,6 +1094,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     stats: GraphicsStats,
     wholeSegmentFallback: boolean,
     clipGhost = false,
+    spheres?: () => Float32Array,
   ): boolean {
     const drawCount = values.drawCount.ref.value;
     const instanceCount = values.instanceCount.ref.value;
@@ -964,8 +1104,8 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     const [minDistance, maxDistance] = values.uLod.ref.value;
     const hasLod = minDistance !== 0 || maxDistance !== 0;
 
-    const levelCount = lodLevels ? lodLevels.length : 0;
-    for (let j = 0; j < levelCount; ++j) lodCount[j] = lodLevels![j][2];
+    const levelCount = setLevelDraws(lodLevels, drawCount);
+    const ranges = lodLevels?.ranges === true;
     const clip = getCullClipObjects(values);
 
     if (!hasInstanceCells(values)) {
@@ -995,9 +1135,11 @@ export function createSegmentedMdbList(): SegmentedMdbList {
         // whichever level(s) match (keeps the level's uLod min/max
         // correct, matches the plain render path's full-detail draw for
         // ungridded objects, see the `hasInstanceCells` bail in createRenderable's cull)
+        // levels of ranges (a mesh's): each its own indices, drawn by them here too
         for (let j = 0, jl = lodLevels.length; j < jl; ++j) {
           if (d + b.radius < lodMin[j] || d - b.radius > lodMax[j]) continue;
-          emit(list[j], first, offset, drawCount, instanceCount, instanceBase);
+          if (ranges) emitLevel(j, first, offset, lodCount[j], instanceCount, instanceBase);
+          else emit(list[j], first, offset, drawCount, instanceCount, instanceBase);
         }
       } else {
         emit(list[0], first, offset, drawCount, instanceCount, instanceBase);
@@ -1013,6 +1155,57 @@ export function createSegmentedMdbList(): SegmentedMdbList {
       ? getGridClipClasses(cullGrid, clip, values.clipObjects!.ref.version, getCullClipShrink(values))
       : undefined;
     setCullPlanes(frustum, cameraPlane);
+
+    /**
+     * a cell's `count` instances from `begin`, its sphere from `dMin` to `dMax` of the camera, at their levels;
+     * `contained` in the frustum whole
+     */
+    const emitCell = (begin: number, count: number, dMin: number, dMax: number, contained: boolean) => {
+      let reached = 0;
+      if (lodLevels) {
+        for (let j = 0; j < levelCount; ++j) if (dMax >= lodMin[j] && dMin <= lodMax[j]) reached++;
+      }
+      // one by one where the cell is not within the distance range or one level of ranges: its instances past them
+      // are not drawn (a draw's vertices run to be dropped: `cull_level_instance`), each at its one level as a cap's
+      // (`cutSegment`); `spheres` the instances' as drawn
+      if (
+        spheres !== undefined &&
+        count <= CellByInstanceMax &&
+        ((hasLod && (dMin < minDistance || dMax > maxDistance)) || (ranges && reached > 1))
+      ) {
+        const sp = spheres();
+        for (let i = begin, il = begin + count; i < il; ++i) {
+          const x = sp[i * 4];
+          const y = sp[i * 4 + 1];
+          const z = sp[i * 4 + 2];
+          const r = sp[i * 4 + 3];
+          const d = cullCameraDistance(x, y, z);
+          if (hasLod && (d + r < minDistance || d - r > maxDistance)) continue;
+          if (!contained && !intersectsCullFrustum(x, y, z, r)) continue;
+          if (!lodLevels) {
+            emit(list[0], first, offset, drawCount, 1, instanceBase + i);
+            continue;
+          }
+          const nearest = d - r > 0 ? d - r : 0;
+          const margin = CutLevelMargin * (nearest + r);
+          for (let j = 0; j < levelCount; ++j) {
+            if (ranges) {
+              if (lodCount[j] === 0 || nearest < lodMin[j] - margin || nearest > lodMax[j] + margin) continue;
+            } else if (d + r < lodMin[j] || d - r > lodMax[j]) continue;
+            emitLevel(j, first, offset, lodCount[j], 1, instanceBase + i);
+          }
+        }
+        return;
+      }
+      if (lodLevels) {
+        for (let j = 0; j < levelCount; ++j) {
+          if (dMax < lodMin[j] || dMin > lodMax[j]) continue;
+          emitLevel(j, first, offset, lodCount[j], count, instanceBase + begin);
+        }
+      } else {
+        emit(list[0], first, offset, drawCount, count, instanceBase + begin);
+      }
+    };
 
     for (let k = 0; k < batchCount; ++k) {
       // batchCell is serial after the grid reorder, cells of a batch are consecutive
@@ -1060,16 +1253,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
         const count = cellOffsets[cBegin + 1] - begin;
         if (count === 0) continue;
 
-        if (lodLevels) {
-          const dMax = bd + br;
-          const dMin = bd - br;
-          for (let j = 0; j < levelCount; ++j) {
-            if (dMax < lodMin[j] || dMin > lodMax[j]) continue;
-            emit(list[j], first, offset, lodCount[j], count, instanceBase + begin);
-          }
-        } else {
-          emit(list[0], first, offset, drawCount, count, instanceBase + begin);
-        }
+        emitCell(begin, count, bd - br, bd + br, false);
         continue;
       }
 
@@ -1099,8 +1283,8 @@ export function createSegmentedMdbList(): SegmentedMdbList {
             const begin = cellOffsets[cBegin];
             const count = cellOffsets[cEnd] - begin;
             if (count > 0) {
-              const vertices = lodLevels ? lodCount[level] : drawCount;
-              emit(list[level], first, offset, vertices, count, instanceBase + begin);
+              if (lodLevels) emitLevel(level, first, offset, lodCount[level], count, instanceBase + begin);
+              else emit(list[level], first, offset, drawCount, count, instanceBase + begin);
             }
             continue;
           }
@@ -1136,16 +1320,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
           continue;
         }
 
-        if (lodLevels) {
-          const dMax = d + r;
-          const dMin = d - r;
-          for (let j = 0; j < levelCount; ++j) {
-            if (dMax < lodMin[j] || dMin > lodMax[j]) continue;
-            emit(list[j], first, offset, lodCount[j], count, instanceBase + begin);
-          }
-        } else {
-          emit(list[0], first, offset, drawCount, count, instanceBase + begin);
-        }
+        emitCell(begin, count, d - r, d + r, batchContained);
       }
     }
     return true;
@@ -1157,8 +1332,10 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     if (drawCount === 0 || instanceCount === 0) return;
 
     if (lodLevels) {
-      for (let j = 0, jl = lodLevels.length; j < jl; ++j) {
-        emit(list[j], segment.first, segment.offset, lodLevels[j][2], instanceCount, segment.instanceBase);
+      // every level's draw of every instance: the vertex stage drops those not a level's
+      const levelCount = setLevelDraws(lodLevels, drawCount);
+      for (let j = 0; j < levelCount; ++j) {
+        emitLevel(j, segment.first, segment.offset, lodCount[j], instanceCount, segment.instanceBase);
       }
     } else {
       emit(list[0], segment.first, segment.offset, drawCount, instanceCount, segment.instanceBase);
@@ -1184,8 +1361,8 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     const [minDistance, maxDistance] = values.uLod.ref.value;
     const hasLod = minDistance !== 0 || maxDistance !== 0;
     // gridless segments are drawn at full detail at their levels (`cullSegment`)
-    const gridless = !hasInstanceCells(values);
-    const levelCount = lodLevels ? lodLevels.length : 0;
+    const gridless = !hasInstanceCells(values) && !lodLevels?.ranges;
+    const levelCount = setLevelDraws(lodLevels, drawCount);
     setCullPlanes(frustum, cameraPlane);
     // as drawn: the transient transform after the instances'
     const o = values.uObjectTransform?.ref.value;
@@ -1214,12 +1391,114 @@ export function createSegmentedMdbList(): SegmentedMdbList {
       if (lodLevels) {
         for (let j = 0; j < levelCount; ++j) {
           if (d + r < lodMin[j] || d - r > lodMax[j]) continue;
-          emit(list[j], first, offset, gridless ? drawCount : lodLevels[j][2], 1, instanceBase + k);
+          if (gridless) emit(list[j], first, offset, drawCount, 1, instanceBase + k);
+          else emitLevel(j, first, offset, lodCount[j], 1, instanceBase + k);
         }
       } else {
         emit(list[0], first, offset, drawCount, 1, instanceBase + k);
       }
     }
+  }
+
+  function cutSegment(
+    values: CullValues,
+    segment: CullSegment,
+    lodLevels: LodLevelsValue | undefined,
+    spheres: Float32Array,
+    cut: InstanceCut,
+  ) {
+    const drawCount = values.drawCount.ref.value;
+    const instanceCount = values.instanceCount.ref.value;
+    if (drawCount === 0 || instanceCount === 0) return;
+
+    const { first, offset, instanceBase } = segment;
+    const [minDistance, maxDistance] = values.uLod.ref.value;
+    const hasLod = minDistance !== 0 || maxDistance !== 0;
+    const gridless = !hasInstanceCells(values) && !lodLevels?.ranges;
+    const levelCount = setLevelDraws(lodLevels, drawCount);
+    if (lodLevels?.ranges) {
+      // drawn at none of its levels (a level that is a geometry of its own, another drawn in its place): no instance
+      // of it looked at
+      let drawn = false;
+      for (let j = 0; j < levelCount && !drawn; ++j) drawn = lodCount[j] > 0;
+      if (!drawn) return;
+    }
+    setCullPlanes(cut.frustum, cut.plane);
+    const px = cullPlanes[24];
+    const py = cullPlanes[25];
+    const pz = cullPlanes[26];
+    const pw = cullPlanes[27];
+    const { clipObjects, clipIndex, distance } = cut;
+    // those in view alone of many (a list's copies along the whole of the plane, each at its finest level); of a few
+    // all the surface cuts: they stay as the view turns, and a recording of the draws with them (draw lists)
+    const inView = instanceCount > CutInViewInstances;
+    const exact = lodLevels?.ranges === true;
+    const cutInstance = (k: number) => {
+      const i = k * 4;
+      const x = spheres[i];
+      const y = spheres[i + 1];
+      const z = spheres[i + 2];
+      const r = spheres[i + 3];
+      const d = px * x + py * y + pz * z + pw;
+      if (clipObjects) {
+        Vec3.set(cutSphere.center, x, y, z);
+        cutSphere.radius = r;
+        if (!Clip.canIntersectSphere(clipObjects, clipIndex, cutSphere)) return;
+      } else if (d - r >= distance || d + r < distance) return;
+      if (inView && !intersectsCullFrustum(x, y, z, r)) return;
+      if (hasLod && (d + r < minDistance || d - r > maxDistance)) return;
+      if (lodLevels) {
+        // levels of ranges: the one level the vertex stage draws the instance at (by its sphere's nearest point,
+        // `cull_level_instance`; within a margin for the numbers' difference), not every level its sphere reaches:
+        // the others' draws would run their vertices to drop them, of the instances nearest and finest
+        const nearest = d - r > 0 ? d - r : 0;
+        const margin = CutLevelMargin * (nearest + r);
+        for (let j = 0; j < levelCount; ++j) {
+          if (exact) {
+            if (lodCount[j] === 0 || nearest < lodMin[j] - margin || nearest > lodMax[j] + margin) continue;
+          } else if (d + r < lodMin[j] || d - r > lodMax[j]) continue;
+          if (gridless) emit(list[j], first, offset, drawCount, 1, instanceBase + k);
+          else emitLevel(j, first, offset, lodCount[j], 1, instanceBase + k);
+        }
+      } else {
+        emit(list[0], first, offset, drawCount, 1, instanceBase + k);
+      }
+    };
+    // the near plane's cut of many in a grid: by its batches and cells (their spheres hold their instances', which
+    // are consecutive), a few of them at the plane in the frustum; every level's object of a list walks its copies
+    // a grid not built yet (a member culled on the GPU keeps its pending one) holds no batches: every instance then
+    const grid = inView && !clipObjects && hasInstanceCells(values) ? getCullGrid(values) : undefined;
+    if (grid && grid.batchCount > 0) {
+      const { cellOffsets, cellSpheres, batchOffsets, batchSpheres, batchCount } = grid;
+      for (let b = 0; b < batchCount; ++b) {
+        const cBegin = batchOffsets[b];
+        const cEnd = batchOffsets[b + 1];
+        if (cEnd === cBegin) continue;
+        const bx = batchSpheres[b * 4];
+        const by = batchSpheres[b * 4 + 1];
+        const bz = batchSpheres[b * 4 + 2];
+        const br = batchSpheres[b * 4 + 3];
+        const bd = px * bx + py * by + pz * bz + pw;
+        if (bd - br >= distance || bd + br < distance || !intersectsCullFrustum(bx, by, bz, br)) continue;
+        for (let c = cBegin; c < cEnd; ++c) {
+          const begin = cellOffsets[c];
+          const end = cellOffsets[c + 1];
+          if (end === begin) continue;
+          if (cEnd - cBegin > 1) {
+            const x = cellSpheres[c * 4];
+            const y = cellSpheres[c * 4 + 1];
+            const z = cellSpheres[c * 4 + 2];
+            const r = cellSpheres[c * 4 + 3];
+            const d = px * x + py * y + pz * z + pw;
+            if (d - r >= distance || d + r < distance || !intersectsCullFrustum(x, y, z, r)) continue;
+          }
+          for (let k = begin; k < end; ++k) cutInstance(k);
+        }
+      }
+      return;
+    }
+    // every instance, a few of them cut
+    for (let k = 0; k < instanceCount; ++k) cutInstance(k);
   }
 
   // an expanded object's poses (`expandedSegment`): the levels each is drawn at (a bit a level), the poses a level
@@ -1251,7 +1530,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     const { count, spheres } = expansion;
     const levelCount = lodLevels ? lodLevels.length : 1;
     for (let j = 0; j < levelCount; ++j) levelPoses[j] = 0;
-    if (lodLevels) for (let j = 0; j < levelCount; ++j) lodCount[j] = lodLevels[j][2];
+    setLevelDraws(lodLevels, drawCount);
     // without a view the template whole: its coarse levels' objects none
     if (drawCount === 0 || n === 0 || count === 0 || (!frustum && expansion.level !== 0)) {
       return { order, count: 0, shared: undefined, sharedCount: 0 };
@@ -1305,7 +1584,10 @@ export function createSegmentedMdbList(): SegmentedMdbList {
           const l = list[j];
           ValueCell.updateIfChanged(l.uniforms[l.uniforms.length - 1][1] as ValueCell<number>, levelFrom[j]);
           const seen = levelTo[j] - levelFrom[j];
-          if (seen > 0) emit(l, 0, 0, lodLevels ? lodCount[j] : drawCount, n * seen, 0);
+          if (seen > 0) {
+            if (lodLevels) emitLevel(j, 0, 0, lodCount[j], n * seen, 0);
+            else emit(l, 0, 0, drawCount, n * seen, 0);
+          }
         }
         const shared = getCopyOrderImage(expansion.copies);
         return { order, count: total, shared, sharedCount: last };
@@ -1317,7 +1599,8 @@ export function createSegmentedMdbList(): SegmentedMdbList {
         ValueCell.updateIfChanged(l.uniforms[l.uniforms.length - 1][1] as ValueCell<number>, cursor);
         const seen = levelTo[j] - levelFrom[j];
         if (seen > 0) {
-          emit(l, 0, 0, lodLevels ? lodCount[j] : drawCount, n * seen, 0);
+          if (lodLevels) emitLevel(j, 0, 0, lodCount[j], n * seen, 0);
+          else emit(l, 0, 0, drawCount, n * seen, 0);
           order.set(sorted.subarray(levelFrom[j], levelTo[j]), cursor);
         }
         cursor += seen;
@@ -1390,7 +1673,10 @@ export function createSegmentedMdbList(): SegmentedMdbList {
       ValueCell.updateIfChanged(l.uniforms[l.uniforms.length - 1][1] as ValueCell<number>, total);
       levelCursors[j] = total;
       const seen = levelPoses[j];
-      if (seen > 0) emit(l, 0, 0, lodLevels ? lodCount[j] : drawCount, n * seen, 0);
+      if (seen > 0) {
+        if (lodLevels) emitLevel(j, 0, 0, lodCount[j], n * seen, 0);
+        else emit(l, 0, 0, drawCount, n * seen, 0);
+      }
       total += seen;
     }
     if (order.length < total) order = new Uint32Array(Math.max(total, (total * 3) >> 1));
@@ -1401,7 +1687,7 @@ export function createSegmentedMdbList(): SegmentedMdbList {
     return { order, count: total, shared: undefined, sharedCount: 0 };
   }
 
-  return { list, prepare, append: emit, cullSegment, fullSegment, markedSegment, expandedSegment };
+  return { list, prepare, append: emit, cullSegment, fullSegment, markedSegment, cutSegment, expandedSegment };
 }
 
 /**
@@ -1603,6 +1889,9 @@ export function createRenderable<T extends GraphicsRenderableValues>(
   const cullCells = getCullCells(cullValues);
   if (expanded) cullCells.push(expanded.instanceExpansion);
 
+  /** levels that are ranges of its indices (a mesh's, `LodLevelsValue.ranges`): never drawn by all of them */
+  const hasLevelRanges = () => (cullValues.lodLevels?.ref.value as LodLevelsValue | undefined)?.ranges === true;
+
   /** the poses `set`'s lists draw: culled by its view (all of them without one, `frustum` undefined) */
   function expand(
     lod: LodView,
@@ -1666,6 +1955,31 @@ export function createRenderable<T extends GraphicsRenderableValues>(
     return true;
   }
 
+  /** the instances' spheres as drawn (`setInstanceSpheres`), made where a cull looks at a cell's one by one */
+  let instanceSpheres: Float32Array = new Float32Array(0);
+  const instanceSpheresKey = [-1, -1, -1, -1, -1];
+  const getInstanceSpheres = () => {
+    const count = values.instanceCount.ref.value;
+    const key = [
+      values.aTransform.ref.version,
+      values.aInstance.ref.version,
+      values.uObjectTransform.ref.version,
+      values.invariantBoundingSphere.ref.version,
+      count,
+    ];
+    if (key.some((v, i) => v !== instanceSpheresKey[i])) {
+      instanceSpheres = setInstanceSpheres(
+        instanceSpheres,
+        getObjectTransforms(values as unknown as TransformValues),
+        count,
+        values.invariantBoundingSphere.ref.value,
+        values.uObjectTransform.ref.value,
+      );
+      for (let i = 0; i < key.length; ++i) instanceSpheresKey[i] = key[i];
+    }
+    return instanceSpheres;
+  };
+
   const cull = (
     cameraPlane: Plane3D,
     frustum: Frustum3D,
@@ -1688,9 +2002,12 @@ export function createRenderable<T extends GraphicsRenderableValues>(
     if (cullValues.drawCount.ref.value === 0) return;
     if (cullValues.instanceCount.ref.value === 0) return;
     const grid = cullValues.instanceGrid.ref.value;
-    if (!hasInstanceCells(cullValues)) return;
+    // without a grid drawn whole, not by lists; but levels of ranges (a mesh's) by the range of the level its sphere
+    // reaches: all its indices are every level's
+    const cells = hasInstanceCells(cullValues);
+    if (!cells && !hasLevelRanges()) return;
 
-    const lodLevels = set.mdb.prepare(cullValues.lodLevels, grid.cellCount, false, lod);
+    const lodLevels = set.mdb.prepare(cullValues.lodLevels, cells ? grid.cellCount : 1, false, lod);
     set.mdb.cullSegment(
       cullValues,
       ZeroCullSegment,
@@ -1699,8 +2016,9 @@ export function createRenderable<T extends GraphicsRenderableValues>(
       frustum,
       isOccluded,
       stats,
-      false,
+      !cells,
       clipGhost,
+      getInstanceSpheres,
     );
 
     set.cullEnabled = true;
@@ -1807,6 +2125,14 @@ export function createRenderable<T extends GraphicsRenderableValues>(
       if (expanded) {
         // drawn by its every pose (its lists alone draw it expanded)
         expand(lod, undefined, undefined, null, undefined, clipGhost);
+        set.drawVersion = getDrawVersion();
+        return;
+      }
+      if (hasLevelRanges()) {
+        // every level's range (`fullSegment`: the vertex stage draws an instance at one), by a list as a culled one's
+        const lodLevels = set.mdb.prepare(cullValues.lodLevels, 1, false, lod);
+        set.mdb.fullSegment(cullValues, ZeroCullSegment, lodLevels);
+        set.cullEnabled = true;
         set.drawVersion = getDrawVersion();
         return;
       }

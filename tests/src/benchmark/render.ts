@@ -1655,6 +1655,169 @@ export const MergingMemoryCases: BenchmarkCase<RenderInput>[] = [
   }),
 ];
 
+/** A cartoon's segments along a residue and around its profile, by name: the qualities' and the params' defaults */
+const CartoonDetails = {
+  lowest: { quality: 'lowest' },
+  low: { quality: 'low' },
+  medium: { quality: 'medium' },
+  default: { quality: 'custom', linearSegments: 8, radialSegments: 16 },
+  'default-levels': { quality: 'custom', linearSegments: 8, radialSegments: 16, lodTolerance: 2 },
+  'default-levels-demand': {
+    quality: 'custom',
+    linearSegments: 8,
+    radialSegments: 16,
+    lodTolerance: 2,
+    lodOnDemand: true,
+  },
+  // the trace built at a coarser level's segments, for the tube's levels below
+  'built-4-8': { quality: 'custom', linearSegments: 4, radialSegments: 8 },
+  'built-2-4': { quality: 'custom', linearSegments: 2, radialSegments: 4 },
+  'built-1-2': { quality: 'custom', linearSegments: 1, radialSegments: 2 },
+  // the trace as a tube drawn from its control points, at each of its levels (8/16, 4/8, 2/4, 1/2)
+  'tube-0': { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'custom', tubeLevel: 0 },
+  'tube-1': { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'custom', tubeLevel: 1 },
+  'tube-2': { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'custom', tubeLevel: 2 },
+  'tube-3': { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'custom', tubeLevel: 3 },
+  'tube-4': { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'custom', tubeLevel: 4 },
+  // a chain at the level of its distance: from the finest grid on, and from its auto quality's
+  'tube-levels': { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'custom', tubeLevel: 0, lodTolerance: 2 },
+  'tube-levels-auto': { visuals: ['polymer-trace'], tryUseGpu: true, quality: 'auto', lodTolerance: 2 },
+} as const;
+
+/** the views of `MeshLodBaselineCases`: from inside or not, at 3840x2160 or the benchmark's size */
+const MeshLodViews = [
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+] as const;
+const MeshLodLargeSize = { width: 3840, height: 2160 };
+
+/**
+ * What levels of detail of meshes would be measured against (`--filter 'mesh-lod/*'`, with `--byte-notes`; `3j3q.bcif`
+ * in `.benchmark/`, 1356 chains): 3j3q as a cartoon at one detail for all of it (`lowest` is its auto quality; `default`
+ * the params' own segments; `default-levels` those with coarser levels of detail by the distance, `-demand` the finer
+ * ones made as a view wants them; `built-L-R` built at those segments; `tube-N` drawn from control points at level N, `tube-levels` a chain at the level of its distance),
+ * and as Gaussian surfaces on the GPU at one grid for all of it; whole, and from
+ * inside the capsid turning (`-inside`: 0.1 of the distance, a cull a frame); each at 3840x2160 too (`-4k`)
+ */
+export const MeshLodBaselineCases: BenchmarkCase<RenderInput>[] = MeshLodViews.flatMap(([inside, large]) => {
+  const view = { ...(inside ? { zoom: 0.1, rotate: true } : {}), ...(large ? { size: MeshLodLargeSize } : {}) };
+  const where = `${inside ? ', from inside, turning' : ', whole'}${large ? ', at 3840x2160' : ''}`;
+  const suffix = `${inside ? '-inside' : ''}${large ? '-4k' : ''}`;
+  return [
+    ...(Object.keys(CartoonDetails) as (keyof typeof CartoonDetails)[]).map((detail) =>
+      renderCase(`mesh-lod/3j3q-cartoon-${detail}${suffix}`, `3j3q as cartoon, ${detail}${where}`, async () => {
+        const s = await getBenchmarkEntry('3j3q.bcif');
+        return {
+          ...view,
+          setupNotes: true,
+          byteNotes: true,
+          scene: (g) =>
+            Promise.all([structureRepr(g, CartoonRepresentationProvider, s, CartoonDetails[detail] as never)]),
+        };
+      }),
+    ),
+    // long chains (4v5a, `.benchmark/`: 84 units, up to 2767 residues): a tube's made in pieces
+    ...(['default', 'default-levels', 'tube-1', 'tube-levels'] as const).map((detail) =>
+      renderCase(`mesh-lod/4v5a-cartoon-${detail}${suffix}`, `4v5a as cartoon, ${detail}${where}`, async () => {
+        const s = await getBenchmarkEntry('4v5a.bcif');
+        return {
+          ...view,
+          setupNotes: true,
+          byteNotes: true,
+          scene: (g) =>
+            Promise.all([structureRepr(g, CartoonRepresentationProvider, s, CartoonDetails[detail] as never)]),
+        };
+      }),
+    ),
+    // at one grid for all, and (`-levels`) from 1 Å with the coarser grids by the distance
+    ...([8, 4, 2, 1, 'levels'] as const).map((setting) =>
+      renderCase(
+        `mesh-lod/3j3q-gaussian-res${setting === 'levels' ? '1-levels' : setting}${suffix}`,
+        `3j3q as Gaussian surfaces (a unit each) at ${setting === 'levels' ? '1 Å and coarser by the distance' : `${setting} Å`}${where}`,
+        async () => {
+          const s = await getBenchmarkEntry('3j3q.bcif');
+          const resolution = setting === 'levels' ? 1 : setting;
+          const lodTolerance = setting === 'levels' ? 2 : 0;
+          const props = { quality: 'custom', resolution, adjustResolution: false, lodTolerance };
+          return {
+            ...view,
+            setupNotes: true,
+            byteNotes: true,
+            objectNotes: true,
+            scene: (g) => Promise.all([structureRepr(g, GaussianSurfaceRepresentationProvider, s, props as never)]),
+          };
+        },
+      ),
+    ),
+    // molecular surfaces at 1 Å for all, and (`-levels`) with the coarser grids by the distance
+    ...([1, 'levels'] as const).map((setting) =>
+      renderCase(
+        `mesh-lod/3j3q-molecular-res1${setting === 'levels' ? '-levels' : ''}${suffix}`,
+        `3j3q as molecular surfaces (a unit each) at 1 Å${setting === 'levels' ? ' and coarser by the distance' : ''}${where}`,
+        async () => {
+          const s = await getBenchmarkEntry('3j3q.bcif');
+          const props = { quality: 'custom', resolution: 1, lodTolerance: setting === 'levels' ? 2 : 0 };
+          return {
+            ...view,
+            setupNotes: true,
+            byteNotes: true,
+            objectNotes: true,
+            scene: (g) => Promise.all([structureRepr(g, MolecularSurfaceRepresentationProvider, s, props as never)]),
+          };
+        },
+      ),
+    ),
+  ];
+});
+
+/**
+ * PetWorld's particle targets as blob or Gaussian surfaces, the latter made on the CPU or (`-gpu`) on the GPU (needs `postsynstubby_2-no_bonds.bcif` in `.benchmark/`), their quality
+ * by their size or medium, one grid a target or (`-levels`) coarser ones too by a copy's distance; whole or from 0.3 of
+ * the distance, or (`-close`) from 0.05 of it, rotating
+ */
+export const MeshLodTargetCases: BenchmarkCase<RenderInput>[] = (['blob', 'gaussian', 'gaussian-gpu'] as const).flatMap(
+  (surface) =>
+    (['auto', 'medium'] as const).flatMap((quality) =>
+      [undefined, 0.3, 0.05].flatMap((zoom) =>
+        [0, 4].flatMap((tolerance) =>
+          [true, false].map((solidInterior) =>
+            renderCase(
+              `mesh-lod/postsyn-${surface}-${quality}${zoom ? (zoom < 0.1 ? '-close' : '-zoom') : ''}${tolerance ? '-levels' : '-plain'}${solidInterior ? '' : '-hollow'}`,
+              `postsynstubby_2's targets as ${surface} surfaces, quality ${quality}${zoom ? `, from ${zoom} of the distance` : ''}, rotating${tolerance ? `; levels of detail at a tolerance of ${tolerance}` : ''}${solidInterior ? '' : '; no solid interior'}`,
+              async () => {
+                const list = await getPostsyn();
+                const { structure } = PD.getDefaultValues(ParticleTargetRepresentationParams);
+                return {
+                  zoom,
+                  rotate: true,
+                  setupNotes: true,
+                  byteNotes: true,
+                  objectNotes: true,
+                  scene: (g) =>
+                    Promise.all([
+                      postsynViewerRepr(g, list, {
+                        structure: {
+                          ...structure,
+                          // `-gpu`: extracted on the GPU, with levels the finer ones as a view draws them
+                          type: surface === 'blob' ? 'blob-surface' : 'gaussian-surface',
+                          tryUseGpu: surface === 'gaussian-gpu',
+                          quality,
+                          lodTolerance: tolerance,
+                          solidInterior,
+                        },
+                      }),
+                    ]),
+                };
+              },
+            ),
+          ),
+        ),
+      ),
+    ),
+);
+
 /**
  * A still frame of many molecular surfaces at resolution 1: 1000 chains of 200 atoms, 10 k of 50 (the target scale:
  * beyond, the JS heap a unit retains, about 85 KB, is the limit), each a surface in the vertex arena (WebGPU's GPU

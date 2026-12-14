@@ -17,6 +17,7 @@ import {
   type ParticleList,
   ParticleRotations,
   ParticleSites,
+  ParticleSiteTrace,
   ParticleTarget,
   ParticleValues,
 } from '../../../model/particles/particle-list.js';
@@ -70,6 +71,16 @@ function createList(options: { roundedRadii?: boolean } = {}): ParticleList {
     radii: Float32Array.from([1.7, 1.55, 1.52]),
     label: 'A',
     chains: { offsets: Int32Array.from([0, 2, 3]), labels: ['A', 'B'] },
+    // a chain of two points and one of one
+    trace: {
+      count: 3,
+      positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 2, 0]),
+      directions: Float32Array.from([0, 0, 1, 0, -1, 0, 0.6, 0, -0.8]),
+      kinds: Uint8Array.from([ParticleSiteTrace.Kind.Helix, ParticleSiteTrace.Kind.Sheet, ParticleSiteTrace.Kind.Coil]),
+      caps: Uint8Array.from([1, 2 | 4, 1 | 2]),
+      before: Uint8Array.from([0, 1, 0]),
+      after: Uint8Array.from([1, 0, 0]),
+    },
   };
   const sites9 = { count: 1, positions: Float32Array.from([3, 3, 3]), radii: Float32Array.from([2]) };
   const score = Float32Array.from([0.5, 0.25, 1, 0, 0.75, 0.125, 0.875]);
@@ -288,6 +299,19 @@ describe('particle pack', () => {
     expect(Array.from(nine.sites.positions)).toEqual([3, 3, 3]);
     expect(Array.from(ParticleTarget.getCenter(nine)!)).toEqual([3, 3, 3]);
     expect(nine.sites.chains).toBeUndefined();
+    // the trace as it was: its points as the sites are quantized, its directions to about a degree; kept coarsened
+    const trace = five.sites.trace!;
+    expect(trace.count).toBe(3);
+    expectClose(trace.positions, [0, 0, 0, 1, 0, 0, 0, 2, 0], 1 / 32767);
+    expectClose(trace.directions, [0, 0, 1, 0, -1, 0, 0.6, 0, -0.8], 0.02);
+    expect(Array.from(trace.kinds)).toEqual([1, 2, 0]);
+    expect(Array.from(trace.caps)).toEqual([1, 6, 3]);
+    expect(Array.from(trace.before)).toEqual([0, 1, 0]);
+    expect(Array.from(trace.after)).toEqual([1, 0, 0]);
+    expect(ParticleSites.coarsen(five.sites, 2).trace).toBe(trace);
+    expect(ParticleSites.withTrace(five.sites, undefined).trace).toBeUndefined();
+    expect(nine.sites.trace).toBeUndefined();
+    expect(readParticlePack(bytes).document.blocks.find((b) => b.name === 'site.trace')!.count).toBe(3);
 
     expect(read.getParticleLabel(0)).toBe('Particle 1 · ent0 · target five');
     expect(ParticlePackFormat.is(read.sourceData)).toBe(true);

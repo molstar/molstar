@@ -75,7 +75,8 @@ export class RayHelper {
     const frame = createFrame();
     // no pass open yet: GPU culling for this camera of the objects culled on the GPU
     if (this.renderBuilder.drawing) {
-      renderer.update(camera, scene, frame);
+      // a ray's view asks for nothing: the objects that go by a view keep the drawn one's
+      renderer.update(camera, scene, frame, false, false);
       renderer.prepareCullView(scene.primitives);
       // and the overlay's and the screen layer's for their cameras of it
       prepareLayerCulls(renderer, camera, helper, frame);

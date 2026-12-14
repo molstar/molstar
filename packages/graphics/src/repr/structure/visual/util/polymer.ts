@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { getPolymerRanges } from '@molstar/model/props/computed/polymer-trace/trace-iterator';
 import {
   Unit,
   type ElementIndex,
@@ -33,7 +34,7 @@ export {
   AtomicPolymerTraceIterator,
   CoarsePolymerTraceIterator,
   PolymerTraceIterator,
-} from './polymer/trace-iterator.js';
+} from '@molstar/model/props/computed/polymer-trace/trace-iterator';
 export * from './polymer/curve-segment.js';
 
 export const StandardTension = 0.5;
@@ -42,16 +43,7 @@ export const StandardShift = 0.5;
 export const NucleicShift = 0.3;
 export const OverhangFactor = 2;
 
-export function getPolymerRanges(unit: Unit): SortedRanges<ElementIndex> {
-  switch (unit.kind) {
-    case Unit.Kind.Atomic:
-      return unit.model.atomicRanges.polymerRanges;
-    case Unit.Kind.Spheres:
-      return unit.model.coarseHierarchy.spheres.polymerRanges;
-    case Unit.Kind.Gaussians:
-      return unit.model.coarseHierarchy.gaussians.polymerRanges;
-  }
-}
+export { getPolymerRanges };
 
 export function getGapRanges(unit: Unit): SortedRanges<ElementIndex> {
   switch (unit.kind) {

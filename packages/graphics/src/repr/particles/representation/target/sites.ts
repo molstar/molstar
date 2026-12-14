@@ -38,7 +38,27 @@ import { computeMarchingCubesMesh } from '@molstar/graphics/geo/util/marching-cu
 import type { VisualContext } from '../../../visual.js';
 import { computePositionBlobSurface, DefaultBlobDensityProps } from '../../../structure/visual/util/blob-surface.js';
 import { getSizeScale, type StructureTargetProps, structureTargetUseImpostor } from './structure.js';
-import type { BlobSurfaceTargetProps } from './blob-surface.js';
+import { type BlobSurfaceTargetProps, setBlobSurfaceTargetLevels } from './blob-surface.js';
+import {
+  type GaussianSurfaceTargetProps,
+  GaussianSurfaceTargetLevelGrids,
+  createGaussianDensitySurface,
+  createGaussianSurfaceTargetTextureMesh,
+} from './gaussian-surface.js';
+import { getSitesSurfaceMaxGrid, setTargetSurfaceLevels } from './surface-levels.js';
+import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
+import { GaussianDensityCPU } from '@molstar/core/math/geometry/gaussian-density/cpu';
+import { calcMolecularSurface } from '@molstar/core/math/geometry/molecular-surface';
+import { Task } from '@molstar/core/task';
+import { getMolecularSurfaceComputeInput } from '../../../structure/visual/util/molecular-surface.js';
+import {
+  createMolecularSurfaceTargetLevel,
+  createMolecularSurfaceTargetTextureMesh,
+  MolecularSurfaceTargetLevelGrids,
+  type MolecularSurfaceTargetProps,
+} from './molecular-surface.js';
+import { DefaultGaussianDensityProps } from '../../../structure/visual/util/gaussian.js';
+import { getDenseFieldResolution, getReasonableResolution } from '../../../structure/visual/util/common.js';
 
 // A target of sites (`ParticleTarget` kind `sites`): drawn as a structure target is (`structure.ts`), from the sites'
 // positions and radii, not a structure's elements; a site's index its group. Read a site at a time
@@ -303,8 +323,126 @@ export function getSitesSignatureDefines(
   return { dSites: [quantized], dSiteColor: [second ? (quantized ? 'siteType' : 'group') : 'off'] };
 }
 
+/** The Gaussian surface of a sites target, as `createGaussianSurfaceTargetGeometry` of a structure's */
+export async function createSitesGaussianSurfaceGeometry(
+  ctx: VisualContext,
+  sites: ParticleSites,
+  theme: Theme,
+  props: GaussianSurfaceTargetProps,
+  existing?: Mesh,
+): Promise<Mesh> {
+  const position = getSitesPosition(sites);
+  const boundary = getSitesBoundary(sites);
+  const radius = getSiteRadius(sites, theme);
+  const level = async (resolution: number, mesh?: Mesh) => {
+    const density = await GaussianDensityCPU(ctx.runtime, position, boundary.box, radius, {
+      ...DefaultGaussianDensityProps,
+      resolution: getDenseFieldResolution(boundary.box, resolution),
+      radiusOffset: props.radiusOffset,
+      smoothness: props.smoothness,
+    });
+    return createGaussianDensitySurface(ctx, density, boundary.sphere, props, mesh);
+  };
+  const { surface, resolution } = await level(props.resolution, existing);
+  return setTargetSurfaceLevels(
+    surface,
+    resolution,
+    props.lodTolerance,
+    GaussianSurfaceTargetLevelGrids,
+    async (grid) => (await level(grid)).surface,
+    getSitesSurfaceMaxGrid(sites),
+  );
+}
+
+/** The molecular surface of a sites target, as `createMolecularSurfaceTargetGeometry` of a structure's */
+export async function createSitesMolecularSurfaceGeometry(
+  ctx: VisualContext,
+  sites: ParticleSites,
+  theme: Theme,
+  props: MolecularSurfaceTargetProps,
+  gpu = false,
+  existing?: Mesh | TextureMesh,
+): Promise<Mesh | TextureMesh> {
+  const position = getSitesPosition(sites);
+  const boundary = getSitesBoundary(sites);
+  const siteRadius = getSiteRadius(sites, theme);
+  // the probe's with a site's own, as the field wants them
+  const radius = new Float32Array(sites.count);
+  let maxRadius = 0;
+  for (let i = 0; i < sites.count; ++i) {
+    const r = siteRadius(i);
+    if (r > maxRadius) maxRadius = r;
+    radius[i] = r + props.probeRadius;
+  }
+  const field = (resolution: number, runtime = ctx.runtime) =>
+    calcMolecularSurface(
+      runtime,
+      { ...position, radius },
+      boundary,
+      maxRadius,
+      boundary.box,
+      { probeRadius: props.probeRadius, resolution: getReasonableResolution(boundary.box, resolution) },
+      { bricks: true },
+    );
+  const level = async (resolution: number, mesh?: Mesh) => {
+    const data = await field(resolution);
+    return createMolecularSurfaceTargetLevel(ctx, data, boundary.sphere, props.probeRadius, mesh);
+  };
+  if (gpu) {
+    // extracted on the GPU at the grid of `props` alone (`createMolecularSurfaceTargetTextureMesh`)
+    return createMolecularSurfaceTargetTextureMesh(
+      ctx,
+      getMolecularSurfaceComputeInput(position, siteRadius, props.probeRadius, boundary.box, props),
+      boundary.sphere,
+      sites.count,
+      // on its own context after the update's (an extraction again)
+      (own) =>
+        own
+          ? Task.create('Molecular Surface', (runtime) => field(props.resolution, runtime)).run()
+          : field(props.resolution),
+      props,
+      existing?.kind === 'texture-mesh' ? existing : undefined,
+    );
+  }
+  const { surface, resolution } = await level(props.resolution, existing?.kind === 'mesh' ? existing : undefined);
+  return setTargetSurfaceLevels(
+    surface,
+    resolution,
+    props.lodTolerance,
+    MolecularSurfaceTargetLevelGrids,
+    async (grid) => (await level(grid)).surface,
+    getSitesSurfaceMaxGrid(sites),
+  );
+}
+
+/** The Gaussian surface of a sites target extracted on the GPU (`createGaussianSurfaceTargetTextureMesh`) */
+export function createSitesGaussianSurfaceTextureMesh(
+  ctx: VisualContext,
+  sites: ParticleSites,
+  theme: Theme,
+  props: GaussianSurfaceTargetProps,
+  existing?: TextureMesh,
+) {
+  const { box, sphere } = getSitesBoundary(sites);
+  const position = getSitesPosition(sites);
+  const radius = getSiteRadius(sites, theme);
+  return createGaussianSurfaceTargetTextureMesh(ctx, position, box, sphere, radius, sites.count, props, existing);
+}
+
 /** The blob surface of a sites target, as `createBlobSurfaceTargetGeometry` of a structure's */
 export async function createSitesBlobSurfaceGeometry(
+  ctx: VisualContext,
+  sites: ParticleSites,
+  theme: Theme,
+  props: BlobSurfaceTargetProps,
+  existing?: Mesh,
+): Promise<Mesh> {
+  const surface = await createSitesBlobSurfaceLevel(ctx, sites, theme, props, existing);
+  return setBlobSurfaceTargetLevels(surface, props, (level) => createSitesBlobSurfaceLevel(ctx, sites, theme, level));
+}
+
+/** A sites target's blob surface at the grid of `props` alone */
+async function createSitesBlobSurfaceLevel(
   ctx: VisualContext,
   sites: ParticleSites,
   theme: Theme,

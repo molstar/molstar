@@ -11,6 +11,8 @@ import {
   StructureMolecularSurfaceVisual,
 } from '../visual/molecular-surface-mesh.js';
 import { UnitsRepresentation } from '../units-representation.js';
+import { UnitsLevelsRepresentation } from '../units-levels-representation.js';
+import { SurfaceLevels } from '../visual/util/surface-levels.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   ComplexRepresentation,
@@ -32,7 +34,15 @@ const MolecularSurfaceVisuals = {
   'molecular-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, MolecularSurfaceMeshParams>,
-  ) => UnitsRepresentation('Molecular surface mesh', ctx, getParams, MolecularSurfaceVisual),
+  ) =>
+    // its levels of detail (`lodTolerance`): the surface at coarser grids, a units representation each
+    UnitsLevelsRepresentation(
+      'Molecular surface mesh',
+      ctx,
+      getParams,
+      (ctx, getParams) => UnitsRepresentation('Molecular surface mesh', ctx, getParams, MolecularSurfaceVisual),
+      SurfaceLevels,
+    ),
   'structure-molecular-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, MolecularSurfaceMeshParams>,

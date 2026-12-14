@@ -42,7 +42,12 @@ fn invariantBoundingSphere(in: VertexInput) -> vec4<f32> {
      */
     fn segmentIsoTableBase(in: VertexInput) -> u32 {
         let b = read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 2);
-        return u32(b.x) * 65536u + u32(b.y);
+        #if defined(dCulledPaged)
+            // a page store's: a base a level (a level a surface of its own), by the list's level
+            return u32(b[clamp(uDraw.uLodLevel, 0, 3)]);
+        #else
+            return u32(b.x) * 65536u + u32(b.y);
+        #endif
     }
 
     /**

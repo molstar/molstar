@@ -11,6 +11,8 @@ type Kept = {
   readonly code: KernelCode;
   readonly kernel: ComputeKernel;
   readonly values: { [k: string]: ValueCell<any> };
+  /** how many values it has */
+  readonly count: number;
 };
 
 /**
@@ -37,11 +39,22 @@ export class KeptKernels {
       this.compute = compute;
     }
     let kept = this.kept.get(id);
+    // of other values (another schema at the call site: a surface's input a buffer, then a texture): made again
+    if (kept && kept.code === code) {
+      let count = 0;
+      let same = true;
+      for (const k in values) {
+        same &&= k in kept.values;
+        count++;
+      }
+      if (!same || count !== kept.count) kept = undefined;
+    }
     if (!kept || kept.code !== code) {
-      kept?.kernel.destroy();
+      this.kept.get(id)?.kernel.destroy();
       const own: { [k: string]: ValueCell<any> } = {};
       for (const k in values) own[k] = ValueCell.create(values[k].ref.value);
-      kept = { code, kernel: compute.createKernel(code, schema, own as KernelValues<KernelSchema>), values: own };
+      const kernel = compute.createKernel(code, schema, own as KernelValues<KernelSchema>);
+      kept = { code, kernel, values: own, count: Object.keys(own).length };
       this.kept.set(id, kept);
       return kept.kernel;
     }

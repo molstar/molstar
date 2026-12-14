@@ -56,7 +56,7 @@ import {
   type VisualFactory,
 } from '../visual-factory.js';
 import type { UnitsVisual as UnitsBuilderVisual, UnitsVisualGeometryBuilder } from './units-visual.js';
-import { UnitsMergedVisual } from './units-merged-visual.js';
+import { UnitsMergedVisual, type UnitsView } from './units-merged-visual.js';
 
 type VisualEntry<P extends StructureParams> = { group: Unit.SymmetryGroup; visual: UnitsVisual<P>; kind: string };
 
@@ -84,16 +84,36 @@ export interface UnitsVisual<P extends StructureParams> extends Visual<Structure
  */
 const nextMergedVisualKey = idFactory(0x2000000, 0x3ffffff);
 
+export interface UnitsRepresentation<P extends StructureParams> extends StructureRepresentation<P> {
+  /**
+   * The units of its structure it is of from its next update on (by a group's first unit's id; none given: all): the
+   * others' groups not made, a group no longer of them let go, the ones kept as they are (the structure the same).
+   * What a representation of a part of a structure by the view is updated with, at the cost of the groups changed
+   */
+  setUnits(units: ReadonlySet<number> | undefined): void;
+  /**
+   * The levels its groups are told by as a view draws them, and who is told (`UnitsView`): of its groups in merged
+   * objects (the cull's, `MergedWants`); a group a visual of its own is told none
+   */
+  setView(view: UnitsView | undefined): void;
+  /** the render values of the group of the unit of `unitId` (its geometry's cells), where it has one */
+  getUnitValues(unitId: number): { readonly [k: string]: any } | undefined;
+  /** told where a group's values were written outside an update (`getUnitValues`): what draws them reads them again */
+  valuesWritten(): void;
+}
+
 export function UnitsRepresentation<P extends StructureParams>(
   label: string,
   ctx: RepresentationContext,
   getParams: RepresentationParamsGetter<Structure, P>,
   /** the visual of a symmetry group, which it may choose by the group (`selectVisual`) */
   visualCtor: VisualFactory<StructureGroup, P>,
-): StructureRepresentation<P> {
+): UnitsRepresentation<P> {
   let version = 0;
   let { graphics } = ctx;
   const updated = new Subject<number>();
+  /** what draws the representation, told where its objects changed outside an update (`setObjectsChanged`) */
+  let objectsChanged: (() => void) | undefined;
   const materialId = getNextMaterialId();
   const renderObjects: GraphicsRenderObject[] = [];
   const geometryState = new Representation.GeometryState();
@@ -267,7 +287,14 @@ export function UnitsRepresentation<P extends StructureParams>(
       mergedVisual ??
       (UnitsMergedVisual(builder as UnitsVisualGeometryBuilder<any, any>, materialId) as UnitsMergedVisual<P>);
     if (created) {
+      // geometries made outside an update (a view wanted them): the objects listed again, what draws them told
+      mv.setChanged(() => {
+        collectRenderObjects();
+        if (objectsChanged) objectsChanged();
+        else updated.next(version++);
+      });
       mv.setState(_state, _state);
+      mv.setView(_view);
       // reached by `setState` while it builds (kept for the build's end: `UnitsMergedVisual.setState`)
       building.add(mv);
     }
@@ -306,6 +333,11 @@ export function UnitsRepresentation<P extends StructureParams>(
 
   let _structure: Structure;
   let _groups: ReadonlyArray<Unit.SymmetryGroup>;
+  /** the structure's groups, and of them the ones it is of (`setUnits`): `_groups` */
+  let _allGroups: ReadonlyArray<Unit.SymmetryGroup>;
+  let _units: ReadonlySet<number> | undefined;
+  let _unitsChanged = false;
+  let _view: UnitsView | undefined;
   let _params: P;
   let _props: PD.Values<P>;
   let _theme = Theme.createEmpty();
@@ -366,8 +398,18 @@ export function UnitsRepresentation<P extends StructureParams>(
     const task = Task.create('Creating or updating UnitsRepresentation', async (runtime) => {
       if (!_structure && !structure) throw new Error('missing structure');
       const target = structure ?? _structure;
+      const allGroups =
+        structure && structure !== _structure
+          ? StructureSymmetry.computeChildAwareTransformGroups(structure)
+          : _allGroups;
+      // of its units alone (`setUnits`): the same list while neither they nor the structure change
       const groups =
-        structure && structure !== _structure ? StructureSymmetry.computeChildAwareTransformGroups(structure) : _groups;
+        allGroups === _allGroups && !_unitsChanged
+          ? _groups
+          : _units
+            ? allGroups.filter((group) => _units!.has(group.units[0].id))
+            : allGroups;
+      _unitsChanged = false;
       const byKind = getGroupsByKind(target, groups);
 
       // the kinds that merge: their merged visuals
@@ -510,6 +552,7 @@ export function UnitsRepresentation<P extends StructureParams>(
 
       collectRenderObjects();
       _groups = groups;
+      _allGroups = allGroups;
       _structure = target;
       updated.next(version++);
     });
@@ -793,6 +836,24 @@ export function UnitsRepresentation<P extends StructureParams>(
 
   return {
     label,
+    setUnits(units: ReadonlySet<number> | undefined) {
+      _units = units;
+      _unitsChanged = true;
+    },
+    setView(view: UnitsView | undefined) {
+      _view = view;
+      for (const mv of mergedByKind.values()) mv.setView(view);
+    },
+    getUnitValues(unitId: number) {
+      for (const mv of mergedByKind.values()) {
+        const values = mv.getUnitValues(unitId);
+        if (values) return values;
+      }
+      return getVisualsByUnitId().get(unitId)?.visual.renderObject?.values as { [k: string]: any } | undefined;
+    },
+    valuesWritten() {
+      for (const mv of mergedByKind.values()) mv.valuesWritten();
+    },
     get groupCount() {
       let groupCount = 0;
       for (const mv of mergedByKind.values()) groupCount += mv.groupCount;
@@ -819,6 +880,9 @@ export function UnitsRepresentation<P extends StructureParams>(
     renderObjects,
     updated,
     createOrUpdate,
+    setObjectsChanged(changed) {
+      objectsChanged = changed;
+    },
     setState,
     setTheme,
     getLoci,

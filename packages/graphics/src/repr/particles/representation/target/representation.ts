@@ -5,6 +5,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
+import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
+import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import {
+  getNearIndices,
+  getNearRegion,
+  isNearWithin,
+  NearEnd,
+  NearFresh,
+  type NearRegion,
+  NearRemakeMs,
+  setNearCorners,
+} from './near-copies.js';
+import { LodView } from '@molstar/graphics/gl/renderable';
+import { capSurfaceLevels, getSitesSurfaceMaxGrid, getStructureSurfaceMaxGrid } from './surface-levels.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   Representation,
@@ -25,7 +40,7 @@ import { type GraphicsRenderObject, getNextMaterialId, isMergedRenderObject } fr
 import { Subject } from 'rxjs';
 import { type RuntimeContext, Task } from '@molstar/core/task';
 import { type Loci as ModelLoci, EmptyLoci, isEveryLoci, EveryLoci } from '@molstar/model/model/loci';
-import { type MarkerAction, MarkerActions } from '@molstar/core/util/marker-action';
+import { MarkerAction, MarkerActions } from '@molstar/core/util/marker-action';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { createTemplateCopyLayers } from './copy-layers.js';
 import type { LocationCallback } from '../../../util.js';
@@ -33,9 +48,25 @@ import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { getLodPixelLevelCount } from '@molstar/graphics/geo/geometry/lod-levels';
 import { OrderedSet } from '@molstar/core/data/int';
-import { mergeRenderObjectsByType, pickMergedLoci, type MergedEntry } from '../../../merged.js';
+import { mergeRenderObjectsByType, pickMergedLoci, type MergeableEntry, type MergedEntry } from '../../../merged.js';
+import { now } from '@molstar/core/util/now';
+import { createLevelsOnDemand } from '../../../levels-on-demand.js';
+import { createMarkHistory } from '../../../mark-history.js';
+import {
+  getSurfaceLevelCost,
+  getSurfaceViewLevels,
+  SurfaceLevels,
+} from '../../../structure/visual/util/surface-levels.js';
+import {
+  GaussianSurfaceTargetGpuLevelGrids,
+  getGaussianSurfaceTargetGpuFinest,
+  getGaussianSurfaceTargetGpuLevels,
+  type GaussianSurfaceTargetProps,
+} from './gaussian-surface.js';
+import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { Visual } from '../../../visual.js';
-import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
+import { getTargetLodMemory } from './params.js';
+import { canCullOnGpu, type MergedWants } from '@molstar/graphics/gl/renderable/merged';
 import {
   ParticleTargetRepresentationParams,
   type ParticleTargetRepresentationProps,
@@ -64,7 +95,7 @@ import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { getSitesSignatureDefines } from './sites.js';
 import { getStructureSignatureDefines, type SiteColorProps } from './site-color.js';
 import { createTargetPagedObject, type TargetSlotsObject } from './paged.js';
-import { isNestedPagedDrawable } from './paged-targets.js';
+import { isNestedPagedDrawable, isPagedDrawable } from './paged-targets.js';
 import {
   canExpandTemplates,
   getExpandedInstance,
@@ -93,8 +124,14 @@ export { ParticleTargetRepresentationParams };
 const CoarseLevelKeys = 2 ** 32;
 export type { ParticleTargetRepresentationProps };
 
-export interface ParticleTargetRepresentation
-  extends Representation<ParticleList, ParticleTargetRepresentationParams> {}
+export interface ParticleTargetRepresentation extends Representation<ParticleList, ParticleTargetRepresentationParams> {
+  /**
+   * While held no level of detail is made, made again about a view or let go (a host's: no work of the levels' in a
+   * move it paces itself); what is made draws on, a coarser level where a finer one is missing
+   * (`levels-of-detail.md §3`). Released: made as the view wants it then
+   */
+  setLevelsHeld(held: boolean): void;
+}
 
 export type ParticleTargetRepresentationProvider<Id extends string = string> = RepresentationProvider<
   ParticleList,
@@ -129,6 +166,404 @@ export function ParticleTargetRepresentation(
   const targetVisuals = new Map<number, TargetVisual>();
 
   let mergedByType = new Map<string, MergedEntry<TargetVisual>>();
+
+  /**
+   * A flat list's targets whose surfaces are extracted on the GPU, in levels of detail that are visuals of their own
+   * (`getGaussianSurfaceTargetGpuLevels`): the coarsest of every target (its visual by its id), a finer one of the
+   * targets a view draws a copy of within its distances (keyed past the ids, `levelKey`), made as it does and let go
+   * over the memory to keep (`createLevelsOnDemand`). A level's visuals merge with their level's alone; the coarsest's
+   * merged objects' culls tell each target's level by its nearest copy in view (`getLevelWants`)
+   */
+  let levelCount = 1;
+  /** the targets in levels, by id: what a level's visual is made of */
+  const leveled = new Map<
+    number,
+    { target: ParticleTarget; indices: OrderedSet<number>; props: ParticleTargetProps[]; finest: number }
+  >();
+  type TargetEntry = MergeableEntry<TargetVisual> & { id: number; level: number };
+  /** what the list's update draws but the finer levels' visuals, and those by their key */
+  let baseEntries: TargetEntry[] = [];
+  const levelEntries = new Map<number, TargetEntry>();
+  /** the levels' ranges a target's level is told by */
+  let viewLevels: LodLevelsValue | undefined;
+  /** the targets' mapping the levels are held of */
+  let levelMapping: unknown;
+  /** a coarsest level's merged object's members told by a view, by the object's group */
+  type LevelWants = { -readonly [K in keyof MergedWants]: MergedWants[K] } & { ids: number[]; used: boolean };
+  const levelWants = new Map<string, LevelWants>();
+  /** the marks set, for the visuals a level is given later (made unmarked) */
+  const levelMarks = createMarkHistory();
+  let occluderGrid: OccluderGrid | undefined;
+  let objectsChanged: (() => void) | undefined;
+  let destroyed = false;
+  const levelKey = (level: number, id: number) => id + (levelCount - 1 - level) * CoarseLevelKeys;
+  const levelGroup = (level: number) => `L${level}`;
+  const told = () => {
+    if (objectsChanged) objectsChanged();
+    else updated.next(version++);
+  };
+
+  /** the layers a visual of the drawn list takes of the state's (a flattened list's by its flat loci) */
+  function toVisualLayers(layers: TargetLayers) {
+    return _list !== _particles
+      ? mapTargetLayers(layers, (loci) =>
+          Particle.isLoci(loci) && loci.particles === _list ? ParticleNesting.toFlatLoci(loci) : loci,
+        )
+      : layers;
+  }
+
+  /** the level's merged objects culled again: their members' values written (which of a target's levels is drawn) */
+  function levelWritten(level: number) {
+    const suffix = `|${levelGroup(level)}`;
+    for (const [key, entry] of mergedByType) {
+      if (!key.endsWith(suffix)) continue;
+      const drawCount = (entry.object.values as { drawCount?: ValueCell<number> }).drawCount;
+      if (drawCount) ValueCell.update(drawCount, drawCount.ref.value);
+    }
+  }
+
+  /**
+   * A finer level's visuals are of their targets' copies near the view alone (`near-copies.ts`): by level the region
+   * its visuals' copies are within (none: no visual made yet), the latest view's, and whether that view's volume is
+   * within the level's region (`valid`) and well within (`fresh`: not made again)
+   */
+  const nearRegions: (NearRegion | undefined)[] = [];
+  const viewRegions: (NearRegion | undefined)[] = [];
+  const nearValid: boolean[] = [];
+  const nearFresh: boolean[] = [];
+  /**
+   * by level the region its visuals are being made again within (`remakeNear`): until all are, some hold the copies
+   * of the one and some of the other, so a view is within both; and whether those of the one before are of no use (a
+   * view outside it, the list placed otherwise): not drawn until made again (`levels-of-detail.md §2`)
+   */
+  const nearPending: (NearRegion | undefined)[] = [];
+  const nearStale: boolean[] = [];
+  /** the representation's transform the regions' copies were placed by */
+  const nearTransform = Mat4.identity();
+  const nearCorners = new Float32Array(24);
+  const nearRange = [0, 0];
+  let nearRunning = false;
+  let nearTimer: ReturnType<typeof setTimeout> | undefined;
+  /** the pending timer is of no delay; when the levels were last made again */
+  let nearUrgent = false;
+  let nearMadeAt = -Infinity;
+  /** a level was set not drawn as a frame was culled: what draws them told after it */
+  let nearTold = false;
+  function clearNear() {
+    nearRegions.length = 0;
+    viewRegions.length = 0;
+    nearValid.length = 0;
+    nearFresh.length = 0;
+    nearPending.length = 0;
+    nearStale.length = 0;
+  }
+  /** a copy's extent about its position: twice its target's radius (the coarsest level's bounds) */
+  const nearPad = (id: number) => {
+    const sphere = targetVisuals.get(id)?.renderObject?.values.invariantBoundingSphere?.ref.value;
+    return sphere ? 2 * (Vec3.magnitude(sphere.center) + sphere.radius) : 0;
+  };
+  /** the copies of `indices` (a target's) a visual of `level` is made of, the level's region the view's where none */
+  function getLevelIndices(list: ParticleList, id: number, level: number, indices: OrderedSet<number>) {
+    nearRegions[level] ??= viewRegions[level] ?? 'all';
+    const region = nearPending[level] ?? nearRegions[level]!;
+    return getNearIndices(list, indices, region, nearPad(id), _state.transform, id);
+  }
+  /**
+   * A view the coarsest level is culled for: by finer level whether its volume to the level's end is within the
+   * level's region. Past it the level is not drawn (the coarser in its place: copies the view draws are not its
+   * visuals'), and near its edge already its visuals are made again of the copies about the view (`remakeNear`)
+   */
+  function tellNearView(cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) {
+    if (!viewLevels || levelCount < 2) return;
+    const placed = Mat4.areEqual(nearTransform, _state.transform, 0);
+    const moving = !!_state.previewTransform && !Mat4.isIdentity(_state.previewTransform);
+    let stale = false;
+    for (let j = 0; j < levelCount - 1; ++j) {
+      const end = LodView.getRange(viewLevels, j, lod, nearRange)[1] * NearEnd;
+      const bounded = !moving && setNearCorners(cameraPlane, frustum, end, nearCorners);
+      viewRegions[j] = bounded ? getNearRegion(nearCorners) : 'all';
+      const region = nearRegions[j];
+      if (region === undefined) continue;
+      const pending = nearPending[j];
+      // a region of all the copies whatever the view or the placement
+      const within = (r: NearRegion, factor: number) =>
+        r === 'all' || (placed && bounded && isNearWithin(nearCorners, r, factor));
+      nearValid[j] = !nearStale[j] && within(region, 1) && (pending === undefined || within(pending, 1));
+      // all the copies for a view with an end: those near it alone instead
+      nearFresh[j] =
+        pending === undefined && !nearStale[j] && (region === 'all' ? !bounded : within(region, NearFresh));
+      if (!nearValid[j] && onDemand.setOff(j, true)) nearTold = true;
+      if (!nearFresh[j]) stale = true;
+    }
+    if (nearTold || stale) scheduleNear(nearTold || nearValid.includes(false));
+  }
+  /** nothing of the levels made (`setLevelsHeld`) */
+  let levelsHeld = false;
+  /**
+   * The levels made again (`remakeNear`) not as the view's frame is drawn; `urgent`: at once (a level is off: a view
+   * outside its region), else no sooner than `NearRemakeMs` after the last time (a view near a region's edge is still
+   * drawn whole: a view moving on steadily makes them again so often, not each time it nears one)
+   */
+  function scheduleNear(urgent: boolean) {
+    if (destroyed) return;
+    if (levelsHeld) {
+      // a level turned off is told (the coarser one draws in its place), nothing made again
+      if (nearTold) told();
+      nearTold = false;
+      return;
+    }
+    if (nearTimer !== undefined) {
+      if (!urgent || nearUrgent) return;
+      clearTimeout(nearTimer);
+    }
+    nearUrgent = urgent;
+    const delay = urgent ? 0 : Math.max(0, NearRemakeMs - (now() - nearMadeAt));
+    nearTimer = setTimeout(() => {
+      nearTimer = undefined;
+      if (destroyed) return;
+      if (nearTold) told();
+      nearTold = false;
+      remakeNear();
+    }, delay);
+  }
+  /** the levels whose region the view left or nears the edge of: their visuals of the copies about the view now */
+  function remakeNear() {
+    if (nearRunning || levelsHeld || destroyed || levelCount < 2) return;
+    nearRunning = true;
+    const task = Task.create('ParticleTargetRepresentation near copies', async (runtime) => {
+      const list = drawn;
+      if (!list || destroyed || levelCount < 2) return;
+      const layers = getStateLayers(_state);
+      const levels: number[] = [];
+      for (let j = 0; j < levelCount - 1; ++j) {
+        if (nearRegions[j] === undefined || viewRegions[j] === undefined || nearFresh[j] !== false) continue;
+        levels.push(j);
+        // what its visuals hold is of no use where the view left it or the list is placed otherwise
+        if (!nearValid[j]) nearStale[j] = true;
+        nearPending[j] = viewRegions[j];
+      }
+      if (levels.length === 0) return;
+      Mat4.copy(nearTransform, _state.transform);
+      let changed = false;
+      for (const j of levels) {
+        const region = nearPending[j]!;
+        for (const e of levelEntries.values()) {
+          if (e.level !== j) continue;
+          const info = leveled.get(e.id);
+          if (!info) continue;
+          const indices = getNearIndices(list, info.indices, region, nearPad(e.id), _state.transform, e.id);
+          const current = e.visual.particleIndices;
+          if (current !== undefined && (indices === current || OrderedSet.areEqual(indices, current))) continue;
+          await e.visual.createOrUpdate(
+            { graphics, runtime },
+            _theme,
+            withClip(info.props[j]),
+            list,
+            indices,
+            info.target,
+          );
+          if (destroyed || drawn !== list) return;
+          // its markers and layers are by instance: other instances'
+          levelMarks.replay((l, a) => e.visual.mark(l as ModelLoci, a));
+          if (layers) e.visual.setLayers(toVisualLayers(layers));
+          changed = true;
+        }
+      }
+      if (changed) commitLevels();
+      // every visual of the levels of its new region's copies, and what draws them told: drawn by it from here on
+      for (const j of levels) {
+        nearRegions[j] = nearPending[j];
+        nearPending[j] = undefined;
+        nearStale[j] = false;
+        nearValid[j] = true;
+        nearFresh[j] = true;
+        onDemand.setOff(j, false);
+      }
+      told();
+    });
+    serialize(task)
+      .run()
+      .catch(() => {})
+      .finally(() => {
+        nearRunning = false;
+        // left unfinished (the list drawn changed, an error): its levels not drawn, made again by a later view
+        let left = false;
+        for (let j = 0; j < nearPending.length; ++j) {
+          if (nearPending[j] === undefined) continue;
+          nearPending[j] = undefined;
+          nearStale[j] = true;
+          nearFresh[j] = false;
+          if (!destroyed) onDemand.setOff(j, true);
+          left = true;
+        }
+        // a view that moved on meanwhile
+        nearMadeAt = now();
+        if (!destroyed && !left && nearFresh.includes(false)) scheduleNear(nearValid.includes(false));
+      });
+  }
+  /** what is drawn told of the levels' visuals: others, or of other copies */
+  function commitLevels() {
+    updateRenderObjectList([...baseEntries, ...levelEntries.values()]);
+    for (const ro of renderObjects) setOccluderGrid(ro.state, occluderGrid);
+    for (const e of baseEntries) geometryState.add(e.renderObject.id, e.visual.geometryVersion);
+    for (const e of levelEntries.values()) geometryState.add(e.renderObject.id, e.visual.geometryVersion);
+    geometryState.snapshot();
+  }
+
+  /**
+   * A level's props with the clip of now: an update of the clip alone (`isClipOnly`) sets it on what is drawn, not in
+   * the props the levels were made by, and a level made or made again later is of those
+   */
+  let clipped = new WeakMap<ParticleTargetProps, ParticleTargetProps>();
+  let clippedBy: unknown;
+  function withClip(props: ParticleTargetProps): ParticleTargetProps {
+    const clip = _props.clip;
+    if ((props as { clip?: unknown }).clip === clip) return props;
+    if (clippedBy !== clip) {
+      clipped = new WeakMap();
+      clippedBy = clip;
+    }
+    let p = clipped.get(props);
+    if (!p) {
+      p = { ...props, clip } as ParticleTargetProps;
+      clipped.set(props, p);
+    }
+    return p;
+  }
+
+  const onDemand = createLevelsOnDemand(SurfaceLevels, {
+    coarsest: () => levelCount - 1,
+    getValues: (level, id) =>
+      targetVisuals.get(level === levelCount - 1 ? id : levelKey(level, id))?.renderObject?.values as
+        | { readonly [k: string]: unknown }
+        | undefined,
+    getCost: (level) => getSurfaceLevelCost({ resolution: GaussianSurfaceTargetGpuLevelGrids[level] }),
+    getMemory: () => getTargetLodMemory(_props.structure),
+    getFinest: (id) => leveled.get(id)?.finest ?? levelCount - 1,
+    async update(changed, added, runtime) {
+      const list = drawn;
+      if (!list || destroyed) return false;
+      const layers = getStateLayers(_state);
+      for (const { level, item } of added) {
+        const info = leveled.get(item);
+        if (!info) continue;
+        const key = levelKey(level, item);
+        let visual = targetVisuals.get(key);
+        if (!visual) {
+          visual = createTargetVisual(item, materialId, graphics);
+          targetVisuals.set(key, visual);
+        }
+        const indices = getLevelIndices(list, item, level, info.indices);
+        await visual.createOrUpdate(
+          { graphics, runtime },
+          _theme,
+          withClip(info.props[level]),
+          list,
+          indices,
+          info.target,
+        );
+        if (destroyed || drawn !== list) return false;
+        const ro = visual.renderObject;
+        if (!ro) continue;
+        applyState(ro, _state);
+        visual.setTransform(_state.transform);
+        // made unmarked and without the state's layers
+        levelMarks.replay((l, a) => visual.mark(l as ModelLoci, a));
+        if (layers) visual.setLayers(toVisualLayers(layers));
+        levelEntries.set(key, { visual, renderObject: ro, group: levelGroup(level), id: item, level });
+      }
+      for (const j of changed) {
+        const held = new Set(onDemand.getHeld(j));
+        for (const [key, e] of levelEntries) {
+          if (e.level !== j || held.has(e.id)) continue;
+          targetVisuals.get(key)?.destroy();
+          targetVisuals.delete(key);
+          levelEntries.delete(key);
+        }
+      }
+      commitLevels();
+      return true;
+    },
+    written: levelWritten,
+    told,
+    retell() {
+      if (lateTimer !== undefined) clearTimeout(lateTimer);
+      lateTimer = undefined;
+      for (const wants of levelWants.values()) wants.version += 1;
+      levelWritten(levelCount - 1);
+      told();
+    },
+    run: (turn) => serialize(Task.create('ParticleTargetRepresentation levels', (runtime) => turn(runtime))).run(),
+    isLive: () => !destroyed && !!drawn && levelCount > 1,
+  });
+
+  let lateTimer: ReturnType<typeof setTimeout> | undefined;
+  /** a view not looked at for its wants (a moving one's once a while) told again, if no later one is */
+  function retellSoon() {
+    lateTimer ??= setTimeout(() => {
+      lateTimer = undefined;
+      if (destroyed || levelCount < 2) return;
+      for (const wants of levelWants.values()) wants.version += 1;
+      levelWritten(levelCount - 1);
+      told();
+    }, 150);
+  }
+
+  /** no target in levels: a list not drawn flat by its targets' visuals */
+  function clearLevels() {
+    levelCount = 1;
+    onDemand.reset();
+    onDemand.setCount(0);
+    leveled.clear();
+    levelEntries.clear();
+    baseEntries = [];
+    levelWants.clear();
+    levelMarks.clear();
+    viewLevels = undefined;
+    clearNear();
+  }
+
+  /**
+   * The members of a coarsest level's merged object (of the group `key`) told by a view (`MergedWants`): every one it
+   * draws a copy of and its level by the nearest, its finer levels objects of their own
+   */
+  function getLevelWants(key: string, entries: readonly MergeableEntry<TargetVisual>[]) {
+    if (levelCount < 2 || !viewLevels || entries[0].group !== levelGroup(levelCount - 1)) return undefined;
+    let wants = levelWants.get(key);
+    if (!wants) {
+      const ids: number[] = [];
+      const items: number[] = [];
+      wants = {
+        finest: new Uint8Array(0),
+        count: 0,
+        version: 0,
+        made: false,
+        byInstance: true,
+        ids,
+        used: true,
+        late: retellSoon,
+        view: tellNearView,
+        want(members, levels, distances) {
+          if (lateTimer !== undefined) clearTimeout(lateTimer);
+          lateTimer = undefined;
+          items.length = 0;
+          for (let i = 0, il = members.length; i < il; ++i) items.push(ids[members[i]] ?? -1);
+          onDemand.tell(items, levels, distances);
+        },
+      };
+      levelWants.set(key, wants);
+    }
+    const n = entries.length;
+    wants.ids.length = 0;
+    for (let i = 0; i < n; ++i) wants.ids.push((entries[i] as TargetEntry).id);
+    // every member told (its finer levels held elsewhere): none of its own
+    if (wants.finest.length < n) wants.finest = new Uint8Array(n);
+    wants.count = n;
+    wants.levels = viewLevels;
+    wants.version += 1;
+    wants.used = true;
+    return wants;
+  }
   /**
    * a list with templates drawn by its copies' poses (`expanded.ts`): the visuals of its templates' leaf targets, by
    * target id (the flattened list's), each its template and copies
@@ -169,7 +604,7 @@ export function ParticleTargetRepresentation(
   function isClipOnly() {
     // what is drawn: the targets' visuals, or the store's object (a slot list on the GPU)
     if (!built || built.particles !== _particles || built.theme !== _theme) return false;
-    if (targetVisuals.size === 0 && !slots?.renderObject) return false;
+    if (targetVisuals.size === 0 && !slots?.renderObjects.length) return false;
     const before = built.props;
     return BaseGeometry.isClipChangeOnly(_props, before) && BaseGeometry.isSameClipDefines(before.clip, _props.clip);
   }
@@ -213,12 +648,13 @@ export function ParticleTargetRepresentation(
           // what is drawn alone: a visual not merged, a merged object's first member (its clip cells the object's);
           // not the thousands of other members (not read while merged): a full update gives them the clip
           // (`BaseGeometry.updateValues`) before they are merged again
+          const stored = slots?.renderObjects;
           for (const ro of renderObjects) {
-            if (ro === slots?.renderObject) continue;
+            if (stored?.includes(ro as never)) continue;
             const values = isMergedRenderObject(ro) ? ro.shared : ro.values;
             BaseGeometry.updateClip(values as any, clip);
           }
-          // the store's object: its uniforms and its cull's clip, no page written again
+          // the store's objects: their uniforms and their culls' clip, no page written again
           slots?.updateClip(clip);
 
           updated.next(version++);
@@ -234,18 +670,37 @@ export function ParticleTargetRepresentation(
       const nested = ParticleNesting.hasTemplates(particles);
       const nestedPaged = nested && canCullOnGpu(graphics);
       // a tile-ordered list (a pack written with tiles) drawn whole as a slot list of all its tiles: a tile a range,
-      // as a tile view draws them; not a target an index set (its particles a run a tile)
-      if (!nested && !particles.pages && canCullOnGpu(graphics))
+      // as a tile view draws them; not a target an index set (its particles a run a tile). Where its every target
+      // is drawn as spheres: one of a cartoon or a surface by its targets' visuals, as a list by target
+      // (`isPagedDrawable`)
+      if (!nested && !particles.pages && canCullOnGpu(graphics) && isPagedDrawable(particles, _props, graphics))
         particles = ParticleTileView.ofWhole(particles) ?? particles;
       if ((particles.pages || nestedPaged) && canCullOnGpu(graphics)) {
         // a slot list: the store's object alone
         for (const visual of targetVisuals.values()) visual.destroy();
         targetVisuals.clear();
         mergedByType.clear();
+        clearLevels();
         if (!slots) {
-          slots = createTargetPagedObject(materialId, graphics);
+          slots = createTargetPagedObject(materialId, graphics, {
+            told,
+            objectsChanged() {
+              if (!slots || destroyed) return;
+              renderObjects.length = 0;
+              slots.applyState((ro) => applyState(ro, _state));
+              for (const object of slots.renderObjects) {
+                renderObjects.push(object);
+                geometryState.add(object.id, slotsVersion++);
+              }
+              geometryState.snapshot();
+              told();
+            },
+            run: (turn) =>
+              serialize(Task.create('ParticleTargetRepresentation levels', (runtime) => turn(runtime))).run(),
+          });
           // placed as the visuals are (particle-store.md §5): kept for its objects to come
           slots.setTransform(_state.transform, _state.previewTransform);
+          if (levelsHeld) slots.setLevelsHeld(true);
           // the state's layers: applied by its update, as it lays out its texels
           const layers = getStateLayers(_state);
           if (layers) slots.setLayers(layers);
@@ -260,9 +715,9 @@ export function ParticleTargetRepresentation(
             : getSlotsTheme(_theme, particles);
         await slots.update({ graphics, runtime }, particles, theme, _props);
         renderObjects.length = 0;
-        const object = slots.renderObject;
-        if (object) {
-          slots.applyState((ro) => applyState(ro, _state));
+        // the store's objects: one a merge of its members (particle-store.md §2)
+        slots.applyState((ro) => applyState(ro, _state));
+        for (const object of slots.renderObjects) {
           renderObjects.push(object);
           geometryState.add(object.id, slotsVersion++);
         }
@@ -286,18 +741,23 @@ export function ParticleTargetRepresentation(
         targetVisuals.clear();
         expandedVisuals.clear();
         mergedByType.clear();
+        clearLevels();
         renderObjects.length = 0;
         drawn = undefined;
         updated.next(version++);
         return;
       }
       if (nested) {
+        clearLevels();
         await updateExpanded(runtime, particles);
         return;
       }
       // a slot list not culled on the GPU: drawn flat, picked by its keys (its slots), not marked
       if (particles.pages) particles = ParticleSlots.flatten(particles);
       drawn = particles;
+      // the coarsest level draws every copy while the levels' visuals are made again, one after another
+      // (`levels-of-detail.md §1`)
+      onDemand.setPaused(true);
       const targets = particles.targetMapping ?? new Map<number, ParticleTarget>();
 
       // Grouping by target id is computed once per particle list and cached on it.
@@ -319,27 +779,108 @@ export function ParticleTargetRepresentation(
       }
 
       const presentTargets = new Set<number>();
-      const entries: { visual: TargetVisual; renderObject: GraphicsRenderObject }[] = [];
+      const entries: TargetEntry[] = [];
+
+      // the targets in levels (`leveled`): the same levels for all of them, the ones a level holds of the same targets
+      const levelProps = new Map<ParticleTargetProps, ParticleTargetProps[] | undefined>();
+      const getLevels = (target: ParticleTarget, props: ParticleTargetProps) => {
+        const choice = getTargetGeometryChoice(target, props, graphics);
+        if (choice !== 'gaussian-surface-gpu' && choice !== 'molecular-surface-gpu') return undefined;
+        let levels = levelProps.get(props);
+        if (!levels && !levelProps.has(props)) {
+          levels = getGaussianSurfaceTargetGpuLevels(props as unknown as GaussianSurfaceTargetProps) as
+            | ParticleTargetProps[]
+            | undefined;
+          levelProps.set(props, levels);
+        }
+        return levels;
+      };
+      // a target's own: a level of a grid too coarse for it at the coarsest that holds its surface (`capSurfaceLevels`)
+      const ownLevels = new Map<ParticleTargetProps[], Map<number, ParticleTargetProps[]>>();
+      const getOwnLevels = (levels: ParticleTargetProps[], target: ParticleTarget) => {
+        const maxGrid =
+          target.kind === 'structure'
+            ? getStructureSurfaceMaxGrid(target.structure)
+            : target.kind === 'sites'
+              ? getSitesSurfaceMaxGrid(target.sites)
+              : Infinity;
+        const leveled = levels as unknown as { resolution: number }[];
+        const capped = capSurfaceLevels(leveled, maxGrid);
+        if (capped === leveled) return levels;
+        const grid = capped[capped.length - 1].resolution;
+        let byGrid = ownLevels.get(levels);
+        if (!byGrid) ownLevels.set(levels, (byGrid = new Map()));
+        let own = byGrid.get(grid);
+        if (!own) byGrid.set(grid, (own = capped as unknown as ParticleTargetProps[]));
+        return own;
+      };
+      let count = 1;
+      for (const { target } of instanced) {
+        const levels = getLevels(target, targetProps(target));
+        if (!levels) continue;
+        count = levels.length;
+        break;
+      }
+      if (count !== levelCount || particles.targetMapping !== levelMapping) {
+        onDemand.reset();
+        clearNear();
+      }
+      Mat4.copy(nearTransform, _state.transform);
+      levelCount = count;
+      levelMapping = particles.targetMapping;
+      onDemand.setCount(count - 1);
+      leveled.clear();
+      levelEntries.clear();
+      viewLevels = undefined;
+      const coarsest = count - 1;
+      const held: Set<number>[] = [];
+      for (let j = 0; j < coarsest; ++j) held.push(new Set(onDemand.getHeld(j)));
 
       for (const { targetId, target, indices } of instanced) {
-        presentTargets.add(targetId);
-
-        let visual = targetVisuals.get(targetId);
-        if (!visual) {
-          visual = createTargetVisual(targetId, materialId, graphics);
-          targetVisuals.set(targetId, visual);
+        const base = targetProps(target);
+        const shared = getLevels(target, base);
+        const levels = shared && getOwnLevels(shared, target);
+        if (levels) {
+          const finest = getGaussianSurfaceTargetGpuFinest(base as unknown as GaussianSurfaceTargetProps);
+          leveled.set(targetId, { target, indices, props: levels, finest });
+          viewLevels ??= getSurfaceViewLevels(levels as unknown as Parameters<typeof getSurfaceViewLevels>[0]);
         }
+        // its coarsest level (or its one visual), then the finer ones held
+        for (let j = coarsest; j >= 0; --j) {
+          if (j < coarsest && (!levels || !held[j].has(targetId))) continue;
+          const key = j === coarsest ? targetId : levelKey(j, targetId);
+          presentTargets.add(key);
 
-        await visual.createOrUpdate({ graphics, runtime }, _theme, targetProps(target), particles, indices, target);
+          let visual = targetVisuals.get(key);
+          if (!visual) {
+            visual = createTargetVisual(targetId, materialId, graphics);
+            targetVisuals.set(key, visual);
+          }
 
-        if (visual.renderObject) {
-          // Render objects can be created here, so they need the current state applied.
-          applyState(visual.renderObject, _state);
-          visual.setTransform(_state.transform);
-          entries.push({ visual, renderObject: visual.renderObject });
-          geometryState.add(visual.renderObject.id, visual.geometryVersion);
+          const props = levels ? levels[j] : base;
+          // a finer level's of the copies near the view alone
+          const own = j < coarsest ? getLevelIndices(particles, targetId, j, indices) : indices;
+          await visual.createOrUpdate({ graphics, runtime }, _theme, props, particles, own, target);
+
+          if (visual.renderObject) {
+            // Render objects can be created here, so they need the current state applied.
+            applyState(visual.renderObject, _state);
+            visual.setTransform(_state.transform);
+            const entry: TargetEntry = {
+              visual,
+              renderObject: visual.renderObject,
+              group: levels ? levelGroup(j) : undefined,
+              id: targetId,
+              level: Math.min(j, coarsest),
+            };
+            entries.push(entry);
+            if (j < coarsest) levelEntries.set(key, entry);
+            geometryState.add(visual.renderObject.id, visual.geometryVersion);
+          }
         }
       }
+      baseEntries = entries.filter((e) => e.level === coarsest);
+      if (count < 2) levelMarks.clear();
 
       // Remove visuals for targets no longer present.
       for (const [tid, visual] of targetVisuals) {
@@ -353,6 +894,9 @@ export function ParticleTargetRepresentation(
       applyLayers(getStateLayers(_state));
       updateRenderObjectList(entries);
       await setOccluder(runtime);
+      // which of a target's levels is drawn, a level's geometry made again read anew
+      onDemand.setPaused(false);
+      onDemand.refreshAll();
       geometryState.snapshot();
       built = { particles, theme: _theme, props: { ..._props } };
       updated.next(version++);
@@ -462,7 +1006,8 @@ export function ParticleTargetRepresentation(
     return { image: copyMarkers.image, base: copyMarkers.base(template) };
   }
 
-  function updateRenderObjectList(entries: { visual: TargetVisual; renderObject: GraphicsRenderObject }[]) {
+  function updateRenderObjectList(entries: MergeableEntry<TargetVisual>[]) {
+    for (const wants of levelWants.values()) wants.used = false;
     mergedByType = mergeRenderObjectsByType(
       entries,
       mergedByType,
@@ -471,7 +1016,9 @@ export function ParticleTargetRepresentation(
       canCullOnGpu(graphics),
       graphics,
       _state.previewTransform,
+      getLevelWants,
     );
+    for (const [key, wants] of levelWants) if (!wants.used) levelWants.delete(key);
   }
 
   /**
@@ -492,6 +1039,7 @@ export function ParticleTargetRepresentation(
         if (grid) ParticleDensityGrid.set(_particles, grid);
       }
     }
+    occluderGrid = grid;
     for (const ro of renderObjects) setOccluderGrid(ro.state, grid);
   }
 
@@ -613,7 +1161,8 @@ export function ParticleTargetRepresentation(
     // on what is drawn: a merged object moves as one, its members' are not read (`mergeRenderObjectsByType`)
     const preview = state.previewTransform;
     if (preview !== undefined) {
-      for (const ro of renderObjects) if (ro !== slots?.renderObject) Visual.setPreviewTransform(ro, preview);
+      const stored = slots?.renderObjects;
+      for (const ro of renderObjects) if (!stored?.includes(ro as never)) Visual.setPreviewTransform(ro, preview);
     }
     if (state.transform !== undefined && targetVisuals.size > 0) void setOccluder();
   }
@@ -721,6 +1270,10 @@ export function ParticleTargetRepresentation(
     // a flattened slot list: its loci by slot, its visuals' by index
     if (drawn !== _particles) return false;
     if (expandedVisuals.size > 0) return markExpanded(_particles, loci, action);
+    if (levelCount > 1) {
+      // kept for the visuals a level is given later
+      levelMarks.record(loci, action);
+    }
     let changed = false;
     for (const visual of targetVisuals.values()) changed = visual.mark(loci, action) || changed;
     return changed;
@@ -753,6 +1306,10 @@ export function ParticleTargetRepresentation(
   }
 
   function destroy() {
+    destroyed = true;
+    onDemand.dispose();
+    if (nearTimer !== undefined) clearTimeout(nearTimer);
+    if (lateTimer !== undefined) clearTimeout(lateTimer);
     ParticleTileDrawings.set(self, undefined, undefined);
     for (const visual of targetVisuals.values()) {
       visual.destroy();
@@ -802,8 +1359,18 @@ export function ParticleTargetRepresentation(
     setGraphics: (value: GraphicsContext) => {
       graphics = value;
     },
+    setObjectsChanged: (changed) => {
+      objectsChanged = changed;
+    },
     getSignatures: (props: ParticleTargetRepresentationProps, ctx: SignatureContext) =>
       getParticleTargetSignatures(props, ctx),
+    setLevelsHeld(held) {
+      if (levelsHeld === held) return;
+      levelsHeld = held;
+      // released: the view told again, its wants and the copies about it made then
+      onDemand.setHeld(held);
+      slots?.setLevelsHeld(held);
+    },
     destroy,
   };
   return self;
@@ -874,7 +1441,12 @@ function computeParticleTargetSignatures(
           : ctx.size;
     // surfaces keep varying groups where flat interpolation is supported, a shape's mesh as it is
     const visualDefines: SignatureDefines | undefined =
-      choice === 'volume-isosurface' || choice === 'blob-surface'
+      choice === 'volume-isosurface' ||
+      choice === 'blob-surface' ||
+      choice === 'gaussian-surface' ||
+      choice === 'gaussian-surface-gpu' ||
+      choice === 'molecular-surface' ||
+      choice === 'molecular-surface-gpu'
         ? getSurfaceSignatureDefines(tProps, ctx.graphics)
         : target.kind === 'shape' && target.shape.geometry.kind === 'mesh'
           ? { dVaryingGroup: [(target.shape.geometry as Mesh).varyingGroup.ref.value] }

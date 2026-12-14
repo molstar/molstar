@@ -30,14 +30,210 @@ export const LineIndexPattern = [0, 1, 2, 1, 3, 2] as const;
 
 /** Items drawn by a shared index pattern: `pattern` the indices of an item, of its `verticesPerItem` vertex ids */
 export interface ItemIndexPattern {
-  readonly name: 'quad' | 'box' | 'line';
+  /** 'quad', 'box', 'line', or another's key (a tube grid's, `getTubeItems`) */
+  readonly name: string;
   readonly pattern: readonly number[];
   readonly verticesPerItem: number;
+  /**
+   * Where its indices are many an item (a tube grid's hundreds, kilobytes): its shared indices are of the items of
+   * the largest draw asked for (one geometry's: an object's, a merged one's largest member's), up to a multiple of
+   * this, nothing made ahead by doubling
+   */
+  readonly exactItems?: number;
 }
+
+/**
+ * Which of an item kind's `count` patterns (its levels of detail, the finest first: patterns of the same vertex ids,
+ * `ItemLevelsSchema.itemPatterns`) the levels by the distance are drawn by (a level's draws by its list) where
+ * `finest` is the finest drawn: it and the coarser ones, at most as many as the culls' levels (four: of more the two finest, the
+ * coarsest and the one halfway between)
+ */
+export function getItemListLevels(count: number, finest: number): readonly number[] {
+  const first = Math.max(0, Math.min(count - 1, Math.round(finest)));
+  const key = count * 64 + first;
+  let levels = ItemListLevels.get(key);
+  if (!levels) {
+    const all: number[] = [];
+    for (let l = first; l < count; ++l) all.push(l);
+    // of more than the culls' levels: the two finest (most of what is near is drawn by them), the coarsest, and the
+    // one halfway between
+    levels = all.length > 4 ? [first, first + 1, Math.floor((first + count) / 2), count - 1] : all;
+    ItemListLevels.set(key, levels);
+  }
+  return levels;
+}
+const ItemListLevels = new Map<number, readonly number[]>();
 
 export const QuadItems: ItemIndexPattern = { name: 'quad', pattern: QuadIndexPattern, verticesPerItem: 6 };
 export const BoxItems: ItemIndexPattern = { name: 'box', pattern: BoxIndexPattern, verticesPerItem: 6 };
 export const LineItems: ItemIndexPattern = { name: 'line', pattern: LineIndexPattern, verticesPerItem: 4 };
+
+/** The finest grid of a tube item: its segments along and around */
+export const TubeLinear = 16;
+export const TubeRadial = 32;
+/**
+ * The vertex ids around more than the finest grid's: the corners of the rectangle of a profile's whole width and
+ * height (from the eighth turn, by the quarter), what four around draw whatever the profile (a plank, as a built
+ * trace's of four radial segments: an ellipse's own four vertices were a smaller one's)
+ */
+export const TubeCorners = 4;
+/** The vertex ids of a ring */
+export const TubeRing = TubeRadial + TubeCorners;
+/** The levels of a tube item, the finest first: the segments along and around, each dividing the finest grid's */
+export const TubeLevelSegments: readonly (readonly [linear: number, radial: number])[] = [
+  [16, 32],
+  [8, 16],
+  [4, 8],
+  [2, 4],
+  [1, 2],
+];
+export const TubeLevels = TubeLevelSegments.length;
+/**
+ * The far level of a tube, after its grids (`getTubePatterns`, index `TubeLevels`): a strip across the view from every
+ * `TubeFarStride`-th point of a chain to the one as many on (or the chain's last), a point's place in its chain in its
+ * code (`TubeFarShift`: the index from the chain's first drawn point, by the stride; 3 bits more: the points on to
+ * the strip's end, none for no strip). Vertex ids of its own (`TubeFarIds`, after a point's grid's): either end's two
+ */
+export const TubeFarStride = 4;
+export const TubeFarShift = 14;
+export const TubeFarIds = 4;
+/** The vertex ids of a point's grid, and of a point */
+export const TubeGridIds = (TubeLinear + 3) * TubeRing;
+export const TubeItemIds = TubeGridIds + TubeFarIds;
+/**
+ * The patterns of a tube drawn by the distance (`Tubes.lodLevels`) where `finest` is the finest grid: of the grids
+ * and the far level (`getItemListLevels`)
+ */
+export function getTubeListLevels(finest: number): readonly number[] {
+  return getItemListLevels(TubeLevels + 1, finest);
+}
+
+/**
+ * The level of a tube item for a quality of `linearSegments` along a residue of a built trace: a grid finer than the
+ * one nearest to them, a level of a tube costing no vertices or build (8 and more are 16/32, 3 is 8/16, 1 is 2/4)
+ */
+export function getTubeLevel(linearSegments: number) {
+  const coarsest = TubeLevels - 1;
+  return Math.max(0, Math.min(coarsest, coarsest - 1 - Math.round(Math.log2(Math.max(1, linearSegments)))));
+}
+
+/**
+ * The profile around a tube's control point (`Tubes.pointData`), of half the width `w` along the frame's normal and half
+ * the height `h` along its binormal: an ellipse; a circle of `h` cut in two halves `w - h` apart (an ellipse where not
+ * wider than high); a rectangle (by the quarter of the vertices around: from a side's middle to its corner, then from
+ * the corner again, for the next side, towards that side's middle). `TubeProfileTurned` more: turned a quarter, the width along the binormal
+ */
+export const TubeProfile = { elliptical: 0, rounded: 1, square: 2 } as const;
+export const TubeProfileTurned = 4;
+/**
+ * A point's code more (over the profile's bits): held for its neighbors alone, not drawn (a piece of a chain cut holds
+ * the two points beyond each cut, so its end spans are the chain's)
+ */
+export const TubeHidden = 512;
+/**
+ * A point's code more: its span's caps are round (a half sphere beyond the span's end, of the rings of the half span
+ * next to it: half of them the tube's, half the sphere's), not flat. Not at four around (the corners' ids: a plank)
+ */
+export const TubeRoundCaps = 1024;
+/**
+ * In a tube point's code: the trace before the point (`TubeStraightStart`) or after it (`TubeStraightEnd`) continued
+ * straight, by points `TubeStraightStep` apart away from its neighbor on the other side (a helix drawn along its
+ * axis: its ends, whatever the chain goes on with)
+ */
+export const TubeStraightStart = 2048;
+export const TubeStraightEnd = 4096;
+export const TubeStraightStep = 1.5;
+/**
+ * In a tube point's code: its span from `TubeShortShift` of the way from the point before to as far to the next (a
+ * nucleotide's), else from halfway
+ */
+export const TubeShortSpan = 8192;
+export const TubeShortShift = 0.3;
+
+/** The patterns of a tube item's levels, the finest first */
+export function getTubePatterns(): readonly ItemIndexPattern[] {
+  const patterns: ItemIndexPattern[] = [];
+  for (const [l, r] of TubeLevelSegments) patterns.push(getTubeItems(TubeLinear, TubeRadial, l, r));
+  patterns.push(TubeFarItems);
+  return patterns;
+}
+
+const TubeItemsByName = new Map<string, ItemIndexPattern>();
+
+/**
+ * A tube grid's shared indices are of a multiple of as many items (`ItemIndexPattern.exactItems`): of the largest
+ * geometry's points, a geometry one draw of any count (members growing a few points at a time make them again once
+ * in as many)
+ */
+const TubeIndexItems = 256;
+
+/**
+ * Tube items (a span of a tube drawn from its control points: `linear + 1` rings of `radial + TubeCorners` vertex ids,
+ * id `ring * (radial + TubeCorners) + r`, the shader making the vertex of an id), of `l` segments along and `r`
+ * around: the quads of every `linear / l`-th ring and `radial / r`-th vertex around (so a level's vertices are the
+ * finest's: the same ids, the same shader, and a ring two spans share is the same at any level), four around the
+ * corners' ids. Outward faces are front faces
+ */
+export function getTubeItems(linear: number, radial: number, l: number, r: number): ItemIndexPattern {
+  const name = `tube-${linear}-${radial}-${l}-${r}`;
+  let items = TubeItemsByName.get(name);
+  if (!items) {
+    const ls = linear / l;
+    const rs = radial / r;
+    if (!Number.isInteger(ls) || !Number.isInteger(rs) || l < 1 || r < 2)
+      throw new Error(`tube items: ${linear}/${radial} not by ${l}/${r}`);
+    // the vertices around of a level: every `rs`-th, from the first (two: a strip across the width), but four the
+    // corners (`TubeCorners`)
+    const ring = radial + TubeCorners;
+    const at = (b: number) => (r === 4 ? radial + (b % r) : (b % r) * rs);
+    // the rings: a cap's (its middle, or the first ring again), the span's `linear + 1`, a cap's
+    const pattern: number[] = [];
+    const last = (linear + 2) * ring;
+    for (let b = 0; b < r; ++b) {
+      const b0 = at(b);
+      const b1 = at(b + 1);
+      pattern.push(b1, ring + b1, ring + b0);
+    }
+    for (let a = 0; a < l; ++a) {
+      for (let b = 0; b < r; ++b) {
+        const v00 = (1 + a * ls) * ring + at(b);
+        const v01 = (1 + a * ls) * ring + at(b + 1);
+        const v10 = (1 + (a + 1) * ls) * ring + at(b);
+        const v11 = (1 + (a + 1) * ls) * ring + at(b + 1);
+        pattern.push(v00, v01, v10, v01, v11, v10);
+      }
+    }
+    for (let b = 0; b < r; ++b) {
+      const b0 = at(b);
+      const b1 = at(b + 1);
+      // a cap's triangle starts with its middle (what is flat by a triangle is its first vertex's)
+      pattern.push(last + b0, last - ring + b0, last - ring + b1);
+    }
+    items = { name, pattern, verticesPerItem: (linear + 3) * ring + TubeFarIds, exactItems: TubeIndexItems };
+    TubeItemsByName.set(name, items);
+  }
+  return items;
+}
+
+/** A tube's far level: a point's strip, its two vertex ids at the point and the two at the strip's end */
+export const TubeFarItems: ItemIndexPattern = {
+  name: 'tube-far',
+  pattern: [0, 1, 2, 1, 3, 2].map((i) => TubeGridIds + i),
+  verticesPerItem: TubeItemIds,
+  exactItems: TubeIndexItems,
+};
+
+/**
+ * The pattern a tube's draws are counted by (its shader code's): the coarsest grid's, the fewest indices a point, so
+ * a merged object's counts and bases stay small (the finest's are thousands a point); a level drawn is its own
+ * pattern's indices of as many points
+ */
+export const TubeCountItems = getTubeItems(
+  TubeLinear,
+  TubeRadial,
+  TubeLevelSegments[TubeLevels - 1][0],
+  TubeLevelSegments[TubeLevels - 1][1],
+);
 
 /** Items of the first buffer, so that small scenes do not grow it item by item */
 const MinItemCount = 1 << 12;
@@ -110,12 +306,37 @@ export function getItemIndices<B>(
     readonly quadIndices: QuadIndices<B>;
     readonly boxIndices: QuadIndices<B>;
     readonly lineIndices: QuadIndices<B>;
+    /** the indices of another pattern (a tube grid's), made at its first use */
+    readonly patternIndices?: (items: ItemIndexPattern) => QuadIndices<B>;
   },
   items: ItemIndexPattern,
 ): QuadIndices<B> {
   if (items.name === 'box') return resources.boxIndices;
   if (items.name === 'line') return resources.lineIndices;
+  if (items.name !== 'quad' && resources.patternIndices) return resources.patternIndices(items);
   return resources.quadIndices;
+}
+
+/**
+ * Which of `patterns` (an item kind's levels, the finest first) list `j` of an object's draws is drawn by, `finest`
+ * the finest drawn (`ItemLevelsSchema.itemLevel`): `leveled` (levels by the distance) the list's own
+ * (`getItemListLevels`), else `finest`'s. `itemCount`: the items of the largest draw (one geometry's: an object's, a merged
+ * one's largest member's); a pattern whose indices of as many no buffer holds gives way to the next
+ * coarser one that does. One place: what lays out a list's records and what binds its indices agree by it
+ */
+export function getItemListPattern(
+  limits: Parameters<typeof getMaxItemCount>[0],
+  patterns: readonly ItemIndexPattern[],
+  finest: number,
+  leveled: boolean,
+  j: number,
+  itemCount: number,
+) {
+  const first = Math.max(0, Math.min(patterns.length - 1, Math.round(finest)));
+  const lists = leveled ? getItemListLevels(patterns.length, first) : undefined;
+  let drawn = lists ? lists[Math.min(j, lists.length - 1)] : first;
+  while (drawn < patterns.length - 1 && itemCount > getMaxItemCount(limits, patterns[drawn])) drawn += 1;
+  return drawn;
 }
 
 /** The most items of `items` a draw of the shared indices reaches (`GraphicsLimits`) */
@@ -125,6 +346,8 @@ export function getMaxItemCount(
 ) {
   if (items.name === 'box') return limits.maxBoxItemCount;
   if (items.name === 'line') return limits.maxLineItemCount;
+  // by the bytes a buffer holds (`getMaxQuadItemCount`: the quads' six indices an item)
+  if (items.exactItems) return Math.floor((limits.maxQuadItemCount * QuadIndexPattern.length) / items.pattern.length);
   return limits.maxQuadItemCount;
 }
 
@@ -151,7 +374,10 @@ export function createQuadIndices<B>(
     get(itemCount) {
       if (itemCount > maxItemCount) return undefined;
       if (current && current.itemCount >= itemCount) return current;
-      const grown = Math.max(itemCount, MinItemCount, current ? current.itemCount * 2 : 0);
+      // of many indices an item: the items asked for (known before they are drawn), nothing made ahead
+      const grown = items.exactItems
+        ? Math.ceil(itemCount / items.exactItems) * items.exactItems
+        : Math.max(itemCount, MinItemCount, current ? current.itemCount * 2 : 0);
       const next = Math.min(grown, maxItemCount);
       // made before the old one is released: a failed allocation (a RangeError growing to gigabytes) keeps `current`
       const grownCurrent = { buffer: create(createItemIndexArray(next, items)), id: nextId++, itemCount: next };

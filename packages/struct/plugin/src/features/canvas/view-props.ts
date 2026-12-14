@@ -199,6 +199,7 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
     volumeResolutionScale: d.volumeResolutionScale,
     pickPadding: d.pickPadding,
     userInteractionReleaseMs: d.userInteractionReleaseMs,
+    stats: d.stats,
     cameraResetDurationMs: reset.durationMs,
     cameraResetEasing: reset.easing,
     cameraResetTrajectory: reset.trajectory,

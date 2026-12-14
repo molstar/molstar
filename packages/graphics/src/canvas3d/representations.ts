@@ -29,6 +29,11 @@ export interface Canvas3DRepresentationsHost {
   holdFramesUntilPrepared: (inFlight: boolean) => void;
   /** `owner`'s objects were added or removed (`Canvas3DPreparer.markPreparedObjectsAdded`) */
   markPreparedObjectsAdded: (owner: object) => void;
+  /**
+   * objects changed that the next commit takes: by a representation alone (geometry made as a view wants it, drawn
+   * once it is ready: no frame held for it) or not
+   */
+  objectsChanged: (alone: boolean) => void;
   /** what was added, removed or updated is drawn once all is committed */
   changed: () => void;
   /** debug mode: the stats logged after a change */
@@ -124,8 +129,14 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
     return true;
   }
 
-  function add(repr: Representation.Any) {
+  function add(repr: Representation.Any, alone = false) {
     registerAutoUpdate(repr);
+    // its objects changed outside an update (geometry made as a view wants it): synced as an update's, while the
+    // canvas holds it (not one removed since, its work of then finishing later)
+    repr.setObjectsChanged?.(() => {
+      if (reprUpdatedSubscriptions.has(repr)) add(repr, true);
+    });
+    host.objectsChanged(alone);
     host.busy();
     host.markPreparedObjectsAdded(repr);
 
@@ -198,6 +209,8 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function remove(repr: Representation.Any) {
     unregisterAutoUpdate(repr);
+    repr.setObjectsChanged?.(undefined);
+    host.objectsChanged(false);
     host.busy();
     host.markPreparedObjectsAdded(repr);
     markIndex.delete(repr);
@@ -246,7 +259,10 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function clear() {
     const { scene, helper } = parts;
-    reprUpdatedSubscriptions.forEach((v) => v.unsubscribe());
+    reprUpdatedSubscriptions.forEach((v, repr) => {
+      v.unsubscribe();
+      repr.setObjectsChanged?.(undefined);
+    });
     reprUpdatedSubscriptions.clear();
     reprRenderObjects.clear();
     // the representations' screen scenes, not the corner axes'

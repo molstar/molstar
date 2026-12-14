@@ -27,6 +27,34 @@ export const material_functions_wgsl = /* wgsl */ `
     }
 #endif
 
+/** The 4x4 ordered dither's threshold of a fragment; coordinates with a bottom-left origin as on WebGL */
+fn ditherThreshold(position: vec4<f32>) -> f32 {
+    // in the frame's pixels (uFrameRect): a tile of an image dithers as the whole frame
+    let coord = vec2<f32>(position.x, uGlobal.uDrawingBufferSize.y - position.y) + uGlobal.uFrameRect.xy + uGlobal.uViewOffset * 0.25;
+    let thresholds = mat4x4<f32>(
+        1.0 / 17.0, 9.0 / 17.0, 3.0 / 17.0, 11.0 / 17.0,
+        13.0 / 17.0, 5.0 / 17.0, 15.0 / 17.0, 7.0 / 17.0,
+        4.0 / 17.0, 12.0 / 17.0, 2.0 / 17.0, 10.0 / 17.0,
+        16.0 / 17.0, 8.0 / 17.0, 14.0 / 17.0, 6.0 / 17.0
+    );
+    return thresholds[i32(coord.x) % 4][i32(coord.y) % 4];
+}
+
+/**
+ * Whether a fragment of an instance between two levels of detail is the other level's (\`vLevelFade\`,
+ * \`cull_level_instance_wgsl\`): the coarser level's below one threshold, the finer's from it on, so every pixel once
+ */
+fn fadeLevel(position: vec4<f32>, fade: f32) -> bool {
+    if (fade == 0.0) {
+        return false;
+    }
+    let at = ditherThreshold(position);
+    if (fade > 0.0) {
+        return at >= fade - 1.0;
+    }
+    return at < -fade - 1.0;
+}
+
 /**
  * Dithered fade at the object's lod distances, only where it has them (\`dLodFade\`); coordinates with a bottom-left
  * origin as on WebGL
@@ -40,15 +68,7 @@ fn fadeLod(position: vec4<f32>, modelPosition: vec3<f32>) -> bool {
     let plane = uGlobal.uCameraPlane;
     let d = (dot(plane.xyz, modelPosition) + plane.w) / uGlobal.uModelScale;
     let ta = min(smoothstep(lod.x, lod.x + lod.z, d), 1.0 - smoothstep(lod.y - lod.z, lod.y, d));
-    // in the frame's pixels (uFrameRect): a tile of an image dithers as the whole frame
-    let coord = vec2<f32>(position.x, uGlobal.uDrawingBufferSize.y - position.y) + uGlobal.uFrameRect.xy + uGlobal.uViewOffset * 0.25;
-    let thresholds = mat4x4<f32>(
-        1.0 / 17.0, 9.0 / 17.0, 3.0 / 17.0, 11.0 / 17.0,
-        13.0 / 17.0, 5.0 / 17.0, 15.0 / 17.0, 7.0 / 17.0,
-        4.0 / 17.0, 12.0 / 17.0, 2.0 / 17.0, 10.0 / 17.0,
-        16.0 / 17.0, 8.0 / 17.0, 14.0 / 17.0, 6.0 / 17.0
-    );
-    let at = thresholds[i32(coord.x) % 4][i32(coord.y) % 4];
+    let at = ditherThreshold(position);
     return ta < 0.99 && (ta < 0.01 || ta < at);
     #else
     return false;

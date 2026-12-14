@@ -54,25 +54,41 @@ export function octNormalsCell<T>(cell: ValueCell<T>): ValueCell<T> {
   let encoded: SegmentedArray<Int16Array> | undefined;
   /** per part the source array and version it was encoded from */
   let encodedFrom: { array: unknown; version: number }[] = [];
+  const encodedPart = (p: SegmentedArray.Part) => ({
+    array: new Int16Array(0),
+    offset: (p.offset / 3) * 2,
+    count: (p.count / 3) * 2,
+    bias: 0,
+    version: 0,
+  });
+  /** whether `s` is `source` with parts added (`SegmentedArray.extend`): its parts first, the same */
+  const extendsSource = (s: SegmentedArray) => {
+    if (!source || s.parts.length < source.parts.length || s.length < source.length) return false;
+    for (let i = 0, il = source.parts.length; i < il; ++i) if (s.parts[i] !== source.parts[i]) return false;
+    return true;
+  };
   const encodeSegmented = (s: SegmentedArray) => {
-    if (s !== source || !encoded) {
+    if (s !== source && encoded && extendsSource(s)) {
+      // extended: the encoded extended as it (what uploaded it writes the added parts alone), no part encoded again
+      const added = s.parts.slice(source!.parts.length);
+      for (let i = 0; i < added.length; ++i) encodedFrom.push({ array: undefined, version: -1 });
+      encoded = SegmentedArray.extend(encoded, added.map(encodedPart), (s.length / 3) * 2);
+      source = s;
+    } else if (s !== source || !encoded) {
       source = s;
       encodedFrom = s.parts.map(() => ({ array: undefined, version: -1 }));
-      const parts = s.parts.map((p) => ({
-        array: new Int16Array(0),
-        offset: (p.offset / 3) * 2,
-        count: (p.count / 3) * 2,
-        bias: 0,
-        version: 0,
-      }));
-      encoded = SegmentedArray.create(Int16Array, parts, (s.length / 3) * 2);
+      encoded = SegmentedArray.create(Int16Array, s.parts.map(encodedPart), (s.length / 3) * 2);
     }
     for (let i = 0, il = s.parts.length; i < il; ++i) {
       const p = s.parts[i];
       const from = encodedFrom[i];
       if (from.array === p.array && from.version === p.version) continue;
-      const e = encoded.parts[i];
+      const e = encoded.parts[i] as {
+        -readonly [K in keyof SegmentedArray.Part<Int16Array>]: SegmentedArray.Part<Int16Array>[K];
+      };
       e.array = packOctNormals(p.array, p.count / 3, new Int16Array((p.count / 3) * 2));
+      // a part emptied (its member's data elsewhere in the array since)
+      e.count = (p.count / 3) * 2;
       e.version += 1;
       from.array = p.array;
       from.version = p.version;

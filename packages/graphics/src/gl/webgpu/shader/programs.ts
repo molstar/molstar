@@ -9,6 +9,7 @@ import type { DefineValues } from '../../shader-code.js';
 import { getWgslDefineLookup, getWgslDefines } from '../program.js';
 import { copy_wgsl } from './copy.wgsl.js';
 import { cylinders_wgsl } from './cylinders.wgsl.js';
+import { tubes_wgsl } from './tubes.wgsl.js';
 import { dim_wgsl, marking_depth_wgsl, overlay_wgsl } from './marking.wgsl.js';
 import { lines_wgsl } from './lines.wgsl.js';
 import { mesh_wgsl } from './mesh.wgsl.js';
@@ -104,6 +105,11 @@ const Programs: { [name: string]: WgslProgram } = {
     source: cylinders_wgsl,
     variants: ['color', 'pick', 'depth', 'marking', 'emissive', 'tracing'],
     getUnsupported: (d) => getUnsupported('cylinders', d, { solidInterior: true }),
+  },
+  tubes: {
+    source: tubes_wgsl,
+    variants: ['color', 'pick', 'depth', 'marking', 'emissive', 'tracing'],
+    getUnsupported: (d) => getUnsupported('tubes', d, { solidInterior: true }),
   },
   copy: {
     source: copy_wgsl,

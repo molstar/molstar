@@ -35,6 +35,8 @@ export const TextureMeshSchema = {
   tPosition: TextureSpec('texture', 'rgba', 'float', 'nearest'),
   tGroup: TextureSpec('texture', 'rgba', 'float', 'nearest'),
   tNormal: TextureSpec('texture', 'rgba', 'float', 'nearest'),
+  /** the distances it is drawn over, one level of several surfaces' (`TextureMesh.lodLevels`); none: at any */
+  lodLevels: ValueSpec('unknown'),
   /** vertices in pages of the vertex arena instead of the textures (WebGPU), see `extractArenaIsosurface` */
   dIsoArena: DefineSpec('boolean'),
   sIsoTable: StorageBufferSpec('u32', 'read', ['dIsoArena']),

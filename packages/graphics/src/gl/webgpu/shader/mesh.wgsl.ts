@@ -8,6 +8,11 @@
 import { animation_wgsl, assign_wiggle_wgsl } from './chunks/animation.wgsl.js';
 import { clip_flag_wgsl, clip_functions_wgsl, clip_instance_wgsl, clip_pixel_wgsl } from './chunks/clip.wgsl.js';
 import { segment_wgsl } from './chunks/segment.wgsl.js';
+import {
+  solid_interior_cap_normal_wgsl,
+  solid_interior_cap_pick_wgsl,
+  solid_interior_cap_wgsl,
+} from './chunks/solid-interior.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
 import { light_wgsl } from './chunks/light.wgsl.js';
 import {
@@ -33,7 +38,12 @@ import {
 import { iso_local_index_wgsl, iso_vertex_wgsl } from './chunks/iso-vertex.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
-import { assign_varyings_wgsl, grid_functions_wgsl, vertex_output_wgsl } from './chunks/varyings.wgsl.js';
+import {
+  assign_varyings_wgsl,
+  cull_level_instance_wgsl,
+  grid_functions_wgsl,
+  vertex_output_wgsl,
+} from './chunks/varyings.wgsl.js';
 
 export const mesh_wgsl = /* wgsl */ `
 ${common_wgsl}
@@ -46,7 +56,8 @@ ${clip_functions_wgsl}
 ${packing_wgsl}
 ${grid_functions_wgsl}
 
-${vertex_output_wgsl('    @location(9) vNormal: vec3<f32>,')}
+${vertex_output_wgsl(`    @location(9) vNormal: vec3<f32>,
+    @location(10) @interpolate(flat) vLevelFade: f32,`)}
 ${fragment_output_wgsl(`#if defined(dSolidInterior)
     @builtin(frag_depth) fragDepth: f32,
 #endif`)}
@@ -152,11 +163,18 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         }
     #endif
     ${clip_instance_wgsl}
+    ${cull_level_instance_wgsl}
     return out;
 }
 
 @fragment
 fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> FragmentOutput {
+    // a level of detail of flat pieces (a ribbon: two strips back to back, each side a front face): no back faces, else
+    // where nothing is culled (a double sided mesh) a strip's back shows in the interior color (the two at one depth)
+    if (in.vLevelFade > 4.0 && !frontFacing) {
+        discard;
+    }
+    let levelFade = in.vLevelFade - select(0.0, 8.0, in.vLevelFade > 4.0);
     var out: FragmentOutput;
     ${clip_flag_wgsl('in.vMarkerClipping.y')}
 
@@ -165,51 +183,15 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     let fdy = dpdy(in.vViewPosition);
 
     #if defined(dSolidInterior)
-        // solid interior caps: the back faces seen through the cut (near plane or clip object), drawn where the stencil
-        // of the mark pass (\`uSolidInteriorPass\` 2) counts more back than front faces, at the cut (pass 1)
-        var fragmentDepth = in.position.z;
-        let capPass = uDraw.uSolidInteriorPass != 0;
-        var viewPosition = in.vViewPosition;
-        var modelPosition = in.vModelPosition;
-        if (capPass) {
-            let nearZ = -uGlobal.uNear * 1.0001;
-            let vp = in.vViewPosition;
-            let nearPosition = vec3<f32>(mix(vp.xy * (nearZ / vp.z), vp.xy, uGlobal.uIsOrtho), nearZ);
-            var s = 0.0;
-            #if defined(dClipObjects)
-                if (uDraw.uSolidInteriorClip >= 0) {
-                    // exempt parts are not cut by this clip object, so they neither count nor fill
-                    if (clipIgnored(uDraw.uSolidInteriorClip, clipFlag)) {
-                        discard;
-                    }
-                    let nearModelPosition = (uGlobal.uInvView * vec4<f32>(nearPosition, 1.0)).xyz;
-                    s = clipCapExit(nearModelPosition / uGlobal.uModelScale, in.vModelPosition / uGlobal.uModelScale, uGlobal.uDepthBack != 0u);
-                    if (s < 0.0 || s > 1.0) {
-                        discard;
-                    }
-                }
-            #endif
-            if (uDraw.uSolidInteriorPass == 2) {
-                // stencil marks only
-                out.fragDepth = fragmentDepth;
-                return out;
-            }
-            viewPosition = mix(nearPosition, in.vViewPosition, s);
-            modelPosition = (uGlobal.uInvView * vec4<f32>(viewPosition, 1.0)).xyz;
-            fragmentDepth = mix(calcDepth(viewPosition), in.position.z, 0.0001);
-            // beyond the far plane (depth is reversed)
-            if (fragmentDepth < 0.0) {
-                discard;
-            }
-        }
+        ${solid_interior_cap_wgsl}
         out.fragDepth = fragmentDepth;
         ${clip_pixel_wgsl('modelPosition')}
         // after the mark pass returned (it needs every face) and at the cap position
-        if (fadeLod(in.position, modelPosition)) {
+        if (fadeLod(in.position, modelPosition) || fadeLevel(in.position, levelFade)) {
             discard;
         }
     #else
-        if (fadeLod(in.position, in.vModelPosition)) {
+        if (fadeLod(in.position, in.vModelPosition) || fadeLevel(in.position, levelFade)) {
             discard;
         }
         ${clip_pixel_wgsl('in.vModelPosition')}
@@ -246,16 +228,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
         normal = -normal;
     #endif
     #if defined(dSolidInterior)
-        if (capPass) {
-            normal = vec3<f32>(0.0, 0.0, -1.0);
-            #if defined(dClipObjects)
-                if (uDraw.uSolidInteriorClip >= 0) {
-                    let invView = uGlobal.uInvView;
-                    let invView3 = mat3x3<f32>(invView[0].xyz, invView[1].xyz, invView[2].xyz);
-                    normal = normalize(clipCapNormal(modelPosition / uGlobal.uModelScale) * invView3);
-                }
-            #endif
-        }
+        ${solid_interior_cap_normal_wgsl}
     #endif
 
     ${assign_material_wgsl}
@@ -265,10 +238,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     #if defined(dRenderVariant_pick)
         ${pick_output_wgsl}
         #if defined(dSolidInterior)
-            if (capPass) {
-                // PickingId.Null (white, the clear): the cap picks the whole instance
-                out.group = vec4<f32>(1.0);
-            }
+            ${solid_interior_cap_pick_wgsl}
         #endif
     #elif defined(dRenderVariant_marking)
         ${marking_output_wgsl}

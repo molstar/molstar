@@ -38,9 +38,9 @@ import {
 import { type CulledPoseExpander, CulledPosesKernels, createCulledPoseExpander } from '../compute/culled-poses.js';
 import { createU32RunWriter, type U32RunWriter, U32RunsKernels } from '../compute/u32-runs.js';
 import { IndirectRecordBytes, type MultiDrawBaseData } from '../render-item.js';
-import type { ItemIndexPattern } from '../quad-indices.js';
+import { getItemListPattern, type ItemIndexPattern } from '../quad-indices.js';
 import type { GraphicsResources } from '../context.js';
-import { type CullBatch, type LodLevelsValue, LodView } from '../renderable.js';
+import { type CullBatch, type LodLevelsValue, LodView, LodWholeCount } from '../renderable.js';
 import { type CulledValues, type Merged, type MergeRecord, type MergedSegments } from './merged.js';
 import { getObjectTransforms, getTransformParts, hasInstanceCells, type TransformValues } from '../transform-parts.js';
 import { CulledData, getCulledSegmentData } from '../culled-data.js';
@@ -52,7 +52,7 @@ import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transfo
  * How often cullers split their cells (`layouts`), moved them as their grids moved (`moves`), built them again for
  * changed poses alone (`poses`) and dispatched a kernel in more than one row of workgroups (`rows`): for tests
  */
-export const MergedCullerCounts = { layouts: 0, moves: 0, rows: 0, poses: 0 };
+export const MergedCullerCounts = { layouts: 0, moves: 0, rows: 0, poses: 0, levels: 0 };
 /**
  * The workgroups per dimension the kernels' dispatches go up to before a further row (`getDispatchSize`): WebGPU's
  * guaranteed limit; the instances `writeCulledData` writes at a time; the instances a
@@ -130,7 +130,17 @@ export interface MergedCuller {
     ghost?: boolean,
     /** the view culled in two phases (Hi-Z on): a pyramid to come where `pyramid` is none yet (`Renderable.prepareCull`) */
     twoPhase?: boolean,
+    /**
+     * the view's whatever the object (the raster's split and the ghost before the object's own conditions): what a
+     * cull shared by several objects is of (a page store's)
+     */
+    shared?: { readonly raster?: MergedRasterParams; readonly ghost: boolean },
   ) => boolean;
+  /**
+   * its lists another view's than its last `dispatch`'s: a cull it shares with other objects (a page store's) ran
+   * for another view since; dispatched again before it is drawn
+   */
+  readonly viewLost?: boolean;
   /** whether the last `dispatch` culled the ghost */
   readonly ghostDispatched: boolean;
   /**
@@ -283,8 +293,16 @@ export function createMergedCuller(
    * vertex its segment's first item's (`ItemIndexPattern`), so the indices cover the largest segment's items alone
    */
   items?: ItemIndexPattern,
+  /**
+   * items with levels by patterns (`ItemLevelsSchema`): counted as `items`, a record's indices those of the pattern
+   * it is drawn by (`patterns`, from `level` on by the levels of the distance, `getItemListPattern`: the draw binds a
+   * level's own)
+   */
+  itemLevels?: { readonly patterns: readonly ItemIndexPattern[]; readonly level: ValueCell<number> },
 ): MergedCuller {
   const { values, segments } = merged;
+  const getItemLevel = () =>
+    itemLevels ? Math.max(0, Math.min(itemLevels.patterns.length - 1, Math.round(itemLevels.level.ref.value))) : 0;
   /**
    * the members' cells the layout reads, resolved once into objects of one shape: a member's values object's named
    * reads are slow (thousands of members a layout, `getSegmentData`, `layoutRegions`, `layoutCells`)
@@ -292,7 +310,8 @@ export function createMergedCuller(
   const layoutCellsOf = members.map((m, i) => ({
     // what the segment draws (an arena surface's count read back)
     drawCount: merged.drawnCounts[i],
-    lodLevels: m.lodLevels as ValueCell<LodLevelsValue> | undefined,
+    // as the object's buffers hold them (`Merged.lodLevels`): a member's own are ahead of them while it updates
+    lodLevels: (merged.lodLevels[i] ?? m.lodLevels) as ValueCell<LodLevelsValue> | undefined,
     invariantBoundingSphere: m.invariantBoundingSphere as ValueCell<Sphere3D>,
     boundingSphere: m.boundingSphere as ValueCell<Sphere3D>,
     padding: (m as { padding?: ValueCell<number> }).padding,
@@ -329,6 +348,7 @@ export function createMergedCuller(
   };
 
   const levelCountCell = ValueCell.create(0);
+  const levelRangesCell = ValueCell.create(0);
   const cellValues = {
     uPlane0: ValueCell.create(Vec4()),
     uPlane1: ValueCell.create(Vec4()),
@@ -340,6 +360,7 @@ export function createMergedCuller(
     uLodRange: ValueCell.create(Vec4()),
     uLevels: ValueCell.create(Mat4()),
     uLevelCount: levelCountCell,
+    uLevelRanges: levelRangesCell,
     uCellCount: ValueCell.create(0),
     ...createHiZValues(createEmptyHiZ(resources)),
     uClipObjectCount: ValueCell.create(0),
@@ -434,6 +455,11 @@ export function createMergedCuller(
   let segmentDataCopy: Float32Array | undefined;
   /** the largest scale of each segment's instances (`rasterized` scales the largest sphere by the instance's) */
   let segmentScales = new Float32Array(0);
+  /**
+   * per member its transforms' largest scale and the cells' versions it was taken at: a pass over the member's
+   * instances, so again for the members that changed alone (a member added to thousands is one member's)
+   */
+  const memberScales = new WeakMap<object, { transform: number; poses: number; count: number; scale: number }>();
   let rasterDispatched = false;
   let secondPending = false;
   let secondDispatched = false;
@@ -465,6 +491,8 @@ export function createMergedCuller(
   let segmentDraws = new Uint32Array(0);
   /** per segment and level (`MaxCullLevels` a segment) its count, where `segmentLeveled` (else its draws at each) */
   let segmentLevelCounts = new Uint32Array(0);
+  /** per segment and level its first index or vertex after the segment's (`LodLevelsValue`'s `first`: a mesh's levels) */
+  let segmentLevelFirsts = new Uint32Array(0);
   let segmentLeveled = new Uint8Array(0);
   const segmentSpheres: Sphere3D[] = [];
   let segmentRadii = new Float32Array(0);
@@ -479,14 +507,26 @@ export function createMergedCuller(
     segmentRows[o + 3] = radius;
     segmentRows[o + 5] = member.padding?.ref.value ?? 0;
     // gridless members draw at full detail at each level they overlap, as the CPU culling (`cullSegment`)
-    const gridless = !hasInstanceCells(member);
-    const memberLevels = !gridless ? member.lodLevels?.ref.value : undefined;
+    // (levels of ranges, a mesh's, by their ranges all the same: each its own indices)
+    const levels = member.lodLevels?.ref.value;
+    const gridless = !hasInstanceCells(member) && !levels?.ranges;
+    const memberLevels = !gridless ? levels : undefined;
     for (let j = 0; j < 4; ++j) segmentRows[o + 8 + j] = memberLevels?.[j]?.[3] ?? 1;
     segmentDraws[s] = member.drawCount.ref.value;
     const leveled = levelCount > 0 && memberLevels !== undefined;
     segmentLeveled[s] = leveled ? 1 : 0;
     if (leveled) {
-      for (let j = 0; j < levelCount; ++j) segmentLevelCounts[s * MaxCullLevels + j] = memberLevels[j][2];
+      for (let j = 0; j < levelCount; ++j) {
+        // a member of fewer levels than the object's (the first member's; its own changed, the members not grouped
+        // again yet: a list's targets made over frames): all of its draw at the levels it lacks
+        const level = memberLevels[j] as LodLevelsValue[0] | undefined;
+        const first = level?.[5] ?? 0;
+        // a level that is all of the member's draw (`LodWholeCount`): its count as it is now
+        const count = level ? level[2] : LodWholeCount;
+        segmentLevelCounts[s * MaxCullLevels + j] =
+          count === LodWholeCount ? Math.max(0, segmentDraws[s] - first) : count;
+        segmentLevelFirsts[s * MaxCullLevels + j] = first;
+      }
     }
     segmentSpheres[s] = member.boundingSphere.ref.value;
     segmentRadii[s] = radius;
@@ -498,6 +538,7 @@ export function createMergedCuller(
       segmentRows = new Float32Array(segmentCount * 12);
       segmentDraws = new Uint32Array(segmentCount);
       segmentLevelCounts = new Uint32Array(segmentCount * MaxCullLevels);
+      segmentLevelFirsts = new Uint32Array(segmentCount * MaxCullLevels);
       segmentLeveled = new Uint8Array(segmentCount);
       segmentRadii = new Float32Array(segmentCount);
       segmentSpheres.length = segmentCount;
@@ -508,7 +549,7 @@ export function createMergedCuller(
   function syncLayout() {
     MergedCullerCounts.layouts += 1;
     scalesSplit = true;
-    const lodLevels = members[0].lodLevels?.ref.value as LodLevelsValue | undefined;
+    const lodLevels = layoutCellsOf[0].lodLevels?.ref.value;
     levelCount = lodLevels ? Math.min(lodLevels.length, MaxCullLevels) : 0;
     instanceCount = values.instanceCount.ref.value;
     segmentCount = segments.count;
@@ -536,6 +577,7 @@ export function createMergedCuller(
     layoutCells();
 
     ValueCell.updateIfChanged(levelCountCell, levelCount);
+    ValueCell.updateIfChanged(levelRangesCell, layoutCellsOf[0]?.lodLevels?.ref.value?.ranges ? 1 : 0);
     ValueCell.updateIfChanged(copyValues.uInstanceCount, instanceCount);
     ValueCell.updateIfChanged(copyValues.uSegmentCount, segmentCount);
     layoutRegions();
@@ -592,6 +634,9 @@ export function createMergedCuller(
     // the records' words but the instance count: the level's count, first vertex or index, the region's first instance
     const records = new Uint32Array(regions * segmentCount * words);
     chunkCapacity = 0;
+    const itemLevel = getItemLevel();
+    // the largest member's items: a record one draw of a list's pattern (`getItemListPattern`)
+    const memberItems = items ? merged.values.drawCountMax.ref.value / items.pattern.length : 0;
     // per segment its draws and levels as read (`refreshSegments`)
     for (let k = 0; k < regions; ++k) {
       // a raster region as its level's, the ghost's as the coarsest
@@ -603,15 +648,31 @@ export function createMergedCuller(
         if (k === j && !(ghostRegion && k === ghostIndex))
           chunkCapacity += Math.ceil(records[o] / 6 / 64) * segments.instanceCounts[s];
         const first = k * instanceCount + regionBaseOf(s);
-        if (indexed && items) {
-          // the first index (`elementOffsets` in bytes) as the segment's first item, by its first vertex
+        // the level's range of the segment's indices or vertices (a mesh's levels), from its first
+        const levelFirst = segmentLeveled[s] ? segmentLevelFirsts[s * MaxCullLevels + j] : 0;
+        if (indexed && items && itemLevels) {
+          // the pattern of the level's list, or the one drawn; the items the segment's, from its first vertex
+          const drawn = getItemListPattern(
+            resources.limits,
+            itemLevels.patterns,
+            itemLevel,
+            levelCount > 0,
+            j,
+            memberItems,
+          );
+          records[o] = (segmentDraws[s] / items.pattern.length) * itemLevels.patterns[drawn].pattern.length;
           records[o + 3] = (segments.elementOffsets[s] / 4 / items.pattern.length) * items.verticesPerItem;
           records[o + 4] = first;
+        } else if (indexed && items) {
+          // the first index (`elementOffsets` in bytes) as the segment's first item, by its first vertex
+          records[o + 3] =
+            ((segments.elementOffsets[s] / 4 + levelFirst) / items.pattern.length) * items.verticesPerItem;
+          records[o + 4] = first;
         } else if (indexed) {
-          records[o + 2] = segments.elementOffsets[s] / 4;
+          records[o + 2] = segments.elementOffsets[s] / 4 + levelFirst;
           records[o + 4] = first;
         } else {
-          records[o + 2] = segments.drawBases[s];
+          records[o + 2] = segments.drawBases[s] + levelFirst;
           records[o + 3] = first;
         }
       }
@@ -686,6 +747,32 @@ export function createMergedCuller(
     return true;
   }
 
+  /**
+   * Whether `key` differs from the layout's by members' levels alone (their cells' versions: `writeFixedKey`), as many
+   * levels as laid out
+   */
+  function isLevelsChange(key: Float64Array) {
+    if (key.length !== layoutKey.length) return false;
+    const fixed = 4 + members.length * 4;
+    for (let i = 0, il = key.length; i < il; ++i) {
+      if (key[i] !== layoutKey[i] && (i < 4 || i >= fixed || (i - 4) % 4 !== 2)) return false;
+    }
+    const lodLevels = layoutCellsOf[0].lodLevels?.ref.value;
+    return (lodLevels ? Math.min(lodLevels.length, MaxCullLevels) : 0) === levelCount;
+  }
+
+  /** The levels changed alone (`isLevelsChange`): the segments' rows and the regions' records written again */
+  function levelsLayout() {
+    MergedCullerCounts.levels += 1;
+    fixedKey = getFixedKey().slice();
+    refreshSegments();
+    segmentDataCopy = getSegmentData();
+    segmentData.ref.value.write(segmentDataCopy);
+    syncClip(true);
+    ValueCell.updateIfChanged(levelRangesCell, layoutCellsOf[0]?.lodLevels?.ref.value?.ranges ? 1 : 0);
+    layoutRegions();
+  }
+
   /** The poses changed alone (`isPosesChange`): the cells built again from the instances as they are now */
   function posesLayout() {
     MergedCullerCounts.poses += 1;
@@ -719,7 +806,7 @@ export function createMergedCuller(
   const range: number[] = [0, 0, 0];
   function setLevelRanges(lod: LodView) {
     Mat4.setZero(levelRanges);
-    const lodLevels = members[0].lodLevels?.ref.value as LodLevelsValue | undefined;
+    const lodLevels = layoutCellsOf[0].lodLevels?.ref.value;
     for (let j = 0; j < levelCount; ++j) {
       LodView.getRange(lodLevels!, j, lod, range);
       levelRanges[j * 4] = range[0];
@@ -821,12 +908,13 @@ export function createMergedCuller(
     key[0] = values.instanceCount.ref.value;
     key[1] = segments.count;
     key[2] = rasterRegions ? 1 : 0;
-    key[3] = ghostRegion ? 1 : 0;
+    // and the pattern the records of items with levels are of
+    key[3] = (ghostRegion ? 1 : 0) + 2 * getItemLevel();
     for (let i = 0, o = 4, il = members.length; i < il; ++i, o += 4) {
       const m = members[i];
       key[o] = m.invariantBoundingSphere.ref.version;
       key[o + 1] = layoutCellsOf[i].drawCount.ref.value;
-      key[o + 2] = m.lodLevels?.ref.version ?? -1;
+      key[o + 2] = layoutCellsOf[i].lodLevels?.ref.version ?? -1;
       // its first index or vertex, the records' (`layoutRegions`): a surface in the vertex arena extracted again into
       // another range of its triangles moves it with its count the same, its old range freed
       key[o + 3] = indexed ? segments.elementOffsets[i] : segments.drawBases[i];
@@ -879,13 +967,17 @@ export function createMergedCuller(
     const key = keep ? layoutKey : getLayoutKey();
     const layoutChanged = !keep && !isSameKey(key, layoutKey);
     const laidOut = layoutKey.length > 0;
+    // the members' levels changed alone (which of a member's is drawn where, as a finer one is made or let go): the
+    // segments' rows and the records again, not the cells nor the instances' data (every instance's, for a member's)
+    const levelsOnly = layoutChanged && laidOut && isLevelsChange(key);
     // a placement moved as a whole (grids moved from those split): the cells moved, not split again
-    const moved = layoutChanged && laidOut && isLayoutMoved();
+    const moved = layoutChanged && !levelsOnly && laidOut && isLayoutMoved();
     // the poses changed alone: the cells built again, the regions and the rest of the data kept
-    const posesOnly = layoutChanged && !moved && laidOut && isPosesChange();
+    const posesOnly = layoutChanged && !levelsOnly && !moved && laidOut && isPosesChange();
     if (layoutChanged) {
       layoutKey = key.slice();
-      if (moved) moveLayout();
+      if (levelsOnly) levelsLayout();
+      else if (moved) moveLayout();
       else if (posesOnly) posesLayout();
       else {
         fixedKey = getFixedKey().slice();
@@ -905,9 +997,12 @@ export function createMergedCuller(
       boundsVersion += 1;
     }
     const versions = getInstanceVersions();
-    if (layoutChanged || versions !== instanceVersions) {
+    if ((layoutChanged && !levelsOnly) || versions !== instanceVersions) {
       instanceVersions = versions;
       syncInstances(moved, posesOnly);
+      dataVersion += 1;
+      boundsVersion += 1;
+    } else if (levelsOnly) {
       dataVersion += 1;
       boundsVersion += 1;
     }
@@ -1075,10 +1170,17 @@ export function createMergedCuller(
   function setSegmentScales() {
     if (segmentScales.length !== segmentCount) segmentScales = new Float32Array(segmentCount);
     for (let s = 0; s < segmentCount; ++s) {
-      // the member's own transforms (the merged object's are its members' as parts), by their encoding
-      segmentScales[s] = InstanceTransforms.getMaxScaleOfAll(
-        getObjectTransforms(members[s] as unknown as TransformValues),
-      );
+      const member = members[s] as unknown as TransformValues;
+      const transform = member.aTransform.ref.version;
+      const poses = member.instancePoses?.ref.version ?? -1;
+      const count = member.instanceCount.ref.value;
+      let kept = memberScales.get(member);
+      if (!kept || kept.transform !== transform || kept.poses !== poses || kept.count !== count) {
+        // the member's own transforms (the merged object's are its members' as parts), by their encoding
+        kept = { transform, poses, count, scale: InstanceTransforms.getMaxScaleOfAll(getObjectTransforms(member)) };
+        memberScales.set(member, kept);
+      }
+      segmentScales[s] = kept.scale;
     }
   }
   /**
@@ -1172,7 +1274,7 @@ export function createMergedCuller(
   function getGhostList(levels: readonly MultiDrawBaseData[]): MultiDrawBaseData {
     const j = Math.max(1, levelCount) - 1;
     const level = levels[Math.min(j, levels.length - 1)];
-    const lodLevels = members[0].lodLevels?.ref.value as LodLevelsValue | undefined;
+    const lodLevels = layoutCellsOf[0].lodLevels?.ref.value;
     let uniforms: MultiDrawBaseData['uniforms'] = [];
     if (levelCount > 0 && lodLevels && level?.uniforms.length) {
       ValueCell.update(ghostLod, Vec4.set(ghostLod.ref.value, 0, Number.MAX_VALUE, 0, lodLevels[j][3]));
@@ -1191,6 +1293,8 @@ export function createMergedCuller(
       count: segmentCount,
       uniforms,
       indirect: { buffer: args.ref.value, byteOffset: ghostIndex * segmentCount * stride, indexed },
+      // its records the coarsest level's (`layoutRegions`)
+      itemList: j,
     };
   }
 
@@ -1209,6 +1313,8 @@ export function createMergedCuller(
       count: segmentCount,
       uniforms: level.uniforms,
       indirect: { buffer: args.ref.value, byteOffset: k * segmentCount * stride, indexed },
+      // a raster list as its level's
+      itemList: k % n,
     });
     levelLists = levels.slice(0, n).map((level, j) => list(level, j));
     lists = rasterRegions ? [...levelLists, ...levelLists.map((level, j) => list(level, n + j))] : levelLists;
@@ -1400,7 +1506,7 @@ export function createMergedCuller(
         recordWords: words,
         levels,
         levelCount,
-        lodLevels: members[0].lodLevels?.ref.value as LodLevelsValue | undefined,
+        lodLevels: layoutCellsOf[0].lodLevels?.ref.value,
         instanceCount,
         segmentCount,
         chunkCapacity,

@@ -245,10 +245,18 @@ const BlobMaxResolution = 20;
 
 /** The grid's resolution of a blob surface of `box`: `resolution` adjusted to the blobs' size (`adjustResolution`) */
 export function getBlobSurfaceResolution(box: Box3D, props: BlobDensityProps) {
-  const { blobSize, blobMethod, blobShape, adjustResolution } = props;
   // the resolution alone, not a copy of the props per unit (the NPC: 94 k units, 0.35 s)
   const baseResolution = getReasonableResolution(box, props.resolution);
-  if (!adjustResolution) return baseResolution;
+  if (!props.adjustResolution) return baseResolution;
+  return adjustBlobSurfaceResolution(baseResolution, props);
+}
+
+/** A grid's resolution coarsened to the blobs' size (`adjustResolution`), whatever the box */
+export function adjustBlobSurfaceResolution(
+  baseResolution: number,
+  props: Pick<BlobDensityProps, 'blobSize' | 'blobMethod' | 'blobShape'>,
+) {
+  const { blobSize, blobMethod, blobShape } = props;
 
   // The incoming resolution is calibrated to resolve atomic-scale features (radius
   // ~`BlobReferenceRadius`). Blobs are much larger and smoother, so `adjustResolution` coarsens

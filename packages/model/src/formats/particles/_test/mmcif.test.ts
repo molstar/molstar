@@ -4,6 +4,13 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Structure } from '../../../model/structure.js';
+import { ParticleSiteTrace } from '../../../model/particles/particle-list.js';
+import { trajectoryFromMmCIF } from '../../structure/mmcif.js';
+import { createStructureSiteTrace } from '../site-trace.js';
 import { describe, expect, it } from 'vitest';
 import { CIF, CifBlock } from '@molstar/io/reader/cif';
 import { toDatabase } from '@molstar/io/reader/cif/schema';
@@ -487,6 +494,51 @@ describe('mmCIF particle targets', () => {
   it("are a model's chains by auth_asym_id without label_asym_id", async () => {
     const list = await parsePetworld(petworldCif('auth_asym_id'));
     expect(sitesOf(list, 0).chains!.labels).toEqual(['A', 'C', 'B']);
+  });
+
+  it("have their polymers' trace where asked for: a chain's, as its structure's, in the sites' frame", async () => {
+    const examples = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../../data/examples');
+    const parsed = await CIF.parseText(fs.readFileSync(path.join(examples, '1cbs_updated.cif'), 'utf8')).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const options = { assemblyId: '1', variant: 'standard' } as const;
+    const plain = await createParticleListFromMmcifAssembly(RuntimeContext.Synchronous, parsed.result, options);
+    const list = await createParticleListFromMmcifAssembly(RuntimeContext.Synchronous, parsed.result, {
+      ...options,
+      traces: true,
+    });
+    const traced = [...list.targetMapping!.values()].filter((t) => t.kind === 'sites' && t.sites.trace);
+    // the protein chain alone (the ligand's and the water's have no polymer); none without the option
+    expect(traced).toHaveLength(1);
+    expect([...plain.targetMapping!.values()].some((t) => t.kind === 'sites' && t.sites.trace)).toBe(false);
+    const target = traced[0];
+    if (target.kind !== 'sites') throw new Error('expected a sites target');
+    const { sites } = target;
+    const trace = sites.trace!;
+    expect(trace.count).toBe(137);
+    // the structure's: one chain end, helices and sheets by the secondary structure
+    const kinds = Array.from(trace.kinds);
+    expect(kinds).toContain(ParticleSiteTrace.Kind.Helix);
+    expect(kinds).toContain(ParticleSiteTrace.Kind.Sheet);
+    expect(kinds).toContain(ParticleSiteTrace.Kind.Coil);
+    expect(Array.from(trace.before).filter((b) => b === 0)).toHaveLength(1);
+    expect(Array.from(trace.after).filter((a) => a === 0)).toHaveLength(1);
+    const trajectory = await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run();
+    const structure = Structure.ofModel(await Task.resolveInContext(trajectory.getFrameAtIndex(0)));
+    const whole = await createStructureSiteTrace(RuntimeContext.Synchronous, structure);
+    expect(Array.from(trace.positions)).toEqual(Array.from(whole.positions));
+    expect(Array.from(trace.caps)).toEqual(Array.from(whole.caps));
+    // in the sites' frame: a coil's point is its residue's trace atom, one of the sites
+    const k = kinds.indexOf(ParticleSiteTrace.Kind.Coil);
+    let nearest = Infinity;
+    for (let i = 0; i < sites.count; ++i) {
+      const d = Math.hypot(
+        sites.positions[i * 3] - trace.positions[k * 3],
+        sites.positions[i * 3 + 1] - trace.positions[k * 3 + 1],
+        sites.positions[i * 3 + 2] - trace.positions[k * 3 + 2],
+      );
+      nearest = Math.min(nearest, d);
+    }
+    expect(nearest).toBeLessThan(1e-3);
   });
 
   it('are none without resolving targets', async () => {

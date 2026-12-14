@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -95,7 +96,7 @@ describe("a page store's update", () => {
     const list = createList(12, 12);
     const runtime = countingRuntime();
     await paged.update({ runtime: runtime as RuntimeContext }, list, theme, props);
-    expect(paged.renderObject).toBeDefined();
+    expect(paged.renderObjects[0]).toBeDefined();
     expect(runtime.updates).toBeGreaterThanOrEqual(11);
 
     // the same targets again (a reset, its members kept): none made, no yield
@@ -108,7 +109,7 @@ describe("a page store's update", () => {
     const paged = createTargetPagedObject(0, graphics);
     const runtime = countingRuntime();
     await paged.update({ runtime: runtime as RuntimeContext }, slotsOf(createList(12 * 8, 1), 8), theme, props);
-    expect(paged.renderObject).toBeDefined();
+    expect(paged.renderObjects[0]).toBeDefined();
     expect(runtime.updates).toBeGreaterThanOrEqual(11);
   });
 
@@ -117,7 +118,7 @@ describe("a page store's update", () => {
     const list = createList(64, 8);
     const first = ParticleSlots.create(list, 64, [{ start: 0, list: Particle.subset(list, Int32Array.of(0)) }]);
     await paged.update({ runtime: countingRuntime() as RuntimeContext }, first, theme, props);
-    const object = paged.renderObject;
+    const object = paged.renderObjects[0];
     expect(object).toBeDefined();
     // seven targets new, the object kept: a frame between would draw pages written before their colors
     const next = ParticleSlots.create(
@@ -137,7 +138,7 @@ describe("a page store's update", () => {
     );
     const runtime = countingRuntime();
     await paged.update({ runtime: runtime as RuntimeContext }, next, theme, props);
-    expect(paged.renderObject).toBe(object);
+    expect(paged.renderObjects[0]).toBe(object);
     expect(runtime.updates).toBe(0);
   });
 
@@ -149,7 +150,7 @@ describe("a page store's update", () => {
     const runtime = countingRuntime();
     await paged.update({ runtime: runtime as RuntimeContext }, slots, theme, props);
     runtime.end();
-    expect(paged.renderObject).toBeDefined();
+    expect(paged.renderObjects[0]).toBeDefined();
     if (isBounded(within)) expect(runtime.longest).toBeLessThan(50);
   });
 });

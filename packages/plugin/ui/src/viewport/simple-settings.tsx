@@ -108,6 +108,7 @@ const SimpleSettingsParams = {
     pixelScale: Canvas3DContext.Params.pixelScale,
     transparency: Canvas3DContext.Params.transparency,
     displayRange: Canvas3DContext.Params.displayRange,
+    stats: Canvas3DParams.stats,
     backend: PD.Select<string>('', [], {
       label: 'Graphics Backend',
       description: 'Switching creates the representations again',
@@ -215,6 +216,7 @@ const SimpleSettingsMapping = ParamMapping({
         pixelScale: props.pixelScale,
         transparency: props.transparency,
         displayRange: props.displayRange,
+        stats: canvas.stats,
         backend: props.backend,
       },
     };
@@ -240,6 +242,7 @@ const SimpleSettingsMapping = ParamMapping({
     };
     canvas.illumination = s.advanced.illumination;
     canvas.multiSample = s.advanced.multiSample;
+    canvas.stats = s.advanced.stats;
     canvas.hiZ = s.advanced.hiZ;
     canvas.postprocessing.sharpening = s.advanced.sharpening;
     canvas.postprocessing.bloom = s.advanced.bloom;

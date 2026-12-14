@@ -76,6 +76,8 @@ export const DeviceParams = {
   pickPadding: C.pickPadding,
   pickingAlphaThreshold: group(C.renderer).pickingAlphaThreshold,
   userInteractionReleaseMs: C.userInteractionReleaseMs,
+  /** For development: frame times and the memory in use, drawn on the canvas (the engine's `stats`). */
+  stats: C.stats,
   /**
    * The engine's own camera reset (`cameraResetDurationMs`, `…Easing`, `…Trajectory`: a reset Canvas3D asks for without
    * a duration); the plugin's moves ease by `config.camera.transition` (plugin › Canvas › Camera).

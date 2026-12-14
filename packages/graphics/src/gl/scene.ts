@@ -6,14 +6,21 @@
  */
 
 import type { GraphicsContext } from './context.js';
-import { type GraphicsRenderObject, createRenderable, transferTextures } from './render-object.js';
+import {
+  type GraphicsRenderObject,
+  createRenderable,
+  isRenderObjectSupported,
+  transferTextures,
+} from './render-object.js';
 import { Object3D } from './object3d.js';
+import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
+import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { CommitQueue } from './commit-queue.js';
 import { now } from '@molstar/core/util/now';
 import { arraySetRemove } from '@molstar/core/util/array';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
-import type { GraphicsRenderable } from './renderable.js';
+import type { GraphicsRenderable, LodView } from './renderable.js';
 import type { Transparency } from './render-item.js';
 import type { GlobalDefines } from './renderable/schema.js';
 import { ValueCell } from '@molstar/core/util/value-cell';
@@ -100,6 +107,11 @@ interface Scene extends Object3D {
    * marked draws) is the marking's (`updateChanged`). Whether any were updated
    */
   updateChangedMembers: (keepBoundingSphere: boolean) => boolean;
+  /**
+   * A view about to be culled and drawn told the objects that go by it (`Renderable.tellView`), and what they changed
+   * of their members updated (`updateChangedMembers`): drawn so in this view's frame, not from the next (`levels-of-detail.md §1`)
+   */
+  tellView: (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) => void;
   add: (o: GraphicsRenderObject) => void; // GraphicsRenderable
   remove: (o: GraphicsRenderObject) => void;
   commit: (maxTimeMs?: number) => boolean;
@@ -153,6 +165,8 @@ namespace Scene {
     const boundingSphere = Sphere3D();
     const boundingSphereVisible = Sphere3D();
 
+    /** the renderables told a view before it is culled (`tellView`) */
+    const viewTold: GraphicsRenderable[] = [];
     const primitives: GraphicsRenderable[] = [];
     const volumes: GraphicsRenderable[] = [];
     const renderablesTable = createDrawTable(renderables);
@@ -184,6 +198,8 @@ namespace Scene {
     const { view, position, direction, up } = object3d;
 
     function add(o: GraphicsRenderObject) {
+      // a kind the backend has no program for: not drawn
+      if (!isRenderObjectSupported(ctx, o)) return;
       if (!renderableMap.has(o)) {
         const renderable = createRenderable(ctx, o, transparency, globals);
         renderables.push(renderable);
@@ -196,6 +212,7 @@ namespace Scene {
           primitivesTable.add(renderable);
         }
         renderableMap.set(o, renderable);
+        if (renderable.tellView) viewTold.push(renderable);
         boundingSphereDirty = true;
         boundingSphereVisibleDirty = true;
       } else {
@@ -208,6 +225,7 @@ namespace Scene {
       if (renderable) {
         renderable.dispose();
         arraySetRemove(renderables, renderable);
+        if (renderable.tellView) arraySetRemove(viewTold, renderable);
         arraySetRemove(primitives, renderable);
         arraySetRemove(volumes, renderable);
         renderablesTable.remove(renderable);
@@ -262,6 +280,7 @@ namespace Scene {
         renderables[i].dispose();
       }
       renderables.length = 0;
+      viewTold.length = 0;
       primitives.length = 0;
       volumes.length = 0;
       renderableMap.clear();
@@ -511,6 +530,14 @@ namespace Scene {
         for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
         updated(keepBoundingSphere);
         return true;
+      },
+      tellView(cameraPlane, frustum, lod) {
+        if (viewTold.length === 0) return;
+        for (let i = 0, il = viewTold.length; i < il; ++i) viewTold[i].tellView!(cameraPlane, frustum, lod);
+        if (!renderablesTable.hasChanged) return;
+        const { objects } = renderablesTable;
+        const slots = renderablesTable.takeChanged((slot) => !!objects[slot]?.memberCells);
+        for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
       },
       add: (o: GraphicsRenderObject) => commitQueue.add(o),
       remove: (o: GraphicsRenderObject) => commitQueue.remove(o),

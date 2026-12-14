@@ -6,6 +6,7 @@
  */
 
 import {
+  BlobSurfaceLevels,
   BlobSurfaceMeshParams,
   BlobSurfaceVisual,
   type StructureBlobSurfaceMeshParams,
@@ -29,12 +30,21 @@ import { Representation, type RepresentationParamsGetter, type RepresentationCon
 import type { ThemeRegistryContext } from '@molstar/graphics/theme/theme';
 import type { Structure } from '@molstar/model/model/structure';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { UnitsLevelsRepresentation } from '../units-levels-representation.js';
 
 const BlobSurfaceVisuals = {
   'blob-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, BlobSurfaceMeshParams>,
-  ) => UnitsRepresentation('Blob surface mesh', ctx, getParams, BlobSurfaceVisual),
+  ) =>
+    // its levels of detail (`lodTolerance`): the surface at coarser grids, a units representation each
+    UnitsLevelsRepresentation(
+      'Blob surface mesh',
+      ctx,
+      getParams,
+      (ctx, getParams) => UnitsRepresentation('Blob surface mesh', ctx, getParams, BlobSurfaceVisual),
+      BlobSurfaceLevels,
+    ),
   'structure-blob-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, StructureBlobSurfaceMeshParams>,

@@ -18,6 +18,7 @@ import { assign_clipping_varying } from './chunks/assign-clipping-varying.glsl.j
 import { assign_position } from './chunks/assign-position.glsl.js';
 import { assign_color_varying } from './chunks/assign-color-varying.glsl.js';
 import { clip_instance } from './chunks/clip-instance.glsl.js';
+import { cull_level_instance } from './chunks/assign-lod-factor.glsl.js';
 
 export const mesh_vert = `
 precision highp float;
@@ -55,6 +56,7 @@ void main(){
 
     ${assign_color_varying}
     ${clip_instance}
+    ${cull_level_instance}
 
     #ifdef dGeometryType_textureMesh
         vec3 normal = readFromTexture(tNormal, vertexId, uGeoTexDim).xyz;

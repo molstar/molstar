@@ -43,7 +43,7 @@ export enum DrawFact {
   BackfacesOff = 1 << 13,
   /** `uDoubleSided` */
   DoubleSided = 1 << 14,
-  /** `dGeometryType` 'mesh' or 'textureMesh' with `dSolidInterior` */
+  /** `dGeometryType` 'mesh', 'textureMesh' or 'tubes' (a surface) with `dSolidInterior` */
   SolidInterior = 1 << 15,
   /** `instanceGrid` with cells (`cellSize` > 0) */
   InstanceGrid = 1 << 16,
@@ -234,7 +234,9 @@ export function getCheckFacts(values: Values): number {
   else if (doubleSided !== undefined) f |= DrawFact.SingleSided;
   if (getValue(values, 'dFlipSided')) f |= DrawFact.FlipSided;
   if (getValue(values, 'hasReflection')) f |= DrawFact.HasReflection;
-  if ((geometryType === 'mesh' || geometryType === 'textureMesh') && getValue(values, 'dSolidInterior')) {
+  // a surface's caps are the stencil's, not an impostor's own
+  const surface = geometryType === 'mesh' || geometryType === 'textureMesh' || geometryType === 'tubes';
+  if (surface && getValue(values, 'dSolidInterior')) {
     f |= DrawFact.SolidInterior;
   }
   if (getValue(values, 'dOverlay') && (getValue(values, 'uOccludedAlpha') as number) < 1) f |= DrawFact.Occludable;

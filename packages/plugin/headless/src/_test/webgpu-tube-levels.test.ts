@@ -1,0 +1,482 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
+import { Color } from '@molstar/core/util/color';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ValueCell } from '@molstar/core/util/value-cell';
+import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { createTubeMesh } from '@molstar/graphics/geo/geometry/tubes/tube-mesh';
+import { Tubes, TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
+import { createTransform } from '@molstar/graphics/geo/geometry/transform-data';
+import {
+  TubeHidden,
+  TubeProfile,
+  TubeRoundCaps,
+  TubeShortSpan,
+  TubeStraightEnd,
+  TubeStraightStart,
+} from '@molstar/graphics/gl/quad-indices';
+import {
+  canMergeRenderObjects,
+  createMergedRenderObject,
+  createRenderObject,
+  type GraphicsRenderObject,
+} from '@molstar/graphics/gl/render-object';
+import { Renderer } from '@molstar/graphics/gl/renderer';
+import { createFrame, LodView } from '@molstar/graphics/gl/renderable';
+import { MergedCullerCounts } from '@molstar/graphics/gl/renderable/merged-culler';
+import { Scene } from '@molstar/graphics/gl/scene';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
+import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { describe, expect, it } from 'vitest';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { WebGPU } from './webgpu-module.js';
+
+// A tube drawn from control points (`Tubes`) with levels of detail by the distance, as objects made by hand:
+// drawn as its own object, merged and culled on the CPU, and merged and culled on the GPU, each is the grid of its
+// distance drawn alone.
+
+const Size = 64;
+/** the radius of a member's bounds */
+const MemberRadius = 2.2;
+/** the grids told apart: four around (a diamond) and two (a flat strip) */
+const Fine = 3;
+const Coarse = 4;
+
+type Kind = 'levels' | 'fine' | 'coarse';
+
+/** A round tube through `n` points of an arc in the xy plane, closed at its ends */
+function createTubeData(n: number) {
+  const data = new Float32Array(n * TubeStride);
+  const words = new Int32Array(data.buffer);
+  for (let i = 0; i < n; ++i) {
+    const o = i * TubeStride;
+    const a = (i / (n - 1) - 0.5) * 2.4;
+    data[o] = 1.6 * Math.sin(a);
+    data[o + 1] = 1.6 * Math.cos(a) - 1;
+    words[o + 3] = i;
+    // across the tube: out of the arc's plane
+    data[o + 6] = 1;
+    data[o + 7] = 0.5;
+    data[o + 8] = 0.5;
+    data[o + 9] =
+      Math.min(2, i) |
+      (Math.min(2, n - 1 - i) << 2) |
+      (i === 0 ? 16 : 0) |
+      (i === n - 1 ? 32 : 0) |
+      (TubeProfile.elliptical << 6);
+    data[o + 11] = 0.5;
+  }
+  return data;
+}
+
+function createTube(kind: Kind, boundary: number) {
+  const n = 6;
+  const tube = Tubes.create(createTubeData(n), n);
+  // the coarse grid from where a pixel covers `boundary` Å
+  if (kind === 'levels') Tubes.setLevels(tube, [boundary], 1);
+  return tube;
+}
+
+/** `copies` instances along y at `offset` of the tube with its two levels, or at one of its grids alone */
+function createMember(kind: Kind, boundary: number, copies: number, offset: Vec3) {
+  const tube = createTube(kind, boundary);
+  const transforms = new Float32Array(copies * 16);
+  for (let i = 0; i < copies; ++i) {
+    Mat4.toArray(
+      Mat4.fromTranslation(Mat4(), Vec3.add(Vec3(), offset, Vec3.create(0, i * 2.4, 0))),
+      transforms,
+      i * 16,
+    );
+  }
+  const props = PD.getDefaultValues(Tubes.Params);
+  const sphere = Sphere3D.create(Vec3(), MemberRadius);
+  const transform = createTransform(transforms, copies, sphere, props.cellSize, props.batchSize);
+  tube.setBoundingSphere(sphere);
+  const values = Tubes.Utils.createValuesSimple(tube, props, Color(0xff8800), 1, transform);
+  ValueCell.update(
+    (values as unknown as { itemLevel: ValueCell<number> }).itemLevel,
+    kind === 'coarse' ? Coarse : Fine,
+  );
+  return createRenderObject('tubes', values, Tubes.Utils.createRenderableState(props), -1);
+}
+
+/** two members: one of two instances, one of one (drawn without an instance grid) */
+const createMembers = (kind: Kind, boundary: number) => [
+  createMember(kind, boundary, 2, Vec3.create(-1.5, -1.2, 0)),
+  createMember(kind, boundary, 1, Vec3.create(1.5, 0, 0)),
+];
+
+type Drawn = 'unmerged' | 'merged' | 'gpu';
+
+async function expectLevelsByDistance(drawn: readonly Drawn[]) {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  try {
+    await plugin.init();
+    const graphics = plugin.canvas3d!.graphics;
+    const center = Vec3();
+    const radius = 4;
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    /** the camera fit to `scale` times the scene's radius; the Å a pixel covers at the scene's center */
+    const look = (scale: number) => {
+      camera.setState(camera.getFocus(center, radius * scale), 0);
+      camera.update();
+      const view = LodView.set(LodView(), camera.projection, Size / graphics.pixelRatio, false);
+      return Vec3.distance(camera.position, center) * view.depthScale;
+    };
+    const near = look(1);
+    const far = look(3);
+    // the levels' boundary between the two views, the members' spheres clear of it in both
+    const boundary = Math.sqrt(near * far);
+    expect(far / near).toBeGreaterThan(2.5);
+
+    const scene = (objects: GraphicsRenderObject[]) => {
+      const s = Scene.create(graphics);
+      for (const o of objects) s.add(o);
+      s.commit();
+      return s;
+    };
+    expect(canMergeRenderObjects(createMembers('levels', boundary))).toBe(true);
+    const create: Record<Drawn, () => GraphicsRenderObject[]> = {
+      unmerged: () => createMembers('levels', boundary),
+      merged: () => [createMergedRenderObject(createMembers('levels', boundary))],
+      gpu: () => [createMergedRenderObject(createMembers('levels', boundary), { gpuCulling: true })],
+    };
+    const scenes: Record<string, Scene> = {
+      fine: scene(createMembers('fine', boundary)),
+      coarse: scene(createMembers('coarse', boundary)),
+    };
+    const layouts = MergedCullerCounts.layouts;
+    for (const name of drawn) scenes[name] = scene(create[name]());
+    // culled on the GPU: its culler laid out
+    if (drawn.includes('gpu')) expect(MergedCullerCounts.layouts).toBeGreaterThan(layouts);
+
+    const renderer = Renderer.create(graphics);
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    for (const s of Object.values(scenes)) {
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+      );
+    }
+    const frame = async (s: Scene) => {
+      renderer.update(camera, s, createFrame());
+      renderer.prepareCull(s);
+      graphics.beginRenderPass(target);
+      renderer.setViewport(0, 0, Size, Size);
+      renderer.clear(true);
+      renderer.renderOpaque(s, camera);
+      graphics.flush();
+      const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+      await graphics.resources.pending.whenReady();
+      return pixels;
+    };
+    /** the third frame (the first clears otherwise; the GPU cull's kernels compile over the first ones) */
+    const image = async (s: Scene) => {
+      await frame(s);
+      await frame(s);
+      return frame(s);
+    };
+    /** an image as text (a letter a pixel by its color, a dot the background): a difference readable */
+    const picture = (pixels: number[]) => {
+      const background = pixels.slice(0, 4).join();
+      const letters = new Map<string, string>();
+      const rows: string[] = [];
+      for (let y = 0; y < Size; ++y) {
+        let row = '';
+        for (let x = 0; x < Size; ++x) {
+          const c = pixels.slice((y * Size + x) * 4, (y * Size + x) * 4 + 4).join();
+          if (c === background) row += '.';
+          else {
+            if (!letters.has(c)) letters.set(c, String.fromCharCode(97 + (letters.size % 26)));
+            row += letters.get(c);
+          }
+        }
+        rows.push(row);
+      }
+      return rows.join('\n');
+    };
+
+    look(1);
+    const nearFine = picture(await image(scenes.fine));
+    // a tube drawn, the grids told apart
+    expect(nearFine).toMatch(/[a-z]/);
+    expect(picture(await image(scenes.coarse))).not.toBe(nearFine);
+    for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, near`).toBe(nearFine);
+
+    look(3);
+    const farCoarse = picture(await image(scenes.coarse));
+    expect(farCoarse).toMatch(/[a-z]/);
+    expect(picture(await image(scenes.fine))).not.toBe(farCoarse);
+    for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, far`).toBe(farCoarse);
+
+    // across the boundary: each instance once, at the level of its nearest point, the finer
+    look(Math.sqrt(3));
+    const acrossFine = picture(await image(scenes.fine));
+    for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, across`).toBe(acrossFine);
+
+    // and back: the lists of the view, not of the first one drawn
+    look(1);
+    for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, near again`).toBe(nearFine);
+
+    target.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    plugin.dispose();
+  }
+}
+
+/**
+ * A tube of `n` points whole, or cut in pieces of `size`: each a tube of its own of its points and the two beyond a
+ * cut (not drawn, their neighbors'), at the grid `level`
+ */
+function createCut(cut: boolean, level: number, copies: number, n = 12, size = 6) {
+  const whole = createTubeData(n);
+  const pieces: [first: number, end: number][] = [];
+  if (cut) for (let first = 0; first < n; first += size) pieces.push([first, Math.min(n, first + size)]);
+  else pieces.push([0, n]);
+  return pieces.map(([first, end]) => {
+    const from = Math.max(0, first - 2);
+    const to = Math.min(n, end + 2);
+    const data = whole.slice(from * TubeStride, to * TubeStride);
+    for (let i = from; i < to; ++i) {
+      if (i < first || i >= end) data[(i - from) * TubeStride + 9] += TubeHidden;
+    }
+    const tube = Tubes.create(data, to - from);
+    const transforms = new Float32Array(copies * 16);
+    for (let i = 0; i < copies; ++i) {
+      Mat4.toArray(Mat4.fromTranslation(Mat4(), Vec3.create(0, i * 1.5 - 0.5, 0)), transforms, i * 16);
+    }
+    const props = PD.getDefaultValues(Tubes.Params);
+    const sphere = Sphere3D.create(Vec3(), MemberRadius);
+    const transform = createTransform(transforms, copies, sphere, props.cellSize, props.batchSize);
+    tube.setBoundingSphere(sphere);
+    const values = Tubes.Utils.createValuesSimple(tube, props, Color(0xff8800), 1, transform);
+    ValueCell.update((values as unknown as { itemLevel: ValueCell<number> }).itemLevel, level);
+    return createRenderObject('tubes', values, Tubes.Utils.createRenderableState(props), -1);
+  });
+}
+
+/**
+ * A tube cut in pieces (objects of their own, merged, and merged and culled on the GPU) is the tube whole: one of
+ * twelve points in two pieces, or (`long`) one of 2,500 points in pieces of 256
+ */
+async function expectPiecesAsWhole(long = false) {
+  const n = long ? 2500 : 12;
+  const size = long ? 256 : 6;
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  try {
+    await plugin.init();
+    const graphics = plugin.canvas3d!.graphics;
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    camera.setState(camera.getFocus(Vec3(), 3.5), 0);
+    camera.update();
+    const scene = (objects: GraphicsRenderObject[]) => {
+      const s = Scene.create(graphics);
+      for (const o of objects) s.add(o);
+      s.commit();
+      return s;
+    };
+    const renderer = Renderer.create(graphics);
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    const image = async (s: Scene) => {
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+      );
+      let pixels: number[] = [];
+      for (let i = 0; i < 3; ++i) {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.flush();
+        pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+        await graphics.resources.pending.whenReady();
+      }
+      return pixels;
+    };
+    const differing = (a: number[], b: number[]) => {
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++;
+      return n;
+    };
+    for (const level of long ? [1] : [1, Fine]) {
+      const whole = await image(scene(createCut(false, level, 2, n, size)));
+      // a tube drawn
+      expect(differing(whole, new Array(whole.length).fill(whole[0]))).toBeGreaterThan(50);
+      expect(differing(await image(scene(createCut(true, level, 2, n, size))), whole), `unmerged, grid ${level}`).toBe(
+        0,
+      );
+      // a piece draws its own points alone, not the two beyond its cut: the pieces cover the tube once
+      const blank = new Array(whole.length).fill(whole[0]);
+      if (!long) {
+        const [first, second] = createCut(true, level, 2);
+        const apart = differing(await image(scene([first])), blank) + differing(await image(scene([second])), blank);
+        expect(apart, `pieces apart, grid ${level}`).toBeLessThan(differing(whole, blank) * 1.15);
+      }
+      const merged = scene([createMergedRenderObject(createCut(true, level, 2, n, size))]);
+      expect(differing(await image(merged), whole), `merged, grid ${level}`).toBe(0);
+      // the pieces culled on the GPU (a piece a record); the tube whole too, one record of more points than a run
+      // (its pattern's indices of as many)
+      const layouts = MergedCullerCounts.layouts;
+      const culled = scene([createMergedRenderObject(createCut(true, level, 2, n, size), { gpuCulling: true })]);
+      expect(differing(await image(culled), whole), `culled on the GPU, grid ${level}`).toBe(0);
+      expect(MergedCullerCounts.layouts, `culled on the GPU, grid ${level}`).toBeGreaterThan(layouts);
+      if (long) {
+        const before = MergedCullerCounts.layouts;
+        const uncut = scene([createMergedRenderObject(createCut(false, level, 2, n, size), { gpuCulling: true })]);
+        expect(differing(await image(uncut), whole), 'whole, the GPU cull asked for').toBe(0);
+        expect(MergedCullerCounts.layouts, 'whole, the GPU cull asked for').toBeGreaterThan(before);
+      }
+    }
+    target.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    plugin.dispose();
+  }
+}
+
+/**
+ * The mesh of a tube (`createTubeMesh`, an export's) drawn as the tube: the same surface at each grid, a flat ribbon
+ * with an arrow, a round tube and one of round caps
+ */
+async function expectMeshAsTube() {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size * 2, height: Size * 2 });
+  try {
+    await plugin.init();
+    const graphics = plugin.canvas3d!.graphics;
+    const size = Size * 2;
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, size, size);
+    camera.setState(camera.getFocus(Vec3(), 3.2), 0);
+    camera.update();
+
+    const n = 6;
+    /** an arc's points: round (of flat or round caps), or a ribbon of square profile ending in an arrow */
+    const data = (kind: 'round' | 'ribbon' | 'domed' | 'continued' | 'short') => {
+      const d = createTubeData(n);
+      if (kind === 'domed') for (let i = 0; i < n; ++i) d[i * TubeStride + 9] += TubeRoundCaps;
+      // spans from nearer the point before
+      if (kind === 'short') for (let i = 0; i < n; ++i) d[i * TubeStride + 9] += TubeShortSpan;
+      if (kind === 'continued') {
+        // a trace of its own from the second point to the last but one, straight beyond them
+        d[TubeStride + 9] += 16 + TubeStraightStart;
+        d[9] += 32;
+        d[(n - 2) * TubeStride + 9] += 32 + TubeStraightEnd;
+        d[(n - 1) * TubeStride + 9] += 16;
+      }
+      if (kind !== 'ribbon') return d;
+      for (let i = 0; i < n; ++i) {
+        const o = i * TubeStride;
+        d[o + 7] = 0.9;
+        d[o + 8] = 0.2;
+        const arrow = i === n - 2;
+        d[o + 9] =
+          Math.min(2, i) |
+          (Math.min(2, n - 1 - i) << 2) |
+          (i === 0 || arrow ? 16 : 0) |
+          (i >= n - 3 ? 32 : 0) |
+          (TubeProfile.square << 6);
+        d[o + 10] = arrow ? 1.5 : 0;
+      }
+      return d;
+    };
+    const sphere = Sphere3D.create(Vec3(), 3.2);
+    const transform = () => createTransform(Mat4.toArray(Mat4.identity(), new Float32Array(16), 0), 1, sphere, 0, 0);
+    const tubeObject = (d: Float32Array, level: number) => {
+      const tube = Tubes.create(d, n);
+      tube.setBoundingSphere(sphere);
+      const props = PD.getDefaultValues(Tubes.Params);
+      const values = Tubes.Utils.createValuesSimple(tube, props, Color(0xff8800), 1, transform());
+      ValueCell.update((values as unknown as { itemLevel: ValueCell<number> }).itemLevel, level);
+      return createRenderObject('tubes', values, Tubes.Utils.createRenderableState(props), -1);
+    };
+    const meshObject = (d: Float32Array, level: number) => {
+      const m = createTubeMesh(d, n, level);
+      const mesh = Mesh.create(m.vertices, m.indices, m.normals, m.groups, m.vertexCount, m.triangleCount);
+      mesh.setBoundingSphere(sphere);
+      const props = PD.getDefaultValues(Mesh.Params);
+      const values = Mesh.Utils.createValuesSimple(mesh, props, Color(0xff8800), 1, transform());
+      return createRenderObject('mesh', values, Mesh.Utils.createRenderableState(props), -1);
+    };
+    const renderer = Renderer.create(graphics);
+    const target = graphics.createRenderTarget(size, size, 'depth-stencil');
+    const image = async (object: GraphicsRenderObject) => {
+      const s = Scene.create(graphics);
+      s.add(object);
+      s.commit();
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+      );
+      let pixels: number[] = [];
+      for (let i = 0; i < 3; ++i) {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, size, size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.flush();
+        pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, size, size));
+        await graphics.resources.pending.whenReady();
+      }
+      return pixels;
+    };
+    for (const kind of ['round', 'ribbon', 'domed', 'continued', 'short'] as const) {
+      for (const level of [0, 2, 3]) {
+        const tube = await image(tubeObject(data(kind), level));
+        const mesh = await image(meshObject(data(kind), level));
+        let covered = 0;
+        let apart = 0;
+        let shade = 0;
+        for (let i = 0; i < tube.length; i += 4) {
+          const a = tube[i] !== tube[0] || tube[i + 1] !== tube[1] || tube[i + 2] !== tube[2];
+          const b = mesh[i] !== mesh[0] || mesh[i + 1] !== mesh[1] || mesh[i + 2] !== mesh[2];
+          if (a) covered += 1;
+          if (a !== b) apart += 1;
+          else if (a) shade += Math.abs(tube[i] - mesh[i]) + Math.abs(tube[i + 1] - mesh[i + 1]);
+        }
+        const name = `${kind}, grid ${level}`;
+        expect(covered, name).toBeGreaterThan(size * size * 0.03);
+        // the same triangles: an edge's pixel at most; the shade near (flat by the pixel there, by the triangle here)
+        expect(apart / covered, name).toBeLessThan(0.01);
+        expect(shade / covered, name).toBeLessThan(8);
+      }
+    }
+    target.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    plugin.dispose();
+  }
+}
+
+describe.skipIf(!WebGPU.module)("a tube's levels of detail", () => {
+  it("draws a tube's mesh (an export's) as the tube", { tags: ['medium'], timeout: 120_000 }, () => expectMeshAsTube());
+
+  it('draws the grid of its distance', () => expectLevelsByDistance(['unmerged']), 60_000);
+
+  it(
+    'draws the grid of its distance merged, on the CPU cull and on the GPU cull',
+    { tags: ['medium'], timeout: 120_000 },
+    () => expectLevelsByDistance(['merged', 'gpu']),
+  );
+
+  it('draws a tube cut into pieces as the tube whole', { tags: ['medium'], timeout: 120_000 }, () =>
+    expectPiecesAsWhole(),
+  );
+
+  it(
+    'draws a tube of more points than a draw covers cut into pieces, culled on the GPU',
+    { tags: ['medium'], timeout: 120_000 },
+    () => expectPiecesAsWhole(true),
+  );
+});

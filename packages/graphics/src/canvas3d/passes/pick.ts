@@ -311,7 +311,8 @@ export class PickPass {
   ) {
     if (b.drawing) {
       renderer.clear(false);
-      renderer.update(camera, scene, frame);
+      // the pass is open: the scene's objects are not told the view (the drawn frame's update tells it)
+      renderer.update(camera, scene, frame, false, false);
     }
     const pass = { name: 'pick', variant } as const;
     b.renderer(pass, scene.primitives, () => renderer.renderPick(scene.primitives, camera, variant, pickType));

@@ -22,6 +22,7 @@ import { createPluginUI } from '@molstar/plugin-ui';
 import { PluginUIContext } from '@molstar/plugin-ui/context';
 import { renderReact18 } from '@molstar/plugin-ui/react18';
 import { PluginState } from '@molstar/plugin/state';
+import { setCanvasStats } from '@molstar/plugin/util/canvas-stats';
 import { Color } from '@molstar/core/util/color';
 import { decodeColor } from '@molstar/core/util/color/utils';
 import '@molstar/core/util/polyfill';
@@ -72,6 +73,7 @@ export class Viewer {
     });
 
     plugin.canvas3d?.setProps({ illumination: { enabled: options.illumination ?? DefaultViewerOptions.illumination } });
+    if (options.stats ?? DefaultViewerOptions.stats) setCanvasStats(plugin, true);
     if (options.viewportBackgroundColor ?? DefaultViewerOptions.viewportBackgroundColor) {
       const backgroundColor = decodeColor(
         options.viewportBackgroundColor ?? DefaultViewerOptions.viewportBackgroundColor,

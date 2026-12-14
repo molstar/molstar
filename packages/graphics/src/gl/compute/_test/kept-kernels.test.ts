@@ -83,4 +83,20 @@ describe('KeptKernels', () => {
     kept.destroy();
     expect(b.created[0].destroyed).toBe(true);
   });
+
+  it('creates the kernel again for values of other names at a call site', () => {
+    const { compute, created } = createContext();
+    const kept = new KeptKernels();
+    kept.get(compute, 'a', Code, Schema, values(1, 'a'));
+    // another input's schema: a value the kept kernel has no cell of
+    const other = { uCount: ValueCell.create(1), dMode: ValueCell.create('a'), uExtra: ValueCell.create(3) };
+    kept.get(compute, 'a', Code, { ...Schema, uExtra: Schema.uCount }, other);
+    expect(created.length).toBe(2);
+    expect(created[0].destroyed).toBe(true);
+    expect(created[1].values.uExtra.ref.value).toBe(3);
+    // and back, with fewer
+    kept.get(compute, 'a', Code, Schema, values(1, 'a'));
+    expect(created.length).toBe(3);
+    expect(created[1].destroyed).toBe(true);
+  });
 });

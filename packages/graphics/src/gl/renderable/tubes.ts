@@ -1,0 +1,94 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+import { type Renderable, type RenderableState, createRenderable } from '../renderable.js';
+import type { GraphicsContext } from '../context.js';
+import type { Transparency } from '../render-item.js';
+import {
+  GlobalUniformSchema,
+  BaseSchema,
+  type Values,
+  InternalSchema,
+  type InternalValues,
+  DataSpec,
+  ItemLevelsSchema,
+  DefineSpec,
+  GlobalTextureSchema,
+  UniformSpec,
+  type GlobalDefineValues,
+  type GlobalDefines,
+  GlobalDefineSchema,
+  InteriorSchema,
+  AnimationSchema,
+} from './schema.js';
+import { TubesShaderCode } from '../shader-code.js';
+import { ValueCell } from '@molstar/core/util';
+
+export const TubesSchema = {
+  ...BaseSchema,
+  /**
+   * Per control point 3 texels (`Tubes.pointData`): its position and group, the direction across the tube and half the
+   * width, half the height, its chain, caps and profile, an arrow's factor and the tension; a point's span a grid of
+   * `TubeLinear + 1` rings (and a cap's either side) of `TubeRing` vertex ids the vertex stage makes
+   */
+  // three elements per point, the first's fourth the group (an integer)
+  tTube: DataSpec('rgb32f-i32', undefined, 3),
+
+  uDoubleSided: UniformSpec('b', 'material'),
+  dIgnoreLight: DefineSpec('boolean'),
+  dCelShaded: DefineSpec('boolean'),
+  dXrayShaded: DefineSpec('string', ['off', 'on', 'inverted']),
+  dTransparentBackfaces: DefineSpec('string', ['off', 'on', 'opaque']),
+  dSolidInterior: DefineSpec('boolean'),
+  /** whether the bump noise is compiled (`BaseGeometry.hasBump`; with a substance layer, `dSubstance`, too) */
+  dBump: DefineSpec('boolean'),
+  uBumpFrequency: UniformSpec('f', 'material'),
+  uBumpAmplitude: UniformSpec('f', 'material'),
+  ...ItemLevelsSchema,
+
+  ...InteriorSchema,
+  ...AnimationSchema,
+};
+export type TubesSchema = typeof TubesSchema;
+export type TubesValues = Values<TubesSchema>;
+
+/** The schema of the renderable: the object's with the global and internal ones (one object, shared by the items) */
+export const TubesRenderableSchema = {
+  ...GlobalUniformSchema,
+  ...GlobalTextureSchema,
+  ...GlobalDefineSchema,
+  ...InternalSchema,
+  ...TubesSchema,
+};
+
+export function TubesRenderable(
+  ctx: GraphicsContext,
+  id: number,
+  values: TubesValues,
+  state: RenderableState,
+  materialId: number,
+  transparency: Transparency,
+  globals: GlobalDefines,
+): Renderable<TubesValues> {
+  const schema = TubesRenderableSchema;
+  const renderValues: TubesValues & InternalValues & GlobalDefineValues = {
+    ...values,
+    uObjectId: ValueCell.create(id),
+    dLightCount: ValueCell.create(globals.dLightCount),
+    dColorMarker: ValueCell.create(globals.dColorMarker),
+    dLinearColor: ValueCell.create(globals.dLinearColor),
+  };
+  const shaderCode = TubesShaderCode;
+  const renderItem = ctx.createGraphicsRenderItem(
+    'triangles',
+    shaderCode,
+    schema,
+    renderValues,
+    materialId,
+    transparency,
+  );
+  return createRenderable(renderItem, renderValues, state);
+}

@@ -26,6 +26,16 @@ import type { Representation } from '../../../representation.js';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Geometry } from '@molstar/graphics/geo/geometry/geometry';
 import { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
+import { Tubes } from '@molstar/graphics/geo/geometry/tubes/tubes';
+import {
+  type CartoonTargetProps,
+  cartoonTargetGeometryPropsChanged,
+  createCartoonTarget,
+  getCartoonTargetChoice,
+  getCartoonTargetFinest,
+  isCartoonTargetGeometry,
+  setCartoonTargetLevel,
+} from './cartoon.js';
 import {
   createTransform,
   createIdentityTransform,
@@ -41,6 +51,7 @@ import { createMarkers, type MarkerData } from '@molstar/graphics/geo/geometry/m
 import { Interval, OrderedSet, type SortedArray } from '@molstar/core/data/int';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import {
@@ -50,7 +61,7 @@ import {
 } from '@molstar/graphics/gl/renderable/util';
 import { isPromiseLike } from '@molstar/core/util/type-helpers';
 import type { SizeValues } from '@molstar/graphics/gl/renderable/schema';
-import { BaseGeometry, resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
+import { resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
 import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { Color } from '@molstar/core/util/color';
@@ -71,7 +82,23 @@ import {
   createBlobSurfaceTargetGeometry,
 } from './blob-surface.js';
 import {
+  type GaussianSurfaceTargetProps,
+  createGaussianSurfaceTargetGeometry,
+  createStructureGaussianSurfaceTargetTextureMesh,
+  gaussianSurfaceTargetUseGpu,
+  gaussianSurfaceTargetGeometryPropsChanged,
+} from './gaussian-surface.js';
+import {
+  type MolecularSurfaceTargetProps,
+  createStructureMolecularSurfaceTarget,
+  molecularSurfaceTargetUseGpu,
+  molecularSurfaceTargetGeometryPropsChanged,
+} from './molecular-surface.js';
+import {
   createSitesBlobSurfaceGeometry,
+  createSitesGaussianSurfaceGeometry,
+  createSitesGaussianSurfaceTextureMesh,
+  createSitesMolecularSurfaceGeometry,
   createSitesTargetGeometry,
   createSitesTargetSizes,
   setSitesTargetSiteColor,
@@ -88,218 +115,20 @@ import {
   volumeTargetUseImpostor,
 } from './volume.js';
 import type { GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
-import { VolumeIsosurfaceParams } from '../../../volume/isosurface.js';
-import { BlobSurfaceCoreParams } from '../../../structure/visual/util/blob-surface.js';
-import { getElementCountQuality, getQualityProps } from '../../../util.js';
 
-// ---- Params ----------------------------------------------------------------
+import { type ParticleTargetRepresentationProps, type ParticleTargetProps } from './params.js';
 
-/** Removes the params every target kind shares (see `ParticleTargetCommonParams`). */
-function withoutCommon<P extends PD.Params>(params: P): P {
-  const out: PD.Params = { ...params };
-  for (const k of Object.keys(ParticleTargetCommonParams)) delete out[k];
-  return out as P;
-}
-
-/** Copies `params`, hiding each of them unless the group's `type` is `type`. */
-function forType<P extends PD.Params>(type: string, params: P): P {
-  const out: PD.Params = {};
-  for (const k of Object.keys(params)) {
-    const hideIf = params[k].hideIf;
-    out[k] = { ...params[k], hideIf: (p: { type: string }) => p.type !== type || !!hideIf?.(p) };
-  }
-  return out as P;
-}
-
-// Quality is resolved per target (see `createParticleTargetPropsProvider`) and is therefore
-// part of the per-kind groups, where it also drives the hiding of custom quality params.
-const { quality, ...BaseParams } = BaseGeometry.Params;
-
-/** Params shared by all target kinds; the per-kind groups below are merged on top of these. */
-export const ParticleTargetCommonParams = {
-  ...BaseParams,
-  instanceGranularity: PD.Boolean(true, { isHidden: true }), // groupCount is always 1, so granularity is moot
-  lodPixelSize: Spheres.getLodPixelSizeParam(Spheres.LodPixelPresets.quality),
-};
-export type ParticleTargetCommonParams = typeof ParticleTargetCommonParams;
-
-/** Params for targets that are structures, rendered as sphere impostors, a sphere mesh or a blob surface. */
-export const ParticleTargetStructureParams = {
-  ...withoutCommon(Spheres.Params),
-  ...withoutCommon(Mesh.Params),
-  solidInterior: PD.Boolean(true, BaseGeometry.ShadingCategory),
-  type: PD.Select<string>('spacefill', PD.arrayToOptions(['spacefill', 'blob-surface']), {
-    isEssential: true,
-    description: 'How the elements of the target are rendered.',
-  }),
-  ...forType('spacefill', {
-    sizeFactor: PD.Numeric(1, { min: 0.01, max: 10, step: 0.01 }),
-    detail: PD.Numeric(0, { min: 0, max: 3, step: 1 }, BaseGeometry.CustomQualityParamInfo),
-    tryUseImpostor: PD.Boolean(true),
-    // targets of sites and structures: their atoms by element near the camera
-    ...SiteColorParams,
-  }),
-  ...forType('blob-surface', {
-    blobSize: BlobSurfaceCoreParams.blobSize,
-    blobMethod: BlobSurfaceCoreParams.blobMethod,
-    resolution: BlobSurfaceCoreParams.resolution,
-    adjustResolution: BlobSurfaceCoreParams.adjustResolution,
-    blobShape: BlobSurfaceCoreParams.blobShape,
-    radiusOffset: BlobSurfaceCoreParams.radiusOffset,
-    smoothness: BlobSurfaceCoreParams.smoothness,
-  }),
-};
-export type ParticleTargetStructureParams = typeof ParticleTargetStructureParams;
-
-/** Params for targets that are shapes, rendered using the shape's own geometry. */
-export const ParticleTargetShapeParams = {
-  scaleByRadius: PD.Boolean(true, {
-    description: 'Scale each instance of the shape by the radius of the particle it is placed at.',
-  }),
-  ...withoutCommon(Mesh.Params),
-};
-export type ParticleTargetShapeParams = typeof ParticleTargetShapeParams;
-
-/** Params for targets that are volumes, rendered as an isosurface mesh or as dots. */
-export const ParticleTargetVolumeParams = {
-  ...withoutCommon(Spheres.Params),
-  ...withoutCommon(Mesh.Params),
-  solidInterior: PD.Boolean(true, BaseGeometry.ShadingCategory),
-  type: PD.Select<string>('isosurface', PD.arrayToOptions(['isosurface', 'dot']), {
-    isEssential: true,
-    description: 'How the volume of the target is rendered.',
-  }),
-  isoValue: VolumeIsosurfaceParams.isoValue,
-  ...forType('isosurface', {
-    wrap: VolumeIsosurfaceParams.wrap,
-    floodfill: VolumeIsosurfaceParams.floodfill,
-  }),
-  ...forType('dot', {
-    perturbPositions: PD.Boolean(false),
-    sizeFactor: PD.Numeric(
-      1,
-      { min: 0, max: 10, step: 0.1 },
-      {
-        description: 'Radius of a dot. Dots are sized uniformly, the representation size theme does not apply to them.',
-      },
-    ),
-    detail: PD.Numeric(0, { min: 0, max: 3, step: 1 }, BaseGeometry.CustomQualityParamInfo),
-    tryUseImpostor: PD.Boolean(true),
-  }),
-  scaleByRadius: PD.Boolean(false, {
-    description: 'Scale each instance of the volume geometry by the radius of the particle it is placed at.',
-  }),
-  // dots: levels by size on screen for the dots' own size
-  lodRadius: Spheres.getLodRadiusParam(0),
-};
-export type ParticleTargetVolumeParams = typeof ParticleTargetVolumeParams;
-
-export const ParticleTargetRepresentationParams = {
-  ...ParticleTargetCommonParams,
-  occluder: PD.Select<'auto' | 'compute' | 'off'>(
-    'auto',
-    [
-      ['auto', 'Given'],
-      ['compute', 'Computed where none'],
-      ['off', 'Off'],
-    ],
-    {
-      label: 'Occluder Grid',
-      description:
-        "What the particles hide as optical densities on a grid (the GPU's occlusion primed from it: what lies behind dense content culled through the gaps between molecules). Given: a pack's or its tiles'; computed where none: once a list as it is drawn whole (about a second for 30 million particles); off: none. With clip objects, what they remove hides nothing; none while the object is moved.",
-      isEssential: false,
-    },
-  ),
-  maxParticles: PD.Numeric(
-    0,
-    { min: 0, max: 50_000_000, step: 100_000 },
-    {
-      label: 'Max Particles',
-      description:
-        "The copies' particles drawn at most (0: no cap), WebGPU: the copies of a list with templates drawn a level coarser while a frame needs more, finer again where it fits; their pages read only where drawn at full detail. What bounds a view's reads and draws whatever its distance.",
-      isEssential: false,
-    },
-  ),
-  structure: PD.Group(ParticleTargetStructureParams, {
-    isExpanded: false,
-    description: 'Parameters applied to targets that are structures.',
-  }),
-  shape: PD.Group(ParticleTargetShapeParams, {
-    isExpanded: false,
-    description: 'Parameters applied to targets that are shapes.',
-  }),
-  volume: PD.Group(ParticleTargetVolumeParams, {
-    isExpanded: false,
-    description: 'Parameters applied to targets that are volumes.',
-  }),
-};
-export type ParticleTargetRepresentationParams = typeof ParticleTargetRepresentationParams;
-export type ParticleTargetRepresentationProps = PD.Values<ParticleTargetRepresentationParams>;
-
-/**
- * The flat props used for a single target: the common props with the group of the target's
- * kind merged on top. Only the params of the matching kind are present, so kind-specific
- * props are optional here.
- */
-export type ParticleTargetProps = PD.Values<ParticleTargetCommonParams> &
-  Partial<PD.Values<ParticleTargetStructureParams>> &
-  Partial<PD.Values<ParticleTargetShapeParams>> &
-  Partial<PD.Values<ParticleTargetVolumeParams>>;
-
-/** Resolves the flat props for a single target, see `createParticleTargetPropsProvider`. */
-export type ParticleTargetPropsProvider = (target: ParticleTarget) => ParticleTargetProps;
-
-/**
- * Create a provider that flattens the representation props for a single target: common props
- * with the group for the target's kind merged on top, with quality-derived props resolved
- * against the target's own data (e.g. sphere detail from the number of spheres).
- *
- * The per-kind flattening is done once up front and the quality resolution is memoized per
- * target data object, since targets are commonly shared between many particles and the work
- * would otherwise be repeated for every target on every update.
- *
- * Create one provider per update; it holds the props by value.
- */
-export function createParticleTargetPropsProvider(
-  props: ParticleTargetRepresentationProps,
-): ParticleTargetPropsProvider {
-  const { structure, shape, volume, ...common } = props;
-  const bases = {
-    structure: { ...common, ...structure } as ParticleTargetProps,
-    // sites drawn as a structure's elements are
-    sites: { ...common, ...structure } as ParticleTargetProps,
-    shape: { ...common, ...shape } as ParticleTargetProps,
-    volume: { ...common, ...volume } as ParticleTargetProps,
-    // a template's: never drawn as one (its leaves are, `templateNotDrawn`), keyed alike
-    particles: common as ParticleTargetProps,
-  };
-  const cache = new Map<unknown, ParticleTargetProps>();
-  // the targets' props of one kind and quality one object (thousands of targets, a few qualities): what is keyed by
-  // them sees the few (`computeParticleTargetSignatures`)
-  const interned = new Map<string, ParticleTargetProps>();
-
-  return (target) => {
-    const data = ParticleTarget.data(target);
-    let resolved = cache.get(data);
-    if (!resolved) {
-      const flat = bases[target.kind];
-      // sites' auto quality by their count, as a structure's by its elements
-      const quality =
-        target.kind === 'sites' && flat.quality === 'auto'
-          ? { ...flat, quality: getElementCountQuality(target.sites.count) }
-          : flat;
-      const qualityProps = getQualityProps(quality, data);
-      const key = `${target.kind}|${JSON.stringify(qualityProps)}`;
-      resolved = interned.get(key);
-      if (!resolved) {
-        resolved = { ...flat, ...qualityProps };
-        interned.set(key, resolved);
-      }
-      cache.set(data, resolved);
-    }
-    return resolved;
-  };
-}
+export {
+  ParticleTargetCommonParams,
+  ParticleTargetStructureParams,
+  ParticleTargetShapeParams,
+  ParticleTargetVolumeParams,
+  ParticleTargetRepresentationParams,
+  type ParticleTargetRepresentationProps,
+  type ParticleTargetProps,
+  type ParticleTargetPropsProvider,
+  createParticleTargetPropsProvider,
+} from './params.js';
 
 /**
  * Whether the occluder grid (the GPU's occlusion primed from the particles' densities, `occluder`) is off: as asked.
@@ -747,6 +576,12 @@ export type TargetGeometryChoice =
   | 'structure-spheres'
   | 'structure-mesh'
   | 'blob-surface'
+  | 'gaussian-surface'
+  | 'gaussian-surface-gpu'
+  | 'molecular-surface'
+  | 'molecular-surface-gpu'
+  | 'cartoon'
+  | 'cartoon-mesh'
   | 'volume-isosurface'
   | 'volume-dot-spheres'
   | 'volume-dot-mesh'
@@ -767,11 +602,26 @@ export function getTargetGeometryChoice(
 ): TargetGeometryChoice {
   switch (target.kind) {
     case 'structure':
-    case 'sites':
-      if ((props as StructureTargetProps).type === 'blob-surface') return 'blob-surface';
+    case 'sites': {
+      const { type } = props as StructureTargetProps;
+      if (type === 'gaussian-surface') {
+        return gaussianSurfaceTargetUseGpu(props as GaussianSurfaceTargetProps, graphics)
+          ? 'gaussian-surface-gpu'
+          : 'gaussian-surface';
+      }
+      if (type === 'blob-surface') return 'blob-surface';
+      if (type === 'molecular-surface') {
+        const count = target.kind === 'structure' ? target.structure.elementCount : target.sites.count;
+        const gpu = molecularSurfaceTargetUseGpu(props as MolecularSurfaceTargetProps, graphics, count);
+        return gpu ? 'molecular-surface-gpu' : 'molecular-surface';
+      }
+      // a structure's traces, sites' where they have one; without, and on a backend without tubes: as spacefill
+      const cartoon = getCartoonTargetChoice(target, props as StructureTargetProps, graphics);
+      if (cartoon) return cartoon;
       return structureTargetUseImpostor(props as StructureTargetProps, graphics)
         ? 'structure-spheres'
         : 'structure-mesh';
+    }
     case 'shape':
       return 'shape';
     case 'volume':
@@ -790,6 +640,11 @@ export function getTargetGeometryUtils(target: ParticleTarget, choice: TargetGeo
       return Spheres.Utils;
     case 'shape':
       return Geometry.getUtils((target as Extract<ParticleTarget, { kind: 'shape' }>).shape.geometry as Geometry);
+    case 'gaussian-surface-gpu':
+    case 'molecular-surface-gpu':
+      return TextureMesh.Utils;
+    case 'cartoon':
+      return Tubes.Utils;
     default:
       return Mesh.Utils;
   }
@@ -807,8 +662,39 @@ export function createTargetGeometry(
     existing?.kind === 'spheres' || existing?.kind === 'mesh' ? (existing as Spheres | Mesh) : undefined;
   // the choice the precompile signatures take too (`getTargetGeometryChoice`)
   const choice = getTargetGeometryChoice(target, props, graphics);
+  if (choice === 'cartoon' || choice === 'cartoon-mesh') {
+    return createCartoonTarget(ctx, target, props as unknown as CartoonTargetProps, choice, existing);
+  }
   switch (target.kind) {
     case 'structure':
+      if (choice === 'gaussian-surface-gpu') {
+        return createStructureGaussianSurfaceTargetTextureMesh(
+          ctx,
+          target.structure,
+          theme,
+          props as GaussianSurfaceTargetProps,
+          existing?.kind === 'texture-mesh' ? (existing as TextureMesh) : undefined,
+        );
+      }
+      if (choice === 'gaussian-surface') {
+        return createGaussianSurfaceTargetGeometry(
+          ctx,
+          target.structure,
+          theme,
+          props as GaussianSurfaceTargetProps,
+          existing?.kind === 'mesh' ? (existing as Mesh) : undefined,
+        );
+      }
+      if (choice === 'molecular-surface' || choice === 'molecular-surface-gpu') {
+        return createStructureMolecularSurfaceTarget(
+          ctx,
+          target.structure,
+          theme,
+          props as MolecularSurfaceTargetProps,
+          choice === 'molecular-surface-gpu',
+          existing as Mesh | TextureMesh | undefined,
+        );
+      }
       return choice === 'blob-surface'
         ? createBlobSurfaceTargetGeometry(
             ctx,
@@ -826,6 +712,34 @@ export function createTargetGeometry(
             spheresOrMesh,
           );
     case 'sites':
+      if (choice === 'gaussian-surface-gpu') {
+        return createSitesGaussianSurfaceTextureMesh(
+          ctx,
+          target.sites,
+          theme,
+          props as GaussianSurfaceTargetProps,
+          existing?.kind === 'texture-mesh' ? (existing as TextureMesh) : undefined,
+        );
+      }
+      if (choice === 'gaussian-surface') {
+        return createSitesGaussianSurfaceGeometry(
+          ctx,
+          target.sites,
+          theme,
+          props as GaussianSurfaceTargetProps,
+          existing?.kind === 'mesh' ? (existing as Mesh) : undefined,
+        );
+      }
+      if (choice === 'molecular-surface' || choice === 'molecular-surface-gpu') {
+        return createSitesMolecularSurfaceGeometry(
+          ctx,
+          target.sites,
+          theme,
+          props as MolecularSurfaceTargetProps,
+          choice === 'molecular-surface-gpu',
+          existing as Mesh | TextureMesh | undefined,
+        );
+      }
       return choice === 'blob-surface'
         ? createSitesBlobSurfaceGeometry(
             ctx,
@@ -852,14 +766,38 @@ export function targetGeometryPropsChanged(
 ): boolean {
   switch (target.kind) {
     case 'structure':
-    case 'sites':
-      return (newProps as StructureTargetProps).type === 'blob-surface'
+    case 'sites': {
+      const choice = getTargetGeometryChoice(target, newProps, graphics);
+      if (choice === 'cartoon' || choice === 'cartoon-mesh') {
+        const before = oldProps as unknown as CartoonTargetProps;
+        const now = newProps as unknown as CartoonTargetProps;
+        // a tube draws the grid of its quality from the same geometry (`setCartoonTargetLevel`); its surface in a mesh
+        // is of that grid
+        return (
+          cartoonTargetGeometryPropsChanged(before, now) ||
+          (choice === 'cartoon-mesh' && getCartoonTargetFinest(before) !== getCartoonTargetFinest(now))
+        );
+      }
+      if (choice === 'gaussian-surface' || choice === 'gaussian-surface-gpu') {
+        return gaussianSurfaceTargetGeometryPropsChanged(
+          oldProps as GaussianSurfaceTargetProps,
+          newProps as GaussianSurfaceTargetProps,
+        );
+      }
+      if (choice === 'molecular-surface' || choice === 'molecular-surface-gpu') {
+        return molecularSurfaceTargetGeometryPropsChanged(
+          oldProps as MolecularSurfaceTargetProps,
+          newProps as MolecularSurfaceTargetProps,
+        );
+      }
+      return choice === 'blob-surface'
         ? blobSurfaceTargetGeometryPropsChanged(oldProps as BlobSurfaceTargetProps, newProps as BlobSurfaceTargetProps)
         : structureTargetGeometryPropsChanged(
             oldProps as StructureTargetProps,
             newProps as StructureTargetProps,
             graphics,
           );
+    }
     case 'shape':
       return false;
     case 'volume':
@@ -882,7 +820,11 @@ export function targetMustRecreate(
   switch (target.kind) {
     case 'structure':
     case 'sites':
-      return structureTargetMustRecreate(oldProps as StructureTargetProps, newProps as StructureTargetProps);
+      return (
+        structureTargetMustRecreate(oldProps as StructureTargetProps, newProps as StructureTargetProps) ||
+        // another kind of geometry: a mesh or a surface in the vertex arena
+        !!(oldProps as GaussianSurfaceTargetProps).tryUseGpu !== !!(newProps as GaussianSurfaceTargetProps).tryUseGpu
+      );
     case 'shape':
       return false;
     case 'volume':
@@ -958,6 +900,15 @@ function setTargetSiteColor(target: ParticleTarget, geom: Geometry, props: Parti
   if (v.dSiteColor.ref.value !== 'off' && v.colorType.ref.value === 'uniform') {
     createObjectColor(Color.fromNormalizedArray(v.uColor.ref.value, 0), v);
   }
+}
+
+/**
+ * The props a target's geometry is drawn by: a cartoon's tubes (or their mesh) without the solid interior (thin tubes: a cut one's cap
+ * is next to nothing to see, and its passes draw every cut copy's twice more)
+ */
+function getTargetDrawProps(geom: Geometry, props: ParticleTargetProps): ParticleTargetProps {
+  if (!isCartoonTargetGeometry(geom) || !(props as { solidInterior?: boolean }).solidInterior) return props;
+  return { ...props, solidInterior: false } as ParticleTargetProps;
 }
 
 /** Whether the second color's props changed (`SiteColorParams`) */
@@ -1217,8 +1168,9 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
     let valuesTheme = getTargetTheme(theme, particleIndices);
     if (elementSizes)
       valuesTheme = { ...valuesTheme, size: UniformSizeTheme({} as any, { value: getMaxSize(elementSizes) }) };
-    const values = createValues(geom, transform, locationIt, valuesTheme, props as any);
-    const state = createRenderableState(props as any);
+    const drawProps = getTargetDrawProps(geom, props);
+    const values = createValues(geom, transform, locationIt, valuesTheme, drawProps as any);
+    const state = createRenderableState(drawProps as any);
     positionIt = Geometry.getUtils(geom).createPositionIterator(geom, values as any);
     // a color constant over the particles: filled per instance (the values' first one uniform, `getTargetTheme`)
     if (isTargetColorConstant(theme, particleIndices)) {
@@ -1236,6 +1188,7 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
       Geometry.getUtils(geom).updateBoundingSphere(values as any, geom as any);
     }
     setTargetSiteColor(target, geom, props, values);
+    setCartoonTargetLevel(geom, props as unknown as CartoonTargetProps, values);
     return createRenderObject(geom.kind, values, state, materialId);
   }
 
@@ -1248,6 +1201,14 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
     target: ParticleTarget,
   ): Promise<void> {
     VisualUpdateState.reset(updateState);
+
+    // another device since (`ParticleTargetRepresentation.setGraphics`: a fallback from WebGPU): what the last one
+    // made is not this one's (its arena, its buffers; a tube where this one draws a mesh), and that device is gone
+    if (ctx.graphics && ctx.graphics !== graphics) {
+      graphics = ctx.graphics;
+      geometry = undefined;
+      renderObject = undefined;
+    }
 
     // Marking is per particle, and this visual's location iterator is per particle too
     // (groupCount 1). A structure target's geometry groups are its elements though, so
@@ -1349,6 +1310,8 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
 
     if (updateState.createNew || newGeom) {
       const g = (newGeom ?? geometry)!;
+      // one of another kind in its place (the type changed): its surface in the vertex arena returned
+      if (geometry && geometry !== g) destroyTargetGeometry(geometry);
       geometry = g;
       geometryVersion++;
       renderObject = createRO(g, particles, particleIndices, theme, props, target, scaleByRadius);
@@ -1389,12 +1352,15 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
         }
       }
       const geomUtils = Geometry.getUtils(geometry!);
-      geomUtils.updateValues(renderObject.values as any, props as any);
-      geomUtils.updateRenderableState(renderObject.state, props as any);
+      const drawProps = getTargetDrawProps(geometry!, props);
+      geomUtils.updateValues(renderObject.values as any, drawProps as any);
+      geomUtils.updateRenderableState(renderObject.state, drawProps as any);
       // a color update may have made the colors uniform again
       if (!currentProps || siteColorPropsChanged(currentProps, props) || updateState.updateColor) {
         setTargetSiteColor(target, geometry!, props, renderObject.values);
       }
+      // the grid drawn is its quality's: another by a change of that alone (nothing made again, no level ranges)
+      setCartoonTargetLevel(geometry!, props as unknown as CartoonTargetProps, renderObject.values);
     }
 
     currentTargetData = data;
@@ -1436,6 +1402,7 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
 
   function destroy() {
     renderObject = undefined;
+    if (geometry) destroyTargetGeometry(geometry);
     geometry = undefined;
     currentTargetData = undefined;
     currentTargetKind = undefined;
@@ -1464,6 +1431,20 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
   };
 }
 
+/**
+ * What a target's geometry holds on the GPU returned: a surface made there its pages, table and triangles of the
+ * vertex arena (`TextureMesh.destroy`; twice is once). By who made the geometry, once nothing draws it
+ */
+export function destroyTargetGeometry(geometry: Geometry) {
+  if (geometry.kind !== 'texture-mesh') return;
+  const mesh = geometry as TextureMesh;
+  mesh.vertexTexture.ref.value.destroy();
+  mesh.groupTexture.ref.value.destroy();
+  mesh.normalTexture.ref.value.destroy();
+  TextureMesh.destroy(mesh);
+  (mesh.meta as { colorTexture?: { destroy(): void } } | undefined)?.colorTexture?.destroy();
+}
+
 // ---- A member of a store-backed object -------------------------------------
 
 /** A target's member of a store-backed object (`slots.ts`): its geometry and values, its instances the store's */
@@ -1487,6 +1468,7 @@ export async function createTargetMember(
   graphics: GraphicsContext | undefined,
   materialId: number,
 ): Promise<TargetMember> {
+  // made on the GPU (a surface in the vertex arena) where the owner has it so (`tryUseGpu`)
   const props = { ...inputProps, instanceGranularity: true };
   const built = createTargetGeometry(ctx, target, theme, props, graphics);
   const geometry = isPromiseLike(built) ? await built : built;
@@ -1502,7 +1484,13 @@ export async function createTargetMember(
   const elementSizes =
     isElementTarget(target) && geometry.kind === 'spheres' ? createElementSizes(target, theme, geometry) : undefined;
   const size = elementSizes ? UniformSizeTheme({} as any, { value: getMaxSize(elementSizes) }) : theme.size;
-  const values = createValues(geometry, createIdentityTransform(), locationIt, { color, size }, props as any);
+  const values = createValues(
+    geometry,
+    createIdentityTransform(),
+    locationIt,
+    { color, size },
+    getTargetDrawProps(geometry, props) as any,
+  );
   if (elementSizes && 'uSize' in values) {
     const v = values as unknown as { [k: string]: ValueCell<unknown> };
     for (const [k, cell] of Object.entries(elementSizes))
@@ -1513,6 +1501,7 @@ export async function createTargetMember(
     Geometry.getUtils(geometry).updateBoundingSphere(values as any, geometry as any);
   }
   setTargetSiteColor(target, geometry, props, values);
+  setCartoonTargetLevel(geometry, props as unknown as CartoonTargetProps, values);
   // its grid pending: built from the source's poses where a CPU cull needs its cells (`MergedInstanceSource.getMember`)
   ValueCell.update(
     values.instanceGrid,

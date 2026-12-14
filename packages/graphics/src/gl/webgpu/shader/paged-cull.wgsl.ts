@@ -496,6 +496,34 @@ fn levelCount() -> u32 {
     return max(1u, u32(uParams.uLevelCount));
 }
 
+/** a member's levels: their least distances, their ends, their count (0: all at level 0), by its nearest point */
+struct MemberLevels {
+    mins: vec4<f32>,
+    maxs: vec4<f32>,
+    count: u32,
+    nearest: bool,
+};
+
+fn memberLevels(member: u32) -> MemberLevels {
+    var l: MemberLevels;
+    if (uParams.uLevelRowsBase >= 0) {
+        // a row a member (\`PagedCuller.setLevelRows\`): a store's objects of ranges of their own
+        let b = u32(uParams.uLevelRowsBase) + member * 3u;
+        l.mins = bitcast<vec4<f32>>(tables[b]);
+        l.maxs = bitcast<vec4<f32>>(tables[b + 1u]);
+        let f = bitcast<vec4<f32>>(tables[b + 2u]);
+        l.count = u32(f.x);
+        l.nearest = f.y != 0.0;
+    } else {
+        let m = uParams.uLevels;
+        l.mins = vec4<f32>(m[0].x, m[1].x, m[2].x, m[3].x);
+        l.maxs = vec4<f32>(m[0].y, m[1].y, m[2].y, m[3].y);
+        l.count = u32(uParams.uLevelCount);
+        l.nearest = uParams.uLevelNearest != 0;
+    }
+    return l;
+}
+
 
 /**
  * Whether the sphere raster draws an instance at \`p\` of reach \`radius\` (its scale \`scale\`) at \`level\` (uRasterRadius
@@ -511,7 +539,7 @@ fn rasterized(p: vec3<f32>, radius: f32, scale: f32, member: u32, level: u32) ->
         return false;
     }
     // its spheres' centers at least at the level's minimum distance (closer ones the level culls) and in the instance
-    let d = max(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w - radius, uParams.uLevels[level].x);
+    let d = max(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w - radius, memberLevels(member).mins[min(level, 3u)]);
     if (d - r <= uParams.uRasterNear) {
         return false;
     }
@@ -562,6 +590,10 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     let index = page * PageSize + j;
     let slot = first + j;
     let md = bitcast<vec4<f32>>(tables[u32(uParams.uMembersBase) + member]);
+    // a member of another object of its store (its reach below 0): none of its instances this cull's
+    if (md.w < 0.0) {
+        return r;
+    }
     // a template's particle where its copy places it
     var stored = positionOf(index, bitcast<vec4<f32>>(tables[page * 4u]));
     r.local = stored;
@@ -598,12 +630,17 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     var visible = clipClass != 2u && !centerClipped;
     // its level: the first whose distance range holds its center's (none: drawn at none)
     var level = 0u;
-    if (visible && uParams.uLevelCount > 0) {
-        let d = dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w;
+    let ranges = memberLevels(member);
+    if (visible && ranges.count > 0u) {
+        var d = dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w;
+        // a geometry of levels that are draws of their own: by its nearest point (an instance larger than a range's
+        // width, or with its center behind the view, is at the level of what is seen of it)
+        if (ranges.nearest) {
+            d = max(d - radius, 0.0);
+        }
         level = NoIndex;
-        for (var k = 0u; k < u32(uParams.uLevelCount); k++) {
-            let range = uParams.uLevels[k];
-            if (d >= range.x && d < range.y) {
+        for (var k = 0u; k < min(ranges.count, 4u); k++) {
+            if (d >= ranges.mins[k] && d < ranges.maxs[k]) {
                 level = k;
                 break;
             }

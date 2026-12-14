@@ -32,10 +32,12 @@ import {
 } from './renderable/texture-mesh.js';
 import { type ImageValues, ImageRenderable, ImageRenderableSchema } from './renderable/image.js';
 import { CylindersRenderable, CylindersRenderableSchema, type CylindersValues } from './renderable/cylinders.js';
+import { TubesRenderable, TubesRenderableSchema, type TubesValues } from './renderable/tubes.js';
 import type { Transparency } from './render-item.js';
 import type { GlobalDefines, RenderableSchema } from './renderable/schema.js';
 import {
   CylindersShaderCode,
+  TubesShaderCode,
   DirectVolumeShaderCode,
   GaussianSplatsShaderCode,
   ImageShaderCode,
@@ -60,6 +62,7 @@ import {
   type MergeableValues,
   type MergeRecord,
   type MergedInstanceSource,
+  type MergedWants,
   MergedRenderable,
   type MergedType,
   getMergedRenderableSchema,
@@ -83,6 +86,7 @@ export type RenderObjectType =
   | 'points'
   | 'spheres'
   | 'cylinders'
+  | 'tubes'
   | 'text'
   | 'lines'
   | 'direct-volume'
@@ -98,19 +102,21 @@ export type RenderObjectValues<T extends RenderObjectType> = T extends 'mesh'
       ? SpheresValues
       : T extends 'cylinders'
         ? CylindersValues
-        : T extends 'text'
-          ? TextValues
-          : T extends 'lines'
-            ? LinesValues
-            : T extends 'direct-volume'
-              ? DirectVolumeValues
-              : T extends 'image'
-                ? ImageValues
-                : T extends 'texture-mesh'
-                  ? TextureMeshValues
-                  : T extends 'gaussian-splats'
-                    ? GaussianSplatsValues
-                    : never;
+        : T extends 'tubes'
+          ? TubesValues
+          : T extends 'text'
+            ? TextValues
+            : T extends 'lines'
+              ? LinesValues
+              : T extends 'direct-volume'
+                ? DirectVolumeValues
+                : T extends 'image'
+                  ? ImageValues
+                  : T extends 'texture-mesh'
+                    ? TextureMeshValues
+                    : T extends 'gaussian-splats'
+                      ? GaussianSplatsValues
+                      : never;
 
 //
 
@@ -204,7 +210,13 @@ export function createMergedRenderObject<T extends RenderObjectType>(
    * `rasterOnly`: culled on the GPU for the sphere raster only (`Renderable.rasterSpheres`); `source`: the instances
    * kept elsewhere (`MergedInstanceSource`)
    */
-  options?: { readonly gpuCulling?: boolean; readonly rasterOnly?: boolean; readonly source?: MergedInstanceSource },
+  options?: {
+    readonly gpuCulling?: boolean;
+    readonly rasterOnly?: boolean;
+    readonly source?: MergedInstanceSource;
+    /** the members whose finer levels of detail are made as a view wants them (`MergedWants`) */
+    readonly wants?: MergedWants;
+  },
 ): MergedGraphicsRenderObject<T> {
   if (!isMergeableType(members[0].type)) throw new Error(`unsupported merged render object type '${members[0].type}'`);
   // the members' values their records (a record view: their cells, no copies), the first's the shared values
@@ -215,6 +227,8 @@ export function createMergedRenderObject<T extends RenderObjectType>(
     options?.gpuCulling,
     options?.rasterOnly,
     options?.source,
+    undefined,
+    options?.wants,
   );
   return {
     id: getNextId(),
@@ -243,6 +257,8 @@ export function createMergedRecordsRenderObject<T extends RenderObjectType>(
     readonly source?: MergedInstanceSource;
     /** advanced by the records' owner where it writes their cells but observed ones (`Merged.recordsUnchanged`) */
     readonly recordsVersion?: ValueCell<number>;
+    /** the records whose finer levels of detail are made as a view wants them (`MergedWants`) */
+    readonly wants?: MergedWants;
   },
 ): MergedGraphicsRenderObject<T> {
   if (!isMergeableType(type)) throw new Error(`unsupported merged render object type '${type}'`);
@@ -254,6 +270,7 @@ export function createMergedRecordsRenderObject<T extends RenderObjectType>(
     options?.rasterOnly,
     options?.source,
     options?.recordsVersion,
+    options?.wants,
   );
   return {
     id: getNextId(),
@@ -410,6 +427,7 @@ const RenderablePrograms: { [T in RenderObjectType]: { shaderCode: ShaderCode; s
   points: { shaderCode: PointsShaderCode, schema: PointsRenderableSchema },
   spheres: { shaderCode: SpheresShaderCode, schema: SpheresRenderableSchema },
   cylinders: { shaderCode: CylindersShaderCode, schema: CylindersRenderableSchema },
+  tubes: { shaderCode: TubesShaderCode, schema: TubesRenderableSchema },
   text: { shaderCode: TextShaderCode, schema: TextRenderableSchema },
   lines: { shaderCode: LinesShaderCode, schema: LinesRenderableSchema },
   'direct-volume': { shaderCode: DirectVolumeShaderCode, schema: DirectVolumeRenderableSchema },
@@ -417,6 +435,12 @@ const RenderablePrograms: { [T in RenderObjectType]: { shaderCode: ShaderCode; s
   'texture-mesh': { shaderCode: MeshShaderCode, schema: TextureMeshRenderableSchema },
   'gaussian-splats': { shaderCode: GaussianSplatsShaderCode, schema: GaussianSplatsRenderableSchema },
 };
+
+/** Whether `ctx` has the program of `o`'s kind (tubes are WGSL's alone): an object of a kind without is not drawn */
+export function isRenderObjectSupported(ctx: GraphicsContext, o: GraphicsRenderObject) {
+  const type = isMergedRenderObject(o) ? (o.merged.type as RenderObjectType) : o.type;
+  return ctx.isProgramSupported(RenderablePrograms[type].shaderCode);
+}
 
 /**
  * The shader code and schema the renderables of `kind` create their programs from (the same objects), `undefined`
@@ -476,6 +500,8 @@ function _createRenderable<T extends RenderObjectType>(
       return SpheresRenderable(ctx, o.id, o.values as SpheresValues, o.state, o.materialId, transparency, globals);
     case 'cylinders':
       return CylindersRenderable(ctx, o.id, o.values as CylindersValues, o.state, o.materialId, transparency, globals);
+    case 'tubes':
+      return TubesRenderable(ctx, o.id, o.values as TubesValues, o.state, o.materialId, transparency, globals);
     case 'text':
       return TextRenderable(ctx, o.id, o.values as TextValues, o.state, o.materialId, transparency, globals);
     case 'lines':

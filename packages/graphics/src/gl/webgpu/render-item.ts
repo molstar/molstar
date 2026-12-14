@@ -5,7 +5,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { getItemIndices, isItemIndexing } from '../quad-indices.js';
+import {
+  getItemIndices,
+  getItemListPattern,
+  getMaxQuadItemCount,
+  isItemIndexing,
+  type ItemIndexPattern,
+} from '../quad-indices.js';
 import { ReversedZeroToOne } from '../depth-range.js';
 import { ValueCell } from '@molstar/core/util';
 import { idFactory } from '@molstar/core/util/id-factory';
@@ -230,6 +236,20 @@ function releaseGPUData(ctx: WebGPUDrawContext, data: GPUData) {
 /** Rewrites `data` with `array` or moves it to a larger range */
 function updateGPUData(ctx: WebGPUDrawContext, data: GPUData, array: GPUDataSource, usage: number): GPUData {
   if (array.byteLength > data.range.size) {
+    // a segmented array extended past its range: what is written copied on the GPU into a larger range and the parts
+    // changed written there (an object's geometry appended to; all of it uploaded again stalls a frame otherwise)
+    if (SegmentedArray.is(array) && data.segmented && SegmentedArray.isExtensionOf(array, data.segmented.array)) {
+      const range = ctx.geometryPages.allocate(array.byteLength);
+      const size = Math.min(data.range.size, Math.ceil(data.segmented.array.byteLength / 4) * 4);
+      ctx.geometryPages.copy([{ from: data.range, fromOffset: 0, to: range, toOffset: 0, size }]);
+      const moved: GPUData = { range, usage, segmented: data.segmented };
+      const kind = byteKind(usage);
+      ctx.byteCounts[kind] += range.size;
+      ctx.stats.resourceCounts[kind] += 1;
+      releaseGPUData(ctx, data);
+      writeGPUData(ctx, moved, array);
+      return moved;
+    }
     releaseGPUData(ctx, data);
     return createGPUData(ctx, array, usage);
   }
@@ -856,8 +876,37 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
   }
   let indexBuffer: GPUData | undefined;
   /** items without elements of their own (quads, boxes) draw indexed by the shared indices of their pattern */
-  const items =
-    !values.elements?.ref.value && isItemIndexing(shaderCode.itemIndices) ? shaderCode.itemIndices : undefined;
+  /**
+   * the patterns of items with levels by them (`ItemLevelsSchema.itemPatterns`: the first the finest). Their draw
+   * counts and bases are as the shader code's pattern counts them, an item drawn by a level's pattern from its first
+   * vertex: `itemLevel`'s, or with levels by the distance (`lodLevels`) a level's list by its own, from `itemLevel`
+   * on (`getItemListPattern`), a draw one geometry's items
+   */
+  const levelValues = values as {
+    itemPatterns?: ValueCell<readonly ItemIndexPattern[] | undefined>;
+    itemLevel?: ValueCell<number>;
+    lodLevels?: ValueCell<ArrayLike<unknown> | undefined>;
+  };
+  const levelItems = levelValues.itemPatterns?.ref.value;
+  const patternItems = shaderCode.itemIndices;
+  /** `count` indices of the counted pattern from vertex `base`: the items they are, by the pattern drawn */
+  function drawItems(
+    pass: GPURenderPassEncoder | GPURenderBundleEncoder,
+    drawn: ItemIndexPattern,
+    count: number,
+    instances: number,
+    base: number,
+    baseInstance: number,
+  ) {
+    const itemCount = count / patternItems!.pattern.length;
+    pass.drawIndexed(itemCount * drawn.pattern.length, instances, 0, base, baseInstance);
+  }
+  /** the items a buffer of a pattern's indices holds (`getItemListPattern`: the context's limits') */
+  const maxQuads = getMaxQuadItemCount(ctx.device.limits.maxBufferSize);
+  const itemLimits = { maxQuadItemCount: maxQuads, maxBoxItemCount: maxQuads, maxLineItemCount: maxQuads };
+  /** the shared indices of a level's pattern: of the largest draw's items (`itemCount`: one geometry's) */
+  const getLevelIndices = (drawn: ItemIndexPattern, itemCount: number) => getItemIndices(ctx, drawn).get(itemCount);
+  const items = !values.elements?.ref.value && isItemIndexing(patternItems) ? patternItems : undefined;
   function createIndexBuffer() {
     if (values.elements?.ref.value) {
       indexBuffer = createGPUData(ctx, values.elements.ref.value, BufferUsage.INDEX);
@@ -1323,8 +1372,21 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
       // drawn indirectly or from the vertex arena: unindexed, items of the pattern's vertex count unrolled (the lines of
       // an isosurface in the vertex arena, `dIsoArena`, merged too: a merged object's draw arguments none)
       const itemIndexed = !!items && !values.drawIndirect?.ref.value && !isoArena?.ref.value;
-      const quad = itemIndexed ? getItemIndices(ctx, items).get(itemDraws / items.pattern.length) : undefined;
+      // the level of items with levels by patterns: its pattern's indices
+      // a draw is one geometry's items (the object's, a merged one's largest member's): a pattern's indices of as many
+      const memberItems = levelItems && items ? itemDraws / items.pattern.length : 0;
+      const itemLevel = levelValues.itemLevel?.ref.value ?? 0;
+      const levelDrawn = levelItems
+        ? levelItems[getItemListPattern(itemLimits, levelItems, itemLevel, false, 0, memberItems)]
+        : undefined;
+      const quad = !itemIndexed
+        ? undefined
+        : levelDrawn
+          ? getLevelIndices(levelDrawn, memberItems)
+          : getItemIndices(ctx, items).get(itemDraws / items.pattern.length);
       if (quad) state.setIndexBuffer(quad.buffer, 'uint32', 0, quad.buffer.size);
+      // their levels by the distance: a level's list by its pattern
+      const levelLists = !!levelDrawn && !!quad && (levelValues.lodLevels?.ref.value?.length ?? 0) > 0;
       // boxes and lines past their limit: not drawn (no unindexed form)
       if (itemIndexed && items.name !== 'quad' && !quad) return;
       // an arena surface's triangles drawn indexed by its arena's (merged: its segments' element offsets, their ranges)
@@ -1341,8 +1403,19 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         const isoFirst = isoArgs?.firstIndex ?? 0;
         const isoLimit = isoArgs?.count ?? Infinity;
         // culled and level-of-detail ranges, `firstInstance` offsets the instanced attributes
-        for (const level of mdbDataList) {
+        for (let j = 0; j < mdbDataList.length; ++j) {
+          const level = mdbDataList[j];
           if (level.count === 0) continue;
+          let listItems = levelDrawn;
+          if (levelLists) {
+            listItems =
+              levelItems![
+                getItemListPattern(itemLimits, levelItems!, itemLevel, true, level.itemList ?? j, memberItems)
+              ];
+            const indices = getLevelIndices(listItems, memberItems);
+            if (!indices) continue;
+            state.setIndexBuffer(indices.buffer, 'uint32', 0, indices.buffer.size);
+          }
           const drawBlock = getDrawBlock(program, gpuGlobals ?? noGlobals, level);
           const object = getBindGroup(program, 2, objectBlock, textures, drawBlock);
           state.setBindGroup(2, object.group, object.offsets);
@@ -1384,7 +1457,8 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
               // the range's first item by its first vertex (element offsets are in bytes: a quad's first index times 4)
               const item = offsets[i] / 4 / items!.pattern.length;
               const base = (baseVertices[i] ?? 0) + item * items!.verticesPerItem;
-              pass.drawIndexed(counts[i], instanceCounts[i], 0, base, baseInstances[i]);
+              if (listItems) drawItems(pass, listItems, counts[i], instanceCounts[i], base, baseInstances[i]);
+              else pass.drawIndexed(counts[i], instanceCounts[i], 0, base, baseInstances[i]);
             } else if (indexed) {
               // element offsets are in bytes
               const count = Math.min(counts[i], isoLimit);
@@ -1411,7 +1485,8 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
           const buffer = asWebGPUStorageBuffer(indirect.buffer).getGPUBuffer();
           if (firstIndex !== undefined) pass.drawIndexedIndirect(buffer, indirect.byteOffset);
           else pass.drawIndirect(buffer, indirect.byteOffset);
-        } else if (indexed) pass.drawIndexed(drawCount, instanceCount);
+        } else if (levelDrawn && quad) drawItems(pass, levelDrawn, drawCount, instanceCount, 0, 0);
+        else if (indexed) pass.drawIndexed(drawCount, instanceCount);
         else pass.draw(drawCount, instanceCount);
         stats.calls.drawInstanced += 1;
         stats.calls.counts += instanceCount;

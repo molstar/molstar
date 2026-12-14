@@ -19,6 +19,7 @@ import { Box3D } from '@molstar/core/math/geometry';
 import { OrderedSet } from '@molstar/core/data/int';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Texture } from '@molstar/graphics/gl/texture';
+import type { PositionData } from '@molstar/core/math/geometry/common';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
   getUnitConformationAndRadius,
@@ -175,6 +176,20 @@ export function computeStructureGaussianDensity(
   return Task.create('Gaussian Density', async (ctx) => {
     return await GaussianDensityCPU(ctx, position, boundary.box, radius, p);
   });
+}
+
+/** The 3d density of `position`s within `box` on the GPU (compute kernels), as a structure's */
+export function computePositionGaussianDensityTexture(
+  position: PositionData,
+  box: Box3D,
+  radius: (index: number) => number,
+  props: Omit<GaussianDensityProps, 'floodfill'>,
+  graphics: GraphicsContext & { compute: ComputeContext },
+  texture?: Texture,
+  growTexture?: boolean,
+) {
+  const p = ensureComputeResolution(box, props, graphics.compute);
+  return GaussianDensityTexture(graphics, position, box, radius, p, texture, growTexture);
 }
 
 export function computeStructureGaussianDensityTexture(

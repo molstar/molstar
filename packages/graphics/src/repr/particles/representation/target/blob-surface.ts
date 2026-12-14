@@ -15,10 +15,12 @@ import {
   DefaultBlobDensityProps,
   computeStructureBlobSurface,
   type BlobDensityProps,
+  adjustBlobSurfaceResolution,
   checkBlobSurfaceBoundingSphere,
   getBlobSurfaceBoundingSphere,
 } from '../../../structure/visual/util/blob-surface.js';
 import { getStructureTargetSizeTheme } from './structure.js';
+import { setTargetSurfaceLevels } from './surface-levels.js';
 
 /** The subset of representation props needed to build a blob surface target geometry. */
 export interface BlobSurfaceTargetProps {
@@ -29,6 +31,8 @@ export interface BlobSurfaceTargetProps {
   blobShape: BlobDensityProps['blobShape'];
   radiusOffset: number;
   smoothness: number;
+  /** the pixels a coarser level of the surface is off it at most where drawn; 0: no levels */
+  lodTolerance: number;
 }
 
 /**
@@ -36,6 +40,41 @@ export interface BlobSurfaceTargetProps {
  * fitting a small number of blobs to them and polygonizing their union.
  */
 export async function createBlobSurfaceTargetGeometry(
+  ctx: VisualContext,
+  target: Structure,
+  theme: Theme,
+  props: BlobSurfaceTargetProps,
+  existing?: Mesh,
+): Promise<Mesh> {
+  const surface = await createBlobSurfaceTargetLevel(ctx, target, theme, props, existing);
+  return setBlobSurfaceTargetLevels(surface, props, (level) => createBlobSurfaceTargetLevel(ctx, target, theme, level));
+}
+
+/**
+ * The grids (Å) of a target's coarser levels, the same for every target whatever its quality and size: their meshes'
+ * ranges are then the same, and the targets of a list merge (a merged object is of one set of ranges, `getMergeLodKey`;
+ * the quality by a target's size would give each its own ladder). To the blob surface's coarsest grid
+ */
+export const BlobSurfaceTargetLevelGrids: readonly number[] = [5, 10, 20];
+
+/**
+ * `mesh` (a target's blob surface) with its levels of detail (`lodTolerance` above 0): the surface at the grids of
+ * `BlobSurfaceTargetLevelGrids` of at least twice its own spacing, `build`'s of the props each is made with
+ * (`setTargetSurfaceLevels`)
+ */
+export function setBlobSurfaceTargetLevels(
+  mesh: Mesh,
+  props: BlobSurfaceTargetProps,
+  build: (props: BlobSurfaceTargetProps) => Promise<Mesh>,
+) {
+  const finest = props.adjustResolution ? adjustBlobSurfaceResolution(props.resolution, props) : props.resolution;
+  return setTargetSurfaceLevels(mesh, finest, props.lodTolerance, BlobSurfaceTargetLevelGrids, (grid) =>
+    build({ ...props, resolution: grid, adjustResolution: false }),
+  );
+}
+
+/** A target's blob surface at the grid of `props` alone */
+async function createBlobSurfaceTargetLevel(
   ctx: VisualContext,
   target: Structure,
   theme: Theme,
@@ -105,6 +144,7 @@ export function blobSurfaceTargetGeometryPropsChanged(
       (newProps.blobShape.params.degree !== oldProps.blobShape.params.degree ||
         newProps.blobShape.params.regularization !== oldProps.blobShape.params.regularization)) ||
     newProps.radiusOffset !== oldProps.radiusOffset ||
-    newProps.smoothness !== oldProps.smoothness
+    newProps.smoothness !== oldProps.smoothness ||
+    newProps.lodTolerance !== oldProps.lodTolerance
   );
 }

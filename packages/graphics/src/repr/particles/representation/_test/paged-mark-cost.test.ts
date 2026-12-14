@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -127,7 +128,7 @@ async function hoverReads(pages: number) {
 
 /** the object's marker average and the store's markers as read whole */
 function expectAverage(paged: Awaited<ReturnType<typeof createStore>>['paged']) {
-  const values = paged.renderObject!.values;
+  const values = paged.renderObjects[0]!.values;
   const array = (values.tMarker.ref.value as { array: Uint8Array }).array;
   const capacity = paged.store.pageCapacity * StorePageSize;
   const before = read.entries;
@@ -142,7 +143,7 @@ function expectAverage(paged: Awaited<ReturnType<typeof createStore>>['paged']) 
  * store's none (the copies' own markers)
  */
 function expectStoreAverage(paged: Awaited<ReturnType<typeof createStore>>['paged']) {
-  const values = paged.renderObject!.values;
+  const values = paged.renderObjects[0]!.values;
   const array = (values.tMarker.ref.value as { array: Uint8Array }).array;
   const capacity = paged.store.pageCapacity * StorePageSize;
   const before = read.entries;

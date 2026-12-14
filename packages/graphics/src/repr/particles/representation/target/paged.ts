@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { UserTiming } from '@molstar/core/task/util/user-timing';
 import { Interval, OrderedSet, SortedArray } from '@molstar/core/data/int';
@@ -35,6 +36,7 @@ import { arrayExtend } from '@molstar/core/util/array';
 import { type Loci as ModelLoci, EmptyLoci, isEveryLoci } from '@molstar/model/model/loci';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { PagedCullChanges } from '@molstar/graphics/gl/compute/paged-cull';
+import { onVertexArenaGrow } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import {
   createMergedRecordsRenderObject,
   type GraphicsRenderObject,
@@ -82,7 +84,7 @@ import {
   type ParticleTargetRepresentationProps,
   createParticleTargetPropsProvider,
   createTargetMember,
-  getTargetGeometryChoice,
+  destroyTargetGeometry,
   type TargetMember,
   type TargetLayers,
   isTargetOccluderOff,
@@ -100,18 +102,37 @@ import {
   type StorePlacement,
   writeCopyPose,
 } from './page-store.js';
-import { getChangedTargets, hasNewTargets, SlotsGeometry } from './paged-targets.js';
+import {
+  getChangedTargets,
+  getStoreKind,
+  isStoreMemberGpu,
+  StoreArenaMemberKeys,
+  StoreArenaSharedKeys,
+  getStoreObjectKey,
+  isSameSurfaceLevels,
+  MaxStoreTypeObjects,
+  NoStoreLevels,
+  setStoreMemberLevels,
+  hasNewTargets,
+} from './paged-targets.js';
+import { createStoreSurfaceLevels } from './paged-surface-levels.js';
+import { getTargetLodMemory } from './params.js';
+import type { RuntimeContext } from '@molstar/core/task';
+import { getArenaKey } from '@molstar/graphics/gl/renderable/merge-key';
 import { encodeCopyLayers, forEachRangeIn, getCopyLayerSpan, pushBlockRanges, StoreLayers } from './store-layers.js';
 
-// A slot list's targets as one object of a page store (`ParticlePageStore`): a page a block of
+// A slot list's targets as the objects of a page store (`ParticlePageStore`): a page a block of
 // store pages, added and let go by the list's changes, its instances culled and composed on the GPU
-// (`MergedInstanceSource.paged`). A target a member (a pool of records, `MergeRecord`), the last of no geometry
-// (its sphere the object's: the pages' boxes and the members' reach); the colors and markers layers by store index
-// (a page's particles at its store page's), a drawn instance's id its store index (its slot by its page's record).
+// (`MergedInstanceSource.paged`). A target a member of the store, in one object (`StoreObject`: the members of one
+// merge, a kind, a tube's finest grid, a mesh's level ranges); an object a pool of records (`MergeRecord`) of the
+// store's every member, the last of no geometry (its sphere the object's: the pages' boxes and the members' reach);
+// the colors and markers layers by store index (a page's particles at its store page's), every object's; a drawn
+// instance's id its store index (its slot by its page's record).
 
-/** The page store's object of a slot list's targets (`ParticleTargetRepresentation` on GPU culling) */
+/** The page store's objects of a slot list's targets (`ParticleTargetRepresentation` on GPU culling) */
 export interface TargetSlotsObject {
-  readonly renderObject: MergedGraphicsRenderObject | undefined;
+  /** what draws the store: an object a merge of its members (particle-store.md §2), none before its first member */
+  readonly renderObjects: readonly MergedGraphicsRenderObject[];
   readonly store: ParticlePageStore;
   /** `list` (a slot list) drawn: by its changes from the last list where it is that one's next version, else all */
   update(ctx: VisualContext, list: ParticleList, theme: Theme, props: ParticleTargetRepresentationProps): Promise<void>;
@@ -132,6 +153,8 @@ export interface TargetSlotsObject {
   mark(loci: ModelLoci, action: MarkerAction): boolean;
   /** the layers given (each its kind's again), kept for the updates to come (`TargetLayers`) */
   setLayers(layers: TargetLayers): void;
+  /** nothing of its surfaces' finer levels made or let go while held (`levels-of-detail.md §3`) */
+  setLevelsHeld(held: boolean): void;
   destroy(): void;
 }
 
@@ -154,6 +177,45 @@ async function yieldTo(ctx: VisualContext, message: string, current: number, max
   if (ctx.runtime.shouldUpdate) await ctx.runtime.update({ message, current, max });
 }
 
+/**
+ * An object of a page store: the members of one merge of it (`getStoreObjectKey`), drawn and culled as one merged
+ * object. Its pool of the store's every member (a record a member, filled with a target's values: the cells of
+ * `fillKeys` a record's own, the others the empty record's, of what the source holds) and one more of no geometry; a
+ * member of another object the empty record here, its reach below 0 (none of its instances this object's cull's:
+ * `MergedInstanceSource.paged`); no render object a member
+ */
+interface StoreObject {
+  readonly key: string;
+  readonly type: MergedType;
+  renderObject: MergedGraphicsRenderObject | undefined;
+  readonly pool: MergeRecord[];
+  /** the values the members share (a copy of a target member's: defines, uniforms, props, clip), the object's */
+  readonly shared: MergeableValues;
+  readonly fillKeys: readonly string[];
+  /** its first member's state: the render object's a copy (disposed when dropped, the members and later objects not) */
+  readonly state: RenderableState;
+  /** a mesh object's levels of detail, its first member's (`setStoreMemberLevels`); none: `NoStoreLevels` */
+  readonly levels: LodLevelsValue;
+  /**
+   * per member its geometry's reach from its target's center (the culler's: a particle's sphere its scale times it),
+   * below 0 where the member is not this object's
+   */
+  readonly reaches: Float32Array;
+  /** per member its instance count as its cell holds it, and its bounds (none but the last's) */
+  readonly counts: Int32Array;
+  readonly bounds: Float64Array;
+  readonly sphere: Sphere3D;
+  changedMembers: Set<number>;
+  countedMembers: Set<number>;
+  /**
+   * of surfaces in the vertex arena: the members of another object it draws levels of (their surfaces of those levels
+   * in its arena, `writeSurfaceLevels`), each with the surface its record is filled by
+   */
+  readonly extras: Map<number, TargetMember>;
+  /** the store's changes since its culler's last sync (merged across updates) */
+  pending: ReturnType<typeof emptyChanges>;
+}
+
 function emptyChanges() {
   return {
     written: [] as number[],
@@ -166,7 +228,19 @@ function emptyChanges() {
   };
 }
 
-export function createTargetPagedObject(materialId: number, graphics: GraphicsContext | undefined): TargetSlotsObject {
+/** Who holds a store's object: told where what it draws changed by itself, its work run between the owner's updates */
+export interface TargetPagedHost {
+  told(): void;
+  /** its objects are others, outside an update (one made for a level's surfaces of another arena) */
+  objectsChanged(): void;
+  run(turn: (runtime: RuntimeContext) => Promise<void>): Promise<void>;
+}
+
+export function createTargetPagedObject(
+  materialId: number,
+  graphics: GraphicsContext | undefined,
+  host?: TargetPagedHost,
+): TargetSlotsObject {
   let store = new ParticlePageStore();
 
   let list: ParticleList | undefined;
@@ -188,34 +262,43 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
 
   let byTarget = new Map<number, TargetMember>();
   let acceptedByTarget = new Map<number, boolean>();
+  /** whether the list drawn has templates: its store one object, of spheres (`isNestedPagedDrawable`) */
+  let nestedList = false;
 
-  let object: MergedGraphicsRenderObject | undefined;
   /**
-   * the object's members (a pool of records, filled with a target's values: the cells of `fillKeys` a record's own, the
-   * others the empty record's, of what the source holds), the last of no geometry; no render object a member
+   * the store's objects: one a merge of its members, made as a member of another merge is (`objectOf`); a member in
+   * one (`memberObject`, by pool member)
    */
-  let pool: MergeRecord[] = [];
-  /** the values the members share (a copy of a target member's: defines, uniforms, props, clip), the object's */
-  let shared: MergeableValues | undefined;
-  let fillKeys: readonly string[] = [];
-  let poolType: MergedType = 'spheres';
-  let poolState: RenderableState | undefined;
+  let objects: StoreObject[] = [];
+  let memberObject: (StoreObject | undefined)[] = [];
+  /** whether the update running made an object (its layers' defines to set, `applyLayers`) */
+  let objectsMade = false;
+  /** the pools' members (every object's: the store's and room; a record more each, of no geometry), 0: not laid out */
+  let capacity = 0;
+  /**
+   * what the objects' cullers share (`MergedInstanceSource.paged.shared`): the store's changes once, its members'
+   * reaches whatever their object; another a layout of the pools (the objects made again)
+   */
+  const createStoreCull = (members: number) => {
+    const shared = {
+      reaches: new Float32Array(members).fill(-1),
+      pending: emptyChanges(),
+      takeChanges: (): PagedCullChanges => {
+        const taken = shared.pending;
+        shared.pending = emptyChanges();
+        return taken;
+      },
+    };
+    return shared;
+  };
+  let storeCull = createStoreCull(0);
+  /** per pool member the target its record is filled with (in its object's pool), -1 none */
   let poolTargets: number[] = [];
-  /** per pool member its geometry's reach from its target's center (the culler's: a particle's sphere its scale times it) */
-  let reaches = new Float32Array(0);
-  /** per pool member its instance count as its cell holds it, and its bounds (none but the last's) */
-  let poolCounts = new Int32Array(0);
-  let poolBounds = new Float64Array(0);
-  let changedMembers = new Set<number>();
   /** the members made by the update running (`getMember`): yielded between */
   let membersMade = 0;
-  let countedMembers = new Set<number>();
-  /** the store's changes since the culler's last sync (merged across updates) */
-  let pending = emptyChanges();
-  const objectSphere = Sphere3D();
   /**
-   * the object's placement and transient transform (`setTransform`): its poses composed on the GPU, in the list's frame,
-   * so placed by its `uObjectTransform` (the transient one after the placement), its bounds by `objectPlacement`
+   * the objects' placement and transient transform (`setTransform`): the poses composed on the GPU, in the list's
+   * frame, so placed by `uObjectTransform` (the transient one after the placement), the bounds by `objectPlacement`
    */
   const placement = Mat4.identity();
   const preview = Mat4.identity();
@@ -337,34 +420,81 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     copyMarkersVersion += 1;
   }
 
-  function createSource(): MergedInstanceSource {
+  /** the objects without one given what draws them, placed */
+  function makeRenderObjects() {
+    let placed = false;
+    for (const o of objects) {
+      if (o.renderObject) continue;
+      // a state of its own, not its first member's: disposed when dropped, the members and later objects not
+      o.renderObject = createMergedRecordsRenderObject(
+        o.type,
+        o.shared as never,
+        o.pool,
+        RenderableState.create(o.state),
+        materialId,
+        {
+          gpuCulling: true,
+          source: createSource(o),
+        },
+      );
+      setOccluderGrid(o.renderObject.state, occluder?.grid);
+      placed = true;
+    }
+    if (placed) placeObjects();
+  }
+
+  function createSource(o: StoreObject): MergedInstanceSource {
     return {
       layers: new Map<string, ValueCell<DataArray<any>>>([['tColor', colors], ['tMarker', markers], ...layerCells]),
       markers: markerCells,
       takeMembers: () => {
-        const taken = changedMembers;
-        changedMembers = new Set();
+        const taken = o.changedMembers;
+        o.changedMembers = new Set();
         return taken;
       },
       counts: {
-        instanceCounts: poolCounts,
-        spheres: poolBounds,
+        instanceCounts: o.counts,
+        spheres: o.bounds,
         take: () => {
-          const taken = countedMembers;
-          countedMembers = new Set();
+          const taken = o.countedMembers;
+          o.countedMembers = new Set();
           return taken;
         },
       },
       paged: {
         source: store,
         takeChanges: (): PagedCullChanges => {
-          const taken = pending;
-          pending = emptyChanges();
+          const taken = o.pending;
+          o.pending = emptyChanges();
           return taken;
         },
-        get reaches() {
-          return reaches;
-        },
+        reaches: o.reaches,
+        shared: storeCull,
+        // surfaces made on the GPU: the levels a view's cull counted copies at, the finest of each target wanted
+        wants:
+          o.type === 'texture-mesh'
+            ? {
+                get version() {
+                  return surfaceLevels.version;
+                },
+                tell(records, blocks, segments, stride) {
+                  const ids: number[] = [];
+                  const levels: number[] = [];
+                  const words = stride / 4;
+                  for (let m = 0; m < segments && m < poolTargets.length; ++m) {
+                    const t = poolTargets[m];
+                    if (memberObject[m] !== o || t < 0 || !surfaceLevels.has(t)) continue;
+                    for (let j = 0; j < blocks; ++j) {
+                      if (records[(j * segments + m) * words + 1] === 0) continue;
+                      ids.push(t);
+                      levels.push(j);
+                      break;
+                    }
+                  }
+                  surfaceLevels.tell(ids, levels);
+                },
+              }
+            : undefined,
         copyMarkers: copyMarkersSource,
         get maxInstances() {
           return currentProps?.maxParticles ?? 0;
@@ -418,12 +548,15 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   }
 
   /**
-   * The object let go: disposed, so the passes holding buffers for it release them (particle-store.md §3); its
-   * state its own (a copy of its first member's, made with it), so no member is
+   * The objects let go: disposed, so the passes holding buffers for them release them (particle-store.md §3); an
+   * object's state its own (a copy of its first member's, made with it), so no member is
    */
-  function dropObject() {
-    if (object) object.state.disposed = true;
-    object = undefined;
+  function dropObjects() {
+    for (const o of objects) if (o.renderObject) o.renderObject.state.disposed = true;
+    objects = [];
+    memberObject = [];
+    poolTargets = [];
+    capacity = 0;
   }
 
   function reset() {
@@ -431,22 +564,187 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     pages.clear();
     coarse.clear();
     templateLists.clear();
-    dropObject();
-    pool = [];
-    shared = undefined;
-    poolTargets = [];
-    changedMembers = new Set();
-    countedMembers = new Set();
-    pending = emptyChanges();
-    reaches = new Float32Array(0);
-    poolCounts = new Int32Array(0);
-    poolBounds = new Float64Array(0);
+    dropObjects();
   }
 
-  /** whether the store draws `target` (`SlotsGeometry`), else it is left out of the store's runs */
+  /**
+   * whether the store draws `target`: of a kind it draws (`getStoreKind`: its object the one of its merge), a list
+   * with templates' as spheres alone; else it is left out of the store's runs
+   */
   function isDrawn(target: ParticleTarget, targetProps: ReturnType<typeof createParticleTargetPropsProvider>) {
-    return getTargetGeometryChoice(target, targetProps(target), graphics) === SlotsGeometry;
+    const kind = getStoreKind(target, targetProps(target), graphics);
+    return nestedList ? kind === 'spheres' : kind !== undefined;
   }
+
+  /**
+   * the objects of surfaces in the vertex arena as their members' surfaces are now: a record's cells are its own (a
+   * pool's), not its surface's, so what a surface writes after it is made (its count, its table's base) and its
+   * arena's buffers (others once the arena grew by a later surface) are read again
+   */
+  function refreshArena(mark = false) {
+    for (const o of objects) {
+      if (o.type !== 'texture-mesh') continue;
+      let shared = false;
+      for (let m = 0; m < poolTargets.length; ++m) {
+        const filled = memberObject[m] === o && poolTargets[m] >= 0 ? byTarget.get(poolTargets[m]) : o.extras.get(m);
+        const values = filled?.renderObject.values as unknown as MergeableValues | undefined;
+        if (!values) continue;
+        if (!shared) fillMergeRecord(o.shared as never, values, StoreArenaSharedKeys);
+        shared = true;
+        fillMergeRecord(o.pool[m], values, StoreArenaMemberKeys);
+        if (mark) o.changedMembers.add(m);
+      }
+    }
+    writeSurfaceLevels(mark);
+  }
+
+  /** what an update is run with, while it runs (the current ones its last's) */
+  let updating: { theme: Theme; props: ParticleTargetRepresentationProps } | undefined;
+  /** member `m` of `of` drawn by `o` too, at the levels whose surfaces are in its arena: its record filled by `by` */
+  function fillExtra(o: StoreObject, m: number, by: TargetMember, of: StoreObject) {
+    const record = o.pool[m];
+    const values = by.renderObject.values as unknown as MergeableValues;
+    fillMergeRecord(record, values, o.fillKeys);
+    fillMergeRecord(record, values, StoreArenaMemberKeys);
+    const theme = updating?.theme ?? currentTheme;
+    if (byMember && theme) setMemberColor(record, (theme.color as ColorTheme<any>).targetColor!(poolTargets[m])!);
+    ValueCell.update(record.boundingSphere, NoBounds);
+    o.renderObject?.merged.replaceGeometry(m);
+    o.changedMembers.add(m);
+    o.reaches[m] = of.reaches[m];
+    // its reach another: its box and what is predicted of it the object's culler's again
+    o.pending.members.add(m);
+    storeCull.pending.members.add(m);
+    setMemberCount(o, m, of.counts[m]);
+    o.extras.set(m, by);
+  }
+  function clearExtra(o: StoreObject, m: number) {
+    fillMergeRecord(o.pool[m], o.shared, o.fillKeys);
+    ValueCell.update(o.pool[m].boundingSphere, NoBounds);
+    o.renderObject?.merged.replaceGeometry(m);
+    o.changedMembers.add(m);
+    o.reaches[m] = -1;
+    o.pending.members.add(m);
+    storeCull.pending.members.add(m);
+    setMemberCount(o, m, 0);
+    o.extras.delete(m);
+  }
+  /** member `m` drawn by its object alone again (filled anew, or another's now) */
+  function clearExtras(m: number) {
+    for (const o of objects) if (o.extras.has(m)) clearExtra(o, m);
+  }
+
+  /**
+   * the levels of detail of the surfaces made on the GPU (`paged-surface-levels.ts`): a member the coarsest level's
+   * surface, the finer ones made as the cull counts copies at them (`createSource`'s `wants`)
+   */
+  let disposed = false;
+  /**
+   * members dropped whose surfaces are in the vertex arena: returned to it (`destroyTargetGeometry`) once the objects'
+   * records draw others, at the end of an update (frames are drawn between its steps) or at once outside one
+   */
+  let retired: TargetMember[] = [];
+  function retire(member: TargetMember) {
+    if (member.geometry.kind !== 'texture-mesh') return;
+    if (updating && !disposed) retired.push(member);
+    else destroyTargetGeometry(member.geometry);
+  }
+  function releaseRetired() {
+    for (const member of retired) destroyTargetGeometry(member.geometry);
+    retired = [];
+  }
+  const surfaceLevels = createStoreSurfaceLevels({
+    make: async (target, targetProps, runtime) => {
+      const t = currentTargets?.get(target);
+      if (!t || !currentTheme || disposed) return undefined;
+      return createTargetMember(
+        { graphics, runtime } as VisualContext,
+        t,
+        currentTheme,
+        targetProps,
+        graphics,
+        materialId,
+      );
+    },
+    written: () => writeSurfaceLevels(true),
+    release: (member) => retire(member),
+    told: () => host?.told(),
+    run: (turn) => host?.run(turn) ?? Promise.resolve(),
+    getMemory: () => (currentProps ? getTargetLodMemory(currentProps.structure) : 0),
+    isLive: () => !disposed && !!host && objects.length > 0,
+  });
+  /**
+   * the records' levels of the members with them: the surface a level's row draws another (made, let go, moved in its
+   * arena); `mark`: outside an update, the objects told of their members
+   */
+  function writeSurfaceLevels(mark: boolean) {
+    const props = updating?.props ?? currentProps;
+    let made = false;
+    for (let m = 0; m < poolTargets.length; ++m) {
+      const o = memberObject[m];
+      const t = poolTargets[m];
+      if (!o || o.type !== 'texture-mesh' || t < 0 || !surfaceLevels.has(t)) continue;
+      const own = byTarget.get(t);
+      if (!own) continue;
+      const arena = getArenaKey(o.shared as never);
+      // a finer surface of another arena than its object's (arenas are by page size, and of a size each): drawn by
+      // the object of that arena, the member's record there of those levels (the cull's regions are by target and
+      // level whatever the object: a copy drawn once, by the object with the level's surface)
+      const surfaces = surfaceLevels.getSurfaces(t);
+      const drawnBy = new Map<number, StoreObject>([[arena, o]]);
+      for (const s of surfaces) {
+        if (s.arena < 0 || drawnBy.has(s.arena)) continue;
+        // an object of ranges is made of a member with them
+        const values = s.member.renderObject.values as unknown as MergeableValues;
+        const ranges = o.pool[m].lodLevels?.ref.value;
+        if (values.lodLevels && ranges) ValueCell.update(values.lodLevels, ranges);
+        const key = getStoreObjectKey('texture-mesh', values as never);
+        let other = objects.find((x) => x.key === key);
+        if (!other && props && objects.filter((x) => x.type === o.type).length < MaxStoreTypeObjects) {
+          other = createObject(key, s.member, props);
+          made = true;
+        }
+        // none to be had: the level's surface not drawn, a coarser one in its place
+        if (!other || other === o) continue;
+        drawnBy.set(s.arena, other);
+        const by = other.extras.get(m);
+        if (!by || !surfaces.some((x) => x.member === by && x.arena === s.arena)) fillExtra(other, m, s.member, o);
+      }
+      for (const x of objects) {
+        if (x !== o && x.extras.has(m) && drawnBy.get(getArenaKey(x.extras.get(m)!.renderObject.values as never)) !== x)
+          clearExtra(x, m);
+      }
+      for (const [a, x] of drawnBy) {
+        const filled = x === o ? own : x.extras.get(m);
+        const cell = x.pool[m].lodLevels;
+        const levels =
+          filled && surfaceLevels.getLevels(t, a, filled.renderObject.values as never, (k) => drawnBy.has(k));
+        if (!levels || !cell || isSameSurfaceLevels(cell.ref.value as LodLevelsValue, levels)) continue;
+        ValueCell.update(cell, levels);
+        if (mark) x.changedMembers.add(m);
+      }
+    }
+    // an object made outside an update: drawn, placed and bounded as an update's
+    if (made && mark) {
+      makeRenderObjects();
+      if (list) setObjectBounds(list);
+      // and with the layers set: an update applies them to the objects it finds (`applyLayers`)
+      if (StoreLayers.some((l) => (layerState[l.key]?.layers.length ?? 0) > 0)) applyLayers(layerState);
+      host?.objectsChanged();
+    }
+  }
+  /** an arena grown by any surface of the context (another representation's too): after its surfaces' cells are set */
+  let arenaRefreshQueued = false;
+  const unsubscribeArena = graphics?.compute
+    ? onVertexArenaGrow(graphics.compute, () => {
+        if (arenaRefreshQueued) return;
+        arenaRefreshQueued = true;
+        queueMicrotask(() => {
+          arenaRefreshQueued = false;
+          refreshArena(true);
+        });
+      })
+    : undefined;
 
   function placementOf(targets: ReadonlyMap<number, ParticleTarget>, props: ParticleTargetRepresentationProps) {
     const targetProps = createParticleTargetPropsProvider(props);
@@ -482,7 +780,10 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       if (before !== undefined && before !== drawn[i]) return false;
     }
     for (let i = 0; i < changed.length; ++i) {
+      const member = byTarget.get(changed[i]);
+      if (member) retire(member);
       byTarget.delete(changed[i]);
+      surfaceLevels.delete(changed[i]);
       if (acceptedByTarget.has(changed[i])) acceptedByTarget.set(changed[i], drawn[i]);
     }
     return true;
@@ -499,132 +800,200 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     if (kept) return kept;
     // a yield between the members made while nothing of the store is drawn (`particle-store.md` §2): many new targets
     // several tasks, a frame waiting on one member's span, not all of them
-    if (!object && membersMade > 0) await yieldTo(ctx, 'Creating target members', membersMade);
+    if (objects.every((o) => !o.renderObject) && membersMade > 0) {
+      await yieldTo(ctx, 'Creating target members', membersMade);
+    }
     membersMade += 1;
     const t = targets.get(target)!;
+    const targetProps = createParticleTargetPropsProvider(props)(t);
+    // a surface made on the GPU with levels of detail: its member the coarsest level's (the finer ones as wanted)
+    const levelProps =
+      !nestedList && getStoreKind(t, targetProps, graphics) === 'texture-mesh'
+        ? surfaceLevels.add(target, t, targetProps)
+        : undefined;
+    if (!levelProps) surfaceLevels.delete(target);
     const member = await createTargetMember(
       ctx,
       t,
       theme,
-      createParticleTargetPropsProvider(props)(t),
+      levelProps ?? ({ ...targetProps, tryUseGpu: isStoreMemberGpu(targetProps) } as typeof targetProps),
       graphics,
       materialId,
     );
+    // a surface made on the GPU: final (its count read back, its table where it stays) before its record is filled
+    await (member.geometry as { arena?: { extracted?: Promise<void> } }).arena?.extracted;
+    if (levelProps) {
+      // its levels its values' (its record's a copy; an object of levels by ranges is made of such a member)
+      surfaceLevels.setMember(target, member);
+      const values = member.renderObject.values as unknown as MergeableValues;
+      const arena = getArenaKey(values);
+      const levels = surfaceLevels.getLevels(target, arena, values as never, (a) => a === arena);
+      if (levels && values.lodLevels) ValueCell.update(values.lodLevels, levels);
+    }
     byTarget.set(target, member);
     return member;
   }
 
   /**
-   * member `m`'s count, in the source's copy alone (`counts.instanceCounts`): the merged object reads a paged source's
-   * counts from it, not its members' cells (thousands of them a step, a cell's box each)
+   * member `m`'s count in its object `o`, in the source's copy alone (`counts.instanceCounts`): the merged object reads
+   * a paged source's counts from it, not its members' cells (thousands of them a step, a cell's box each)
    */
-  function setMemberCount(m: number, count: number) {
-    if (poolCounts[m] === count) return;
-    poolCounts[m] = count;
-    countedMembers.add(m);
+  function setMemberCount(o: StoreObject, m: number, count: number) {
+    if (o.counts[m] === count) return;
+    o.counts[m] = count;
+    o.countedMembers.add(m);
   }
 
-  /** the pool for the store's members and room, the last of no geometry; the object made again with it */
-  async function createPool(
-    ctx: VisualContext,
-    targets: ReadonlyMap<number, ParticleTarget>,
-    theme: Theme,
-    props: ParticleTargetRepresentationProps,
-    targetCount: number,
-  ) {
-    let like: TargetMember | undefined;
-    for (let m = 0; m < store.pool.count && !like; ++m) {
-      const t = store.pool.targets[m];
-      if (t >= 0) like = await getMember(ctx, t, targets, theme, props);
-    }
-    dropObject();
-    pool = [];
-    shared = undefined;
-    poolTargets = [];
-    changedMembers = new Set();
-    countedMembers = new Set();
-    if (!like) return;
-    // room for every target of the list's catalog (a slot list's `targetInfo`: its tile set's, all of them): the pool
-    // and the object made once, not again as tiles bring targets (the object's layers all uploaded again each time)
-    const capacity = Math.max(MinPoolMembers, Math.ceil(store.pool.count * PoolHeadroom), targetCount + 1);
-    const { type, state } = like.renderObject;
-    poolType = type as MergedType;
-    poolState = state;
+  /**
+   * the pools laid out for the store's members and room: the objects made again (dropped, made as their members are
+   * filled: `objectOf`). Room for every target of the list's catalog (a slot list's `targetInfo`: its tile set's, all
+   * of them): laid out once, not again as tiles bring targets (an object's layers all uploaded again each time)
+   */
+  function layoutPools(targetCount: number) {
+    dropObjects();
+    let any = false;
+    for (let m = 0; m < store.pool.count && !any; ++m) any = store.pool.targets[m] >= 0;
+    if (!any) return;
+    capacity = Math.max(MinPoolMembers, Math.ceil(store.pool.count * PoolHeadroom), targetCount + 1);
+    poolTargets = new Array<number>(capacity).fill(-1);
+    memberObject = new Array<StoreObject | undefined>(capacity);
+    storeCull = createStoreCull(capacity + 1);
+    store.pool.capacity = capacity;
+  }
+
+  /** an object of the members merged as `like` (`key`): its pool the empty record's, none its member yet */
+  function createObject(key: string, like: TargetMember, props: ParticleTargetRepresentationProps) {
+    const { state } = like.renderObject;
+    const type = like.renderObject.type as MergedType;
     // the shared values: a target member's without geometry, in cells of their own (the object's), the clip as drawn
     // now (its member's from when it was made, a cut moved since)
-    shared = createEmptyMergeMember(poolType, like.renderObject.values as unknown as MergeableValues);
+    const shared = createEmptyMergeMember(type, like.renderObject.values as unknown as MergeableValues);
     BaseGeometry.updateClip(shared as never, props.clip, true);
     // a color a member: the object's colors a table by segment, its members' all of one type from the start
     if (byMember) setMemberColor(shared, DefaultMemberColor);
     // an empty record: the shared values' cells (no geometry nor instances); a member's own cells those a fill writes
-    const empty = pickMergeRecord(poolType, shared);
-    fillKeys = getSourceRecordFillKeys(poolType, shared, new Set(['tColor', 'tMarker']));
+    const empty = pickMergeRecord(type, shared);
+    const fillKeys = getSourceRecordFillKeys(type, shared, new Set(['tColor', 'tMarker']));
+    const pool: MergeRecord[] = [];
     for (let m = 0; m <= capacity; ++m) {
       const record: { [k: string]: ValueCell<any> | undefined } = { ...empty };
       for (const k of fillKeys) record[k] = ValueCell.create(empty[k]!.ref.value);
+      // a surface in the vertex arena: read as one by its record (`dIsoArena`: its table's base its segment's), the
+      // arena it is of a record's own (`getArenaKey`: by its `meta`), none and nothing drawn until a member fills it
+      if (type === 'texture-mesh') {
+        record.dIsoArena = (shared as { dIsoArena?: ValueCell<boolean> }).dIsoArena;
+        record.meta = ValueCell.create(undefined);
+        if (record.drawIndirect) record.drawIndirect = ValueCell.create(undefined);
+      }
       ValueCell.update(record.boundingSphere!, NoBounds);
       pool.push(record as MergeRecord);
-      poolTargets.push(-1);
     }
-    reaches = new Float32Array(pool.length);
-    poolCounts = new Int32Array(pool.length);
-    poolBounds = new Float64Array(pool.length * 4).fill(NaN);
-    poolTargets.length = capacity;
-    store.pool.capacity = capacity;
+    const o: StoreObject = {
+      key,
+      type,
+      renderObject: undefined,
+      pool,
+      shared,
+      fillKeys,
+      state,
+      // a mesh's levels of detail the object's (its first member's): an object is of one set of ranges
+      levels: type === 'mesh' ? setStoreMemberLevels(like.renderObject.values as never, undefined) : NoStoreLevels,
+      reaches: new Float32Array(pool.length).fill(-1),
+      counts: new Int32Array(pool.length),
+      bounds: new Float64Array(pool.length * 4).fill(NaN),
+      sphere: Sphere3D(),
+      changedMembers: new Set(),
+      countedMembers: new Set(),
+      extras: new Map(),
+      // the pages there are its too (an object made after them: its culler's boxes of their members)
+      pending: { ...emptyChanges(), written: Array.from({ length: store.pageCount }, (_, p) => p) },
+    };
+    objects.push(o);
+    objectsMade = true;
+    return o;
   }
 
   /**
-   * the object's sphere (the last member's): where the list's slots' particles all are (a tile set's,
+   * the object `member` is drawn by: the one of its merge (`getStoreObjectKey`; a list with templates' one), made
+   * where there is none; past the objects a type has at most (`MaxStoreTypeObjects`) the type's first, one of levels
+   * where it has (its member of other ranges then at its finest in them: `setStoreMemberLevels`; a tube at the
+   * object's grid)
+   */
+  function objectOf(member: TargetMember, props: ParticleTargetRepresentationProps) {
+    const { type, values } = member.renderObject;
+    const key = nestedList ? 'nested' : getStoreObjectKey(type, values as never);
+    for (const o of objects) if (o.key === key) return o;
+    const ofType = objects.filter((o) => o.type === type);
+    if (ofType.length < MaxStoreTypeObjects) return createObject(key, member, props);
+    return ofType.find((o) => o.levels.length > 0) ?? ofType[0];
+  }
+
+  /** member `m` no more `o`'s (its target another object's now): the empty record again, none of its instances */
+  function clearMember(o: StoreObject, m: number) {
+    fillMergeRecord(o.pool[m], o.shared, o.fillKeys);
+    ValueCell.update(o.pool[m].boundingSphere, NoBounds);
+    o.renderObject?.merged.replaceGeometry(m);
+    o.changedMembers.add(m);
+    o.reaches[m] = -1;
+    storeCull.reaches[m] = -1;
+    setMemberCount(o, m, 0);
+  }
+
+  /**
+   * the objects' spheres (their last member's): where the list's slots' particles all are (a tile set's,
    * `ParticlePages.sphere`: the same from the first step, the camera reset to the whole), else the list's particles'
-   * (`Particle.getBoundary`: a slot list's of its pages', each cached on its page's list), padded by the largest reach. Not the store pages' boxes' union box's sphere:
-   * a round cell's tiles' box has corners √3 as far as its surface, a page's box a whole tile where its particles fill
-   * a part
+   * (`Particle.getBoundary`: a slot list's of its pages', each cached on its page's list), padded by an object's
+   * largest reach. Not the store pages' boxes' union box's sphere: a round cell's tiles' box has corners √3 as far as
+   * its surface, a page's box a whole tile where its particles fill a part
    */
   function setObjectBounds(list: ParticleList) {
     const sphere = list.pages?.sphere ?? Particle.getBoundary(list).sphere;
     if (!(sphere.radius >= 0) || ParticleSlots.getLiveCount(list) === 0) return;
-    let reach = 0;
-    for (let m = 0; m < reaches.length; ++m) reach = Math.max(reach, reaches[m]);
-    const last = pool.length - 1;
-    if (last < 0) return;
-    Sphere3D.copy(objectSphere, sphere);
     // a coarse sample's instances drawn larger (`ParticleList.scale`); not by a template's coarse levels' (`coarse`:
     // drawn by far copies alone, up to 63 times larger: a sphere half again too large), a far copy's at its edge past
     // it by a little
     let scale = 0;
     for (const block of store.blockList) if (!coarse.has(block.key)) scale = Math.max(scale, block.maxScale);
-    objectSphere.radius += reach * (scale || store.maxScale);
-    // placed: what fits the camera reads it, what culls and draws it the transient transform after it
-    // (`getDrawnBoundingSphere`)
-    if (!Mat4.isIdentity(placement)) Sphere3D.transform(objectSphere, objectSphere, placement);
-    const o = last * 4;
-    const b = poolBounds;
-    const c = objectSphere.center;
-    if (b[o] === c[0] && b[o + 1] === c[1] && b[o + 2] === c[2] && b[o + 3] === objectSphere.radius) return;
-    b[o] = c[0];
-    b[o + 1] = c[1];
-    b[o + 2] = c[2];
-    b[o + 3] = objectSphere.radius;
-    ValueCell.update(pool[last].boundingSphere, Sphere3D.clone(objectSphere));
-    countedMembers.add(last);
+    for (const o of objects) {
+      let reach = 0;
+      for (let m = 0; m < o.reaches.length; ++m) reach = Math.max(reach, o.reaches[m]);
+      const last = o.pool.length - 1;
+      Sphere3D.copy(o.sphere, sphere);
+      o.sphere.radius += reach * (scale || store.maxScale);
+      // placed: what fits the camera reads it, what culls and draws it the transient transform after it
+      // (`getDrawnBoundingSphere`)
+      if (!Mat4.isIdentity(placement)) Sphere3D.transform(o.sphere, o.sphere, placement);
+      const at = last * 4;
+      const b = o.bounds;
+      const c = o.sphere.center;
+      if (b[at] === c[0] && b[at + 1] === c[1] && b[at + 2] === c[2] && b[at + 3] === o.sphere.radius) continue;
+      b[at] = c[0];
+      b[at + 1] = c[1];
+      b[at + 2] = c[2];
+      b[at + 3] = o.sphere.radius;
+      ValueCell.update(o.pool[last].boundingSphere, Sphere3D.clone(o.sphere));
+      o.countedMembers.add(last);
+    }
   }
 
   /**
-   * the object placed (`setTransform`): its `uObjectTransform` the transient transform after the placement (what the
-   * vertex stages, the cull and the sphere raster apply), its placement on it (`objectPlacement`)
+   * the objects placed (`setTransform`): an object's `uObjectTransform` the transient transform after the placement
+   * (what the vertex stages, the cull and the sphere raster apply), its placement on it (`objectPlacement`)
    */
-  function placeObject() {
-    if (!object) return;
-    const values = object.values as unknown as {
-      uObjectTransform: ValueCell<Mat4>;
-      objectPlacement: ValueCell<Mat4>;
-    };
-    const drawn = values.uObjectTransform;
-    if (!Mat4.areEqual(values.objectPlacement.ref.value, placement, 0)) {
-      ValueCell.update(values.objectPlacement, Mat4.copy(values.objectPlacement.ref.value, placement));
-    }
+  function placeObjects() {
     const transform = Mat4.mul(tmpTransform, preview, placement);
-    if (!Mat4.areEqual(drawn.ref.value, transform, 0)) ValueCell.update(drawn, Mat4.copy(drawn.ref.value, transform));
+    for (const o of objects) {
+      if (!o.renderObject) continue;
+      const values = o.renderObject.values as unknown as {
+        uObjectTransform: ValueCell<Mat4>;
+        objectPlacement: ValueCell<Mat4>;
+      };
+      const drawn = values.uObjectTransform;
+      if (!Mat4.areEqual(values.objectPlacement.ref.value, placement, 0)) {
+        ValueCell.update(values.objectPlacement, Mat4.copy(values.objectPlacement.ref.value, placement));
+      }
+      if (!Mat4.areEqual(drawn.ref.value, transform, 0)) ValueCell.update(drawn, Mat4.copy(drawn.ref.value, transform));
+    }
   }
 
   /** the layers for the store's pages (made again where they grew: all written) */
@@ -692,8 +1061,12 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     }
   }
 
-  /** the tiles the object's occluder grid is of (`setOccluderGrid`), and the grid of them (none: none) */
+  /**
+   * the tiles the store's occluder grid is of (`setOccluderGrid`: on each of its objects, the first visible one's
+   * read: what the store hides whichever is drawn), and the grid of them (none: none)
+   */
   let occluderTiles: ArrayLike<number> | undefined;
+  let occluderSet = false;
   let occluder:
     | { readonly set: ParticleTileSet; readonly grid: ParticleDensityGrid; readonly tiles: ArrayLike<number> }
     | undefined;
@@ -707,6 +1080,8 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     // a list with templates: its targets by the flattened list's ids (its templates' moved past the top list's), what
     // its themes and members are keyed by
     membersMade = 0;
+    objectsMade = false;
+    updating = { theme, props };
     const nested = ParticleNesting.hasTemplates(next);
     const targets = nested
       ? (ParticleNesting.getIdSpace(next).targetMapping as ReadonlyMap<number, ParticleTarget>)
@@ -728,12 +1103,17 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       kept && changedTargets.length > 0 && !nested && replacesInPlace(changedTargets, targets, props)
         ? new Set(changedTargets)
         : undefined;
-    const newMembers = !kept || (changedTargets.length > 0 && !replaced);
+    // a list with templates where it had none, or the other way (what the store draws of it another): all made again
+    const nestedChanged = nested !== nestedList;
+    nestedList = nested;
+    const newMembers = !kept || nestedChanged || (changedTargets.length > 0 && !replaced);
     // an id mapped now that was not: a retargeted page's particles of it have no run in its block, written again
     const gainedTargets = !!currentTargets && hasNewTargets(currentTargets, targets);
     if (newMembers) {
+      for (const member of byTarget.values()) retire(member);
       byTarget = new Map();
       acceptedByTarget = new Map();
+      surfaceLevels.clear();
     }
     // the same colors and by member before: the targets new since alone asked (a step's view: thousands of targets)
     const known = !colorChanged && byMember && !newMembers ? currentTargets : undefined;
@@ -821,43 +1201,57 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       }
     }
     const storeChanges = store.takeChanges();
-    // appended one by one: a spread of a store's every page (a reset of a large view) is past the arguments' limit
-    arrayExtend(pending.written, storeChanges.written);
-    arrayExtend(pending.released, storeChanges.released);
-    arrayExtend(pending.runs, storeChanges.runs);
-    arrayExtend(pending.extras, storeChanges.extras);
-    arrayExtend(pending.copies, storeChanges.copies);
-    pending.grown = pending.grown || storeChanges.grown;
 
-    // the pool: made where the store's members are more (the object made again); a member filled where the store
-    // gave it another target (its geometry allocated again, `Merged.replaceGeometry`)
-    const poolMade = store.pool.count > pool.length - 1;
+    // the pools: laid out where the store's members are more (the objects made again); a member filled where the
+    // store gave it another target (its geometry allocated again, `Merged.replaceGeometry`), in the object of its
+    // merge (made where it is the first of it)
+    const poolMade = capacity === 0 || store.pool.count > capacity;
     const targetCount = nested ? ParticleNesting.getIdSpace(next).targetInfo.size : (next.targetInfo?.size ?? 0);
-    if (poolMade) await createPool(ctx, targets, theme, props, targetCount);
+    if (poolMade) layoutPools(targetCount);
     for (let m = 0; m < store.pool.count; ++m) {
       const t = store.pool.targets[m];
       if (t < 0 || poolTargets[m] === t) continue;
       const member = await getMember(ctx, t, targets, theme, props);
-      const values = pool[m];
-      UserTiming.span('store: fill member', () =>
-        fillMergeRecord(values, member.renderObject.values as unknown as MergeableValues, fillKeys),
-      );
+      const o = objectOf(member, props);
+      clearExtras(m);
+      const before = memberObject[m];
+      if (before && before !== o) clearMember(before, m);
+      memberObject[m] = o;
+      const memberValues = member.renderObject.values as unknown as MergeableValues;
+      // a mesh of other ranges than its object's (past the objects a type has): at its finest in them
+      if (o.levels.length > 0) setStoreMemberLevels(memberValues as never, o.levels);
+      const values = o.pool[m];
+      UserTiming.span('store: fill member', () => fillMergeRecord(values, memberValues, o.fillKeys));
       if (byMember) setMemberColor(values, (theme.color as ColorTheme<any>).targetColor!(t)!);
       // a member's bounds none of its own: the object's the last member's
       ValueCell.update(values.boundingSphere, NoBounds);
       poolTargets[m] = t;
-      UserTiming.span('store: replace geometry', () => object?.merged.replaceGeometry(m));
-      changedMembers.add(m);
+      UserTiming.span('store: replace geometry', () => o.renderObject?.merged.replaceGeometry(m));
+      o.changedMembers.add(m);
       storeChanges.members.add(m);
       // a pose places the geometry's point x at p + R (x - c): within |C - c| + r of its particle
       const ibs = values.invariantBoundingSphere.ref.value;
-      reaches[m] = Vec3.distance(ibs.center, ParticleTarget.getCenter(targets.get(t)!) ?? Origin) + ibs.radius;
+      o.reaches[m] = Vec3.distance(ibs.center, ParticleTarget.getCenter(targets.get(t)!) ?? Origin) + ibs.radius;
+      storeCull.reaches[m] = o.reaches[m];
     }
+    refreshArena();
     UserTiming.span('store: members', () => {
+      // the store's changes every object's culler's (one made by this update its first sync's: every page)
+      for (const o of [...objects, storeCull]) {
+        // appended one by one: a spread of a store's every page (a reset of a large view) is past the arguments' limit
+        arrayExtend(o.pending.written, storeChanges.written);
+        arrayExtend(o.pending.released, storeChanges.released);
+        arrayExtend(o.pending.runs, storeChanges.runs);
+        arrayExtend(o.pending.extras, storeChanges.extras);
+        arrayExtend(o.pending.copies, storeChanges.copies);
+        o.pending.grown = o.pending.grown || storeChanges.grown;
+        for (const m of storeChanges.members) o.pending.members.add(m);
+      }
       for (const m of storeChanges.members) {
-        pending.members.add(m);
-        if (m >= pool.length - 1) continue;
-        setMemberCount(m, m < store.pool.count ? store.pool.counts[m] : 0);
+        const o = m < capacity ? memberObject[m] : undefined;
+        if (!o) continue;
+        setMemberCount(o, m, m < store.pool.count ? store.pool.counts[m] : 0);
+        if (o.type === 'texture-mesh') for (const x of objects) if (x.extras.has(m)) setMemberCount(x, m, o.counts[m]);
       }
       setObjectBounds(next);
     });
@@ -867,9 +1261,15 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       const targetColor = (theme.color as ColorTheme<any>).targetColor!;
       for (let m = 0; m < store.pool.count; ++m) {
         const t = poolTargets[m];
-        if (t < 0) continue;
-        setMemberColor(pool[m], targetColor(t)!);
-        changedMembers.add(m);
+        const o = memberObject[m];
+        if (t < 0 || !o) continue;
+        setMemberColor(o.pool[m], targetColor(t)!);
+        o.changedMembers.add(m);
+        for (const x of objects) {
+          if (!x.extras.has(m)) continue;
+          setMemberColor(x.pool[m], targetColor(t)!);
+          x.changedMembers.add(m);
+        }
       }
     }
 
@@ -916,45 +1316,34 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     // the copies' markers laid out again (cleared) or the store's changed
     setObjectMarkers(false);
 
-    if (!object && pool.length > 0 && shared && poolState) {
-      // a state of its own, not its first member's: disposed when dropped, the members and later objects not
-      object = createMergedRecordsRenderObject(
-        poolType,
-        shared as never,
-        pool,
-        RenderableState.create(poolState),
-        materialId,
-        {
-          gpuCulling: true,
-          source: createSource(),
-        },
-      );
-      occluderTiles = undefined;
-      placeObject();
-    }
+    makeRenderObjects();
     // what its shown tiles hide (their opacities): the depth pyramid primed from it (`HiZPass.setOccluder`); a view's
     // step the last grid updated in place by the tiles it added and let go, not made again
     const view = isTargetOccluderOff(props) ? undefined : ParticleTileView.of(next);
-    if (object && view?.tiles !== occluderTiles) {
+    if (objects.length > 0 && (view?.tiles !== occluderTiles || !occluderSet)) {
       occluderTiles = view?.tiles;
+      occluderSet = true;
       const last = occluder?.set === view?.set ? occluder : undefined;
       const grid = view
         ? UserTiming.span('store: occluder', () => ParticleTileOpaque.updateDensityGrid(view.set, view.tiles, last))
         : undefined;
       occluder = view && grid ? { set: view.set, grid, tiles: view.tiles } : undefined;
-      setOccluderGrid(object.state, grid);
     }
+    // on every object, one made since too
+    for (const o of objects) if (o.renderObject) setOccluderGrid(o.renderObject.state, occluder?.grid);
 
     if (!changes || !list) slotVersions = new WeakSet();
     else if (next.pages) slotVersions.add(list);
     list = next;
     currentTheme = theme;
     currentProps = { ...props };
+    updating = undefined;
     currentTargets = targets;
+    releaseRetired();
     // the layers on the store's texels as now laid out: all where laid out again or its templates or their copies
     // changed (the copies' own too), else the pages written alone (the others' texels at the same store indices)
     if (StoreLayers.some((l) => (layerState[l.key]?.layers.length ?? 0) > 0)) {
-      const relaid = all || storeChanges.copies.length > 0 || written.some((b) => b.template);
+      const relaid = all || objectsMade || storeChanges.copies.length > 0 || written.some((b) => b.template);
       if (relaid) applyLayers(layerState);
       else if (written.length > 0) {
         const writtenRanges: number[] = [];
@@ -1068,7 +1457,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   }
 
   function getLoci(pickingId: PickingId): ModelLoci | undefined {
-    if (!object || !list || pickingId.objectId !== object.id) return undefined;
+    if (!list || !objects.some((o) => o.renderObject?.id === pickingId.objectId)) return undefined;
     // a template's particle: its copy the pick's (gathered from the composed pose it drew: `paged-pick.ts`), its path
     // (the copy's top particle, its index in the template)
     const page = pickingId.instanceId >> StorePageBits;
@@ -1217,7 +1606,7 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   }
 
   function mark(loci: ModelLoci, action: MarkerAction) {
-    if (!object || !list) return false;
+    if (!list || !objects.some((o) => o.renderObject)) return false;
     const capacity = store.pageCapacity * StorePageSize;
     ValueCell.updateIfChanged(markValues.instanceCount, capacity);
     const byCopies = markCopies(loci, action);
@@ -1293,9 +1682,8 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
    * update's pages written, its templates and their copies the same)
    */
   function applyLayers(layers: TargetLayers, ranges?: readonly number[]) {
-    if (!shared || !list) return;
+    if (objects.length === 0 || !list) return;
     const capacity = store.pageCapacity * StorePageSize;
-    const values = shared as unknown as Record<string, ValueCell<any>>;
     let copiesChanged = false;
     // the copies' blocks within the budget (`CopyLayerRoom`), the kinds kept (not given) holding theirs
     const budget = getCopyBlockBudget(graphics);
@@ -1338,8 +1726,11 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       } else if (cell.ref.value.count > 1) {
         ValueCell.update(cell, createDataArray(1, size, Uint8Array));
       }
-      if (values[l.type]) ValueCell.updateIfChanged(values[l.type], 'instance');
-      ValueCell.updateIfChanged(values[l.define], on);
+      for (const o of objects) {
+        const values = o.shared as unknown as Record<string, ValueCell<any>>;
+        if (values[l.type]) ValueCell.updateIfChanged(values[l.type], 'instance');
+        ValueCell.updateIfChanged(values[l.define], on);
+      }
       // the copies' own (a list with templates'), not by store index: as they were where texels alone are written
       if (ranges) continue;
       const byTemplate = new Map<number, Map<number, CopyState>>();
@@ -1374,12 +1765,14 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
       const transparency = average('transparency', getTransparencyAverage);
       const emissive = average('emissive', getEmissiveAverage);
       const wiggle = average('wiggle', getWiggleAverage);
-      for (let m = 0; m < pool.length; ++m) {
-        const record = pool[m] as unknown as Record<string, ValueCell<number> | undefined>;
-        if (record.transparencyAverage) ValueCell.updateIfChanged(record.transparencyAverage, transparency);
-        if (record.emissiveAverage) ValueCell.updateIfChanged(record.emissiveAverage, emissive);
-        if (record.wiggleAverage) ValueCell.updateIfChanged(record.wiggleAverage, wiggle);
-        changedMembers.add(m);
+      for (const o of objects) {
+        for (let m = 0; m < o.pool.length; ++m) {
+          const record = o.pool[m] as unknown as Record<string, ValueCell<number> | undefined>;
+          if (record.transparencyAverage) ValueCell.updateIfChanged(record.transparencyAverage, transparency);
+          if (record.emissiveAverage) ValueCell.updateIfChanged(record.emissiveAverage, emissive);
+          if (record.wiggleAverage) ValueCell.updateIfChanged(record.wiggleAverage, wiggle);
+          o.changedMembers.add(m);
+        }
       }
     }
   }
@@ -1450,36 +1843,46 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
   }
 
   return {
-    get renderObject() {
-      return object;
+    get renderObjects() {
+      const drawn: MergedGraphicsRenderObject[] = [];
+      for (const o of objects) if (o.renderObject) drawn.push(o.renderObject);
+      return drawn;
     },
     get store() {
       return store;
     },
     update,
     applyState(apply) {
-      if (object) apply(object);
+      for (const o of objects) if (o.renderObject) apply(o.renderObject);
     },
     setTransform(transform, transient) {
       const placed = !Mat4.areEqual(placement, transform, 0);
       Mat4.copy(placement, transform);
       Mat4.copy(preview, transient);
-      placeObject();
-      // its bounds placed again (the last member's: read at the object's next sync)
-      if (placed && list && object) setObjectBounds(list);
+      placeObjects();
+      // their bounds placed again (the last members': read at the objects' next sync)
+      if (placed && list) setObjectBounds(list);
     },
     updateClip(clip) {
-      // the object's alone (what draws and what the cull reads; its clip cells the shared values'): the members' records
-      // have none
-      if (object) BaseGeometry.updateClip(object.values as never, clip);
+      // the objects' alone (what draws and what the culls read; an object's clip cells the shared values'): the
+      // members' records have none
+      for (const o of objects) if (o.renderObject) BaseGeometry.updateClip(o.renderObject.values as never, clip);
       // the next full update's props compared with this clip: not changed props, no reset
       if (currentProps) currentProps = { ...currentProps, clip };
     },
     getLoci,
     mark,
     setLayers,
+    setLevelsHeld(held) {
+      surfaceLevels.setHeld(held);
+    },
     destroy() {
+      disposed = true;
+      surfaceLevels.dispose();
+      unsubscribeArena?.();
       reset();
+      releaseRetired();
+      for (const member of byTarget.values()) retire(member);
       byTarget = new Map();
       acceptedByTarget = new Map();
       list = undefined;

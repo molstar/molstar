@@ -174,7 +174,7 @@ export interface MolecularSurfaceComputeInput {
  * The atoms of `position` (their van der Waals radii by `radius`, an element index's) and their grid, in one pass into
  * the arrays of the compute path (not the CPU's compact copy first: per unit and frame)
  */
-function getComputeInput(
+export function getMolecularSurfaceComputeInput(
   position: Pick<PositionData, 'indices' | 'x' | 'y' | 'z'> & { id: ArrayLike<number> },
   radius: (index: number) => number,
   probeRadius: number,
@@ -223,7 +223,7 @@ export function getUnitMolecularSurfaceComputeInput(
   props: MolecularSurfaceProps,
 ) {
   const { position, boundary, radius } = getUnitConformationAndRadius(structure, unit, sizeTheme, props);
-  return getComputeInput(position, radius, props.probeRadius, boundary.box, props);
+  return getMolecularSurfaceComputeInput(position, radius, props.probeRadius, boundary.box, props);
 }
 
 export function getStructureMolecularSurfaceComputeInput(
@@ -232,5 +232,5 @@ export function getStructureMolecularSurfaceComputeInput(
   props: MolecularSurfaceProps,
 ) {
   const { position, boundary, radius } = getStructureConformationAndRadius(structure, sizeTheme, props);
-  return getComputeInput(position, radius, props.probeRadius, boundary.box, props);
+  return getMolecularSurfaceComputeInput(position, radius, props.probeRadius, boundary.box, props);
 }

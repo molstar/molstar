@@ -28,12 +28,22 @@ import { Representation, type RepresentationParamsGetter, type RepresentationCon
 import type { ThemeRegistryContext } from '@molstar/graphics/theme/theme';
 import type { Structure } from '@molstar/model/model/structure';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { SurfaceLevels } from '../visual/util/surface-levels.js';
+import { UnitsLevelsRepresentation } from '../units-levels-representation.js';
 
 const GaussianSurfaceVisuals = {
   'gaussian-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, GaussianSurfaceMeshParams>,
-  ) => UnitsRepresentation('Gaussian surface mesh', ctx, getParams, GaussianSurfaceVisual),
+  ) =>
+    // its levels of detail (`lodTolerance`): the surface at coarser grids, a units representation each
+    UnitsLevelsRepresentation(
+      'Gaussian surface mesh',
+      ctx,
+      getParams,
+      (ctx, getParams) => UnitsRepresentation('Gaussian surface mesh', ctx, getParams, GaussianSurfaceVisual),
+      SurfaceLevels,
+    ),
   'structure-gaussian-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, StructureGaussianSurfaceMeshParams>,

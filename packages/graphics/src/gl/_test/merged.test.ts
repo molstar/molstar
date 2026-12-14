@@ -451,6 +451,127 @@ describe('merged', () => {
     expect(SegmentedArray.flatten(segmentedPositions)[6 * 3]).toBe(200);
   });
 
+  it("appends a member's mesh of other counts, the others' data where it was; laid out whole where more is unused than used", () => {
+    const a = createMeshRenderObject(30, 0);
+    const b = createMeshRenderObject(9, 100);
+    const wants = { finest: new Uint8Array(2), count: 0, version: 0, made: false, want: () => {} };
+    const merged = createMergedRenderObject([a, b], { wants });
+    const mv = merged.values;
+    const { segments } = merged.merged;
+    const positions = mv.aPosition.ref.value as unknown as SegmentedArray<Float32Array>;
+    const firstPart = positions.parts[0];
+
+    /** member `b`'s geometry another of `vertexCount` vertices */
+    const replace = (vertexCount: number, offset: number, made = true) => {
+      const { values } = createMeshRenderObject(vertexCount, offset);
+      for (const key of ['aPosition', 'aNormal', 'aGroup', 'elements', 'uVertexCount', 'drawCount'] as const) {
+        ValueCell.update(b.values[key] as ValueCell<unknown>, values[key].ref.value);
+      }
+      wants.made = made;
+      merged.merged.sync();
+      expect(wants.made).toBe(false);
+    };
+
+    const cullVersion = merged.merged.cullVersion.ref.value;
+    replace(12, 200);
+    // at the arrays' ends, its part before empty; the first member's part the same
+    expect(segments.vertexBases).toEqual([0, 39]);
+    expect(segments.elementOffsets).toEqual([0, 39 * 4]);
+    expect(mv.drawCount.ref.value).toBe(51);
+    expect(mv.uVertexCount.ref.value).toBe(51);
+    expect(mv.drawCountMax.ref.value).toBe(30);
+    expect(merged.merged.cullVersion.ref.value).toBeGreaterThan(cullVersion);
+    const extended = mv.aPosition.ref.value as unknown as SegmentedArray<Float32Array>;
+    expect(extended.from).toBe(positions);
+    expect(extended.parts[0]).toBe(firstPart);
+    expect(extended.parts.map((part) => part.count)).toEqual([90, 0, 36]);
+    expect(SegmentedArray.flatten(extended)[39 * 3]).toBe(200);
+    const elements = SegmentedArray.flatten(mv.elements.ref.value as unknown as SegmentedArray<Uint32Array>);
+    expect(Array.from(elements.subarray(39, 51))).toEqual([39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
+
+    // its data changed after: its appended part read again
+    const moved = b.values.aPosition.ref.value.slice();
+    moved[0] = 300;
+    ValueCell.update(b.values.aPosition, moved);
+    merged.merged.sync();
+    expect(SegmentedArray.flatten(mv.aPosition.ref.value as unknown as SegmentedArray<Float32Array>)[39 * 3]).toBe(300);
+
+    replace(15, 400);
+    expect(segments.vertexBases).toEqual([0, 51]);
+    expect(mv.drawCount.ref.value).toBe(66);
+
+    replace(18, 500);
+    expect(segments.vertexBases).toEqual([0, 66]);
+    expect(mv.drawCount.ref.value).toBe(84);
+
+    // more unused than used: laid out whole
+    replace(21, 550);
+    expect(segments.vertexBases).toEqual([0, 30]);
+    expect(mv.drawCount.ref.value).toBe(51);
+    expect(mv.uVertexCount.ref.value).toBe(51);
+    const whole = mv.aPosition.ref.value as unknown as SegmentedArray<Float32Array>;
+    expect(whole.from).toBeUndefined();
+    expect(SegmentedArray.flatten(whole)[30 * 3]).toBe(550);
+
+    // not by a level made (an update of its owner's): laid out whole
+    replace(24, 600, false);
+    expect(segments.vertexBases).toEqual([0, 30]);
+    expect(mv.drawCount.ref.value).toBe(54);
+
+    // most of the object another at once: laid out whole
+    replace(60, 700);
+    expect(segments.vertexBases).toEqual([0, 30]);
+    expect(mv.drawCount.ref.value).toBe(90);
+  });
+
+  it("places a member's mesh again in a part left free that it fits, before the arrays' ends", () => {
+    const a = createMeshRenderObject(30, 0);
+    const b = createMeshRenderObject(12, 100);
+    const c = createMeshRenderObject(12, 150);
+    const wants = { finest: new Uint8Array(3), count: 0, version: 0, made: false, want: () => {} };
+    const merged = createMergedRenderObject([a, b, c], { wants });
+    const mv = merged.values;
+    const { segments } = merged.merged;
+    const first = mv.aPosition.ref.value as unknown as SegmentedArray<Float32Array>;
+    const positions = () => mv.aPosition.ref.value as unknown as SegmentedArray<Float32Array>;
+    const replace = (vertexCount: number, offset: number) => {
+      const { values } = createMeshRenderObject(vertexCount, offset);
+      for (const key of ['aPosition', 'aNormal', 'aGroup', 'elements', 'uVertexCount', 'drawCount'] as const) {
+        ValueCell.update(b.values[key] as ValueCell<unknown>, values[key].ref.value);
+      }
+      wants.made = true;
+      merged.merged.sync();
+    };
+
+    // smaller, half its part at least: in its part, the arrays as long
+    replace(6, 200);
+    expect(segments.vertexBases).toEqual([0, 30, 42]);
+    expect(mv.drawCount.ref.value).toBe(54);
+    expect(positions().parts.map((part) => part.count)).toEqual([90, 18, 36]);
+    expect(positions().parts[1]).toBe(first.parts[1]);
+    expect(SegmentedArray.flatten(positions())[30 * 3]).toBe(200);
+    let elements = SegmentedArray.flatten(mv.elements.ref.value as unknown as SegmentedArray<Uint32Array>);
+    expect(Array.from(elements.subarray(30, 36))).toEqual([30, 31, 32, 33, 34, 35]);
+
+    // under half its part: at the ends, its part free
+    replace(3, 300);
+    expect(segments.vertexBases).toEqual([0, 54, 42]);
+    expect(mv.drawCount.ref.value).toBe(57);
+    expect(positions().parts.map((part) => part.count)).toEqual([90, 0, 36, 9]);
+
+    // as large as the free part again: there, the arrays no longer, the part at the ends free
+    replace(12, 400);
+    expect(segments.vertexBases).toEqual([0, 30, 42]);
+    expect(segments.elementOffsets).toEqual([0, 30 * 4, 42 * 4]);
+    expect(mv.drawCount.ref.value).toBe(57);
+    expect(positions().parts.map((part) => part.count)).toEqual([90, 36, 36, 0]);
+    expect(SegmentedArray.flatten(positions())[30 * 3]).toBe(400);
+    elements = SegmentedArray.flatten(mv.elements.ref.value as unknown as SegmentedArray<Uint32Array>);
+    expect(Array.from(elements.subarray(30, 33))).toEqual([30, 31, 32]);
+    // the others' data where it was
+    expect(SegmentedArray.flatten(positions())[42 * 3]).toBe(150);
+  });
+
   it('syncs the members whose observed cells changed alone, as a full sync does', () => {
     const create = () => {
       const members = Array.from({ length: 6 }, (_, i) =>

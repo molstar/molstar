@@ -34,6 +34,11 @@ export interface MmcifToPackOptions {
   readonly tiles?: number;
   /** with `tiles`, the coarse levels (`WriteParticlePackOptions.levels`) */
   readonly levels?: boolean;
+  /**
+   * the targets' sites with their polymers' trace (what a target is drawn as a cartoon from): a model built of the
+   * file for it, its secondary structure the file's or computed
+   */
+  readonly traces?: boolean;
 }
 
 /** The mmCIF (text or binary) in `data` parsed */
@@ -50,6 +55,7 @@ export async function mmcifToPack(cif: CifFile, options: MmcifToPackOptions = {}
   const list = await createParticleListFromMmcifAssembly(RuntimeContext.Synchronous, cif, {
     assemblyId,
     variant: options.variant,
+    traces: options.traces,
   });
   return writeParticlePack(list, { tiles: options.tiles, levels: options.levels });
 }

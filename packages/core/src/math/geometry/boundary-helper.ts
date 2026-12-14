@@ -82,6 +82,71 @@ export class BoundaryHelper {
     }
   }
 
+  /**
+   * `s`'s extremes along the helper's directions (`out`, or new ones): what `includeSphere` finds of it, for
+   * `includeExtents` to include in its place. Kept by who includes the same spheres again and again (a union of many
+   * of which few change): two comparisons a direction, not every extremum of the sphere against every direction
+   */
+  getSphereExtents(s: Sphere3D, out?: BoundaryHelper.SphereExtents): BoundaryHelper.SphereExtents {
+    const n = this.dirLength;
+    const extents = out ?? { dist: new Float64Array(n * 2), points: new Float64Array(n * 6) };
+    const { dist, points } = extents;
+    for (let i = 0; i < n; ++i) {
+      dist[i * 2] = Infinity;
+      dist[i * 2 + 1] = -Infinity;
+    }
+    const include = (center: Vec3, radius: number) => {
+      for (let i = 0; i < n; ++i) {
+        const di = this.dir[i];
+        const d = v3dot(di, center);
+        if (d - radius < dist[i * 2]) {
+          dist[i * 2] = d - radius;
+          const o = i * 6;
+          points[o] = center[0] - di[0] * radius;
+          points[o + 1] = center[1] - di[1] * radius;
+          points[o + 2] = center[2] - di[2] * radius;
+        }
+        if (d + radius > dist[i * 2 + 1]) {
+          dist[i * 2 + 1] = d + radius;
+          const o = i * 6 + 3;
+          points[o] = center[0] + di[0] * radius;
+          points[o + 1] = center[1] + di[1] * radius;
+          points[o + 2] = center[2] + di[2] * radius;
+        }
+      }
+    };
+    if (Sphere3D.hasExtrema(s) && s.extrema.length > 1) {
+      const r = Sphere3D.getExtremaRadius(s);
+      for (const e of s.extrema) include(e, r > 0 ? r : 0);
+    } else {
+      include(s.center, s.radius);
+    }
+    return extents;
+  }
+
+  /** A sphere by its extremes (`getSphereExtents`, of a helper of the same directions): as `includeSphere` of it */
+  includeExtents(extents: BoundaryHelper.SphereExtents) {
+    const { dist, points } = extents;
+    for (let i = 0; i < this.dirLength; ++i) {
+      if (dist[i * 2] < this.minDist[i]) {
+        this.minDist[i] = dist[i * 2];
+        const e = this.extrema[i * 2];
+        const o = i * 6;
+        e[0] = points[o];
+        e[1] = points[o + 1];
+        e[2] = points[o + 2];
+      }
+      if (dist[i * 2 + 1] > this.maxDist[i]) {
+        this.maxDist[i] = dist[i * 2 + 1];
+        const e = this.extrema[i * 2 + 1];
+        const o = i * 6 + 3;
+        e[0] = points[o];
+        e[1] = points[o + 1];
+        e[2] = points[o + 2];
+      }
+    }
+  }
+
   includePosition(p: Vec3) {
     if (this.ritter) {
       this.ritterIncludeAxes(p, 0);
@@ -311,6 +376,14 @@ const bitsInt = new Int32Array(bitsFloat.buffer);
 function coordBits(v: number) {
   bitsFloat[0] = v;
   return bitsInt[0] ^ bitsInt[1];
+}
+
+export namespace BoundaryHelper {
+  /** A sphere's extremes along a helper's directions: per direction its least and greatest distance and their points */
+  export interface SphereExtents {
+    readonly dist: Float64Array;
+    readonly points: Float64Array;
+  }
 }
 
 type EposQuality = '6' | '14' | '26' | '98' | 'ritter';

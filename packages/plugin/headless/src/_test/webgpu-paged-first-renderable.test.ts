@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -113,7 +114,7 @@ describe.skipIf(!WebGPU.module)("a page store's first update and renderable on W
           await paged.update({ runtime: SyncRuntimeContext }, slots, Theme.createEmpty(), props);
           times.update = performance.now() - t;
           t = performance.now();
-          scene.add(paged.renderObject!);
+          scene.add(paged.renderObjects[0]!);
           scene.commit();
           times.renderable = performance.now() - t;
           t = performance.now();

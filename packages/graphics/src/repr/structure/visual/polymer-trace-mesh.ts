@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
@@ -28,7 +28,8 @@ import {
 import { isNucleic, SecondaryStructureType } from '@molstar/model/model/structure/model/types';
 import { addSheet } from '@molstar/graphics/geo/geometry/mesh/builder/sheet';
 import { addTube } from '@molstar/graphics/geo/geometry/mesh/builder/tube';
-import { UnitsMeshParams, type UnitsVisual, UnitsMeshVisual } from '../units-visual.js';
+import { UnitsMeshParams, type UnitsVisual, UnitsMeshVisual, type UnitsMeshLevels } from '../units-visual.js';
+import { MaxMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import type { VisualUpdateState } from '../../util.js';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import { addRibbon } from '@molstar/graphics/geo/geometry/mesh/builder/ribbon';
@@ -53,6 +54,26 @@ export const PolymerTraceMeshParams = {
   detail: PD.Numeric(0, { min: 0, max: 3, step: 1 }, BaseGeometry.CustomQualityParamInfo),
   linearSegments: PD.Numeric(8, { min: 1, max: 48, step: 1 }, BaseGeometry.CustomQualityParamInfo),
   radialSegments: PD.Numeric(16, { min: 2, max: 56, step: 2 }, BaseGeometry.CustomQualityParamInfo),
+  lodTolerance: PD.Numeric(
+    0,
+    { min: 0, max: 8, step: 0.5 },
+    {
+      description:
+        'Coarser levels of detail, each drawn from the distance where it is off by at most this many pixels. 0: none.',
+    },
+  ),
+  lodOnDemand: PD.Boolean(false, {
+    description:
+      'With levels of detail: only the coarsest is made at load, a finer one of a chain when a view first wants it. Of chains drawn as one object; a view shows the coarser level until the finer one is made.',
+  }),
+  lodMemory: PD.Numeric(
+    128,
+    { min: 0, max: 8192, step: 16 },
+    {
+      description:
+        'With levels of detail made on demand: the MiB of geometry kept for finer levels than the coarsest. Over it, levels no view drew for a while are let go, the longest unused first; what a view draws is kept whatever it takes. 0: all kept.',
+    },
+  ),
 };
 export const DefaultPolymerTraceMeshProps = PD.getDefaultValues(PolymerTraceMeshParams);
 export type PolymerTraceMeshProps = typeof DefaultPolymerTraceMeshProps;
@@ -286,17 +307,59 @@ function createPolymerTraceMesh(
   return m;
 }
 
-export const PolymerTraceParams = {
+/** The segments of level `level` (0: the props') of a trace: halved a level, the radial ones nested (even) */
+export function getPolymerTraceLevelSegments(props: PolymerTraceMeshProps, level: number) {
+  if (level === 0) return { linearSegments: props.linearSegments, radialSegments: props.radialSegments };
+  const f = 2 ** level;
+  return {
+    linearSegments: Math.max(1, Math.round(props.linearSegments / f)),
+    radialSegments: Math.max(2, 2 * Math.round(props.radialSegments / (2 * f))),
+  };
+}
+
+/**
+ * How far (Å) a trace of `linearSegments` and `radialSegments` is off a fine one's surface at most, for a size theme of
+ * 1: its curve cut to chords (a helix's turn at one segment a residue: 1 Å) and its profile's corners (by the profile's
+ * half width). Fitted to the largest distances measured both ways between builds of 1 to 9 linear and 2 to 18 radial
+ * segments and ones of 8/16 and 18/36 (helices, sheets, tubular helices, twice the size), a quarter over them
+ */
+export function getPolymerTraceError(props: PolymerTraceMeshProps, linearSegments: number, radialSegments: number) {
+  const chord = linearSegments > 1 ? 0.35 / linearSegments : 1;
+  const profile = (props.sizeFactor * props.aspectRatio * 1.03) / radialSegments ** 0.58;
+  return 1.25 * (chord + profile);
+}
+
+const PolymerTraceLevels: UnitsMeshLevels<PolymerTraceParams> = {
+  errors: (props) => {
+    const errors: number[] = [];
+    for (let level = 1; level < MaxMeshLodLevels; ++level) {
+      const { linearSegments, radialSegments } = getPolymerTraceLevelSegments(props, level);
+      errors.push(getPolymerTraceError(props, linearSegments, radialSegments));
+    }
+    // ascending (a level of the segments of the one before has its error)
+    for (let i = 1; i < errors.length; ++i) errors[i] = Math.max(errors[i], errors[i - 1]);
+    return errors;
+  },
+  create: (ctx, unit, structure, theme, props, level) =>
+    createPolymerTraceMesh(ctx, unit, structure, theme, { ...props, ...getPolymerTraceLevelSegments(props, level) }),
+  // of two radial segments: ribbons, and tubes of two sides back to back
+  flat: (props, level) => getPolymerTraceLevelSegments(props, level).radialSegments === 2,
+};
+
+export const PolymerTraceMeshVisualParams = {
   ...UnitsMeshParams,
   ...PolymerTraceMeshParams,
 };
-export type PolymerTraceParams = typeof PolymerTraceParams;
+export type PolymerTraceMeshVisualParams = typeof PolymerTraceMeshVisualParams;
+type PolymerTraceParams = PolymerTraceMeshVisualParams;
 
-export function PolymerTraceVisual(materialId: number): UnitsVisual<PolymerTraceParams> {
+/** A polymer's trace as a built mesh (`PolymerTraceVisual` chooses it or the trace drawn from control points) */
+export function PolymerTraceMeshVisual(materialId: number): UnitsVisual<PolymerTraceParams> {
   return UnitsMeshVisual<PolymerTraceParams>(
     {
-      defaultProps: PD.getDefaultValues(PolymerTraceParams),
+      defaultProps: PD.getDefaultValues(PolymerTraceMeshVisualParams),
       createGeometry: createPolymerTraceMesh,
+      levels: PolymerTraceLevels,
       createLocationIterator: (structureGroup: StructureGroup) =>
         PolymerLocationIterator.fromGroup(structureGroup, { asSecondary: true }),
       getLoci: getPolymerElementLoci,

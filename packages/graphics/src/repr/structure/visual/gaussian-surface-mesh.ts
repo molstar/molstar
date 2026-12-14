@@ -5,6 +5,7 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
+import { applySurfaceLevel, isSurfaceLevelChanged, SurfaceLevelsParams } from './util/surface-levels.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   UnitsMeshParams,
@@ -20,6 +21,7 @@ import {
   computeUnitGaussianDensityTexture2d,
   type GaussianDensityProps,
   computeStructureGaussianDensity,
+  computePositionGaussianDensityTexture,
   computeStructureGaussianDensityTexture,
   computeStructureGaussianDensityTexture2d,
   getComputeDensityMaxCells,
@@ -46,6 +48,7 @@ import {
 } from '@molstar/graphics/geo/geometry/texture-mesh/compute-isosurface';
 import { getAtlasIsosurfaceExtraction } from '@molstar/graphics/gl/compute/marching-cubes/atlas';
 import { Box3D, Sphere3D } from '@molstar/core/math/geometry';
+import type { PositionData } from '@molstar/core/math/geometry/common';
 import {
   type ComplexVisual,
   ComplexMeshParams,
@@ -90,6 +93,7 @@ const ScratchTextures = createScratch<Texture>('gaussian-surface-mesh textures')
 const SharedParams = {
   ...GaussianDensityParams,
   ...ColorSmoothingParams,
+  ...SurfaceLevelsParams,
   tryUseGpu: PD.Boolean(true),
 };
 type SharedParams = typeof SharedParams;
@@ -584,12 +588,27 @@ async function createGaussianSurfaceMesh(
   return surface;
 }
 
+/**
+ * The surface with the range it is drawn over where it is a level of detail (`getSurfaceLevels`). One function for
+ * every visual made: a merged visual is kept by its builder's.
+ */
+async function createLeveledGaussianSurfaceMesh(
+  ctx: VisualContext,
+  unit: Unit,
+  structure: Structure,
+  theme: Theme,
+  props: PD.Values<GaussianSurfaceMeshParams>,
+  mesh?: Mesh,
+) {
+  return applySurfaceLevel(await createGaussianSurfaceMesh(ctx, unit, structure, theme, props, mesh), props);
+}
+
 export function GaussianSurfaceMeshVisual(materialId: number): UnitsVisual<GaussianSurfaceMeshParams> {
   return UnitsMeshVisual<GaussianSurfaceMeshParams>(
     {
       defaultProps: PD.getDefaultValues(GaussianSurfaceMeshParams),
       signatureDefines: getSurfaceSignatureDefines,
-      createGeometry: createGaussianSurfaceMesh,
+      createGeometry: createLeveledGaussianSurfaceMesh,
       createLocationIterator: ElementIterator.fromGroup,
       getLoci: getElementLoci,
       eachLocation: eachElement,
@@ -606,7 +625,8 @@ export function GaussianSurfaceMeshVisual(materialId: number): UnitsVisual<Gauss
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
           newProps.traceOnly !== currentProps.traceOnly ||
           newProps.includeParent !== currentProps.includeParent ||
-          newProps.floodfill !== currentProps.floodfill;
+          newProps.floodfill !== currentProps.floodfill ||
+          isSurfaceLevelChanged(newProps, currentProps);
 
         if (newProps.smoothColors.name !== currentProps.smoothColors.name) {
           state.updateColor = true;
@@ -709,7 +729,8 @@ export function StructureGaussianSurfaceMeshVisual(
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
           newProps.traceOnly !== currentProps.traceOnly ||
           newProps.includeParent !== currentProps.includeParent ||
-          newProps.floodfill !== currentProps.floodfill;
+          newProps.floodfill !== currentProps.floodfill ||
+          isSurfaceLevelChanged(newProps, currentProps);
 
         if (newProps.smoothColors.name !== currentProps.smoothColors.name) {
           state.updateColor = true;
@@ -843,13 +864,28 @@ function createGaussianSurfaceTextureMesh(
   return create(textureMesh);
 }
 
+/** As `createLeveledGaussianSurfaceMesh`, of the surface made on the GPU */
+function createLeveledGaussianSurfaceTextureMesh(
+  ctx: VisualContext,
+  unit: Unit,
+  structure: Structure,
+  theme: Theme,
+  props: PD.Values<GaussianSurfaceMeshParams>,
+  textureMesh?: TextureMesh,
+) {
+  const surface = createGaussianSurfaceTextureMesh(ctx, unit, structure, theme, props, textureMesh);
+  return surface instanceof Promise
+    ? surface.then((s) => applySurfaceLevel(s, props))
+    : applySurfaceLevel(surface, props);
+}
+
 export function GaussianSurfaceTextureMeshVisual(materialId: number): UnitsVisual<GaussianSurfaceMeshParams> {
   return UnitsTextureMeshVisual<GaussianSurfaceMeshParams>(
     {
       defaultProps: PD.getDefaultValues(GaussianSurfaceMeshParams),
       // its densities batched (`computeArenaGaussianSurface`)
       batched: true,
-      createGeometry: createGaussianSurfaceTextureMesh,
+      createGeometry: createLeveledGaussianSurfaceTextureMesh,
       createLocationIterator: ElementIterator.fromGroup,
       getLoci: getElementLoci,
       eachLocation: eachElement,
@@ -864,7 +900,8 @@ export function GaussianSurfaceTextureMeshVisual(materialId: number): UnitsVisua
           newProps.smoothness !== currentProps.smoothness ||
           newProps.ignoreHydrogens !== currentProps.ignoreHydrogens ||
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
-          newProps.traceOnly !== currentProps.traceOnly;
+          newProps.traceOnly !== currentProps.traceOnly ||
+          isSurfaceLevelChanged(newProps, currentProps);
 
         if (newProps.smoothColors.name !== currentProps.smoothColors.name) {
           state.updateColor = true;
@@ -903,6 +940,46 @@ export function GaussianSurfaceTextureMeshVisual(materialId: number): UnitsVisua
 }
 
 //
+
+/** Whether Gaussian surfaces are extracted into the vertex arena (compute kernels): what merges as texture meshes */
+export function isGaussianSurfaceComputeSupported(graphics: GraphicsContext | undefined) {
+  return !!graphics && computeSupport(graphics);
+}
+
+/**
+ * The Gaussian surface of `position`s (within `box` and `sphere`, a group each) extracted on the GPU into the vertex
+ * arena, as a structure's; nothing where the compute kernels are not supported
+ */
+export function createPositionGaussianSurfaceTextureMesh(
+  graphics: GraphicsContext | undefined,
+  position: PositionData,
+  box: Box3D,
+  sphere: Sphere3D,
+  radius: (index: number) => number,
+  groupCount: number,
+  props: GaussianDensityProps,
+  textureMesh?: TextureMesh,
+): Promise<TextureMesh> | undefined {
+  if (!graphics || !computeSupport(graphics)) return undefined;
+  const computeDensity = () =>
+    computePositionGaussianDensityTexture(
+      position,
+      box,
+      radius,
+      props,
+      graphics,
+      getComputeDensityTexture(graphics),
+      true,
+    );
+  return createComputeGaussianSurface(
+    graphics,
+    computeDensity,
+    props as GaussianSurfaceProps,
+    sphere,
+    groupCount,
+    textureMesh,
+  );
+}
 
 function createStructureGaussianSurfaceTextureMesh(
   ctx: VisualContext,
@@ -1018,7 +1095,8 @@ export function StructureGaussianSurfaceTextureMeshVisual(
           newProps.smoothness !== currentProps.smoothness ||
           newProps.ignoreHydrogens !== currentProps.ignoreHydrogens ||
           newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
-          newProps.traceOnly !== currentProps.traceOnly;
+          newProps.traceOnly !== currentProps.traceOnly ||
+          isSurfaceLevelChanged(newProps, currentProps);
 
         if (newProps.smoothColors.name !== currentProps.smoothColors.name) {
           state.updateColor = true;

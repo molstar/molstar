@@ -50,6 +50,11 @@ export type MultiDrawBaseData = {
    * record of `IndirectRecordBytes`; first instances other than 0 need `indirectInstanceRanges` (WebGPU only)
    */
   indirect?: MultiDrawIndirect;
+  /**
+   * The list of the object's levels this one's records are laid out as (`getItemListPattern`'s `j`: a raster list
+   * or one of a second phase its level's, a clip ghost's the coarsest); undefined: its position among the lists
+   */
+  itemList?: number;
 };
 
 /**

@@ -74,6 +74,7 @@ export const DeviceSettingsGroups: readonly (readonly [id: string, title: string
       'pickPadding',
       'pickingAlphaThreshold',
       'userInteractionReleaseMs',
+      'stats',
       'interaction',
       'viewport',
       'xr',

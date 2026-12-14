@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -11,6 +11,7 @@ import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { Points } from '@molstar/graphics/geo/geometry/points/points';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { Cylinders } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
+import { Tubes } from '@molstar/graphics/geo/geometry/tubes/tubes';
 import { Text } from '@molstar/graphics/geo/geometry/text/text';
 import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { Image } from '@molstar/graphics/geo/geometry/image/image';
@@ -37,6 +38,9 @@ export type StructureSpheresParams = typeof StructureSpheresParams;
 
 export const StructureCylindersParams = { ...Cylinders.Params };
 export type StructureCylindersParams = typeof StructureCylindersParams;
+
+export const StructureTubesParams = { ...Tubes.Params };
+export type StructureTubesParams = typeof StructureTubesParams;
 
 export const StructurePointsParams = { ...Points.Params };
 export type StructurePointsParams = typeof StructurePointsParams;

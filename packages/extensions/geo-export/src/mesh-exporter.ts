@@ -8,6 +8,7 @@
 import { sort, arraySwap } from '@molstar/core/data/util';
 import { type GraphicsRenderObject, getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import type { MeshValues } from '@molstar/graphics/gl/renderable/mesh';
+import { type LodLevelsValue, LodWholeCount } from '@molstar/graphics/gl/renderable';
 import type { LinesValues } from '@molstar/graphics/gl/renderable/lines';
 import type { PointsValues } from '@molstar/graphics/gl/renderable/points';
 import type { SpheresValues } from '@molstar/graphics/gl/renderable/spheres';
@@ -16,6 +17,9 @@ import type { CylindersValues } from '@molstar/graphics/gl/renderable/cylinders'
 import { CylinderStride } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
 import { floatBitsToInt32, getDataWords } from '@molstar/graphics/geo/geometry/center-group';
 import { LineStride } from '@molstar/graphics/geo/geometry/lines/lines';
+import { TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
+import { createTubeMesh } from '@molstar/graphics/geo/geometry/tubes/tube-mesh';
+import type { TubesValues } from '@molstar/graphics/gl/renderable/tubes';
 import { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
 import type { TextureMeshValues } from '@molstar/graphics/gl/renderable/texture-mesh';
 import type { BaseValues, SizeValues } from '@molstar/graphics/gl/renderable/schema';
@@ -82,6 +86,7 @@ export interface AddMeshInput {
     readonly tPositionGroup?: ValueCell<DataArray<Float32Array>>;
     readonly tCylinder?: ValueCell<DataArray<Float32Array>>;
     readonly tLine?: ValueCell<DataArray<Float32Array>>;
+    readonly tTube?: ValueCell<DataArray<Float32Array>>;
   };
   isGeoTexture: boolean;
   mode: MeshMode;
@@ -96,6 +101,7 @@ export type MeshGeoData = {
     readonly tPositionGroup?: ValueCell<DataArray<Float32Array>>;
     readonly tCylinder?: ValueCell<DataArray<Float32Array>>;
     readonly tLine?: ValueCell<DataArray<Float32Array>>;
+    readonly tTube?: ValueCell<DataArray<Float32Array>>;
   };
   groups?: Float32Array | Uint32Array | Uint8Array;
   vertexCount: number;
@@ -115,13 +121,38 @@ export type MeshGeoData = {
   dataVertexCount?: number;
 };
 
+/** whether every level of `levels` is all of its geometry or none of it: a level a geometry of its own */
+function isWholeLevels(levels: LodLevelsValue) {
+  for (let j = 0; j < levels.length; ++j) if (levels[j][2] !== 0 && levels[j][2] !== LodWholeCount) return false;
+  return true;
+}
+
+/**
+ * Whether a geometry that is one level of detail of what it shows (`levels`: its range and, a coarser level's, the
+ * range before it, each drawn whole or not) is not the finest one made: a finer one is drawn before its range
+ */
+function isCoarserLevelGeometry(levels: LodLevelsValue | undefined) {
+  if (!levels?.ranges || levels.length === 0 || !isWholeLevels(levels)) return false;
+  return levels[levels.length - 1][2] === 0;
+}
+
+/** The indices of the finest level made of a mesh whose levels are ranges of its indices; none without such levels */
+function getFinestLevelRange(levels: LodLevelsValue | undefined) {
+  if (!levels?.ranges || levels.length === 0 || isWholeLevels(levels)) return undefined;
+  for (let j = 0; j < levels.length; ++j) {
+    const count = levels[j][2];
+    if (count > 0 && count !== LodWholeCount) return { first: levels[j][5] ?? 0, count };
+  }
+  return undefined;
+}
+
 export abstract class MeshExporter<D extends RenderObjectExportData> implements RenderObjectExporter<D> {
   abstract readonly fileExtension: string;
 
   /**
    * The group of data vertex `vertexIndex` (`Geometry.getVertexCount`): from the items' data of spheres and points
-   * (`tPositionGroup`), cylinders (`tCylinder`, a start and an end per cylinder) and lines (`tLine`, a start and an end
-   * per line), else per vertex (`aGroup`)
+   * (`tPositionGroup`), cylinders (`tCylinder`, a start and an end per cylinder), lines (`tLine`, a start and an end
+   * per line) and tubes (`tTube`, a control point), else per vertex (`aGroup`)
    */
   protected static getVertexGroup(values: MeshGeoData['values'], vertexIndex: number): number {
     switch (values.dGeometryType.ref.value) {
@@ -135,6 +166,8 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         return floatBitsToInt32(values.tCylinder!.ref.value.array[(vertexIndex >> 1) * CylinderStride + 3]);
       case 'lines':
         return floatBitsToInt32(values.tLine!.ref.value.array[(vertexIndex >> 1) * LineStride + 3]);
+      case 'tubes':
+        return floatBitsToInt32(values.tTube!.ref.value.array[vertexIndex * TubeStride + 3]);
       default:
         return values.aGroup!.ref.value[vertexIndex];
     }
@@ -584,6 +617,13 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
       indices = values.elements.ref.value;
       vertexCount = values.uVertexCount.ref.value;
       drawCount = values.drawCount.ref.value;
+      // levels of detail that are ranges of the indices: the finest one made alone (the others are the same surface
+      // again, coarser); its vertices among all of them
+      const range = getFinestLevelRange(values.lodLevels?.ref.value as LodLevelsValue | undefined);
+      if (range) {
+        indices = indices.subarray(range.first, range.first + range.count);
+        drawCount = range.count;
+      }
     }
 
     await this.addMeshWithColors({
@@ -1055,6 +1095,52 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     });
   }
 
+  /**
+   * Tubes drawn from control points (a cartoon's trace, `tryUseGpu`): the surface their vertex stage makes, built here
+   * at a grid by the quality (the finest at `high`, and at `auto` for few points)
+   */
+  private async addTubes(values: TubesValues, graphics: GraphicsContext, ctx: RuntimeContext) {
+    const data = values.tTube.ref.value.array;
+    const pointCount = values.uVertexCount.ref.value;
+    let level: number;
+    switch (this.options.primitivesQuality) {
+      case 'auto':
+        level = pointCount * values.instanceCount.ref.value < 20000 ? 0 : 1;
+        break;
+      case 'high':
+        level = 0;
+        break;
+      case 'medium':
+        level = 1;
+        break;
+      case 'low':
+        level = 2;
+        break;
+      default:
+        assertUnreachable(this.options.primitivesQuality);
+    }
+    const mesh = createTubeMesh(data, pointCount, level);
+    if (mesh.triangleCount === 0) return;
+    await this.addMeshWithColors({
+      mesh: {
+        vertices: mesh.vertices,
+        normals: mesh.normals,
+        indices: mesh.indices,
+        groups: mesh.groups,
+        vertexCount: mesh.vertexCount,
+        drawCount: mesh.triangleCount * 3,
+        // data by vertex is by control point
+        vertexMapping: mesh.points,
+      },
+      meshes: undefined,
+      values,
+      isGeoTexture: false,
+      mode: 'triangles',
+      graphics,
+      ctx,
+    });
+  }
+
   private async addTextureMesh(values: TextureMeshValues, graphics: GraphicsContext, ctx: RuntimeContext) {
     const arena = ArenaSurface.fromValues(values);
     if (arena && graphics.compute) {
@@ -1119,6 +1205,9 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     }
     if (renderObject.values.drawCount.ref.value === 0) return;
     if (renderObject.values.instanceCount.ref.value === 0) return;
+    // a level of detail that is a geometry of its own: the finest one made of what it shows alone
+    const levels = (renderObject.values as { lodLevels?: ValueCell<LodLevelsValue> }).lodLevels?.ref.value;
+    if (isCoarserLevelGeometry(levels)) return;
     // data written on the GPU (smoothed colors and layers, `DataArray.gpu`, merged or not) read back as drawn
     const values = await readGpuDataArrays(renderObject.values);
     if (values !== renderObject.values) renderObject = { ...renderObject, values } as GraphicsRenderObject;
@@ -1136,6 +1225,8 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         return this.addCylinders(renderObject.values as CylindersValues, graphics, ctx);
       case 'texture-mesh':
         return this.addTextureMesh(renderObject.values as TextureMeshValues, graphics, ctx);
+      case 'tubes':
+        return this.addTubes(renderObject.values as TubesValues, graphics, ctx);
     }
   }
 

@@ -507,6 +507,112 @@ export interface ParticleSites {
    * of detail is near the camera too (fewer, larger spheres), a tenth of the bytes at 10
    */
   readonly stride?: number;
+  /**
+   * the sites' polymers' trace, where they have one (made where the sites are, of the atoms they are of: a coarsened
+   * target has lost those, `coarsen`, and keeps its trace)
+   */
+  readonly trace?: ParticleSiteTrace;
+}
+
+/**
+ * The trace of sites' polymers as it is drawn: a control point a residue, the chains' consecutive, in the sites' frame.
+ * The frames are final (the secondary structure and the curve's normals in them): nothing of the atoms is needed to
+ * draw it
+ */
+export interface ParticleSiteTrace {
+  readonly count: number;
+  /** x, y, z a point */
+  readonly positions: Float32Array;
+  /** the direction across the trace where a point's span starts, unit, x, y, z a point */
+  readonly directions: Float32Array;
+  /** what a point is of (`ParticleSiteTrace.Kind`) */
+  readonly kinds: Uint8Array;
+  /** where a point's span is closed (`ParticleSiteTrace.Cap`) */
+  readonly caps: Uint8Array;
+  /** the points of a point's chain before it, up to 2, and those after it */
+  readonly before: Uint8Array;
+  readonly after: Uint8Array;
+}
+
+export namespace ParticleSiteTrace {
+  /** What a point is of: stored, so fixed */
+  export const Kind = { Coil: 0, Helix: 1, Sheet: 2, Nucleic: 3, Coarse: 4 } as const;
+  /** A point's span closed at its start, its end; a sheet's last, its arrow: bits, stored */
+  export const Cap = { start: 1, end: 2, arrow: 4 } as const;
+
+  /** Int16 values a point as a pack holds it (`pack`) */
+  export const PackedStride = 5;
+
+  /**
+   * `trace` as int16, `PackedStride` a point: x, y, z as the sites' quantized positions are (`origin + q * scale`,
+   * clamped), the direction octahedral (two int8 in one value), and kind, caps, before and after as bits (4, 4, 2, 2)
+   */
+  export function pack(trace: ParticleSiteTrace, origin: Vec3, scale: number): Int16Array {
+    const out = new Int16Array(trace.count * PackedStride);
+    const bytes = new Int8Array(out.buffer);
+    for (let i = 0; i < trace.count; ++i) {
+      const o = i * PackedStride;
+      for (let d = 0; d < 3; ++d) {
+        const q = Math.round((trace.positions[i * 3 + d] - origin[d]) / scale);
+        out[o + d] = Math.max(-32767, Math.min(32767, q));
+      }
+      // octahedral: the unit vector onto the octahedron, its lower half folded out
+      const x = trace.directions[i * 3];
+      const y = trace.directions[i * 3 + 1];
+      const z = trace.directions[i * 3 + 2];
+      const l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
+      let u = x / l;
+      let v = y / l;
+      if (z < 0) {
+        const fu = (1 - Math.abs(v)) * (u >= 0 ? 1 : -1);
+        v = (1 - Math.abs(u)) * (v >= 0 ? 1 : -1);
+        u = fu;
+      }
+      bytes[(o + 3) * 2] = Math.round(u * 127);
+      bytes[(o + 3) * 2 + 1] = Math.round(v * 127);
+      out[o + 4] =
+        (trace.kinds[i] & 15) |
+        ((trace.caps[i] & 15) << 4) |
+        ((trace.before[i] & 3) << 8) |
+        ((trace.after[i] & 3) << 10);
+    }
+    return out;
+  }
+
+  /** The trace of `data` (`pack`'s: its points alone) */
+  export function unpack(data: Int16Array, origin: Vec3, scale: number): ParticleSiteTrace {
+    const count = Math.floor(data.length / PackedStride);
+    const bytes = new Int8Array(data.buffer, data.byteOffset, data.length * 2);
+    const positions = new Float32Array(count * 3);
+    const directions = new Float32Array(count * 3);
+    const kinds = new Uint8Array(count);
+    const caps = new Uint8Array(count);
+    const before = new Uint8Array(count);
+    const after = new Uint8Array(count);
+    for (let i = 0; i < count; ++i) {
+      const o = i * PackedStride;
+      for (let d = 0; d < 3; ++d) positions[i * 3 + d] = origin[d] + data[o + d] * scale;
+      const u = bytes[(o + 3) * 2] / 127;
+      const v = bytes[(o + 3) * 2 + 1] / 127;
+      const z = 1 - Math.abs(u) - Math.abs(v);
+      let x = u;
+      let y = v;
+      if (z < 0) {
+        x = (1 - Math.abs(v)) * (u >= 0 ? 1 : -1);
+        y = (1 - Math.abs(u)) * (v >= 0 ? 1 : -1);
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      directions[i * 3] = x / l;
+      directions[i * 3 + 1] = y / l;
+      directions[i * 3 + 2] = z / l;
+      const code = data[o + 4];
+      kinds[i] = code & 15;
+      caps[i] = (code >> 4) & 15;
+      before[i] = (code >> 8) & 3;
+      after[i] = (code >> 10) & 3;
+    }
+    return { count, positions, directions, kinds, caps, before, after };
+  }
 }
 
 /**
@@ -661,7 +767,7 @@ export namespace ParticleSites {
    * Every `stride`-th of `sites` (their `stride` times `stride`): a copy, the sites' order as the levels of detail
    * take it (a level every stride-th site), so the coarse sites are a level's. A chain's first site the first of its
    * kept ones (a chain of fewer than `stride` sites may keep none); its extremes as they were (a box around the kept
-   * ones). `sites` itself at a stride of 1
+   * ones); their trace as it was. `sites` itself at a stride of 1
    */
   export function coarsen(sites: ParticleSites, stride: number): ParticleSites {
     stride = Math.floor(stride);
@@ -676,7 +782,7 @@ export namespace ParticleSites {
     if (q) {
       const data = new Int16Array(count * 4);
       for (let i = 0, j = 0; i < count; ++i, j += stride) data.set(q.data.subarray(j * 4, j * 4 + 4), i * 4);
-      return ofQuantized(count, { ...q, data }, sites.label, chains, base);
+      return ofQuantized(count, { ...q, data }, sites.label, chains, base, sites.trace);
     }
     const positions = new Float32Array(count * 3);
     const radii = new Float32Array(count);
@@ -686,7 +792,15 @@ export namespace ParticleSites {
       radii[i] = sites.radii[j];
       if (elements) elements[i] = sites.elements![j];
     }
-    return { count, positions, radii, elements, label: sites.label, chains, stride: base };
+    return { count, positions, radii, elements, label: sites.label, chains, stride: base, trace: sites.trace };
+  }
+
+  /** `sites` with `trace` (their polymers': `ParticleSites.trace`) */
+  export function withTrace(sites: ParticleSites, trace: ParticleSiteTrace | undefined): ParticleSites {
+    if (sites.quantized)
+      return ofQuantized(sites.count, sites.quantized, sites.label, sites.chains, sites.stride, trace);
+    const { count, positions, radii, elements, label, chains, stride } = sites;
+    return { count, positions, radii, elements, label, chains, stride, trace };
   }
 
   /**
@@ -699,6 +813,7 @@ export namespace ParticleSites {
     label?: string,
     chains?: ParticleSiteChains,
     stride?: number,
+    trace?: ParticleSiteTrace,
   ): ParticleSites {
     const sites: ParticleSites = {
       count,
@@ -706,6 +821,7 @@ export namespace ParticleSites {
       label,
       chains,
       stride,
+      trace,
       get positions() {
         const out = new Float32Array(count * 3);
         const p = Vec3();

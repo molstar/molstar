@@ -111,6 +111,25 @@ export async function createWebGPUPlugin(
   return plugin;
 }
 
+/**
+ * A frame of the plugin's image pass drawn for what it makes, not read: pipelines compile in the background, and a
+ * frame drawn before they are ready skips draws. At one sample, not the pass' own (16 by default, the scene drawn once
+ * each): on a software renderer (CI's) the frames are a test's time, and this one is half of them otherwise
+ */
+export async function warmImagePass(
+  plugin: Awaited<ReturnType<typeof createWebGPUPlugin>>,
+  size: { width: number; height: number },
+) {
+  const { imagePass } = plugin.renderer;
+  const { multiSample } = imagePass.props;
+  imagePass.setProps({ multiSample: { ...multiSample, mode: 'off' } });
+  try {
+    await plugin.getImageRaw(size);
+  } finally {
+    imagePass.setProps({ multiSample });
+  }
+}
+
 /** the setup's registry of what a test file leaves (`vitest.setup.ts`): disposed after the file */
 const roots = () =>
   (

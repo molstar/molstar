@@ -2,8 +2,23 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { ValueCell } from '@molstar/core/util/value-cell';
+import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
+import { getMergeLodKey } from '@molstar/graphics/gl/renderable/merge-lod-key';
+import {
+  getStoreObjectKey,
+  MaxStoreTypeObjects,
+  NoStoreLevels,
+  setStoreMemberLevels,
+} from '../target/paged-targets.js';
+import { Shape } from '@molstar/model/model/shape';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
+import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
+import { setMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
@@ -76,13 +91,13 @@ function retarget(before: ParticleList, list: ParticleList, mapping: ReadonlyMap
 /** the sphere of `target`'s member's record as `paged` holds it */
 function memberSphere(paged: TargetSlotsObject, target: number) {
   const m = paged.store.pool.get(target);
-  return paged.renderObject!.merged.records[m].invariantBoundingSphere.ref.value;
+  return paged.renderObjects[0]!.merged.records[m].invariantBoundingSphere.ref.value;
 }
 
 /** the color of `target`'s member's record (its object color, `setMemberColor`), rgb */
 function memberColor(paged: TargetSlotsObject, target: number) {
   const m = paged.store.pool.get(target);
-  const record = paged.renderObject!.merged.records[m] as unknown as {
+  const record = paged.renderObjects[0]!.merged.records[m] as unknown as {
     tColor: { ref: { value: { array: Uint8Array } } };
   };
   return Array.from(record.tColor.ref.value.array.subarray(0, 3));
@@ -110,7 +125,7 @@ describe('a page store given another target for a known id', () => {
     const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
     await paged.update(ctx, before, theme, props);
     const store = paged.store;
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
     const m = store.pool.get(2);
 
     // target 2 other sites, further apart, of the same center
@@ -124,7 +139,7 @@ describe('a page store given another target for a known id', () => {
     expect(add).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     expect(paged.store).toBe(store);
-    expect(paged.renderObject).toBe(object);
+    expect(paged.renderObjects[0]).toBe(object);
     expect(object.state.disposed ?? false).toBe(false);
     expect(replace.mock.calls).toEqual([[m]]);
     expect(store.pool.get(2)).toBe(m);
@@ -145,7 +160,7 @@ describe('a page store given another target for a known id', () => {
     const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
     await paged.update(ctx, before, theme, props);
     const store = paged.store;
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
 
     const mapping = new Map(targets).set(3, site(1, 5));
     const next = retarget(before, list, mapping);
@@ -153,7 +168,7 @@ describe('a page store given another target for a known id', () => {
     const replace = vi.spyOn(object.merged, 'replaceGeometry');
     await paged.update(ctx, next, theme, props);
     expect(paged.store).toBe(store);
-    expect(paged.renderObject).toBe(object);
+    expect(paged.renderObjects[0]).toBe(object);
     // the page of target 3 alone written again
     expect(add.mock.calls.map((c) => c[0])).toEqual([8]);
     expect(add.mock.calls[0][1]).toBe(next.pages!.pages[1].list);
@@ -213,12 +228,12 @@ describe('a page store given another target for a known id', () => {
     const list = createList(targets);
     const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
     await paged.update(ctx, before, byTarget, props);
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
     expect(memberColor(paged, 2)).toEqual([0, 255, 0]);
 
     colors.set(2, Color(0xffff00));
     await paged.update(ctx, retarget(before, list, new Map(targets).set(2, site(3))), byTarget, props);
-    expect(paged.renderObject).toBe(object);
+    expect(paged.renderObjects[0]).toBe(object);
     expect(memberColor(paged, 2)).toEqual([255, 255, 0]);
     expect(memberColor(paged, 1)).toEqual([255, 0, 0]);
     expect(memberColor(paged, 3)).toEqual([0, 0, 255]);
@@ -235,7 +250,7 @@ describe('a page store given another target for a known id', () => {
     const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
     await paged.update(ctx, before, theme, props);
     const store = paged.store;
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
     const m1 = store.pool.get(1);
     const m3 = store.pool.get(3);
 
@@ -246,7 +261,7 @@ describe('a page store given another target for a known id', () => {
     const replace = vi.spyOn(object.merged, 'replaceGeometry');
     await paged.update(ctx, next, theme, props);
     expect(paged.store).toBe(store);
-    expect(paged.renderObject).toBe(object);
+    expect(paged.renderObjects[0]).toBe(object);
     expect(replace.mock.calls.map((c) => c[0]).sort()).toEqual([m1, m3].sort());
     expect(add.mock.calls.map((c) => c[0])).toEqual([8]);
     expect(memberSphere(paged, 1)).toEqual(await freshSphere(mapping, 1));
@@ -272,7 +287,7 @@ describe('a page store given another target for a known id', () => {
     const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
     await paged.update(ctx, before, theme, props);
     const store = paged.store;
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
     const m2 = store.pool.get(2);
 
     // target 2 spread wider, target 4 gained with a page of its own
@@ -283,7 +298,7 @@ describe('a page store given another target for a known id', () => {
     const replace = vi.spyOn(object.merged, 'replaceGeometry');
     await paged.update(ctx, next, theme, props);
     expect(paged.store).toBe(store);
-    expect(paged.renderObject).toBe(object);
+    expect(paged.renderObjects[0]).toBe(object);
     expect(store.pool.get(2)).toBe(m2);
     expect(replace.mock.calls.map((c) => c[0])).toContain(m2);
     expect(memberSphere(paged, 2)).toEqual(await freshSphere(mapping, 2));
@@ -303,7 +318,7 @@ describe('a page store given another target for a known id', () => {
     const before = ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
     await paged.update(ctx, before, theme, props);
     const store = paged.store;
-    const object = paged.renderObject!;
+    const object = paged.renderObjects[0]!;
     const mapping = new Map<number, ParticleTarget>(targets).set(2, { kind: 'shape', shape: { name: 'two' } as never });
     await paged.update(ctx, retarget(before, list, mapping), theme, props);
     expect(paged.store).not.toBe(store);
@@ -340,5 +355,213 @@ describe('a page store given another target for a known id', () => {
     expect(add).not.toHaveBeenCalled();
     expect(paged.store).toBe(store);
     paged.destroy();
+  });
+});
+
+describe("a store's mesh member's levels of detail", () => {
+  const levels = (starts: number[], counts: number[], pixelSize = 1): LodLevelsValue =>
+    Object.assign(
+      starts.map((min, j): LodLevelsValue[0] => [min, starts[j + 1] ?? Infinity, counts[j], 1, 1, j * 100]),
+      { pixelSize, ranges: true, fade: 0.1 },
+    ) as LodLevelsValue;
+  const member = (value: LodLevelsValue, draws = 999) => ({
+    drawCount: ValueCell.create(draws),
+    lodLevels: ValueCell.create(value),
+  });
+
+  it("makes the first member's the store's, none where it has none", () => {
+    const own = levels([0, 2], [60, 12]);
+    expect(setStoreMemberLevels(member(own), undefined)).toBe(own);
+    expect(setStoreMemberLevels(member(NoStoreLevels), undefined)).toBe(NoStoreLevels);
+  });
+
+  it('keeps a member of the same ranges, whatever its counts', () => {
+    const store = levels([0, 2], [60, 12]);
+    const m = member(levels([0, 2], [600, 120]));
+    expect(setStoreMemberLevels(m, store)).toBe(store);
+    expect(m.lodLevels.ref.value.map((l) => l[2])).toEqual([600, 120]);
+  });
+
+  it("draws a member of other ranges or of none at its finest in each of the store's", () => {
+    const store = levels([0, 2, 8], [60, 12, 6]);
+    const other = member(levels([0, 5], [600, 120]));
+    setStoreMemberLevels(other, store);
+    expect(other.lodLevels.ref.value.map((l) => [l[0], l[1], l[2], l[5]])).toEqual([
+      [0, 2, 600, 0],
+      [2, 8, 600, 0],
+      [8, Infinity, 600, 0],
+    ]);
+    expect(getMergeLodKey(other.lodLevels)).toBe(getMergeLodKey(ValueCell.create(store)));
+    const none = member(NoStoreLevels, 300);
+    setStoreMemberLevels(none, store);
+    expect(none.lodLevels.ref.value.map((l) => l[2])).toEqual([300, 300, 300]);
+    expect(getMergeLodKey(none.lodLevels)).toBe(getMergeLodKey(ValueCell.create(store)));
+  });
+
+  it('leaves a member of an object of no levels as it is', () => {
+    const own = levels([0, 2], [60, 12]);
+    const m = member(own);
+    expect(setStoreMemberLevels(m, NoStoreLevels)).toBe(NoStoreLevels);
+    expect(m.lodLevels.ref.value).toBe(own);
+    expect(setStoreMemberLevels(member(NoStoreLevels), NoStoreLevels)).toBe(NoStoreLevels);
+  });
+});
+
+// A store's objects (particle-store.md §2): a member in the object of its merge, the empty record in the others.
+
+/** a ball's mesh of `radius`, with a coarser level of detail where `error` is given */
+const ballMesh = (radius: number, detail = 1) => {
+  const state = MeshBuilder.createState(256, 128);
+  addSphere(state, Vec3(), radius, detail);
+  return MeshBuilder.getMesh(state);
+};
+const ball = (radius = 2, error?: number): ParticleTarget => ({
+  kind: 'shape',
+  shape: Shape.create(
+    'ball',
+    {},
+    error ? setMeshLodLevels(ballMesh(radius, 2), [{ mesh: ballMesh(radius, 0), error }], 1) : ballMesh(radius),
+    () => Color(0xffffff),
+    () => 1,
+    () => '',
+  ),
+});
+
+/** `target`'s member in `paged`'s objects: the type of the one whose it is, and the others' reaches and counts of it */
+function memberObjects(paged: TargetSlotsObject, target: number) {
+  const m = paged.store.pool.get(target);
+  const own: string[] = [];
+  const others: number[][] = [];
+  for (const object of paged.renderObjects) {
+    const source = object.merged.source!;
+    const reach = source.paged!.reaches[m];
+    const count = source.counts!.instanceCounts[m];
+    if (reach >= 0) own.push(`${object.type}:${count}`);
+    else others.push([reach, count, object.merged.records[m].drawCount.ref.value]);
+  }
+  return { own, others };
+}
+
+describe("a page store's objects", () => {
+  const slots = (list: ParticleList) => ParticleSlots.create(list, 64, [pageOf(list, 0, 8), pageOf(list, 8, 12)]);
+
+  it('draws targets of several kinds by an object each, a member in one', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const list = createList(
+      new Map([
+        [1, site()],
+        [2, ball()],
+        [3, site()],
+      ]),
+    );
+    await paged.update(ctx, slots(list), theme, props);
+    expect(paged.renderObjects.map((o) => o.type).sort()).toEqual(['mesh', 'spheres']);
+    // a member its object's (its four instances), the empty record of no instances in the other
+    expect(memberObjects(paged, 1)).toEqual({ own: ['spheres:4'], others: [[-1, 0, 0]] });
+    expect(memberObjects(paged, 2)).toEqual({ own: ['mesh:4'], others: [[-1, 0, 0]] });
+    expect(memberObjects(paged, 3)).toEqual({ own: ['spheres:4'], others: [[-1, 0, 0]] });
+    paged.destroy();
+    expect(paged.renderObjects).toEqual([]);
+  });
+
+  it('moves a member to the object of its new target in place: no page written, the objects kept', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const targets = new Map([
+      [1, site()],
+      [2, ball()],
+      [3, site()],
+    ]);
+    const list = createList(targets);
+    const before = slots(list);
+    await paged.update(ctx, before, theme, props);
+    const objects = [...paged.renderObjects];
+    const add = vi.spyOn(ParticlePageStore.prototype, 'add').mockClear();
+    // target 3 a ball as well: the mesh object's now, the spheres' record of it empty again
+    await paged.update(ctx, retarget(before, list, new Map(targets).set(3, ball(3))), theme, props);
+    expect(add).not.toHaveBeenCalled();
+    expect(paged.renderObjects).toEqual(objects);
+    expect(memberObjects(paged, 3)).toEqual({ own: ['mesh:4'], others: [[-1, 0, 0]] });
+    expect(memberObjects(paged, 1)).toEqual({ own: ['spheres:4'], others: [[-1, 0, 0]] });
+    add.mockRestore();
+    paged.destroy();
+  });
+
+  it('gives meshes of other level ranges an object each, of one set of ranges', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const list = createList(
+      new Map([
+        [1, ball(2)],
+        [2, ball(2, 3)],
+        [3, ball(4, 3)],
+      ]),
+    );
+    await paged.update(ctx, slots(list), theme, props);
+    // one of no levels, the two of the same error's ranges together
+    expect(paged.renderObjects.map((o) => o.type)).toEqual(['mesh', 'mesh']);
+    const leveled = paged.renderObjects.find((o) => o.merged.source!.paged!.reaches[paged.store.pool.get(2)] >= 0)!;
+    expect(leveled.merged.source!.paged!.reaches[paged.store.pool.get(3)]).toBeGreaterThan(0);
+    expect(leveled.merged.source!.paged!.reaches[paged.store.pool.get(1)]).toBe(-1);
+    paged.destroy();
+  });
+
+  it('past the objects a type has, draws a mesh of further ranges by the first of levels, at its finest', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    // a ball of no levels, then balls of an error each (ranges of their own): two more than the type's objects
+    const n = MaxStoreTypeObjects + 2;
+    const mapping = new Map<number, ParticleTarget>([[1, ball(2)]]);
+    for (let k = 2; k <= n; ++k) mapping.set(k, ball(2, k));
+    const list: ParticleList = {
+      ...createList(mapping),
+      count: n * 2,
+      targets: Int32Array.from({ length: n * 2 }, (_, i) => 1 + Math.floor(i / 2)),
+      targetInfo: new Map(Array.from({ length: n }, (_, k) => [k + 1, { name: `target ${k + 1}` }])),
+      coordinates: Float32Array.from({ length: n * 6 }, (_, k) => k * 4),
+    };
+    await paged.update(ctx, ParticleSlots.create(list, 64, [pageOf(list, 0, n * 2)]), theme, props);
+    expect(paged.renderObjects.length).toBe(MaxStoreTypeObjects);
+    const ownerOf = (target: number) =>
+      paged.renderObjects.find((o) => o.merged.source!.paged!.reaches[paged.store.pool.get(target)] >= 0)!;
+    const ranges = (target: number) => {
+      const record = ownerOf(target).merged.records[paged.store.pool.get(target)] as unknown as {
+        lodLevels: ValueCell<LodLevelsValue>;
+      };
+      return record.lodLevels.ref.value.map((l) => [l[0], l[1]]);
+    };
+    const counts = (target: number) => {
+      const record = ownerOf(target).merged.records[paged.store.pool.get(target)] as unknown as {
+        lodLevels: ValueCell<LodLevelsValue>;
+      };
+      return record.lodLevels.ref.value.map((l) => l[2]);
+    };
+    // the last two in target 2's object (the first of levels): its ranges, their finest in each
+    for (const t of [n - 1, n]) {
+      expect(ownerOf(t)).toBe(ownerOf(2));
+      expect(ranges(t)).toEqual(ranges(2));
+      expect(new Set(counts(t)).size).toBe(1);
+    }
+    expect(new Set(counts(2)).size).toBe(2);
+    expect(ownerOf(3)).not.toBe(ownerOf(2));
+    paged.destroy();
+  });
+
+  it('keys a member by its kind, a mesh by its ranges, a tube by its finest grid', () => {
+    const lod = (starts: number[]) =>
+      ValueCell.create(
+        Object.assign(
+          starts.map((min, j): LodLevelsValue[0] => [min, starts[j + 1] ?? Infinity, 10, 1, 1, j * 10]),
+          { pixelSize: 1, ranges: true, fade: 0 },
+        ) as LodLevelsValue,
+      );
+    expect(getStoreObjectKey('spheres', { lodLevels: lod([0, 2]) })).toBe(getStoreObjectKey('spheres', {}));
+    expect(getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) })).toBe(
+      getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) }),
+    );
+    expect(getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) })).not.toBe(
+      getStoreObjectKey('mesh', { lodLevels: lod([0, 3]) }),
+    );
+    expect(getStoreObjectKey('tubes', { itemLevel: ValueCell.create(0) })).not.toBe(
+      getStoreObjectKey('tubes', { itemLevel: ValueCell.create(1) }),
+    );
+    expect(MaxStoreTypeObjects).toBeGreaterThan(1);
   });
 });

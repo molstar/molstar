@@ -17,6 +17,7 @@ interface Args {
   variant?: 'auto' | 'cellpack' | 'petworld' | 'standard';
   tiles?: number;
   levels?: boolean;
+  traces?: boolean;
 }
 
 const parser = new argparse.ArgumentParser({
@@ -40,6 +41,12 @@ parser.add_argument('--tiles', {
 
 parser.add_argument('--levels', {
   help: 'With --tiles, coarse levels: far tiles drawn as samples of their particles, read as a few ranges (about a seventh more particles written)',
+  action: 'store_true',
+  required: false,
+});
+
+parser.add_argument('--traces', {
+  help: "From mmCIF, the targets' polymer traces (what a target is drawn as a cartoon from): a model built of the file for it, its secondary structure the file's or computed",
   action: 'store_true',
   required: false,
 });
@@ -97,6 +104,7 @@ async function run(args: Args) {
         variant: args.variant,
         tiles: args.tiles,
         levels: args.levels,
+        traces: args.traces,
       }),
     );
   }

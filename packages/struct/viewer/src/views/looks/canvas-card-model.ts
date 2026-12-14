@@ -65,6 +65,7 @@ export const DeviceGroups: readonly (readonly [id: DeviceGroup, title: string, k
       'pickPadding',
       'pickingAlphaThreshold',
       'userInteractionReleaseMs',
+      'stats',
       'interaction',
       'viewport',
       'frameRateCap',

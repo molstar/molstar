@@ -276,6 +276,28 @@ fn rasterized(sphere: vec4<f32>, segment: u32, j: u32) -> bool {
     return r * uParams.uRasterScale <= uParams.uRasterRadius * extent;
 }
 
+/**
+ * The levels (bits) an instance of sphere \`sphere\` is drawn at where they are ranges of its indices (a mesh's,
+ * \`uLevelRanges\`): those whose range holds its nearest point's distance, as the vertex stage draws it at one and
+ * drops it from the others' draws (\`cull_level_instance_wgsl\`; two over a fade's band, and within a hair of a
+ * boundary, where the vertex stage tells). All of them for other levels
+ */
+fn nearestLevels(sphere: vec4<f32>) -> u32 {
+    if (uParams.uLevelRanges == 0) {
+        return 0xffffffffu;
+    }
+    let d = max(dot(uParams.uCameraPlane.xyz, sphere.xyz) + uParams.uCameraPlane.w - sphere.w, 0.0);
+    let hair = 0.001 * d + 0.001;
+    var mask = 0u;
+    for (var j = 0u; j < u32(uParams.uLevelCount); j++) {
+        let level = uParams.uLevels[j];
+        if (d >= level.x - hair && d < level.y + hair) {
+            mask |= 1u << j;
+        }
+    }
+    return mask;
+}
+
 /** instance \`i\` into slot \`t\` of a region, by its index */
 fn copyInstance(i: u32, t: u32) {
     indices[t] = i;
@@ -312,7 +334,7 @@ fn main(
         }
         if (mask != 0u || ghostCell) {
             sphere = instanceSphere(instance, segment);
-            mask &= sphereLevels(sphere);
+            mask &= sphereLevels(sphere) & nearestLevels(sphere);
             // clipped by its center, as the vertex stage clips instances (\`clip_instance_wgsl\`)
             let centerClipped = uParams.uClipInstance != 0 && clipTest(sphere.xyz, 0);
             if (centerClipped) {

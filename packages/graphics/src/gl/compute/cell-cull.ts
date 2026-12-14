@@ -149,6 +149,11 @@ const SphereTestSchema = {
   uLevels: UniformSpec('m4'),
   /** 0 without levels (all drawn as level 0) */
   uLevelCount: UniformSpec('i'),
+  /**
+   * 1 where the levels are ranges of a member's indices (a mesh's, `LodLevelsValue.ranges`): an instance is then drawn
+   * at the one level whose range holds its nearest point's distance, and goes into that level's list alone
+   */
+  uLevelRanges: UniformSpec('i'),
   ...HiZSchema,
   /**
    * the clip objects of an object without a clipping layer (`getCullClipCount`), in `segmentData` from vec4

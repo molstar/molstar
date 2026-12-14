@@ -7,6 +7,7 @@
  */
 
 import { ValueCell } from '@molstar/core/util';
+import type { LodLevelsValue } from '../lod-levels.js';
 import { Vec3, Mat4, Mat3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import {
@@ -58,6 +59,12 @@ export interface Mesh {
   readonly groupBuffer: ValueCell<Uint32Array>;
   /** Indicates that group may vary within a triangle, wrapped in a value cell */
   readonly varyingGroup: ValueCell<boolean>;
+  /**
+   * Its levels of detail, none without: ranges of its indices, a coarser surface each after the finest's
+   * (`setMeshLodLevels`, `mesh-levels.ts`; its vertex and triangle counts then all levels'); none again where its
+   * buffers are set anew
+   */
+  readonly lodLevels: ValueCell<LodLevelsValue>;
 
   /** Bounding sphere of the mesh */
   readonly boundingSphere: Sphere3D;
@@ -127,6 +134,7 @@ export namespace Mesh {
       normalBuffer: ValueCell.create(normals),
       groupBuffer: ValueCell.create(groups),
       varyingGroup: ValueCell.create(false),
+      lodLevels: ValueCell.create([] as LodLevelsValue),
       get boundingSphere() {
         const newHash = hashCode(mesh);
         if (newHash !== currentHash) {
@@ -170,6 +178,7 @@ export namespace Mesh {
     ValueCell.update(mesh.indexBuffer, indices);
     ValueCell.update(mesh.normalBuffer, normals);
     ValueCell.update(mesh.groupBuffer, groups);
+    if (mesh.lodLevels.ref.value.length > 0) ValueCell.update(mesh.lodLevels, [] as LodLevelsValue);
     return mesh;
   }
 
@@ -853,6 +862,7 @@ export namespace Mesh {
       aGroup: mesh.groupBuffer,
       elements: mesh.indexBuffer,
       dVaryingGroup: mesh.varyingGroup,
+      lodLevels: mesh.lodLevels,
       boundingSphere: ValueCell.create(boundingSphere),
       invariantBoundingSphere: ValueCell.create(invariantBoundingSphere),
       uInvariantBoundingSphere: ValueCell.create(Vec4.ofSphere(invariantBoundingSphere)),

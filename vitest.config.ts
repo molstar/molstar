@@ -20,12 +20,14 @@ const exclude = ['**/node_modules/**', '**/lib/**', '**/build/**', '.pnpm-store/
 // The test lanes (AGENTS.md, Tests), by Vitest tag: a test is quick unless it carries `{ tags: ['medium'] }` or
 // `{ tags: ['heavy'] }` (a `describe` tags its tests), or its file `// @module-tag medium`. `vitest run` is the quick
 // lane, `--mode medium` and `--mode heavy` the others, `--mode pr` quick and medium (what a PR's checks run), `--mode
-// all` every lane. Tags inherit: a heavy test inside a medium `describe` is heavy.
+// all` every lane. Tags inherit: a heavy test inside a medium `describe` is heavy. `--mode webgpu` is the `pr` lanes of the
+// files that can hold headless WebGPU tests (below), with Dawn required.
 const Lanes = {
   quick: ['!medium', '!heavy'],
   medium: ['medium', '!heavy'],
   heavy: ['heavy'],
   pr: ['!heavy'],
+  webgpu: ['!heavy'],
   all: undefined,
 } satisfies Record<string, string[] | undefined>;
 type Lane = keyof typeof Lanes;
@@ -47,6 +49,10 @@ const tags = [
 // lane imports every file: helpers tag its tests (`itWithin`), and it runs nightly.
 const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
 // a DOM environment (jsdom, happy-dom): its files share workers apart from the Node files
+// The door to Dawn (the `webgpu` module): `@molstar/plugin-headless`'s test helpers, or the module loaded by name. Only
+// a file that names one can hold a headless WebGPU test, so `--mode webgpu` (CI's WebGPU job, rendered on the CPU)
+// imports those files alone: every other file runs the same with and without Dawn, and already in the other jobs.
+const Dawn = /webgpu-(?:module|plugin)\.js['"]|\b(?:import|resolve)\(\s*['"]webgpu['"]/;
 const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+(?:jsdom|happy-dom)\b/m;
 const files = globSync(include, {
   exclude: (p: string) => skipDirs.has(basename(p)) || skipRoots.has(p.replaceAll('\\', '/')),
@@ -60,6 +66,7 @@ const files = globSync(include, {
       module: /^\s*(?:\/\/|\/?\*+)\s*@module-tag\s+(medium|heavy)\b/m.exec(source)?.[1],
       medium: /\[\s*['"]medium['"]/.test(source),
       mocks: Mocks.test(source),
+      webgpu: Dawn.test(source),
       dom: DomEnvironment.test(source),
     };
   });
@@ -163,6 +170,7 @@ function inLane(l: Lane, f: (typeof files)[number]) {
   if (l === 'quick') return !f.module;
   if (l === 'medium') return f.module === 'medium' || f.medium;
   if (l === 'pr') return f.module !== 'heavy';
+  if (l === 'webgpu') return f.module !== 'heavy' && f.webgpu;
   return true;
 }
 
@@ -205,8 +213,11 @@ export default defineConfig(({ mode }) => {
       // The heavy lane's wall-clock bounds compete for the CPU with the files beside them: on the default pool (one
       // worker a core) a full run passed 1 of 3, one file at a time 3 of 6 (30 s), two workers 5 of 6 (18-20 s).
       ...(l === 'heavy' ? { maxWorkers: 2 } : {}),
-      // quick, medium and pr bounded by memory as well as cores (above)
-      ...memoryBounds(l),
+      // quick, medium and pr bounded by memory as well as cores (above); webgpu as pr
+      ...memoryBounds(l === 'webgpu' ? 'pr' : l),
+      // `--mode webgpu` is for the WebGPU tests: without Dawn or an adapter they fail instead of skipping
+      // (`webgpu-module.ts`), so a run of the mode never passes having run none
+      ...(l === 'webgpu' ? { env: { MOLSTAR_REQUIRE_WEBGPU: '1' } } : {}),
       // The shared files in two projects by environment, Node and jsdom: Vitest keeps a worker (and its module registry
       // and environment) for the next file only if that file's environment is the same, so a project of mixed files
       // ordered by duration threw the worker away at each switch and imported the libraries again in a new one.

@@ -13,6 +13,7 @@ import { OverlayHelper } from './overlay-helper.js';
 import { PointerHelper, PointerHelperParams } from './pointer-helper.js';
 import { ScaleLine } from './scale-line.js';
 import { ScreenHelper } from './screen-helper.js';
+import { StatsDisplay, StatsDisplayParams } from './stats-display.js';
 import { Canvas3DLayers } from '../layers.js';
 
 export const HelperParams = {
@@ -20,6 +21,17 @@ export const HelperParams = {
     helper: PD.Group(CameraHelperParams),
   }),
   pointer: PD.Group(PointerHelperParams),
+  stats: PD.MappedStatic(
+    'off',
+    {
+      on: PD.Group(StatsDisplayParams),
+      off: PD.Group({}),
+    },
+    {
+      cycle: true,
+      description: 'For development: show frame times and the memory in use on screen (`StatsDisplay`)',
+    },
+  ),
 };
 export const DefaultHelperProps = PD.getDefaultValues(HelperParams);
 export type HelperProps = PD.Values<typeof HelperParams>;
@@ -34,6 +46,8 @@ export class Helper {
   readonly axes: CameraAxes;
   /** the scale line, in the screen layer */
   readonly scaleLine: ScaleLine;
+  /** the stats display (frame times, memory), in the screen layer */
+  readonly stats: StatsDisplay;
   readonly pointer: PointerHelper;
   /** a host's draws at the points of the frame, see `Canvas3DLayers` */
   readonly layers = new Canvas3DLayers();
@@ -47,6 +61,8 @@ export class Helper {
     this.axes = new CameraAxes(this.screen, p.camera.helper);
     this.scaleLine = new ScaleLine(this.screen);
     this.scaleLine.setProps(p.camera.helper.scale);
+    this.stats = new StatsDisplay(this.screen, graphics);
+    this.stats.setProps(p.stats);
     this.pointer = new PointerHelper(graphics, p.pointer);
   }
 }
