@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Child, flush, render } from '../../dom/index.js';
+import { type Child, flush, onCleanup, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
 import { DefaultStatusLabels, StatusChips, StatusLine, StatusPill } from '../status-line.js';
@@ -18,6 +18,7 @@ import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { messageMs, StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
+import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
 
 // The status column's lines (status §2): a finished one goes on its own, held while hovered (a ring around its first
@@ -588,6 +589,36 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     flush();
     expect(await axeViolations(host)).toBe('');
     status.retire();
+  });
+});
+
+describe('a message cut on the line (status §2, styles §10)', () => {
+  /** The tip shown over the message's body, its text laid out `cut` or whole (jsdom lays nothing out). */
+  const tipOf = (cut: boolean, onOpenLog?: () => void) => {
+    const status = new StatusModel();
+    const host = mount(() => (
+      <div ref={(el: HTMLElement) => onCleanup(installTooltips(el))}>
+        <StatusLine status={status} onOpenLog={onOpenLog} />
+      </div>
+    ));
+    status.post('The archive has no such entry', 'error', { detail: 'Try its older id' });
+    flush();
+    const text = host.querySelector('[data-kind] [data-tip-part]')!;
+    Object.defineProperty(text, 'scrollWidth', { value: 300 });
+    Object.defineProperty(text, 'clientWidth', { value: cut ? 100 : 300 });
+    text.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    const tip = host.querySelector<HTMLElement>('[role="tooltip"]')!;
+    return tip.hidden ? undefined : tip.textContent;
+  };
+
+  it('is whole in its tip, its detail too, then what a press does; uncut, what a press does alone', () => {
+    const log = DefaultStatusLabels.showProblems;
+    expect(tipOf(true, () => {})).toBe(`The archive has no such entry Try its older id · ${log}`);
+    expect(tipOf(false, () => {})).toBe(log);
+    // a message that is no button: its words while cut, else no tip
+    expect(tipOf(true)).toBe('The archive has no such entry Try its older id');
+    expect(tipOf(false)).toBeUndefined();
   });
 });
 

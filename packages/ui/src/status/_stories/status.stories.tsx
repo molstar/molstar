@@ -253,6 +253,31 @@ export const TaskPillsNarrow: StoryObj = {
     }),
 };
 
+/**
+ * A message in a narrow line (status §2): cut, its tip says it whole with its detail, then "Show the problems in the
+ * log"; in the wide one, where nothing is cut, the tip is the press's alone. Hover each.
+ */
+export const MessageNarrow: StoryObj = {
+  render: () =>
+    story(() => {
+      const status = new StatusModel();
+      onCleanup(() => status.retire());
+      status.post('The archive has no entry under this name', 'error', {
+        detail: 'Try its older id, or search by title',
+      });
+      return (
+        <div style={page}>
+          {[560, 280].map((width) => (
+            <div style={`width: ${width}px;`}>
+              <Stage>{(box) => <Line status={status} onOpenLog={() => {}} returnFocus={box} />}</Stage>
+            </div>
+          ))}
+          <Note>Two widths: whole, and cut (hover the message).</Note>
+        </div>
+      );
+    }),
+};
+
 /** What the person works on: chips at the stage's bottom right; a click activates one, its ✕ clears it. */
 export const Chips: StoryObj = {
   render: () =>

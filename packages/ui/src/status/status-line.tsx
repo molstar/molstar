@@ -270,7 +270,8 @@ export function StatusPill(props: StatusPillProps) {
   const body = (
     <>
       {props.icon}
-      <span class={classes.text}>
+      {/* Cut on the line, it is whole on hover (styles §10, cut text): before what a press does, where one does. */}
+      <span class={classes.text} data-tip-part="">
         {props.text}
         {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
         {props.detail ? ' ' : null}
@@ -296,13 +297,16 @@ export function StatusPill(props: StatusPillProps) {
           type="button"
           class={classes.main}
           data-tip={props.tip}
+          data-tip-overflow={props.tip === undefined ? '' : undefined}
           aria-label={props.label}
           onClick={() => props.onClick?.()}
         >
           {body}
         </button>
       ) : (
-        <span class={classes.main}>{body}</span>
+        <span class={classes.main} data-tip-overflow="">
+          {body}
+        </span>
       )}
       {props.actions?.map((a, i) =>
         i === 0 ? (

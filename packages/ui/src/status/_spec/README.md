@@ -80,7 +80,10 @@ right); the views are standalone.
   none without an action (the time still runs). It is paused while the pointer or the focus is on the line (`onHold`,
   the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time still runs.
   With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI,
-  gone with the line). An action may carry an icon (`StatusAction.icon`) before its label.
+  gone with the line). An action may carry an icon (`StatusAction.icon`) before its label. **A message cut on the line
+  is whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the
+  tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are the ones most worth
+  reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
