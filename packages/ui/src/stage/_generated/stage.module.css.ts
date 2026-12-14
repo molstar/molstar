@@ -115,7 +115,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 :where(.msui-stage-line) {
-  overflow-clip-margin: var(--msui-space-2);
+  overflow-clip-margin: 12px;
   white-space: nowrap;
   flex-wrap: nowrap;
   min-width: 0;
@@ -124,7 +124,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 :where(.msui-stage-line) > * {
-  overflow-clip-margin: var(--msui-space-1);
+  overflow-clip-margin: 8px;
   text-overflow: ellipsis;
   flex: 0 auto;
   min-width: 0;
@@ -198,7 +198,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 :where(.msui-stage-lead) > * {
-  overflow-clip-margin: var(--msui-space-1);
+  overflow-clip-margin: 8px;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;

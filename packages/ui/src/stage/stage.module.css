@@ -98,13 +98,15 @@
 
 /* A line (stage §2): a slot's items side by side, never wrapped nor overlapping; what does not fit is cut (clipped, its
    text with an ellipsis, whole on hover: `data-tip-overflow`, marked by the stage), the first item first. The clip keeps
-   a margin for shadows and focus rings. `:where`: a component's own rules win. */
+   a margin for shadows and focus rings: a floating shadow's reach (12), an item's at most the gap to the next (8), in
+   plain px, as Chrome drops an `overflow-clip-margin` with a `calc()` (the space tokens are) and then cuts the shadow
+   square. `:where`: a component's own rules win. */
 :where(.line) {
   display: flex;
   flex-wrap: nowrap;
   min-width: 0;
   overflow: clip;
-  overflow-clip-margin: var(--msui-space-2);
+  overflow-clip-margin: 12px;
   white-space: nowrap;
 }
 
@@ -112,7 +114,7 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: clip;
-  overflow-clip-margin: var(--msui-space-1);
+  overflow-clip-margin: 8px;
   text-overflow: ellipsis;
 }
 
@@ -199,7 +201,7 @@
   max-width: 100%;
   min-width: 0;
   overflow: clip;
-  overflow-clip-margin: var(--msui-space-1);
+  overflow-clip-margin: 8px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
