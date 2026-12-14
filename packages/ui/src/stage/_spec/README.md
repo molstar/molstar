@@ -15,6 +15,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 | `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                                           |
 | `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                                               |
 | `toolbar-line-types.ts`                              | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2)             |
+| `stage-tools.ts`                                     | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                                        |
 | `toolbar-line-subject.tsx`                           | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)                        |
 | `toolbar-line-parts.ts`                              | the line's parts: what a fit shows and hides, the focus handed on, the idle hide, the items' plan, `lineButtonWidth` (§3.2) |
 | `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit and idle hide, DOM-free (§3.2)                                                |
@@ -261,7 +262,8 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
 - **Every block over the stage is the line's block**: what is drawn beside or under the line uses its height, its pad,
   its edge, radius and shadow, and no surface of its own; a button inside a block is bare, never a block in a block;
   nothing that holds one cuts its edge or its shadow (`_test/toolbar-line.browser.ts` measures them). Why: blocks of
-  different heights and cut edges beside each other read as a fault.
+  different heights and cut edges beside each other read as a fault. So the chip's modes are bare there (no well), the
+  one on drawn as a pressed tool.
 - **A tool may have a menu** (`ToolbarLineTool.menu`, `badge`, `caption`, `face`: the toolbar item's own): what it works
   at (a level a click picks), under its corner mark; a press on the tool still chooses it. By default the tool is its
   icon alone, a square button as its neighbors are, the choice its `badge` (inside the button, clear of the icon: styles
@@ -357,6 +359,38 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
 - **Text**: `labels` (`ToolbarLineLabels`, `DefaultToolbarLineLabels` English: `tools`, `options`, `view`, `more(n)`,
   `menu`).
 
+### 3.4 The tools
+
+`stageTools({ tool, mode, hit })` (`stage-tools.ts`), a stage's `tools`: the tool on (`StagePressTool`) answers each
+press on the canvas. Its modes, hint and status are its chip's (§3.3).
+
+- **A claim** (`StageClaim`): `down(press, mode)` returns what it takes (`move`, `up`, `cancel`), or nothing, and the
+  canvas has the press. Generic over what a press hits, the app's, in its own terms; nothing here knows a camera or a
+  document. Why: a tool of the app and the canvas under it both drag, and only the tool knows which press is whose.
+- **The press** (`StagePress`): its point (px from the stage's corner, not clamped: a drag leaves the stage), button,
+  modifiers, pointer type, `hit()` (asked once; may be a promise: a claim never waits for it) and `signal`, aborted as
+  the claim is cancelled. Why: a pick on the GPU answers later, and what comes after a cancel must change nothing.
+- **Offered first**: in the capture phase on the canvas's box. Claimed, the canvas gets none of its pointer, mouse,
+  touch, click or context menu events until its release, a cancelled one's too (on the window also, where a canvas
+  follows its drags); a canvas that takes keys takes the focus. Why: a Mol\* canvas listens to mouse and touch events,
+  so a claim by pointer events alone would turn its camera, and a cancelled drag's release would read as a click.
+- **`move` begins past the slop** (4 px; a finger 10) and `up` says whether it was a click; a modifier pressed or let go
+  during the drag repeats the last `move` with it.
+- **The canvas keeps** the other buttons (`buttons`, default the main one) and the wheel, during a claim too. A second
+  finger cancels the claim and the canvas has both. Why: a pinch is the camera's.
+- **Outside a drag**: `hover(at)` once a frame, ended (`undefined`) as the pointer leaves or a drag begins; `cursor`, a
+  value or a state, over the canvas's own.
+- **Space held, the canvas has the press**, whatever the tool (`passing`): held only with the pointer or the focus on
+  the canvas, never from a field or a control, and only while a tool takes presses. A tap is the app's key, told again
+  at its release; a hold with a press in it runs nothing; a blur ends it. Why: an app may play or pause with it.
+- **What cancels**: Escape (the drag's alone, `dragEscape`, dom §6; the next one is the app's ladder's, whose rung ends
+  the tool), another tool or mode, the stage's end, `cancel()`. A cancelled drag leaves nothing behind: that is the
+  tool's part.
+- **`keyboard` is required**: the tool's path from the keyboard, or what does the same when it has none; the canvas's
+  description while it is on (§2, The canvas's keys). Why: a drag alone shuts the keyboard out, and unsaid nobody
+  notices.
+- A tool that works by clicks needs none of it: with no `down` every press is the canvas's.
+
 ## 4. The empty stage and the splash
 
 - `EmptyStage` shows while `StageModel.mark` is not `gone`: the app's mark (`Stage`'s `emptyMark`, given whether the
@@ -394,6 +428,7 @@ whether a toolbar is per stage or shared over the main area is the app's.
 | Part                      | Props and members                                                                                                                                                                                                                                                                                             |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                                                                                                                                                                         |
+| `stageTools`              | `tool`, `mode`, `hit`; `StageTools`: `claimed`, `passing`, `cancel()`; `StagePressTool`, `StagePress`, `StageClaim`, `StagePointer`                                                                                                                                                                           |
 | `ToolbarLine`             | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubject`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
 | `ToolbarLineModel`        | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`                                                                                                                                                                                                         |
 | `LineSubject`             | `ToolbarLine.subject`'s content (above); `empty` (`LineSubjectEmpty`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                             |

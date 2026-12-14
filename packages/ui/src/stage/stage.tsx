@@ -31,6 +31,7 @@ import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
 import { HoverLabel } from './hover-label.js';
 import type { StageModel } from './stage-model.js';
+import type { StageTools } from './stage-tools.js';
 
 /**
  * What covers the stage (px, stage §2): its four edges (the content's rectangle inside it), and the bottom edge from its
@@ -137,6 +138,8 @@ export interface StageProps {
    * Mol* glass is `GlassEmptyMark` (`./glass-empty-mark.js`, not bundled unless imported).
    */
   emptyMark?: EmptyMark;
+  /** The tools that work by presses and drags (`stageTools`, stage §3.4): offered each press before the canvas. */
+  tools?: StageTools;
   /** What the pointer must be over for the hover label: the canvas and `data-msui-hover-source` (the band) by default. */
   hoverOver?: (target: Element) => boolean;
   class?: string;
@@ -393,6 +396,7 @@ export function Stage(props: StageProps) {
     if (props.canvasKeys !== undefined)
       bind(props.canvasKeys, (k) => setAttr(canvasBox, 'aria-keyshortcuts', k || false));
   }
+  props.tools?.attach(canvasBox, root);
   bind(model.compact, (c) => setAttr(root, 'data-compact', c));
   // The size the model is told (stage §1): the stage's box, its width less what covers its left and right edges, so a
   // stage beside a docked column is compact by the room it has (under a shell, the free rectangle's width), not by its

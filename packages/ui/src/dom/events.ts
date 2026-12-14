@@ -36,3 +36,7 @@ export function isEditable(target: EventTarget | null): boolean {
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
   return target instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button', 'color'].includes(target.type);
 }
+
+/** What takes a press and its own keys: a button, a link, a field, whatever the Tab reaches (a `closest` selector). */
+export const InteractiveSelector =
+  'button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="slider"], [tabindex]';

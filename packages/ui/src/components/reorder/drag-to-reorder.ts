@@ -11,6 +11,7 @@ import {
   drag,
   dragEscape,
   frames,
+  InteractiveSelector,
   isEditable,
   on,
   onCleanup,
@@ -177,10 +178,6 @@ const ScrollSpeed = 900;
 /** How long a move may take to show in the list (a host that moves it later) before the focus is let be (ms). */
 const ShownMs = 2000;
 
-/** What in a handle keeps its own press and click (a row's buttons, links, fields): never a drag's start. */
-const Interactive =
-  'button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="slider"], [tabindex]';
-
 /** The nearest box around the list, or the list itself, that scrolls along the axis. */
 function scrollerOf(list: HTMLElement, axis: ReorderAxis): HTMLElement | undefined {
   for (let el: HTMLElement | null = list; el; el = el.parentElement) {
@@ -326,7 +323,7 @@ export function reorderRows(
       const self = h?.closest<HTMLElement>('[data-id]');
       if (!h || !self || self.parentElement !== list) return undefined;
       // a button, a link, a field in the handle keeps its own press and click (looked up within the handle only)
-      const interactive = (e.target as Element).closest(Interactive);
+      const interactive = (e.target as Element).closest(InteractiveSelector);
       if (interactive && interactive !== h && h.contains(interactive)) return undefined;
       const rowHandle = h === self;
       const touch = rowHandle && e.pointerType === 'touch';

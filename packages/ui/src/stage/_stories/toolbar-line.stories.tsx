@@ -47,15 +47,18 @@ export const IdleHide: StoryObj = {
 };
 
 /**
- * A tool with a menu, and a path where nothing is selected.
+ * A tool with a menu, a path where nothing is selected, and tools by drags.
  *
- * Try: rest the pointer on Select and pick another level; turn Level in words on and pick again; pick Draw; press a step
- * of the path; press Select one more, then the ✕; narrow the stage to its least and open its menus.
+ * Try: rest the pointer on Select and pick another level; turn Level in words on and pick again; press a step of the
+ * path; with Select, drag the canvas and click shapes. Pick Draw and drag; press Shift in mid drag; press Escape in mid
+ * drag, then again; change its mode on the chip; hold Space and drag. Pick Erase and drag over shapes. Narrow the stage
+ * to its least and open its menus.
  *
  * What should happen: the level is on Select's corner, its button as square as its neighbors; picking Draw brings its chip
- * after the path and moves no tool; the path and the selection are in one place, in a block as high as the tools';
- * narrow, the path is one button with its steps in a menu.
+ * after the path and moves no tool; the path and the selection are in one place. While Draw or Erase is on, a drag is the
+ * tool's and the canvas does not move; Space gives it back (tapped, the count above goes up by one); the first Escape
+ * cancels the drag and leaves nothing, the next ends the tool, the selection kept.
  */
-export const MenuAndPath: StoryObj = {
-  render: () => story(() => <ThemePair>{() => <LineToolsDemo />}</ThemePair>),
+export const Tools: StoryObj = {
+  render: () => story(() => <LineToolsDemo />),
 };

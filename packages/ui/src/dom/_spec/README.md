@@ -157,7 +157,8 @@ its sections (`dom §2.2`). The code is the truth for how.
   It follows the pointer that started it. It ends on a release (`up`, the only commit), and as a cancel on
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost
   with no button held waits 100 ms for its release on the document (Chrome drops the capture just before it). Why: a
-  release lost to a window switch leaves no listener and no drag on.
+  release lost to a window switch leaves no listener and no drag on. `capture`: its target's listeners in the capture
+  phase, so it has a press before what is in the target.
 - **`dragEscape(document)`** (`drag-escape.ts`): Escape during a drag is the drag's: while one is held (`hold(cancel)` …
   `release()`) the key cancels it, its default prevented, and reaches nothing else, its repeats neither; the next Escape
   is whatever is open's. One listener a document, on the window's capture, there while a gesture that asked for it
