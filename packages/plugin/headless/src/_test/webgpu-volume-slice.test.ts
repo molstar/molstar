@@ -25,13 +25,13 @@ const Peak = Vec3.create(4, 2, 7);
 /** An oblique grid of about 10 Å a cell */
 const Transform = Mat4.fromBasis(Mat4(), Vec3.create(10, 0, 0), Vec3.create(-3, 9, 0), Vec3.create(0, 0, 10));
 
-function createPeakVolume(): Volume {
-  const space = Tensor.Space([N, N, N], [2, 1, 0], Float32Array);
+function createPeakVolume(dimensions = [N, N, N], peak = Peak, transform = Transform): Volume {
+  const space = Tensor.Space(dimensions, [2, 1, 0], Float32Array);
   const data = space.create();
-  space.set(data, Peak[0], Peak[1], Peak[2], 1);
+  space.set(data, peak[0], peak[1], peak[2], 1);
   return {
     grid: {
-      transform: { kind: 'matrix', matrix: Transform },
+      transform: { kind: 'matrix', matrix: transform },
       cells: Tensor.create(space, data),
       stats: { min: 0, max: 1, mean: 0, sigma: 1 },
     },
@@ -45,7 +45,6 @@ function createPeakVolume(): Volume {
 
 describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
   let plugin: HeadlessPluginContext;
-  const volume = createPeakVolume();
 
   beforeAll(async () => {
     if (!WebGPU.module) return;
@@ -83,19 +82,22 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
     return [x / sum, y / sum];
   }
 
+  async function create(
+    volume: Volume,
+    provider: typeof SliceRepresentationProvider | typeof IsosurfaceRepresentationProvider,
+    props: object,
+  ) {
+    const ctx = { graphics: plugin.canvas3d!.graphics, ...plugin.representation.volume.themes };
+    const repr = provider.factory(ctx as never, provider.getParams as never) as VolumeRepresentation<never>;
+    await repr
+      .createOrUpdate({ ...PD.getDefaultValues(provider.getParams(ctx as never, volume)), ...props } as never, volume)
+      .run();
+    return repr;
+  }
+
   it("draws a cell where the cell's isosurface is", { tags: ['medium'] }, async () => {
     const { canvas3d } = plugin;
-    const ctx = { graphics: canvas3d!.graphics, ...plugin.representation.volume.themes };
-    const create = async (
-      provider: typeof SliceRepresentationProvider | typeof IsosurfaceRepresentationProvider,
-      props: object,
-    ) => {
-      const repr = provider.factory(ctx as never, provider.getParams as never) as VolumeRepresentation<never>;
-      await repr
-        .createOrUpdate({ ...PD.getDefaultValues(provider.getParams(ctx as never, volume)), ...props } as never, volume)
-        .run();
-      return repr;
-    };
+    const volume = createPeakVolume();
     const peak = Vec3.transformMat4(Vec3(), Peak, Transform);
     const basis = [0, 1, 2].map((a) => Vec3.create(Transform[4 * a], Transform[4 * a + 1], Transform[4 * a + 2]));
     for (const [name, a, b, c] of [
@@ -116,14 +118,47 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
           },
           0,
         );
-      const isosurface = await create(IsosurfaceRepresentationProvider, { isoValue: Volume.IsoValue.absolute(0.5) });
-      const slice = await create(SliceRepresentationProvider, { dimension: { name, params: Peak[a] } });
+      const isosurface = await create(volume, IsosurfaceRepresentationProvider, {
+        isoValue: Volume.IsoValue.absolute(0.5),
+      });
+      const slice = await create(volume, SliceRepresentationProvider, { dimension: { name, params: Peak[a] } });
       const expected = await middleOf(isosurface, view);
       const at = await middleOf(slice, view);
       isosurface.destroy();
       slice.destroy();
       // half a cell is about 3 pixels
       for (const k of [0, 1]) expect(Math.abs(at[k] - expected[k]), `${name}: ${at} for ${expected}`).toBeLessThan(1);
+    }
+  });
+
+  it('draws a grid one cell thick in every mode', { tags: ['medium'] }, async () => {
+    const { canvas3d } = plugin;
+    const cell = Vec3.create(4, 2, 0);
+    // from where a plane on the box's face falls off it by rounding
+    const flat = Mat4.setTranslation(Mat4.fromScaling(Mat4(), Vec3.create(10, 10, 10)), Vec3.create(0, 0, -71.7));
+    const volume = createPeakVolume([N, N, 1], cell, flat);
+    const peak = Vec3.transformMat4(Vec3(), cell, flat);
+    const view = () =>
+      canvas3d!.camera.setState(
+        {
+          mode: 'orthographic',
+          target: peak,
+          position: Vec3.scaleAndAdd(Vec3(), peak, Vec3.unitZ, 100),
+          up: Vec3.clone(Vec3.unitY),
+          radius: 60,
+          radiusMax: 400,
+        },
+        0,
+      );
+    for (const props of [
+      { mode: 'grid', dimension: { name: 'z', params: 0 } },
+      { mode: 'frame', axis: 'c', offset: 0 },
+      { mode: 'plane', plane: { point: peak, normal: Vec3.create(0, 0, 1) } },
+    ]) {
+      const slice = await create(volume, SliceRepresentationProvider, props);
+      const at = await middleOf(slice, view);
+      slice.destroy();
+      for (const k of [0, 1]) expect(Math.abs(at[k] + 0.5 - Size / 2), `${props.mode}: ${at}`).toBeLessThan(1);
     }
   });
 });

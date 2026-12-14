@@ -141,7 +141,7 @@ function getSlices(transform: Mat4): Partial<SliceProps>[] {
     { mode: 'grid', dimension: { name: 'x', params: Cell[0] } },
     { mode: 'grid', dimension: { name: 'y', params: Cell[1] } },
     { mode: 'grid', dimension: { name: 'z', params: Cell[2] } },
-    { mode: 'frame', axis: 'c', offset: ((Cell[2] - N[2] / 2) * edge) / (diagonal / 2) },
+    { mode: 'frame', axis: 'c', offset: ((Cell[2] - (N[2] - 1) / 2) * edge) / (diagonal / 2) },
     { mode: 'plane', plane: { point: at(Cell[0], Cell[1], Cell[2]), normal: Vec3.create(1, 2, -0.5) } },
   ];
 }
@@ -296,5 +296,66 @@ describe('the cells of a slice', () => {
     const first = Vec3.transformMat4(Vec3(), Vec3(), Grid.getGridToCartesianTransform(range.grid));
     const expected = Vec3.transformMat4(Vec3(), Vec3.create(0, N[1], 0), Skewed);
     expect(Vec3.distance(first, expected)).toBeLessThan(1e-3);
+  });
+
+  it('of a grid one cell thick are drawn in every mode', async () => {
+    const at = Vec3.create(5, 8, 0);
+    for (const axis of [0, 1, 2]) {
+      // the thin axis x, y or z
+      const turn = (v: readonly [number, number, number]) =>
+        Vec3.create(v[(2 - axis + 0) % 3], v[(2 - axis + 1) % 3], v[(2 - axis + 2) % 3]);
+      const dimensions = turn([12, 13, 1]);
+      const peak = turn([at[0], at[1], at[2]]);
+      expect(dimensions[axis]).toBe(1);
+      const base = createPeakVolume(scaled(10));
+      const space = Tensor.Space([...dimensions], [2, 1, 0], Float32Array);
+      const data = space.create();
+      space.set(data, peak[0], peak[1], peak[2], 1);
+      const volume = { ...base, grid: { ...base.grid, cells: Tensor.create(space, data) } };
+      const normal = Vec3.create(axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0);
+      for (const props of [
+        { mode: 'grid', dimension: { name: 'xyz'[axis], params: 0 } },
+        { mode: 'grid', dimension: { name: `relative${'XYZ'[axis]}`, params: 1 } },
+        { mode: 'frame', axis: 'abc'[axis], offset: 0 },
+        { mode: 'plane', plane: { point: Vec3(), normal } },
+      ] as Partial<SliceProps>[]) {
+        const what = `${props.mode}, ${'xyz'[axis]}`;
+        const image = await createSlice(volume, props);
+        const { cell } = getMapping(image);
+        const values = image.valueTexture.ref.value.array;
+        const trim = image.trimType.ref.value !== 0;
+        const cells = new Set<number>();
+        let brightest = -1;
+        for (let i = 0; i < cell.length; ++i) {
+          const g = Vec3.scale(Vec3(), getTexelPosition(image, i), 0.1);
+          if (trim) {
+            const { ref: center } = image.trimCenter;
+            const { ref: scale } = image.trimScale;
+            if ([0, 1, 2].some((a) => Math.abs(g[a] - center.value[a]) > scale.value[a] / 2)) continue;
+          }
+          expect(Number.isNaN(values[i]), what).toBe(false);
+          // on the layer, not on the box's face
+          expect(Math.abs(g[axis]), what).toBeLessThan(1e-3);
+          cells.add(cell[i]);
+          if (brightest < 0 || values[i] > values[brightest]) brightest = i;
+        }
+        expect(cells.size, what).toBe(12 * 13);
+        expect(cell[brightest], what).toBe(space.dataOffset(peak[0], peak[1], peak[2]));
+        expect(values[brightest], what).toBeGreaterThan(0.2);
+      }
+    }
+  });
+
+  it('are sampled by texels larger than a short cell edge where they would be too many', async () => {
+    const transform = Mat4.fromScaling(Mat4(), Vec3.create(100, 100, 0.1));
+    const image = await createSlice(createPeakVolume(transform), {
+      mode: 'plane',
+      plane: { point: Vec3.create(100 * Cell[0], 100 * Cell[1], 0.1 * Cell[2]), normal: Vec3.create(0, 0, 1) },
+    });
+    const { width, height } = image.imageTexture.ref.value;
+    expect([width, height]).toEqual([2048, 2048]);
+    // still over the box
+    const corners = getCorners(image);
+    expect(Vec3.distance(corners[0], corners[1])).toBeGreaterThan(Math.hypot(900, 1000));
   });
 });

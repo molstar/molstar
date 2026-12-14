@@ -33,8 +33,11 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
 - **Past the outer grid points the values are the outer ones'** (a periodic volume's wrap), and the box is cut by the
   image's trim, not by its texels. Why: an interpolated image reads texels outside the box.
 - **A plane's image covers the box**, whatever its transform's scale and skew: a square as wide as the sphere around the
-  box, a texel at most the smallest cell edge. Why: sizes in cells are not lengths, and a texel a length fits one cell
-  size only.
+  box, a texel at most the smallest cell edge, up to 2048 a side and the texel growing past it. Why: sizes in cells are
+  not lengths, and a texel a length fits one cell size only; a cell much shorter along one axis asks for thousands of
+  texels, seconds of sampling and more than some devices' textures take.
+- **A frame turns about the middle of the box**, between the outer grid points. Why: half a cell off, a grid one cell
+  thick has nothing in its middle.
 - **A pick answers the nearest cell**, the lower one halfway between two layers. Why: it is the cell drawn there.
 
 ## 4. A grid's texture

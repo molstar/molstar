@@ -154,10 +154,6 @@ function getSliceBox(grid: Grid) {
   const corner = Mat4.fromTranslation(Mat4(), Vec3.create(-0.5, -0.5, -0.5));
   Mat4.mul(corner, gridToCartn, corner);
   const sphere = Sphere3D.fromDimensionsAndTransform(Sphere3D(), dimensions, corner);
-  // around all corners: a skewed cell's longest diagonal may be any of the four
-  for (const c of sphere.extrema!) {
-    sphere.radius = Math.max(sphere.radius, Vec3.distance(sphere.center, c));
-  }
 
   const trim: Image.Trim = {
     type: 3,
@@ -171,8 +167,14 @@ function getSliceBox(grid: Grid) {
 }
 
 /**
+ * The most texels along a side of a plane's image: a cell much shorter along one axis would ask for thousands, seconds
+ * of sampling and past some devices' textures
+ */
+const MaxImageSize = 2048;
+
+/**
  * The image of a plane, by the rotation `m` whose z axis is the plane's normal and a `point` on it: a square around the
- * box of the slice (`getSliceBox`), a texel at most the grid's smallest cell edge
+ * box of the slice (`getSliceBox`), a texel at most the grid's smallest cell edge, or as large as `MaxImageSize` asks
  */
 function getSamplingInfo(grid: Grid, m: Mat4, point: Vec3): SamplingInfo {
   const { sphere, trim } = getSliceBox(grid);
@@ -185,7 +187,7 @@ function getSamplingInfo(grid: Grid, m: Mat4, point: Vec3): SamplingInfo {
   Mat4.scale(m, m, Vec3.create(side, side, 1));
 
   const cellEdges = Mat4.getScaling(Vec3(), Grid.getGridToCartesianTransform(grid));
-  const size = Math.ceil(side / Math.min(...cellEdges));
+  const size = Math.min(MaxImageSize, Math.ceil(side / Math.min(...cellEdges)));
 
   return { m, width: size, height: size, trim };
 }
@@ -265,7 +267,7 @@ function getSampledImage(
 
       // the nearest cell. A texel just outside the box (within what the interpolation reads) has the value and the cell
       // of the face, so that the outer cells are drawn and picked up to the trim. Halfway between two layers (a frame
-      // through the middle of an odd grid) the lower, not either by rounding
+      // through the middle of an even grid) the lower, not either by rounding
       Vec3.round(cell, Vec3.subScalar(cell, gridCoords, 1e-4));
       Vec3.min(cell, Vec3.max(cell, cell, Vec3.origin), last);
       const isNear = Vec3.distance(cell, gridCoords) < OutsideTexels;
@@ -364,7 +366,8 @@ async function createFrameImage(
   const max = Vec3.create(a, b, c);
   Vec3.transformMat4(min, min, gridToCartn);
   Vec3.transformMat4(max, max, gridToCartn);
-  const center = Vec3.center(Vec3(), max, min);
+  // of the cells drawn, between the outer grid points: the one layer of a grid one cell thick
+  const center = Vec3.transformMat4(Vec3(), Vec3.create((a - 1) / 2, (b - 1) / 2, (c - 1) / 2), gridToCartn);
 
   const major = Vec3();
   const minor = Vec3();
