@@ -190,8 +190,8 @@ export function createVolumeTexture2d(
 
   const itemSize = variant === 'data' ? 1 : 4;
   const count = width * height * itemSize;
-  // half floats converted at the end, all at once
-  const array = type === 'byte' ? new Uint8Array(count) : new Float32Array(count);
+  const array =
+    type === 'byte' ? new Uint8Array(count) : type === 'halfFloat' ? new Uint16Array(count) : new Float32Array(count);
 
   const diff = max - min;
   const [xn, yn, zn] = dim;
@@ -205,13 +205,32 @@ export function createVolumeTexture2d(
   const yn1 = yn - 1;
   const zn1 = zn - 1;
 
+  // half floats converted a row of tiles at a time, from floats of that row alone
+  const band = ynp * width * itemSize;
+  const values = type === 'halfFloat' ? new Float32Array(band) : undefined;
+  const out = (values ?? array) as Uint8Array | Float32Array;
+  let bandRow = 0;
+  const flush = () => {
+    if (!values) return;
+    const start = bandRow * band;
+    const end = Math.min(start + band, count);
+    toHalfFloatArray(values.subarray(0, end - start), (array as Uint16Array).subarray(start, end));
+    values.fill(0);
+  };
+
   for (let z = 0; z < zn; ++z) {
+    const column = Math.floor(((z * xnp) % width) / xnp);
+    const row = Math.floor((z * xnp) / width);
+    if (row !== bandRow) {
+      flush();
+      bandRow = row;
+    }
+    // where converted by rows of tiles, the row's own
+    const rowStart = values ? 0 : row * ynp * width;
     for (let y = 0; y < yn; ++y) {
       for (let x = 0; x < xn; ++x) {
-        const column = Math.floor(((z * xnp) % width) / xnp);
-        const row = Math.floor((z * xnp) / width);
         const px = column * xnp + x;
-        const index = itemSize * (row * ynp * width + y * width + px);
+        const index = itemSize * (rowStart + y * width + px);
         const offset = o(x, y, z);
 
         let value: number;
@@ -222,10 +241,10 @@ export function createVolumeTexture2d(
         }
 
         if (variant === 'data') {
-          array[index] = value;
+          out[index] = value;
         } else {
           if (variant === 'groups') {
-            packIntToRGBArray(offset, array, index);
+            packIntToRGBArray(offset, out, index);
           } else {
             v3set(
               n0,
@@ -243,19 +262,20 @@ export function createVolumeTexture2d(
             v3addScalar(n0, v3scale(n0, n0, 0.5), 0.5);
 
             if (type === 'byte') {
-              v3toArray(v3scale(n0, n0, 255), array, index);
+              v3toArray(v3scale(n0, n0, 255), out, index);
             } else {
-              v3toArray(n0, array, index);
+              v3toArray(n0, out, index);
             }
           }
 
-          array[index + 3] = value;
+          out[index + 3] = value;
         }
       }
     }
   }
 
-  return { array: type === 'halfFloat' ? toHalfFloatArray(array as Float32Array) : array, width, height };
+  flush();
+  return { array, width, height };
 }
 
 /**

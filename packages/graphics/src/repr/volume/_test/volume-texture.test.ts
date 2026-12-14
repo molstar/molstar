@@ -113,13 +113,15 @@ describe('createVolumeTexture3d', () => {
 
 describe('createVolumeTexture2d', () => {
   for (const variant of ['data', 'normals', 'groups'] as const) {
-    it(`has as half floats what it has as floats (${variant})`, () => {
-      const volume = createVolume([7, 5, 6], [2, 1, 0]);
+    it(`has as half floats what it has as floats, in rows of tiles (${variant})`, () => {
+      // tiles in rows of several, the last row part filled
+      const volume = createVolume([7, 5, 23], [2, 1, 0]);
       const floats = createVolumeTexture2d(volume, variant, 1, 'float');
       const halves = createVolumeTexture2d(volume, variant, 1, 'halfFloat');
       expect(halves.array).toBeInstanceOf(Uint16Array);
       expect([halves.width, halves.height]).toEqual([floats.width, floats.height]);
       expect(Array.from(halves.array)).toEqual(Array.from(floats.array, toHalfFloat));
+      expect(halves.height).toBeGreaterThan(2 * 6);
     });
   }
 });
