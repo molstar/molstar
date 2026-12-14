@@ -128,7 +128,15 @@ describe('SphereGrid', () => {
     }
     expect(grid.count).toBe(0);
     for (const cellSize of [0, -1, NaN, Infinity]) expect(() => new SphereGrid(cellSize)).toThrow(RangeError);
-    for (const capacity of [0, -1, NaN, Infinity]) expect(() => new SphereGrid(2, capacity)).toThrow(RangeError);
+    for (const capacity of [-1, NaN, Infinity]) expect(() => new SphereGrid(2, capacity)).toThrow(RangeError);
+  });
+
+  it('takes spheres past the capacity it was made with, none included', () => {
+    const grid = new SphereGrid(2, 0);
+    for (let i = 0; i < 10; ++i) grid.add(10 * i, 0, 0, 1);
+    expect(grid.count).toBe(10);
+    expect(grid.overlaps(90, 0, 0, 1)).toBe(true);
+    expect(grid.overlaps(95, 0, 0, 1)).toBe(false);
   });
 
   it('reaches a sphere as large as its cell takes, at the very distance where they meet', () => {
