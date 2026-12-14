@@ -65,7 +65,7 @@ parts above) against 9 ms for one grid image, repaid after some 15 moves in grid
 ## Decision: a thickness
 
 `slab`, a `MappedStatic` on the slice, `off` by default: `slices` or `angstrom`, each `{ radius, aggregation }`,
-`aggregation` being `mean` (default), `max` or `min`. The radius is what is taken on each side of the slice: `slices`
+`aggregation` being a `SlabAggregation` (exported, the param and its type): `mean` (default), `max` or `min`. The radius is what is taken on each side of the slice: `slices`
 with 2 reads 5 layers, `angstrom` with 10 a slab 20 Å thick.
 
 | Rule | Why |
