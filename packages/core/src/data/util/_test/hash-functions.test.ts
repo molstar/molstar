@@ -12,6 +12,7 @@ import {
   murmurHash3_32,
   murmurHash3_32_fromBytes,
   pcgHash,
+  keyedUniform,
   murmurHash3_128,
   murmurHash3_128_fromBytes,
   PCG,
@@ -243,5 +244,61 @@ describe('pcgHash', () => {
     ]);
     // an input taken modulo 2^32, as a u32
     expect(pcgHash(-1)).toBe(pcgHash(0xffffffff));
+  });
+});
+
+describe('keyedUniform', () => {
+  it('is the nested hash of its arguments over 2^32, in [0, 1)', () => {
+    const rng = new PCG(11);
+    for (let i = 0; i < 1000; ++i) {
+      const [seed, key, draw] = [rng.int(), rng.int(), rng.int()];
+      const u = keyedUniform(seed, key, draw);
+      expect(u).toBe(pcgHash((draw + pcgHash((key + pcgHash(seed)) >>> 0)) >>> 0) / 2 ** 32);
+      expect(u).toBeGreaterThanOrEqual(0);
+      expect(u).toBeLessThan(1);
+    }
+    expect(keyedUniform(1, 2)).toBe(keyedUniform(1, 2, 0));
+    expect(keyedUniform(-1, -2, -3)).toBe(keyedUniform(2 ** 32 - 1, 2 ** 32 - 2, 2 ** 32 - 3));
+  });
+
+  it('draws a key the same in any order', () => {
+    const forward = Array.from({ length: 100 }, (_, k) => keyedUniform(5, k));
+    const backward = Array.from({ length: 100 }, (_, k) => keyedUniform(5, 99 - k));
+    expect(backward.reverse()).toEqual(forward);
+  });
+
+  it('is uniform over keys, over draws and over seeds, and independent between draws', () => {
+    const n = 20_000;
+    const bins = 20;
+    for (const at of [
+      (i: number) => keyedUniform(3, i),
+      (i: number) => keyedUniform(3, 7, i),
+      (i: number) => keyedUniform(i, 7),
+    ]) {
+      const counts = new Array(bins).fill(0);
+      let sum = 0;
+      let squares = 0;
+      for (let i = 0; i < n; ++i) {
+        const u = at(i);
+        sum += u;
+        squares += u * u;
+        counts[Math.floor(u * bins)]++;
+      }
+      const mean = sum / n;
+      // five standard errors of the mean; the variance is 1/12
+      expect(Math.abs(mean - 0.5)).toBeLessThan(5 / Math.sqrt(12 * n));
+      expect(squares / n - mean * mean).toBeCloseTo(1 / 12, 2);
+      // the 99.99th percentile of a chi-square of 19 degrees of freedom is 50.8
+      const chi = counts.reduce((c, k) => c + (k - n / bins) ** 2 / (n / bins), 0);
+      expect(chi).toBeLessThan(50.8);
+    }
+    let product = 0;
+    for (let k = 0; k < n; ++k) product += (keyedUniform(3, k, 0) - 0.5) * (keyedUniform(3, k, 1) - 0.5);
+    expect(Math.abs((12 * product) / n)).toBeLessThan(5 / Math.sqrt(n));
+  });
+
+  it('gives every key its own value', () => {
+    const n = 20_000;
+    expect(new Set(Array.from({ length: n }, (_, k) => keyedUniform(9, k))).size).toBe(n);
   });
 });

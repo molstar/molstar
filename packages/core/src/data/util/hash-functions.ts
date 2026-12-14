@@ -601,6 +601,16 @@ export function pcgHash(v: number): number {
 }
 
 /**
+ * A uniform number in [0, 1) that depends on its arguments only: `pcgHash` nested over the draw, the key and the seed.
+ * Where `PCG` gives a sequence, each draw after the ones before, this has no state: a key draws the same in any order,
+ * and whatever other keys draw. `draw` numbers the draws of one key. The arguments are read as 32-bit unsigned
+ * integers; under one seed and draw no two keys share a value (`pcgHash` is a bijection).
+ */
+export function keyedUniform(seed: number, key: number, draw = 0): number {
+  return pcgHash((draw >>> 0) + pcgHash((key >>> 0) + pcgHash(seed))) / 0x100000000;
+}
+
+/**
  * PCG32 pseudo-random number generator: 64 bits of state, the XSH RR output step, 32 bits a draw
  * (`pcg32_random_r` of https://www.pcg-random.org/, see also https://jcgt.org/published/0009/03/02/).
  * The 64-bit state is two 32-bit halves, without `BigInt`; the seed is the 32-bit `initstate` and the stream is fixed
