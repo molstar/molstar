@@ -32,6 +32,7 @@ import {
   cartoonTargetGeometryPropsChanged,
   createCartoonTarget,
   getCartoonTargetChoice,
+  getCartoonTargetFinest,
   isCartoonTargetGeometry,
   setCartoonTargetLevel,
 } from './cartoon.js';
@@ -768,9 +769,13 @@ export function targetGeometryPropsChanged(
     case 'sites': {
       const choice = getTargetGeometryChoice(target, newProps, graphics);
       if (choice === 'cartoon' || choice === 'cartoon-mesh') {
-        return cartoonTargetGeometryPropsChanged(
-          oldProps as unknown as CartoonTargetProps,
-          newProps as unknown as CartoonTargetProps,
+        const before = oldProps as unknown as CartoonTargetProps;
+        const now = newProps as unknown as CartoonTargetProps;
+        // a tube draws the grid of its quality from the same geometry (`setCartoonTargetLevel`); its surface in a mesh
+        // is of that grid
+        return (
+          cartoonTargetGeometryPropsChanged(before, now) ||
+          (choice === 'cartoon-mesh' && getCartoonTargetFinest(before) !== getCartoonTargetFinest(now))
         );
       }
       if (choice === 'gaussian-surface' || choice === 'gaussian-surface-gpu') {
@@ -1197,6 +1202,14 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
   ): Promise<void> {
     VisualUpdateState.reset(updateState);
 
+    // another device since (`ParticleTargetRepresentation.setGraphics`: a fallback from WebGPU): what the last one
+    // made is not this one's (its arena, its buffers; a tube where this one draws a mesh), and that device is gone
+    if (ctx.graphics && ctx.graphics !== graphics) {
+      graphics = ctx.graphics;
+      geometry = undefined;
+      renderObject = undefined;
+    }
+
     // Marking is per particle, and this visual's location iterator is per particle too
     // (groupCount 1). A structure target's geometry groups are its elements though, so
     // `groupInstance` granularity would index marker data by particle id + element id.
@@ -1345,8 +1358,9 @@ export function createTargetVisual(targetId: number, materialId: number, graphic
       // a color update may have made the colors uniform again
       if (!currentProps || siteColorPropsChanged(currentProps, props) || updateState.updateColor) {
         setTargetSiteColor(target, geometry!, props, renderObject.values);
-        setCartoonTargetLevel(geometry!, props as unknown as CartoonTargetProps, renderObject.values);
       }
+      // the grid drawn is its quality's: another by a change of that alone (nothing made again, no level ranges)
+      setCartoonTargetLevel(geometry!, props as unknown as CartoonTargetProps, renderObject.values);
     }
 
     currentTargetData = data;

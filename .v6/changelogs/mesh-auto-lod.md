@@ -1,5 +1,8 @@
 ## Graphics: levels of detail for meshes
 
+- [Breaking] `PolymerTraceParams` and `PolymerTraceVisual` are exported by
+  `@molstar/graphics/repr/structure/visual/polymer-trace` (were `.../visual/polymer-trace-mesh`'s): the visual is the
+  mesh (`PolymerTraceMeshVisual`) or, with `tryUseGpu` on WebGPU, the tube drawn from the trace's control points.
 - Cartoon: `lodTolerance` (pixels; 0, the default: off) draws a polymer trace at coarser levels of detail, each from
   the distance where it is off by at most that many pixels. 3j3q at the default segments, the whole of it turning
   (WebGPU): 5.5 ms → 0.7 ms a frame; a third more geometry memory.

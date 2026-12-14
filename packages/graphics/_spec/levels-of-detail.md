@@ -40,8 +40,9 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
 - **A view still within a level's region makes it again no sooner than `NearRemakeMs` after the last time; one outside
   it at once.** Why: near a region's edge the level still draws whole, so a view moving on steadily need not make it
   again each time it nears one; outside, the coarser level stands in until it is made.
-- **Not covered**: a view of another camera (a ray pick's) is told as any, and can take levels off and have them made
-  about it.
+- **The drawn view alone is told** (`Renderer.update`'s `tellView`): a pick's update and a ray's (its own camera, a view
+  without an end) tell none. Why: a ray's view would take every finer level off and have it made of all copies; and what
+  a told view sets off (a changed member laid out, a compute pass) ends a pick's open render pass.
 
 ## 3. Held by a host
 
@@ -52,3 +53,21 @@ and, for a particle target, of the copies near the view alone (`repr/particles/r
   frame's) cannot bound what a view sets off here; held, a move costs what it draws.
 - **Not a prop**: a change of props makes the levels again (the coarsest alone meanwhile, §1); a hold changes nothing
   drawn.
+
+## 4. Kept within a memory
+
+- **What the view told last draws is kept and made, over the memory too** (`LevelsOnDemandHost.getMemory`: of the finer
+  levels, the coarsest not counted). Why: the memory bounds what is kept of views left, not what a view shows; a view
+  made coarser to fit is worse than the memory it saves.
+- **What that view does not draw is let go once it is a while since** (`LetGoCooldownMs`), the longest unseen first, an
+  item's finer level before its coarser ones, till under the memory. A while before the view was last told, not before
+  now: a still view tells once, and what it drew then it draws still; it is told again once after the while, for what it
+  left.
+- **A want is of the view told last**: its distance that view's, dropped where no view told it for a while, so what a
+  view passed on the way is not made before what it shows. A level is not let go while a finer one of the item is still
+  to be made, and one whose coarser level is neither held nor wanted is dropped: no turn makes it.
+- **An item forgotten is held by no level** (`LevelsOnDemand.forget`: a store's target replaced in place): a view that
+  draws it has its levels made anew.
+- **What is let go is destroyed**: a surface in the vertex arena gives its pages and triangles back
+  (`destroyTargetGeometry`), after what drew it is told. Why: the memory is the arena's, and a surface only dropped
+  holds it for good.

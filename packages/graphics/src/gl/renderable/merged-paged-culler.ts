@@ -312,7 +312,8 @@ function createPagedShare(
       k[53] = view.coarse?.ortho ? 1 : 0;
       k[54] = view.maxInstances ?? 0;
       k[55] = view.levelCount + (view.rasterRegions ? 16 : 0) + (view.levelNearest ? 32 : 0);
-      for (let i = 0; i < 8; ++i) k[56 + i] = view.levels[i];
+      // of several a member's ranges are its row's (`writeLevelRows`, in `rowsVersion`), the dispatching object's not read
+      for (let i = 0; i < 8; ++i) k[56 + i] = several ? 0 : view.levels[i];
       // of one object every dispatch that gets here culls (its own key decided); of several a view once
       let same = several;
       for (let i = 0; same && i < k.length; ++i) same = k[i] === key[i];

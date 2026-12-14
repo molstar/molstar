@@ -13,7 +13,7 @@ import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { Theme } from '@molstar/graphics/theme/theme';
-import { EmptyLoci, isEmptyLoci, isEveryLoci, type Loci } from '@molstar/model/model/loci';
+import { EmptyLoci, isEmptyLoci, type Loci } from '@molstar/model/model/loci';
 import type { Structure } from '@molstar/model/model/structure';
 import { Representation, type RepresentationContext, type RepresentationParamsGetter } from '../representation.js';
 import type { ObjectSignature } from '@molstar/graphics/gl/precompile';
@@ -23,6 +23,7 @@ import type { StructureParams } from './params.js';
 import { type StructureRepresentation, StructureRepresentationStateBuilder } from './representation.js';
 import type { UnitsRepresentation } from './units-representation.js';
 import { createLevelsOnDemand, type LevelsOnDemandKind } from '../levels-on-demand.js';
+import { createMarkHistory } from '../mark-history.js';
 
 /** What a units representation in levels reads of its kind of geometry (`UnitsLevelsRepresentation`) */
 export interface UnitsLevels<P extends StructureParams> extends LevelsOnDemandKind {
@@ -72,7 +73,7 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
 
   const reprs: UnitsRepresentation<P>[] = [];
   /** the marks set, for the units a level is given later (made unmarked) */
-  let marks: { loci: Loci; action: MarkerAction }[] = [];
+  const marks = createMarkHistory();
 
   /**
    * the levels given the state before they had a structure: its layers bound to one (overpaint, transparency,
@@ -110,7 +111,7 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
         await reprs[j].createOrUpdate(levelProps[j], currentData).runInContext(runtime);
         if (destroyed) return false;
         // the units given it since made unmarked
-        if (added.some((a) => a.level === j)) for (const m of marks) reprs[j].mark(m.loci, m.action);
+        if (added.some((a) => a.level === j)) marks.replay((l, a) => reprs[j].mark(l, a));
       }
       for (let j = 0; j < reprs.length; ++j) geometryState.add(j, reprs[j].geometryVersion);
       geometryState.snapshot();
@@ -212,14 +213,8 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
     getAllLoci: () => reprs[coarsest()].getAllLoci(),
     eachLocation: (cb: LocationCallback) => reprs[coarsest()].eachLocation(cb),
     mark: (loci: Loci, action: MarkerAction) => {
-      // kept for the units a level is given later: all cleared drops the ones before it
-      if (isEveryLoci(loci) && action !== MarkerAction.Toggle) {
-        const highlight = action === MarkerAction.Highlight || action === MarkerAction.RemoveHighlight;
-        marks = marks.filter(
-          (m) => (m.action === MarkerAction.Highlight || m.action === MarkerAction.RemoveHighlight) !== highlight,
-        );
-      }
-      if (action !== MarkerAction.Toggle && reprs.length > 1) marks.push({ loci, action });
+      // kept for the units a level is given later
+      if (reprs.length > 1) marks.record(loci, action);
       let marked = false;
       for (let i = 0, il = reprs.length; i < il; ++i) marked = reprs[i].mark(loci, action) || marked;
       return marked;

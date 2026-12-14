@@ -51,6 +51,7 @@ import { OrderedSet } from '@molstar/core/data/int';
 import { mergeRenderObjectsByType, pickMergedLoci, type MergeableEntry, type MergedEntry } from '../../../merged.js';
 import { now } from '@molstar/core/util/now';
 import { createLevelsOnDemand } from '../../../levels-on-demand.js';
+import { createMarkHistory } from '../../../mark-history.js';
 import {
   getSurfaceLevelCost,
   getSurfaceViewLevels,
@@ -191,7 +192,7 @@ export function ParticleTargetRepresentation(
   type LevelWants = { -readonly [K in keyof MergedWants]: MergedWants[K] } & { ids: number[]; used: boolean };
   const levelWants = new Map<string, LevelWants>();
   /** the marks set, for the visuals a level is given later (made unmarked) */
-  let levelMarks: { loci: ModelLoci; action: MarkerAction }[] = [];
+  const levelMarks = createMarkHistory();
   let occluderGrid: OccluderGrid | undefined;
   let objectsChanged: (() => void) | undefined;
   let destroyed = false;
@@ -353,10 +354,17 @@ export function ParticleTargetRepresentation(
           const indices = getNearIndices(list, info.indices, region, nearPad(e.id), _state.transform, e.id);
           const current = e.visual.particleIndices;
           if (current !== undefined && (indices === current || OrderedSet.areEqual(indices, current))) continue;
-          await e.visual.createOrUpdate({ graphics, runtime }, _theme, info.props[j], list, indices, info.target);
+          await e.visual.createOrUpdate(
+            { graphics, runtime },
+            _theme,
+            withClip(info.props[j]),
+            list,
+            indices,
+            info.target,
+          );
           if (destroyed || drawn !== list) return;
           // its markers and layers are by instance: other instances'
-          for (const m of levelMarks) e.visual.mark(m.loci, m.action);
+          levelMarks.replay((l, a) => e.visual.mark(l as ModelLoci, a));
           if (layers) e.visual.setLayers(toVisualLayers(layers));
           changed = true;
         }
@@ -402,6 +410,27 @@ export function ParticleTargetRepresentation(
     geometryState.snapshot();
   }
 
+  /**
+   * A level's props with the clip of now: an update of the clip alone (`isClipOnly`) sets it on what is drawn, not in
+   * the props the levels were made by, and a level made or made again later is of those
+   */
+  let clipped = new WeakMap<ParticleTargetProps, ParticleTargetProps>();
+  let clippedBy: unknown;
+  function withClip(props: ParticleTargetProps): ParticleTargetProps {
+    const clip = _props.clip;
+    if ((props as { clip?: unknown }).clip === clip) return props;
+    if (clippedBy !== clip) {
+      clipped = new WeakMap();
+      clippedBy = clip;
+    }
+    let p = clipped.get(props);
+    if (!p) {
+      p = { ...props, clip } as ParticleTargetProps;
+      clipped.set(props, p);
+    }
+    return p;
+  }
+
   const onDemand = createLevelsOnDemand(SurfaceLevels, {
     coarsest: () => levelCount - 1,
     getValues: (level, id) =>
@@ -425,14 +454,21 @@ export function ParticleTargetRepresentation(
           targetVisuals.set(key, visual);
         }
         const indices = getLevelIndices(list, item, level, info.indices);
-        await visual.createOrUpdate({ graphics, runtime }, _theme, info.props[level], list, indices, info.target);
+        await visual.createOrUpdate(
+          { graphics, runtime },
+          _theme,
+          withClip(info.props[level]),
+          list,
+          indices,
+          info.target,
+        );
         if (destroyed || drawn !== list) return false;
         const ro = visual.renderObject;
         if (!ro) continue;
         applyState(ro, _state);
         visual.setTransform(_state.transform);
         // made unmarked and without the state's layers
-        for (const m of levelMarks) visual.mark(m.loci, m.action);
+        levelMarks.replay((l, a) => visual.mark(l as ModelLoci, a));
         if (layers) visual.setLayers(toVisualLayers(layers));
         levelEntries.set(key, { visual, renderObject: ro, group: levelGroup(level), id: item, level });
       }
@@ -482,7 +518,7 @@ export function ParticleTargetRepresentation(
     levelEntries.clear();
     baseEntries = [];
     levelWants.clear();
-    levelMarks = [];
+    levelMarks.clear();
     viewLevels = undefined;
     clearNear();
   }
@@ -844,7 +880,7 @@ export function ParticleTargetRepresentation(
         }
       }
       baseEntries = entries.filter((e) => e.level === coarsest);
-      if (count < 2) levelMarks = [];
+      if (count < 2) levelMarks.clear();
 
       // Remove visuals for targets no longer present.
       for (const [tid, visual] of targetVisuals) {
@@ -1235,14 +1271,8 @@ export function ParticleTargetRepresentation(
     if (drawn !== _particles) return false;
     if (expandedVisuals.size > 0) return markExpanded(_particles, loci, action);
     if (levelCount > 1) {
-      // kept for the visuals a level is given later: all cleared drops the ones before it
-      if (isEveryLoci(loci) && action !== MarkerAction.Toggle) {
-        const highlight = action === MarkerAction.Highlight || action === MarkerAction.RemoveHighlight;
-        levelMarks = levelMarks.filter(
-          (m) => (m.action === MarkerAction.Highlight || m.action === MarkerAction.RemoveHighlight) !== highlight,
-        );
-      }
-      if (action !== MarkerAction.Toggle) levelMarks.push({ loci, action });
+      // kept for the visuals a level is given later
+      levelMarks.record(loci, action);
     }
     let changed = false;
     for (const visual of targetVisuals.values()) changed = visual.mark(loci, action) || changed;

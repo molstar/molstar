@@ -1,7 +1,8 @@
 # Particle page store
 
-A slot list's targets drawn as one merged object by store pages (`repr/particles/representation/target/paged.ts`,
-`page-store.ts`), culled and composed on the GPU: a step of the view costs the pages it changes, not the list.
+A slot list's targets drawn as merged objects over the same store pages
+(`repr/particles/representation/target/paged.ts`, `page-store.ts`), culled and composed on the GPU: a step of the view
+costs the pages it changes, not the list.
 
 ## 1. The store
 
@@ -15,7 +16,7 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 ## 2. Members
 
 - **A target a member**: a pool of records, one a target, the last of no geometry, made with headroom (half again the
-  store's members, at least 16, at least the catalog's targets). Why: the object is made once, not as targets arrive.
+  store's members, at least 16, at least the catalog's targets). Why: an object is made once, not as targets arrive.
 - **An object a merge** (`getStoreObjectKey`): a store's members are one index space (a run names a member, a page's
   poses are composed whatever its targets), drawn by several merged objects over the same pages. A member is of one
   object, that of its kind (spheres; a mesh: a structure's or sites' made on the CPU, a shape's own; a trace's tube; a
@@ -77,7 +78,7 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 
 - **What makes it all again**: changed props, size theme or coloring mode, a list that is not the next version of the
   last one, or a known target id given another `ParticleTarget` that the store draws now and did not, or drew and does
-  not (another geometry kind); a new store, its pages, pool and object. The object is made again too where the pool
+  not (another geometry kind); a new store, its pages, pool and objects. The objects are made again too where the pool
   grows past its room. Why: a target the store did not draw has no runs in the blocks written, one it no longer draws
   still has.
 - **What replaces in place**: a known target id given another `ParticleTarget` the store draws as before (a flat
@@ -87,7 +88,7 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
   cleared as a page's written again; a free member it had is filled and centered again at its return. Why: a block's
   poses are composed about its members' centers, and a free member keeps its last target's values for that target's
   return. A list with templates makes all again: its copies are composed with their templates' targets.
-- **What the store drops is disposed**: the object a reset, a grown pool or `destroy` drops is marked disposed
+- **What the store drops is disposed**: an object a reset, a grown pool or `destroy` drops is marked disposed
   (`state.disposed`) when dropped, and nothing draws it after. Why: the passes that hold buffers for an object (the
   sphere raster's kernels, [sphere-raster.md](sphere-raster.md) §2) release them by that flag alone. An update
   interrupted after the drop (a member that fails to build, a cancelled task) leaves nothing of the store drawn until
@@ -106,14 +107,15 @@ A slot list's targets drawn as one merged object by store pages (`repr/particles
 
 ## 5. State
 
-- **Visibility and pickability** are the representation's, set on the object after every update.
-- **The transform** places the object as `Visual.setTransform` places a visual. Its poses stay in the list's frame (the
-  cull composes them as a translation, a uniform scale and a rotation, which a general matrix is not), so the placement
-  is drawn by the object's `uObjectTransform`, the transient transform after it: the vertex stages, the paged cull and
-  the sphere raster apply it, the spheres' radii scaled with the centers by the transform's x axis, as the shaders read
-  an instance's scale. A non-uniform scale is not supported: the radii follow its x axis, the cull its largest
-  (conservative). Its bounds (the last member's) are placed: what fits the camera reads them; the drawn bounds apply the
-  transient part alone (`objectPlacement`, `getDrawnBoundingSphere`). Picks and marks go by slot, unchanged. The store
-  keeps it for the objects it makes later (a reset); the identity by default.
+- **Visibility and pickability** are the representation's, set on every object after every update, and on one made
+  between updates.
+- **The transform** places every object as `Visual.setTransform` places a visual. Its poses stay in the list's frame
+  (the cull composes them as a translation, a uniform scale and a rotation, which a general matrix is not), so the
+  placement is drawn by the object's `uObjectTransform`, the transient transform after it: the vertex stages, the paged
+  cull and the sphere raster apply it, the spheres' radii scaled with the centers by the transform's x axis, as the
+  shaders read an instance's scale. A non-uniform scale is not supported: the radii follow its x axis, the cull its
+  largest (conservative). Its bounds (the last member's) are placed: what fits the camera reads them; the drawn bounds
+  apply the transient part alone (`objectPlacement`, `getDrawnBoundingSphere`). Picks and marks go by slot, unchanged.
+  The store keeps it for the objects it makes later (a reset); the identity by default.
 - **Its occluder grid** is in the list's frame: an object whose `uObjectTransform` is not the identity primes no depth
   pyramid from it.
