@@ -482,37 +482,8 @@ export function createSegmentTexture2d(volume: Volume, set: number[], bbox: Box3
   return textureImage;
 }
 
-/**
- * Create a new tensor that is wrapped by one cell in all dimensions.
- * Reuses the original tensor data with new data accessors.
- * Only intended for isosurface construction.
- */
-export function createWrappedTensor(tensor: Tensor): Tensor {
-  const { space, data } = tensor;
-  const { get, set, add, dataOffset } = space;
-  const [xn, yn, zn] = space.dimensions as Vec3;
-
-  const _dimensions = Vec3.create(xn + 1, yn + 1, zn + 1);
-
-  const _get = (data: Tensor.Data, x: number, y: number, z: number) => get(data, x % xn, y % yn, z % zn);
-  const _set = (data: Tensor.Data, x: number, y: number, z: number, d: number) => set(data, x % xn, y % yn, z % zn, d);
-  const _add = (data: Tensor.Data, x: number, y: number, z: number, d: number) => add(data, x % xn, y % yn, z % zn, d);
-  const _dataOffset = (x: number, y: number, z: number) => dataOffset(x % xn, y % yn, z % zn);
-
-  const _space: Tensor.Space = {
-    ...space,
-    dimensions: _dimensions,
-    get: _get,
-    set: _set,
-    add: _add,
-    dataOffset: _dataOffset,
-  };
-
-  return {
-    data,
-    space: _space,
-  };
-}
+/** `Tensor.createWrapped`: only intended for isosurface construction */
+export const createWrappedTensor = Tensor.createWrapped;
 
 /**
  * Create a new volume that is wrapped by one cell in all dimensions.

@@ -750,4 +750,23 @@ export namespace Tensor {
 
     return Tensor.create(newSpace, tensor.data);
   }
+
+  /**
+   * A rank-3 tensor one cell longer along each axis, its last cells the first ones again: the same data through other
+   * accessors (no `strides`)
+   */
+  export function createWrapped(tensor: Tensor): Tensor {
+    const { space, data } = tensor;
+    const { get, set, add, dataOffset } = space;
+    const [xn, yn, zn] = space.dimensions;
+    const wrapped: Space = {
+      ...space,
+      dimensions: [xn + 1, yn + 1, zn + 1],
+      get: (data, x, y, z) => get(data, x % xn, y % yn, z % zn),
+      set: (data, x, y, z, d) => set(data, x % xn, y % yn, z % zn, d),
+      add: (data, x, y, z, d) => add(data, x % xn, y % yn, z % zn, d),
+      dataOffset: (x, y, z) => dataOffset(x % xn, y % yn, z % zn),
+    };
+    return { space: wrapped, data };
+  }
 }
