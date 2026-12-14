@@ -62,6 +62,26 @@ parts above) against 9 ms for one grid image, repaid after some 15 moves in grid
 
 **Exports.** Images and the tracer draw the same object. Geometry export has no case for images and skips it, as now.
 
+### What the pieces need
+
+| Rule | Why |
+|---|---|
+| The visual's builder says its source, `source(volume, props, theme, graphics)`, compared in `prepareUpdate`; another makes the render object anew and lets the old source go | the source depends on the theme, which `mustRecreate` is not given; `dispose` alone runs only at the end |
+| `Texture` writes at a z offset, on both backends, and the array filled from is not kept. The shared entry is keyed by context, grid and type (`gl/shared-texture.ts` extended, if it can wait for a fill) and holds one promise later visuals await; an aborted or failed fill drops it; a visual destroyed meanwhile lets go on arrival | filled in layers it needs the offset; a kept array is the texture's memory again |
+| A context change moves no shared texture: `transferTextures` passes it by, and its visuals acquire it again | it copies an object at a time: each sharer would hold its own, uncounted |
+| A periodic instance's point of the plane, in its own cell's frame, is data by `aInstance`, written by the hook; the normal is shared | `aTransform` has the cell's and the representation's transforms in one |
+| The position in the grid is computed at the quad's corners in doubles and interpolated; the fragment multiplies by no matrix | at 1e5 Å a float is 0.008 Å apart, and a product loses more |
+| The quad and the bounds are of `[-0.5, n - 0.5]`, and the hook sets the sphere again after the corners | the grid's own sphere cuts the outer cells' halves; the image takes the quad's sphere once the corners change |
+| The CPU image colours a `direct` theme itself, its value over the normalized domain as the palette's index | such a theme has no colour by location: a refused slice would be one flat colour |
+| The slice keeps its count of marks; layers (overpaint and its kin) take 4 bytes a cell and go by instance past a stated bound | clearing one mark would read a marker a cell; 67 MB a layer at 256³ |
+| A builder's flag keeps the picked group under instance granularity | question 4: the pick answers its cell, the marking the whole slice |
+| Prepared pipelines list both sources; the slab's count and aggregation are uniforms | the signatures see neither volume nor theme; scrubbing a radius compiles nothing |
+| A pass that draws no colour skips the slab's reads where the level cuts nothing | picking, depth and marking would each pay the whole slab |
+| The cubic's reads are a smallest cell edge apart along the in-plane axes in frame and plane modes, a cell in grid mode | a skewed or uneven cell has no one spacing |
+
+The CPU image's periodic mapping divides translations by component (`model/volume/volume.ts:517`), wrong in skewed cells:
+mended with it.
+
 ## Decision: a thickness
 
 `slab`, a `MappedStatic` on the slice, `off` by default: `slices` or `angstrom`, each `{ radius, aggregation }`,
@@ -71,12 +91,12 @@ with 2 reads 5 layers, `angstrom` with 10 a slab 20 Å thick.
 | Rule | Why |
 |---|---|
 | Two units, slices and a length | a count is how a tomogram is read, layer by layer; a length means the same in every volume |
-| The whole slab centred on the plane, along the plane's true normal, in all modes | a length means the same in every mode and skewed cell |
+| The whole slab centred on the plane, along the plane's true normal but for grid mode's `slices` | a length means the same in every mode and skewed cell |
 | A radius, not a whole thickness | the slab is centred on the slice chosen whatever the number; a count of layers would have to be odd |
 | `slices`: a whole number, 1 to 31 | at most 63 layers, each read; none is `off`, said one way |
-| In grid mode `slices` reads that many layers of the grid, a stored value each | the aggregate of the data itself, nothing interpolated between layers |
+| In grid mode `slices` steps along the grid's axis, the same cell of each layer, a stored value each | the aggregate of the data itself, nothing interpolated between layers |
 | In frame and plane mode a slice is a smallest cell edge thick, its values interpolated | a tilted plane has no layers |
-| `angstrom`: a sample each half of the smallest cell edge, odd in number, 63 at most, then spread evenly; its greatest radius is half the volume's size | twice a cell misses none; the bound is the shader's loop |
+| `angstrom`: a sample each half of the smallest cell edge, odd in number, 63 at most. For `mean` a wider slab spreads them, its greatest radius half the volume's size; for `max` and `min` the radius ends where they are half an edge apart (15.5 edges) | twice a cell misses none; a spread mean is still near the mean, a spread maximum loses its peaks and flickers as the plane moves; the bound is the shader's loop |
 | The values are aggregated, then coloured and cut by the level; `max` and `min` skip no sample the mean counts | the aggregate of the data, not of colours |
 | With a thickness, reads are linear, or `nearest` if asked | cubic would be 16 reads a sample; a mean already smooths |
 | A sample outside the box is not counted; a periodic one wraps | a face would darken towards 0 |
