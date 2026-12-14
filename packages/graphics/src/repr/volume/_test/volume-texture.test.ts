@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,7 @@ import { Mat4, Tensor, Vec3 } from '@molstar/core/math/linear-algebra';
 import { toHalfFloat } from '@molstar/core/util/number-conversion';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { Volume } from '@molstar/model/model/volume';
-import { createVolumeTexture3d } from '../util.js';
+import { createVolumeTexture2d, createVolumeTexture3d } from '../util.js';
 
 /** a volume of `dim` cells with pseudo-random values, flat (0) where x is below 2 */
 function createVolume(dim: [number, number, number], axisOrder: [number, number, number]): Volume {
@@ -108,4 +109,17 @@ describe('createVolumeTexture3d', () => {
       expect(Array.from(createVolumeTexture3d(volume, 'float').array)).toEqual(Array.from(reference(volume, 'float')));
     }
   });
+});
+
+describe('createVolumeTexture2d', () => {
+  for (const variant of ['data', 'normals', 'groups'] as const) {
+    it(`has as half floats what it has as floats (${variant})`, () => {
+      const volume = createVolume([7, 5, 6], [2, 1, 0]);
+      const floats = createVolumeTexture2d(volume, variant, 1, 'float');
+      const halves = createVolumeTexture2d(volume, variant, 1, 'halfFloat');
+      expect(halves.array).toBeInstanceOf(Uint16Array);
+      expect([halves.width, halves.height]).toEqual([floats.width, floats.height]);
+      expect(Array.from(halves.array)).toEqual(Array.from(floats.array, toHalfFloat));
+    });
+  }
 });

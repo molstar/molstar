@@ -13,7 +13,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { packIntToRGBArray } from '@molstar/core/util/number-packing';
 import { SetUtils } from '@molstar/core/util/set';
 import { Box3D } from '@molstar/core/math/geometry';
-import { toHalfFloat } from '@molstar/core/util/number-conversion';
+import { toHalfFloatArray } from '@molstar/core/util/number-conversion';
 import { clamp } from '@molstar/core/math/interpolate';
 import { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
 import { Tensor } from '@molstar/core/math/linear-algebra/tensor';
@@ -189,13 +189,9 @@ export function createVolumeTexture2d(
   const { width, height } = getVolumeTexture2dLayout(dim, padding);
 
   const itemSize = variant === 'data' ? 1 : 4;
-  const array =
-    type === 'byte'
-      ? new Uint8Array(width * height * itemSize)
-      : type === 'halfFloat'
-        ? new Uint16Array(width * height * itemSize)
-        : new Float32Array(width * height * itemSize);
-  const textureImage = { array, width, height };
+  const count = width * height * itemSize;
+  // half floats converted at the end, all at once
+  const array = type === 'byte' ? new Uint8Array(count) : new Float32Array(count);
 
   const diff = max - min;
   const [xn, yn, zn] = dim;
@@ -221,8 +217,6 @@ export function createVolumeTexture2d(
         let value: number;
         if (type === 'byte') {
           value = Math.round(((data[offset] - min) / diff) * 255);
-        } else if (type === 'halfFloat') {
-          value = toHalfFloat((data[offset] - min) / diff);
         } else {
           value = (data[offset] - min) / diff;
         }
@@ -231,16 +225,7 @@ export function createVolumeTexture2d(
           array[index] = value;
         } else {
           if (variant === 'groups') {
-            if (type === 'halfFloat') {
-              let group = clamp(Math.round(offset), 0, 16777216 - 1) + 1;
-              array[index + 2] = toHalfFloat(group % 256);
-              group = Math.floor(group / 256);
-              array[index + 1] = toHalfFloat(group % 256);
-              group = Math.floor(group / 256);
-              array[index] = toHalfFloat(group % 256);
-            } else {
-              packIntToRGBArray(offset, array, index);
-            }
+            packIntToRGBArray(offset, array, index);
           } else {
             v3set(
               n0,
@@ -259,10 +244,6 @@ export function createVolumeTexture2d(
 
             if (type === 'byte') {
               v3toArray(v3scale(n0, n0, 255), array, index);
-            } else if (type === 'halfFloat') {
-              array[index] = toHalfFloat(n0[0]);
-              array[index + 1] = toHalfFloat(n0[1]);
-              array[index + 2] = toHalfFloat(n0[2]);
             } else {
               v3toArray(n0, array, index);
             }
@@ -274,7 +255,7 @@ export function createVolumeTexture2d(
     }
   }
 
-  return textureImage;
+  return { array: type === 'halfFloat' ? toHalfFloatArray(array as Float32Array) : array, width, height };
 }
 
 /**
@@ -379,11 +360,10 @@ export function createVolumeTexture3d(volume: Volume, type: 'byte' | 'float' | '
   // offsets from strides, not `dataOffset` per cell (polymorphic, seven calls a cell)
   const { data, sx, sy, sz } = getStridedGrid(cells);
   const count = width * height * depth;
-  const array =
-    type === 'byte' ? new Uint8Array(count) : type === 'halfFloat' ? new Uint16Array(count) : new Float32Array(count);
   const diff = max - min;
-  let i = 0;
   if (type === 'byte') {
+    const array = new Uint8Array(count);
+    let i = 0;
     for (let z = 0; z < depth; ++z) {
       for (let y = 0; y < height; ++y) {
         for (let x = 0, offset = z * sz + y * sy; x < width; ++x, offset += sx, ++i) {
@@ -393,14 +373,18 @@ export function createVolumeTexture3d(volume: Volume, type: 'byte' | 'float' | '
     }
     return { array, width, height, depth };
   }
+  const array = type === 'halfFloat' ? new Uint16Array(count) : new Float32Array(count);
+  const layer = width * height;
+  // half floats converted a layer at a time
+  const values = type === 'halfFloat' ? new Float32Array(layer) : undefined;
   for (let z = 0; z < depth; ++z) {
+    const out = values ?? (array as Float32Array).subarray(z * layer, (z + 1) * layer);
+    let i = 0;
     for (let y = 0; y < height; ++y) {
       let offset = z * sz + y * sy;
-      for (let x = 0; x < width; ++x, offset += sx, ++i) {
-        const value = (data[offset] - min) / diff;
-        array[i] = type === 'halfFloat' ? toHalfFloat(value) : value;
-      }
+      for (let x = 0; x < width; ++x, offset += sx, ++i) out[i] = (data[offset] - min) / diff;
     }
+    if (values) toHalfFloatArray(values, (array as Uint16Array).subarray(z * layer, (z + 1) * layer));
   }
   return { array, width, height, depth };
 }
