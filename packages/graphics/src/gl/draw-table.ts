@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ValueCell } from '@molstar/core/util/value-cell';
@@ -31,7 +32,7 @@ export enum DrawFact {
   Emissive = 1 << 7,
   /** `dGeometryType` 'directVolume' */
   DirectVolume = 1 << 8,
-  /** `dGeometryType` 'text' or 'image' */
+  /** `dGeometryType` 'text' or 'image', whose texels have an alpha; not an image opaque as a whole (`imageOpaque`, `uAlpha` 1) */
   TextOrImage = 1 << 9,
   /** `dPointStyle` 'fuzzy' */
   FuzzyPoints = 1 << 10,
@@ -87,6 +88,7 @@ export const DrawFactCells = [
   'emissiveAverage',
   'uEmissive',
   'dGeometryType',
+  'imageOpaque',
   'dPointStyle',
   'dXrayShaded',
   'dTransparentBackfaces',
@@ -219,7 +221,8 @@ export function getCheckFacts(values: Values): number {
   if (values.emissiveAverage.ref.value + values.uEmissive.ref.value > 0) f |= DrawFact.Emissive;
   const geometryType = values.dGeometryType.ref.value;
   if (geometryType === 'directVolume') f |= DrawFact.DirectVolume;
-  if (geometryType === 'text' || geometryType === 'image') f |= DrawFact.TextOrImage;
+  const opaqueImage = geometryType === 'image' && alpha === 1 && !!getValue(values, 'imageOpaque');
+  if (geometryType === 'text' || (geometryType === 'image' && !opaqueImage)) f |= DrawFact.TextOrImage;
   if (geometryType === 'gaussianSplats') f |= DrawFact.GaussianSplats;
   if (getValue(values, 'dPointStyle') === 'fuzzy') f |= DrawFact.FuzzyPoints;
   const xray = getValue(values, 'dXrayShaded');

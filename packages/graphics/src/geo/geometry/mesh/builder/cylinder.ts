@@ -97,14 +97,19 @@ function getCylinder(props: CylinderProps) {
 
 export type BasicCylinderProps = Omit<CylinderProps, 'height'>;
 
+// A cylinder of no length (equal points, a length or scale of 0) adds nothing: it has no direction, its matrix is
+// singular (warned of) and its triangles without area (`geometry.md §1`)
+
 export function addSimpleCylinder(state: MeshBuilder.State, start: Vec3, end: Vec3, props: BasicCylinderProps) {
   const d = Vec3.distance(start, end);
+  if (d === 0) return;
   Vec3.sub(tmpCylinderDir, end, start);
   setCylinderMat(tmpCylinderMat, start, tmpCylinderDir, d, false);
   MeshBuilder.addPrimitive(state, tmpCylinderMat, getCylinder(props));
 }
 
 export function addCylinderFromRay3D(state: MeshBuilder.State, ray: Ray3D, length: number, props: BasicCylinderProps) {
+  if (length === 0 || Vec3.isZero(ray.direction)) return;
   setCylinderMat(tmpCylinderMat, ray.origin, ray.direction, length, false);
   MeshBuilder.addPrimitive(state, tmpCylinderMat, getCylinder(props));
 }
@@ -117,6 +122,7 @@ export function addCylinder(
   props: BasicCylinderProps,
 ) {
   const d = Vec3.distance(start, end) * lengthScale;
+  if (d === 0) return;
   Vec3.sub(tmpCylinderDir, end, start);
   setCylinderMat(tmpCylinderMat, start, tmpCylinderDir, d, true);
   MeshBuilder.addPrimitive(state, tmpCylinderMat, getCylinder(props));
@@ -131,6 +137,7 @@ export function addDoubleCylinder(
   props: BasicCylinderProps,
 ) {
   const d = Vec3.distance(start, end) * lengthScale;
+  if (d === 0) return;
   const cylinder = getCylinder(props);
   Vec3.sub(tmpCylinderDir, end, start);
   // positivly shifted cylinder
@@ -153,6 +160,7 @@ export function addFixedCountDashedCylinder(
   props: BasicCylinderProps,
 ) {
   const d = Vec3.distance(start, end) * lengthScale;
+  if (d === 0) return;
   const isOdd = segmentCount % 2 !== 0;
   const s = Math.floor((segmentCount + 1) / 2);
   let step = d / (segmentCount + 0.5);

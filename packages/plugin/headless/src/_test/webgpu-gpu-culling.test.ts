@@ -733,23 +733,36 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       });
       const canvas = plugin.canvas3d!;
       const r = repr.data!.repr;
-      r.setState({ layer: 'overlay' });
+      r.setState({ layer: 'overlay', occludedAlpha: 1 });
+      // on its objects: a structure's representation does not pass the state on to them
+      const setPickOnly = (value: boolean) => {
+        for (const o of r.renderObjects) o.state.pickOnly = value;
+        canvas.update(r);
+      };
       canvas.update(r);
       canvas.commit(true);
       expect(r.renderObjects.some((o) => isMergedRenderObject(o))).toBe(true);
       const pixelRatio = canvas.graphics.pixelRatio;
       let time = now();
-      let picked: number | undefined;
-      // its culling's kernels may compile after the frame's
-      for (let i = 0; i < 20 && picked === undefined; ++i) {
-        canvas.commit(true);
-        canvas.requestDraw();
-        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-        await canvas.graphics.resources.pending.whenReady();
-        const pick = await canvas.asyncIdentify(Vec2.create(Size / 2 / pixelRatio, Size / 2 / pixelRatio))?.wait();
-        picked = pick?.id.objectId;
-      }
-      expect(picked).toBeGreaterThanOrEqual(0);
+      const pickCenter = async () => {
+        let picked: number | undefined;
+        // its culling's kernels may compile after the frame's
+        for (let i = 0; i < 20 && picked === undefined; ++i) {
+          canvas.commit(true);
+          canvas.requestDraw();
+          canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+          await canvas.graphics.resources.pending.whenReady();
+          const pick = await canvas.asyncIdentify(Vec2.create(Size / 2 / pixelRatio, Size / 2 / pixelRatio))?.wait();
+          picked = pick?.id.objectId;
+        }
+        return picked;
+      };
+      setPickOnly(true);
+      // only picked, first: no frame drew the overlay, the pick culls it for its view
+      expect(await pickCenter()).toBeGreaterThanOrEqual(0);
+
+      setPickOnly(false);
+      expect(await pickCenter()).toBeGreaterThanOrEqual(0);
       plugin.renderer.imagePass.setProps({ overlay: true });
       const { data } = await plugin.getImageRaw({ width: Size, height: Size });
       const background = [data[0], data[1], data[2]];

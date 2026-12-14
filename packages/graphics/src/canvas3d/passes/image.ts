@@ -223,9 +223,10 @@ export class ImagePass {
     /** the effects drawn (a canvas's, `Canvas3D.effects`); none where undefined */
     private readonly effects?: EffectList,
     /**
-     * commits what the scene and overlay hold uncommitted and applies values changed outside an update of their
-     * objects, true where there was any (`Canvas3D.commit`): what pending work `prepare` waits for changed (a
-     * representation updated for a new context adds its objects, an arena surface's count read back)
+     * commits what the scene and overlay hold uncommitted, applies values changed outside an update of their objects
+     * and the marks no frame applied yet, true where there was any (`Canvas3D.commit`): what pending work `prepare`
+     * waits for changed (a representation updated for a new context adds its objects, an arena surface's count read
+     * back)
      */
     private commitScene?: () => boolean,
   ) {
@@ -452,6 +453,8 @@ export class ImagePass {
 
   private getRenderContext(): RenderContext<Camera> {
     Camera.copySnapshot(this._camera.state, this.camera.state);
+    // not in the snapshot: the image cut where the canvas is, cleared as its camera's is (`canvas.md §3`)
+    this._camera.setFixedClip(this.camera.fixedClip);
     Viewport.set(this._camera.viewport, 0, 0, this._width, this._height);
     // a tile: the sub-frustum of the frame's camera its part of the frame sees
     Camera.copyCrop(this._camera.crop, this._crop);

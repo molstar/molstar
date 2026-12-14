@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Ludovic Autin <autin@scripps.edu>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -349,7 +350,8 @@ function getSampledImage(
 
   const isoLevel = clamp(normalize(Volume.IsoValue.toAbsolute(isoValue, stats).absoluteValue, min, max), 0, 1);
 
-  const im = Image.create(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image);
+  // cut by the iso level: its fragments take the object's alpha
+  const im = Image.create(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image, true);
   im.setBoundingSphere(
     Volume.isPeriodic(volume)
       ? Volume.getBoundingSphere(volume, Interval.ofLength(volume.instances.length as Volume.InstanceIndex))
@@ -552,7 +554,8 @@ async function createGridImage(
   const trim = Image.createEmptyTrim();
   const isoLevel = clamp(normalize(Volume.IsoValue.toAbsolute(isoValue, stats).absoluteValue, min, max), 0, 1);
 
-  const im = Image.create(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image);
+  // cut by the iso level: its fragments take the object's alpha
+  const im = Image.create(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image, true);
   im.setBoundingSphere(
     Volume.isPeriodic(volume)
       ? Volume.getBoundingSphere(volume, Interval.ofLength(volume.instances.length as Volume.InstanceIndex))

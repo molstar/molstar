@@ -2,6 +2,7 @@
  * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { Scene } from '@molstar/graphics/gl/scene';
@@ -15,8 +16,11 @@ import type { PassRegistry } from '../passes/pass-set.js';
 import { MarkingPass, type MarkingProps } from '../passes/marking.js';
 import { PostprocessingPass, type PostprocessingProps } from '../passes/postprocessing.js';
 
-/** The overlay layer: while enabled its occlusion reads the transparent depth of the scene (`apply_occlusion`) */
-type OverlayState = { readonly isEnabled: boolean };
+/**
+ * The overlay layer: where drawn its occlusion reads the transparent depth of the scene (`apply_occlusion`); asked for
+ * while it holds objects, a state alone shows one
+ */
+type OverlayState = { readonly hasObjects: boolean };
 
 export type ShaderManagerProps = {
   marking: MarkingProps;
@@ -76,7 +80,7 @@ export class ShaderManager {
       required.push('emissive');
     }
     if (
-      ((overlay.isEnabled ||
+      ((overlay.hasObjects ||
         PostprocessingPass.isTransparentDepthRequired(scene, p.postprocessing, effects?.screen ?? [])) &&
         scene.opacityAverage < 1) ||
       !graphics.capabilities.multipleRenderTargets ||

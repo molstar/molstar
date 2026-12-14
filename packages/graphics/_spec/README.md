@@ -6,9 +6,10 @@ comments cite sections (`effects.md §1`). The code is the truth for how. Open i
 
 | File                                       | What it covers                                                          |
 | ------------------------------------------ | ----------------------------------------------------------------------- |
-| [canvas.md](canvas.md)                     | the canvas's frames: what forces one, what one draws                    |
+| [canvas.md](canvas.md)                     | the canvas's frames: what forces one, what one draws; its images        |
 | [controls.md](controls.md)                 | the trackball: the input it reads, zoom about the target or the pointer |
 | [effects.md](effects.md)                   | the post-processing effects and screen effects: what their params are   |
+| [geometry.md](geometry.md)                 | the geometries: what a builder adds, what is opaque                     |
 | [interaction.md](interaction.md)           | the canvas's interaction events: picks on hover and click, optional     |
 | [levels-of-detail.md](levels-of-detail.md) | levels of detail: nothing dropped by a change of level, near copies     |
 | [marking.md](marking.md)                   | markers and their aggregates: what a mark reads                         |
