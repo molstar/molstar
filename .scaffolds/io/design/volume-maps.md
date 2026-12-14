@@ -16,6 +16,8 @@ whole or through a `FileHandle`, so a server packs a map larger than memory by t
 
 - **Header and values are read apart**: the header (its first 1024 bytes) by itself, a run of values by its offset and
   length (`readCcp4Header`, `readCcp4Slices`). Why: a caller reads a slab at a time, or no values at all.
+- **A result holds its values**: every read is awaited before the file is returned, and a read that fails is the
+  reader's error. Why: a handle's reads may land later, and a map of zeros looks like a map.
 - **Values keep the file's type**: the mode gives the array's type. Why: a 16-bit map is half its size as floats, and
   the texture and the statistics read it as it is.
 - **One exception, by the header's flags**: a map converted from mode 2 to mode 0 (user flags −128 and 127) is scaled
@@ -28,6 +30,7 @@ whole or through a `FileHandle`, so a server packs a map larger than memory by t
 | 0 | signed 8-bit; with the conversion's flags, floats |
 | 1 | signed 16-bit |
 | 2 | 32-bit floats |
+| 6 | unsigned 16-bit |
 | 3, 4 | refused: complex |
 | 16 | refused: three bytes a voxel |
 
@@ -53,5 +56,6 @@ the converted ones say so in their header, and are the one exception.
 
 | Decision | Where |
 |---|---|
-| Header and values read apart | io › Readers: the contract |
-| Values keep the file's type; the exception; the byte order | design-only: the format's own table, read in the parser |
+| Header and values read apart; every read awaited | io › Readers: the contract |
+| Values keep the file's type; the exception | io › Readers: the contract |
+| The byte order | design-only: the format's own table, read in the parser |
