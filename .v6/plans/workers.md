@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Proposed**: no worker in the project yet. The first use: a dropped particle pack read off the main thread
+- **Proposed**: the first use that needs no Mol\* code: a dropped particle pack read off the main thread
   ([particle-tiles.md](particle-tiles.md) 10f2). What any worker needs (how it is built and found, its fallback, its
   messages, its tests) settled here once, before that use.
 - **A minimal inline worker tried** (a dropped file's reads alone: its `Blob.slice` and `arrayBuffer` in the worker,
@@ -18,6 +18,7 @@
   that, the file's reading on the main thread: `Blob.slice` about 120 ms (a read's call), `Blob.arrayBuffer` about
   190 ms, their garbage about 100 ms; the steps' own stages about 8 ms of such a frame. Reads merged wider or kept
   as views do not change the frames (particle-tiles.md 10f2). A tile's decoding is views over its bytes: nothing.
+- **In use**: an isosurface of a plain array, by whoever makes a worker for it (below).
 - **Later uses** (not planned here): reads of a URL's ranges; parsing and other work that imports Mol\* code.
 
 ## Where a worker must work, or step aside
@@ -40,6 +41,15 @@
    imports Mol\* modules. Recognized by Vite and webpack 5, not by esbuild without a plugin; none in an IIFE build (no
    `import.meta`): the Viewer's would need its URL given.
 3. **A URL given**: an app builds a worker entry and passes its URL (a plugin config); a library's user hosts it.
+
+**Decided for work that imports Mol\* code** (the isosurface, `isosurface-worker.ts` in core's
+`math/geometry/marching-cubes/`): 2 and 3, and the packages start no worker. A package exports the worker's side as one
+call over any port (`serveIsosurface(self)`) and a client over the worker its user made. An app built here names its
+workers in its manifest (`molstar.workers`: output name to entry, `scripts/esbuild/workers.mjs`): each one classic,
+self-contained script beside the app, started by its URL from the page; a bundler's user writes the module of that one
+call and starts it as the bundler does; Node's serves `parentPort`. Why: `new URL(…, import.meta.url)` in a library is
+read by some bundlers and not others, and an IIFE has no `import.meta`; an inlined script needs `worker-src blob:` and
+would be in every bundle.
 
 **Proposed**: 1 for work that needs no Mol\* code (the pack's reads: `Blob.slice`, `arrayBuffer`, the ranges' merging,
 a few dozen lines), with the main thread as the fallback; 2 or 3 taken up when a worker needs Mol\* code, decided

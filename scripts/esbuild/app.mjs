@@ -14,7 +14,9 @@ import https from 'node:https';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sassPlugin } from 'esbuild-sass-plugin';
 import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
+import { sourceJsExtensionPlugin } from './source-js-extension.mjs';
 import { startBytes } from './start-closure.mjs';
+import { getWorkerOptions } from './workers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -173,21 +175,6 @@ function moduleRelativeImagesPlugin(outdir) {
     },
   };
 }
-const sourceJsExtensionPlugin = {
-  name: 'molstar-source-js-extension',
-  setup(build) {
-    build.onResolve({ filter: /^\./ }, (args) => {
-      if (!args.path.endsWith('.js')) return null;
-      const file = path.resolve(args.resolveDir, args.path);
-      if (fs.existsSync(file)) return null;
-      for (const ext of ['.ts', '.tsx']) {
-        const source = file.slice(0, -'.js'.length) + ext;
-        if (fs.existsSync(source)) return { path: source };
-      }
-      return null;
-    });
-  },
-};
 /**
  * zod's `locales` namespace (62 translations, ~260 kB) is re-exported whole and the AI SDKs import zod as a namespace, so
  * the assistant's chunk would carry all of them. Nothing here picks a locale: the namespace is English only (the
@@ -323,6 +310,16 @@ async function buildPackage(rawPkg, variant) {
         await fs.promises.writeFile(path.join(outdir, `${name}.meta.json`), JSON.stringify(result.metafile));
       }
     }
+  }
+  // `workers`: output names to entries, each a worker's script beside the app (`workers.mjs`), found by its URL from the
+  // page as `images/` are. The single file (above) has none of its own: its page may give it one's URL.
+  for (const [name, entry] of Object.entries(cfg.workers ?? {})) {
+    const workerOptions = getWorkerOptions(options, path.resolve(dir, entry), path.join(outdir, name));
+    if (dev) {
+      const ctx = await esbuild.context(workerOptions);
+      await ctx.watch();
+      contexts.push(ctx);
+    } else await esbuild.build(workerOptions);
   }
   // Size budgets (app.md §1): a production build fails when a file outgrows its budget (bytes: the app's `budgets.json`,
   // else `molstar.budgets`). An ESM entry's budget is on what loads at start: the entry (a stub of imports) and every chunk it imports statically.
