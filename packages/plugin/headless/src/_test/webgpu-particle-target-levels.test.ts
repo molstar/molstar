@@ -45,7 +45,8 @@ const Tolerance = 0.5;
 /**
  * The particles of a test whose views are by the list's own size (its radius, a copy in it) and that holds on a part of
  * the list as on the whole: every frame draws every copy, and CI's software renderer took a minute or two a test with
- * the 300 (a mesh made on the CPU at each). The tests that count the copies of a level keep the whole list.
+ * the 300 (a mesh made on the CPU at each). The tests that count the copies of a level, or the levels a view inside a
+ * copy makes, keep the whole list: on CI a view made the coarsest level alone on the part.
  */
 const Part = 60;
 /** how far a copy of a target's sites is off the one before (Å): `createPack` */
@@ -509,7 +510,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'makes the finer levels of a Gaussian surface target made on the GPU as a view comes near a copy',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene(Part);
+      const { plugin, errors, draw } = await createScene();
       try {
         const gaussian = (structure: object, distances: number[], rounds = 1, pause = 0) =>
           draw(
@@ -682,10 +683,15 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'draws a molecular surface target made on the GPU as the one made on the CPU, its finer levels as a view comes near',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene(Part);
-      try {
-        const molecular = (structure: object, distances: number[], rounds = 1) =>
+      type Scene = Awaited<ReturnType<typeof createScene>>;
+      const surface =
+        ({ draw }: Scene) =>
+        (structure: object, distances: number[], rounds = 1) =>
           draw({ quality: 'custom', resolution: 1, ...structure }, distances, {}, [0], 'molecular-surface', rounds);
+      // made two ways, on a part of the list: the CPU's mesh at every copy is most of a frame
+      const part = await createScene(Part);
+      try {
+        const molecular = surface(part);
         const views = [2.5, 0.25];
         const cpu = await molecular({ lodTolerance: 0, tryUseGpu: false }, views);
         const gpu = await molecular({ lodTolerance: 0, tryUseGpu: true }, views);
@@ -703,6 +709,15 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           // the same surface but for its edges (the vertices not shared)
           expect(apart).toBeLessThan(drawn * 0.05);
         });
+        expect(part.errors).toEqual([]);
+      } finally {
+        part.plugin.dispose();
+      }
+      // the levels on the whole list: which of them a view makes goes by the copies around it
+      const scene = await createScene();
+      const { plugin, errors } = scene;
+      try {
+        const molecular = surface(scene);
         const far = 8;
         const grids = GaussianSurfaceTargetGpuLevelGrids;
         const coarse = (await molecular({ lodTolerance: 0, resolution: grids[grids.length - 1] }, [far])).images;
