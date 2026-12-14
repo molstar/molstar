@@ -31,6 +31,7 @@ import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
 import { RelionStarParticlesProvider } from '@molstar/plugin/state/formats/particles/star';
 import { ParticleListWithTargets } from '@molstar/plugin/state/transforms/particles/ops';
 import { ParticlesRepresentation3D } from '@molstar/plugin/state/transforms/particles/representation';
+import { defaultImagePassParams } from '@molstar/plugin-headless/screenshot';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -44,8 +45,12 @@ const Tolerance = 0.5;
 /** how far a copy of a target's sites is off the one before (Å): `createPack` */
 const CopyStep = 12;
 
-/** 300 particles with crambin as their target, drawn as blob surfaces of `structure` (the target params) */
-async function createScene() {
+/**
+ * 300 particles with crambin as their target, drawn as blob surfaces of `structure` (the target params); the list's
+ * first `particles` alone where a test is about a target, not the copies: every frame draws every copy (a tube of 48
+ * chains at 300 particles is seconds a frame on a software renderer, as CI's)
+ */
+async function createScene(particles?: number) {
   const spec = DefaultPluginSpec();
   const plugin = await createWebGPUPlugin(
     { ...spec, registry: [...(spec.registry ?? []), ...ParticlesRegistry] },
@@ -58,11 +63,15 @@ async function createScene() {
   device?.addEventListener('uncapturederror', (e) => errors.push((e as GPUUncapturedErrorEvent).error.message));
   // by distance (orthographic: one level for all, by the zoom)
   canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+  const rows = readExample('particles/relion-subtomo.star').toString().split('\n');
+  // the particles' rows: the first of nine columns on
+  const first = rows.findIndex((row) => row.split('\t').length === 9);
   const star = await plugin.builders.data.rawData({
-    data: readExample('particles/relion-subtomo.star').toString(),
+    data: particles === undefined ? rows.join('\n') : `${rows.slice(0, first + particles).join('\n')}\n`,
     label: 'star',
   });
   const { list } = await RelionStarParticlesProvider.parse(plugin, star);
+  if (particles !== undefined) expect(list.cell!.obj!.data.count).toBe(particles);
   const targetId = list.cell!.obj!.data.targetInfo.keys().next().value!;
   const file = Asset.File(new File([readExample('1crn.cif')], '1crn.cif'));
   const withTargets = await plugin
@@ -143,7 +152,7 @@ async function createScene() {
   };
 
   let time = now();
-  const image = async () => {
+  const ticks = async () => {
     for (let k = 0; k < 6; ++k) {
       canvas.commit(true);
       canvas.requestDraw();
@@ -151,8 +160,25 @@ async function createScene() {
       await canvas.graphics.resources.pending.whenReady();
       await new Promise((resolve) => setTimeout(resolve, 2));
     }
-    await plugin.getImageRaw({ width: Size, height: Size });
-    return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
+  };
+  // The image pass' samples (16 by default, the scene drawn once each): all of them for the image a test reads, one
+  // for a frame drawn for what it makes alone. Every frame draws every copy, which a software renderer (CI's) does in
+  // tenths of a second: with every frame at 16 samples a test took minutes there.
+  const multiSample = defaultImagePassParams().multiSample!;
+  const raw = (samples: boolean) => {
+    plugin.renderer.imagePass.setProps({ multiSample: { ...multiSample, mode: samples ? 'on' : 'off' } });
+    return plugin.getImageRaw({ width: Size, height: Size });
+  };
+  /** the view drawn by the canvas and the image pass, until what they make of it is made: no image read */
+  const settle = async () => {
+    await ticks();
+    await raw(false);
+    await raw(false);
+  };
+  const image = async () => {
+    await ticks();
+    await raw(false);
+    return Array.from((await raw(true)).data);
   };
   let center: Vec3 | undefined;
   let radius = 0;
@@ -211,7 +237,7 @@ async function createScene() {
         sizeTheme: { name: 'particle-size', params: { scale: 1, defaultSize: 50 } },
       } as never)
       .commit();
-    await image();
+    await settle();
     if (!center) {
       center = Vec3.clone(canvas.boundingSphere.center);
       radius = canvas.boundingSphere.radius;
@@ -231,7 +257,7 @@ async function createScene() {
     if (distances.length === 0) {
       for (const particle of particles) {
         setInside(particle);
-        for (let k = 1; k < rounds; ++k) await image();
+        for (let k = 1; k < rounds; ++k) await settle();
         images.push(await image());
       }
     }
@@ -244,7 +270,7 @@ async function createScene() {
         position: Vec3.add(Vec3(), center, Vec3.create(0, 0, radius * d)),
         up: Vec3.create(0, 1, 0),
       });
-      for (let k = 1; k < rounds; ++k) await image();
+      for (let k = 1; k < rounds; ++k) await settle();
       images.push(await image());
     }
     let first: number[] | undefined;
@@ -268,7 +294,7 @@ async function createScene() {
         radiusMax: d / 2,
       });
       first = await frame();
-      for (let k = 0; k < 4; ++k) await image();
+      for (let k = 0; k < 4; ++k) await settle();
       settled = await frame();
     }
     // the objects drawn at the end: of a kind, as many
@@ -338,7 +364,7 @@ async function createScene() {
       .to(source)
       .apply(ParticlesRepresentation3D, { type: typeParams(structure), sizeTheme } as never)
       .commit();
-    await image();
+    await settle();
     const at = GridPositions.get(list.cell!.obj!.data.coordinates, particle, Vec3()) as Vec3;
     canvas.camera.setState({
       target: at,
@@ -347,7 +373,7 @@ async function createScene() {
       radius: 30,
       radiusMax: 30,
     });
-    for (let k = 0; k < 4; ++k) await image();
+    for (let k = 0; k < 4; ++k) await settle();
     const passes = plugin.renderer.canvas3dContext!.passes;
     const frame = async () => {
       // what is compiled for a frame: one waiting for it draws nothing, the canvas showing the one before
@@ -370,7 +396,7 @@ async function createScene() {
     const during: number[] = [];
     for (let k = 0; k < 400 && !done; ++k) during.push(await frame());
     await update;
-    for (let k = 0; k < 4; ++k) await image();
+    for (let k = 0; k < 4; ++k) await settle();
     const after = await frame();
     await plugin.build().delete(repr.ref).commit();
     return { before, during, after };
@@ -388,7 +414,7 @@ async function createScene() {
         sizeTheme: { name: 'particle-size', params: { scale: 1, defaultSize: 50 } },
       } as never)
       .commit();
-    await image();
+    await settle();
     const at = GridPositions.get(list.cell!.obj!.data.coordinates, particle, Vec3()) as Vec3;
     canvas.camera.setState({
       target: at,
@@ -397,7 +423,7 @@ async function createScene() {
       radius: 30,
       radiusMax: 30,
     });
-    for (let k = 0; k < 4; ++k) await image();
+    for (let k = 0; k < 4; ++k) await settle();
     const picks: { group: number; loci: unknown; position: Vec3 }[] = [];
     const data = repr.cell!.obj!.data.repr as { getLoci(id: unknown): unknown };
     for (let y = 4; y < Size; y += 8) {
@@ -752,7 +778,8 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
       tags: ['medium'],
     },
     async () => {
-      const { plugin, errors, updating } = await createScene();
+      // a copy's frames while its target's levels are made again: a part of the list around it
+      const { plugin, errors, updating } = await createScene(30);
       try {
         const gpu = { quality: 'custom', resolution: 1, lodTolerance: Tolerance, tryUseGpu: true };
         for (const [type, structure, change] of [
@@ -971,7 +998,8 @@ describe.skipIf(!WebGPU.module)("a particle target's cartoon on WebGPU", () => {
       tags: ['medium'],
     },
     async () => {
-      const { plugin, errors, picking, list, structure } = await createScene();
+      // the picks on one copy: a part of the list around it
+      const { plugin, errors, picking, list, structure } = await createScene(30);
       try {
         // an element's index in the structure (its units' elements one after the other): its atom's name
         const names: string[] = [];
@@ -1067,7 +1095,8 @@ describe.skipIf(!WebGPU.module)("a particle target's cartoon on WebGPU", () => {
   it('draws a sites target whose trace is over 2,048 points as one tube, as its chains in two traces', {
     tags: ['medium'],
   }, async () => {
-    const { plugin, errors, createPack, image, list } = await createScene();
+    // a few copies: the trace is the target's, whatever the copies
+    const { plugin, errors, createPack, image, list } = await createScene(2);
     try {
       const canvas = plugin.canvas3d!;
       // 48 chains of 46 points: one tube

@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
+import { defaultImagePassParams } from '@molstar/plugin-headless/screenshot';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
 import { ParticlesRepresentation3D } from '@molstar/plugin/state/transforms/particles/representation';
@@ -40,11 +41,15 @@ const Size = 128;
  */
 async function render(type: string, structure: object, distance: number) {
   const spec = DefaultPluginSpec();
+  const imagePass = defaultImagePassParams();
   const plugin = await HeadlessPluginContext.create(
     { gl: glModule! },
     { ...spec, registry: [...(spec.registry ?? []), ...ParticlesRegistry] },
     { width: Size, height: Size },
-    { backend: 'webgl' },
+    // One sample an image, not the image pass' 16 (the scene drawn once each): the pixels are counted, not compared, and
+    // every frame draws the 300 copies, which a software renderer (CI's) does in about a second (at 16 samples the
+    // test took minutes there).
+    { backend: 'webgl', imagePass: { ...imagePass, multiSample: { ...imagePass.multiSample!, mode: 'off' } } },
   );
   try {
     await plugin.init();
