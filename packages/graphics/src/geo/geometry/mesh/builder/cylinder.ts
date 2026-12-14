@@ -98,7 +98,7 @@ function getCylinder(props: CylinderProps) {
 export type BasicCylinderProps = Omit<CylinderProps, 'height'>;
 
 // A cylinder of no length (equal points, a length or scale of 0) adds nothing: it has no direction, its matrix is
-// singular (warned of) and its triangles without area
+// singular (warned of) and its triangles without area (`geometry.md §1`)
 
 export function addSimpleCylinder(state: MeshBuilder.State, start: Vec3, end: Vec3, props: BasicCylinderProps) {
   const d = Vec3.distance(start, end);

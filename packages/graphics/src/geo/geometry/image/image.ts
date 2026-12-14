@@ -69,7 +69,7 @@ interface Image {
 
   /**
    * Whether every fragment drawn is as opaque as the object: no texel drawn has an alpha below 1, or an iso level cuts
-   * the image (its fragments then take the object's alpha). Said by what makes the image, never read from its texels
+   * the image (its fragments then take the object's alpha). Said by what makes the image, never read from its texels (`geometry.md §2`)
    */
   readonly opaque: ValueCell<boolean>;
 

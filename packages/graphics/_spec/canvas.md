@@ -1,6 +1,7 @@
 # Canvas
 
-The canvas (`canvas3d/canvas3d.ts`): its frame loop, what draws a frame and what a frame draws.
+The canvas (`canvas3d/canvas3d.ts`): its frame loop, what draws a frame and what a frame draws, and what an image of it
+takes from it.
 
 ## 1. Frames
 
@@ -15,3 +16,36 @@ The canvas (`canvas3d/canvas3d.ts`): its frame loop, what draws a frame and what
   draw no scene), and where the bounds change (the camera's planes were fitted before the event: the forced frame fits
   them again). An update needing new programs holds the frames until they are ready, and the hold's release asks for a
   frame.
+
+## 2. The overlay and the screen layer
+
+- **The overlay's passes run only where it draws** (`OverlayHelper.isEnabled`): an object of it is visible and drawn by
+  a colour pass, or is picked through the scene's depths, which its picking has of the last draw (`occluderDepth`). Why:
+  the overlay asks for the scene in textures and, over a transparent scene, for its front transparent depth; an object
+  kept hidden between uses would ask for them in every frame.
+- **Read from the rows of its scene's draw table**, not from a count nor a synced copy. Why: the rows follow a state or
+  a value at once, so an object shown draws in the next frame whatever told the canvas, with no order of syncing to
+  keep.
+- **Asked of it apart**: what picks (`isPicked`: also pick-only objects and those of alpha 0) and what it holds
+  (`hasObjects`). Why: an object that draws nothing may still be picked.
+- **Prepared both ways**: while it holds objects, preparing plans the frames with it drawn and without it; a state that
+  turns it on or off with nothing prepared since the last commit holds the frames until what they need is ready. Why:
+  the scene itself then draws into other targets, and its draws would be skipped for a frame while those pipelines
+  compile. The targets only the other way needs are not kept (`PassTargets.releaseUnused`).
+- **The scale line's unit is a param** (`ScaleLineParams.unit`): Å, nm, or by the length (`auto`). Why: a figure's units
+  are its author's, one over several views of different scales.
+
+## 3. Images
+
+An image pass (`ImagePass`, `Canvas3D.getImagePass`) draws the canvas's scene with its own camera, targets and props.
+
+- **The canvas's camera at each render**: its snapshot and its fixed clip (`Camera.setFixedClip`), cleared with it. Why:
+  an image shows what the canvas shows; copied apart, as in the snapshot a clip a host fixed would be saved and restored
+  with every state.
+- **Marks no frame applied yet are applied before an image**, and the canvas draws its next frame with them. Why: a
+  canvas without frames (headless) applies them nowhere else.
+- **Its props are its caller's**: the viewport's screenshot and the headless one give it the canvas's post-processing
+  and marking (an image pass made with a marking of its own keeps it, headless). Why: a mark is part of what the canvas
+  shows; a preview or an export may want another.
+- **The headless canvas's camera is orthographic by default** (`defaultCanvas3DParams`), where the viewer's is
+  perspective. Why: another would change every image taken with the defaults; it is said there instead.
