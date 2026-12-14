@@ -11,6 +11,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Model } from '@molstar/model/model/structure';
 import { GlobalModelTransformInfo } from '@molstar/model/model/structure/model/properties/global-transform';
 import { Volume } from '@molstar/model/model/volume';
+import { getVolumeServerHeaderUrl } from '@molstar/model/formats/volume/volume-server';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
 import { VolumeRepresentation3DHelpers } from '@molstar/plugin/state/transforms/volume/representation-helpers';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -20,7 +21,6 @@ import { RuntimeContext, Task } from '@molstar/core/task';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { deepEqual } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { urlCombine } from '@molstar/core/util/url';
 import { PluginConfig } from '@molstar/plugin/config';
 import { VolumeStreaming } from './behavior.js';
 import { VolumeServerHeader, VolumeServerInfo } from './model.js';
@@ -252,7 +252,10 @@ const CreateVolumeStreamingInfo = PluginStateTransform.BuiltIn({
         const emDefaultContourLevel = e.source.name === 'em' ? e.source.params.isoValue : Volume.IsoValue.relative(1);
         await taskCtx.update('Getting server header...');
         const header = (await plugin
-          .fetch({ url: urlCombine(params.serverUrl, `${e.source.name}/${dataId.toLocaleLowerCase()}`), type: 'json' })
+          .fetch({
+            url: getVolumeServerHeaderUrl({ serverUrl: params.serverUrl, source: e.source.name, id: dataId }),
+            type: 'json',
+          })
           .runInContext(taskCtx)) as VolumeServerHeader;
         entries.push({
           dataId,
