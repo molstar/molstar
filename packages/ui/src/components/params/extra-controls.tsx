@@ -23,6 +23,7 @@ import {
   setAttr,
   setStyle,
   setText,
+  uniqueId,
   watch,
 } from '../../dom/index.js';
 import { state } from '../../state.js';
@@ -40,21 +41,45 @@ import { classes as form } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
 import type { ParamsFormLabels } from './labels.js';
 import { formatNumber, frameInput, holdNumber, NumberInput, setValue, showNumber } from './number-input.js';
+import { describeBy } from './params-place.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
 /**
  * A form row: the label (its text and help) on the label column, the control on the value column (styles §5); a `note` is
- * a muted line under the value, never beside it. An app's own row goes in a `FormGroup`, among the forms there: on their
- * columns and inset.
+ * a muted line under the value, never beside it, and describes the row's controls for a reader (`aria-describedby`, as
+ * a generated row's reason does). An app's own row goes in a `FormGroup`, among the forms there: on their columns and
+ * inset.
  */
 export function Row(props: { head: Child; children: Child; note?: Child }) {
+  const control = (<div class={form.control}>{props.children}</div>) as HTMLElement;
+  const noteId = props.note === undefined ? undefined : uniqueId('msui-row-note');
+  if (noteId) describeControls(control, noteId);
   return (
     <div class={form.row} data-field="">
       <span class={form.label}>{props.head}</span>
-      <div class={form.control}>{props.children}</div>
-      {props.note === undefined ? null : <div class={form.fieldNote}>{props.note}</div>}
+      {control}
+      {noteId === undefined ? null : (
+        <div class={form.fieldNote} id={noteId}>
+          {props.note}
+        </div>
+      )}
     </div>
   );
+}
+
+/** The controls of `el`, now and as they are drawn, described by `id`; not what one floats (a select's options). */
+function describeControls(el: HTMLElement, id: string) {
+  const apply = () => {
+    for (const c of el.querySelectorAll('button, input, textarea, select, [tabindex]')) {
+      const floats = c.closest('[popover], [role="listbox"]');
+      if (!floats || !el.contains(floats)) describeBy(c, id, true);
+    }
+  };
+  apply();
+  if (typeof MutationObserver === 'undefined') return;
+  const observer = new MutationObserver(apply);
+  observer.observe(el, { childList: true, subtree: true });
+  onCleanup(() => observer.disconnect());
 }
 
 /**

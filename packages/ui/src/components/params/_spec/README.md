@@ -36,8 +36,8 @@ code's comments.
 - **An app's own rows among a form's** (`Row`, in a `FormGroup` or its section): on the forms' columns and inset, so
   their labels, values and lines are one with the generated rows', side by side and stacked. **A line under a row** (its
   error, why it is disabled, an own row's `note`) is under its value: on the value column, or from the row's start where
-  the value goes under its label. Why: a line a column off reads as another row's, and one beside the value takes the
-  value's width.
+  the value goes under its label; a `note` describes its row's controls (`aria-describedby`), as a reason does. Why: a
+  line a column off reads as another row's, and one beside the value takes the value's width.
 - **A row that wraps**: a row whose control holds three number fields (`data-wide` on the control: a vector's; an
   interval's pair and a slider are narrow enough to stay) is beside its label while the form is 300 px or more, under
   it, the label whole (no cap, never cut before it wraps), when narrower; a container query on the form

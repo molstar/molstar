@@ -14,10 +14,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { flush, render, Show } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
+import { state } from '../../../state.js';
+import { Select } from '../../select/select.js';
 import { Row } from '../extra-controls.js';
-import { FormGroup, ParamsForm } from '../params-form.js';
+import { FormGroup, NumberField, ParamsForm } from '../params-form.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -49,6 +51,33 @@ describe('FormGroup', () => {
     expect(flat).toMatch(
       /@container \(width < 220px\) \{ \.field > :is\(\.fieldError, \.fieldNote\), \.row > \.fieldNote \{ grid-column: 1 \/ -1;/,
     );
+  });
+
+  it('an own row’s note describes its controls, also one drawn later, beside what they have; not a list one floats', async () => {
+    const box = document.createElement('div');
+    document.body.append(box);
+    const more = state(false);
+    const options = ['a', 'b'].map((v) => [v, v] as const);
+    const dispose = render(
+      () => (
+        <Row head="Width" note="Half at the ends.">
+          <NumberField value={2} unit="Å" aria-label="Width" onChange={() => {}} />
+          <Select options={options} value="a" aria-label="Ends" />
+          <Show when={more}>{() => <button type="button" data-later="" />}</Show>
+        </Row>
+      ),
+      box,
+    );
+    more.set(true);
+    box.querySelector<HTMLElement>('[aria-haspopup]')!.click();
+    flush();
+    await Promise.resolve();
+    const id = [...box.querySelectorAll('[id]')].find((e) => e.textContent === 'Half at the ends.')!.id;
+    const of = (s: string) => box.querySelector(s)!.getAttribute('aria-describedby')?.split(' ');
+    expect(of('input')).toEqual([expect.stringMatching(/number-unit/), id]);
+    expect([of('[aria-haspopup]'), of('[data-later]')]).toEqual([[id], [id]]);
+    expect(of('[role="option"]')).toBeUndefined();
+    dispose();
   });
 
   it('holds the forms as its direct children; its CSS makes them subgrids of its two columns', () => {
