@@ -22,7 +22,7 @@ export default meta;
  * The toolbar line with a menu inside the tool group, a path where nothing is selected, and tools that claim the drag.
  *
  * Try: with Select on, drag the canvas (it pans) and click shapes (Shift adds); hover Select's corner mark and change
- * its level. Press a step of the path at the line's start, then select something and clear it. Pick Draw: drag makes a
+ * its level; turn Level in words on and off. Press a step of the path at the line's start, then select something and clear it. Pick Draw: drag makes a
  * shape; change its mode on the chip; hold Space and drag (it pans); press Escape in mid drag, then again. Pick Erase
  * and drag over shapes.
  *

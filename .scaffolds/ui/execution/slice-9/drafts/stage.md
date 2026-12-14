@@ -25,8 +25,10 @@ Covers N40–N45 ([sources](../../../sources/README.md)). The mocks: `packages/u
 
 ## 3. The line (N42; mock: Line And Tools)
 
-- **A tool may have a menu** (`ToolbarLineTool.menu`, `caption`): the toolbar item's own, with its corner mark. Folded
-  into the one menu it is the tool's submenu.
+- **A tool may have a menu** (`ToolbarLineTool.menu`, `badge`, `caption`): the toolbar item's own, with its corner mark. Folded
+  into the one menu it is the tool's submenu. Its face is its icon alone, the choice a badge on it (`badge`) and in its
+  title; with a `caption`, the choice in words. Why the icon by default: the words widen as the choice changes, and
+  move the tools after it.
 - **The subject has an empty form** (`LineSubject.empty`): what is drawn while nothing is selected (a path), in the
   subject's place and under its priority.
 - **The chip's place is a question**: the line puts it first (stage §3.2), so the tools move right as a tool is picked,

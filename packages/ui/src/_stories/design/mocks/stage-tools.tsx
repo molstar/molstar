@@ -14,7 +14,7 @@ import { classes } from '../../../stage/_generated/toolbar-line.module.css.js';
 import { type StageTool, Stage, ToolChip } from '../../../stage/stage.js';
 import { StageModel } from '../../../stage/stage-model.js';
 import { SelectionSummary } from '../../../status/selection-summary.js';
-import { Block, colorOf, Frame, type Shape, SomeShapes } from './stage-support.js';
+import { Block, colorOf, Frame, type Shape, SomeShapes, Toggle } from './stage-support.js';
 
 // The line and the tools, mocked. The contract it plays: a tool is an id, a title, a hint, modes and `down`, whose
 // answer is the drag it claims (`move`, `up`, `cancel`), or nothing, and the canvas has the press.
@@ -38,6 +38,7 @@ interface MockTool {
 }
 
 const Levels = ['Shape', 'Group', 'Page'] as const;
+const LevelIcons: Readonly<Record<string, ToolbarItem['icon']>> = { Shape: 'square', Group: 'layers', Page: 'file' };
 
 export function ToolsMock() {
   const width = new State(1040);
@@ -50,6 +51,7 @@ export function ToolsMock() {
   const tool = new State('select');
   const mode = new State('box');
   const level = new State<string>('Shape');
+  const words = new State(false);
   const path = new State<readonly { id: string; label: string }[]>([
     { id: 'doc', label: 'Poster' },
     { id: 'page', label: 'Page 2' },
@@ -208,10 +210,14 @@ export function ToolsMock() {
     run: () => tool.set(t.id),
     ...(t.id === 'select'
       ? {
-          caption: level,
+          // its words, or its icon alone with the level's icon as its badge
+          caption: derive([level, words], (l, w) => (w ? l : '')),
+          badge: derive([level, words], (l, w) => (w ? undefined : LevelIcons[l])),
+          face: derive(level, (l) => ({ icon: t.icon, title: `${t.title}: ${l.toLowerCase()}` })),
           menu: Levels.map((l) => ({
             id: l,
             label: l,
+            icon: LevelIcons[l],
             heading: 'A click selects',
             group: 'level',
             choice: true,
@@ -285,7 +291,7 @@ export function ToolsMock() {
         });
       }}
     >
-      <Frame width={width} height={460} stage={stage}>
+      <Frame width={width} height={460} stage={stage} controls={<Toggle on={words}>Level in words</Toggle>}>
         <Stage
           model={stage}
           canvas={view as HTMLElement}
