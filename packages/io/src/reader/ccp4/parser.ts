@@ -181,7 +181,7 @@ async function parseInternal(file: FileHandle, size: number, ctx: RuntimeContext
   const byteCount = count * elementByteSize;
 
   const buffer = createTypedArrayBufferContext(count, valueType);
-  readCcp4Slices(header, buffer, file, offset, byteCount, littleEndian);
+  await readCcp4Slices(header, buffer, file, offset, byteCount, littleEndian);
 
   const result: Ccp4File = { header, values: buffer.values, name: file.name };
   return result;

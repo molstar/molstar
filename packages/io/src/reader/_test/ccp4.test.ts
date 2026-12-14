@@ -6,6 +6,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { FileHandle } from '../../common/file-handle.js';
+import { SimpleBuffer } from '../../common/simple-buffer.js';
 import * as CCP4 from '../ccp4/parser.js';
 
 /** A 1 x 2 x 3 map; `write` sets its value `i` in the mode's own type */
@@ -82,5 +84,32 @@ describe('ccp4 reader', () => {
   ])('refuses mode %i by its own message', async (mode, message) => {
     const parsed = await CCP4.parse(createCcp4Data(mode), 'test.mrc').run();
     expect(parsed.isError && parsed.message).toBe(message);
+  });
+
+  /** A handle whose reads land a turn later, as a file's or a network's do */
+  function deferred(data: Uint8Array, failFrom = Infinity): FileHandle {
+    const file = FileHandle.fromBuffer(SimpleBuffer.fromUint8Array(data), 'deferred.mrc');
+    return {
+      ...file,
+      readBuffer: async (position, ...rest) => {
+        await new Promise((resolve) => setImmediate(resolve));
+        if (position >= failFrom) throw new Error('read failed');
+        return file.readBuffer(position, ...rest);
+      },
+    };
+  }
+
+  const floats = [0, 1.5, -2.25, 4, 1e6, -7];
+  const floatMap = createCcp4Data(2, true, 4, (dv, o, i) => dv.setFloat32(o, floats[i], true));
+
+  it('returns the values of a handle whose reads are deferred', async () => {
+    const parsed = await CCP4.parseFile(deferred(floatMap), floatMap.length).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    expect(parsed.result.values).toEqual(Float32Array.from(floats));
+  });
+
+  it('gives an error where the read of the values fails', async () => {
+    const parsed = await CCP4.parseFile(deferred(floatMap, 1024), floatMap.length).run();
+    expect(parsed.isError && parsed.message).toBe('read failed');
   });
 });
