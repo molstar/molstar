@@ -50,6 +50,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
   --msui-stage-bottom-height: 0px;
+  --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
   --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
   background: var(--msui-stage-color, #fff);
   isolation: isolate;
@@ -210,28 +211,37 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
   bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
+  grid-template-columns: minmax(max-content, 1fr) minmax(var(--msui-stage-middle), auto) minmax(max-content, 1fr);
   align-items: end;
   gap: var(--msui-space-2);
   pointer-events: none;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: "status chips corner";
   display: grid;
   position: absolute;
+  container-type: inline-size;
 }
 
 .msui-stage-status {
+  --msui-stage-status-most: calc(100cqi -
+    var(--msui-stage-corner-width, 0px) -
+    var(--msui-stage-middle) -
+    2 *
+    var(--msui-space-2));
+  max-width: var(--msui-stage-status-most);
   align-items: end;
   gap: var(--msui-space-1);
   grid-area: status;
   min-width: 0;
 }
 
+.msui-stage-stage[data-reserve] .msui-stage-status {
+  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
+}
+
 .msui-stage-chips {
-  min-width: var(--msui-stage-reserve, 0px);
   justify-content: center;
   gap: var(--msui-space-1);
   grid-area: chips;
-  display: flex;
 }
 
 .msui-stage-corner {
@@ -257,6 +267,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   & > * {
     pointer-events: auto;
   }
+
+  &:empty {
+    margin-right: 0;
+  }
 }
 
 .msui-stage-tools {
@@ -279,18 +293,25 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "status status"
                        "chips corner";
+
+  & > .msui-stage-status {
+    max-width: none;
+  }
 }
 
-.msui-stage-stage[data-compact] {
+.msui-stage-stage:is([data-compact], [data-stacked]) {
   & .msui-stage-bottom {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "status status"
                          "chips corner";
   }
 
+  & .msui-stage-status {
+    max-width: none;
+  }
+
   & .msui-stage-chips {
     justify-content: flex-start;
-    min-width: 0;
   }
 }
 

@@ -82,6 +82,10 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
     container-type: normal;
   }
 
+  & > .msui-params-params-form-row, & > .msui-params-params-form-part > .msui-params-params-form-row {
+    padding-inline: var(--msui-inner);
+  }
+
   & > .msui-params-params-form-part {
     grid-template-columns: subgrid;
     row-gap: var(--msui-space-1);
@@ -631,7 +635,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   }
 }
 
-.msui-params-params-form-field > .msui-params-params-form-fieldNote {
+.msui-params-params-form-field > .msui-params-params-form-fieldNote, .msui-params-params-form-row > .msui-params-params-form-fieldNote {
   margin-block: 0 var(--msui-space-1);
   padding-inline: var(--msui-control-inset);
   color: var(--msui-text-subtle);
@@ -641,6 +645,24 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
   &[hidden] {
     display: none;
+  }
+}
+
+.msui-params-params-form-field:has( > .msui-params-params-form-row > .msui-params-params-form-control > .msui-params-params-form-textarea) > :is(.msui-params-params-form-fieldError, .msui-params-params-form-fieldNote), .msui-params-params-form-row:has( > .msui-params-params-form-control > .msui-params-params-form-textarea) > .msui-params-params-form-fieldNote {
+  grid-column: 1 / -1;
+}
+
+@container (width < 300px) {
+  .msui-params-params-form-field:has( > .msui-params-params-form-row > .msui-params-params-form-control [data-wide]) > :is(.msui-params-params-form-fieldError, .msui-params-params-form-fieldNote), .msui-params-params-form-row:has( > .msui-params-params-form-control [data-wide]) > .msui-params-params-form-fieldNote {
+    grid-column: 1 / -1;
+    margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+  }
+}
+
+@container (width < 220px) {
+  .msui-params-params-form-field > :is(.msui-params-params-form-fieldError, .msui-params-params-form-fieldNote), .msui-params-params-form-row > .msui-params-params-form-fieldNote {
+    grid-column: 1 / -1;
+    margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
   }
 }
 

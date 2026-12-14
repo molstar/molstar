@@ -134,21 +134,36 @@ spec's sections (`stage §2`). The code is the truth for how.
   content's share's corner, `--msui-stage-edge` in. Why: a band at any edge, over or pushing, is the layout's; the stage
   keeps its chrome and its colour the same.
 - **Sizes** (`styles §8`): the chrome keeps `--msui-stage-edge` (8) from the stage's edges; the bottom bar's columns a
-  unit pair apart; compact (`StageModel.compact`, `data-compact`), or while the corner's row shows a bar (the selection
-  bar: `:has`), the status takes a row of its own above the chips and the corner. Why: at a narrow pane a toast's text
-  and its Undo went under the bar.
+  unit pair apart; compact (`StageModel.compact`, `data-compact`), while the corner's row shows a bar (the selection
+  bar: `:has`), or short of room on one row (`data-stacked`, Who yields below), the status takes a row of its own above
+  the chips and the corner. Why: at a narrow pane a toast's text and its Undo went under the bar.
 - **Pointer**: a pinch (ctrl + wheel) is held (non-passive, `preventDefault`) only over the canvas box and the bottom
   bar, so the page does not zoom there and a wheel elsewhere (the band, a panel) stays passive; Safari's `gesture*` are
   held on the root.
 
+- **Who yields in the bottom row**: the chips first (each cut in place, whole on hover), down to their least, then the
+  status, never the corner; no column ever lies over another, and with room for all the chips are in the middle. **A
+  chip is cut to its least and no further** (its own `min-width`, the children of `data-msui-chips`: a `StatusChips`
+  chip's ✕ and about four characters that read, status §2), never a sliver. Where one row cannot hold the corner, the
+  chips at their least (or the `reserve`, the wider) and a least status (192, 48 units), the status takes a row of its
+  own above (`data-stacked`), as compact; where the corner's row still cannot hold the chips at their least, whole chips
+  are hidden (out of the tab order), the first first, the focus of one that goes to one that stays. All from measured
+  widths (`--msui-stage-corner-width`, `--msui-stage-chips-least`; once a resize, and as chips or bars come and go),
+  whether a message shows or not, so one coming moves no chip. Why: a message is read once and goes, a chip is still
+  there after it; a corner that gave way moved the tools under the hand; a chip of a few pixels says nothing and its ✕
+  still took the focus. Why measured: no grid track is "as wide as its content, at most what another leaves".
 - **The bottom row stays down** (the status and its notices, the row's slots, the corner's toolbar): on the stage's
   bottom edge at every width, whatever shows or goes in it; nothing lifts it, and the corner's toolbar never moves when
   a row slot, a notice or a toast comes. What the app draws at the canvas's bottom (a scale line) may be covered at a
   narrow stage; `reserve` keeps its width clear where there is room. Why: the authors: a toolbar that jumped as a bar or
   a toast came read as broken, a scale line covered now and then does not.
-- **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`, the
-  `chips` column's minimum; not while compact): the status and the corner share the rest, so the status never runs under
-  what the canvas draws at the middle of its bottom edge (a scale line). Why: the stage does not know what is drawn.
+- **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`): with
+  it the `chips` column is never narrower (nor than the chips' least), and the status stops at its side of the middle or
+  where the corner and that column leave it no more, the less of the two, so it never runs under what the canvas draws
+  at the middle of its bottom edge (a scale line), and a wide corner never pushes the row past its edge. A corner wider
+  than its side moves the clear width towards the status. Not while the status has a row of its own (compact, a bar in
+  the row, `data-stacked`: one too narrow for a least status beside it): the corner's row is then the chips' up to the
+  corner. Why: the stage does not know what is drawn.
 - **`insets`** (a value or a state, `StageInsets`, px, each 0 when not given): what covers the stage: its four edges
   (`top`, `right`, `bottom`, `left`: docked parts over it, the content's rectangle, shell §2.1) and its bottom edge from
   each corner (`bottomLeft`, `bottomRight`: a shell's shared chrome over this pane, its port's insets). Every slot keeps

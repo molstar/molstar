@@ -8,7 +8,8 @@
 
 import { round } from '@molstar/core/util';
 import { getPrecision } from '@molstar/core/util/number';
-import { effect, frameState } from '../../dom/index.js';
+import { effect, frameState, on, setAttr } from '../../dom/index.js';
+import { EscapeClaim } from '../popover/dismiss.js';
 
 /** A number param's range (PD's `Range`): any of the bounds, the step. */
 export interface NumberRange {
@@ -68,8 +69,12 @@ export function showNumber(el: HTMLInputElement, v: number | undefined, step?: n
   );
 }
 
-/** An input's value ('' for none), written only when it differs (a write moves the caret). */
+/**
+ * An input's value ('' for none), written only when it differs (a write moves the caret). What it had typed is gone, and
+ * its claim on Escape with it.
+ */
 export function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: unknown) {
+  setAttr(el, EscapeClaim, false);
   const v = value === null || value === undefined ? '' : String(value);
   if (el.value !== v) el.value = v;
 }
@@ -78,12 +83,17 @@ export function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: unkn
  * A typed number: text, not a native number field (that one shows decimals in the browser's locale, "0,5", while every
  * other number reads "0.5"; a comma typed is read as the decimal point). A commit (change: blur, Enter) is held
  * (`holdNumber`) and set when it differs; the field then says what holds, whether or not it changed (a clamp to the same
- * value, "1.50" for 1.5), and text that is no number goes back to the value. The caller writes the value
- * (`setValue(el, formatNumber(v, step))` in its watch).
+ * value, "1.50" for 1.5), and text that is no number goes back to the value. So does an emptied field, unless the caller
+ * takes it (`onClear`, params §2). The caller writes the value (`setValue(el, formatNumber(v, step))` in its watch).
  */
 export function NumberInput(props: {
   current(): number | undefined;
   commit(v: number): void;
+  /**
+   * The field emptied of a value it held, and that committed: what it means is the caller's. The field then shows what
+   * is held. With it, an emptied field owns Escape until then: the value back, nothing called.
+   */
+  onClear?(): void;
   /** Its bounds and step; a function when they move (an interval's end: up to the other end). */
   range?: NumberRange | (() => NumberRange);
   class?: string;
@@ -98,9 +108,18 @@ export function NumberInput(props: {
   let applied = false;
   // typed and not yet applied (a window's blur keeps it: no change came)
   let dirty = false;
+  // emptied of a value it holds, for a caller that takes that
+  const emptied = (input: HTMLInputElement) =>
+    !!props.onClear && input.value.trim() === '' && Number.isFinite(props.current() ?? Number.NaN);
   const apply = (input: HTMLInputElement) => {
     dirty = false;
     const range = typeof props.range === 'function' ? props.range() : props.range;
+    if (emptied(input)) {
+      if (!input.disabled) props.onClear?.();
+      // what is held now: nothing, another value, or the same one (refused)
+      setValue(input, formatNumber(props.current(), range?.step));
+      return;
+    }
     const n = parseNumber(input.value);
     const current = props.current();
     const v = Number.isFinite(n) ? holdNumber(n, range) : current;
@@ -108,7 +127,7 @@ export function NumberInput(props: {
     input.value = formatNumber(v, range?.step);
   };
   const step = () => (typeof props.range === 'function' ? props.range() : props.range)?.step;
-  return (
+  const el = (
     <input
       class={props.class}
       type="text"
@@ -116,9 +135,10 @@ export function NumberInput(props: {
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}
       data-tip={props['data-tip']}
-      onInput={() => {
+      onInput={(e) => {
         applied = false;
         dirty = true;
+        if (props.onClear) setAttr(e.currentTarget, EscapeClaim, emptied(e.currentTarget) ? 'own' : false);
       }}
       onFocus={(e) => {
         if (props.digits === undefined) return;
@@ -149,6 +169,17 @@ export function NumberInput(props: {
       }}
     />
   ) as HTMLInputElement;
+  // As a text field's draft (params §2): on the field itself, not delegated, so an overlay does not close on the same
+  // key, whose blur would commit the emptied field.
+  if (props.onClear)
+    on<KeyboardEvent>(el, 'keydown', (e) => {
+      if (e.key !== 'Escape' || e.isComposing || !emptied(el)) return;
+      dirty = false;
+      setValue(el, formatNumber(props.current(), step()));
+      e.preventDefault();
+      e.stopPropagation();
+    });
+  return el;
 }
 
 /**

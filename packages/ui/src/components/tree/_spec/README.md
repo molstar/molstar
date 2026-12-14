@@ -76,14 +76,18 @@ comments cite its sections (`tree §3`).
   edge. The focus is a ring on the focused row only, inside it (`:focus-visible`, inset: a ring outside ran under its
   neighbours); the anchor has no mark. Tab into the tree rings the last member (the last added) when one is shown; with
   none shown, the last-focused row (the active one), else the first (the design's "else the first" read as the cursor
-  kept: Tab back lands where the person left, as the mock's cursor; agreed at the LISTS review). After a pointer press
-  the ring hides (`data-pressed`, until a key) and the cursor stays on the pressed row, the arrows moving from it; the
-  press ends on any release, in the tree or not, or when the focus leaves it; a press on a row's own control leaves the
-  focus there. **A press keeps the scroll** where it began (a press on a row, not on the scrollbar): a focus it moves
-  (the browser's own, on the press) or its pick a frame later that scrolled the list goes back while the focused row
-  shows at the old scroll (its element's own box: a fold moves it), even cut at an edge; out of view there, the new
-  scroll stays; forgotten after the release's frame, or at a cancel. Why: per-row boxes doubled their edges where
-  members met (menus and selection M2, gate 0b); a click scrolled the first row out of view (gate 2).
+  kept: Tab back lands where the person left, as the mock's cursor; agreed at the LISTS review). **A focus a layer gives
+  back** (a menu or a popup, opened from the tree or over it) stays on the row it comes to, and the scroll with it: only
+  a Tab looks for the last member, also one out of a layer that stays open (a dialog) or after one closed elsewhere
+  (told by its key: the focus the browser moves once the key's handlers are done). Why: a menu closed on a row far from
+  the selected one scrolled the list away from it. After a pointer press the ring hides (`data-pressed`, until a key)
+  and the cursor stays on the pressed row, the arrows moving from it; the press ends on any release, in the tree or not,
+  or when the focus leaves it; a press on a row's own control leaves the focus there. **A press keeps the scroll** where
+  it began (a press on a row, not on the scrollbar): a focus it moves (the browser's own, on the press) or its pick a
+  frame later that scrolled the list goes back while the focused row shows at the old scroll (its element's own box: a
+  fold moves it), even cut at an edge; out of view there, the new scroll stays; forgotten after the release's frame, or
+  at a cancel. Why: per-row boxes doubled their edges where members met (menus and selection M2, gate 0b); a click
+  scrolled the first row out of view (gate 2).
 - **A hovered row the app sets** (`hovered?: State<string | undefined>`): the tree writes the row under the pointer (one
   delegated `pointerover`, `RowHover`; a leave clears it), only when it changes, so a move over the same row writes and
   allocates nothing (`_test/hover.quick.ts`); it reads it back to light the row a hover elsewhere names (the canvas's),

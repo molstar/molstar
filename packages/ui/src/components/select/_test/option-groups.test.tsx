@@ -57,6 +57,26 @@ describe('an option list with groups', () => {
     expect(pick).toHaveBeenCalledWith('kind-symbol');
   });
 
+  it('`openGroups` open with the list beside the current option’s, whose option keeps the focus', async () => {
+    const box = document.createElement('div');
+    document.body.append(box);
+    const more: SelectOption[] = [...options, ['phase', 'Phase', 'Bead Property']];
+    render(
+      () => <Select placement="inline" options={more} value="set-id" openGroups={['Grain Property', 'None such']} />,
+      box,
+    );
+    box.querySelector('button')!.click();
+    flush();
+    await new Promise((r) => setTimeout(r, 0));
+    const heads = [...box.querySelectorAll('[data-group-head]')];
+    expect(heads.map((h) => [h.textContent, h.getAttribute('aria-expanded')])).toEqual([
+      ['Grain Property', 'true'],
+      ['Strand Property', 'true'],
+      ['Bead Property', 'false'],
+    ]);
+    expect(document.activeElement?.textContent).toBe('Set Id');
+  });
+
   it('focuses the current option when the groups interleave with the loose options', async () => {
     const container = document.createElement('div');
     document.body.append(container);

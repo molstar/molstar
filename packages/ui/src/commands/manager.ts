@@ -16,7 +16,7 @@ import { CommandInvocation } from './invocation.js';
 import { errorMessage } from './invocation-model.js';
 import { isMac, isPlainChord, type KeyEventLike } from './keys.js';
 import { KeyIndex, Keymap, type KeymapOptions } from './keymap.js';
-import { type CommandMatch, type CommandQuery, queryCommands } from './query.js';
+import { type CommandMatch, type CommandQuery, isListed, queryCommands } from './query.js';
 import { CommandRegistry, type LazyCommands, type LazyRegistration } from './registry.js';
 import { checkFormat } from './format.js';
 import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGroups } from './group.js';
@@ -123,6 +123,13 @@ export class CommandManager<Ctx> extends ReactiveModel {
   readonly #shared = new State<Readonly<Record<string, string>>>({});
   readonly #browser: CommandBrowser<Ctx>;
   readonly #blocked = (c: CommandDefinition<Ctx>) => this.blocked(c);
+  /** The key runs in flight of commands that `repeats`, by id: what a repeated keydown waits for (commands §6.1). */
+  readonly #held = new Map<string, Promise<unknown>>();
+  /** For a repeat: a command whose own run is in flight keeps its key, whatever its `when` says during the run. */
+  readonly #blockedHeld = (c: CommandDefinition<Ctx>) => (this.#held.has(c.id) ? undefined : this.blocked(c));
+  /** The last press a command that `repeats` took: its key and the command, whose alone the key's repeats are. */
+  #pressedKey: string | undefined;
+  #pressedId: string | undefined;
   /** The optimistic transactions (commands §4.8): keyed edits, the latest sent, one step each. */
   readonly transactions: Transactions = new Transactions({ endGesture: (g, o) => this.endGesture(g, o) });
 
@@ -223,10 +230,28 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return this.#registry.groupPath(id);
   }
 
-  /** What a group holds (or the top level, for none): its subgroups and its commands, in order. */
+  /**
+   * What a group holds (or the top level, for none): its subgroups and the commands it lists, in order; a subgroup
+   * whose commands, at any depth, are all unlisted is left out (commands §4.3).
+   */
   children(id: string | undefined): { groups: CommandGroup[]; commands: CommandMatch<Ctx>[] } {
     const { groups, commands } = this.#registry.children(id);
-    return { groups, commands: commands.map((c) => this.#match(c)) };
+    return {
+      groups: groups.length ? this.#listing(groups) : groups,
+      commands: commands.filter(isListed).map((c) => this.#match(c)),
+    };
+  }
+
+  /** The groups but those that hold commands and list none of them, at any depth. */
+  #listing(groups: CommandGroup[]): CommandGroup[] {
+    const all = this.#registry.commands.value;
+    const unlisted = all.filter((c) => !isListed(c));
+    if (unlisted.length === 0) return groups;
+    const idsOf = (commands: readonly CommandDefinition<Ctx>[]) =>
+      new Set(commands.flatMap((c) => this.groupPath(c.group).map((g) => g.id)));
+    const hold = idsOf(unlisted);
+    const list = idsOf(all.filter(isListed));
+    return groups.filter((g) => !hold.has(g.id) || list.has(g.id));
   }
 
   /** Is the command inside the group (at any depth)? */
@@ -657,21 +682,43 @@ export class CommandManager<Ctx> extends ReactiveModel {
   /**
    * Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event. A
    * refused command is a `blocked` outcome, except on a plain key, which is then not taken. Among the commands on its
-   * key: element scopes, then the active contexts, then global (commands §6.2).
+   * key: element scopes, then the active contexts, then global (commands §6.2). A repeat is only a command's that
+   * `repeats`, and that took the press.
    */
   handleKey(e: KeyEventLike, mac = isMac()): boolean {
-    if (e.defaultPrevented || e.repeat || e.isComposing || e.key === 'Process') return false;
+    const key = e.code || e.key;
+    // a new press of the key, whoever takes it: its repeats are no more the last one's
+    if (!e.repeat && key === this.#pressedKey) this.#pressedKey = undefined;
+    if (e.defaultPrevented || e.isComposing || e.key === 'Process') return false;
     const registry = this.#registry;
     // A key the app or the person bound may name a lazy command that is not made yet: made first. An unbound key
     // makes nothing (this runs at every keystroke).
     if (registry.anyStale && this.#keys.bound(registry.commands.value, e, mac)) registry.fresh();
-    const hit = this.#keys.find(registry.commands.value, e, mac, this.#blocked, this.contexts.active.value);
+    const blocked = e.repeat ? this.#blockedHeld : this.#blocked;
+    const hit = this.#keys.find(registry.commands.value, e, mac, blocked, this.contexts.active.value);
     if (!hit) return false;
     const { command } = hit;
+    const repeats = !!command.repeats && !command.params;
+    // Held, it is its press's command only: with Ctrl released, a held Ctrl+Z repeats as z, another command's key.
+    if (e.repeat && (!repeats || key !== this.#pressedKey || command.id !== this.#pressedId)) return false;
+    // A repeat while the run before goes on is taken and dropped: a slow run never piles up behind a held key. Asked
+    // before `when`, which may refuse because of that run: the key is the run's still, not the page's.
+    if (e.repeat && this.#held.has(command.id)) return true;
     // A plain key (an arrow: the next snapshot) is ambient: where its command cannot run, the key is not taken.
     if (isPlainChord(hit.chord) && this.blocked(command)) return false;
+    if (!e.repeat && repeats) {
+      this.#pressedKey = key;
+      this.#pressedId = command.id;
+    }
     const r = this.open(command.id);
-    if (r.kind === 'blocked') this.#outcomes.next({ kind: 'blocked', command, message: r.reason });
+    // A refusal is said at the press, not again at each repeat.
+    if (r.kind === 'blocked' && !e.repeat) this.#outcomes.next({ kind: 'blocked', command, message: r.reason });
+    if (r.kind === 'ran' && repeats) {
+      this.#held.set(command.id, r.result);
+      void r.result.finally(() => {
+        if (this.#held.get(command.id) === r.result) this.#held.delete(command.id);
+      });
+    }
     return true;
   }
 
@@ -833,6 +880,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   }
 
   #remember(command: CommandDefinition<Ctx>): void {
+    // never listed: it would take a listed one's place
+    if (!isListed(command)) return;
     const recents = [command.id, ...this.#recents.value.filter((id) => id !== command.id)].slice(
       0,
       this.#options.maxRecents ?? 5,

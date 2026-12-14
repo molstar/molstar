@@ -25,6 +25,12 @@ right); the views are standalone.
   (`dismiss(id)`). `hold(id, on)` pauses its fade while the pointer or the focus is on its line and resumes it with the
   time left. Why about 3 s: most actions are read at a glance; one whose Undo matters more stays longer, and hovering
   holds any.
+- **A message's own time** (`post(…, { ms })`): how long this one stays, in place of `messageMs`'s: `ms` at the default
+  setting, scaled by the person's (`fadeMs / DefaultFadeMs`), so one who asked for longer messages gets it longer too;
+  the cap of three times `fadeMs` does not bound it, `costly` and the reading time add nothing. An error still never
+  fades; a value not positive and finite is ignored. For a message whose actions are an offer to read and answer (about
+  20 s). Why asked for and no default for every message with actions: routine messages carry actions too (an Undo on
+  each change), and each would stay on the line long after it was read.
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
@@ -80,7 +86,10 @@ right); the views are standalone.
   none without an action (the time still runs). It is paused while the pointer or the focus is on the line (`onHold`,
   the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time still runs.
   With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI,
-  gone with the line). An action may carry an icon (`StatusAction.icon`) before its label.
+  gone with the line). An action may carry an icon (`StatusAction.icon`) before its label. **A message cut on the line
+  is whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the
+  tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are the ones most worth
+  reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
@@ -95,8 +104,11 @@ right); the views are standalone.
   description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part
   stopping with its task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it
   (History's head).
-- **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it. `StatusChip` stays for one item; a
-  selection of many is the selection bar's.
+- **`StatusChips`**: a raised chip each, on one line; a click activates it, its ✕ clears it; short of room its label is
+  cut, whole on hover, its ✕ never, and no further than its least (`min-width`: the ✕ and six characters, the last two
+  under the fade; a shorter label whole). On a stage (its `chips`, marked `data-msui-chips`) the status then takes a row
+  of its own, and past that whole chips are hidden, out of the tab order, never parts of one (stage §2, Who yields).
+  `StatusChip` stays for one item; a selection of many is the selection bar's.
 - **`SelectionBar`** (`selection-bar.tsx`, a module of its own), for a stage's `row` slot (stage §2): the selection in
   the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", "24,512 items": `formatCount`, plurals
   by `Intl.PluralRules`) with its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the

@@ -288,10 +288,11 @@
   }
 }
 
-/* Chips: what the person works on (a selection), a little more presence than the messages: a raised surface each. */
+/* Chips: what the person works on (a selection), a little more presence than the messages: a raised surface each. One
+   line: short of room each label is cut (a fade, whole on hover) to its first characters, its ✕ never: a chip's least
+   is its `min-width`, and where that has no room whole chips are hidden (the stage does, stage §2). */
 .chips {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--msui-space-2);
   min-width: 0;
@@ -300,16 +301,35 @@
 .chip {
   --msui-icon-size: var(--msui-icon-sm);
 
+  --msui-status-chip-least: calc(
+    2 *
+    var(--msui-space-1) +
+    2 *
+    var(--msui-space-2) +
+    var(--msui-status-chip-characters, 6) *
+    1ch
+  );
+
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
-  max-width: 100%;
+  min-width: var(--msui-status-chip-least);
   height: var(--msui-header);
   padding-inline: var(--msui-space-1);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-shadow-float);
   color: var(--msui-text);
+  font-size: var(--msui-text-md);
   white-space: nowrap;
+
+  &:has(> .button) {
+    min-width: calc(var(--msui-status-chip-least) + var(--msui-row));
+  }
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .chipMain {

@@ -75,3 +75,51 @@ describe('"N changed" and the changed mark', () => {
     expect(container.querySelectorAll('[aria-label^="Use default"]').length).toBe(0);
   });
 });
+
+describe('a number row emptied', () => {
+  const all = {
+    ...params,
+    kind: PD.MappedStatic('a', {
+      a: PD.Group({ depth: PD.Numeric(4, {}, { label: 'Depth' }) }, { isFlat: true }),
+      b: PD.Group({ width: PD.Numeric(6, {}, { label: 'Width' }) }, { isFlat: true }),
+    }),
+    at: PD.Vec3([1, 2, 3] as never, {}, { label: 'At' }),
+  };
+  function setup(clearToDefault?: boolean) {
+    const edits: string[] = [];
+    const form = new ParamsFormModel(all, { opacity: 0.4 } as any, { onChange: (_, name) => edits.push(name) });
+    form.fold('/quality#open').set(true);
+    form.set('kind', { name: 'b', params: { width: 9 } } as any);
+    form.set('quality', { samples: 8, bias: 0.5 });
+    form.set('at', [7, 8, 9] as any);
+    edits.length = 0;
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(() => <ParamsForm form={form} clearToDefault={clearToDefault} />, container);
+    const empty = (label: string) => {
+      const id = [...container.querySelectorAll('[id]')].find((e) => e.textContent === label)?.id;
+      const input = container.querySelector<HTMLInputElement>(
+        `input[type="text"]:is([aria-labelledby~="${id}"], [aria-label="${label}"])`,
+      )!;
+      input.value = '';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      return input.value;
+    };
+    return { form, edits, empty };
+  }
+
+  it('keeps its old value unless the form is asked', () => {
+    const { edits, empty } = setup();
+    expect([empty('Opacity'), empty('Samples'), edits]).toEqual(['0.4', '8', []]);
+  });
+
+  it('with `clearToDefault`, goes back to its param’s default, one edit, in a group and in a case not the default one', () => {
+    const { form, edits, empty } = setup(true);
+    expect([empty('Opacity'), edits]).toEqual(['1.0', ['opacity']]);
+    expect([empty('Samples'), form.values.value.quality]).toEqual(['32', { samples: 32, bias: 0.5 }]);
+    expect([empty('Width'), form.values.value.kind]).toEqual(['6', { name: 'b', params: { width: 6 } }]);
+    expect(edits).toEqual(['opacity', 'quality', 'kind']);
+    // at its default already: no edit, the value shown; one of a vector keeps its own
+    expect([empty('Opacity'), empty('At x'), edits.length]).toEqual(['1.0', '7', 3]);
+  });
+});

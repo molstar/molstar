@@ -107,7 +107,49 @@ export const Groups: StoryObj = {
 };
 
 /**
- * Inline (`over={false}`), the other placement: the options open under the field, in the flow, pushing the rows after
+ * Under the field (`placement="below"`), the groups an everyday pick is in open with the list (`openGroups`): the field
+ * stays in sight. The second one is near the window's end: its list scrolls in the room it has, or opens over the field,
+ * never on it (a low window shows both).
+ */
+export const Below: StoryObj = {
+  render: () =>
+    story(() => {
+      const near = state('set-id');
+      const low = state('strand-id');
+      return (
+        <div class="msui-surface" style={panel}>
+          <div class="msui-form">
+            <span class="msui-label">Color</span>
+            <Select
+              size="sm"
+              placement="below"
+              openGroups={['Grain Property']}
+              aria-label="Color theme"
+              options={grouped}
+              value={near}
+              onChange={(v) => near.set(v)}
+            />
+            <span class="msui-label">Value</span>
+            <span class="msui-value">{near}</span>
+          </div>
+          <div class="msui-form" style="margin-top: max(96px, calc(100vh - 400px));">
+            <span class="msui-label">Long</span>
+            <Select
+              size="sm"
+              placement="below"
+              aria-label="Long list"
+              options={colorThemes}
+              value={low}
+              onChange={(v) => low.set(v)}
+            />
+          </div>
+        </div>
+      );
+    }),
+};
+
+/**
+ * Inline (`placement="inline"`): the options open under the field, in the flow, pushing the rows after
  * it down (a list meant to stay in a panel's flow).
  */
 export const Inline: StoryObj = {
@@ -120,7 +162,7 @@ export const Inline: StoryObj = {
             <span class="msui-label">Color</span>
             <Select
               size="sm"
-              over={false}
+              placement="inline"
               aria-label="Color theme"
               options={colorThemes}
               value={value}
