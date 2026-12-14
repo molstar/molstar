@@ -187,6 +187,18 @@ async function createScene(particles?: number) {
     await raw(false);
     return Array.from((await raw(true)).data);
   };
+  /**
+   * A view just set, drawn once and left for a while: a view that moved is told for its copies' levels once a while at
+   * most, and again by a timer (`WantsByInstanceMs`, the list's `retellSoon`: real time, a quarter of a second
+   * together), which the frames after it, a few ms each at one sample, would be through before
+   */
+  const arrive = async () => {
+    canvas.commit(true);
+    canvas.requestDraw();
+    canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+    await canvas.graphics.resources.pending.whenReady();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  };
   let center: Vec3 | undefined;
   let radius = 0;
   /** the view from inside the copy at a particle: the near plane through it */
@@ -264,6 +276,7 @@ async function createScene(particles?: number) {
     if (distances.length === 0) {
       for (const particle of particles) {
         setInside(particle);
+        if (rounds > 1) await arrive();
         for (let k = 1; k < rounds; ++k) await settle();
         images.push(await image());
       }
@@ -277,6 +290,7 @@ async function createScene(particles?: number) {
         position: Vec3.add(Vec3(), center, Vec3.create(0, 0, radius * d)),
         up: Vec3.create(0, 1, 0),
       });
+      if (rounds > 1) await arrive();
       for (let k = 1; k < rounds; ++k) await settle();
       images.push(await image());
     }
@@ -437,7 +451,8 @@ async function createScene(particles?: number) {
       for (let x = 4; x < Size; x += 8) {
         const point = Vec2.create(x, y);
         let hit = canvas.identify(point);
-        for (let i = 0; i < 50 && hit === 'pending'; ++i) {
+        // a pick read back: tens of ms on a software renderer
+        for (let i = 0; i < 500 && hit === 'pending'; ++i) {
           await new Promise((resolve) => setTimeout(resolve, 10));
           hit = canvas.identify(point);
         }
@@ -544,19 +559,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         expect(kept.objects).toEqual(['texture-mesh']);
         expect(differing(kept.images[1], images[0])).toBeLessThan(20);
         // at a copy: every level made, the copy as at the finest grid alone
-        // TEMP-DIAG
-        const lodDebug: string[] = [];
-        (globalThis as { __lodDebug?: string[] }).__lodDebug = lodDebug;
         const at = await gaussian({ lodTolerance: Tolerance }, [], 6);
-        (globalThis as { __lodDebug?: string[] }).__lodDebug = undefined;
-        {
-          const limits = plugin.canvas3d!.graphics as unknown as { limits?: unknown; capabilities?: unknown };
-          process.stderr.write(
-            `LOD-DIAG gaussian objects ${JSON.stringify(at.objects)} counts ${JSON.stringify(at.counts)}\n`,
-          );
-          process.stderr.write(`LOD-DIAG caps ${JSON.stringify(limits.capabilities)}\n`);
-          for (const line of lodDebug) process.stderr.write(`LOD-DIAG ${line}\n`);
-        }
         const atFine = await gaussian({ lodTolerance: 0 }, []);
         const atCoarse = await gaussian({ lodTolerance: 0, resolution: grids[grids.length - 1] }, []);
         expect(at.objects).toEqual(grids.map(() => 'texture-mesh'));
