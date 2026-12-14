@@ -103,6 +103,27 @@ describe('NumberField (outside a params form)', () => {
     expect(container.querySelector('[aria-hidden=true]')).toBe(unitEl);
   });
 
+  it('empty, shows its placeholder as one: never a value, nothing committed; a number reads as the field’s', async () => {
+    const value = state<number | undefined>(undefined);
+    const placeholder = state<number | string | undefined>(1.5);
+    const set: number[] = [];
+    const container = mount(() => (
+      <NumberField value={value} step={0.25} placeholder={placeholder} aria-label="X" onChange={(v) => set.push(v)} />
+    ));
+    const input = container.querySelector('input') as HTMLInputElement;
+    expect([input.placeholder, input.value]).toEqual(['1.50', '']);
+    type(input, '');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect([set, input.value]).toEqual([[], '']);
+    placeholder.set('auto');
+    value.set(2);
+    await flush();
+    expect([input.placeholder, input.value]).toEqual(['auto', '2.00']);
+    placeholder.set(undefined);
+    await flush();
+    expect(input.hasAttribute('placeholder')).toBe(false);
+  });
+
   it('can be disabled', () => {
     const container = mount(() => <NumberField value={1} disabled aria-label="Level" onChange={() => {}} />);
     expect((container.querySelector('input') as HTMLInputElement).disabled).toBe(true);

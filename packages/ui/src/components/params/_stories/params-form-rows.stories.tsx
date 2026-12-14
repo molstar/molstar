@@ -240,3 +240,39 @@ export const NumberFieldWithUnit = render(() => {
     </div>
   );
 });
+
+/**
+ * A number field with no value: its default muted in it, as a placeholder, read as one and never set. Type a number and
+ * it is the value; Clear empties the field and the default shows again. Beside it, a word in place of a number.
+ */
+export const NumberFieldEmpty = render(() => {
+  const width = state<number | undefined>(undefined);
+  const height = state<number | undefined>(undefined);
+  return (
+    <div style="display: grid; grid-template-columns: auto 1fr; gap: var(--msui-space-2) var(--msui-space-3); align-items: center; width: 200px;">
+      <span style="color: var(--msui-text-muted);">Width</span>
+      <NumberField
+        value={width}
+        min={0}
+        step={0.5}
+        placeholder={12}
+        unit="Å"
+        aria-label="Width"
+        onChange={(v) => width.set(v)}
+      />
+      <span style="color: var(--msui-text-muted);">Height</span>
+      <NumberField
+        value={height}
+        min={0}
+        placeholder="auto"
+        unit="Å"
+        aria-label="Height"
+        onChange={(v) => height.set(v)}
+      />
+      <Button size="sm" onClick={() => (width.set(undefined), height.set(undefined))}>
+        Clear
+      </Button>
+      <pre style={`${values} margin: 0;`}>{derive([width, height], (w, h) => `${w} × ${h}`)}</pre>
+    </div>
+  );
+});

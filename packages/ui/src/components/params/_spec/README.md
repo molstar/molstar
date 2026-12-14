@@ -57,6 +57,9 @@ code's comments.
   delegated one) takes it, so no listener between the field and the document (an app's Escape order on its root) hears
   it: one Escape does one thing. Why: an Escape backs out one layer, and a draft is the nearest (an Escape kept the
   typed text and the focus, and nothing backed out).
+- **An empty number field shows its `placeholder`** (`NumberField`): a default or a word, muted, the native placeholder,
+  so a reader announces it as one; a number reads as the field's own numbers. It is never the value: an empty field
+  commits nothing. Why: a default written as the value reads as a choice someone made.
 - **A row's edit has a phase** (`FieldBinding.gesture`, the form's `gesture(path)`; a binding made from another passes
   its parent's on, `within`): a slider begins at its press (pointerdown, or a key that moves it), is live between (the
   frame lane), commits at its release with the last value (pointerup, its key's keyup, `change`, blur), and cancels on

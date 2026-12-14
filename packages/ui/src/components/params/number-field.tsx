@@ -8,7 +8,8 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { isState } from '@molstar/core/reactive';
-import { setText, uniqueId, watch } from '../../dom/index.js';
+import { setAttr, setText, uniqueId, watch } from '../../dom/index.js';
+import { held } from '../../state.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { formatNumber, NumberInput, type NumberRange, setValue } from './number-input.js';
 
@@ -26,6 +27,11 @@ export interface NumberFieldProps extends NumberRange {
   'aria-label'?: string;
   'aria-labelledby'?: string;
   disabled?: boolean;
+  /**
+   * What holds while the field is empty (a default, "auto"), muted in it: the native placeholder, never a value (an empty
+   * field commits nothing). A number reads as the field's own numbers do; none once the field has a value.
+   */
+  placeholder?: ReadonlyState<number | string | undefined> | number | string;
   /** A width or a grid slot for the whole field and its unit. */
   class?: string;
 }
@@ -53,6 +59,11 @@ export function NumberField(props: NumberFieldProps) {
   input.setAttribute('aria-describedby', unitId);
   setValue(input, formatNumber(current(), props.step));
   if (value) watch([value], () => setValue(input, formatNumber(value.value, props.step)));
+  const placeholder = held(props.placeholder, undefined);
+  watch([placeholder], () => {
+    const p = placeholder.value;
+    setAttr(input, 'placeholder', (typeof p === 'number' ? formatNumber(p, props.step) : p) || undefined);
+  });
   const unit = props.unit;
   const unitState = isState(unit) ? (unit as ReadonlyState<string>) : undefined;
   const unitText = document.createTextNode(unitState ? unitState.value : ((unit as string | undefined) ?? ''));
