@@ -16,6 +16,11 @@ import { classes } from './_generated/select.module.css.js';
 /** What a list's keys move through (an option that can be picked, a group's head). */
 export const Navigable = '[role="option"]:not([aria-disabled="true"]), [data-group-head]';
 
+/** A select's list is never taller (select.module.css, `.withSearch`): with this much room or more it needs no cap. */
+const ListHeight = 276;
+/** The least room a list is given, px (three rows): in a window shorter still it covers its anchor. */
+const LeastRoom = 80;
+
 /**
  * What floats over the layout in the top layer (a manual popover), so no panel's clipping or fade cuts it, at least as
  * wide as its anchor; it follows the anchor as things scroll or resize. `below` (default): under the anchor (above it
@@ -23,7 +28,8 @@ export const Navigable = '[role="option"]:not([aria-disabled="true"]), [data-gro
  * centered on the anchor so its text lies on the field's (the option rows write at the control inset, as the field);
  * set once, when it opens: it then keeps that place by the anchor (a fold opened in it grows it downward). `above`:
  * over the anchor (under it when there is no room above). `left`, `right`: beside the anchor (a toolbar's menu, a
- * submenu), flipped to the other side where it would leave the window; not widened to the anchor.
+ * submenu), flipped to the other side where it would leave the window; not widened to the anchor. `below` and `above`
+ * give an options list the room on the side taken (`--msui-floating-room`): it scrolls in that, never over the anchor.
  */
 export function Floating(props: {
   anchor: HTMLElement;
@@ -66,6 +72,8 @@ export function Floating(props: {
   // scroll or resize reads the layout once and then writes (no layout forced after a write).
   let minWidth = -1;
   let columnWidth = -1;
+  // The room a list was given last, px as laid out; none while there is enough for any.
+  let room: number | undefined;
   // `over`: its top from the anchor's, measured once on opening.
   let overOffset: number | undefined;
   const place = () => {
@@ -90,7 +98,7 @@ export function Floating(props: {
       minWidth = r.width;
       el.style.minWidth = `${r.width / k}px`;
     }
-    const h = el.offsetHeight * k;
+    let h = el.offsetHeight * k;
     const w = el.offsetWidth * k;
     let top: number;
     let left: number;
@@ -111,6 +119,15 @@ export function Floating(props: {
         const fitsBelow = below >= h + 8 || below >= r.top;
         const fitsAbove = r.top >= h + 8 || r.top >= below;
         const under = placement === 'above' ? !fitsAbove : fitsBelow;
+        // Written (and the height read again) only when the room runs short, so a scroll elsewhere forces no layout.
+        const free = ((under ? below : r.top) - gap - 8) / k;
+        const given = free < ListHeight ? Math.max(LeastRoom, free) : undefined;
+        if (given !== room) {
+          room = given;
+          if (given === undefined) el.style.removeProperty('--msui-floating-room');
+          else el.style.setProperty('--msui-floating-room', `${given}px`);
+          h = el.offsetHeight * k;
+        }
         top = under ? r.bottom + gap : r.top - h - gap;
         side = under ? 'below' : 'above';
       }

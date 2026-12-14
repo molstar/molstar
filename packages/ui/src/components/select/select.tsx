@@ -49,11 +49,14 @@ export interface SelectProps {
    */
   disabled?: MaybeReactive<Readonly<Record<string, string>> | undefined>;
   /**
-   * Where the options open. `true` (default): over the field, the current option on the field's text, in the top layer:
-   * the layout never moves. `false`: inline, under the field, pushing what follows down (a list meant to stay in the
-   * flow of a panel).
+   * Where the options open. `over` (default): over the field, the current option on the field's text, in the top layer:
+   * the layout never moves. `below`: in the top layer too, under the field (above it where there is more room), never
+   * covering it: the list scrolls in the room there is (a field read while picking). `inline`: under the field, pushing
+   * what follows down (a list meant to stay in the flow of a panel).
    */
-  over?: boolean;
+  placement?: 'over' | 'below' | 'inline';
+  /** Groups (by name) that open with the list, beside the current option's; every other starts closed. */
+  openGroups?: readonly string[];
   /**
    * Where the focus goes when the list closes (a pick, Escape), in place of the button: the field a person types in
    * while the select is its second control (the command menu's input, commands §5.3). Default: the button.
@@ -65,12 +68,12 @@ export interface SelectProps {
 
 /**
  * A choice: the button shows the current option; opened, the options list over it (the current one on the button's
- * text, marked), or inline under it (`over={false}`). Looks and works the same on every platform; arrows move, Enter
+ * text, marked), under it or inline (`placement`). Looks and works the same on every platform; arrows move, Enter
  * picks, Esc closes. A form composes its own (`SelectButton` + `OptionList` in a `Floating` with `placement="over"`).
  */
 export function Select(props: SelectProps) {
   const open = state(false);
-  const over = props.over ?? true;
+  const placement = props.placement ?? 'over';
   // Uncontrolled (a plain value, or none): its own state, written by a pick; a state or a stream is the caller's.
   const local =
     isState(props.value) || toStream(props.value as MaybeReactive<string>)
@@ -112,16 +115,17 @@ export function Select(props: SelectProps) {
               anchor={button}
               {...(props.refocus ? { refocus: props.refocus } : {})}
               {...(props.search ? { search: props.search } : {})}
-              floating={over}
+              {...(props.openGroups ? { openGroups: props.openGroups } : {})}
+              floating={placement !== 'inline'}
               aria-label={props['aria-label'] ?? props.title}
             />
           );
-          return over ? (
-            <Floating anchor={anchor} placement="over">
+          return placement === 'inline' ? (
+            list
+          ) : (
+            <Floating anchor={anchor} placement={placement}>
               {list}
             </Floating>
-          ) : (
-            list
           );
         }}
       </Show>
@@ -170,7 +174,8 @@ export function SelectButton(props: {
  * The options, inline: the current one marked; opened with the focus on the current option (else the first), arrows
  * moving from it (its rows are no Tab stops), Enter or a click picks, Esc or Tab closes, and so does a press elsewhere
  * (dismiss.ts); closed from the list (a pick, a key), the focus goes back to its button. Options with a group are listed
- * under it: each group a fold, the current option's open, the others closed; options without one come first. A group's
+ * under it: each group a fold, the current option's and `openGroups` open, the others closed; options without one come
+ * first. A group's
  * head is a small muted capital label with a rule above it, its options indented under it, so a category never reads as
  * an option. A long list (`SearchFrom` options or more) has a search field on top: a character typed in the list moves
  * the focus to it with that character, the matches (by label or group) show with their groups open, ArrowDown moves
@@ -180,6 +185,8 @@ export function OptionList(props: {
   options: readonly SelectOption[];
   /** The current option (one picked); none with `selection`. */
   value?: ReadonlyState<string | undefined>;
+  /** Groups that start open beside the current option's (`SelectProps.openGroups`). */
+  openGroups?: readonly string[];
   /** A press on an option, Enter: the list closes on it (one picked); none with `selection`. */
   onPick?(value: string): void;
   /**
@@ -348,7 +355,7 @@ export function OptionList(props: {
   // The groups' folds: a member's run (`data-block`) follows them.
   const folds: ReadonlyState<boolean>[] = [];
   const group = (name: string, options: readonly SelectOption[]) => {
-    const open = state(options.some((o) => o[0] === current));
+    const open = state(!!props.openGroups?.includes(name) || options.some((o) => o[0] === current));
     folds.push(open);
     const head = (
       <button

@@ -268,6 +268,7 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   color: inherit;
   --msui-rise-x: 0px;
   --msui-rise-y: 0px;
+  --msui-floating-room: 100vh;
   width: max-content;
   max-width: calc(100vw - 16px);
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
@@ -308,9 +309,14 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   }
 
   & > .msui-select-list {
+    max-height: min(240px, var(--msui-floating-room));
     background: var(--msui-surface-raised);
     box-shadow: inset 0 0 0 1px var(--msui-line),
       var(--msui-shadow-overlay);
+  }
+
+  & > .msui-select-withSearch {
+    max-height: min(276px, var(--msui-floating-room));
   }
 }
 

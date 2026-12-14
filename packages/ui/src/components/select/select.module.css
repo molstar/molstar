@@ -290,6 +290,8 @@
      (a popover: a dialog) at --msui-enter. */
   --msui-rise-x: 0px;
   --msui-rise-y: 0px;
+  /* the room on the side it took, where that is less than its list (floating.tsx) */
+  --msui-floating-room: 100vh;
 
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
 
@@ -323,10 +325,15 @@
   }
 
   & > .list {
+    max-height: min(240px, var(--msui-floating-room));
     background: var(--msui-surface-raised);
     box-shadow:
       inset 0 0 0 1px var(--msui-line),
       var(--msui-shadow-overlay);
+  }
+
+  & > .withSearch {
+    max-height: min(276px, var(--msui-floating-room));
   }
 }
 

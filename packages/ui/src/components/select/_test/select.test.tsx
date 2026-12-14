@@ -73,7 +73,7 @@ describe('Select', () => {
     render(
       () => (
         <Select
-          over={false}
+          placement="inline"
           aria-label="Letter"
           disabled={{ b: 'Needs two' }}
           options={[
@@ -105,7 +105,7 @@ describe('Select', () => {
     render(
       () => (
         <Select
-          over={false}
+          placement="inline"
           aria-label="Letter"
           disabled={{ b: 'Needs two', c: 'Needs three' }}
           options={[
@@ -154,7 +154,7 @@ describe('Select', () => {
     render(
       () => (
         <Select
-          over={false}
+          placement="inline"
           aria-label="Letter"
           disabled={{ b: 'Needs two' }}
           options={[
@@ -186,7 +186,7 @@ describe('Select', () => {
     render(
       () => (
         <Select
-          over={false}
+          placement="inline"
           aria-label="Letter"
           disabled={{ a: 'No', b: 'Neither' }}
           options={[
@@ -218,7 +218,7 @@ describe('Select', () => {
     render(
       () => (
         <Select
-          over={false}
+          placement="inline"
           aria-label="Letter"
           disabled={disabled}
           options={[
@@ -244,14 +244,14 @@ describe('Select', () => {
     expect(beta.hasAttribute('aria-describedby')).toBe(false);
   });
 
-  it('inline (`over={false}`): expands on the current option, moves with arrows, picks, closes on Escape and outside', async () => {
+  it('inline (`placement="inline"`): expands on the current option, moves with arrows, picks, closes on Escape and outside', async () => {
     const value = state('b');
     const container = document.createElement('div');
     document.body.append(container);
     render(
       () => (
         <Select
-          over={false}
+          placement="inline"
           aria-label="Letter"
           options={[
             ['a', 'Alpha'],
@@ -355,13 +355,13 @@ describe('Select', () => {
   });
 
   it('closed from the list (a pick, Escape, Tab), the focus goes back to its button; its rows are no Tab stops', async () => {
-    for (const over of [true, false]) {
+    for (const placement of ['over', 'below', 'inline'] as const) {
       const container = document.createElement('div');
       document.body.append(container);
       render(
         () => (
           <Select
-            over={over}
+            placement={placement}
             options={[
               ['a', 'Alpha'],
               ['b', 'Beta'],
@@ -402,8 +402,8 @@ describe('Select', () => {
     render(
       () => (
         <>
-          <Select over={false} options={opts} value="a" />
-          <Select over={false} options={opts} value="a" />
+          <Select placement="inline" options={opts} value="a" />
+          <Select placement="inline" options={opts} value="a" />
         </>
       ),
       container,
@@ -594,6 +594,47 @@ describe('Floating', () => {
     document.dispatchEvent(new Event('scroll'));
     expect(read).toHaveBeenCalledTimes(1);
     expect(floating.style.top).toBe('46px');
+  });
+
+  it('below: a select’s list gets the room on its side, less than its height: it never covers its field', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const option = (i: number) => [`${i}`, `Option ${i}`] as const;
+    render(
+      () => <Select placement="below" options={Array.from({ length: 9 }, (_, i) => option(i))} value="4" />,
+      container,
+    );
+    const select = container.firstElementChild as HTMLElement;
+    let top = 130;
+    select.getBoundingClientRect = () =>
+      ({ top, bottom: top + 20, left: 10, right: 110, width: 100, height: 20, x: 10, y: top }) as DOMRect;
+    // jsdom lays nothing out: a list of 240 px, or of the room the layer gives it (select.module.css)
+    const given = (el: HTMLElement) => el.style.getPropertyValue('--msui-floating-room');
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return Math.min(240, Number.parseFloat(given(this)) || 240);
+    });
+    // less room above than below: the list stays under its field
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(300);
+    select.querySelector('button')!.click();
+    await flush();
+    const floating = select.querySelector<HTMLElement>('[popover]')!;
+    const box = () => [floating.dataset.side, given(floating), floating.style.top];
+    // 150 under the field, less the gap and the window's margin
+    expect(box()).toEqual(['below', '140px', '152px']);
+    innerHeight.mockReturnValue(900);
+    window.dispatchEvent(new Event('resize'));
+    expect(box()).toEqual(['below', '', '152px']);
+    // more room above: over the field, its end a gap from it
+    innerHeight.mockReturnValue(300);
+    top = 200;
+    window.dispatchEvent(new Event('resize'));
+    expect(box()).toEqual(['above', '190px', '8px']);
+    height.mockRestore();
+    innerHeight.mockRestore();
+    const css = readFileSync(resolve(process.cwd(), 'packages/ui/src/components/select/select.module.css'), 'utf8');
+    expect(css).toMatch(/& > \.list \{\s*max-height: min\(240px, var\(--msui-floating-room\)\);/);
   });
 
   it('places itself on page scrolls, not on scrolls of its own content, and writes its min width once', async () => {

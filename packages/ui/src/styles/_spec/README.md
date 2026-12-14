@@ -602,13 +602,16 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 
 - **A grouped select** (`OptionList`: a `Select` and a form's select): a group's head is a small muted capital label,
   shorter than an option, with a rule and a gap above it; its options are indented under it. Why: a head drawn like an
-  option made a long list (a Color theme) hard to read. It opens with the focus on its current option (else the first),
-  the arrows moving from it. A list of `SearchFrom` (12) options or more has a search field above the listbox: a
-  character typed in the list moves the focus to it with that character (inserted at the field's selection, the key's
-  default prevented; AltGr's (Ctrl+Alt) and Option's characters too; Meta with or without Alt, and Ctrl without Alt, are
-  shortcuts (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the composition lands in the
-  field; the field's undo starts after it), the matches (by label or group) show with their groups open, ArrowDown
-  enters them, Enter picks the first.
+  option made a long list (a Color theme) hard to read. Groups start closed but the current option's and those a host
+  names (`openGroups`: the few an everyday pick is in). It opens over its field, the current option on the field's text
+  (`placement`); `below` keeps the field in sight, the list scrolling in the room on that side, for a field read while
+  picking; `inline` is for a panel's flow. It opens with the focus on its current option (else the first), the arrows
+  moving from it. A list of `SearchFrom` (12) options or more has a search field above the listbox: a character typed in
+  the list moves the focus to it with that character (inserted at the field's selection, the key's default prevented;
+  AltGr's (Ctrl+Alt) and Option's characters too; Meta with or without Alt, and Ctrl without Alt, are shortcuts
+  (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the composition lands in the field; the
+  field's undo starts after it), the matches (by label or group) show with their groups open, ArrowDown enters them,
+  Enter picks the first.
 - **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
   are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
