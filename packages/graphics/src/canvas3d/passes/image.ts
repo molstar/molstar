@@ -452,6 +452,8 @@ export class ImagePass {
 
   private getRenderContext(): RenderContext<Camera> {
     Camera.copySnapshot(this._camera.state, this.camera.state);
+    // not in the snapshot: the image cut where the canvas is, cleared as its camera's is (`canvas.md §3`)
+    this._camera.setFixedClip(this.camera.fixedClip);
     Viewport.set(this._camera.viewport, 0, 0, this._width, this._height);
     // a tile: the sub-frustum of the frame's camera its part of the frame sees
     Camera.copyCrop(this._camera.crop, this._crop);

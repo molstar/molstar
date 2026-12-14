@@ -1,0 +1,75 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Color } from '@molstar/core/util/color';
+import { DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
+import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { WebGPU } from './webgpu-module.js';
+
+const Size = 64;
+
+// what an image takes of the canvas it is of
+describe.skipIf(!WebGPU.module)('an image of a canvas on WebGPU', () => {
+  let plugin: HeadlessPluginContext;
+
+  /** an atom at `z` on the view's axis, a structure of its own */
+  async function addAtom(z: number, color: Color) {
+    const at = z.toFixed(3).padStart(8);
+    const pdb = `ATOM      1  CA  ALA A   1       0.000   0.000${at}  1.00  0.00           C\nEND\n`;
+    const data = await plugin.builders.data.rawData({ data: pdb, label: 'atom' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    await plugin.builders.structure.representation.addRepresentation(structure, {
+      type: 'spacefill',
+      color: 'uniform',
+      colorParams: { value: color },
+    } as never);
+  }
+
+  beforeAll(async () => {
+    if (!WebGPU.module) return;
+    plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+    await plugin.init();
+    const multiSample = { ...DefaultCanvas3DParams.multiSample, mode: 'off' as const };
+    plugin.renderer.imagePass.setProps({ multiSample });
+    // in front, 30 Å from the camera, and behind, 50 Å
+    await addAtom(10, Color(0xff0000));
+    await addAtom(-10, Color(0x0000ff));
+    const canvas = plugin.canvas3d!;
+    canvas.commit(true);
+    canvas.camera.setState(
+      { position: Vec3.create(0, 0, 40), target: Vec3.create(0, 0, 0), up: Vec3.create(0, 1, 0), fov: 0.2 },
+      0,
+    );
+  });
+  afterAll(() => plugin?.dispose());
+
+  const image = async () => (await plugin.getImageRaw({ width: Size, height: Size })).data;
+  /** the atom drawn at the middle of an image */
+  const middle = async () => {
+    const data = await image();
+    const o = ((Size / 2) * Size + Size / 2) * 4;
+    return data[o] > data[o + 2] + 100 ? 'front' : data[o + 2] > data[o] + 100 ? 'behind' : 'none';
+  };
+
+  it("is cut by the fixed clip of the canvas's camera, until it is cleared", async () => {
+    const { camera } = plugin.canvas3d!;
+    expect(await middle()).toBe('front');
+    camera.setFixedClip({ near: 40, far: 100 });
+    expect(await middle()).toBe('behind');
+    camera.setFixedClip({ near: 1, far: 45 });
+    expect(await middle()).toBe('front');
+    camera.setFixedClip({ near: 35, far: 45 });
+    expect(await middle()).toBe('none');
+    camera.setFixedClip(undefined);
+    expect(await middle()).toBe('front');
+  });
+});
