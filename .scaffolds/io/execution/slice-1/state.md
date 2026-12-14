@@ -17,7 +17,6 @@ None yet.
 ## Next
 
 1. READERS' report: its checks run here, its review, the merge.
-2. Stage 2: the Zarr draft, with the codecs' dependencies as a question.
 
 ## Blockers and open questions
 

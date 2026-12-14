@@ -1,7 +1,7 @@
 # @molstar/io: status
 
 `@molstar/io` is Mol\*'s file formats as plain data, specified in `packages/io/_spec/`. This scaffold is partial and
-new: its designs describe two readers as they stand. `slice-1` is planned, at its Gate 0.
+new: its designs describe two readers as they stand. `slice-1` is under way.
 
 ## Built
 
@@ -22,8 +22,8 @@ root table's alone).
 
 | Work | Items | Folder |
 |---|---|---|
-| `slice-1` (at Gate 0) | a mode 6 map read (I1); a deferred read awaited (I2); instance points and unread lines (I3) | `execution/slice-1/` |
+| `slice-1` (Stage 1) | a mode 6 map read (I1); a deferred read awaited (I2); instance points and unread lines (I3) | `execution/slice-1/` |
 
 ## Next
 
-`slice-1`'s Gate 0. Then I4, the Zarr reader, a work of its own: its sources read and a draft before any code.
+`slice-1`'s close. I4, the Zarr reader, waits for a reader in this repository that needs it.

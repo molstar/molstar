@@ -108,3 +108,8 @@ author with the codecs' dependencies (a question of its own) before any code.
 Gate 0 answered 2026-12-14. Gate 0 taken as recommended on every question, on the author's "ok" to starting with the recommended answers; each answer
 stands for the author's review of the pull request, and a lane that finds one wrong says so in the findings and takes
 the smaller change.
+
+Re-planned 2026-12-14: no Stage 2; the Zarr reader (I4) is left out of this work, on the author's question whether it
+belongs here yet. Why: nothing in the shared packages reads Zarr; its one dependency (a Zstandard decoder in
+JavaScript, where the platform has none) would come with every install; and a codec is not settled before its frames are
+checked against the reference library's. It joins when a reader in this repository needs it.

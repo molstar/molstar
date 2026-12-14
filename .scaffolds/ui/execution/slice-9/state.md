@@ -17,11 +17,13 @@ None yet.
 ## Next
 
 1. PARTS' report: its checks run here, its look, its review, the merge.
-2. Stage 2: the stage's draft and mocks.
+2. Stage 2: the draft's review and the author's answers (GATE 2), then its brief.
 
 ## Blockers and open questions
 
-None.
+GATE 2 is open: `drafts/stage.md`'s four questions and its mocks (`Design/Mocks/Stage`), for the author to play. The
+mocks were looked at in light and dark, and narrow; Space's pan, Escape in mid drag, the strip's scroll past its ends
+and the linked panes were not driven.
 
 ## Verify
 
