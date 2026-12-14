@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
-import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Asset } from '@molstar/core/util/assets';
 import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -234,9 +234,13 @@ async function createScene(particles?: number) {
     jump?: number,
     /** before the view of each distance is set: with the representation and the view's index */
     onView?: (
-      representation: { setLevelsHeld(held: boolean): void; renderObjects: readonly unknown[] },
+      representation: {
+        setLevelsHeld(held: boolean): void;
+        renderObjects: readonly unknown[];
+        createOrUpdate(props: object): { run(): Promise<void> };
+      },
       index: number,
-    ) => void,
+    ) => void | Promise<void>,
   ) => {
     // from the first view on, once the list's bounds are known: no frame from the camera's reset (what is made as a
     // view draws made for that one too)
@@ -283,7 +287,7 @@ async function createScene(particles?: number) {
     }
     for (let i = 0; i < distances.length; ++i) {
       const d = distances[i];
-      onView?.(repr.cell!.obj!.data.repr as never, i);
+      await onView?.(repr.cell!.obj!.data.repr as never, i);
       if (pause > 0 && d !== distances[0]) await new Promise((resolve) => setTimeout(resolve, pause));
       canvas.camera.setState({
         target: center,
@@ -569,6 +573,60 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
         // with the quality by the targets' size: not to the finest grid
         const auto = await gaussian({ lodTolerance: Tolerance, quality: 'auto' }, [], 6);
         expect(auto.objects.length).toBe(grids.length - grids.indexOf(GaussianSurfaceTargetGpuAutoGrid));
+        expect(errors).toEqual([]);
+      } finally {
+        plugin.dispose();
+      }
+    },
+    120_000,
+  );
+
+  it(
+    'makes a finer level with the clip of now, a clip object moved since the coarsest was made',
+    { tags: ['medium'] },
+    async () => {
+      const { plugin, errors, draw } = await createScene();
+      try {
+        // a plane far off the list (nothing cut), moved: the clip alone set on what is drawn then
+        const clipAt = (x: number) => ({
+          variant: 'pixel',
+          objects: [
+            {
+              type: 'plane',
+              invert: false,
+              position: Vec3.create(x, 0, 0),
+              rotation: { axis: Vec3.create(0, 0, 1), angle: 90 },
+              scale: Vec3.create(1, 1, 1),
+              transform: Mat4.identity(),
+            },
+          ],
+        });
+        const clips: number[][] = [];
+        const { objects } = await draw(
+          { tryUseGpu: true, quality: 'custom', resolution: 1, lodTolerance: Tolerance },
+          [8, 0.15, 0.15],
+          { clip: clipAt(-1e5) },
+          [0],
+          'gaussian-surface',
+          6,
+          0,
+          undefined,
+          async (representation, i) => {
+            clips.push(
+              representation.renderObjects.map(
+                (o) =>
+                  (o as { values: { clipObjects: { ref: { value: { position: number[] } } } } }).values.clipObjects.ref
+                    .value.position[0],
+              ),
+            );
+            if (i === 1) await representation.createOrUpdate({ clip: clipAt(-2e5) }).run();
+          },
+        );
+        // far: the coarsest alone, of the clip it was made with; near: every level, the ones made since of the moved clip
+        expect(clips[1]).toEqual([-1e5]);
+        expect(clips[2].length).toBeGreaterThan(1);
+        expect(objects.length).toBeGreaterThan(1);
+        expect(clips[2]).toEqual(clips[2].map(() => -2e5));
         expect(errors).toEqual([]);
       } finally {
         plugin.dispose();

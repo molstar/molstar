@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { PagedShareCounts } from '@molstar/graphics/gl/renderable/merged-paged-culler';
 import { readFileSync } from 'node:fs';
 import { Color } from '@molstar/core/util/color';
 import type { ValueCell } from '@molstar/core/util/value-cell';
@@ -652,7 +653,12 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
       // a particle's marks and layers its object's, a color theme every object's
       await slotsAsFlat(['mesh', 'spheres'], undefined, mixed, undefined, { states: true });
       await slotsAsFlat(['mesh', 'tubes'], cartoon(0), mixed);
+      // objects of level ranges of their own (a mesh without, a tube's): a view still culled once, not by each
+      const asked = PagedShareCounts.asked;
+      const culled = PagedShareCounts.culled;
       await slotsAsFlat(['mesh', 'tubes'], cartoon(2), mixed, { size: 64, far: 400, levels: -1, near: 12 });
+      expect(PagedShareCounts.asked - asked).toBeGreaterThan(4);
+      expect((PagedShareCounts.culled - culled) * 4).toBeLessThanOrEqual((PagedShareCounts.asked - asked) * 3);
       // a target of few points and one of many: the latter from a coarser grid on by the memory of its indices
       // (`cartoonLodMemory`), an object of its own
       const grids = async (plugin: HeadlessPluginContext) => {

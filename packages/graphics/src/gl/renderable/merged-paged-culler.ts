@@ -47,6 +47,9 @@ import { isRasterSize, type MergedCuller, type MergedRasterInput, type MergedRas
 // the raster's (the levels' again, with its split), the ghost's. Nothing of the instances on the CPU: a view of its
 // own culled on the GPU too (`Renderable.prepareCullView`), into the same buffers (the next frame's view culled again).
 
+/** How often a store's objects asked for a view's cull, and how often one ran (a view of several objects once): for tests */
+export const PagedShareCounts = { asked: 0, culled: 0 };
+
 /** a moving view's draws told to a source's owner this often at most (`MergedInstanceSource.paged.wants`) */
 const PagedWantsMs = 200;
 const EmptyInt = new Int32Array(0);
@@ -272,6 +275,7 @@ function createPagedShare(
     },
     cull(part, own, pyramid, lod, shared) {
       const several = parts.length > 1;
+      PagedShareCounts.asked += 1;
       writeLevelRows(lod);
       // of several objects: the share's shape, a member's ranges its row's, the split and the ghost the view's
       const view: PagedCullView = several
@@ -324,6 +328,7 @@ function createPagedShare(
         firstEnded = true;
         culler.endFirst();
       }
+      PagedShareCounts.culled += 1;
       culler.cull(view, pyramid);
       share.generation += 1;
       share.view.set(k.subarray(0, 44));
