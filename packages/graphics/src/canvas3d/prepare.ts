@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // A canvas's preparation: the pipelines of its frames and first interaction compiled ahead (`prepare`, the warm-up),
@@ -24,6 +25,7 @@ import type { Scene } from '@molstar/graphics/gl/scene';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
 import type { Canvas3DPrecompileProps, Canvas3DPrepareOptions, Canvas3DProps } from './canvas3d.js';
+import type { Helper } from './helper/helper.js';
 import { ShaderManager } from './helper/shader-manager.js';
 import { isMaterialColorMarker, MarkingPass } from './passes/marking.js';
 import { createPrepareBuilder, type PassBuilder, type PrepareCollect } from './passes/pass-builder.js';
@@ -62,6 +64,18 @@ interface PlanSignaturesOptions {
 /** how long prepared objects' items wait for their owners (a build aborted or failed adds nothing) */
 const PreparedObjectsMaxMs = 60_000;
 
+/**
+ * The helpers as the frames to prepare have them: while the overlay holds objects also with it drawn where it is not now
+ * and the reverse, as a state alone shows or hides them, with nothing prepared for it (`canvas.md §2`); the other way first,
+ * the passes left planned as they are now
+ */
+function getOverlayVariants(helper: Helper): readonly Helper[] {
+  const { overlay } = helper;
+  if (!overlay.hasObjects) return [helper];
+  const other = Object.create(overlay, { isEnabled: { value: !overlay.isEnabled } });
+  return [Object.create(helper, { overlay: { value: other } }), helper];
+}
+
 export function createCanvas3DPreparer(
   parts: Canvas3DParts,
   /** the signatures of what the scene drew since the recorder's last reset (`Canvas3D.getPrecompileList`) */
@@ -88,28 +102,30 @@ export function createCanvas3DPreparer(
     return parts.stereoCamera;
   }
 
-  /** Plans the passes of a frame with `props` (as `render` chooses them, without XR); with `interaction`, hovering */
-  function planFrame(b: PassBuilder, props: Canvas3DProps, interaction: boolean) {
-    const { scene, helper, frame, passes, camera, hiZ, pickHelper, multiSampleHelper, history, effects } = parts;
+  /**
+   * Plans the passes of a frame with `props` (as `render` chooses them, without XR), of one with each of `helpers`; with
+   * `interaction`, hovering
+   */
+  function planFrame(b: PassBuilder, props: Canvas3DProps, interaction: boolean, helpers: readonly Helper[]) {
+    const { scene, frame, passes, camera, hiZ, pickHelper, multiSampleHelper, history, effects } = parts;
     const renderer = rendererFor(props);
     const cam = getCamera(props);
-    const ctx = { renderer, camera: cam, scene, helper, frame, output: parts.output, history, effects };
     const { illumination } = passes;
-    if (illumination?.supported && props.illumination.enabled) {
-      illumination.plan(b, { ...ctx, camera }, props);
-    } else {
-      if (multiSampleHelper && props.multiSample.mode !== 'off') {
+    const illuminated = !!illumination?.supported && props.illumination.enabled;
+    for (const helper of helpers) {
+      const ctx = { renderer, camera: cam, scene, helper, frame, output: parts.output, history, effects };
+      if (illuminated) {
+        illumination.plan(b, { ...ctx, camera }, props);
+      } else if (multiSampleHelper && props.multiSample.mode !== 'off') {
         multiSampleHelper.plan(b, ctx, props);
       } else {
         passes.draw.plan(b, ctx, props);
       }
-      hiZ.plan(b, camera, props.hiZ);
+      // marking, which draws only marked objects
+      if (interaction && MarkingPass.isEnabled(props.marking)) passes.draw.plan(b, ctx, props, false, true);
     }
-    if (interaction) {
-      // picking, and marking, which draws only marked objects
-      pickHelper.plan(b, cam, frame);
-      if (MarkingPass.isEnabled(props.marking)) passes.draw.plan(b, ctx, props, false, true);
-    }
+    if (!illuminated) hiZ.plan(b, camera, props.hiZ);
+    if (interaction) pickHelper.plan(b, cam, frame);
   }
 
   function prepare(options?: Canvas3DPrepareOptions): Promise<void> {
@@ -136,7 +152,7 @@ export function createCanvas3DPreparer(
       return graphics.resources.pending.whenReady();
     }
     const b = createPrepareBuilder(graphics, renderer);
-    planFrame(b, props, !!options?.interaction);
+    planFrame(b, props, !!options?.interaction, getOverlayVariants(helper));
     return b.whenReady();
   }
 
@@ -153,7 +169,7 @@ export function createCanvas3DPreparer(
     targets.scheduleRelease(() => {
       if (parts.disposed || parts.contextLost || targets !== parts.passes.targets) return;
       const b = createTargetCollector();
-      planFrame(b, parts.props, true);
+      planFrame(b, parts.props, true, [parts.helper]);
       // this view's plan: the targets of other views sharing the passes kept
       targets.releaseUnused(b.used, parts.history);
     });
@@ -271,32 +287,34 @@ export function createCanvas3DPreparer(
       const propsRenderer = rendererFor(props);
       passes.draw.withTransparency(transparency, () => {
         for (let i = 0; i < listScenes.length; ++i) {
-          const ctx = {
-            renderer: propsRenderer,
-            camera: cam,
-            scene: listScenes[i],
-            helper,
-            frame,
-            output: parts.output,
-            history: parts.history,
-            effects: parts.effects,
-          };
-          // as `prepare` with the interaction
-          const { illumination } = passes;
-          if (illumination?.supported && props.illumination.enabled) {
-            illumination.plan(b, { ...ctx, camera }, props);
-          } else {
-            if (multiSampleHelper && props.multiSample.mode !== 'off') {
-              multiSampleHelper.plan(b, ctx, props);
+          for (const h of getOverlayVariants(helper)) {
+            const ctx = {
+              renderer: propsRenderer,
+              camera: cam,
+              scene: listScenes[i],
+              helper: h,
+              frame,
+              output: parts.output,
+              history: parts.history,
+              effects: parts.effects,
+            };
+            // as `prepare` with the interaction
+            const { illumination } = passes;
+            if (illumination?.supported && props.illumination.enabled) {
+              illumination.plan(b, { ...ctx, camera }, props);
             } else {
-              passes.draw.plan(b, ctx, props);
+              if (multiSampleHelper && props.multiSample.mode !== 'off') {
+                multiSampleHelper.plan(b, ctx, props);
+              } else {
+                passes.draw.plan(b, ctx, props);
+              }
+              // as `planFrame`: with the props' Hi-Z (e.g. the Mesoscale Explorer turns it on), built for the GPU's test
+              // where the list has objects culled there
+              hiZ.plan(b, camera, props.hiZ, culled);
             }
-            // as `planFrame`: with the props' Hi-Z (e.g. the Mesoscale Explorer turns it on), built for the GPU's test
-            // where the list has objects culled there
-            hiZ.plan(b, camera, props.hiZ, culled);
-          }
-          if (options.interaction && MarkingPass.isEnabled(props.marking)) {
-            passes.draw.plan(b, { ...ctx, scene: markedScenes[i] }, props, false, true);
+            if (options.interaction && MarkingPass.isEnabled(props.marking)) {
+              passes.draw.plan(b, { ...ctx, scene: markedScenes[i] }, props, false, true);
+            }
           }
         }
         if (options.interaction) pickHelper.plan(b, cam, frame);

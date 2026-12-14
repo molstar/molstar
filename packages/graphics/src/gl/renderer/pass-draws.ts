@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // The renderer's passes as tables: per pass what it draws (the checks on an object's facts and state), how (its draws
@@ -213,6 +214,10 @@ const checkOpaque: FactTest = (f) =>
  */
 const checkTransparent: FactTest = (f) =>
   (f & (DrawFact.AlphaZero | DrawFact.GaussianSplats)) === 0 && (f & TransparentReasons) !== 0;
+
+/** drawn by the opaque or the blended transparent pass (with `isPassDrawn`): what `Renderer.renderOverlay` draws */
+export const isColorDrawn: FactTest = (f, s) =>
+  (s & DrawState.PickOnly) === 0 && (checkOpaque(f, s) || checkTransparent(f, s));
 
 /** gaussian splats, not alpha 0: always blended, back to front */
 const checkGaussianSplats: FactTest = (f) =>

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { Renderbuffer } from '@molstar/graphics/gl/renderbuffer';
@@ -23,7 +24,7 @@ import type { Frame } from '@molstar/graphics/gl/renderable';
  */
 export function prepareLayerCulls(renderer: Renderer, camera: ICamera, helper: Helper, frame: Frame) {
   const { overlay, screen } = helper;
-  if (overlay.isEnabled) {
+  if (overlay.isEnabled || overlay.isPicked) {
     renderer.update(overlay.getCamera(camera), overlay.scene, frame);
     renderer.prepareCullView(overlay.scene);
   }

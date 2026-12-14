@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { PassBuilder } from './pass-builder.js';
@@ -322,14 +323,16 @@ export class PickPass {
     }
 
     const { overlay } = helper;
-    if (overlay.isEnabled) {
+    // preparing: the objects not pickable now too, a state alone makes one pickable
+    if (b.drawing ? overlay.isPicked : overlay.hasObjects) {
       // the overlay is drawn over the scene, so it takes its pixels: the scene's depth is cleared; where it is behind
       // the scene, its occluded alpha decides (the scene's depth of the last draw, see `apply_occlusion`)
       const overlayCamera = b.drawing ? overlay.getCamera(camera) : camera;
       // the clear's pipeline prepared (a clear inside the pass, WebGPU: a draw)
       b.clear({ depth: 0 }, () => renderer.clearDepth());
       if (b.drawing) renderer.update(overlayCamera, overlay.scene, frame);
-      const depth = overlayOcclusion ? overlay.occluderDepth : undefined;
+      // not drawn: no object of it reads the depths, which the last draw may not have written
+      const depth = overlayOcclusion && overlay.isEnabled ? overlay.occluderDepth : undefined;
       const occluder = depth
         ? { depth, depthAlpha: overlay.occluderDepthAlpha, near: camera.near, far: camera.far }
         : null;

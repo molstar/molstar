@@ -9,6 +9,8 @@ import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { GraphicsRenderable } from '@molstar/graphics/gl/renderable';
 import { Scene } from '@molstar/graphics/gl/scene';
+import { DrawFact, DrawRow, DrawState, type DrawTable } from '@molstar/graphics/gl/draw-table';
+import { isColorDrawn } from '@molstar/graphics/gl/renderer/pass-draws';
 import { getDrawnBoundingSphere } from '@molstar/graphics/gl/renderable/util';
 import { SegmentTexels } from '@molstar/graphics/gl/renderable/schema';
 import { SegmentedArray } from '@molstar/graphics/gl/segmented-array';
@@ -225,8 +227,49 @@ export class OverlayHelper {
     this.scene = Scene.create(graphics, 'blended');
   }
 
-  get isEnabled() {
+  /** whether it holds objects, drawn or not: what its frames need is made ready, a state alone shows one (`canvas.md §2`) */
+  get hasObjects() {
     return this.scene.count > 0;
+  }
+
+  /**
+   * Whether a frame draws it (`OverlayPass`): an object of it is drawn by a colour pass, or picked through the scene's
+   * depth, which its picking has of the last draw (`occluderDepth`)
+   */
+  get isEnabled() {
+    return this.readRows().drawn;
+  }
+
+  /** Whether an object of it can be picked: also one not drawn (pick-only, alpha 0) */
+  get isPicked() {
+    return this.readRows().picked;
+  }
+
+  private rows: { table: DrawTable; version: number; drawn: boolean; picked: boolean } | undefined = undefined;
+
+  /**
+   * What the rows of the scene's draw table say of its objects now: the rows follow a change of a state or a value at
+   * once, with no update or `syncVisibility` of the scene before
+   */
+  private readRows() {
+    const { table } = this.scene;
+    table.refresh();
+    if (this.rows?.table === table && this.rows.version === table.version) return this.rows;
+    const { order, count, bits, objects } = table;
+    let drawn = false;
+    let picked = false;
+    for (let i = 0; i < count; ++i) {
+      const slot = order[i];
+      const facts = bits[slot * DrawRow.Stride + DrawRow.Facts];
+      const state = bits[slot * DrawRow.Stride + DrawRow.State];
+      if ((state & (DrawState.Visible | DrawState.Disposed)) !== DrawState.Visible) continue;
+      // nothing to draw yet, unless it is made as a view asks for it, which only a frame drawing it does
+      if ((facts & DrawFact.DrawCount) === 0 && !objects[slot]?.tellView) continue;
+      const pickable = (state & DrawState.Pickable) !== 0;
+      picked ||= pickable;
+      drawn ||= isColorDrawn(facts, state) || (pickable && (facts & DrawFact.Occludable) !== 0);
+    }
+    return (this.rows = { table, version: table.version, drawn, picked });
   }
 
   /** The overlay camera of `source` (one for each, e.g. a stereo eye, an image pass's own), updated to it */
@@ -252,7 +295,9 @@ export class OverlayHelper {
   withEnabled(enabled: () => boolean): OverlayHelper {
     const overlay = this;
     return Object.create(this, {
+      hasObjects: { get: () => enabled() && overlay.hasObjects },
       isEnabled: { get: () => enabled() && overlay.isEnabled },
+      isPicked: { get: () => enabled() && overlay.isPicked },
     });
   }
 

@@ -2,6 +2,7 @@
  * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { createRenderBuilder, type PassBuilder } from '../passes/pass-builder.js';
@@ -187,7 +188,7 @@ export class PickHelper {
     const position = Vec3.create(x, y, z);
     // the overlay's depth is of its own near and far planes (`OverlayCamera`)
     const { overlay } = this.helper;
-    const inOverlay = overlay.isEnabled && overlay.hasObject(pickingId.objectId);
+    const inOverlay = overlay.hasObject(pickingId.objectId);
     const unprojectWith = (c: ICamera) => (inOverlay ? overlay.getCamera(c) : c).inverseProjectionView;
     if (StereoCamera.is(camera)) {
       const halfWidth = Math.floor(viewport.width / 2);
