@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Color } from '@molstar/core/util/color';
+import { MarkerAction } from '@molstar/core/util/marker-action';
 import { DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
@@ -71,5 +72,37 @@ describe.skipIf(!WebGPU.module)('an image of a canvas on WebGPU', () => {
     expect(await middle()).toBe('none');
     camera.setFixedClip(undefined);
     expect(await middle()).toBe('front');
+  });
+
+  it('shows what is marked on the canvas as its marking does, also with no frame drawn since', async () => {
+    const canvas = plugin.canvas3d!;
+    const { marking } = canvas.props;
+    const unmarked = await image();
+    /** the pixels that differ from the unmarked image, and those of a magenta edge (no atom is) */
+    const marked = async () => {
+      const data = await image();
+      let changed = 0;
+      let edge = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (Math.abs(data[i] - unmarked[i]) + Math.abs(data[i + 1] - unmarked[i + 1]) > 20) changed += 1;
+        if (data[i] > 200 && data[i + 1] < 60 && data[i + 2] > 200) edge += 1;
+      }
+      return { changed, edge };
+    };
+    const [{ id }] = canvas.getRenderObjects();
+    const loci = canvas.getLoci({ objectId: id, instanceId: 0, groupId: 0 });
+    canvas.setProps({ marking: { ...marking, selectEdgeColor: Color(0xff00ff) } });
+    canvas.mark(loci, MarkerAction.Select);
+    const on = await marked();
+    expect(on.changed).toBeGreaterThan(100);
+    expect(on.edge).toBeGreaterThan(20);
+    // off: tinted as the canvas is, without an edge
+    canvas.setProps({ marking: { ...marking, enabled: false } });
+    const off = await marked();
+    expect(off.changed).toBeGreaterThan(100);
+    expect(off.edge).toBe(0);
+    canvas.setProps({ marking });
+    canvas.mark(loci, MarkerAction.Deselect);
+    expect(await marked()).toEqual({ changed: 0, edge: 0 });
   });
 });

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
 import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { HeadlessScreenshotHelper } from '@molstar/plugin-headless/screenshot';
+import { HeadlessScreenshotHelper, type HeadlessScreenshotHelperOptions } from '@molstar/plugin-headless/screenshot';
 
 /** an effect not built in, on/off as Mol*'s own */
 const Glow: ScreenEffect = {
@@ -24,6 +25,28 @@ const Glow: ScreenEffect = {
 };
 
 describe('HeadlessScreenshotHelper', () => {
+  it("draws an image with the canvas's marking as it is then, unless the images have their own", async () => {
+    const marking = { enabled: true, edgeWidth: 0.002 };
+    const imagePass = { setSize: vi.fn(), setProps: vi.fn() };
+    const canvas3d = {
+      effects: new EffectList([]),
+      props: { postprocessing: {}, marking },
+      getImagePass: () => imagePass,
+      commit: vi.fn(),
+    } as unknown as Canvas3D;
+    const take = async (options?: HeadlessScreenshotHelperOptions) => {
+      const helper = new HeadlessScreenshotHelper({}, { width: 4, height: 4 }, canvas3d, options);
+      Object.assign(helper, { getImageData: async () => ({ data: new Uint8ClampedArray(64), width: 4, height: 4 }) });
+      await helper.getImageRaw(undefined as never);
+      return imagePass.setProps.mock.lastCall![0].marking;
+    };
+    expect(await take()).toEqual(marking);
+    marking.enabled = false;
+    expect(await take()).toEqual(marking);
+    // the image pass keeps what it was made with
+    expect(await take({ imagePass: { marking: { enabled: true } as never } })).toBeUndefined();
+  });
+
   it("draws an image with the canvas's effects not built in, an override merged into them", async () => {
     const on = { name: 'on', params: { strength: 2 } };
     const imagePass = { setSize: vi.fn(), setProps: vi.fn() };

@@ -2894,10 +2894,13 @@ namespace Canvas3D {
           passes.set,
           effects,
           () => {
-            if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return applyChangedValues();
-            commit(true);
-            applyChangedValues();
-            return true;
+            const committing = scene.needsCommit || helper.overlay.scene.needsCommit;
+            if (committing) commit(true);
+            const changed = applyChangedValues();
+            // marks no frame applied yet (a canvas without frames, headless): in the image, and in the next frame
+            const marked = marks.pending && marks.resolve();
+            if (marked) requestDraw();
+            return committing || changed || marked;
           },
         );
         imagePasses.add(new WeakRef(pass));

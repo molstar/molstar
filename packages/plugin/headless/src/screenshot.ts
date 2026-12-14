@@ -67,7 +67,9 @@ export type HeadlessScreenshotHelperOptions = {
    * once), not at once (one drawing buffer); `backend` and `webgpu` not read
    */
   graphics?: WebGPUContext;
+  /** the canvas's props, `defaultCanvas3DParams` where undefined (an orthographic camera) */
   canvas?: Partial<Canvas3DProps>;
+  /** the images' props, `defaultImagePassParams` where undefined; a `marking` given stays, else the canvas's is taken */
   imagePass?: Partial<ImageProps>;
   /** the canvas's effects (`Canvas3DOptions.effects`): the built-in ones where undefined (`DefaultCanvasEffects`) */
   effects?: EffectList | Iterable<CanvasEffect>;
@@ -114,6 +116,8 @@ function createHeadlessCanvas3D(graphics: GraphicsContext, options?: HeadlessScr
 export class HeadlessScreenshotHelper {
   readonly canvas3d: Canvas3D;
   readonly imagePass: ImagePass;
+  /** whether the images' marking was given apart from the canvas's (`HeadlessScreenshotHelperOptions.imagePass`) */
+  private readonly ownMarking: boolean;
 
   /** The context of `canvas3d` when the helper made it (losses, `release` and `restore`) */
   get canvas3dContext(): Canvas3DContext | undefined {
@@ -143,6 +147,7 @@ export class HeadlessScreenshotHelper {
 
     this.imagePass = this.canvas3d.getImagePass(options?.imagePass ?? defaultImagePassParams());
     this.imagePass.setSize(this.canvasSize.width, this.canvasSize.height);
+    this.ownMarking = !!options?.imagePass?.marking;
   }
 
   /**
@@ -203,6 +208,8 @@ export class HeadlessScreenshotHelper {
         this.canvas3d.props.postprocessing,
         postprocessing,
       ) as PostprocessingProps,
+      // what is marked on the canvas is in its image, as in the viewport's screenshot
+      ...(this.ownMarking ? {} : { marking: { ...this.canvas3d.props.marking } }),
     });
     return this.getImageData(runtime, width, height);
   }
@@ -279,6 +286,11 @@ async function writeJpegFile(jpeg: JpegBufferRet, outPath: string) {
   });
 }
 
+/**
+ * The canvas's props of a headless plugin where none are given. Its camera is orthographic, its field of view 90 degrees,
+ * where `DefaultCanvas3DParams`' is perspective: kept so, as another would change every image taken with the defaults.
+ * For the viewer's view set `camera.mode` and `camera.fov` (`canvas.md §3`)
+ */
 export function defaultCanvas3DParams(): Partial<Canvas3DProps> {
   return {
     camera: {
