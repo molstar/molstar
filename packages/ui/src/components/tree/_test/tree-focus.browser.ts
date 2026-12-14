@@ -42,6 +42,20 @@ describe('a tree in Chromium', () => {
     expect(r.tree).toBeLessThanOrEqual(r.button + 4);
   });
 
+  it('its menu closed over it, scrolled away from its member, gives the focus back and keeps the scroll', async () => {
+    const row = await page.evaluate(() => window.fixture.menuAway('r0', 2000));
+    const scrollTop = () => page.evaluate(() => window.fixture.treeView().scrollTop);
+    expect(await page.evaluate(() => document.activeElement?.closest('[role="menu"]') !== null)).toBe(true);
+    expect(await scrollTop()).toBe(2000);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.fixture.frame());
+    await page.evaluate(() => window.fixture.frame());
+    expect(await page.evaluate(() => window.fixture.treeFocus())).toBe(row);
+    expect(await scrollTop()).toBe(2000);
+    await page.evaluate(() => window.fixture.resetTree());
+    await page.evaluate(() => window.fixture.frame());
+  });
+
   it('a cut row shows its whole text on hover; an uncut one shows none', async () => {
     expect(await page.evaluate(() => window.fixture.isCut('r1'))).toBe(true);
     expect(await page.evaluate(() => window.fixture.isCut('r0'))).toBe(false);

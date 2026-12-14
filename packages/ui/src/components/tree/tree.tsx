@@ -163,6 +163,8 @@ interface Motion {
 
 /** How long a toggle waits for its rows (a host that sets them a little later): past this, a change is not its fold. */
 const ToggleMs = 300;
+/** What opens over a tree and gives the focus back (tree §1). */
+const Layers = '[popover], [role="menu"], [role="dialog"], [role="alertdialog"], dialog';
 
 /**
  * A tree (tree §1): the shown rows of a tree, flattened, virtualized (`listWindow`, a row's height each, placed by
@@ -247,8 +249,15 @@ export function Tree<R>(props: TreeProps<R>) {
       0,
     );
   };
+  // The focus left the tree for a layer over it (a menu, a popup): it comes back where it was.
+  let toLayer = false;
+  const inLayer = (to: EventTarget | null, tree: HTMLElement) => {
+    const layer = to instanceof Element ? to.closest(Layers) : null;
+    return !!layer && !layer.contains(tree);
+  };
   /**
-   * Tab into the tree (not a press, not a move inside it) rings the last member, when one is shown; else the
+   * Tab into the tree (not a press, not a move inside it, not a layer giving the focus back: a layer closing over a tree
+   * scrolled away from its members scrolls nothing) rings the last member, when one is shown; else the
    * navigation's own row (the active one, else the first). Taken before `TreeNavigation`'s focusin.
    */
   const enter = (e: FocusEvent) => {
@@ -260,6 +269,8 @@ export function Tree<R>(props: TreeProps<R>) {
       return;
     }
     el.removeAttribute('data-pressed');
+    // from the layer itself, or from nothing (the layer was gone before it gave the focus back)
+    if (inLayer(from, el) || (toLayer && !from)) return;
     const last = lastOf(props.selection?.value.value);
     if (last === undefined) return;
     const at = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
@@ -733,7 +744,9 @@ export function Tree<R>(props: TreeProps<R>) {
           { capture: true },
         );
         on<FocusEvent>(el, 'focusout', (e) => {
-          if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) released();
+          if (e.relatedTarget instanceof Node && el.contains(e.relatedTarget)) return;
+          released();
+          toLayer = inLayer(e.relatedTarget, el);
         });
         on(el, 'focusin', enter);
         if (hover) {
