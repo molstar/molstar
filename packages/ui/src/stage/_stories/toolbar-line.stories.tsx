@@ -8,6 +8,7 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story, ThemePair } from '../../_stories/support.js';
+import { LineToolsDemo } from './line-tools.js';
 import { ToolbarLineDemo } from './toolbar-line.js';
 
 const meta: Meta = { title: 'Stage/ToolbarLine', parameters: { layout: 'fullscreen' } };
@@ -20,7 +21,7 @@ export default meta;
  * press Escape. Then narrow the stage: drag the width slider, or press `[` (narrower) and `]` (wider) with the focus in
  * the story; open the ⋯, the View menu and, when narrow, the one menu.
  *
- * What should happen: the segments read chip, tools, options, view, left to right, each 36 px high, on one line. The
+ * What should happen: the segments read tools, options, chip, view, left to right, each 36 px high, on one line. The
  * active tool is pressed; Text is greyed and its tooltip gives the reason. The chip shows for any tool but Select and
  * is never cut; Done, or Escape as its Esc says, picks Select (the chip goes). Grid and Snap toggle. As the stage
  * narrows the options' fields go under their ⋯ first, last field first; below 800 px the view's three buttons become
@@ -43,4 +44,18 @@ export const ToolbarLine: StoryObj = {
  */
 export const IdleHide: StoryObj = {
   render: () => story(() => <ToolbarLineDemo idleHideMs={3000} />),
+};
+
+/**
+ * A tool with a menu, and a path where nothing is selected.
+ *
+ * Try: rest the pointer on Select and pick another level; turn Level in words on and pick again; pick Draw; press a step
+ * of the path; press Select one more, then the ✕; narrow the stage to its least and open its menus.
+ *
+ * What should happen: the level is on Select's corner, its button as square as its neighbors; picking Draw brings its chip
+ * after the path and moves no tool; the path and the selection are in one place, in a block as high as the tools';
+ * narrow, the path is one button with its steps in a menu.
+ */
+export const MenuAndPath: StoryObj = {
+  render: () => story(() => <ThemePair>{() => <LineToolsDemo />}</ThemePair>),
 };

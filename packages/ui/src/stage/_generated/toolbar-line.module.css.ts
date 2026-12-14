@@ -10,6 +10,7 @@ import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
   'chip': 'msui-stage-toolbar-line-chip',
+  'empty': 'msui-stage-toolbar-line-empty',
   'field': 'msui-stage-toolbar-line-field',
   'fields': 'msui-stage-toolbar-line-fields',
   'line': 'msui-stage-toolbar-line-line',
@@ -73,6 +74,18 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
 
 .msui-stage-toolbar-line-options[data-stretch] {
   flex: auto;
+}
+
+.msui-stage-toolbar-line-options:not([data-stretch]) > .msui-stage-toolbar-line-subject {
+  flex: 0 auto;
+}
+
+.msui-stage-toolbar-line-empty {
+  min-width: 0;
+  padding-inline: var(--msui-space-1);
+  flex: auto;
+  align-items: center;
+  display: flex;
 }
 
 .msui-stage-toolbar-line-options[data-stretch]:has( > .msui-stage-toolbar-line-subject[hidden]) {

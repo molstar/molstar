@@ -581,8 +581,8 @@ export interface ToolChipProps {
   /** Another of its modes chosen (the tool again in that mode). */
   onMode?(value: string): void;
   /**
-   * Where it is (stage §3.3): `over` the canvas (default: a pill at the top centre, its text wrapping), or first on the
-   * toolbar `line` (one line, never cut: the line's other segments yield).
+   * Where it is (stage §3.3): `over` the canvas (default: a pill at the top centre, its text wrapping), or on the
+   * toolbar `line`, after its options (one line, never cut: the line's other segments yield).
    */
   placement?: 'over' | 'line';
 }

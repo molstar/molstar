@@ -64,6 +64,20 @@
   flex: 1 1 auto;
 }
 
+/* With nothing selected, its empty form: the width it declares at most, down to its least. */
+.options:not([data-stretch]) > .subject {
+  flex: 0 1 auto;
+}
+
+.empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  /* its text as far in as a summary's words, or the chip's */
+  padding-inline: var(--msui-space-1);
+}
+
 /* Its icon form takes its button's width: the block stretches under the full form only (no empty block). */
 .options[data-stretch]:has(> .subject[hidden]) {
   flex: 0 1 auto;

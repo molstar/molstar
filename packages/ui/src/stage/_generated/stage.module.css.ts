@@ -373,6 +373,12 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   & .msui-stage-hintText {
     white-space: nowrap;
   }
+
+  & > button {
+    --msui-button-height: calc(7 * var(--msui-unit));
+    padding-inline: var(--msui-space-2);
+    border-radius: var(--msui-radius-md);
+  }
 }
 
 .msui-stage-hintText {

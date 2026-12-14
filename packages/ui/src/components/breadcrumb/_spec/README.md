@@ -11,8 +11,10 @@ a document). Code comments cite its sections (`breadcrumb §1`).
 
 - **A `nav` of the steps** (`steps`, a state or a list of `{ id, label }`: a `PickStep` is one), each a button that
   calls the app's `go(step)`; the last is the current one (`aria-current="page"`, the text's ink; the others muted). A
-  chevron between steps, hidden from readers. Buttons a row high (24 px, `--msui-row`). Why the app's `go`: where a step
-  leads (a pick at that depth, a place) is the app's; the breadcrumb only says which was pressed.
+  chevron between steps, hidden from readers. Buttons a row high (24 px, `--msui-row`), or their host's button height
+  where it sets one (`--msui-button-height`: the toolbar line's 28, so a path there is as high as the buttons beside
+  it). Why the app's `go`: where a step leads (a pick at that depth, a place) is the app's; the breadcrumb only says
+  which was pressed.
 - **One line that cuts**: it never wraps (`overflow: clip`). A step keeps its width (`flex: none`), so the line
   overflows and the overflow is what cuts it; only the last step shrinks, its label cut with an ellipsis; every label is
   whole on hover (`data-tip`). Why: steps that shrank on their own read "…" each before any was hidden. When the line

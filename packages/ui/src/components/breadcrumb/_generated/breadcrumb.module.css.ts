@@ -30,7 +30,7 @@ defineStyles('components/breadcrumb/breadcrumb.module.css', `@layer msui.compone
 }
 
 .msui-breadcrumb-step {
-  height: var(--msui-row);
+  height: var(--msui-button-height, var(--msui-row));
   padding: 0 var(--msui-space-1);
   border-radius: var(--msui-radius-md);
   color: var(--msui-text-muted);

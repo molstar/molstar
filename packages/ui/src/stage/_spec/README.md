@@ -216,14 +216,15 @@ spec's sections (`stage §2`). The code is the truth for how.
 
 ### 3.3 The active tool's chip
 
-`ToolChip` (`stage.tsx`), in a stage's `overlays` (or first on the toolbar line, `placement: 'line'`: in the line's flow
-at its height, one line and never cut, the line's other segments yielding to it), one for every tool (measure, clip,
-move): while a tool is on, its modes as a strip when it has them (the measure tool's kinds; `onMode`), its name, what to
-click ("Click two points for a distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key
-cap and Done (the tool's end, what it made kept), as a raised pill at the top centre below the band, in the canvas's
-ink, its text whole (it wraps, never cut); its words alone a polite live region (never the strip nor Done: controls are
-not read out on a change). Why over the canvas: the chip is about the clicks there, and the bottom row's slots are what
-the person works on. Why one chip: a tool's state is one pattern, so every tool says it the same way.
+`ToolChip` (`stage.tsx`), in a stage's `overlays` (or on the toolbar line after its options, `placement: 'line'`: in the
+line's flow at its height, its Done the line's 28, one line and never cut, the line's other segments yielding to it),
+one for every tool (measure, clip, move): while a tool is on, its modes as a strip when it has them (the measure tool's
+kinds; `onMode`), its name, what to click ("Click two points for a distance") and what it has so far ("1 of 2 picked",
+live), the Escape key named as a key cap and Done (the tool's end, what it made kept), as a raised pill at the top
+centre below the band, in the canvas's ink, its text whole (it wraps, never cut); its words alone a polite live region
+(never the strip nor Done: controls are not read out on a change). Why over the canvas: the chip is about the clicks
+there, and the bottom row's slots are what the person works on. Why one chip: a tool's state is one pattern, so every
+tool says it the same way.
 
 ### 3.2 The toolbar
 
@@ -249,12 +250,24 @@ the person works on. Why one chip: a tool's state is one pattern, so every tool 
 **The toolbar line** (`ToolbarLine`, in the stage's `toolbar` slot): one line over the content for an app with tools and
 their options; the corner toolbar stays (an app picks the line, the corner or both, and repeats no action in each).
 
-- **Segments in one order**, each a raised block 36 high (its buttons 28): the chip (§3.3, while a tool is on), the tool
-  group (`tools`, a toggle group in groups: `tool` the active one, pressed; a `refused` one greyed with its reason,
-  still in the arrows' order; `onTool`), the activity (while it holds something), the options (the subject first, then
-  `options`: fields, each its declared `width`, and its row for a menu), the view at the end (`view`:
+- **Segments in one order**, each a raised block 36 high (its buttons 28): the tool group (`tools`, a toggle group in
+  groups: `tool` the active one, pressed; a `refused` one greyed with its reason, still in the arrows' order; `onTool`),
+  the activity (while it holds something), the options (the subject first, then `options`: fields, each its declared
+  `width`, and its row for a menu), the chip (§3.3, while a tool is on), the view at the end (`view`:
   `components/toolbar`'s items with their priority and forms; `viewRows`: rows of its View menu alone). An empty segment
   is not drawn; nothing at all with no items (the chrome under it takes its room back).
+- **The chip after the options**, before the view; the one menu in the tools' place. Why: before the tools it moves them
+  right as one is picked, under the pointer that picked it.
+- **Every block over the stage is the line's block**: what is drawn beside or under the line uses its height, its pad,
+  its edge, radius and shadow, and no surface of its own; a button inside a block is bare, never a block in a block;
+  nothing that holds one cuts its edge or its shadow (`_test/toolbar-line.browser.ts` measures them). Why: blocks of
+  different heights and cut edges beside each other read as a fault.
+- **A tool may have a menu** (`ToolbarLineTool.menu`, `badge`, `caption`, `face`: the toolbar item's own): what it works
+  at (a level a click picks), under its corner mark; a press on the tool still chooses it. By default the tool is its
+  icon alone, a square button as its neighbors are, the choice its `badge` (inside the button, clear of the icon: styles
+  §4.1) and in its title (`face`); with a `caption`, the choice is in words, their width in the fit and followed as they
+  change. Folded into the one menu (or compact's), it is the tool's submenu, led by the tool itself (`withOwnAction`).
+  Why the icon by default: words widen as the choice changes, and move the tools after them.
 - **The fits** (`lineFit`'s result, `data-fit` on the line): `full`; `view-menu` while some of the view is in its "View"
   menu (below `viewMenuBelow`, 800 px of free width, every view item without a priority of its own); `one-menu` once the
   tools are folded (a view item that outlasts them stays on the line beside the one menu, out of its rows), or where not
@@ -301,6 +314,12 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   Cleared with the focus in it, the focus goes to the line's first button. The line draws it from the prop (its part,
   `subjectPart`, in `toolbar-line-subject.tsx`): an app gives the selection's content, never builds the item. Why one
   part: the bar and the line say a selection one way.
+- **The subject's empty form** (`LineSubject.empty`: `view`, `width`, `minWidth`, `icon`): what is drawn while nothing
+  is selected (a path of what is worked in), in the subject's place, under its priority and in its forms: its `width` (a
+  value or a state), down to `minWidth`, then `icon`, a toolbar item whose menu holds the rest. It is its declared width
+  at most: only a selection stretches. Its content is bare in the options' block, its buttons the line's 28
+  (`--msui-button-height`). The focus in the form that goes is handed on in the segment. Why declared: the fit never
+  reads the page. Why one place: the line says what a click acts on, selected or not.
 - **Compact keeps four** (`StageModel.compact`, fit `compact`): the items kept (`keep: 'compact'`, the default of the
   activity and the subject) stay in their last form on the line (the activity narrow, the subject's icon with its ⋯),
   with the active tool alone of the tools, and the rest goes to the view's one menu (the tools as a choice, in their
@@ -377,7 +396,7 @@ whether a toolbar is per stage or shared over the main area is the app's.
 | `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                                                                                                                                                                         |
 | `ToolbarLine`             | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubject`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
 | `ToolbarLineModel`        | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`                                                                                                                                                                                                         |
-| `LineSubject`             | `ToolbarLine.subject`'s content (above); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                                                           |
+| `LineSubject`             | `ToolbarLine.subject`'s content (above); `empty` (`LineSubjectEmpty`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                             |
 | `Contributions<T>`        | `contribution-list.ts`: `register(...items)` returns its undo; `items`; `Items<T>`, `itemsOf`                                                                                                                                                                                                                 |
 | `lineFit`                 | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                               |
 | `CornerStack`             | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`                                                                                                                                                                                                          |

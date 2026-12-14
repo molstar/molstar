@@ -23,7 +23,7 @@ import { ToolbarLine, type ToolbarLineOption, type ToolbarLineProps, type Toolba
 const lineCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/toolbar-line.module.css.ts'), 'utf8');
 const stageCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
 
-// The toolbar line (stage §3.2) in a stage's `toolbar` slot: its segments in order (chip, tools, options, view), an
+// The toolbar line (stage §3.2) in a stage's `toolbar` slot: its segments in order (tools, options, chip, view), an
 // empty one not drawn, nothing drawn with no items; the tool group's active tool pressed, a refused one greyed with its
 // reason.
 
@@ -85,7 +85,7 @@ describe('ToolbarLine', () => {
     expect(slot.children.length).toBe(0);
   });
 
-  it('its segments in one order (chip, tools, options, view); an empty one is not drawn', () => {
+  it('its segments in one order (tools, options, chip, view); an empty one is not drawn', () => {
     const tool = new State<StageTool | undefined>(undefined);
     const view = new State<readonly ToolbarItem[]>([]);
     const { segments } = mount({
@@ -98,7 +98,7 @@ describe('ToolbarLine', () => {
     view.set(lineView());
     tool.set({ title: 'Pen', hint: 'Drag to draw a line' });
     flush();
-    expect(segments()).toEqual(['chip', 'tools', 'options', 'view']);
+    expect(segments()).toEqual(['tools', 'options', 'chip', 'view']);
   });
 
   it('the tools are a toggle group: the active one pressed, a refused one greyed with its reason', () => {
@@ -133,7 +133,7 @@ describe('ToolbarLine', () => {
     expect(/\.msui-stage-toolbar-line-view \{[^}]*margin-left: auto/.test(lineCss)).toBe(true);
   });
 
-  it('the chip first on the line while a tool is on: in the line, one line, never cut', () => {
+  it('the chip on the line while a tool is on: in the line, one line, never cut', () => {
     const tool = new State<StageTool | undefined>({ title: 'Pen', hint: 'Drag to draw a line' });
     const onDone = vi.fn();
     const { slot } = mount({ tools: lineTools, chip: { tool, onDone } });

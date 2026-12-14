@@ -394,7 +394,7 @@
   flex: none;
 }
 
-/* First on the toolbar line (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
+/* On the toolbar line, after the options (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
    other segments yield to it). */
 .hint[data-placement="line"] {
   position: relative;
@@ -409,6 +409,14 @@
 
   & .hintText {
     white-space: nowrap;
+  }
+
+  /* its end as the line's other buttons: the block's height less its pad */
+  & > button {
+    --msui-button-height: calc(7 * var(--msui-unit));
+
+    padding-inline: var(--msui-space-2);
+    border-radius: var(--msui-radius-md);
   }
 }
 

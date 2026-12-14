@@ -402,6 +402,10 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     ? ((<span class={classes.badge} data-toolbar-mark="" data-toolbar-badge="" aria-hidden="true" />) as HTMLElement)
     : undefined;
   let shownBadge: IconRef | undefined;
+  // the corner mark, in the badge's place while it has none (a badge that is a state comes and goes)
+  const mark = hasMenu
+    ? ((<span class={classes.mark} data-toolbar-mark="" aria-hidden="true" />) as HTMLElement)
+    : null;
   const button = (
     <button
       type="button"
@@ -484,7 +488,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
         {badgeSlot ?? null}
       </span>
       {captionEl ?? null}
-      {!badgeSlot && hasMenu ? <span class={classes.mark} data-toolbar-mark="" aria-hidden="true" /> : null}
+      {badgeSlot ? null : mark}
     </button>
   ) as HTMLButtonElement;
   ctx.items.set(button, item);
@@ -534,6 +538,8 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
         shownBadge = b;
         badgeSlot.replaceChildren(...(b ? [Icon({ name: b })] : []));
       }
+      if (b) mark?.remove();
+      else if (mark && !mark.parentNode) button.append(mark);
       setAttr(button, 'data-badged', !!b);
     }
   };
