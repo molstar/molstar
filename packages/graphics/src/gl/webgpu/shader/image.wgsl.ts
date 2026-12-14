@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { clip_functions_wgsl, clip_pixel_wgsl } from './chunks/clip.wgsl.js';
@@ -155,6 +156,10 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     } else {
         if (material.a == 0.0) {
             discard;
+        }
+        // an alpha of 1 interpolated may round below it (texels are in steps of 1/255)
+        if (material.a > 0.998) {
+            material.a = 1.0;
         }
         material.a *= alpha;
     }

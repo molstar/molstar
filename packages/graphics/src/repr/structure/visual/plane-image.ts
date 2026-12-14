@@ -2,6 +2,7 @@
  * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -461,5 +462,6 @@ export function createPlaneImage(
   const corners = new Float32Array([-0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, -0.5, 0]);
   transformPositionArray(m, corners, 0, 4);
 
-  return Image.create(imageTexture, corners, groupTexture, valueTexture, trim, -1, image);
+  // without a cutout every texel's alpha is 1
+  return Image.create(imageTexture, corners, groupTexture, valueTexture, trim, -1, image, !cutout);
 }

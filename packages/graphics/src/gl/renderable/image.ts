@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type Renderable, type RenderableState, createRenderable } from '../renderable.js';
@@ -18,6 +19,7 @@ import {
   type InternalValues,
   BaseSchema,
   UniformSpec,
+  ValueSpec,
   GlobalTextureSchema,
   type GlobalDefineValues,
   type GlobalDefines,
@@ -46,6 +48,8 @@ export const ImageSchema = {
   uTrimTransform: UniformSpec('m4'),
 
   uIsoLevel: UniformSpec('f'),
+  /** every fragment drawn as opaque as the object, whatever its texels' alpha (`Image.opaque`): read by `getCheckFacts` */
+  imageOpaque: ValueSpec('boolean'),
 
   /** Same as `InterpolationTypeNames` in '../../mol-geo/geometry/image/image' */
   dInterpolation: DefineSpec('string', ['nearest', 'catmulrom', 'mitchell', 'bspline']),

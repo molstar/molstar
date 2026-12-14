@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { hashFnv32a } from '@molstar/core/data/util';
@@ -66,6 +67,12 @@ interface Image {
 
   readonly isoLevel: ValueCell<number>;
 
+  /**
+   * Whether every fragment drawn is as opaque as the object: no texel drawn has an alpha below 1, or an iso level cuts
+   * the image (its fragments then take the object's alpha). Said by what makes the image, never read from its texels
+   */
+  readonly opaque: ValueCell<boolean>;
+
   /** Bounding sphere of the image */
   readonly boundingSphere: Sphere3D;
 
@@ -96,10 +103,12 @@ namespace Image {
     trim: Trim,
     isoLevel: number,
     image?: Image,
+    /** `Image.opaque`: at alpha 1 drawn by the opaque pass alone */
+    opaque = false,
   ): Image {
     return image
-      ? update(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image)
-      : fromData(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel);
+      ? update(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, opaque, image)
+      : fromData(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, opaque);
   }
 
   function hashCode(image: Image) {
@@ -113,6 +122,7 @@ namespace Image {
     valueTexture: TextureImage<Float32Array>,
     trim: Trim,
     isoLevel: number,
+    opaque: boolean,
   ): Image {
     const boundingSphere = Sphere3D();
     let currentHash = -1;
@@ -133,6 +143,7 @@ namespace Image {
       trimScale: ValueCell.create(trim.scale),
       trimTransform: ValueCell.create(trim.transform),
       isoLevel: ValueCell.create(isoLevel),
+      opaque: ValueCell.create(opaque),
       get boundingSphere() {
         const newHash = hashCode(image);
         if (newHash !== currentHash) {
@@ -161,6 +172,7 @@ namespace Image {
     valueTexture: TextureImage<Float32Array>,
     trim: Trim,
     isoLevel: number,
+    opaque: boolean,
     image: Image,
   ): Image {
     const width = imageTexture.width;
@@ -179,6 +191,7 @@ namespace Image {
     ValueCell.update(image.trimTransform, Mat4.copy(image.trimTransform.ref.value, trim.transform));
 
     ValueCell.updateIfChanged(image.isoLevel, isoLevel);
+    ValueCell.updateIfChanged(image.opaque, opaque);
     return image;
   }
 
@@ -282,6 +295,7 @@ namespace Image {
       uTrimTransform: image.trimTransform,
 
       uIsoLevel: image.isoLevel,
+      imageOpaque: image.opaque,
     };
   }
 
@@ -325,6 +339,7 @@ namespace Image {
 
   function createRenderableState(props: PD.Values<Params>): RenderableState {
     const state = BaseGeometry.createRenderableState(props);
+    // an opaque image's is in its values (`imageOpaque`): the props alone don't say it
     state.opaque = false;
     return state;
   }
