@@ -16,7 +16,7 @@ import { CommandInvocation } from './invocation.js';
 import { errorMessage } from './invocation-model.js';
 import { isMac, isPlainChord, type KeyEventLike } from './keys.js';
 import { KeyIndex, Keymap, type KeymapOptions } from './keymap.js';
-import { type CommandMatch, type CommandQuery, queryCommands } from './query.js';
+import { type CommandMatch, type CommandQuery, isListed, queryCommands } from './query.js';
 import { CommandRegistry, type LazyCommands, type LazyRegistration } from './registry.js';
 import { checkFormat } from './format.js';
 import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGroups } from './group.js';
@@ -223,10 +223,10 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return this.#registry.groupPath(id);
   }
 
-  /** What a group holds (or the top level, for none): its subgroups and its commands, in order. */
+  /** What a group holds (or the top level, for none): its subgroups and the commands it lists, in order. */
   children(id: string | undefined): { groups: CommandGroup[]; commands: CommandMatch<Ctx>[] } {
     const { groups, commands } = this.#registry.children(id);
-    return { groups, commands: commands.map((c) => this.#match(c)) };
+    return { groups, commands: commands.filter(isListed).map((c) => this.#match(c)) };
   }
 
   /** Is the command inside the group (at any depth)? */
@@ -833,6 +833,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   }
 
   #remember(command: CommandDefinition<Ctx>): void {
+    // never listed: it would take a listed one's place
+    if (!isListed(command)) return;
     const recents = [command.id, ...this.#recents.value.filter((id) => id !== command.id)].slice(
       0,
       this.#options.maxRecents ?? 5,

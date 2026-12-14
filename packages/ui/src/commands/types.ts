@@ -183,6 +183,11 @@ export interface CommandDefinition<Ctx> {
    */
   order?: number;
   /**
+   * `false`: the command menu never lists it, browsing, searching, suggested or recent (commands §4.3); its key, `open`,
+   * `run` and the lists of keys are as any command's. For a command of a key or a button that reads as nothing in a list.
+   */
+  listed?: boolean;
+  /**
    * Other names it is found by (commands §4.3): a search matches them a little below its title ("fetch", "load" find
    * Download sample), and one followed by more words starts it with them ("show as" in "show as lines"; the longest
    * that fits wins).

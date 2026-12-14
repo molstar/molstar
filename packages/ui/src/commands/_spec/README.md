@@ -40,11 +40,11 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 ## 2. Definition
 
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
-`group?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `scope?`, `when?(ctx): true | string | CommandRefusal` (a
-reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§2.2), `action?`, `reshapes?`, `presets?`
-(`presetsChanged?`: its list is made again when a part loaded), `defaults?`, `preview?`, `count?`,
-`check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
-(§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
+`group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `scope?`,
+`when?(ctx): true | string | CommandRefusal` (a reason greys it and says why), `params?(ctx, values)`, `fields?`,
+`primary?` (§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded),
+`defaults?`, `preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
+`dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
   `check`'s `field` names the param: the outcome's `field`, the form's) instead of a string. The menu, a button and the
@@ -258,6 +258,10 @@ alone. A blocked direct match lists what the whole text matches after it.
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
   a tie), and neither `recent` nor `matches` lists them again. Why from the context: what comes first depends on the
   app's state (loading while nothing is loaded), and the command knows what it is for.
+- **Unlisted** (`listed: false`): neither a query (suggested, recent, matches, direct) nor `children` gives it, and its
+  runs never enter `recents`. Its key, `open`, `run` and every list of keys (Help, the menu's `?`) are as any command's.
+  Why a field and not an effect: the effect says what may run beside it, not who may see it; why the keys still show: a
+  key that works is never a secret.
 - **Aliases** (`alias`): other names a search finds it by ("fetch" finds Download sample), and the words of a direct
   run. Why on the command: what a person calls it is not always its title.
 - **An alias with words yields** when the whole text names another command (fuzzy over its title or an alias, the words
