@@ -288,10 +288,10 @@
   }
 }
 
-/* Chips: what the person works on (a selection), a little more presence than the messages: a raised surface each. */
+/* Chips: what the person works on (a selection), a little more presence than the messages: a raised surface each. One
+   line: short of room each label is cut (a fade, whole on hover), its ✕ never. */
 .chips {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--msui-space-2);
   min-width: 0;
@@ -302,6 +302,7 @@
 
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   max-width: 100%;
   height: var(--msui-header);
   padding-inline: var(--msui-space-1);

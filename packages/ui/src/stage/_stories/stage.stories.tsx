@@ -21,6 +21,7 @@ import { GlassEmptyMark } from '../glass-empty-mark.js';
 import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
+import { BottomRowDemo } from './bottom-row.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
 
 const meta: Meta = { title: 'Stage/Stage' };
@@ -265,6 +266,24 @@ export const StatusAndChips: StoryObj = {
         </StageBox>
       );
     }),
+};
+
+/**
+ * The bottom row beside a docked column (stage §2, who yields), at 800 and 1440: the chips are cut first, then the
+ * status (hover it: whole), never the corner's toolbar; with room for all the chips are in the middle. The last one
+ * keeps 160 px of the middle clear (`reserve`).
+ */
+export const BottomRow: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; gap: var(--msui-space-3); padding: var(--msui-space-3);">
+        <BottomRowDemo width={800} message="long" />
+        <BottomRowDemo width={800} message="short" />
+        <BottomRowDemo width={1440} message="long" />
+        <BottomRowDemo width={1440} message="short" />
+        <BottomRowDemo width={1440} message="long" reserve={160} />
+      </div>
+    )),
 };
 
 /** Playback: a deck top-left, under a band (a tour's steps, a timed animation, a simulation without an end). */

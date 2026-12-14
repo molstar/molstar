@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
+import { state } from '../../state.js';
 import { Stage, type StageChrome, type StageProps } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 
@@ -124,5 +125,32 @@ describe('a press on the canvas', () => {
     outside.focus();
     q('[data-test-canvas]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     expect(document.activeElement).toBe(outside);
+  });
+});
+
+describe('who yields in the bottom row (stage §2; its boxes in `bottom-row.browser.ts`)', () => {
+  const flat = css.replace(/\s+/g, ' ');
+
+  it('the corner’s width, measured, is what the status leaves it; `reserve` is marked while there is one', () => {
+    const reserve = state(0);
+    const { q } = mount({ corner: <span data-tools="">Tools</span>, reserve });
+    const root = q('[data-msui-stage]')!;
+    const width = () => root.style.getPropertyValue('--msui-stage-corner-width');
+    expect(width()).toBe('');
+    resize(q('[data-tools]')!.parentElement!, 24, 96.4);
+    expect(width()).toBe('97px');
+    expect(root.hasAttribute('data-reserve')).toBe(false);
+    reserve.set(160);
+    flush();
+    expect(root.hasAttribute('data-reserve')).toBe(true);
+  });
+
+  it('the corner and the status keep their words, the chips take what is left, cut as a line', () => {
+    expect(flat).toContain('grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr)');
+    expect(flat).toMatch(
+      /\.msui-stage-status \{[^}]*max-width: calc\( ?100cqi - var\(--msui-stage-corner-width, 0px\)/,
+    );
+    const { q } = mount({ chips: <span data-chip="">Chip</span> });
+    expect(q('[data-chip]')!.parentElement!.classList.contains('msui-stage-line')).toBe(true);
   });
 });

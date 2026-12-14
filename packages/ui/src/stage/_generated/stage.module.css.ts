@@ -213,17 +213,27 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   align-items: end;
   gap: var(--msui-space-2);
   pointer-events: none;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   grid-template-areas: "status chips corner";
   display: grid;
   position: absolute;
+  container-type: inline-size;
 }
 
 .msui-stage-status {
+  max-width: calc(100cqi -
+    var(--msui-stage-corner-width, 0px) -
+    var(--msui-stage-reserve, 0px) -
+    2 *
+    var(--msui-space-2));
   align-items: end;
   gap: var(--msui-space-1);
   grid-area: status;
   min-width: 0;
+}
+
+.msui-stage-stage[data-reserve] .msui-stage-status {
+  max-width: calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2));
 }
 
 .msui-stage-chips {
@@ -231,7 +241,6 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   justify-content: center;
   gap: var(--msui-space-1);
   grid-area: chips;
-  display: flex;
 }
 
 .msui-stage-corner {
@@ -257,6 +266,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   & > * {
     pointer-events: auto;
   }
+
+  &:empty {
+    margin-right: 0;
+  }
 }
 
 .msui-stage-tools {
@@ -279,6 +292,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "status status"
                        "chips corner";
+
+  & > .msui-stage-status {
+    max-width: none;
+  }
 }
 
 .msui-stage-stage[data-compact] {
@@ -286,6 +303,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "status status"
                          "chips corner";
+  }
+
+  & .msui-stage-status {
+    max-width: none;
   }
 
   & .msui-stage-chips {

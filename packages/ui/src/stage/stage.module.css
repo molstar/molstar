@@ -204,33 +204,47 @@
   white-space: nowrap;
 }
 
-/* The bottom bar: status | chips | corner, on the stage's edge; each column as wide as its content allows. */
+/* The bottom bar: status | chips | corner, on the stage's edge. The columns never overlap: the corner its width always,
+   the status its words, the chips what is left (cut first), and with room for all the two sides equal, so the chips are
+   in the middle. A size container: the status's most is the row less the corner (its width measured by the stage). */
 .bottom {
+  container-type: inline-size;
   position: absolute;
   /* Clear of what covers the stage's edges and its bottom corners (`insets`: docked parts, a shell's shared chrome). */
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
   bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   grid-template-areas: "status chips corner";
   align-items: end;
   gap: var(--msui-space-2);
   pointer-events: none;
 }
 
-/* The bottom left: one line, cut before the corner (which never yields). */
+/* The bottom left: one line, cut where the corner and the middle's `reserve` leave it no more. */
 .status {
   grid-area: status;
+  max-width: calc(
+    100cqi -
+    var(--msui-stage-corner-width, 0px) -
+    var(--msui-stage-reserve, 0px) -
+    2 *
+    var(--msui-space-2)
+  );
   align-items: end;
   gap: var(--msui-space-1);
   min-width: 0;
 }
 
+/* The row's middle kept clear (`reserve`): the status stops at its side of it, never pushing it off the middle. */
+.stage[data-reserve] .status {
+  max-width: calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2));
+}
+
 .chips {
   grid-area: chips;
   min-width: var(--msui-stage-reserve, 0px);
-  display: flex;
   justify-content: center;
   gap: var(--msui-space-1);
 }
@@ -262,6 +276,10 @@
   & > * {
     pointer-events: auto;
   }
+
+  &:empty {
+    margin-right: 0;
+  }
 }
 
 /* The corner's toolbar. Hidden by the app (`toolbarShown` false: a stage that is not the active one): faded out and
@@ -292,6 +310,10 @@
   grid-template-areas:
     "status status"
     "chips corner";
+
+  & > .status {
+    max-width: none;
+  }
 }
 
 /* Compact (`StageModel.compact`, its `compactWidth`): the status on a row of its own above the chips and the corner. */
@@ -301,6 +323,10 @@
     grid-template-areas:
       "status status"
       "chips corner";
+  }
+
+  .status {
+    max-width: none;
   }
 
   .chips {

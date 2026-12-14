@@ -289,13 +289,13 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-chips {
   justify-content: flex-end;
   gap: var(--msui-space-2);
-  flex-wrap: wrap;
   min-width: 0;
   display: flex;
 }
 
 .msui-status-status-line-chip {
   --msui-icon-size: var(--msui-icon-sm);
+  min-width: 0;
   max-width: 100%;
   height: var(--msui-header);
   padding-inline: var(--msui-space-1);

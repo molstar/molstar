@@ -238,12 +238,13 @@ export function Stage(props: StageProps) {
       {props.canvas}
     </div>
   ) as HTMLElement;
+  const tools = props.corner === undefined ? null : ((<div class={classes.tools}>{props.corner}</div>) as HTMLElement);
   const bottom = (
     <div class={classes.bottom}>
       <div class={`${classes.slot} ${classes.line} ${classes.status}`} data-stage-chrome="">
         {props.status}
       </div>
-      <div class={`${classes.slot} ${classes.chips}`} data-stage-chrome="">
+      <div class={`${classes.slot} ${classes.line} ${classes.chips}`} data-stage-chrome="">
         {props.chips}
       </div>
       <div class={`${classes.slot} ${classes.corner}`} data-stage-chrome="">
@@ -257,7 +258,7 @@ export function Stage(props: StageProps) {
             </For>
           </div>
         )}
-        {props.corner === undefined ? null : <div class={classes.tools}>{props.corner}</div>}
+        {tools}
       </div>
     </div>
   ) as HTMLElement;
@@ -398,7 +399,10 @@ export function Stage(props: StageProps) {
     covered = c;
     tellSize();
   });
-  bind(props.reserve ?? 0, (px) => setStyle(root, '--msui-stage-reserve', `${px}px`));
+  bind(props.reserve ?? 0, (px) => {
+    setStyle(root, '--msui-stage-reserve', `${px}px`);
+    setAttr(root, 'data-reserve', px > 0);
+  });
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
   bind(props.toolbarShown ?? true, (shown) => setAttr(root, 'data-toolbar', shown ? false : 'hidden'));
   bind(model.topInset, (px) => setStyle(root, '--msui-stage-top-inset', `${px}px`));
@@ -427,6 +431,14 @@ export function Stage(props: StageProps) {
     setStyle(root, '--msui-stage-bottom-height', `${h}px`);
     tellChrome();
   });
+  // The corner's width (stage §2): what the status leaves it, as the corner never yields. Read from the entry, written
+  // when it changed; a whole pixel, up, so the status never reaches it.
+  if (tools) {
+    observeResize(tools, (entries) => {
+      const r = entries[entries.length - 1]?.contentRect;
+      if (r) setStyle(root, '--msui-stage-corner-width', `${Math.ceil(r.width)}px`);
+    });
+  }
   // What the line and the bottom row take (stage §2, A marks layer): each with the edge it keeps, 0 while it draws
   // nothing; told when it changed (the line's height measured once a resize, the edge read then).
   let lineHeight = 0;

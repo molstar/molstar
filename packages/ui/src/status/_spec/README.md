@@ -98,8 +98,8 @@ right); the views are standalone.
   description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part
   stopping with its task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it
   (History's head).
-- **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it. `StatusChip` stays for one item; a
-  selection of many is the selection bar's.
+- **`StatusChips`**: a raised chip each, on one line; a click activates it, its ✕ clears it; short of room its label is
+  cut, whole on hover, its ✕ never. `StatusChip` stays for one item; a selection of many is the selection bar's.
 - **`SelectionBar`** (`selection-bar.tsx`, a module of its own), for a stage's `row` slot (stage §2): the selection in
   the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", "24,512 items": `formatCount`, plurals
   by `Intl.PluralRules`) with its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the

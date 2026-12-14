@@ -469,8 +469,16 @@ export function StatusChips(props: {
       <For each={props.status.chips} by={(c) => c.id}>
         {(chip) => (
           <span class={classes.chip}>
-            <button type="button" class={classes.chipMain} disabled={!chip.activate} onClick={() => chip.activate?.()}>
-              <span class={classes.text}>{chip.label}</span>
+            <button
+              type="button"
+              class={classes.chipMain}
+              data-tip-overflow=""
+              disabled={!chip.activate}
+              onClick={() => chip.activate?.()}
+            >
+              <span class={classes.text} data-tip-part="">
+                {chip.label}
+              </span>
             </button>
             {chip.dismiss ? (
               <button

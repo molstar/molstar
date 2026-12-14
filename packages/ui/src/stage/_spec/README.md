@@ -141,6 +141,12 @@ spec's sections (`stage §2`). The code is the truth for how.
   bar, so the page does not zoom there and a wheel elsewhere (the band, a panel) stays passive; Safari's `gesture*` are
   held on the root.
 
+- **Who yields in the bottom row**: the chips first (each cut in place, whole on hover), then the status, never the
+  corner; no column ever lies over another, and with room for all the chips are in the middle. The status keeps its
+  words while the row less the corner holds them; with `reserve` it stops at its side of the middle kept clear. The
+  corner's width is measured (`--msui-stage-corner-width`, once a resize). Why: a message is read once and goes, a chip
+  is still there after it; a corner that gave way moved the tools under the hand. Why measured: no grid track is "as
+  wide as its content, at most what another leaves".
 - **The bottom row stays down** (the status and its notices, the row's slots, the corner's toolbar): on the stage's
   bottom edge at every width, whatever shows or goes in it; nothing lifts it, and the corner's toolbar never moves when
   a row slot, a notice or a toast comes. What the app draws at the canvas's bottom (a scale line) may be covered at a
