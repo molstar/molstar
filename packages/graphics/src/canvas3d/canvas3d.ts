@@ -2205,11 +2205,13 @@ namespace Canvas3D {
       commitAlone = false;
       // after the scene: a representation moved between the layers is removed from the scene (its renderable disposed,
       // with resources it may share with the new one) before the overlay creates its renderable
+      const overlayCommitted = helper.overlay.scene.needsCommit;
       const overlayChanged = commitOverlay();
       if (sceneChanged || overlayChanged) {
         overlayPrepared = false;
-        // what a commit adds is waited for as it compiles (below), an object of the overlay as one of the scene
-        overlayDrawn = helper.overlay.isEnabled;
+        // what a commit adds is waited for as it compiles (below), an object of the overlay as one of the scene; one
+        // shown by its state beside a commit of the scene alone is not added by it (`syncOverlayDrawn`)
+        if (overlayCommitted) overlayDrawn = helper.overlay.isEnabled;
         preparer.releasePreparedObjects();
         // frames held for the props (`holdFramesUntilPrepared`) wait for the new scene too: the hold's prepare had the
         // previous one, so the first frame after it would compile (and skip) the draws of what was added meanwhile;

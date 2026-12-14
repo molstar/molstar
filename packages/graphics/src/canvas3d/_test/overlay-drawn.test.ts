@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
@@ -41,8 +41,8 @@ async function createSphere(props: Partial<PD.Values<Mesh.Params>> = {}) {
 
 type Sphere = Awaited<ReturnType<typeof createSphere>>;
 
-// the passes of a canvas's frames on a device that accepts every call: what is planned and drawn, not the pixels
-describe('the overlay of a transparent scene', () => {
+/** A canvas of a transparent sphere on a device that accepts every call: what is planned and drawn, not the pixels */
+async function setup() {
   const size = 64;
   const graphics = createWebGPUContext(createStubDevice(), {
     width: size,
@@ -101,20 +101,30 @@ describe('the overlay of a transparent scene', () => {
     canvas.update(repr);
   };
 
-  /** the passes of a frame without the object */
-  let without: (string | undefined)[];
-  beforeAll(async () => {
-    canvas.add(await createSphere({ alpha: 0.5 }));
-    canvas.commit(true);
-    canvas.requestCameraReset({ durationMs: 0 });
-    without = await settle();
-  });
-  afterAll(() => {
+  canvas.add(await createSphere({ alpha: 0.5 }));
+  canvas.commit(true);
+  canvas.requestCameraReset({ durationMs: 0 });
+  /** the passes of a frame without an object in the overlay */
+  const without = await settle();
+  const dispose = () => {
     canvas.dispose();
     context.dispose();
+  };
+  return { canvas, frame, settle, nextFrame, ready, show, without, dispose };
+}
+
+describe('the overlay of a transparent scene', () => {
+  let canvas: Canvas3D;
+  let s: Awaited<ReturnType<typeof setup>>;
+  // a context each: nothing compiled by another test
+  beforeEach(async () => {
+    s = await setup();
+    canvas = s.canvas;
   });
+  afterEach(() => s.dispose());
 
   it('a frame with an object that draws nothing runs the passes of one without it; shown, it draws in the first', async () => {
+    const { frame, settle, nextFrame, show, without } = s;
     expect(without).not.toContain('overlay');
     expect(without).not.toContain('transparent depth');
 
@@ -141,11 +151,28 @@ describe('the overlay of a transparent scene', () => {
     await gizmo.createOrUpdate({ alpha: 0 }).run();
     canvas.update(gizmo);
     expect(await settle()).toEqual(without);
-    canvas.remove(gizmo);
+  });
+
+  it('shown in the tick of a commit of the scene, before anything was prepared, its first frame is whole', async () => {
+    const { frame, nextFrame, ready, show } = s;
+    const gizmo = await createSphere();
+    gizmo.setState({ layer: 'overlay', visible: false });
+    const other = await createSphere({ alpha: 0.5 });
+    // no warm-up in idle time: the frames with the overlay not prepared before it is shown
+    canvas.setAttribs({ warmUp: false });
+    canvas.add(gizmo);
     canvas.commit(true);
+    frame();
+    await ready();
+    show(gizmo, { visible: true });
+    canvas.add(other);
+    const shown = await nextFrame();
+    expect(shown.skipped).toBe(0);
+    expect(shown.passes).toContain('overlay');
   });
 
   it("an object only picked draws no pass, unless its picking reads the scene's depths of the last draw", async () => {
+    const { settle, show, without } = s;
     const hit = await createSphere();
     hit.setState({ layer: 'overlay', pickOnly: true, occludedAlpha: 1 });
     canvas.add(hit);
@@ -153,7 +180,5 @@ describe('the overlay of a transparent scene', () => {
     expect(await settle()).toEqual(without);
     show(hit, { occludedAlpha: 0 });
     expect(await settle()).toEqual(expect.arrayContaining(['overlay', 'transparent depth']));
-    canvas.remove(hit);
-    canvas.commit(true);
   });
 });
