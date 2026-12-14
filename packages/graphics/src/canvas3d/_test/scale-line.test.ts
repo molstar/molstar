@@ -2,11 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '../camera.js';
+import { normalizeCanvas3DProps } from '../canvas3d.js';
 import { formatLength, niceValue, worldPerPixel } from '../helper/scale-line.js';
 
 describe('scale line', () => {
@@ -30,6 +32,21 @@ describe('scale line', () => {
     expect(formatLength(20000)).toBe('2 µm');
     // as written, without float noise
     expect(formatLength(0.1 + 0.2)).toBe('0.3 Å');
+  });
+
+  it('reads in the unit set, at any length', () => {
+    expect([0.2, 1000, 20000].map((l) => formatLength(l, 'auto'))).toEqual(['0.2 Å', '100 nm', '2 µm']);
+    expect([0.2, 1000, 20000].map((l) => formatLength(l, 'angstrom'))).toEqual(['0.2 Å', '1000 Å', '20000 Å']);
+    expect([0.2, 50, 20000].map((l) => formatLength(l, 'nanometer'))).toEqual(['0.02 nm', '5 nm', '2000 nm']);
+  });
+
+  it('saved props without a unit load as automatic', () => {
+    const scale = (params: object) => {
+      const old = { camera: { helper: { scale: { name: 'on', params } } } };
+      return normalizeCanvas3DProps(undefined, old).camera!.helper.scale;
+    };
+    expect(scale({ maxWidth: 80 }).params).toMatchObject({ maxWidth: 80, unit: 'auto' });
+    expect(scale({ unit: 'nanometer' }).params).toMatchObject({ unit: 'nanometer' });
   });
 
   // a 200 CSS pixel high view (400 device pixels at a ratio of 2), 100 Å from its target at 90°: 200 Å high
