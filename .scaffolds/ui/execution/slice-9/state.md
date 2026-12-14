@@ -26,7 +26,7 @@ None yet.
 
 For the author: N46, a time of its own for a status message, in this work or later. Recommended: in this work, with the
 status line's other items, as an option of `post`, never a longer default for every message with an action: Struct\*'s
-changes carry Undo (`struct/viewer/src/status.ts:194`), and each would stay 20 s. The person's setting (`fadeMs`) still
+changes carry Undo (`struct/viewer/src/status.ts:204`), and each would stay 20 s. The person's setting (`fadeMs`) still
 scales it.
 
 For the author: a number field emptied shows its default, then takes its old value back on blur; should emptying it
