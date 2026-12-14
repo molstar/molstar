@@ -9,6 +9,11 @@ Stage 1 built, reviewed and merged on the integration branch; Stage 2's draft no
 ## In progress
 
 Nothing. CANVAS's first stage is merged (`c61b25d1f`), its changelog and breaking entries written.
+Checked on the branch with Dawn: type check passes; graphics and plugin quick, 2 fail of 3377 passing; canvas3d and
+headless medium, 22 fail of 264 passing. By name, every one is in the lane's run of the base (2 quick, 24 medium): the
+GPU's surfaces, on this machine.
+
+CANVAS resumed for the volumes' draft (G22–G24), no code.
 
 ## Owners
 
