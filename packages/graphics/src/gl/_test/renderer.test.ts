@@ -2,12 +2,19 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Tadej Satler <tadej.satler@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
 import { createGl } from './gl.shim.js';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { ValueCell } from '@molstar/core/util/value-cell';
+import { ColorNames } from '@molstar/core/util/color/names';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Points } from '@molstar/graphics/geo/geometry/points/points';
+import { PointsBuilder } from '@molstar/graphics/geo/geometry/points/points-builder';
+import { createRenderObject } from '../render-object.js';
 import { Renderer } from '../renderer.js';
 import { createContext } from '../webgl/context.js';
 import { Scene } from '../scene.js';
@@ -80,6 +87,29 @@ describe('renderer', () => {
     ctx.resources.destroy();
     expect(ctx.stats.resourceCounts.program).toBe(0);
     expect(ctx.stats.resourceCounts.shader).toBe(0);
+  });
+
+  it('draws with a program rebuilt by a define change after the frame finalized its programs', () => {
+    const gl = createGl(32, 32, { preserveDrawingBuffer: true });
+    const { ctx } = createRenderer(gl);
+    const scene = Scene.create(ctx);
+    const builder = PointsBuilder.create(1, 1);
+    builder.add(0, 0, 0, 0);
+    const props = PD.getDefaultValues(Points.Params);
+    const values = Points.Utils.createValuesSimple(builder.getPoints(), props, ColorNames.orange, 1);
+    const points = createRenderObject('points', values, Points.Utils.createRenderableState(props), -1);
+    scene.add(points);
+    scene.commit();
+    const renderable = scene.renderables[0];
+    renderable.getProgram('color').finalize(true);
+
+    ValueCell.update(points.values.dPointStyle, 'circle');
+    scene.update([points], false);
+    expect(renderable.getProgram('color').isReady()).toBe(false);
+    ctx.beginRenderPass('drawing-buffer');
+    expect(() => renderable.renderItem.render('color')).not.toThrow();
+    ctx.endRenderPass();
+    ctx.destroy();
   });
 
   it('transparency', async () => {
