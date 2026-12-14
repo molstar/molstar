@@ -5,7 +5,7 @@
 - [x] GATE 0: the plan agreed, questions 1–4 as recommended (the author, 2026-12-14: "ok")
 
 <!-- Stage 1 -->
-- [ ] **PARTS** (`briefs/parts.md`, fast) the command fields; the fields, rows and lists; the status line and its row
+- [x] **PARTS** (`briefs/parts.md`, fast) the command fields; the fields, rows and lists; the status line and its row
 - [ ] GATE 1: merged; the workspace's quick lane
 
 <!-- Stage 2 -->

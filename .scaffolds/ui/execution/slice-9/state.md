@@ -8,17 +8,8 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
 
 ## In progress
 
-- 2026-12-14: PARTS ended, nine commits on `shared/parts`; its review by a fresh agent found the bottom row
-  (N39) and the select's `below` (N36) not done in ordinary layouts; its one fix round is under way. Nothing of it is
-  merged. Its report: quick tests, type check, lint and format pass; the dark theme and the stories were not looked at.
-  To judge at the gate: the bottom row's chips at 800 px beside a docked column (about 16 px).
-
-- 2026-12-14: N46 added to PARTS (the author: "Yes, add it"): a status message's own time as an option of `post`, scaled
-  by the person's setting; no longer default for messages with actions, as Struct\*'s changes carry Undo.
-
-- 2026-12-14: N47 added to PARTS (the author: "support both in the base lib"): `NumberField`'s `onClear`; left out, the
-  old value comes back.
-- 2026-12-14: GATE 2 answered; `briefs/stage.md` written. It starts once stage 1 is merged and the draft reviewed.
+PARTS's first stage is merged (`482c92183`): quick tests of ui, struct and seq (11129) and the stories' type check pass on the
+branch. The stage's draft is under a fresh agent's review; PARTS then builds `briefs/stage.md`.
 
 ## Owners
 
