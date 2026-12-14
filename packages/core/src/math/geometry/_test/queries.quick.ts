@@ -10,7 +10,10 @@
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { PCG } from '@molstar/core/data/util/hash-functions';
+import { Vec3 } from '../../linear-algebra/3d/vec3.js';
 import { SphereGrid } from '../lookup3d/sphere-grid.js';
+import { MeshRayHit, MeshRayLookup } from '../mesh-ray.js';
+import { Ray3D } from '../primitives/ray3d.js';
 
 const zero = () => inject('perfThreshold');
 
@@ -25,6 +28,26 @@ describe('queries allocate nothing', () => {
     const { r } = quickCase(task, 'SphereGrid overlaps', (i) => {
       const k = 3 * (i % 999);
       if (grid.overlaps(at[k] + 1, at[k + 4], at[k + 2], 1, 0.5)) hits++;
+    });
+    expect(hits).toBeGreaterThan(0);
+    expect(r.bytesPerStep, r.note).toBeLessThanOrEqual(zero());
+  });
+  it('MeshRayLookup intersect', ({ task }) => {
+    const rng = new PCG(2);
+    const count = 1000;
+    const vertices = new Float32Array(9 * count);
+    for (let i = 0; i < count; ++i) {
+      const at = [0, 1, 2].map(() => 20 * rng.float());
+      for (let k = 0; k < 9; ++k) vertices[9 * i + k] = at[k % 3] + 3 * rng.float();
+    }
+    const indices = Uint32Array.from({ length: 3 * count }, (_, i) => i);
+    const lookup = new MeshRayLookup({ vertices, indices, triangleCount: count });
+    const at = () => Vec3.create(20 * rng.float(), 20 * rng.float(), 20 * rng.float());
+    const rays = Array.from({ length: 500 }, () => Ray3D.create(at(), at()));
+    const hit = MeshRayHit();
+    let hits = 0;
+    const { r } = quickCase(task, 'MeshRayLookup intersect', (i) => {
+      if (lookup.intersect(hit, rays[i % 500])) hits++;
     });
     expect(hits).toBeGreaterThan(0);
     expect(r.bytesPerStep, r.note).toBeLessThanOrEqual(zero());
