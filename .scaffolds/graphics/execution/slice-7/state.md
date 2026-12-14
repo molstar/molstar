@@ -8,7 +8,9 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
 
 ## In progress
 
-- 2026-12-14: CANVAS, strong, the brief's items, on `shared/canvas`.
+- 2026-12-14: CANVAS ended, eight commits on `shared/canvas`; its review by a fresh agent is under way. Nothing of it is
+  merged. Its report: type check, lint and format pass; its quick and medium runs fail on Dawn tests that fail on the
+  base too (2 quick, 22 medium; the base fails 24). The WebGL image shader's edit was never drawn: no native GL here.
 
 ## Owners
 

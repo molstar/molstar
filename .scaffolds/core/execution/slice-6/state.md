@@ -8,7 +8,7 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
 
 ## In progress
 
-Nothing: MATH waits for a place among the three lanes.
+- 2026-12-14: MATH, strong, the brief's items, on `shared/math`.
 
 ## Owners
 
