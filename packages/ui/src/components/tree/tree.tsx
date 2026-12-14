@@ -251,6 +251,10 @@ export function Tree<R>(props: TreeProps<R>) {
   };
   // The focus left the tree for a layer over it (a menu, a popup): it comes back where it was.
   let toLayer = false;
+  // The Tab pressed last, until its task is over: the browser moves the focus right after the key's handlers. A focus
+  // given during them is a layer's, closed by that key.
+  let tab: KeyboardEvent | undefined;
+  const tabbed = () => !!tab && !tab.defaultPrevented && tab.eventPhase === 0;
   const inLayer = (to: EventTarget | null, tree: HTMLElement) => {
     const layer = to instanceof Element ? to.closest(Layers) : null;
     return !!layer && !layer.contains(tree);
@@ -269,8 +273,9 @@ export function Tree<R>(props: TreeProps<R>) {
       return;
     }
     el.removeAttribute('data-pressed');
-    // from the layer itself, or from nothing (the layer was gone before it gave the focus back)
-    if (inLayer(from, el) || (toLayer && !from)) return;
+    // from the layer itself, or from nothing (the layer was gone before it gave the focus back); a Tab out of a layer
+    // that stays (a dialog), or long after one closed elsewhere, is a Tab
+    if (!tabbed() && (inLayer(from, el) || (toLayer && !from))) return;
     const last = lastOf(props.selection?.value.value);
     if (last === undefined) return;
     const at = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
@@ -748,6 +753,18 @@ export function Tree<R>(props: TreeProps<R>) {
           released();
           toLayer = inLayer(e.relatedTarget, el);
         });
+        on<KeyboardEvent>(
+          el.ownerDocument,
+          'keydown',
+          (e) => {
+            if (e.key !== 'Tab') return;
+            tab = e;
+            DomHost.setTimeout(() => {
+              if (tab === e) tab = undefined;
+            }, 0);
+          },
+          { capture: true },
+        );
         on(el, 'focusin', enter);
         if (hover) {
           on<PointerEvent>(el, 'pointerover', (e) => hover.over(e.target as Element | null));

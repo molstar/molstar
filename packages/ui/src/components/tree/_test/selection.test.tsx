@@ -326,6 +326,40 @@ describe('a focus a layer gives back', () => {
     t.dispose();
   });
 
+  it('a real Tab rings the last member: out of a dialog that stays, and after a layer closed elsewhere', () => {
+    const t = mount({}, ['a']);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const inside = document.createElement('button');
+    dialog.append(inside);
+    document.body.append(dialog);
+    // the browser's: the key, then, its handlers done, the focus
+    const tabTo = (row: string, from: Element) => {
+      from.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      t.item(row).focus();
+      flush();
+    };
+    inside.focus();
+    tabTo('d', inside);
+    expect(at()).toBe('a');
+    // to the layer from a row, the layer closed with the focus lost, then a Tab from nothing
+    t.item('d').focus();
+    inside.focus();
+    dialog.remove();
+    tabTo('d', document.body);
+    expect(at()).toBe('a');
+    // a layer that closes on Tab gives the focus back during the key: its row
+    t.item('d').focus();
+    document.body.append(dialog);
+    inside.focus();
+    inside.addEventListener('keydown', () => t.item('d').focus());
+    inside.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    flush();
+    expect(at()).toBe('d');
+    dialog.remove();
+    t.dispose();
+  });
+
   it('a row’s context menu closed by Escape leaves the focus on its row', async () => {
     const t = mount({}, ['a']);
     t.item('a').focus();
