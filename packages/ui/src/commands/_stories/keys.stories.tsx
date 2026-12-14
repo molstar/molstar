@@ -19,7 +19,8 @@ export default meta;
 /**
  * Contexts (commands §6.2). Turn Recording and Editing on and off; focus the pad and press Space, ← or →. With no
  * context Space plays; with Recording on it marks the take; with both on, the last turned on wins. Recording's → without
- * a take is refused (nothing runs, the key left); its ← yields to the global Previous item. Help lists Space once, each
+ * a take is refused (nothing runs, the key left); its ← yields to the global Previous item. ↑ held runs again at
+ * each repeat, one run at a time; every other key held runs once. Help lists Space once, each
  * context's command under it, and the contexts' captions.
  */
 export const Contexts: StoryObj = {

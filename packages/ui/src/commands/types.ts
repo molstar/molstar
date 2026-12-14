@@ -216,6 +216,12 @@ export interface CommandDefinition<Ctx> {
    */
   yields?: boolean;
   /**
+   * Its key held runs it at each repeated keydown (a step, a nudge; commands §6.1), one run at a time: a repeat while its
+   * key's run before is in flight is dropped. Default off: a held key runs once. Not for a command with `params`, whose
+   * key opens its form.
+   */
+  repeats?: boolean;
+  /**
    * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
    * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
    */

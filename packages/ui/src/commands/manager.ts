@@ -123,6 +123,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   readonly #shared = new State<Readonly<Record<string, string>>>({});
   readonly #browser: CommandBrowser<Ctx>;
   readonly #blocked = (c: CommandDefinition<Ctx>) => this.blocked(c);
+  /** The key runs in flight of commands that `repeats`: what a repeated keydown waits for (commands §6.1). */
+  readonly #held = new Map<CommandDefinition<Ctx>, Promise<unknown>>();
   /** The optimistic transactions (commands §4.8): keyed edits, the latest sent, one step each. */
   readonly transactions: Transactions = new Transactions({ endGesture: (g, o) => this.endGesture(g, o) });
 
@@ -657,10 +659,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
   /**
    * Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event. A
    * refused command is a `blocked` outcome, except on a plain key, which is then not taken. Among the commands on its
-   * key: element scopes, then the active contexts, then global (commands §6.2).
+   * key: element scopes, then the active contexts, then global (commands §6.2). A repeat is only a command's that
+   * `repeats`.
    */
   handleKey(e: KeyEventLike, mac = isMac()): boolean {
-    if (e.defaultPrevented || e.repeat || e.isComposing || e.key === 'Process') return false;
+    if (e.defaultPrevented || e.isComposing || e.key === 'Process') return false;
     const registry = this.#registry;
     // A key the app or the person bound may name a lazy command that is not made yet: made first. An unbound key
     // makes nothing (this runs at every keystroke).
@@ -668,10 +671,21 @@ export class CommandManager<Ctx> extends ReactiveModel {
     const hit = this.#keys.find(registry.commands.value, e, mac, this.#blocked, this.contexts.active.value);
     if (!hit) return false;
     const { command } = hit;
+    const repeats = !!command.repeats && !command.params;
+    if (e.repeat && !repeats) return false;
     // A plain key (an arrow: the next snapshot) is ambient: where its command cannot run, the key is not taken.
     if (isPlainChord(hit.chord) && this.blocked(command)) return false;
+    // A repeat while the run before goes on is taken and dropped: a slow run never piles up behind a held key.
+    if (e.repeat && this.#held.has(command)) return true;
     const r = this.open(command.id);
-    if (r.kind === 'blocked') this.#outcomes.next({ kind: 'blocked', command, message: r.reason });
+    // A refusal is said at the press, not again at each repeat.
+    if (r.kind === 'blocked' && !e.repeat) this.#outcomes.next({ kind: 'blocked', command, message: r.reason });
+    if (r.kind === 'ran' && repeats) {
+      this.#held.set(command, r.result);
+      void r.result.finally(() => {
+        if (this.#held.get(command) === r.result) this.#held.delete(command);
+      });
+    }
     return true;
   }
 

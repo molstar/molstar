@@ -40,7 +40,7 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 ## 2. Definition
 
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
-`group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `scope?`,
+`group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `repeats?` (§6.1), `scope?`,
 `when?(ctx): true | string | CommandRefusal` (a reason greys it and says why), `params?(ctx, values)`, `fields?`,
 `primary?` (§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded),
 `defaults?`, `preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
@@ -588,12 +588,17 @@ The keys for what is active (the list's, or the sentence's), as caps.
 
 Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event.
 
-- Ignored: repeats, IME composition, handled events. In a text field only ⌘/Ctrl chords without Alt run, and the field
-  keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V, Mod+Shift+V: paste as plain
-  text, no other modifier; a `<select>` keeps none: `fieldKeepsChord(event)`, exported from `commands/keys` for a host
-  that forwards keys itself); a control that steps with arrows keeps plain keys. The key is matched first, then its
-  `code` when the key is not a plain letter or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome,
-  except on a plain key, which is then not taken. Why public: two apps had copies of the field rule.
+- Ignored: IME composition, handled events, and a held key's repeats unless its command `repeats`. In a text field only
+  ⌘/Ctrl chords without Alt run, and the field keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS,
+  Mod+A, C, X, V, Mod+Shift+V: paste as plain text, no other modifier; a `<select>` keeps none:
+  `fieldKeepsChord(event)`, exported from `commands/keys` for a host that forwards keys itself); a control that steps
+  with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or digit
+  (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why
+  public: two apps had copies of the field rule.
+- **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
+  before is in flight is taken and dropped, and a refusal is said at the press, never at a repeat. A command with
+  `params` never repeats: its key opens its form. Why off by default: most commands are one act per press, and a toggle
+  held would flicker. Why dropped, not queued: a slow run would go on after the key is up.
 - **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
   each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
   per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on
