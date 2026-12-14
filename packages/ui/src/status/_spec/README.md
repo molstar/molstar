@@ -25,6 +25,12 @@ right); the views are standalone.
   (`dismiss(id)`). `hold(id, on)` pauses its fade while the pointer or the focus is on its line and resumes it with the
   time left. Why about 3 s: most actions are read at a glance; one whose Undo matters more stays longer, and hovering
   holds any.
+- **A message's own time** (`post(…, { ms })`): how long this one stays, in place of `messageMs`'s: `ms` at the default
+  setting, scaled by the person's (`fadeMs / DefaultFadeMs`), so one who asked for longer messages gets it longer too;
+  the cap of three times `fadeMs` does not bound it, `costly` and the reading time add nothing. An error still never
+  fades; a value not positive and finite is ignored. For a message whose actions are an offer to read and answer (about
+  20 s). Why asked for and no default for every message with actions: routine messages carry actions too (an Undo on
+  each change), and each would stay on the line long after it was read.
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still

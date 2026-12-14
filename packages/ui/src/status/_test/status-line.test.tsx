@@ -182,6 +182,47 @@ describe('StatusLine', () => {
     expect(status.post('Failed', 'error').ms).toBeUndefined();
   });
 
+  it('a message’s own time (`ms`): past the cap, scaled by the setting; not an error’s; held and resumed; ignored unfit', () => {
+    const status = new StatusModel();
+    const offer = { ms: 20000, costly: true, actions: [{ label: 'Open', run: () => {} }] };
+    const host = mount(() => <StatusLine status={status} />);
+    const on = () => status.current.value?.text;
+    // neither costly nor its length adds to it; the ring runs as long
+    const long = 'x'.repeat(200);
+    expect(status.post(long, 'info', offer).ms).toBe(20000);
+    flush();
+    expect(host.querySelector('svg')!.getAttribute('style')).toContain('20000ms');
+    vi.advanceTimersByTime(19999);
+    expect(on()).toBe(long);
+    vi.advanceTimersByTime(1);
+    expect(on()).toBeUndefined();
+    // the person's setting twice the default: twice as long
+    status.setFadeMs(6000);
+    const scaled = status.post('A newer copy', 'info', offer);
+    vi.advanceTimersByTime(30000);
+    status.hold(scaled.id, true);
+    vi.advanceTimersByTime(60000);
+    status.hold(scaled.id, false);
+    vi.advanceTimersByTime(9999);
+    expect(on()).toBe('A newer copy');
+    vi.advanceTimersByTime(1);
+    expect(on()).toBeUndefined();
+    status.setFadeMs(3000);
+    // a newer message takes its place, with its own time
+    status.post('A newer copy', 'info', offer);
+    status.post('Saved', 'success');
+    vi.advanceTimersByTime(3000);
+    expect(on()).toBeUndefined();
+    for (const ms of [0, -5, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(status.post('Saved', 'info', { ms }).ms).toBe(3000);
+    // routine: an action alone gives no more time
+    expect(status.post('Renamed', 'success', { actions: offer.actions }).ms).toBe(3000);
+    expect(status.post('Failed', 'error', offer).ms).toBeUndefined();
+    vi.advanceTimersByTime(100000);
+    expect(on()).toBe('Failed');
+    status.retire();
+  });
+
   it('keeps an error until its ✕', () => {
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} />);
