@@ -19,6 +19,13 @@ export interface NumberFieldProps extends NumberRange {
   /** Told the new number when one is committed (blur, Enter), held to the bounds and the step's decimals. */
   onChange(value: number): void;
   /**
+   * The person emptied the field of the value it held, and committed that (blur, Enter): what empty means (back to the
+   * default, "auto", no bound) is the caller's, who sets the value (undefined: the field stays empty, its `placeholder`
+   * showing). One left as it is shows again. Not called for a field that held none, at Escape (the value back), nor
+   * while disabled. Left out (a value that may not be absent): nothing is committed and the old value comes back.
+   */
+  onClear?(): void;
+  /**
    * The unit after the number (σ, Å, %), a column of its own outside the field: a state of it changes it with the field
    * staying put, an empty unit keeps its place (so a unit that comes and goes moves nothing).
    */
@@ -29,7 +36,7 @@ export interface NumberFieldProps extends NumberRange {
   disabled?: boolean;
   /**
    * What holds while the field is empty (a default, "auto"), muted in it: the native placeholder, never a value (an empty
-   * field commits nothing). A number reads as the field's own numbers do; none once the field has a value.
+   * field commits no number). A number reads as the field's own numbers do; none once the field has a value.
    */
   placeholder?: ReadonlyState<number | string | undefined> | number | string;
   /** A width or a grid slot for the whole field and its unit. */
@@ -53,6 +60,7 @@ export function NumberField(props: NumberFieldProps) {
       range={props}
       current={current}
       commit={(v) => props.onChange(v)}
+      onClear={props.onClear && (() => props.onClear?.())}
     />
   ) as HTMLInputElement;
   input.disabled = !!props.disabled;

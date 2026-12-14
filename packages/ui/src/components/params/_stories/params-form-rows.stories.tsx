@@ -279,6 +279,47 @@ export const NumberFieldEmpty = render(() => {
 });
 
 /**
+ * A number field emptied (select its number, delete it, Tab or Enter): Width may have none (`onClear`), so it stays empty
+ * and its default shows; Height may not, so its number comes back. Escape in an emptied Width puts its number back. Under
+ * them a form's rows with `clearToDefault`: an emptied one goes back to its default.
+ */
+export const NumberFieldEmptied = render(() => {
+  const width = state<number | undefined>(20);
+  const height = state<number | undefined>(8);
+  const form = new ParamsFormModel(
+    {
+      size: PD.Numeric(1, { min: 0, max: 4, step: 0.1 }, { label: 'Size' }),
+      count: PD.Numeric(3, { min: 0 }, { label: 'Count' }),
+    },
+    { size: 2.5, count: 9 },
+  );
+  return (
+    <div style="display: grid; gap: var(--msui-space-4); width: 260px;">
+      <div style="display: grid; grid-template-columns: auto 1fr; gap: var(--msui-space-2) var(--msui-space-3); align-items: center;">
+        <span style="color: var(--msui-text-muted);">Width</span>
+        <NumberField
+          value={width}
+          min={0}
+          placeholder={12}
+          unit="Å"
+          aria-label="Width"
+          onChange={(v) => width.set(v)}
+          onClear={() => width.set(undefined)}
+        />
+        <span style="color: var(--msui-text-muted);">Height</span>
+        <NumberField value={height} min={0} unit="Å" aria-label="Height" onChange={(v) => height.set(v)} />
+      </div>
+      <div class="msui-surface">
+        <ParamsForm form={form} changes clearToDefault />
+      </div>
+      <pre style={`${values} margin: 0;`}>
+        {derive([width, height, form.values], (w, h, v) => `${w} × ${h}; size ${v.size}, count ${v.count}`)}
+      </pre>
+    </div>
+  );
+});
+
+/**
  * A form's generated rows with an app's own `Row`s over and under them in one `FormGroup` (styles §5), at 320, 280 and
  * 200: every label on one column, every value on one, label and value on one line, and the line under a row (its error, why
  * it is disabled, an own row's note) under its value, also where the value goes under its label.

@@ -7,10 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { State } from '@molstar/core/reactive';
 import { describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { NumberField } from '../number-field.js';
+import { NumberField, type NumberFieldProps } from '../number-field.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -122,6 +123,106 @@ describe('NumberField (outside a params form)', () => {
     placeholder.set(undefined);
     await flush();
     expect(input.hasAttribute('placeholder')).toBe(false);
+  });
+
+  describe('emptied', () => {
+    function setup(props: Partial<NumberFieldProps>, take?: (value: State<number | undefined>) => void) {
+      const value = state<number | undefined>(2);
+      const calls: string[] = [];
+      const container = mount(() => (
+        <NumberField
+          value={value}
+          placeholder="auto"
+          aria-label="X"
+          onChange={(v) => (calls.push(`${v}`), value.set(v))}
+          onClear={take && (() => (calls.push('clear'), take(value)))}
+          {...props}
+        />
+      ));
+      const input = container.querySelector('input') as HTMLInputElement;
+      const draft = (text: string) => {
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      const key = (k: string) => {
+        const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+        input.dispatchEvent(e);
+        return e;
+      };
+      const change = () => input.dispatchEvent(new Event('change', { bubbles: true }));
+      return { value, calls, input, draft, key, change };
+    }
+
+    it('without `onClear`: nothing committed, the old value back; its Escape is not the field’s', () => {
+      const f = setup({});
+      f.draft('');
+      expect(f.key('Escape').defaultPrevented).toBe(false);
+      f.change();
+      expect([f.calls, f.input.value, f.value.value]).toEqual([[], '2', 2]);
+    });
+
+    it('with it: told once a commit (Enter then its change, or a blur), and empty until the value changes', async () => {
+      const f = setup({}, (v) => v.set(undefined));
+      f.draft(' ');
+      f.key('Enter');
+      f.change();
+      await flush();
+      expect([f.calls, f.input.value]).toEqual([['clear'], '']);
+      // empty already: an Enter, a blur
+      f.key('Enter');
+      f.change();
+      f.draft('');
+      f.change();
+      expect(f.calls).toEqual(['clear']);
+      f.value.set(3);
+      await flush();
+      expect(f.input.value).toBe('3');
+      f.input.focus();
+      f.input.blur();
+      expect(f.calls).toEqual(['clear']);
+      f.draft('');
+      f.change();
+      expect(f.calls).toEqual(['clear', 'clear']);
+      // a number typed after is a number; text that is none goes back
+      f.draft('5');
+      f.change();
+      f.draft('abc');
+      f.change();
+      expect([f.calls, f.input.value]).toEqual([['clear', 'clear', '5'], '5']);
+    });
+
+    it('refused, or back to a default: shows what is held', () => {
+      const refused = setup({}, () => {});
+      refused.draft('');
+      refused.change();
+      expect([refused.calls, refused.input.value]).toEqual([['clear'], '2']);
+      const back = setup({ step: 0.5 }, (v) => v.set(12));
+      back.draft('');
+      back.change();
+      expect(back.input.value).toBe('12.0');
+    });
+
+    it('Escape puts the value back and tells nothing, the key the field’s while it is empty; disabled, nothing', async () => {
+      const f = setup({}, (v) => v.set(undefined));
+      f.draft('');
+      expect(f.input.getAttribute('data-msui-escape')).toBe('own');
+      expect(f.key('Escape').defaultPrevented).toBe(true);
+      f.change();
+      expect([f.calls, f.input.value, f.input.hasAttribute('data-msui-escape')]).toEqual([[], '2', false]);
+      // no draft, or a typed number: an overlay's, as before
+      expect(f.key('Escape').defaultPrevented).toBe(false);
+      f.draft('7');
+      expect(f.key('Escape').defaultPrevented).toBe(false);
+      // a value set from elsewhere over the draft: the claim goes with it
+      f.draft('');
+      f.value.set(4);
+      await flush();
+      expect([f.input.value, f.input.hasAttribute('data-msui-escape')]).toEqual(['4', false]);
+      const off = setup({ disabled: true }, (v) => v.set(undefined));
+      off.draft('');
+      off.change();
+      expect([off.calls, off.input.value]).toEqual([[], '2']);
+    });
   });
 
   it('can be disabled', () => {

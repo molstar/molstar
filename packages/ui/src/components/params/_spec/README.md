@@ -64,7 +64,16 @@ code's comments.
   typed text and the focus, and nothing backed out).
 - **An empty number field shows its `placeholder`** (`NumberField`): a default or a word, muted, the native placeholder,
   so a reader announces it as one; a number reads as the field's own numbers. It is never the value: an empty field
-  commits nothing. Why: a default written as the value reads as a choice someone made.
+  commits no number. Why: a default written as the value reads as a choice someone made.
+- **An emptied number field** commits nothing and its old value comes back, unless the caller takes it (`NumberField`'s
+  `onClear`): called once when a person empties a field that held a value and commits that (blur, Enter), the caller
+  setting what empty means (no value: the placeholder shows; a default); a value it leaves as it is shows again, so what
+  is drawn is never other than what is held. With `onClear` an emptied field is a draft: it owns Escape as a text's does
+  (above), the value back and nothing called. A form keeps the old value unless given `clearToDefault`: an emptied
+  number row then goes back to its param's default as Use default puts it (`ParamsFormModel.useDefault`, one edit, one
+  undo); a number of several (a vector's, an interval's, a matrix's) keeps its own, as the default is the whole row's.
+  Why both: a field whose value may be absent needs a way there, and one whose value may not must never be left without
+  one.
 - **A row's edit has a phase** (`FieldBinding.gesture`, the form's `gesture(path)`; a binding made from another passes
   its parent's on, `within`): a slider begins at its press (pointerdown, or a key that moves it), is live between (the
   frame lane), commits at its release with the last value (pointerup, its key's keyup, `change`, blur), and cancels on
