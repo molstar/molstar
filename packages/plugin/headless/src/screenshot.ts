@@ -69,7 +69,7 @@ export type HeadlessScreenshotHelperOptions = {
   graphics?: WebGPUContext;
   /** the canvas's props, `defaultCanvas3DParams` where undefined (an orthographic camera) */
   canvas?: Partial<Canvas3DProps>;
-  /** the images' props, `defaultImagePassParams` where undefined; a `marking` given stays, else the canvas's is taken */
+  /** the images' props, `defaultImagePassParams` where undefined; a `marking` given, here or later, stays (`imagePass`) */
   imagePass?: Partial<ImageProps>;
   /** the canvas's effects (`Canvas3DOptions.effects`): the built-in ones where undefined (`DefaultCanvasEffects`) */
   effects?: EffectList | Iterable<CanvasEffect>;
@@ -115,9 +115,13 @@ function createHeadlessCanvas3D(graphics: GraphicsContext, options?: HeadlessScr
 /** To render Canvas3D when running in Node.js (without DOM) */
 export class HeadlessScreenshotHelper {
   readonly canvas3d: Canvas3D;
+  /**
+   * Draws the images. They take the canvas's `postprocessing`, and its `marking` unless one is set on the pass
+   * (`setProps`, `HeadlessScreenshotHelperOptions.imagePass`)
+   */
   readonly imagePass: ImagePass;
-  /** whether the images' marking was given apart from the canvas's (`HeadlessScreenshotHelperOptions.imagePass`) */
-  private readonly ownMarking: boolean;
+  /** the marking of `imagePass` no caller set: its default or the one last taken of the canvas, another is a caller's */
+  private takenMarking: ImageProps['marking'] | undefined;
 
   /** The context of `canvas3d` when the helper made it (losses, `release` and `restore`) */
   get canvas3dContext(): Canvas3DContext | undefined {
@@ -147,7 +151,7 @@ export class HeadlessScreenshotHelper {
 
     this.imagePass = this.canvas3d.getImagePass(options?.imagePass ?? defaultImagePassParams());
     this.imagePass.setSize(this.canvasSize.width, this.canvasSize.height);
-    this.ownMarking = !!options?.imagePass?.marking;
+    if (!options?.imagePass?.marking) this.takenMarking = this.imagePass.props.marking;
   }
 
   /**
@@ -201,6 +205,11 @@ export class HeadlessScreenshotHelper {
     const width = imageSize?.width ?? this.canvasSize.width;
     const height = imageSize?.height ?? this.canvasSize.height;
     this.canvas3d.commit(true);
+    // what is marked on the canvas is in its image, as in the viewport's screenshot
+    if (this.imagePass.props.marking === this.takenMarking) {
+      this.takenMarking = { ...this.canvas3d.props.marking };
+      this.imagePass.setProps({ marking: this.takenMarking });
+    }
     this.imagePass.setProps({
       // the canvas's effects' params: the static ones drop the values of the effects not built in
       postprocessing: ParamDefinition.merge(
@@ -208,8 +217,6 @@ export class HeadlessScreenshotHelper {
         this.canvas3d.props.postprocessing,
         postprocessing,
       ) as PostprocessingProps,
-      // what is marked on the canvas is in its image, as in the viewport's screenshot
-      ...(this.ownMarking ? {} : { marking: { ...this.canvas3d.props.marking } }),
     });
     return this.getImageData(runtime, width, height);
   }
@@ -288,8 +295,8 @@ async function writeJpegFile(jpeg: JpegBufferRet, outPath: string) {
 
 /**
  * The canvas's props of a headless plugin where none are given. Its camera is orthographic, its field of view 90 degrees,
- * where `DefaultCanvas3DParams`' is perspective: kept so, as another would change every image taken with the defaults.
- * For the viewer's view set `camera.mode` and `camera.fov` (`canvas.md §3`)
+ * where `DefaultCanvas3DParams`' is perspective: sizes compare across the whole image (`canvas.md §3`). For the viewer's
+ * view set `camera.mode` and `camera.fov`
  */
 export function defaultCanvas3DParams(): Partial<Canvas3DProps> {
   return {

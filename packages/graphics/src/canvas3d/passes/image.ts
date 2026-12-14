@@ -223,9 +223,10 @@ export class ImagePass {
     /** the effects drawn (a canvas's, `Canvas3D.effects`); none where undefined */
     private readonly effects?: EffectList,
     /**
-     * commits what the scene and overlay hold uncommitted and applies values changed outside an update of their
-     * objects and the marks no frame applied yet, true where there was any (`Canvas3D.commit`): what pending work `prepare` waits for changed (a
-     * representation updated for a new context adds its objects, an arena surface's count read back)
+     * commits what the scene and overlay hold uncommitted, applies values changed outside an update of their objects
+     * and the marks no frame applied yet, true where there was any (`Canvas3D.commit`): what pending work `prepare`
+     * waits for changed (a representation updated for a new context adds its objects, an arena surface's count read
+     * back)
      */
     private commitScene?: () => boolean,
   ) {

@@ -24,32 +24,50 @@ const Glow: ScreenEffect = {
   create: () => ({ plan() {}, setSize() {}, getByteCount: () => 0, dispose() {} }),
 };
 
+/** what the helper asks of an image pass: its props, kept as given */
+function createImagePass(given: object = {}) {
+  const props: Record<string, unknown> = { marking: { enabled: true }, ...given };
+  return { props, setSize: vi.fn(), setProps: vi.fn((p: object) => void Object.assign(props, p)) };
+}
+
 describe('HeadlessScreenshotHelper', () => {
-  it("draws an image with the canvas's marking as it is then, unless the images have their own", async () => {
+  it("draws an image with the canvas's marking as it is then, unless one is set on the image pass", async () => {
     const marking = { enabled: true, edgeWidth: 0.002 };
-    const imagePass = { setSize: vi.fn(), setProps: vi.fn() };
     const canvas3d = {
       effects: new EffectList([]),
       props: { postprocessing: {}, marking },
-      getImagePass: () => imagePass,
+      getImagePass: (props: object) => createImagePass(props),
       commit: vi.fn(),
     } as unknown as Canvas3D;
-    const take = async (options?: HeadlessScreenshotHelperOptions) => {
+    const create = (options?: HeadlessScreenshotHelperOptions) => {
       const helper = new HeadlessScreenshotHelper({}, { width: 4, height: 4 }, canvas3d, options);
       Object.assign(helper, { getImageData: async () => ({ data: new Uint8ClampedArray(64), width: 4, height: 4 }) });
-      await helper.getImageRaw(undefined as never);
-      return imagePass.setProps.mock.lastCall![0].marking;
+      const take = async () => {
+        await helper.getImageRaw(undefined as never);
+        return helper.imagePass.props.marking;
+      };
+      return { helper, take };
     };
+    const { helper, take } = create();
     expect(await take()).toEqual(marking);
     marking.enabled = false;
     expect(await take()).toEqual(marking);
-    // the image pass keeps what it was made with
-    expect(await take({ imagePass: { marking: { enabled: true } as never } })).toBeUndefined();
+
+    // set after images were taken: kept by every later one
+    const own = { enabled: true, edgeWidth: 0.01 } as never;
+    helper.imagePass.setProps({ marking: own });
+    expect(await take()).toBe(own);
+    expect(await take()).toBe(own);
+    // set before the first, and given with the options
+    const before = create();
+    before.helper.imagePass.setProps({ marking: own });
+    expect(await before.take()).toBe(own);
+    expect(await create({ imagePass: { marking: own } }).take()).toBe(own);
   });
 
   it("draws an image with the canvas's effects not built in, an override merged into them", async () => {
     const on = { name: 'on', params: { strength: 2 } };
-    const imagePass = { setSize: vi.fn(), setProps: vi.fn() };
+    const imagePass = createImagePass();
     const canvas3d = {
       effects: new EffectList([Glow]),
       props: { postprocessing: { enabled: true, glow: on } },

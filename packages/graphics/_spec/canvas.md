@@ -28,6 +28,9 @@ takes from it.
   keep.
 - **Asked of it apart**: what picks (`isPicked`: also pick-only objects and those of alpha 0) and what it holds
   (`hasObjects`). Why: an object that draws nothing may still be picked.
+- **Where no frame draws it, its picking stands alone**: the pick culls its objects for the view (`prepareOverlayCull`),
+  and a frame without it clears the depths its picking tests. Why: both are otherwise what the last draw left, of an
+  earlier view.
 - **Prepared both ways**: while it holds objects, preparing plans the frames with it drawn and without it; a state that
   turns it on or off with nothing prepared since the last commit holds the frames until what they need is ready. Why:
   the scene itself then draws into other targets, and its draws would be skipped for a frame while those pipelines
@@ -45,7 +48,8 @@ An image pass (`ImagePass`, `Canvas3D.getImagePass`) draws the canvas's scene wi
 - **Marks no frame applied yet are applied before an image**, and the canvas draws its next frame with them. Why: a
   canvas without frames (headless) applies them nowhere else.
 - **Its props are its caller's**: the viewport's screenshot and the headless one give it the canvas's post-processing
-  and marking (an image pass made with a marking of its own keeps it, headless). Why: a mark is part of what the canvas
-  shows; a preview or an export may want another.
+  and marking (headless, a marking set on its image pass stays). Why: a mark is part of what the canvas shows; a preview
+  or an export may want another.
 - **The headless canvas's camera is orthographic by default** (`defaultCanvas3DParams`), where the viewer's is
-  perspective. Why: another would change every image taken with the defaults; it is said there instead.
+  perspective. Why: an image made without a view set by hand is a figure, its sizes comparable across it; a perspective
+  is the viewer's, for depth while moving, and is set where an image is to show the viewer's view.

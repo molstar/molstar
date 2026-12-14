@@ -63,18 +63,21 @@ describe.skipIf(!WebGPU.module)('an image of a canvas on WebGPU', () => {
 
   it("is cut by the fixed clip of the canvas's camera, until it is cleared", async () => {
     const { camera } = plugin.canvas3d!;
-    expect(await middle()).toBe('front');
-    camera.setFixedClip({ near: 40, far: 100 });
-    expect(await middle()).toBe('behind');
-    camera.setFixedClip({ near: 1, far: 45 });
-    expect(await middle()).toBe('front');
-    camera.setFixedClip({ near: 35, far: 45 });
-    expect(await middle()).toBe('none');
-    camera.setFixedClip(undefined);
-    expect(await middle()).toBe('front');
+    for (const mode of ['orthographic', 'perspective'] as const) {
+      camera.setState({ mode }, 0);
+      expect(await middle(), mode).toBe('front');
+      camera.setFixedClip({ near: 40, far: 100 });
+      expect(await middle(), mode).toBe('behind');
+      camera.setFixedClip({ near: 35, far: 45 });
+      expect(await middle(), mode).toBe('none');
+      camera.setFixedClip(undefined);
+      expect(await middle(), mode).toBe('front');
+    }
   });
 
-  it('shows what is marked on the canvas as its marking does, also with no frame drawn since', async () => {
+  it('shows what is marked on the canvas as its marking does, also with no frame drawn since', {
+    tags: ['medium'],
+  }, async () => {
     const canvas = plugin.canvas3d!;
     const { marking } = canvas.props;
     const unmarked = await image();

@@ -65,9 +65,8 @@ interface PlanSignaturesOptions {
 const PreparedObjectsMaxMs = 60_000;
 
 /**
- * The helpers as the frames to prepare have them: while the overlay holds objects also with it drawn where it is not now
- * and the reverse, as a state alone shows or hides them, with nothing prepared for it (`canvas.md §2`); the other way first,
- * the passes left planned as they are now
+ * The helpers as the frames to prepare have them: while the overlay holds objects, the frames with it drawn and without
+ * it; the current one last, as the passes keep the last plan (`canvas.md §2`)
  */
 function getOverlayVariants(helper: Helper): readonly Helper[] {
   const { overlay } = helper;

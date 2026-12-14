@@ -18,5 +18,8 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   transparent asks the transparent passes and their depth of a scene with nothing transparent.
 - **In its values, not its state** (`imageOpaque`, read with the draw table's facts). Why: the state is made from the
   props alone, and the geometry changes in place.
-- **An interpolated alpha within half a texel's step of 1 is 1** (the image shaders). Why: a division that rounds below
-  1 would drop the fragment from the only pass that draws it.
+- **An interpolated alpha within half a texel's step of 1 is 1** (the image shaders, every image without an iso level).
+  Why: a division that rounds below 1 would drop an opaque image's fragment from the only pass that draws it. In an
+  image with transparent texels (a cutout) such a fragment is drawn by the opaque pass and writes depth, as one of alpha
+  1 does: less than a step of 8 bits from opaque, it hides what is behind it, and drawn by the transparent pass it would
+  leave holes in the depth of an opaque part.
