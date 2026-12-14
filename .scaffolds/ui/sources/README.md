@@ -98,3 +98,4 @@ Line numbers are `master` at `81016e152`.
 | N44 | **A tool that claims drags and clicks, with modes, as a shared contract.** | `packages/struct/plugin/src/features/tools/tool.ts`: one app's, by clicks | missing | the stage's work |
 | N45 | **`reorder` along a horizontal axis.** | `components/reorder/drag-to-reorder.ts`: rows, one under another | missing | the stage's work |
 | N46 | **A status message that says how long it stays**, for one whose actions are an offer to read and answer (about 20 s). | `status/status-model.ts:72` (`messageMs`): `fadeMs`, twice it when `costly`, at most three times; `post` takes no time | missing | `slice-9` |
+| N47 | **What an emptied number field does, by its context**: its old value back, or no value and what that means to the caller. | `components/params/number-field.tsx`: the old value back, always | partly | `slice-9` |

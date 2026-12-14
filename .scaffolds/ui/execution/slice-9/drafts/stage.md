@@ -1,7 +1,7 @@
 # Draft: the stage's card, idle chrome, line, panes and tools, and the sideways reorder
 
 Covers N40–N45 ([sources](../../../sources/README.md)). The mocks: `packages/ui`'s Storybook, `Design/Mocks/Stage`
-(`packages/ui/src/_stories/design/mocks/`), deleted by the change that lands the built behavior. Not agreed yet: GATE 2.
+(`packages/ui/src/_stories/design/mocks/`), deleted by the change that lands the built behavior. Agreed 2026-12-14, each question as recommended.
 
 ## 1. The card (N40; mock: Card And Idle)
 
@@ -32,9 +32,8 @@ Covers N40–N45 ([sources](../../../sources/README.md)). The mocks: `packages/u
   icon (styles §4.1). Why: the author's remark on the mock (2026-12-14): "the spacing is really off".
 - **The subject has an empty form** (`LineSubject.empty`): what is drawn while nothing is selected (a path), in the
   subject's place and under its priority.
-- **The chip's place is a question**: the line puts it first (stage §3.2), so the tools move right as a tool is picked,
-  under the pointer that picked it. The mock puts it after the subject.
-
+- **The chip comes after the subject.** Why: first on the line, it moves the tools right as one is picked, under the
+  pointer that picked it.
 - **Every block over the stage is the line's block**: 36 high, its buttons 28, its pad, edge and radius the same; what
   is drawn beside or under the line (the subject, the deck, a pane's label) uses it and no surface of its own, and a
   button inside a block is bare, never a block in a block. Why: the author's remark on the mock (2026-12-14): "different

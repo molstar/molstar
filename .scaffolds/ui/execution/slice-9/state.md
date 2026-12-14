@@ -1,6 +1,6 @@
 # State: slice-9   (updated 2026-12-14, by the orchestrator)
 
-Branch: `common-library-updates`   Head: `80a1d5b69` and the state's commits
+Branch: `common-library-updates-2026-12-14`   Head: `80a1d5b69` and the state's commits
 
 ## Where it stands
 
@@ -16,6 +16,10 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
 - 2026-12-14: N46 added to PARTS (the author: "Yes, add it"): a status message's own time as an option of `post`, scaled
   by the person's setting; no longer default for messages with actions, as Struct\*'s changes carry Undo.
 
+- 2026-12-14: N47 added to PARTS (the author: "support both in the base lib"): `NumberField`'s `onClear`; left out, the
+  old value comes back.
+- 2026-12-14: GATE 2 answered; `briefs/stage.md` written. It starts once stage 1 is merged and the draft reviewed.
+
 ## Owners
 
 None yet.
@@ -27,12 +31,8 @@ None yet.
 
 ## Blockers and open questions
 
-For the author: a number field emptied shows its default, then takes its old value back on blur; should emptying it
-return it to the default?
-
-GATE 2 is open: `drafts/stage.md`'s four questions and its mocks (`Design/Mocks/Stage`), for the author to play. The
-mocks were looked at in light and dark, and narrow; Space's pan, Escape in mid drag, the strip's scroll past its ends
-and the linked panes were not driven.
+None of the author's. Not driven in the mocks, so the build drives them: Space's pan, Escape in mid drag, the strip's
+scroll past its ends, the linked panes.
 
 ## Verify
 
