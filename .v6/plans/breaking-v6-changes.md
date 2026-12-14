@@ -1828,3 +1828,21 @@ points, which were skipped.
 
 `VolumeServerHeader.ValueType` and `ValueArray` have `int16` and `uint16` beside `float32` and `int8`: the server answered
 `int16` already, and `uint16` with maps of mode 6. Code that handles each type handles these two.
+
+## Marking in headless images
+
+An image of `HeadlessScreenshotHelper` (and `HeadlessPluginContext`) takes the canvas's `marking`, where it took
+`MarkingParams`' defaults, and shows what is marked on the canvas though no frame was drawn. For images without marks set
+`imagePass: { ...defaultImagePassParams(), marking: { ...marking, enabled: false } }` in the helper's options, or the
+same with `imagePass.setProps`.
+
+## Opaque images
+
+`Image` (`@molstar/graphics/geo/geometry/image/image`) has a field `opaque` and `ImageSchema` a value `imageOpaque`:
+whether no texel drawn is transparent. Code making either by hand adds it (`false` keeps the image in the transparent
+pass too); `Image.create` takes it as an optional argument.
+
+## Overlay state
+
+`OverlayHelper.isEnabled` says whether the overlay draws something, and `hasObjects` whether it holds objects, which
+`isEnabled` said. `ShaderManager.getRequired` and `ensureRequired` take the overlay as `{ hasObjects }`.

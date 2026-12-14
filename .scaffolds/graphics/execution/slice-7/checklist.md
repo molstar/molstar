@@ -6,7 +6,7 @@
 - [x] GATE 0: the plan agreed, questions 1–5 as recommended (the author, 2026-12-14: "ok")
 
 <!-- Stage 1 -->
-- [ ] **CANVAS** (`briefs/canvas.md`, strong) the cylinder, the unit, the overlay, the opaque image, the image's clip, the headless image
+- [x] **CANVAS** (`briefs/canvas.md`, strong) the cylinder, the unit, the overlay, the opaque image, the image's clip, the headless image
 - [ ] GATE 1: merged; the workspace's quick lane
 
 <!-- Stage 2 -->
