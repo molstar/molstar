@@ -577,10 +577,9 @@ export function createPeriodicVolume(volume: Volume, min: Vec3, max: Vec3): Volu
 
   const matrix = Grid.getGridToCartesianTransform(volume.grid);
 
-  const t = Mat4.getScaling(Vec3(), matrix);
-  Vec3.mul(t, t, space.dimensions as Vec3);
-  const s = Vec3.mul(Vec3(), min, t);
-  Mat4.setTranslation(matrix, s);
+  // from the first of the range's unit cells, along the grid's own axes and from its own origin
+  const first = Vec3.mul(Vec3(), min, space.dimensions as Vec3);
+  Mat4.mul(matrix, matrix, Mat4.fromTranslation(Mat4(), first));
 
   const _transform: Grid.Transform = { kind: 'matrix', matrix };
 

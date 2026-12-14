@@ -20,6 +20,7 @@ import {
   getSliceParams,
   type SliceProps,
 } from '../slice.js';
+import { createPeriodicVolume } from '../util.js';
 
 function createTestVolume(instanceCount: number, periodic = false, stats: Grid['stats'] = Grid.One.stats): Volume {
   return {
@@ -279,5 +280,21 @@ describe('the cells of a slice', () => {
       expect(Math.min(...found), props.mode).toBeLessThan(0.71);
       expect(Math.max(...found), props.mode).toBeLessThan(0.71);
     }
+  });
+
+  it("of a periodic volume are placed from the grid's origin, along its axes", async () => {
+    const volume = createPeakVolume(Skewed, true);
+    const { space } = volume.grid.cells;
+    const peak = space.dataOffset(Cell[0], Cell[1], Cell[2]);
+    const at = Vec3.transformMat4(Vec3(), Cell, Skewed);
+    const image = await createSlice(volume, { mode: 'grid', dimension: { name: 'z', params: Cell[2] } });
+    const i = getMapping(image).cell.indexOf(peak);
+    expect(Vec3.distance(getTexelPosition(image, i), at)).toBeLessThan(1e-3);
+
+    // a range from the second unit cell along y
+    const range = createPeriodicVolume(volume, Vec3.create(0, 1, 0), Vec3.create(1, 2, 1));
+    const first = Vec3.transformMat4(Vec3(), Vec3(), Grid.getGridToCartesianTransform(range.grid));
+    const expected = Vec3.transformMat4(Vec3(), Vec3.create(0, N[1], 0), Skewed);
+    expect(Vec3.distance(first, expected)).toBeLessThan(1e-3);
   });
 });
