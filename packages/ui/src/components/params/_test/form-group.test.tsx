@@ -16,6 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
+import { Row } from '../extra-controls.js';
 import { FormGroup, ParamsForm } from '../params-form.js';
 
 afterEach(() => {
@@ -23,6 +24,33 @@ afterEach(() => {
 });
 
 describe('FormGroup', () => {
+  it('an own row in it is on the forms’ inset, its note a line of the row, under the value', () => {
+    const box = document.createElement('div');
+    document.body.append(box);
+    render(
+      () => (
+        <FormGroup>
+          <Row head="Width" note="Half at the ends.">
+            <b>2</b>
+          </Row>
+        </FormGroup>
+      ),
+      box,
+    );
+    flush();
+    const row = box.querySelector('[data-field]')!;
+    // the label, the value, then the note: never in the value's own line
+    expect([...row.children].map((c) => c.textContent)).toEqual(['Width', '2', 'Half at the ends.']);
+    expect(row.children[2].className).toBe('msui-params-params-form-fieldNote');
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/params-form.module.css.ts'), 'utf8');
+    const flat = css.replace(/\s+/g, ' ').replaceAll('msui-params-params-form-', '');
+    expect(flat).toContain('& > .row, & > .part > .row { padding-inline: var(--msui-inner); }');
+    // in the narrow form every line under a row starts where its value does (measured in `row-columns.browser.ts`)
+    expect(flat).toMatch(
+      /@container \(width < 220px\) \{ \.field > :is\(\.fieldError, \.fieldNote\), \.row > \.fieldNote \{ grid-column: 1 \/ -1;/,
+    );
+  });
+
   it('holds the forms as its direct children; its CSS makes them subgrids of its two columns', () => {
     const box = document.createElement('div');
     document.body.append(box);

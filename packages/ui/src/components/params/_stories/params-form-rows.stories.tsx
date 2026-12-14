@@ -16,6 +16,7 @@ import { installTooltips } from '../../tooltip/tooltip.js';
 import { NumberField } from '../number-field.js';
 import { ParamsEditors, ParamsForm } from '../params-form.js';
 import { state } from '../../../state.js';
+import { RowsTogether } from './rows-together.js';
 
 /**
  * The params form's rows: the editor registry, a param no editor claims, "N changed", the changed
@@ -276,3 +277,18 @@ export const NumberFieldEmpty = render(() => {
     </div>
   );
 });
+
+/**
+ * A form's generated rows with an app's own `Row`s over and under them in one `FormGroup` (styles §5), at 320, 280 and
+ * 200: every label on one column, every value on one, label and value on one line, and the line under a row (its error, why
+ * it is disabled, an own row's note) under its value, also where the value goes under its label.
+ */
+export const OwnRowsBeside = render(() => (
+  <div style="display: flex; flex-wrap: wrap; align-items: start; gap: var(--msui-space-4);">
+    {[320, 280, 200].map((w) => (
+      <div style={`width: ${w}px;`}>
+        <RowsTogether />
+      </div>
+    ))}
+  </div>
+));

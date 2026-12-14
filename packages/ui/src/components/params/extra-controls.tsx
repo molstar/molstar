@@ -42,12 +42,17 @@ import type { ParamsFormLabels } from './labels.js';
 import { formatNumber, frameInput, holdNumber, NumberInput, setValue, showNumber } from './number-input.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
-/** A form row: the label (its text and help) on the label column, the control on the value column (styles §5). */
-export function Row(props: { head: Child; children: Child }) {
+/**
+ * A form row: the label (its text and help) on the label column, the control on the value column (styles §5); a `note` is
+ * a muted line under the value, never beside it. An app's own row goes in a `FormGroup`, among the forms there: on their
+ * columns and inset.
+ */
+export function Row(props: { head: Child; children: Child; note?: Child }) {
   return (
     <div class={form.row} data-field="">
       <span class={form.label}>{props.head}</span>
       <div class={form.control}>{props.children}</div>
+      {props.note === undefined ? null : <div class={form.fieldNote}>{props.note}</div>}
     </div>
   );
 }
