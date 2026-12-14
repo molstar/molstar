@@ -34,6 +34,7 @@ try {
 }
 
 const Size = 128;
+const Particles = 30;
 
 /**
  * 1crn at the particles of a RELION list drawn as `type` on WebGL, seen from `distance` Å of the first particle: the
@@ -59,12 +60,17 @@ async function render(type: string, structure: object, distance: number) {
       multiSample: { mode: 'off' } as never,
       postprocessing: { occlusion: { name: 'off', params: {} }, outline: { name: 'off', params: {} } },
     });
+    // The list's first particles (their rows: the first of nine columns on): every frame draws every copy, and
+    // without frag depth (CI's native GL) a spacefill copy is a mesh of its atoms' spheres, seconds a frame of the 300
+    const rows = readExample('particles/relion-subtomo.star').toString().split('\n');
+    const first = rows.findIndex((row) => row.split('\t').length === 9);
     const star = await plugin.builders.data.rawData({
-      data: readExample('particles/relion-subtomo.star').toString(),
+      data: `${rows.slice(0, first + Particles).join('\n')}\n`,
       label: 'star',
     });
     const { list } = await RelionStarParticlesProvider.parse(plugin, star);
     const particles = list.cell!.obj!.data;
+    expect(particles.count).toBe(Particles);
     const targetId = particles.targetInfo.keys().next().value!;
     const file = Asset.File(new File([readExample('1crn.cif')], '1crn.cif'));
     const repr = await plugin
@@ -96,7 +102,7 @@ async function render(type: string, structure: object, distance: number) {
       (o) => (o.values as { lodLevels?: { ref: { value: LodLevelsValue } } }).lodLevels?.ref.value.length ?? 0,
     );
     expect(plugin.canvas3d!.graphics.takeErrors?.() ?? []).toEqual([]);
-    return { drawn, kinds, levels };
+    return { drawn, kinds, levels, fragDepth: plugin.canvas3d!.graphics.capabilities.fragDepth };
   } finally {
     plugin.dispose();
   }
@@ -112,7 +118,8 @@ describe('a cartoon target on WebGL', () => {
         const spacefill = await render('spacefill', {}, d);
         const plain = await render('cartoon', { lodTolerance: 0 }, d);
         const leveled = await render('cartoon', { lodTolerance: 2 }, d);
-        expect(spacefill.kinds).toEqual(['spheres']);
+        // impostors where the context writes the depth of a fragment, else the spheres' mesh (`checkSphereImpostorSupport`)
+        expect(spacefill.kinds).toEqual([spacefill.fragDepth ? 'spheres' : 'mesh']);
         // a mesh, its levels ranges of it; a trace, far thinner than the atoms' spheres
         expect(plain.kinds).toEqual(['mesh']);
         expect(plain.levels).toEqual([0]);

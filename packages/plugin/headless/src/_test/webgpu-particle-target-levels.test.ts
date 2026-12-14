@@ -469,7 +469,8 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'draws a Gaussian surface target made on the GPU as the one made on the CPU',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      // the same surface made two ways, at any copy: a part of the list (the CPU's mesh at every copy is the cost)
+      const { plugin, errors, draw } = await createScene(60);
       try {
         const views = [2.5, 0.25];
         const structure = { quality: 'custom', resolution: 1, lodTolerance: 0 };
