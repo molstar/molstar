@@ -13,6 +13,7 @@ import { For } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { Icon } from '../../icon/icon.js';
 import { dragToReorder, reorderRows } from '../drag-to-reorder.js';
+import { StripDemo } from './strip.js';
 
 const meta: Meta = { title: 'Components/Drag to reorder' };
 export default meta;
@@ -100,4 +101,22 @@ export const OnPress: StoryObj = {
         </div>
       );
     }),
+};
+
+/**
+ * Items across a strip (`reorderRows` with `axis: 'x'`), the whole card the handle.
+ *
+ * Try: drag a card past others and beyond the strip's end (it scrolls), and release; press Escape in mid drag; focus a
+ * card and press Alt+← and Alt+→; click a card. On a touch screen: swipe the strip, then hold a card and drag it.
+ *
+ * What should happen: a line shows between the cards where it lands; the card dragged is dimmed; a cancelled drag moves
+ * nothing; the card moved keeps the focus; a click picks it.
+ */
+export const Strip: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <StripDemo />
+      </div>
+    )),
 };

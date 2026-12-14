@@ -10,7 +10,6 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story } from '../../support.js';
 import { CardMock } from './stage-card.js';
 import { PanesMock } from './stage-panes.js';
-import { StripMock } from './stage-strip.js';
 import { ToolsMock } from './stage-tools.js';
 
 // Mocks: crude on purpose, fake data, imported by nothing, deleted by the change that lands the built behavior.
@@ -55,14 +54,3 @@ export const CardAndIdle: StoryObj = { render: () => story(() => <CardMock />) }
  * moves with it. A double click fills the area with one pane and back. Linked panes move together.
  */
 export const Panes: StoryObj = { render: () => story(() => <PanesMock />) };
-
-/**
- * A strip reordered along its axis.
- *
- * Try: drag a card sideways past others, beyond the strip's end (it scrolls), and release; press Escape in mid drag;
- * focus a card and press Alt+← and Alt+→; click a card without moving it.
- *
- * What should happen: a line shows between the cards where it lands; the card dragged is dimmed; a cancelled drag moves
- * nothing; the keys move it by one and keep its focus; a click picks it.
- */
-export const Strip: StoryObj = { render: () => story(() => <StripMock />) };
