@@ -168,6 +168,11 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
 .msui-toolbar-glyph {
   display: inline-flex;
+
+  .msui-toolbar-button[data-badged] & {
+    translate: calc((var(--msui-header) - 8 * var(--msui-unit)) / 2)
+      calc((var(--msui-header) - 8 * var(--msui-unit)) / 2);
+  }
 }
 
 .msui-toolbar-caption {
@@ -182,6 +187,10 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
+
+  &[hidden] {
+    display: none;
+  }
 
   &[data-key-hint]:before {
     content: attr(data-key-hint);
@@ -229,10 +238,10 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
 .msui-toolbar-badge {
   --msui-icon-size: var(--msui-icon-sm);
+  right: calc((var(--msui-icon) - var(--msui-header)) / 2 + 2px);
+  bottom: calc((var(--msui-icon) - var(--msui-header)) / 2 + 2px);
   display: inline-flex;
   position: absolute;
-  bottom: -6px;
-  right: -6px;
 
   &:empty {
     display: none;

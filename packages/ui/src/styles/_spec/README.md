@@ -118,7 +118,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - **Toolbars** (`components/toolbar`):
   - A button is square on the grid, a header's height (`--msui-header`, 32px), with a 16px icon (`--msui-icon`): in a
     toolbar the icon is the label, so it takes the object size. A captioned button keeps the 16px icon, with xs text
-    under it (a unit taller: 40px) or beside it (the icon where a square button has it).
+    under it (a unit taller: 40px) or beside it (the icon where a square button has it). While its caption is empty it
+    is a square button: no caption's padding or gap.
   - A block of buttons is a surface: `--msui-radius-lg`, `--msui-surface-pad` between its edge and the buttons, whose
     radius is concentric (`--msui-radius-md`, §6); the gaps between blocks (`--msui-space-2`) are the grouping. Or
     (`grouping="separators"`) the bar is one block and a hairline (`--msui-line-strong`, an icon long) separates its
@@ -135,7 +136,9 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
     it takes the mark's place; a tap on it opens the menu as the mark does, but a mouse click on it runs the button (the
     menu opens on hover). Why: a mode and its level read as one button, and the level is seen without opening the menu;
     a click on the badge that opened the menu instead was a click on the mode lost (the author: "clicking the selection
-    mode icon in the toolbar doesn't always accept the click").
+    mode icon in the toolbar doesn't always accept the click"). It is 2px in from a square button's corner and over the
+    same 6px of the icon at every height (32, the toolbar line's 28: the icon moves up and left there). Why: nearer, the
+    two stroke icons read as one tangled shape.
 
 ## 5. Alignment
 

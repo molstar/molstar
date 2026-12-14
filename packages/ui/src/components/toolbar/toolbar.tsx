@@ -410,8 +410,6 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
       data-toolbar-button=""
       // its press is its own (held for its menu, its click its action): not the shared menu press (context-menu §3)
       data-own-press=""
-      data-captioned={item.caption ? '' : undefined}
-      data-caption-whole={item.caption && item.captionWhole ? '' : undefined}
       aria-haspopup={hasMenu ? 'menu' : undefined}
       onPointerDown={
         hold
@@ -511,6 +509,10 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
       const text = named.keys ? '' : (shown ?? '');
       if (captionEl.textContent !== text) captionEl.textContent = text;
       setAttr(captionEl, 'data-key-hint', named.keys ? shown : undefined);
+      // while it has no words the button is a square one: no caption's padding, no gap before nothing
+      setAttr(captionEl, 'hidden', !shown);
+      setAttr(button, 'data-captioned', !!shown);
+      setAttr(button, 'data-caption-whole', !!shown && !!item.captionWhole);
     }
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
     // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away

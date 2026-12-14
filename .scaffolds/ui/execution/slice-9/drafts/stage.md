@@ -28,7 +28,8 @@ Covers N40–N45 ([sources](../../../sources/README.md)). The mocks: `packages/u
 - **A tool may have a menu** (`ToolbarLineTool.menu`, `badge`, `caption`): the toolbar item's own, with its corner mark. Folded
   into the one menu it is the tool's submenu. Its face is its icon alone, the choice a badge on it (`badge`) and in its
   title; with a `caption`, the choice in words. Why the icon by default: the words widen as the choice changes, and
-  move the tools after it.
+  move the tools after it. The icon form is a square button as its neighbors are, the badge inside it and clear of the
+  icon (styles §4.1). Why: the author's remark on the mock (2026-12-14): "the spacing is really off".
 - **The subject has an empty form** (`LineSubject.empty`): what is drawn while nothing is selected (a path), in the
   subject's place and under its priority.
 - **The chip's place is a question**: the line puts it first (stage §3.2), so the tools move right as a tool is picked,
