@@ -4,7 +4,7 @@ Branch: `common-library-updates-2026-12-14`   Head: `80a1d5b69` and the state's 
 
 ## Where it stands
 
-Stage 1 built, reviewed and merged on the integration branch; Stage 2's draft not started.
+Stage 1 built, reviewed and merged on the integration branch; Stage 2 agreed, its first items under way.
 
 ## In progress
 

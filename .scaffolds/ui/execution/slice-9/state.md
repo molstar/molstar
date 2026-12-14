@@ -4,7 +4,7 @@ Branch: `common-library-updates-2026-12-14`   Head: `80a1d5b69` and the state's 
 
 ## Where it stands
 
-Gate 0 answered as recommended; Stage 1 under way, nothing merged.
+Stage 1 built, reviewed and merged on the integration branch; Stage 2 agreed, its build not started.
 
 ## In progress
 
@@ -17,8 +17,7 @@ None yet.
 
 ## Next
 
-1. PARTS' report: its checks run here, its look, its review, the merge.
-2. Stage 2: the draft's review and the author's answers (GATE 2), then its brief.
+1. Stage 2: the draft's review read, its changes made, then PARTS builds `briefs/stage.md`.
 
 ## Blockers and open questions
 
