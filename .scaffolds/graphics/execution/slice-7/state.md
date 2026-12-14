@@ -25,11 +25,11 @@ None yet.
 
 ## Next
 
-1. GATE 2: the author's answer to `drafts/volumes.md`'s eight questions; then its six parts, the placements first.
+1. CANVAS builds `briefs/volumes.md`: items 1 to 3 now, 4 to 6 after a fresh agent's review of the draft.
 
 ## Blockers and open questions
 
-GATE 2 is open: `drafts/volumes.md`. The author on the thickness (2026-12-14): a mapped param, in slices or Å, by its radius; written into the draft with an aggregation (mean, max, min), the last proposed and not yet answered. With its first part goes a bug found on the way: `repr/volume/visual.ts`,
+None of the author's. With the volumes' first part goes a bug found on the way: `repr/volume/visual.ts`,
 `eachInstance` marks by the loop's index where a loci's instances are not an interval (isosurfaces and whole volumes).
 
 The WebGL image shader's edit was never drawn: no native GL here; look at it in a browser at the gate. Followup: a

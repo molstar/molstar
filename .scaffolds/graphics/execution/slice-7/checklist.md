@@ -11,7 +11,8 @@
 
 <!-- Stage 2 -->
 - [ ] the volumes' draft (CANVAS resumed) and its review: the slice from the texture, its thickness, the worker
-- [ ] GATE 2: the draft agreed
+- [x] GATE 2: the draft agreed, its eight questions as recommended, the slab by its radius in slices or Å with a
+      `SlabAggregation` (the author, 2026-12-14: "Yes, build it")
 - [ ] **CANVAS** (`briefs/volumes.md`, strong) G22, G23, the worker's entry in the app build, G24
 
 <!-- Last stage -->
