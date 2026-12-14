@@ -376,7 +376,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         if (apply(loci.instances)) changed = true;
       } else {
         for (let i = 0, il = loci.instances.length; i < il; ++i) {
-          if (apply(Interval.ofSingleton(i))) changed = true;
+          if (apply(Interval.ofSingleton(loci.instances[i]))) changed = true;
         }
       }
     } else if (Volume.isLoci(loci)) {
@@ -385,7 +385,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         if (apply(loci.instances)) changed = true;
       } else {
         for (let i = 0, il = loci.instances.length; i < il; ++i) {
-          if (apply(Interval.ofSingleton(i))) changed = true;
+          if (apply(Interval.ofSingleton(loci.instances[i]))) changed = true;
         }
       }
     }
