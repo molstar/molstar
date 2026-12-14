@@ -42,6 +42,12 @@ const Size = 128;
 const Blob = { quality: 'custom', resolution: 1, blobSize: 8 };
 // a level from where it is off by half a pixel: the levels spread over the list's own size at the image's
 const Tolerance = 0.5;
+/**
+ * The particles of a test whose views are by the list's own size (its radius, a copy in it) and that holds on a part of
+ * the list as on the whole: every frame draws every copy, and CI's software renderer took a minute or two a test with
+ * the 300 (a mesh made on the CPU at each). The tests that count the copies of a level keep the whole list.
+ */
+const Part = 60;
 /** how far a copy of a target's sites is off the one before (Å): `createPack` */
 const CopyStep = 12;
 
@@ -469,8 +475,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'draws a Gaussian surface target made on the GPU as the one made on the CPU',
     { tags: ['medium'] },
     async () => {
-      // the same surface made two ways, at any copy: a part of the list (the CPU's mesh at every copy is the cost)
-      const { plugin, errors, draw } = await createScene(60);
+      const { plugin, errors, draw } = await createScene(Part);
       try {
         const views = [2.5, 0.25];
         const structure = { quality: 'custom', resolution: 1, lodTolerance: 0 };
@@ -504,7 +509,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'makes the finer levels of a Gaussian surface target made on the GPU as a view comes near a copy',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { plugin, errors, draw } = await createScene(Part);
       try {
         const gaussian = (structure: object, distances: number[], rounds = 1, pause = 0) =>
           draw(
@@ -621,7 +626,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
   });
 
   it('draws a Gaussian surface target at the level of its distance', { tags: ['medium'] }, async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { plugin, errors, draw } = await createScene(Part);
     try {
       const gaussian = (structure: object, distances: number[]) =>
         draw({ tryUseGpu: false, ...structure }, distances, {}, [0], 'gaussian-surface');
@@ -644,7 +649,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
   });
 
   it('draws a molecular surface target at the level of its distance', { tags: ['medium'] }, async () => {
-    const { plugin, errors, draw } = await createScene();
+    const { plugin, errors, draw } = await createScene(Part);
     try {
       const molecular = (structure: object, distances: number[]) =>
         draw(
@@ -677,7 +682,7 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     'draws a molecular surface target made on the GPU as the one made on the CPU, its finer levels as a view comes near',
     { tags: ['medium'] },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { plugin, errors, draw } = await createScene(Part);
       try {
         const molecular = (structure: object, distances: number[], rounds = 1) =>
           draw({ quality: 'custom', resolution: 1, ...structure }, distances, {}, [0], 'molecular-surface', rounds);
@@ -878,7 +883,7 @@ describe.skipIf(!WebGPU.module)("a particle target's cartoon on WebGPU", () => {
   it("draws a structure target's traces as a tube, a copy at the grid of its distance; a sites target's by its trace", {
     tags: ['medium'],
   }, async () => {
-    const { plugin, errors, draw, usePack } = await createScene();
+    const { plugin, errors, draw, usePack } = await createScene(Part);
     try {
       // the grids 16/32 and 2/4 for all, and from 16/32 on by the distance
       const settings = [
@@ -939,7 +944,7 @@ describe.skipIf(!WebGPU.module)("a particle target's cartoon on WebGPU", () => {
       tags: ['medium'],
     },
     async () => {
-      const { plugin, errors, draw } = await createScene();
+      const { plugin, errors, draw } = await createScene(Part);
       try {
         const canvas = plugin.canvas3d!;
         for (const [type, structure] of [

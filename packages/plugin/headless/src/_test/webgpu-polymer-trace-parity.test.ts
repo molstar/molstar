@@ -15,7 +15,7 @@ import { type Structure, StructureElement, StructureProperties } from '@molstar/
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { describe, expect, it } from 'vitest';
 import { WebGPU } from './webgpu-module.js';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { createWebGPUPlugin, warmImagePass } from './webgpu-plugin.js';
 
 // A polymer's trace drawn from its control points against the built mesh of the same segments: a feature a case, the
 // two images' difference the measure (where their coverage differs, and how far the shades are apart where both
@@ -58,14 +58,18 @@ async function expectParity(file: string, cases: readonly Case[]) {
     const s = structure.data as Structure;
 
     let time = now();
-    const image = async () => {
+    /** a frame of the canvas and one of the image pass, for what they make (the camera's reset, the pipelines) */
+    const settle = async () => {
       canvas.commit(true);
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
       await canvas.graphics.resources.pending.whenReady();
       // pipelines compile in the background: frames drawn before they are ready skip draws
-      await plugin.getImageRaw({ width: Size, height: Size });
+      await warmImagePass(plugin, { width: Size, height: Size });
       await canvas.graphics.resources.pending.whenReady();
+    };
+    const image = async () => {
+      await settle();
       return (await plugin.getImageRaw({ width: Size, height: Size })).data;
     };
 
@@ -115,7 +119,7 @@ async function expectParity(file: string, cases: readonly Case[]) {
           },
         } as never);
         // the camera's reset to what is added, before it is set
-        await image();
+        await settle();
         canvas.camera.setState({
           target: center,
           position: Vec3.add(Vec3(), center, position),

@@ -17,7 +17,7 @@ import { getTubeListLevels } from '@molstar/graphics/gl/quad-indices';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import { type Structure, StructureElement, StructureProperties } from '@molstar/model/model/structure';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { createWebGPUPlugin, warmImagePass } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
@@ -48,7 +48,7 @@ async function expectTube(levels: readonly number[], marks: boolean) {
     const image = async () => {
       await frame();
       // pipelines compile in the background: frames drawn before they are ready skip draws
-      await plugin.getImageRaw({ width: Size, height: Size });
+      await warmImagePass(plugin, { width: Size, height: Size });
       await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
@@ -196,7 +196,7 @@ async function expectLevelsByDistance(
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
       await canvas.graphics.resources.pending.whenReady();
-      await plugin.getImageRaw({ width: Size, height: Size });
+      await warmImagePass(plugin, { width: Size, height: Size });
       await canvas.graphics.resources.pending.whenReady();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
@@ -321,13 +321,17 @@ async function expectSwitched() {
     const model = await plugin.builders.structure.createModel(trajectory);
     const structure = await plugin.builders.structure.createStructure(model);
     let time = now();
-    const image = async () => {
+    /** a frame of the canvas and one of the image pass, for what they make (the camera's reset, the pipelines) */
+    const settle = async () => {
       canvas.commit(true);
       canvas.requestDraw();
       canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
       await canvas.graphics.resources.pending.whenReady();
-      await plugin.getImageRaw({ width: Size, height: Size });
+      await warmImagePass(plugin, { width: Size, height: Size });
       await canvas.graphics.resources.pending.whenReady();
+    };
+    const image = async () => {
+      await settle();
       return Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
     };
     const cartoon = await plugin.builders.structure.representation.addRepresentation(structure, {
@@ -368,7 +372,7 @@ async function expectSwitched() {
     const { center, radius } = (structure.data as Structure).boundary.sphere;
     /** the image from one place (the camera is reset to what an update draws) */
     const look = async () => {
-      await image();
+      await settle();
       canvas.camera.setState({
         target: center,
         position: Vec3.add(Vec3(), center, Vec3.create(0, 0, 1.3 * radius)),
