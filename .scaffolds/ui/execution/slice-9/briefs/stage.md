@@ -21,6 +21,10 @@
 6. **N43** the pane's label on a stage of the shell's region: its menu, a double click to fill the area and back; one
    toolbar, the active pane's. No grid of the stage's own.
 
+The draft was reviewed by a fresh agent after the mocks were made: where they differ, the draft holds. Prove in a real
+browser that a claimed press turns no Mol\* camera, by mouse and by emulated touch; that Tab lands in the chrome while it
+is idle; that Escape in a reorder inside the card leaves the card open.
+
 **The look is the mocks'**: every block over the stage is the line's block (36 high, buttons 28, one pad, edge, radius and
 shadow), no block in a block, no edge or shadow cut, an icon-only button square with its badge inside it. Measure it in
 the browser tier (the tops, heights and edges of the blocks beside each other), and look at each story light, dark and
