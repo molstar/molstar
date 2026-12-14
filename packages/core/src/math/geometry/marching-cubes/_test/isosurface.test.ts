@@ -83,6 +83,35 @@ describe('computeIsosurface', () => {
     }
   });
 
+  it('turns its triangles as its normals point, out of the higher values, mirrored or not', async () => {
+    const grid = sphereGrid(12);
+    const center = [5.5, 5.5, 5.5];
+    for (const transform of [
+      undefined,
+      [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 1, 2, 3, 1],
+      [-2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 1, 2, 3, 1],
+      [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1],
+      // x and y swapped
+      [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    ]) {
+      const { vertices, normals, indices, vertexCount } = await computeIsosurface(grid, { isoLevel: 8, transform });
+      const t = transform ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      const c = [0, 1, 2].map((a) => t[a] * center[0] + t[4 + a] * center[1] + t[8 + a] * center[2] + t[12 + a]);
+      const at = (array: Float32Array, i: number) => [0, 1, 2].map((a) => array[3 * i + a]);
+      const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const sub = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
+      for (let i = 0; i < vertexCount; ++i) {
+        expect(dot(at(normals, i), sub(at(vertices, i), c)), `normal, ${transform}`).toBeGreaterThan(0);
+      }
+      for (let i = 0; i < indices.length; i += 3) {
+        const [p, q, r] = [0, 1, 2].map((k) => at(vertices, indices[i + k]));
+        const [u, v] = [sub(q, p), sub(r, p)];
+        const turn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        expect(dot(turn, sub(p, c)), `triangle, ${transform}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('has no bounds without a surface, and refuses fewer values than grid points', async () => {
     const s = await computeIsosurface(sphereGrid(6), { isoLevel: 100 });
     expect([s.vertexCount, s.triangleCount, s.bounds]).toEqual([0, 0, undefined]);

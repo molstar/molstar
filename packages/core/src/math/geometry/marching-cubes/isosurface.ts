@@ -51,7 +51,7 @@ export interface Isosurface {
   readonly vertices: Float32Array;
   /** x, y, z a vertex, not normalized */
   readonly normals: Float32Array;
-  /** three a triangle */
+  /** three a triangle, counterclockwise seen from where its normals point, with a mirroring transform too */
   readonly indices: Uint32Array;
   readonly groups?: Uint32Array;
   readonly vertexCount: number;
@@ -103,18 +103,28 @@ export async function computeIsosurface(
   const { vertexCount, triangleCount } = arrays;
   const vertices = trim(arrays.vertices, 3 * vertexCount);
   const normals = trim(arrays.normals, 3 * vertexCount);
+  const indices = trim(arrays.indices, 3 * triangleCount);
   if (params.transform) {
     const t = Mat4.fromArray(Mat4(), params.transform, 0);
     transformPositionArray(t, vertices, 0, vertexCount);
-    if (!Mat4.isTranslationAndUniformScaling(t)) {
+    const isMirroring = Mat4.determinant(t) < 0;
+    if (isMirroring || !Mat4.isTranslationAndUniformScaling(t)) {
       transformDirectionArray(Mat3.directionTransform(Mat3(), t), normals, 0, vertexCount);
+    }
+    // a mirrored triangle turns the other way, from its normals
+    if (isMirroring) {
+      for (let i = 0, il = 3 * triangleCount; i < il; i += 3) {
+        const j = indices[i];
+        indices[i] = indices[i + 1];
+        indices[i + 1] = j;
+      }
     }
   }
 
   return {
     vertices,
     normals,
-    indices: trim(arrays.indices, 3 * triangleCount),
+    indices,
     ...(params.groups ? { groups: trim(arrays.groups, vertexCount) } : {}),
     vertexCount,
     triangleCount,

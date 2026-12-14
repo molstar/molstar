@@ -47,7 +47,9 @@
 call over any port (`serveIsosurface(self)`) and a client over the worker its user made. An app built here names its
 workers in its manifest (`molstar.workers`: output name to entry, `scripts/esbuild/workers.mjs`): each one classic,
 self-contained script beside the app, started by its URL from the page; a bundler's user writes the module of that one
-call and starts it as the bundler does; Node's serves `parentPort`. Why: `new URL(…, import.meta.url)` in a library is
+call and starts it as the bundler does; Node's serves `parentPort`. Any number of clients share a worker and its other messages
+(listeners added, messages by kind and client id); every request settles but where the worker says nothing (one
+terminated, or never serving). Why: `new URL(…, import.meta.url)` in a library is
 read by some bundlers and not others, and an IIFE has no `import.meta`; an inlined script needs `worker-src blob:` and
 would be in every bundle.
 

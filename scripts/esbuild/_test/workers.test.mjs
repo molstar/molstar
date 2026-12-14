@@ -13,11 +13,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { computeIsosurface } from '../../../packages/core/src/math/geometry/marching-cubes/isosurface.ts';
 import { IsosurfaceClient } from '../../../packages/core/src/math/geometry/marching-cubes/isosurface-worker.ts';
 import { sourceJsExtensionPlugin } from '../source-js-extension.mjs';
-import { getWorkerOptions } from '../workers.mjs';
+import { getWorkerOptions, getWorkerOutfile } from '../workers.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 
 describe('a worker built beside an app', () => {
+  it("is a script of its own in the app's folder", () => {
+    const out = path.resolve('/app/build');
+    expect(getWorkerOutfile(out, 'worker.js', ['molstar.js'])).toBe(path.join(out, 'worker.js'));
+    expect(getWorkerOutfile(out, 'workers/a.js', ['molstar.js'])).toBe(path.join(out, 'workers/a.js'));
+    for (const name of ['molstar.js', './single.js', '../worker.js', '/tmp/worker.js', '', 'worker.css']) {
+      expect(() => getWorkerOutfile(out, name, ['molstar.js', 'single.js']), name).toThrow();
+    }
+  });
+
   let dir;
   beforeAll(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'molstar-worker-'));
@@ -54,8 +63,11 @@ describe('a worker built beside an app', () => {
     expect(text.length).toBeLessThan(120_000);
     await writeFile(built, text);
 
-    // a browser's global in Node's worker
-    const shim = `globalThis.self = require('node:worker_threads').parentPort; require(${JSON.stringify(built)});`;
+    // a browser's global in Node's worker, and a message that makes it fail
+    const shim = `const { parentPort } = require('node:worker_threads');
+      globalThis.self = parentPort;
+      require(${JSON.stringify(built)});
+      parentPort.on('message', (m) => { if (m === 'fail') setTimeout(() => { throw new Error('failed'); }, 5); });`;
     const worker = new Worker(shim, { eval: true });
     try {
       const n = 24;
@@ -67,6 +79,16 @@ describe('a worker built beside an app', () => {
       expect(client.isLocal).toBe(false);
       expect(surface.triangleCount).toBeGreaterThan(1000);
       expect(surface).toEqual(await computeIsosurface(grid, params));
+
+      // a worker that fails with a request in flight: the request computed here
+      const large = {
+        data: Float32Array.from({ length: 96 ** 3 }, (_, i) => Math.sin(i / 7)),
+        dimensions: [96, 96, 96],
+      };
+      const inFlight = client.addGrid(large).compute({ isoLevel: 0.5 });
+      worker.postMessage('fail');
+      expect(await inFlight).toEqual(await computeIsosurface(large, { isoLevel: 0.5 }));
+      expect(client.isLocal).toBe(true);
     } finally {
       await worker.terminate();
     }
