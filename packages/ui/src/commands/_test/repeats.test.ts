@@ -75,19 +75,22 @@ describe('a held key', () => {
 
   it('keeps its key while its run is in flight, though its `when` refuses meanwhile, and a nearer one’s `yields`', async () => {
     const when = (c: object) => ('moving' in c ? 'Moving.' : undefined);
-    for (const more of [{}, { context: 'move', yields: true }]) {
+    for (const more of [undefined, { context: 'move', yields: true }]) {
       const { m, context, ends, outcomes } = setup({ repeats: true, when, ...more });
       let other = 0;
-      m.register([
+      // one its key would be handed to, which may run beside the first
+      const others: CommandDefinition<object>[] = [
         {
           id: 'other',
           title: 'Other',
           category: 'Move',
           shortcut: { key: 'ArrowUp' },
+          effect: 'read',
           repeats: true,
           run: () => (other++, {}),
         },
-      ]);
+      ];
+      if (more) m.register(others);
       m.contexts.register([{ id: 'move', title: 'Move' }]);
       m.contexts.enter('move');
       expect(m.handleKey(press, false)).toBe(true);
