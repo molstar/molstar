@@ -8,7 +8,8 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
 
 ## In progress
 
-- 2026-12-14: READERS, strong, the brief's items, on `shared/readers`.
+- 2026-12-14: READERS ended, seven commits on `shared/readers` (its report: type check, lint, format and its folders'
+  tests pass); its review by a fresh agent is under way. Nothing of it is merged.
 
 ## Owners
 
@@ -16,7 +17,7 @@ None yet.
 
 ## Next
 
-1. READERS' report: its checks run here, its review, the merge.
+1. READERS' review, one fix round, its checks run here, the merge.
 
 ## Blockers and open questions
 
