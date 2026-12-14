@@ -16,8 +16,13 @@ GPU's surfaces, on this machine.
 The volumes' draft (G22–G24) is written: `drafts/volumes.md`, no code. Two of its claims were read in the code here and
 hold: the plane mode's quad sized in cells (`slice.ts`, `createPlaneImage`), grid mode half a cell off.
 
-CANVAS builds the draft's first part, the fixes alone (the slices' placements, the marks by instance): in either answer to
-GATE 2.
+CANVAS built `briefs/volumes.md` items 1 to 3 (`2b3edf47d..aa3d0c9cb` on `shared/canvas`): a fresh agent reviews that
+range; the lane goes on with items 4 to 6. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
+and 28 medium fail, all said to fail on the base too, four of them only after the GPU surfaces' files in one worker (the
+order of files). For the changelogs at the merge: item 1's bugs and the marks by instance are in 5.x too.
+
+Followups: `Sphere3D.fromDimensionsAndTransform` too small for skewed cells; a periodic volume's range and mapping assume
+orthogonal cells and count an origin twice.
 
 ## Owners
 
