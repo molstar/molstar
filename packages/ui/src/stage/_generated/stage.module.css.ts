@@ -50,6 +50,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
   --msui-stage-bottom-height: 0px;
+  --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
   --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
   background: var(--msui-stage-color, #fff);
   isolation: isolate;
@@ -210,10 +211,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
   bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
+  grid-template-columns: minmax(max-content, 1fr) minmax(var(--msui-stage-middle), auto) minmax(max-content, 1fr);
   align-items: end;
   gap: var(--msui-space-2);
   pointer-events: none;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   grid-template-areas: "status chips corner";
   display: grid;
   position: absolute;
@@ -221,11 +222,12 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-status {
-  max-width: calc(100cqi -
+  --msui-stage-status-most: calc(100cqi -
     var(--msui-stage-corner-width, 0px) -
-    var(--msui-stage-reserve, 0px) -
+    var(--msui-stage-middle) -
     2 *
     var(--msui-space-2));
+  max-width: var(--msui-stage-status-most);
   align-items: end;
   gap: var(--msui-space-1);
   grid-area: status;
@@ -233,11 +235,11 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-stage[data-reserve] .msui-stage-status {
-  max-width: calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2));
+  max-width: min(var(--msui-stage-status-most),
+    calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
 }
 
 .msui-stage-chips {
-  min-width: var(--msui-stage-reserve, 0px);
   justify-content: center;
   gap: var(--msui-space-1);
   grid-area: chips;
@@ -298,7 +300,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 }
 
-.msui-stage-stage[data-compact] {
+.msui-stage-stage:is([data-compact], [data-stacked]) {
   & .msui-stage-bottom {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "status status"
@@ -311,7 +313,6 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   & .msui-stage-chips {
     justify-content: flex-start;
-    min-width: 0;
   }
 }
 

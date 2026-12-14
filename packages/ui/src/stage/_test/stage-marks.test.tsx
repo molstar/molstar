@@ -145,12 +145,56 @@ describe('who yields in the bottom row (stage §2; its boxes in `bottom-row.brow
     expect(root.hasAttribute('data-reserve')).toBe(true);
   });
 
-  it('the corner and the status keep their words, the chips take what is left, cut as a line', () => {
-    expect(flat).toContain('grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr)');
+  it('the corner and the status keep their words, the chips take what is left down to their least, cut as a line', () => {
+    expect(flat).toContain(
+      'grid-template-columns: minmax(max-content, 1fr) minmax(var(--msui-stage-middle), auto) minmax(max-content, 1fr)',
+    );
     expect(flat).toMatch(
-      /\.msui-stage-status \{[^}]*max-width: calc\( ?100cqi - var\(--msui-stage-corner-width, 0px\)/,
+      /--msui-stage-status-most: calc\( ?100cqi - var\(--msui-stage-corner-width, 0px\) - var\(--msui-stage-middle\)/,
     );
     const { q } = mount({ chips: <span data-chip="">Chip</span> });
     expect(q('[data-chip]')!.parentElement!.classList.contains('msui-stage-line')).toBe(true);
+  });
+
+  it('no room for the corner, the chips’ least and a status: the status on its own row; then whole chips go, the first first', () => {
+    const reserve = state(0);
+    const focused: string[] = [];
+    const ids = ['a', 'b', 'c'];
+    const { q } = mount({
+      reserve,
+      canvasLabel: '3D view',
+      status: <span data-status="">Ready</span>,
+      corner: <span data-tools="">Tools</span>,
+      chips: (
+        <div data-msui-chips="">
+          {ids.map((id) => (
+            <button type="button" id={id} style="min-width: 100px;" onFocus={() => focused.push(id)} />
+          ))}
+        </div>
+      ),
+    });
+    const root = q('[data-msui-stage]')!;
+    const out = () => ids.filter((id) => q(`#${id}`)!.hidden);
+    // the corner 200, the chips 300, a status of 192 and two gaps of 8, in the stage less its two edges of 8
+    resize(q('[data-tools]')!.parentElement!, 24, 200);
+    resize(root, 600, 724);
+    expect([root.hasAttribute('data-stacked'), out()]).toEqual([false, []]);
+    expect(root.style.getPropertyValue('--msui-stage-chips-least')).toBe('300px');
+    resize(root, 600, 723);
+    expect([root.hasAttribute('data-stacked'), out()]).toEqual([true, []]);
+    // on the corner's row: 524 hold 300 with the corner and a gap
+    resize(root, 600, 524);
+    expect(out()).toEqual([]);
+    q('#a')!.focus();
+    resize(root, 600, 523);
+    expect([out(), document.activeElement?.id]).toEqual([['a'], 'b']);
+    resize(root, 600, 323);
+    expect([out(), document.activeElement]).toEqual([ids, q('[data-msui-stage-canvas]')]);
+    resize(root, 600, 900);
+    expect([root.hasAttribute('data-stacked'), out()]).toEqual([false, []]);
+    // the middle kept clear leaves the status less: (884 - 500) / 2 - 8
+    reserve.set(500);
+    flush();
+    expect(root.hasAttribute('data-stacked')).toBe(true);
   });
 });

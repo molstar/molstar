@@ -269,18 +269,22 @@ export const StatusAndChips: StoryObj = {
 };
 
 /**
- * The bottom row beside a docked column (stage §2, who yields), at 800 and 1440: the chips are cut first, then the
- * status (hover it: whole), never the corner's toolbar; with room for all the chips are in the middle. The last one
- * keeps 160 px of the middle clear (`reserve`).
+ * The bottom row beside a docked column (stage §2, who yields), at 560, 800, 1000 and 1440: the chips are cut first, to
+ * their first characters and no more, then the status (hover it: whole), never the corner's toolbar; short of room for
+ * that, the status has a row of its own, then whole chips go (560). With room for all the chips are in the middle. The
+ * last two keep 160 px of the middle clear (`reserve`).
  */
 export const BottomRow: StoryObj = {
   render: () =>
     story(() => (
       <div style="display: grid; gap: var(--msui-space-3); padding: var(--msui-space-3);">
+        <BottomRowDemo width={560} message="short" />
         <BottomRowDemo width={800} message="long" />
         <BottomRowDemo width={800} message="short" />
+        <BottomRowDemo width={1000} message="long" />
         <BottomRowDemo width={1440} message="long" />
         <BottomRowDemo width={1440} message="short" />
+        <BottomRowDemo width={800} message="long" reserve={160} />
         <BottomRowDemo width={1440} message="long" reserve={160} />
       </div>
     )),

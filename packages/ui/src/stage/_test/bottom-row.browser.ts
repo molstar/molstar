@@ -5,12 +5,14 @@
  */
 
 // The stage's bottom row beside a docked column in Chromium (stage §2, Who yields), by hand (`pnpm -C packages/ui
-// test:browser`): the chips cut first, then the status, never the corner, and nothing over anything; a cut message is
-// whole on hover (status §2). The page is `bottom-row.fixture.tsx` (`openFixture`).
+// test:browser`): at every width, with a short and a long message, with and without the middle kept clear, nothing lies
+// over anything and a chip is whole, or cut to words that still read with its ✕ under the pointer, or not there at all;
+// a cut message is whole on hover (status §2). The page is `bottom-row.fixture.tsx` (`openFixture`).
 
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FixturePage, openFixture } from '../../_test/browser-page.js';
+import type { Box, RowMeasure } from './bottom-row.fixture.js';
 
 let fixture: FixturePage;
 let page: Page;
@@ -27,54 +29,82 @@ afterAll(async () => {
   await fixture?.close();
 });
 
-const measure = async (id: string) => {
-  const m = await page.evaluate((id) => window.bottomRow.measure(id), id);
-  console.log(`${id}: ${JSON.stringify(m)}`);
-  // left to right, inside the room, nothing over anything
-  const parts = [m.status, ...m.chips.filter((c) => c.right - c.left > 0), m.tools];
-  expect(m.status.left).toBeGreaterThanOrEqual(m.docked);
-  for (let i = 1; i < parts.length; i++) expect.soft(parts[i].left).toBeGreaterThanOrEqual(parts[i - 1].right - 0.5);
-  expect(m.tools.right).toBeLessThanOrEqual(m.width);
-  return m;
-};
+const all = new Map<string, RowMeasure>();
+const px = (b: Box | undefined) => (b ? Math.round(b.right - b.left) : 0);
+const ids = [560, 620, 790, 800, 900, 1000, 1440].flatMap((w) =>
+  ['short', 'long'].flatMap((m) => [`${m}-${w}`, `${m}-${w}-reserve`]),
+);
+
+beforeAll(async () => {
+  expect(await page.evaluate(() => window.bottomRow.cases)).toEqual(ids);
+  for (const id of ids) {
+    const m = await page.evaluate((id) => window.bottomRow.measure(id), id);
+    all.set(id, m);
+    const row = m.status.bottom <= m.tools.top ? 'own row' : 'one row';
+    console.log(
+      `${id}: ${row}, status ${px(m.status)}${m.status.cut ? ' cut' : ''}, chips ${m.chips.map((c) => `${px(c.box)} (words ${c.words})`).join(', ')}, corner ${px(m.tools)}`,
+    );
+  }
+});
+
+const over = (a: Box, b: Box) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
 describe('the bottom row beside a docked column in Chromium', () => {
-  it('800 px: the chips give way first, then a long message is cut; the corner keeps its width', async () => {
-    const long = await measure('long-800');
-    const short = await measure('short-800');
-    expect(long.status.cut).toBe(true);
-    expect(short.status.cut).toBe(false);
-    const width = (p: { left: number; right: number }) => p.right - p.left;
-    expect(width(long.tools)).toBeCloseTo(width(short.tools), 0);
-    expect(width(long.slot)).toBeLessThan(width(short.slot));
-    // a short message whole while the chips are cut beside it
-    expect(short.chips.some((c) => c.cut)).toBe(true);
+  it.each(ids)('%s: nothing over anything; a chip reads, its ✕ under the pointer, or is not there', (id) => {
+    const m = all.get(id)!;
+    const parts: [string, Box][] = [['status', m.status]];
+    m.chips.forEach((c, i) => c.box && parts.push([`chip ${i}`, c.box]));
+    parts.push(['corner', m.tools]);
+    for (let i = 0; i < parts.length; i++) {
+      const [name, box] = parts[i];
+      expect.soft(box.left, `${name} in the free room`).toBeGreaterThanOrEqual(m.docked);
+      expect.soft(box.right, `${name} in the free room`).toBeLessThanOrEqual(m.width);
+      for (const [other, b] of parts.slice(i + 1)) expect.soft(over(box, b), `${name} over ${other}`).toBe(false);
+    }
+    // four characters of the chip's 13px text, and the ✕
+    for (const c of m.chips) {
+      if (!c.box) expect.soft(c.focusable).toBe(0);
+      else expect.soft([c.words >= 26, px(c.box) >= 26 + 24, c.pressed]).toEqual([true, true, true]);
+    }
+    // compact folds the toolbar; else it keeps its width
+    if (m.width - m.docked >= 480) expect.soft(px(m.tools)).toBe(px(all.get('short-1440')!.tools));
+    // a message keeps room for words
+    expect.soft(px(m.status)).toBeGreaterThanOrEqual(Math.min(192, px(all.get('short-1440')!.status)) - 1);
   });
 
-  it('1440 px: a long message whole, the chips what it leaves; room for all, the chips whole in the middle', async () => {
-    const long = await measure('long-1440');
+  it('with room for all, every word and the chips in the middle; short of it, the chips are cut first', () => {
+    const short = all.get('short-1440')!;
+    expect([short.status.cut, ...short.chips.map((c) => c.cut)]).toEqual([false, false, false]);
+    const [a, b] = short.chips.map((c) => c.box!);
+    expect((a.left + b.right) / 2).toBeCloseTo((short.docked + short.width) / 2, -0.5);
+    const long = all.get('long-1440')!;
     expect(long.status.cut).toBe(false);
-    const short = await measure('short-1440');
-    expect(short.status.cut).toBe(false);
-    expect(short.chips.every((c) => !c.cut)).toBe(true);
-    const middle = (short.docked + short.width) / 2;
-    expect((short.slot.left + short.slot.right) / 2).toBeCloseTo(middle, -0.5);
+    expect(long.chips.some((c) => c.cut)).toBe(true);
   });
 
-  it('with `reserve`: a long message stops at its side of the middle, which stays in the middle', async () => {
-    const m = await measure('reserve-1440');
-    expect(m.status.cut).toBe(true);
+  it('too narrow for its chips cut so far, the last whole ones stay', () => {
+    const narrow = all.get('short-560')!.chips.map((c) => !!c.box);
+    expect(narrow.filter((b) => b).length).toBeLessThan(2);
+    expect(narrow).toEqual([...narrow].sort((a, b) => Number(a) - Number(b)));
+  });
+
+  it('with `reserve`, on one row, the middle stays clear of the status and the corner', () => {
+    const m = all.get('long-1440-reserve')!;
     const middle = (m.docked + m.width) / 2;
+    expect(m.status.bottom).toBeGreaterThan(m.tools.top);
+    expect(m.status.cut).toBe(true);
     expect(m.status.right).toBeLessThanOrEqual(middle - 80);
-    expect(m.slot.left).toBeLessThanOrEqual(middle - 80);
-    expect(m.slot.right).toBeGreaterThanOrEqual(middle + 80);
+    expect(m.tools.left).toBeGreaterThanOrEqual(middle + 80);
   });
 
   it('a cut message is whole on hover, then what a press does', async () => {
-    await page.hover('#long-800 [data-kind="error"] [data-tip-part]');
+    await page.evaluate(() => window.bottomRow.measure('long-560'));
+    await page.hover('#long-560 [data-kind="error"] [data-tip-part]');
     await page.waitForTimeout(700);
     const tip = await page.evaluate(
-      () => document.querySelector('#long-800 [role="tooltip"]:popover-open')?.textContent,
+      () => document.querySelector('#long-560 [role="tooltip"]:popover-open')?.textContent,
     );
     expect(tip).toMatch(/^The archive has no entry .* given there · Show the problems in the log$/);
   });
