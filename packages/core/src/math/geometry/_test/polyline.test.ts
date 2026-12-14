@@ -99,6 +99,13 @@ describe('simplifyPolyline', () => {
     expect([...simplifyPolyline([1, 2, 1, 2, 1, 2, 1, 2], 2, 0)]).toEqual([0, 3]);
   });
 
+  it('refuses a tolerance that is not one', () => {
+    for (const tolerance of [-1, -1e-9, NaN]) {
+      expect(() => simplifyPolyline([0, 0, 1, 1, 2, 0], 2, tolerance)).toThrow(RangeError);
+    }
+    expect([...simplifyPolyline([0, 0, 1, 1, 2, 0], 2, Infinity)]).toEqual([0, 2]);
+  });
+
   it('simplifies a long line that splits at its end each time', () => {
     // each split takes one point off the end, so the spans left to split nest as deep as the line is long
     const n = 3000;

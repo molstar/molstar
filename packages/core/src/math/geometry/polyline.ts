@@ -63,12 +63,16 @@ function segmentDistanceSq(
  *
  * A distance is to the segment, not to the line through it: a polyline that turns back beyond its ends, or a closed
  * one, whose ends are one point, keeps the points out there.
+ *
+ * The time is about `n log n` where the points kept split the polyline evenly, and quadratic at worst, where each split
+ * takes off a point at an end. A tolerance that is negative or not a number throws a `RangeError`.
  */
 export function simplifyPolyline(
   points: ArrayLike<number>,
   dimension: PolylineDimension,
   tolerance: number,
 ): Uint32Array {
+  if (!(tolerance >= 0)) throw new RangeError(`simplifyPolyline: the tolerance is ${tolerance}`);
   const count = Math.floor(points.length / dimension);
   if (count === 0) return new Uint32Array(0);
 
@@ -107,7 +111,7 @@ export function simplifyPolyline(
  *
  * The spacing is along the polyline, so two points with a corner between them are nearer than it in space. A single
  * point of `out` is the first; a polyline of one point or of no length gives its first point throughout, and one of no
- * points leaves `out` as it is.
+ * points leaves `out` as it is. `out` is never `points`, which is read while `out` is written.
  */
 export function resamplePolyline<T extends NumberArray>(
   out: T,
