@@ -56,8 +56,8 @@ name). The reason goes to `logGpuFallback`. It has the same placement, nearest c
 cell edge. A change of source makes the render object anew: a periodic image is one quad, not an instance a cell.
 
 **Cost then.** A moved plane: a few uniforms and 48 bytes of corners, under 0.1 ms of CPU (estimate); with only those
-changed, the bench's image took the same 5 ms. The first slice: the texture, 0.13 to 0.15 s at 256³ (estimate from the
-parts above) against 9 ms for one grid image, repaid after some 15 moves in grid mode and 2 in frame mode. Memory at
+changed, the bench's image took the same 5 ms. The first slice: the texture, 0.13 to 0.17 s at 256³ (its array as half
+floats measured in step 2, x slowest; 0.04 s with x fastest) against 9 ms for one grid image, repaid after some 15 moves in grid mode and 2 in frame mode. Memory at
 256³: 34 MB of texture, the same while it is filled, 17 MB of marks; per move, none.
 
 **Exports.** Images and the tracer draw the same object. Geometry export has no case for images and skips it, as now.
