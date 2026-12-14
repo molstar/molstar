@@ -105,6 +105,11 @@ export function ParamsForm(props: {
    */
   changes?: boolean;
   /**
+   * A number row emptied (and that committed: blur, Enter) goes back to its param's default, the same edit as Use default
+   * makes; without it the old value comes back. A number of several (a vector's, an interval's) always keeps its own.
+   */
+  clearToDefault?: boolean;
+  /**
    * Whether a select's choice applies (a choice's own `when`; `path`: the select's, `group/name`): asked as its list opens,
    * the choices that do not are left out (the current one still names the field). Without it every choice is listed.
    */
@@ -122,6 +127,7 @@ export function ParamsForm(props: {
     describe: props.describe,
     elsewhere: props.elsewhere,
     changes: props.changes,
+    clearToDefault: props.clearToDefault,
     choiceWhen: props.choiceWhen,
     help: props.help,
     formId: uniqueId('msui-form'),

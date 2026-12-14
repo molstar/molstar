@@ -19,6 +19,7 @@ import { ListSelection } from '../../../selection/list-selection.js';
 import { ViewRow } from '../../../shell/view-frame.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
+import { openContextMenu } from '../../context-menu/context-menu.js';
 import { GroupedList, type ListGroup } from '../../list/grouped-list.js';
 import { VirtualList } from '../../virtual-list/virtual-list.js';
 import { Tree, type TreeMove } from '../tree.js';
@@ -90,6 +91,13 @@ function Main() {
   );
 }
 
+/** The tree's selection: empty but in the case that sets it. */
+const members = state<ReadonlySet<string>>(new Set());
+const treeSelection = new ListSelection<string>({
+  port: { value: members, set: (keys) => members.set(new Set(keys)), clear: () => members.set(new Set()) },
+  rows: () => rows.value.map((r) => r.id),
+});
+
 /** The tree's drops, recorded (`r2→after r40`): the rows stay as they are. */
 const moves: string[] = [];
 const move: TreeMove<Row> = {
@@ -112,6 +120,7 @@ shell.registerViews([
         aria-label="Layers"
         render={(r) => ({ label: r.label })}
         move={move}
+        selection={treeSelection}
       />
     )),
   },
@@ -206,7 +215,7 @@ declare global {
 
 /** The tree's viewport: the nearest box above its rows that scrolls. */
 function treeViewport(): HTMLElement {
-  let el = treeItem('r0')!.parentElement;
+  let el = document.querySelector<HTMLElement>('[aria-label="Layers"] [data-tree-key]')!.parentElement;
   while (el && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)))
     el = el.parentElement;
   return el!;
@@ -223,7 +232,28 @@ const fixture = {
   },
   resetTree(): void {
     treeViewport().scrollTop = 0;
+    members.set(new Set());
   },
+  /** `member` selected, the tree scrolled to `top`, a row in view there focused, its menu open: that row. */
+  async menuAway(member: string, top: number): Promise<string> {
+    members.set(new Set([member]));
+    const v = treeViewport();
+    // into the tree first: what comes after is a move in it
+    treeItem(member)!.focus();
+    v.scrollTop = top;
+    await frame();
+    await frame();
+    const box = v.getBoundingClientRect();
+    const row = [...v.querySelectorAll<HTMLElement>('[data-tree-key]')].find(
+      (r) => r.getBoundingClientRect().top > box.top + box.height / 2,
+    )!;
+    row.querySelector<HTMLElement>('[role="treeitem"]')!.focus({ preventScroll: true });
+    openContextMenu(container, { x: box.left + 20, y: box.top + 20 }, [{ id: 'a', label: 'Rename', run() {} }]);
+    await frame();
+    await frame();
+    return row.dataset.treeKey!;
+  },
+  treeFocus: (): string | undefined => document.activeElement?.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey,
   async ready(): Promise<boolean> {
     for (let i = 0; i < 100 && !treeItem('r1'); i++) await frame();
     await frame();

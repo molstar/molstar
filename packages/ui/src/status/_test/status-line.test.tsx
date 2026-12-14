@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Child, flush, render } from '../../dom/index.js';
+import { type Child, flush, onCleanup, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
 import { DefaultStatusLabels, StatusChips, StatusLine, StatusPill } from '../status-line.js';
@@ -18,6 +18,7 @@ import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { messageMs, StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
+import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
 
 // The status column's lines (status §2): a finished one goes on its own, held while hovered (a ring around its first
@@ -179,6 +180,47 @@ describe('StatusLine', () => {
     status.setFadeMs(2000);
     expect(status.post('Hidden', 'info').ms).toBe(2000);
     expect(status.post('Failed', 'error').ms).toBeUndefined();
+  });
+
+  it('a message’s own time (`ms`): past the cap, scaled by the setting; not an error’s; held and resumed; ignored unfit', () => {
+    const status = new StatusModel();
+    const offer = { ms: 20000, costly: true, actions: [{ label: 'Open', run: () => {} }] };
+    const host = mount(() => <StatusLine status={status} />);
+    const on = () => status.current.value?.text;
+    // neither costly nor its length adds to it; the ring runs as long
+    const long = 'x'.repeat(200);
+    expect(status.post(long, 'info', offer).ms).toBe(20000);
+    flush();
+    expect(host.querySelector('svg[class*="ring"]')!.getAttribute('style')).toContain('20000ms');
+    vi.advanceTimersByTime(19999);
+    expect(on()).toBe(long);
+    vi.advanceTimersByTime(1);
+    expect(on()).toBeUndefined();
+    // the person's setting twice the default: twice as long
+    status.setFadeMs(6000);
+    const scaled = status.post('A newer copy', 'info', offer);
+    vi.advanceTimersByTime(30000);
+    status.hold(scaled.id, true);
+    vi.advanceTimersByTime(60000);
+    status.hold(scaled.id, false);
+    vi.advanceTimersByTime(9999);
+    expect(on()).toBe('A newer copy');
+    vi.advanceTimersByTime(1);
+    expect(on()).toBeUndefined();
+    status.setFadeMs(3000);
+    // a newer message takes its place, with its own time
+    status.post('A newer copy', 'info', offer);
+    status.post('Saved', 'success');
+    vi.advanceTimersByTime(3000);
+    expect(on()).toBeUndefined();
+    for (const ms of [0, -5, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(status.post('Saved', 'info', { ms }).ms).toBe(3000);
+    // routine: an action alone gives no more time
+    expect(status.post('Renamed', 'success', { actions: offer.actions }).ms).toBe(3000);
+    expect(status.post('Failed', 'error', offer).ms).toBeUndefined();
+    vi.advanceTimersByTime(100000);
+    expect(on()).toBe('Failed');
+    status.retire();
   });
 
   it('keeps an error until its ✕', () => {
@@ -588,6 +630,36 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     flush();
     expect(await axeViolations(host)).toBe('');
     status.retire();
+  });
+});
+
+describe('a message cut on the line (status §2, styles §10)', () => {
+  /** The tip shown over the message's body, its text laid out `cut` or whole (jsdom lays nothing out). */
+  const tipOf = (cut: boolean, onOpenLog?: () => void) => {
+    const status = new StatusModel();
+    const host = mount(() => (
+      <div ref={(el: HTMLElement) => onCleanup(installTooltips(el))}>
+        <StatusLine status={status} onOpenLog={onOpenLog} />
+      </div>
+    ));
+    status.post('The archive has no such entry', 'error', { detail: 'Try its older id' });
+    flush();
+    const text = host.querySelector('[data-kind] [data-tip-part]')!;
+    Object.defineProperty(text, 'scrollWidth', { value: 300 });
+    Object.defineProperty(text, 'clientWidth', { value: cut ? 100 : 300 });
+    text.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    const tip = host.querySelector<HTMLElement>('[role="tooltip"]')!;
+    return tip.hidden ? undefined : tip.textContent;
+  };
+
+  it('is whole in its tip, its detail too, then what a press does; uncut, what a press does alone', () => {
+    const log = DefaultStatusLabels.showProblems;
+    expect(tipOf(true, () => {})).toBe(`The archive has no such entry Try its older id · ${log}`);
+    expect(tipOf(false, () => {})).toBe(log);
+    // a message that is no button: its words while cut, else no tip
+    expect(tipOf(true)).toBe('The archive has no such entry Try its older id');
+    expect(tipOf(false)).toBeUndefined();
   });
 });
 

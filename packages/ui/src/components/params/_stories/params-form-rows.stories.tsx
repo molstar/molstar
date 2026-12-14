@@ -16,6 +16,7 @@ import { installTooltips } from '../../tooltip/tooltip.js';
 import { NumberField } from '../number-field.js';
 import { ParamsEditors, ParamsForm } from '../params-form.js';
 import { state } from '../../../state.js';
+import { RowsTogether } from './rows-together.js';
 
 /**
  * The params form's rows: the editor registry, a param no editor claims, "N changed", the changed
@@ -240,3 +241,95 @@ export const NumberFieldWithUnit = render(() => {
     </div>
   );
 });
+
+/**
+ * A number field with no value: its default muted in it, as a placeholder, read as one and never set. Type a number and
+ * it is the value; Clear empties the field and the default shows again. Beside it, a word in place of a number.
+ */
+export const NumberFieldEmpty = render(() => {
+  const width = state<number | undefined>(undefined);
+  const height = state<number | undefined>(undefined);
+  return (
+    <div style="display: grid; grid-template-columns: auto 1fr; gap: var(--msui-space-2) var(--msui-space-3); align-items: center; width: 200px;">
+      <span style="color: var(--msui-text-muted);">Width</span>
+      <NumberField
+        value={width}
+        min={0}
+        step={0.5}
+        placeholder={12}
+        unit="Å"
+        aria-label="Width"
+        onChange={(v) => width.set(v)}
+      />
+      <span style="color: var(--msui-text-muted);">Height</span>
+      <NumberField
+        value={height}
+        min={0}
+        placeholder="auto"
+        unit="Å"
+        aria-label="Height"
+        onChange={(v) => height.set(v)}
+      />
+      <Button size="sm" onClick={() => (width.set(undefined), height.set(undefined))}>
+        Clear
+      </Button>
+      <pre style={`${values} margin: 0;`}>{derive([width, height], (w, h) => `${w} × ${h}`)}</pre>
+    </div>
+  );
+});
+
+/**
+ * A number field emptied (select its number, delete it, Tab or Enter): Width may have none (`onClear`), so it stays empty
+ * and its default shows; Height may not, so its number comes back. Escape in an emptied Width puts its number back. Under
+ * them a form's rows with `clearToDefault`: an emptied one goes back to its default.
+ */
+export const NumberFieldEmptied = render(() => {
+  const width = state<number | undefined>(20);
+  const height = state<number | undefined>(8);
+  const form = new ParamsFormModel(
+    {
+      size: PD.Numeric(1, { min: 0, max: 4, step: 0.1 }, { label: 'Size' }),
+      count: PD.Numeric(3, { min: 0 }, { label: 'Count' }),
+    },
+    { size: 2.5, count: 9 },
+  );
+  return (
+    <div style="display: grid; gap: var(--msui-space-4); width: 260px;">
+      <div style="display: grid; grid-template-columns: auto 1fr; gap: var(--msui-space-2) var(--msui-space-3); align-items: center;">
+        <span style="color: var(--msui-text-muted);">Width</span>
+        <NumberField
+          value={width}
+          min={0}
+          placeholder={12}
+          unit="Å"
+          aria-label="Width"
+          onChange={(v) => width.set(v)}
+          onClear={() => width.set(undefined)}
+        />
+        <span style="color: var(--msui-text-muted);">Height</span>
+        <NumberField value={height} min={0} unit="Å" aria-label="Height" onChange={(v) => height.set(v)} />
+      </div>
+      <div class="msui-surface">
+        <ParamsForm form={form} changes clearToDefault />
+      </div>
+      <pre style={`${values} margin: 0;`}>
+        {derive([width, height, form.values], (w, h, v) => `${w} × ${h}; size ${v.size}, count ${v.count}`)}
+      </pre>
+    </div>
+  );
+});
+
+/**
+ * A form's generated rows with an app's own `Row`s over and under them in one `FormGroup` (styles §5), at 320, 280 and
+ * 200: every label on one column, every value on one, label and value on one line, and the line under a row (its error, why
+ * it is disabled, an own row's note) under its value, also where the value goes under its label.
+ */
+export const OwnRowsBeside = render(() => (
+  <div style="display: flex; flex-wrap: wrap; align-items: start; gap: var(--msui-space-4);">
+    {[320, 280, 200].map((w) => (
+      <div style={`width: ${w}px;`}>
+        <RowsTogether />
+      </div>
+    ))}
+  </div>
+));

@@ -29,11 +29,18 @@ interface Demo {
   hasTake: boolean;
 }
 
-/** The demo's commands: Space and ← in two contexts and globally; Recording's ← yields, its → refuses without a take. */
+/** How long the demo's nudge takes: longer than a held key's repeat, so repeats in between are dropped. */
+const NudgeMs = 120;
+
+/**
+ * The demo's commands: Space and ← in two contexts and globally; Recording's ← yields, its → refuses without a take. ↑
+ * repeats while held and is kept out of a command menu.
+ */
 export function keysDemo() {
   const context = new State<Demo>({ hasTake: false });
   const manager = new CommandManager<Demo>({ context: context.asReadonly, formats: { get: () => undefined } });
   const log = new State<readonly string[]>([]);
+  const nudged = new State(0);
   const say = (line: string) => log.set([line, ...log.value].slice(0, 10));
   const cmd = (
     id: string,
@@ -47,6 +54,18 @@ export function keysDemo() {
     cmd('play', 'Play', 'Playback', { key: ' ' }),
     cmd('previous', 'Previous item', 'Playback', { key: 'ArrowLeft' }),
     cmd('next', 'Next item', 'Playback', { key: 'ArrowRight' }),
+    cmd(
+      'nudge',
+      'Nudge up',
+      'Editing',
+      { key: 'ArrowUp' },
+      {
+        repeats: true,
+        listed: false,
+        effect: 'view',
+        run: () => new Promise((r) => setTimeout(() => (nudged.set(nudged.value + 1), r({})), NudgeMs)),
+      },
+    ),
     cmd('rec.mark', 'Mark the take', 'Recording', { key: ' ' }, { context: 'recording' }),
     cmd(
       'rec.back',
@@ -68,10 +87,11 @@ export function keysDemo() {
     { id: 'recording', title: 'Recording', caption: 'On while a take is being made' },
     { id: 'editing', title: 'Editing', caption: 'On while an item is open for changes' },
   ]);
-  manager.outcomes.subscribe((o) =>
-    say(o.kind === 'blocked' ? `${o.command.title}: ${o.message}` : `${o.command.title} (${o.kind})`),
-  );
-  return { manager, context, log };
+  manager.outcomes.subscribe((o) => {
+    if (o.command.id === 'nudge') return; // counted under the pad
+    say(o.kind === 'blocked' ? `${o.command.title}: ${o.message}` : `${o.command.title} (${o.kind})`);
+  });
+  return { manager, context, log, nudged };
 }
 
 /** A context's switch: on enters it, off runs the leave `enter` gave. */
@@ -96,7 +116,7 @@ function ContextSwitch(props: { manager: CommandManager<Demo>; id: string; title
 
 /** Contexts: their switches, a pad whose keys go to the manager (`handleKey`), the log of what ran, Help. */
 export function ContextsView(props: { demo: ReturnType<typeof keysDemo> }) {
-  const { manager, context, log } = props.demo;
+  const { manager, context, log, nudged } = props.demo;
   const hasTake = derive(context, (c) => c.hasTake);
   return (
     <div style={box}>
@@ -119,8 +139,9 @@ export function ContextsView(props: { demo: ReturnType<typeof keysDemo> }) {
           })
         }
       >
-        Focus here, press Space, ← or →.
+        Focus here, press Space, ← or →; hold ↑.
       </div>
+      <div>Nudged up: {derive(nudged, String)}</div>
       <ol aria-label="Log" style="margin: 0; padding-left: var(--msui-space-4); min-height: 8em;">
         <For each={log} by={(l) => l}>
           {(line) => <li>{line}</li>}

@@ -11,6 +11,8 @@ import {
   activity,
   bind,
   type Child,
+  deepActiveElement,
+  focusables,
   type MaybeReactive,
   observeResize,
   onCleanup,
@@ -93,7 +95,10 @@ export interface StageProps {
   lead?: Child;
   /** The bottom left (the status line). */
   status?: Child;
-  /** The bottom centre (what the person works on: chips). */
+  /**
+   * The bottom centre (what the person works on: chips). The children of a `data-msui-chips` in it (`StatusChips`) are
+   * cut to their own `min-width` (px) and no more: without room for that they are hidden whole, the first one first.
+   */
   chips?: Child;
   /**
    * The bottom row's slots by id (stage §2): each shows while `StageModel.row` lists it, side by side before the
@@ -116,7 +121,8 @@ export interface StageProps {
   insets?: MaybeReactive<StageInsets>;
   /**
    * The width of the bottom centre kept clear (px, stage §2; default none): the status and the corner share the rest, so
-   * the status never reaches what the canvas draws at the middle of its bottom edge (a scale line). Not while compact.
+   * the status never reaches what the canvas draws at the middle of its bottom edge (a scale line). Not while the status
+   * has a row of its own (compact, or no room for it beside this and the corner).
    */
   reserve?: MaybeReactive<number>;
   /**
@@ -149,6 +155,9 @@ export interface StageProps {
 }
 
 const overCanvas = (t: Element) => !!t.closest?.('[data-msui-stage-canvas], [data-msui-hover-source]');
+
+/** The least width of the status beside the chips and the corner (48 units, 192): narrower, it has a row of its own. */
+const StatusLeast = 48;
 
 /**
  * A slot whose items cut and are marked (stage §2): a line, and the lead (each item on its own); never the toolbar slot,
@@ -238,12 +247,14 @@ export function Stage(props: StageProps) {
       {props.canvas}
     </div>
   ) as HTMLElement;
+  const tools = props.corner === undefined ? null : ((<div class={classes.tools}>{props.corner}</div>) as HTMLElement);
+  let bars: HTMLElement | undefined;
   const bottom = (
     <div class={classes.bottom}>
       <div class={`${classes.slot} ${classes.line} ${classes.status}`} data-stage-chrome="">
         {props.status}
       </div>
-      <div class={`${classes.slot} ${classes.chips}`} data-stage-chrome="">
+      <div class={`${classes.slot} ${classes.line} ${classes.chips}`} data-stage-chrome="">
         {props.chips}
       </div>
       <div class={`${classes.slot} ${classes.corner}`} data-stage-chrome="">
@@ -251,13 +262,13 @@ export function Stage(props: StageProps) {
           {() => <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} />}
         </Show>
         {props.row === undefined ? null : (
-          <div class={`${classes.line} ${classes.row}`} data-msui-stage-row="">
+          <div class={`${classes.line} ${classes.row}`} data-msui-stage-row="" ref={(el: HTMLElement) => (bars = el)}>
             <For each={model.row} by={(id) => id}>
               {(id) => props.row?.[id]?.() ?? null}
             </For>
           </div>
         )}
-        {props.corner === undefined ? null : <div class={classes.tools}>{props.corner}</div>}
+        {tools}
       </div>
     </div>
   ) as HTMLElement;
@@ -389,16 +400,66 @@ export function Stage(props: StageProps) {
   let boxWidth = 0;
   let boxHeight = 0;
   let covered = 0;
+  let coveredBelow = 0;
+  let reserved = 0;
+  let toolsWidth = 0;
+  let cornerWidth = 0;
+  const [statusSlot, chipsSlot, cornerSlot] = bottom.children as unknown as HTMLElement[];
+  // What the bottom row holds (stage §2, Who yields): the chips' least told to its columns; no room on one row for that,
+  // the corner and a least of the status, the status on its own (`data-stacked`); no room for the chips beside the
+  // corner there, whole ones out, the first first. From the widths measured and the chips' styles: no layout is read.
+  const fitRow = () => {
+    if (boxWidth <= 0) return;
+    const gap = Number.parseFloat(getComputedStyle(bottom).columnGap) || 8;
+    const styles = getComputedStyle(root);
+    const px = (name: string, or: number) => Number.parseFloat(styles.getPropertyValue(name)) || or;
+    const free = boxWidth - covered - coveredBelow - 2 * px('--msui-stage-edge', 8);
+    const list = chipsSlot.querySelector<HTMLElement>('[data-msui-chips]');
+    const chips = list ? ([...list.children] as HTMLElement[]) : [];
+    const between = (list && Number.parseFloat(getComputedStyle(list).columnGap)) || 0;
+    const widths = chips.map((c) => Math.ceil(Number.parseFloat(getComputedStyle(c).minWidth) || 0));
+    const least = widths.reduce((sum, w) => sum + w, Math.max(0, chips.length - 1) * between);
+    setStyle(root, '--msui-stage-chips-least', `${least}px`);
+    // the status's own side of the row, as its rule caps it
+    const beside = free - toolsWidth - Math.max(reserved, least) - 2 * gap;
+    const side = reserved > 0 ? Math.min(beside, (free - reserved) / 2 - gap) : beside;
+    const stacked = statusSlot.hasChildNodes() && side < StatusLeast * px('--msui-unit', 4);
+    setAttr(root, 'data-stacked', stacked);
+    const barred = !!bars?.firstElementChild;
+    let room =
+      stacked || barred || model.compact.value
+        ? free - gap - (barred ? cornerWidth : toolsWidth)
+        : Number.POSITIVE_INFINITY;
+    const active = deepActiveElement(root.ownerDocument) ?? null;
+    let lost = false;
+    for (let i = chips.length - 1; i >= 0; i--) {
+      room -= widths[i];
+      setAttr(chips[i], 'hidden', room < 0);
+      lost ||= room < 0 && chips[i].contains(active);
+      room -= between;
+    }
+    // the focus of a chip that went, to one still there, else to the canvas that takes keys (dom §7)
+    if (lost) (focusables(chipsSlot)[0] ?? (canvasBox.tabIndex >= 0 ? canvasBox : undefined))?.focus();
+  };
   const tellSize = () => model.setSize(boxWidth > 0 ? Math.max(1, boxWidth - covered) : 0, boxHeight);
   // Every slot keeps to the insets (stage §2): written as custom properties, the slots' rules add them.
   bind(props.insets ?? {}, (i) => {
     for (const [key, name] of InsetProps) setStyle(root, name, `${Math.max(0, i[key] ?? 0)}px`);
     const c = Math.max(0, i.left ?? 0) + Math.max(0, i.right ?? 0);
-    if (c === covered) return;
+    const below = Math.max(0, i.bottomLeft ?? 0) + Math.max(0, i.bottomRight ?? 0);
+    if (c === covered && below === coveredBelow) return;
+    const told = c === covered;
     covered = c;
-    tellSize();
+    coveredBelow = below;
+    if (!told) tellSize();
+    fitRow();
   });
-  bind(props.reserve ?? 0, (px) => setStyle(root, '--msui-stage-reserve', `${px}px`));
+  bind(props.reserve ?? 0, (px) => {
+    setStyle(root, '--msui-stage-reserve', `${px}px`);
+    setAttr(root, 'data-reserve', px > 0);
+    reserved = Math.max(0, px);
+    fitRow();
+  });
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
   bind(props.toolbarShown ?? true, (shown) => setAttr(root, 'data-toolbar', shown ? false : 'hidden'));
   bind(model.topInset, (px) => setStyle(root, '--msui-stage-top-inset', `${px}px`));
@@ -412,6 +473,7 @@ export function Stage(props: StageProps) {
       boxWidth = r.width;
       boxHeight = r.height;
       tellSize();
+      fitRow();
     }
     share();
     if (unresolved) resolve();
@@ -427,6 +489,33 @@ export function Stage(props: StageProps) {
     setStyle(root, '--msui-stage-bottom-height', `${h}px`);
     tellChrome();
   });
+  // The corner's width (stage §2): what the status leaves it, as the corner never yields. Read from the entry, written
+  // when it changed; a whole pixel, up, so the status never reaches it.
+  if (tools) {
+    observeResize(tools, (entries) => {
+      const r = entries[entries.length - 1]?.contentRect;
+      if (!r) return;
+      toolsWidth = Math.ceil(r.width);
+      setStyle(root, '--msui-stage-corner-width', `${toolsWidth}px`);
+      fitRow();
+    });
+  }
+  // With a bar in it (`row`) the corner takes what it needs, the chips the rest.
+  if (bars) {
+    observeResize(cornerSlot, (entries) => {
+      const r = entries[entries.length - 1]?.contentRect;
+      if (!r || Math.ceil(r.width) === cornerWidth) return;
+      cornerWidth = Math.ceil(r.width);
+      if (bars?.firstElementChild) fitRow();
+    });
+  }
+  // The chips come and go, a bar too: fitted again before the next paint.
+  if (typeof MutationObserver !== 'undefined') {
+    const changed = new MutationObserver(fitRow);
+    changed.observe(chipsSlot, { childList: true, subtree: true });
+    if (bars) changed.observe(bars, { childList: true });
+    onCleanup(() => changed.disconnect());
+  }
   // What the line and the bottom row take (stage §2, A marks layer): each with the edge it keeps, 0 while it draws
   // nothing; told when it changed (the line's height measured once a resize, the edge read then).
   let lineHeight = 0;

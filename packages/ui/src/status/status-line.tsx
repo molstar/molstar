@@ -270,7 +270,8 @@ export function StatusPill(props: StatusPillProps) {
   const body = (
     <>
       {props.icon}
-      <span class={classes.text}>
+      {/* Cut on the line, it is whole on hover (styles §10, cut text): before what a press does, where one does. */}
+      <span class={classes.text} data-tip-part="">
         {props.text}
         {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
         {props.detail ? ' ' : null}
@@ -296,13 +297,16 @@ export function StatusPill(props: StatusPillProps) {
           type="button"
           class={classes.main}
           data-tip={props.tip}
+          data-tip-overflow={props.tip === undefined ? '' : undefined}
           aria-label={props.label}
           onClick={() => props.onClick?.()}
         >
           {body}
         </button>
       ) : (
-        <span class={classes.main}>{body}</span>
+        <span class={classes.main} data-tip-overflow="">
+          {body}
+        </span>
       )}
       {props.actions?.map((a, i) =>
         i === 0 ? (
@@ -450,9 +454,16 @@ function TaskPart(props: { task: ReadonlyState<StatusTask | undefined>; progress
   return el;
 }
 
-/** What the person works on now (a selection, a focus) as chips (status §2): a click activates one, its ✕ clears it. */
+/** A chip's least width (status §2): its ✕ and six characters of its label, the last two fading; a shorter label whole. */
+const chipLeast = (label: string) => ({ '--msui-status-chip-characters': String(Math.min(6, label.length)) });
+
+/**
+ * What the person works on now (a selection, a focus) as chips (status §2): a click activates one, its ✕ clears it. On a
+ * stage (its `chips`) a chip is never cut past its least width: without room for that it is hidden whole (stage §2).
+ */
 export function StatusChips(props: {
   status: StatusModel;
+  /** Before the chips; its own `min-width` is its least, as a chip's. */
   lead?: Child;
   labels?: Partial<StatusLabels>;
   class?: string;
@@ -460,13 +471,21 @@ export function StatusChips(props: {
   const clear = props.labels?.clear ?? DefaultStatusLabels.clear;
   const clearTip = props.labels?.clearTip ?? DefaultStatusLabels.clearTip;
   return (
-    <div class={props.class ? `${classes.chips} ${props.class}` : classes.chips}>
+    <div class={props.class ? `${classes.chips} ${props.class}` : classes.chips} data-msui-chips="">
       {props.lead ?? null}
       <For each={props.status.chips} by={(c) => c.id}>
         {(chip) => (
-          <span class={classes.chip}>
-            <button type="button" class={classes.chipMain} disabled={!chip.activate} onClick={() => chip.activate?.()}>
-              <span class={classes.text}>{chip.label}</span>
+          <span class={classes.chip} style={chipLeast(chip.label)}>
+            <button
+              type="button"
+              class={classes.chipMain}
+              data-tip-overflow=""
+              disabled={!chip.activate}
+              onClick={() => chip.activate?.()}
+            >
+              <span class={classes.text} data-tip-part="">
+                {chip.label}
+              </span>
             </button>
             {chip.dismiss ? (
               <button

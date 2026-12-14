@@ -183,6 +183,11 @@ export interface CommandDefinition<Ctx> {
    */
   order?: number;
   /**
+   * `false`: the command menu never lists it, browsing, searching, suggested or recent (commands §4.3); its key, `open`,
+   * `run` and the lists of keys are as any command's. For a command of a key or a button that reads as nothing in a list.
+   */
+  listed?: boolean;
+  /**
    * Other names it is found by (commands §4.3): a search matches them a little below its title ("fetch", "load" find
    * Download sample), and one followed by more words starts it with them ("show as" in "show as lines"; the longest
    * that fits wins).
@@ -210,6 +215,12 @@ export interface CommandDefinition<Ctx> {
    * a context's command that cannot run refuses the key (a chord taken, `blocked`; a plain key left).
    */
   yields?: boolean;
+  /**
+   * Its key held runs it at each repeated keydown (a step, a nudge; commands §6.1), one run at a time: a repeat while its
+   * key's run before is in flight is dropped. Default off: a held key runs once. Not for a command with `params`, whose
+   * key opens its form.
+   */
+  repeats?: boolean;
   /**
    * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
    * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).

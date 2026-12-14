@@ -59,7 +59,6 @@ export const Settings: StoryObj = {
                   <span class="msui-label">Quality</span>
                   <Select
                     size="sm"
-                    over
                     aria-label="Quality"
                     options={[
                       ['auto', 'Auto'],

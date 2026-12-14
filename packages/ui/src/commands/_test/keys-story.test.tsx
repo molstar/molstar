@@ -7,7 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../dom/index.js';
 import { ContextsView, keysDemo, LadderView } from '../_stories/keys-demo.js';
 
@@ -20,8 +20,8 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const key = (target: EventTarget, k: string) => {
-  const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+const key = (target: EventTarget, k: string, repeat = false) => {
+  const e = new KeyboardEvent('keydown', { key: k, repeat, bubbles: true, cancelable: true });
   target.dispatchEvent(e);
   return e;
 };
@@ -52,6 +52,20 @@ describe('the keys story', () => {
     expect(key(pad, 'ArrowRight').defaultPrevented).toBe(false);
     expect(c.textContent).toContain('Play · in Recording: Mark the take · in Editing: Toggle the item');
     expect(c.textContent).toContain('On while a take is being made');
+  });
+
+  it('↑ held nudges again once its run before ended; Space held runs once', async () => {
+    vi.useFakeTimers();
+    const c = mount(() => <ContextsView demo={keysDemo()} />);
+    const pad = c.querySelector('[aria-label="Key pad"]') as HTMLElement;
+    for (let i = 0; i < 4; i++) {
+      expect(key(pad, 'ArrowUp', i > 0).defaultPrevented).toBe(true);
+      await vi.advanceTimersByTimeAsync(80);
+    }
+    flush();
+    expect(c.textContent).toContain('Nudged up: 2');
+    expect(key(pad, ' ', true).defaultPrevented).toBe(false);
+    vi.useRealTimers();
   });
 
   it('the ladder runs and lights the first active rung', () => {

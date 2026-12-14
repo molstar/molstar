@@ -289,23 +289,38 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-chips {
   justify-content: flex-end;
   gap: var(--msui-space-2);
-  flex-wrap: wrap;
   min-width: 0;
   display: flex;
 }
 
 .msui-status-status-line-chip {
   --msui-icon-size: var(--msui-icon-sm);
-  max-width: 100%;
+  --msui-status-chip-least: calc(2 *
+    var(--msui-space-1) +
+    2 *
+    var(--msui-space-2) +
+    var(--msui-status-chip-characters, 6) *
+    1ch);
+  min-width: var(--msui-status-chip-least);
   height: var(--msui-header);
   padding-inline: var(--msui-space-1);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-shadow-float);
   color: var(--msui-text);
+  font-size: var(--msui-text-md);
   white-space: nowrap;
+  flex: 0 auto;
   align-items: center;
   display: inline-flex;
+
+  &:has( > .msui-status-status-line-button) {
+    min-width: calc(var(--msui-status-chip-least) + var(--msui-row));
+  }
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .msui-status-status-line-chipMain {

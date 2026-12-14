@@ -335,9 +335,13 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     this.options.onChange?.(next, steps[0].name as keyof P & string);
   }
 
-  /** Puts the value at a path back to its default (a group's: all of it), as an edit (`onChange`). */
+  /**
+   * Puts the value at a path back to its default (a group's: all of it), as an edit (`onChange`); in a mapped value's
+   * case that is not the default one, where the form's defaults hold nothing, to its param's own.
+   */
   useDefault(path: string): void {
-    this.setAt(path, valueAt(this.#defaults, parsePath(path)));
+    const steps = parsePath(path);
+    this.setAt(path, valueAt(this.#defaults, steps) ?? paramAt(this.params, steps)?.defaultValue);
   }
 
   /**

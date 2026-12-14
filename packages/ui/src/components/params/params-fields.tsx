@@ -133,12 +133,14 @@ export function control(
   label: string,
   labels: ParamsFormLabels,
   unit?: string,
+  /** A number emptied (`FormOptions.clearToDefault`); none: the old value comes back. */
+  onClear?: () => void,
 ): Child {
   switch (param.type) {
     case 'boolean':
       return <Toggle binding={binding} labelId={labelId} />;
     case 'number':
-      return <NumberControl param={param} binding={binding} labelId={labelId} unit={unit} />;
+      return <NumberControl param={param} binding={binding} labelId={labelId} unit={unit} onClear={onClear} />;
     case 'text':
       return (
         <TextControl binding={binding} labelId={labelId} placeholder={param.placeholder} multiline={param.multiline} />
@@ -275,7 +277,13 @@ export function Toggle(props: { binding: FieldBinding<boolean>; labelId?: string
 /** The keys that move a slider (a keyboard drag: begun at the first, committed at its key's release). */
 const RangeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 
-function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>; labelId?: string; unit?: string }) {
+function NumberControl(props: {
+  param: PD.Numeric;
+  binding: FieldBinding<number>;
+  labelId?: string;
+  unit?: string;
+  onClear?: () => void;
+}) {
   const { param, binding, labelId, unit } = props;
   // Its unit after the number, a column of its own (styles §5); the slider reads it with its value (`aria-valuetext`).
   const unitEl = () =>
@@ -293,6 +301,7 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
         range={param}
         current={() => binding.value.value}
         commit={(v) => binding.set(v)}
+        onClear={props.onClear}
       />
     ) as HTMLInputElement;
   // A slider needs both bounds; otherwise a number field. Its track in positions: the value's, or its logarithm's on a
