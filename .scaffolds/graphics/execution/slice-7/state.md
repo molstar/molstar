@@ -29,7 +29,8 @@ None yet.
 
 ## Blockers and open questions
 
-GATE 2 is open: `drafts/volumes.md`. With its first part goes a bug found on the way: `repr/volume/visual.ts`,
+GATE 2 is open: `drafts/volumes.md`. The author on the thickness (2026-12-14): a mapped param, in slices or Å; written into
+the draft with an aggregation (mean, max, min), the last proposed and not yet answered. With its first part goes a bug found on the way: `repr/volume/visual.ts`,
 `eachInstance` marks by the loop's index where a loci's instances are not an interval (isosurfaces and whole volumes).
 
 The WebGL image shader's edit was never drawn: no native GL here; look at it in a browser at the gate. Followup: a

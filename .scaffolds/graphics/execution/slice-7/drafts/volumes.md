@@ -64,12 +64,19 @@ parts above) against 9 ms for one grid image, repaid after some 15 moves in grid
 
 ## Decision: a thickness
 
+`thickness`, a `MappedStatic` on the slice, `off` by default: `slices` (`{ count, aggregation }`) or `angstrom`
+(`{ value, aggregation }`), `aggregation` being `mean` (default), `max` or `min`.
+
 | Rule | Why |
 |---|---|
-| `thickness` in Å, the whole slab centred on the plane, 0 by default, in all modes; along the plane's true normal | a length means the same in every mode, grid and skewed cell |
-| An even mean of the values, coloured and cut by the level after | the mean of the data, not of colours |
-| A sample each half of the smallest cell edge, odd in number, 63 at most, then spread evenly; the geometry sets the count, no param | twice a cell misses none; the bound is the shader's loop |
-| Above 0, reads are linear, or `nearest` if asked | cubic would be 16 reads a sample; the mean already smooths |
+| Two units, a count of slices and a length | a count is how a tomogram is read, layer by layer; a length means the same in every volume |
+| The whole slab centred on the plane, along the plane's true normal, in all modes | a length means the same in every mode and skewed cell |
+| `count` is odd, 1 to 63 | an even one leans to a side of the slice chosen; up to 63 each layer is read |
+| In grid mode `slices` reads that many layers of the grid, a stored value each | the aggregate of the data itself, nothing interpolated between layers |
+| In frame and plane mode a slice is a smallest cell edge thick, its values interpolated | a tilted plane has no layers |
+| `angstrom`: a sample each half of the smallest cell edge, odd in number, 63 at most, then spread evenly; its greatest value is the volume's size | twice a cell misses none; the bound is the shader's loop |
+| The values are aggregated, then coloured and cut by the level; `max` and `min` skip no sample the mean counts | the aggregate of the data, not of colours |
+| With a thickness, reads are linear, or `nearest` if asked | cubic would be 16 reads a sample; a mean already smooths |
 | A sample outside the box is not counted; a periodic one wraps | a face would darken towards 0 |
 | A plane outside the box draws nothing, though its slab reaches in | what is drawn is on the plane, so it is picked and clipped there |
 | A pick answers the cell on the plane | one cell, the one under the pointer |
