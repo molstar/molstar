@@ -193,6 +193,20 @@ describe('fetchData', () => {
     });
   });
 
+  it('a mistake in the call is not a network error: it fails as fetch does', async () => {
+    // the platform's own `fetch`, which refuses both before it connects
+    const failure = (params: Parameters<typeof fetchData>[0]) =>
+      fetchData(params as any)
+        .run()
+        .catch((x: unknown) => x);
+    const url = await failure('not a url');
+    expect(url).toBeInstanceOf(TypeError);
+    expect(url).not.toHaveProperty('code', 'network');
+    const header = await failure({ url: 'https://example.org/x', headers: { 'not a name': 'x' } });
+    expect(header).toBeInstanceOf(TypeError);
+    expect(header).not.toHaveProperty('code', 'network');
+  });
+
   it('stops reading when the task is aborted', async () => {
     let pulls = 0;
     const endless = new ReadableStream<Uint8Array>({

@@ -478,6 +478,17 @@ describe('range reads of a URL', () => {
     });
   });
 
+  it('a mistake in the call is not a network error: it fails as fetch does', async () => {
+    // the platform's own `fetch`, which refuses both before it connects
+    const failure = (asset: Asset) => open(new DefaultAssetManager(), asset).catch((e: unknown) => e);
+    const wrongUrl = await failure(Asset.Url('not a url'));
+    expect(wrongUrl).toBeInstanceOf(TypeError);
+    expect(wrongUrl).not.toHaveProperty('code', 'network');
+    const wrongHeader = await failure(Asset.Url(url, { headers: { 'not a name': 'x' } }));
+    expect(wrongHeader).toBeInstanceOf(TypeError);
+    expect(wrongHeader).not.toHaveProperty('code', 'network');
+  });
+
   it('an aborted open rejects as aborted', async () => {
     const gated = serve({ [url]: { body: data, gate: new Promise<void>(() => {}) } });
     const stop = new AbortController();

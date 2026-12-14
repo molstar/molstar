@@ -8,9 +8,10 @@
 import { Task } from '@molstar/core/task';
 import type { Asset, AssetManager } from '../assets.js';
 import { type AssetRange, AssetRangeError, type AssetRangeReader, type RangeReadOptions } from '../assets-range.js';
-import { checkMaxBytes, HttpStatusError, networkError, SizeLimitExceeded } from '../data-source.js';
+import { checkMaxBytes, HttpStatusError, SizeLimitExceeded } from '../data-source.js';
 import { RUNNING_IN_NODEJS } from '../nodejs-shims.js';
 import { fileUrlPath, getFS } from './fs.js';
+import { networkError, requestError } from './network-error.js';
 
 // The range reads' implementation (`_spec/assets.md` §10): `DefaultAssetManager.openRange`'s page stores
 // (`defaultRanges`) and `openRanges`' whole-asset fallback (`wholeReader`). Not published (`./util/internal/*` is not
@@ -410,18 +411,20 @@ type Net = Pick<RangeReadOptions, 'credentials' | 'redirect' | 'maxBytes'>;
 function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: number, onEmpty: () => void) {
   const url = asset.url;
   let validator: { name: 'ETag' | 'Last-Modified'; value: string } | undefined;
+  /** What a body that broke off fails with. */
   const failure = (signal: AbortSignal) => (e: unknown) => (signal.aborted ? e : networkError(e, url));
   const request = async (a: number, b: number | undefined, signal: AbortSignal) => {
     const headers: Record<string, string> = { ...asset.headers };
     if (b !== undefined) headers.Range = `bytes=${a}-${b - 1}`;
-    return fetch(url, {
+    const init: RequestInit = {
       signal,
       method: 'GET',
       headers,
       ...(net.credentials !== undefined ? { credentials: net.credentials } : {}),
       ...(net.redirect !== undefined ? { redirect: net.redirect } : {}),
-    }).catch((e) => {
-      throw failure(signal)(e);
+    };
+    return fetch(url, init).catch((e) => {
+      throw signal.aborted ? e : requestError(e, url, init);
     });
   };
   const fail = async (response: Response, why: string) => {
