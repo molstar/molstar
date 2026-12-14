@@ -16,7 +16,7 @@ import { sassPlugin } from 'esbuild-sass-plugin';
 import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
 import { sourceJsExtensionPlugin } from './source-js-extension.mjs';
 import { startBytes } from './start-closure.mjs';
-import { getWorkerOptions } from './workers.mjs';
+import { getWorkerOptions, getWorkerOutfile } from './workers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -313,13 +313,22 @@ async function buildPackage(rawPkg, variant) {
   }
   // `workers`: output names to entries, each a worker's script beside the app (`workers.mjs`), found by its URL from the
   // page as `images/` are. The single file (above) has none of its own: its page may give it one's URL.
+  // With `--metafile` each has its own (`<name>.meta.json`).
+  const taken = [filename, ...(cfg.single ? [cfg.single.filename] : [])];
   for (const [name, entry] of Object.entries(cfg.workers ?? {})) {
-    const workerOptions = getWorkerOptions(options, path.resolve(dir, entry), path.join(outdir, name));
+    const workerOutfile = getWorkerOutfile(outdir, name, taken);
+    taken.push(name);
+    const workerOptions = getWorkerOptions(options, path.resolve(dir, entry), workerOutfile);
     if (dev) {
       const ctx = await esbuild.context(workerOptions);
       await ctx.watch();
       contexts.push(ctx);
-    } else await esbuild.build(workerOptions);
+    } else {
+      const result = await esbuild.build({ ...workerOptions, metafile });
+      if (metafile) {
+        await fs.promises.writeFile(workerOutfile.replace(/\.js$/, '.meta.json'), JSON.stringify(result.metafile));
+      }
+    }
   }
   // Size budgets (app.md §1): a production build fails when a file outgrows its budget (bytes: the app's `budgets.json`,
   // else `molstar.budgets`). An ESM entry's budget is on what loads at start: the entry (a stub of imports) and every chunk it imports statically.
