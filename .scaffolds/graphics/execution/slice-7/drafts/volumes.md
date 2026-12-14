@@ -64,17 +64,19 @@ parts above) against 9 ms for one grid image, repaid after some 15 moves in grid
 
 ## Decision: a thickness
 
-`thickness`, a `MappedStatic` on the slice, `off` by default: `slices` (`{ count, aggregation }`) or `angstrom`
-(`{ value, aggregation }`), `aggregation` being `mean` (default), `max` or `min`.
+`slab`, a `MappedStatic` on the slice, `off` by default: `slices` or `angstrom`, each `{ radius, aggregation }`,
+`aggregation` being `mean` (default), `max` or `min`. The radius is what is taken on each side of the slice: `slices`
+with 2 reads 5 layers, `angstrom` with 10 a slab 20 Å thick.
 
 | Rule | Why |
 |---|---|
-| Two units, a count of slices and a length | a count is how a tomogram is read, layer by layer; a length means the same in every volume |
+| Two units, slices and a length | a count is how a tomogram is read, layer by layer; a length means the same in every volume |
 | The whole slab centred on the plane, along the plane's true normal, in all modes | a length means the same in every mode and skewed cell |
-| `count` is odd, 1 to 63 | an even one leans to a side of the slice chosen; up to 63 each layer is read |
+| A radius, not a whole thickness | the slab is centred on the slice chosen whatever the number; a count of layers would have to be odd |
+| `slices`: a whole number, 1 to 31 | at most 63 layers, each read; none is `off`, said one way |
 | In grid mode `slices` reads that many layers of the grid, a stored value each | the aggregate of the data itself, nothing interpolated between layers |
 | In frame and plane mode a slice is a smallest cell edge thick, its values interpolated | a tilted plane has no layers |
-| `angstrom`: a sample each half of the smallest cell edge, odd in number, 63 at most, then spread evenly; its greatest value is the volume's size | twice a cell misses none; the bound is the shader's loop |
+| `angstrom`: a sample each half of the smallest cell edge, odd in number, 63 at most, then spread evenly; its greatest radius is half the volume's size | twice a cell misses none; the bound is the shader's loop |
 | The values are aggregated, then coloured and cut by the level; `max` and `min` skip no sample the mean counts | the aggregate of the data, not of colours |
 | With a thickness, reads are linear, or `nearest` if asked | cubic would be 16 reads a sample; a mean already smooths |
 | A sample outside the box is not counted; a periodic one wraps | a face would darken towards 0 |
@@ -111,7 +113,7 @@ parts above) against 9 ms for one grid image, repaid after some 15 moves in grid
 
 ## Public API and saved states
 
-Additive: `thickness` and `tryUseGpu` on the slice (a saved state without them gets the defaults), the image's source,
+Additive: `slab` and `tryUseGpu` on the slice (a saved state without them gets the defaults), the image's source,
 the visual builder's hook, core's functions, the manifest's key. Changed: a slice's groups are cells, not texels, for
 code that reads raw picking ids; loci are the same. Pictures change: grid slices by half a cell, plane slices to the
 whole box, cubic filtering of values before their colour. No param changes its name or meaning.
