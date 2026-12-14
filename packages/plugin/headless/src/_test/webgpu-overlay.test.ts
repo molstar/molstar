@@ -250,6 +250,37 @@ describe.skipIf(!WebGPU.module)('the overlay layer on WebGPU', () => {
     }
   });
 
+  // shown again after the view moved without it: the depths it was last drawn over are of another view
+  it('picks an object shown again, before a frame draws it, without the depths of an earlier view', async () => {
+    const { canvas, spacefill, ball, pickCenter, cleanup } = await setup();
+    try {
+      ball.setState({ layer: 'overlay', occludedAlpha: 0 });
+      canvas.update(ball);
+      // behind the spacefill: hidden by the depths of this view
+      expect(await pickCenter()).toBe(spacefill);
+
+      // not drawn for a frame, in a view beside the spacefill, where it is then shown
+      ball.setState({ visible: false });
+      canvas.update(ball);
+      const { position, target } = canvas.camera.state;
+      const aside = Vec3.create(30, 0, 0);
+      canvas.camera.setState(
+        { position: Vec3.add(Vec3(), position, aside), target: Vec3.add(Vec3(), target, aside) },
+        0,
+      );
+      expect(await pickCenter()).toBeUndefined();
+      canvas.requestDraw();
+      canvas.tick((now() + 1e6) as now.Timestamp, { isSynchronous: true });
+      ball.setState({ visible: true, transform: Mat4.fromTranslation(Mat4(), aside) });
+      canvas.update(ball);
+      const ratio = canvas.graphics.pixelRatio;
+      const pick = await canvas.asyncIdentify(Vec2.create(Size / 2 / ratio, Size / 2 / ratio))?.wait();
+      expect(pick && canvas.getLoci(pick.id).repr).toBe(ball);
+    } finally {
+      await cleanup();
+    }
+  });
+
   // a pick-only object (a hit area) is picked, with its position, but not drawn
   it('picks a pick-only object without drawing it', async () => {
     const { plugin, canvas, ball, pickCenter, pickPosition, centerColor, cleanup } = await setup();

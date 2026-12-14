@@ -1763,6 +1763,9 @@ namespace Canvas3D {
 
       const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated, plan, outputOnly);
 
+      // a frame without the overlay: its next pick tests no depths of an earlier view
+      if (didRender && !helper.overlay.isEnabled) helper.overlay.clearOccluder();
+
       if (didRender && retiredPasses) {
         retiredPasses.dispose();
         retiredPasses = undefined;

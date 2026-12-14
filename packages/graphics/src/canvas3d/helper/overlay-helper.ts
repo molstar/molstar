@@ -217,7 +217,10 @@ export class OverlayHelper {
   readonly scene: Scene;
   private cameras = new WeakMap<ICamera, OverlayCamera>();
   private graphics: GraphicsContext;
-  /** the scene's opaque depth the overlay was last drawn over (`OverlayPass`), which its picking tests against */
+  /**
+   * the scene's opaque depth the last frame drew the overlay over (`OverlayPass`), which its picking tests against; none
+   * where that frame drew no overlay (`clearOccluder`)
+   */
   occluderDepth: Texture | undefined = undefined;
   /** the scene's front transparent depth of that draw, where it wrote one */
   occluderDepthAlpha: Texture | undefined = undefined;
@@ -282,6 +285,11 @@ export class OverlayHelper {
     return camera.update(source, this.scene.renderables, this.graphics.pixelRatio);
   }
 
+  clearOccluder() {
+    this.occluderDepth = undefined;
+    this.occluderDepthAlpha = undefined;
+  }
+
   /** Whether the render object of `objectId` (a `PickingId`'s) is in the overlay */
   hasObject(objectId: number) {
     let has = false;
@@ -303,8 +311,7 @@ export class OverlayHelper {
 
   setContext(graphics: GraphicsContext) {
     this.graphics = graphics;
-    this.occluderDepth = undefined;
-    this.occluderDepthAlpha = undefined;
+    this.clearOccluder();
     return this.scene.setContext(graphics);
   }
 }

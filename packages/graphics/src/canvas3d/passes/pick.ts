@@ -331,8 +331,7 @@ export class PickPass {
       // the clear's pipeline prepared (a clear inside the pass, WebGPU: a draw)
       b.clear({ depth: 0 }, () => renderer.clearDepth());
       if (b.drawing) renderer.update(overlayCamera, overlay.scene, frame);
-      // not drawn: no object of it reads the depths, which the last draw may not have written
-      const depth = overlayOcclusion && overlay.isEnabled ? overlay.occluderDepth : undefined;
+      const depth = overlayOcclusion ? overlay.occluderDepth : undefined;
       const occluder = depth
         ? { depth, depthAlpha: overlay.occluderDepthAlpha, near: camera.near, far: camera.far }
         : null;
