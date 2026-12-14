@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -22,7 +22,7 @@ export interface Ccp4Header {
    * 16 image: unsigned char * 3 (for rgb data, non-standard)
    *
    * Note: Mode 2 is the normal mode used in the CCP4 programs.
-   * This parser only supports modes 0 and 2
+   * This parser supports modes 0, 1, 2 and 6
    */
   MODE: number;
   /** first column */
