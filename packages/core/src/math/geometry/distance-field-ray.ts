@@ -232,7 +232,10 @@ export function intersectDistanceField(out: DistanceFieldRayHit, ray: Ray3D, gri
 
     // the field where the span ends, over the steepest it can fall
     const ahead = (cubic[0] + cubic[1] + cubic[2] + cubic[3]) * skip;
-    if (ahead > shortest) {
+    // The march ends: a skip that advances does so by about `shortest` or more, so there are no more of them than cells
+    // the ray is long, and between two of them each step takes one cell index further the one way it goes. Far from the
+    // ray's origin a skip can be lost in the distance's rounding, and the ray then steps.
+    if (ahead > shortest && span[1] + ahead > span[1]) {
       span[0] = span[1] + ahead;
       if (span[0] >= end) return false;
       enterCell(size);

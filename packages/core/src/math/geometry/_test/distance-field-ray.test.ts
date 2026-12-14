@@ -124,7 +124,8 @@ describe('intersectDistanceField', () => {
     }
   });
 
-  it('finds the first crossing of the interpolated field, however little is crossed', () => {
+  /** Checks `count` rays against the oracle, which is most of the time */
+  function checkFirstCrossings(count: number) {
     // blobs of about a cell, whose samples are still a distance's: no two differ by more than their spacing
     const rng = new PCG(3);
     const blobs = Array.from({ length: 60 }, () => [1, 2, 3].map(() => 10 * (rng.float() - 0.5)));
@@ -133,7 +134,7 @@ describe('intersectDistanceField', () => {
     );
     const hit = DistanceFieldRayHit();
     const seen = [0, 0];
-    for (let i = 0; i < 400; ++i) {
+    for (let i = 0; i < count; ++i) {
       const ray = inwards(rng, 9, 4);
       // a thousandth of a cell a step
       const dt = 0.0005 / Vec3.magnitude(ray.direction);
@@ -154,7 +155,43 @@ describe('intersectDistanceField', () => {
         expect(Math.abs(beyond)).toBeLessThan(0.01);
       }
     }
-    expect(Math.min(...seen)).toBeGreaterThan(50);
+    expect(Math.min(...seen)).toBeGreaterThan(count / 16);
+  }
+
+  it('finds the first crossing of the interpolated field, however little is crossed', () => checkFirstCrossings(40));
+
+  it('finds the first crossing of the interpolated field: many rays', { tags: ['medium'] }, () =>
+    checkFirstCrossings(400),
+  );
+
+  it('steps over no crossing of a field as steep as samples of a distance let it be', () => {
+    // along a diagonal the samples' neighbours differ by their spacing on all three axes: a gradient of √3
+    const rng = new PCG(7);
+    const hit = DistanceFieldRayHit();
+    for (let i = 0; i < 200; ++i) {
+      const [a, b, c] = [1, 2, 3].map(() => (rng.float() < 0.5 ? -1 : 1));
+      const m = 4 + 4 * rng.float();
+      const grid = sample([21, 21, 21], [-10, -10, -10], [1, 1, 1], (x, y, z) => m + a * x + b * y + c * z);
+      // down the gradient, the field m - 3 t
+      const ray = Ray3D.create(Vec3(), Vec3.create(-a, -b, -c));
+      expect(intersectDistanceField(hit, ray, grid)).toBe(true);
+      expect(hit.distance).toBeCloseTo(m / 3, 8);
+    }
+  });
+
+  it('ends where a skip is lost in the rounding of the distance', () => {
+    const at = (x: number) =>
+      sample([64, 9, 9], [x, 0, 0], [1, 1, 1], (px, y, z) => Math.hypot(px - x - 60, y - 4, z - 4) - 2);
+    const hit = DistanceFieldRayHit();
+    const along = (x: number) => Ray3D.create(Vec3.create(x, 4, 4), Vec3.create(1, 0, 0));
+    // the surface is at 58 of the grid; the places along the ray are whole numbers, then 16 apart
+    expect(intersectDistanceField(hit, along(-(2 ** 40)), at(0))).toBe(true);
+    expect(hit.distance - 2 ** 40).toBeCloseTo(58, 2);
+    expect(intersectDistanceField(hit, along(0), at(2 ** 40))).toBe(true);
+    expect(hit.distance - 2 ** 40).toBeCloseTo(58, 2);
+    // whatever is said of it, it is said
+    expect(typeof intersectDistanceField(hit, along(-1e17), at(0))).toBe('boolean');
+    expect(typeof intersectDistanceField(hit, along(0), at(1e17))).toBe('boolean');
   });
 
   it('crosses along the axes, through the samples themselves', () => {
