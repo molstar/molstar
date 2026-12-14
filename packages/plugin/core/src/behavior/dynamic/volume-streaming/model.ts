@@ -12,7 +12,7 @@ import type { Structure } from '@molstar/model/model/structure';
 import { VolumeServerHeader } from '@molstar/model/formats/volume/volume-server';
 import type { VolumeStreaming } from './behavior.js';
 
-// the header is the model's, beside the server's URLs; its name here is kept
+// the streaming's data holds the header, so this module gives its type too
 export { VolumeServerHeader };
 
 export class VolumeServerInfo extends PluginStateObject.Create<VolumeServerInfo.Data>({

@@ -9,6 +9,7 @@
 import type { Box3D } from '@molstar/core/math/geometry';
 import type { Vec3 } from '@molstar/core/math/linear-algebra';
 import { urlCombine } from '@molstar/core/util/url';
+import { type TypedArrayValueArray, TypedArrayValueType } from '@molstar/io/common/typed-array';
 
 /** A map a volume server holds */
 export interface VolumeServerEntry {
@@ -43,7 +44,7 @@ export interface VolumeServerHeader {
   /** Format version number  */
   formatVersion: string;
 
-  /** Axis order from the slowest to fastest moving, same as in CCP4 */
+  /** Axis order from the fastest to slowest moving (0, 1, 2 for a, b, c), as CCP4's MAPC, MAPR, MAPS */
   axisOrder: number[];
 
   /** Origin in fractional coordinates, in axisOrder */
@@ -69,14 +70,11 @@ export interface VolumeServerHeader {
 }
 
 export namespace VolumeServerHeader {
-  export type ValueType = 'float32' | 'int8';
+  /** The types a map is packed in: every one the server reads */
+  export type ValueType = TypedArrayValueType;
+  export const ValueType = TypedArrayValueType;
 
-  export namespace ValueType {
-    export const Float32: ValueType = 'float32';
-    export const Int8: ValueType = 'int8';
-  }
-
-  export type ValueArray = Float32Array | Int8Array;
+  export type ValueArray = TypedArrayValueArray;
 
   export type DetailLevel = { precision: number; maxVoxels: number };
 

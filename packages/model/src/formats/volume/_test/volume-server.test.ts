@@ -7,7 +7,12 @@
 import { describe, expect, it } from 'vitest';
 import { Box3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { getVolumeServerBoxUrl, getVolumeServerCellUrl, getVolumeServerHeaderUrl } from '../volume-server.js';
+import {
+  getVolumeServerBoxUrl,
+  getVolumeServerCellUrl,
+  getVolumeServerHeaderUrl,
+  VolumeServerHeader,
+} from '../volume-server.js';
 
 const em = { serverUrl: 'https://maps.example.org', source: 'em', id: 'EMD-21375' };
 
@@ -31,4 +36,8 @@ describe('volume server URLs', () => {
       'https://maps.example.org/em/emd-21375/box/-1.235,0,0/10,20.5,0.333?detail=0',
     );
   });
+});
+
+it('names every type a volume server packs values in', () => {
+  expect(VolumeServerHeader.ValueType).toEqual({ Float32: 'float32', Int8: 'int8', Int16: 'int16', Uint16: 'uint16' });
 });

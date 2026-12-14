@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CIF } from '@molstar/io/reader/cif';
 import { pack } from '../../pack/main.js';
 import { execute } from '../query/execute.js';
+import { getSchema } from '../web-schema.js';
 
 const N = 8;
 
@@ -78,4 +79,9 @@ it('packs unsigned 16-bit values and answers a query with them', async () => {
   expect(values.length).toBe(N ** 3);
   // the answer is quantized in 255 steps of the range
   for (let i = 0; i < values.length; i++) expect(Math.abs(values[i] - i * 128)).toBeLessThanOrEqual(max / 254);
+});
+
+it('names every value type of a header in the API schema', () => {
+  const { valueType } = getSchema().components.schemas.info.properties;
+  expect([...valueType.enum].sort()).toEqual(['float32', 'int16', 'int8', 'uint16']);
 });
