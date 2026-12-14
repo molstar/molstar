@@ -1,14 +1,14 @@
 # @molstar/model: status
 
 `@molstar/model` is Mol\*'s molecular data without graphics, specified in `packages/model/_spec/`. This scaffold is
-partial and new: its one design describes the particle slot lists. `slice-1` closed (retargeted pages); no work is open.
+partial and new: its one design describes the particle slot lists. `slice-1` closed (retargeted pages); `slice-2` is planned, at its Gate 0.
 
 ## Built
 
 | Area | What stands | Read |
 |---|---|---|
 | scaffold | the instance, its manifest, its checks | [principles/README.md](principles/README.md), [AGENTS.md](AGENTS.md) |
-| sources | the code read, one need restated (M1) | [sources/README.md](sources/README.md) |
+| sources | the code read, three needs restated (M1–M3) | [sources/README.md](sources/README.md) |
 | retargeted pages | a page given other targets alone kept by the next version (`slice-1`) | `packages/model/_spec/model.md` section 5 |
 | designs | slot lists and a version's changes, as they stand | [design/README.md](design/README.md) |
 
@@ -23,8 +23,8 @@ queries, volumes, sequences, custom properties, formats, the particle tiles, vie
 
 | Work | Items | Folder |
 |---|---|---|
-| none | | |
+| `slice-2` (at Gate 0) | a density-server block's grid with no `Volume` (M2); the volume server's header and URLs (M3) | `execution/slice-2/` |
 
 ## Next
 
-None planned here; a work joins with a need in the package.
+`slice-2`'s Gate 0.

@@ -76,3 +76,24 @@ layer**: not the package's) and the draft that answers it.
 
 The modes, their names and their entry and exit; a composition contract and its merge; a level ladder's levels and
 thresholds; a menu's rows; a toolbar's tools; a strip's order; Escape's rungs; the words for one domain.
+
+### Rows, commands and the stage's line
+
+Line numbers are `master` at `81016e152`.
+
+| # | Need | Evidence | Stands | Work |
+|---|---|---|---|---|
+| N32 | **A command kept out of the command menu** by its definition, its key and its callers as they are. | `commands/manager.ts:227`, `:305`: `children` and `query` give every command; `CommandDefinition` (`commands/types.ts`) has no such field | missing | `slice-9` |
+| N33 | **A command that runs again while its key is held**, by its definition. | `commands/manager.ts:663`: a repeated keydown is dropped | missing | `slice-9` |
+| N34 | **A number field with no value shows its default** as a placeholder. | `components/params/number-field.tsx`: no `placeholder` | missing | `slice-9` |
+| N35 | **The params form's generated rows on `Row`'s label column and baseline**, a note under its value. | `components/params/extra-controls.module.css`, `params-form.module.css`; to be measured in the browser tier | partly | `slice-9` |
+| N36 | **A select opens given groups, and its list may open beside its field.** | `components/select/select.tsx:52`, `:228`: the current option's group alone starts open; over the field or inline, where `Floating` has `below` | partly | `slice-9` |
+| N37 | **A tree keeps its scroll where the focus comes back** from a menu or a popup. | `components/tree/tree.tsx:254–272` (`enter`): the focus goes to the selected row, which scrolls to it | missing | `slice-9` |
+| N38 | **A status message cut on the line is whole on hover.** | `status/status-line.tsx:115`: the pill's tip is "Show log" | partly | `slice-9` |
+| N39 | **The stage's bottom row keeps a share for its status and the width of its corner.** | `stage/stage.module.css:218`: three columns, `reserve` for the middle alone | partly | `slice-9` |
+| N40 | **A card at the stage's top left, under the toolbar line.** | `stage/stage.tsx`: `topRight` and the corners' stacks; no top left slot | missing | the stage's work |
+| N41 | **The toolbar hidden after a time without input**, back on any. | `stage/stage.tsx:110` (`toolbarShown`): the app's to set, no idle rule | partly | the stage's work |
+| N42 | **The toolbar line: a menu inside a tool group, a subject with nothing selected.** | `stage/toolbar-line-types.ts`: tools, options and subject; a priority an item stands | partly | the stage's work |
+| N43 | **Several stages in the main area as a grid**, a label each. | `shell/_spec/README.md`, section 2.1: the region splits and grids panes; whether that is enough is read first | partly | the stage's work |
+| N44 | **A tool that claims drags and clicks, with modes, as a shared contract.** | `packages/struct/plugin/src/features/tools/tool.ts`: one app's, by clicks | missing | the stage's work |
+| N45 | **`reorder` along a horizontal axis.** | `components/reorder/drag-to-reorder.ts`: rows, one under another | missing | the stage's work |

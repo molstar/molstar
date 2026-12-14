@@ -1,0 +1,7 @@
+{
+  "why": "io's code, specs and tests are held to their own documents. No pointer file yet: packages/io/AGENTS.md does not exist (the root AGENTS.md's table is the scaffold's one pointer, outside the checked code).",
+  "code": "^packages/io/",
+  "own": "^packages/io/",
+  "pointers": [],
+  "pending": []
+}

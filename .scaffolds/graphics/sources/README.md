@@ -64,3 +64,44 @@ collected differed.
 | C1 | A Ritter bounding sphere beside `BoundaryHelper` (`core/math/geometry/boundary-helper.ts`, `boundary.ts:20–64`). Measured: 0.4–0.9 ms against 4.5–5 ms for `BoundaryHelper('6')` on 10 k and 100 k positions (box, slab, ball), the radius equal or 2–9 % tighter | core's `slice-5` |
 | C2 | `ReadonlyUint8Array.is` (`core/util/type-helpers.ts:31–36`) uses `instanceof Uint8Array`, false for bytes from another realm (jsdom), so the CIF parser (`io/reader/cif/text/parser.ts:894`) and the text tokenizer (`io/reader/common/text/text-byte-tokenizer.ts:72`) encode the bytes as a string | core's `slice-5` |
 | U1 | The status's task words shrink with an ellipsis (`ui/status/status-line.module.css:98–107`: the words never shrink, the line's clip cuts them); the stage's compact layout follows the area beside a docked column (`ui/stage/stage-model.ts:82–162`: by the stage's whole width); the cut-text tip spaces its label and words (`ui/components/tooltip/tooltip.ts`, `data-tip-part` joined) | ui's `slice-8` |
+
+### The canvas and its images
+
+Line numbers here and below are `master` at `81016e152`.
+
+| # | Need | Evidence | Stands | Work |
+|---|---|---|---|---|
+| G12 | **The overlay's passes run only where the overlay draws something.** | `canvas3d/helper/overlay-helper.ts:228`: enabled by the scene's count, an object that draws nothing included; read at `passes/overlay.ts:48` and `passes/draw.ts:674`, where it asks a transparent-depth pass of every frame of a transparent scene | partly | `slice-7` |
+| G13 | **An image is cut by the camera's fixed clip**, as the canvas is. | `passes/image.ts:454–458` copies the camera's state, its viewport and crop; `Camera.fixedClip` (`camera.ts:85–101`) is not in the state | missing | `slice-7` |
+| G14 | **An image at full opacity is opaque.** | `geo/geometry/image/image.ts:328`, `:334`: `state.opaque = false` whatever the alpha; an image's own transparent texels are the case to keep | partly | `slice-7` |
+| G15 | **The scale line's unit a setting** (automatic, Å, nm). | `helper/scale-line.ts:144–149` (`formatLength`): Å below 1000 Å, nm below 10000 Å | missing | `slice-7` |
+| G16 | **A cylinder of no length adds nothing to a mesh.** | `geo/geometry/mesh/builder/cylinder.ts:112–123`: two equal points give a singular matrix, warned of by `Mat4` and drawn as degenerate triangles; met by the nucleotide visuals (`repr/structure/visual/nucleotide-*.ts`) | missing | `slice-7` |
+| G17 | **A headless image says its camera and takes the canvas's marking.** | `packages/plugin/headless/src/screenshot.ts:284`: orthographic, field of view 90, unsaid; `:199` gives the image pass the post-processing alone, where the viewport's screenshot gives the marking too (`packages/plugin/core/src/util/viewport-screenshot.ts:247–251`) | partly | `slice-7` |
+| G18 | **The marking pass draws the marked instances alone.** | `passes/marking.ts`: an object with a mark is drawn whole; to be measured | missing | the page store's work |
+| G19 | **A camera held to a plane as one setting** (orthographic, pan and zoom, no turn). | `controls/trackball.ts`: a caller empties the bindings | partly | none yet: its shape is open |
+| G20 | **The WebGPU pass times add up to the frame's.** | `gl/webgpu/timer.ts`: a pass's time is the sum of its encoders' spans, which overlap on a tiled GPU; a reading, not reproduced | unknown | none yet: reproduced first |
+| G21 | **A WebGPU canvas's first frames draw what the scene holds**, from a cold pipeline cache. | seen as a scene black but for its axes after a cold load; not reproduced here | unknown | none yet: reproduced first |
+
+### Volumes and clips
+
+| # | Need | Evidence | Stands | Work |
+|---|---|---|---|---|
+| G22 | **A slice drawn from the volume's 3D texture**, its plane a uniform. | `repr/volume/slice.ts:117` (`createImage`): an image built on the CPU for each position | missing | the volumes' work |
+| G23 | **A slice averaged over a thickness about its plane**, in its three modes. | `repr/volume/slice.ts:35–90` (`SliceParams`): no thickness | missing | the volumes' work |
+| G24 | **An isosurface made from a plain array in a worker**, its buffers transferable. | `repr/volume/isosurface.ts:179`: a chunked task on the caller's thread; the app build has one entry an app (`scripts/esbuild/app.mjs`) | missing | the volumes' work, after a worker's entry in the app build |
+| G25 | **Clip objects that cut as a union's complement**: a point removed only where every object removes it. | `gl/webgl/shader/chunks/common-clip.glsl.ts` and `gl/webgpu/shader/chunks/clip.wgsl.ts` (`clipTest`): removed where any object removes it | missing | the clips' work |
+| G26 | **A clip object's handles beside the gizmo controller**, a part's alpha its own. | `util/gizmo/` has the controller, `geo/clip-volumes.ts` the bodies; the handles of each clip type are `packages/struct/plugin/src/features/clipping/handles-geometry.ts` and `handles.ts` | partly | the clips' work |
+
+### The page store and its levels
+
+| # | Need | Evidence | Stands | Work |
+|---|---|---|---|---|
+| G27 | **A member of spheres has level ranges of its own**, or a level picked once a member. | `_spec/particle-store.md` section 2: a member's ranges are its object's, and the spheres are one object | partly (a range row a member stands in the cull) | the page store's work |
+| G28 | **A fade between two strides of one member's spheres.** | `geo/geometry/lod-levels.ts` (`LodLevelsValue.fade`): with `ranges`, a mesh's | partly (meshes) | the page store's work |
+| G29 | **Coarse sites with elements draw each site's own color.** | `target/sites.ts:213–228` draws a coarse site as its stride's level, `target/site-color.ts` colors by type or group; by reading, not shown wrong | unknown | the page store's work |
+| G30 | **A posed page is updated in place**, its marks and visibility kept. | `target/paged.ts:1165–1168`: let go and added again | missing | the page store's work, with `slice-6`'s concerns |
+| G31 | **A store's cull settles the same way at each open and after each change**, a turn of the camera included. | a layer drawn or culled by the occlusion of the frame before; not reproduced here | unknown | the page store's work: reproduced first |
+| G32 | **An occluder grid primed under an object's transform.** | `target/representation.ts:1032`: the identity only | missing | the page store's work, with `slice-6`'s TRANSFORM |
+| G33 | **A store's copies colored from a column through a table**, beside a color a target. | `target/store-layers.ts`; to be read at its design | unknown | the page store's work |
+| G34 | **The sphere raster's buffers sized down or released as a scene shrinks.** | `gl/compute/sphere-raster.ts`; to be counted on a device | partly (a dropped object's are released) | the page store's work |
+| G35 | **An object's distance range set without an update of its representation.** | `geo/geometry/base.ts:286`, `:382`: `uLod` from the props alone | missing | the page store's work |

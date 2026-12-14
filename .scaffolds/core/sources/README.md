@@ -111,3 +111,18 @@ The node model's mapping (a head, arguments and attributes); kernel and namespac
 hash's version prefix; history entries, transactions and tags; overlays and overlay documents; activation;
 alternatives; a document's front matter (which spelling, which tag range); the units table; the change class of a
 resolution.
+
+### Outside `repr`
+
+General routines other packages write for themselves, and what a download says when it fails. Line numbers are `master` at `81016e152`.
+
+| # | Need | Evidence | Stands | Work |
+|---|---|---|---|---|
+| C3 | **A keyed, stateless uniform beside `PCG`, and a unit quaternion from keyed draws**: the draw of a key is the same whatever was drawn before it, so a placement edited in part keeps the rest. | `data/util/hash-functions.ts:597` (`pcgHash`), `:609` (`PCG`: each draw depends on the ones before); `math/linear-algebra/3d/quat.ts` has no random rotation | missing | `slice-6` |
+| C4 | **A uniform grid of spheres that takes inserts** (`add`, `overlaps` with a gap) on typed arrays. | `math/geometry/lookup3d/grid.ts:298` (`build`): `GridLookup3D` is built once from all positions | missing | `slice-6` |
+| C5 | **A polyline simplified to a tolerance and resampled by arc length**, in 2D and 3D. | none in `math/geometry` | missing | `slice-6` |
+| C6 | **A ray against a triangle mesh**, the nearest hit and its normal, with a lookup for a large mesh. | `math/geometry/primitives/ray3d.ts:71–136`: spheres and boxes only | missing | `slice-6` |
+| C7 | **A ray marched on a sampled signed-distance grid**: the first zero crossing and the gradient there. | none in `math/geometry` | missing | `slice-6` |
+| C8 | **A download no server answered fails by a named error**, as one answered with a failure does. | `util/data-source.ts:68` (`HttpStatusError`); a rejected `fetch` (`:327–329`) keeps the engine's `TypeError`, told apart by its text alone | partly | `slice-6` |
+| C9 | **A range reader opened with validators to expect, and a size known without reading a page.** | `util/internal/range-pages.ts:394`: the first page is the probe; the validators are said after the open (`util/assets-range.ts:32`), not asked for | partly | none yet: designed with a cache that keeps ranges |
+| C10 | **Sources of an asset composed** (the first that answers, a mirror, an alias, a recorded and a counted one) over `AssetManager`. | none in `util/assets.ts` | missing | none yet: its shape is open |
