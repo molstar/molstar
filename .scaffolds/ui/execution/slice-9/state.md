@@ -13,6 +13,9 @@ Gate 0 answered as recommended; Stage 1 under way, nothing merged.
   merged. Its report: quick tests, type check, lint and format pass; the dark theme and the stories were not looked at.
   To judge at the gate: the bottom row's chips at 800 px beside a docked column (about 16 px).
 
+- 2026-12-14: N46 added to PARTS (the author: "Yes, add it"): a status message's own time as an option of `post`, scaled
+  by the person's setting; no longer default for messages with actions, as Struct\*'s changes carry Undo.
+
 ## Owners
 
 None yet.
@@ -23,11 +26,6 @@ None yet.
 2. Stage 2: the draft's review and the author's answers (GATE 2), then its brief.
 
 ## Blockers and open questions
-
-For the author: N46, a time of its own for a status message, in this work or later. Recommended: in this work, with the
-status line's other items, as an option of `post`, never a longer default for every message with an action: Struct\*'s
-changes carry Undo (`struct/viewer/src/status.ts:204`), and each would stay 20 s. The person's setting (`fadeMs`) still
-scales it.
 
 For the author: a number field emptied shows its default, then takes its old value back on blur; should emptying it
 return it to the default?
