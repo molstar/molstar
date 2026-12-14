@@ -129,7 +129,7 @@ const MaxHalfBits = 0x477fe000;
  * `toHalfFloat` of every value of `array`, into `out` (its first `array.length` values): an order of magnitude faster
  * than a call a value for arrays of millions
  */
-export function toHalfFloatArray(array: Float32Array, out = new Uint16Array(array.length)): Uint16Array {
+export function toHalfFloatArray(array: Float32Array, out: Uint16Array = new Uint16Array(array.length)): Uint16Array {
   const bits = new Uint32Array(array.buffer, array.byteOffset, array.length);
   const { baseTable, shiftTable } = Tables;
   for (let i = 0, il = bits.length; i < il; ++i) {
