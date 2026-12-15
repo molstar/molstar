@@ -10,6 +10,16 @@ here.
 
 ## [Unreleased]
 
+- Fix volume slices: grid slices half a cell off their grid points and their outer cells cut; plane slices not covering
+  the whole volume on uneven cells; a click picking the cell below the nearest; a periodic slice placed from the grid's
+  first cell, not its origin
+- Fix highlighting and selecting a volume or isosurface by instance marking the instance at the loci's position in its
+  list, not the instance itself
+- Fix periodic volumes with an origin or a skewed cell: their unit cells found by dividing translations component by
+  component (a range collapsed to one cell, or NaN), and `volume-instances`' periodic mode counting the origin twice
+- Fix WebGL2 3D textures repeating along their third axis (`TEXTURE_WRAP_R` left at REPEAT): reads at a volume's first
+  and last layers mixed in the other face
+- Fix the bounding sphere of a skewed box (`Sphere3D.fromDimensionsAndTransform`) too small: culled or framed short
 - Fix a CIF core file's space group `P-1` without its number read as `P 1` (the inversion lost) (thanks @Addey34)
 - Fix an image (`ImagePass`) with multi-sampling in mode `temporal` (the default) drawing none of its samples: a blank
   or stale image; an image renders `temporal` as `on`

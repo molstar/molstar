@@ -1846,3 +1846,28 @@ pass too); `Image.create` takes it as an optional argument.
 
 `OverlayHelper.isEnabled` says whether the overlay draws something, and `hasObjects` whether it holds objects, which
 `isEnabled` said. `ShaderManager.getRequired` and `ensureRequired` take the overlay as `{ hasObjects }`.
+
+## Direct volumes from the grid's texture
+
+`createDirectVolume3d` (`@molstar/graphics/repr/volume/direct-volume`) is async: it waits for the grid's texture, one for
+every visual of the grid. Callers `await` it.
+
+## Image sources
+
+`Image` has fields for a second source, the volume's grid texture (`source`, `gridTexture`, `gridDim`, `slab*` and their
+kin; `Image.setVolumeSource`), and its layers a granularity of their own (`uLayerInstanceGranularity`). Code making an
+`Image` by hand takes them from `Image.create` (`source: 'texels'`).
+
+## Volume slices
+
+A volume slice draws each cell whole, centred on its grid point: the picture moves by half a cell, a frame turns about
+the middle of the cells, and `nearest` in frame and plane modes shows each cell's own value where it interpolated. Saved
+states keep their params (`slab` off, `tryUseGpu` on). A slice drawn from the grid's texture picks by cell index: code
+reading its raw group ids reads cells, not texels.
+
+## Bounds of skewed boxes and periodic volumes
+
+`Sphere3D.fromDimensionsAndTransform` encloses all four diagonals of a skewed box (its radius grows for skewed cells).
+`Volume.getPeriodicRange` and `getPeriodicMapping` find unit cells along the grid's axes, with its origin: their results
+change for volumes with an origin or a skewed cell.
+
