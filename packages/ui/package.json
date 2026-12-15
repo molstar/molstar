@@ -347,6 +347,11 @@
       "types": "./lib/shell/view-frame.d.ts",
       "import": "./lib/shell/view-frame.js"
     },
+    "./shell/pane-label": {
+      "molstar-src": "./src/shell/pane-label.tsx",
+      "types": "./lib/shell/pane-label.d.ts",
+      "import": "./lib/shell/pane-label.js"
+    },
     "./stage/empty-stage": {
       "molstar-src": "./src/stage/empty-stage.tsx",
       "types": "./lib/stage/empty-stage.d.ts",
@@ -386,6 +391,16 @@
       "molstar-src": "./src/stage/toolbar-line-subject.tsx",
       "types": "./lib/stage/toolbar-line-subject.d.ts",
       "import": "./lib/stage/toolbar-line-subject.js"
+    },
+    "./stage/stage-card": {
+      "molstar-src": "./src/stage/stage-card.tsx",
+      "types": "./lib/stage/stage-card.d.ts",
+      "import": "./lib/stage/stage-card.js"
+    },
+    "./stage/stage-block": {
+      "molstar-src": "./src/stage/stage-block.tsx",
+      "types": "./lib/stage/stage-block.d.ts",
+      "import": "./lib/stage/stage-block.js"
     },
     "./status/selection-bar": {
       "molstar-src": "./src/status/selection-bar.tsx",
