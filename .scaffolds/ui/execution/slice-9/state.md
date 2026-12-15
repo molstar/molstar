@@ -12,7 +12,11 @@ PARTS's first stage is merged (`482c92183`): quick tests of ui, struct and seq (
 branch. The stage's draft was reviewed by a fresh agent and
 changed for it (what a press and a claim are, idle by the keyboard, the chip's place).
 
-- 2026-12-15: PARTS, strong, builds `briefs/stage.md` (N40–N45) on `shared/parts`.
+- 2026-12-15: PARTS built `briefs/stage.md` (N40–N45), six commits on `shared/parts`; a fresh agent reviews it. Nothing
+  of it is merged. Looked at here from its own Storybook (port 6008): the card under the line on one edge, one radius and
+  shadow; four pane labels 8, 8 from their corners and 36 high, light and dark. At the merge: `packages/ui`'s manifest
+  exports `./stage/stage-card`, `./stage/stage-block`, `./shell/pane-label`. Followup, older than this: in a split the
+  first pane fills to the area's edges and the others are inset by 4 to 6 px.
 
 ## Owners
 
