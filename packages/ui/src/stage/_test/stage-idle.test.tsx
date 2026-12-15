@@ -187,22 +187,28 @@ describe('the stage idle', () => {
   });
 
   it('nothing listens while the app does not let it idle; the view gone, the model keeps none of it', () => {
-    // the notices' observer, the idle view's: one that watches the awake mark
+    // the notices' observer, the idle view's: one that watches the awake mark (spied, not replaced: an observer made
+    // meanwhile elsewhere stays a real one)
+    const ours = new WeakSet<MutationObserver>();
     let made = 0;
     let gone = 0;
-    vi.stubGlobal(
-      'MutationObserver',
-      class {
-        #ours = false;
-        observe(_: Node, o?: MutationObserverInit) {
-          this.#ours = !!o?.attributeFilter?.includes('data-msui-stage-awake');
-          if (this.#ours) made++;
-        }
-        disconnect() {
-          if (this.#ours) gone++;
-        }
-      },
-    );
+    const observe = MutationObserver.prototype.observe;
+    const disconnect = MutationObserver.prototype.disconnect;
+    vi.spyOn(MutationObserver.prototype, 'observe').mockImplementation(function (
+      this: MutationObserver,
+      node: Node,
+      o?: MutationObserverInit,
+    ) {
+      if (o?.attributeFilter?.includes('data-msui-stage-awake')) {
+        ours.add(this);
+        made++;
+      }
+      observe.call(this, node, o);
+    });
+    vi.spyOn(MutationObserver.prototype, 'disconnect').mockImplementation(function (this: MutationObserver) {
+      if (ours.has(this)) gone++;
+      disconnect.call(this);
+    });
     const s = mount();
     expect([made, gone]).toEqual([1, 0]);
     s.model.setMayIdle(false);
