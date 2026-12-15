@@ -95,9 +95,12 @@ function strip(options: { axis?: 'x' | 'y'; grip?: boolean; async?: boolean } = 
   const marks = () => [...list.children].map((c) => c.getAttribute('data-drop'));
   return { list, item, send, order, marks, moves, dispose, answer: () => answer(), ids };
 }
-const own = HTMLElement.prototype.getBoundingClientRect;
+// put back as it was: HTMLElement inherits the method (from Element), so the stub is deleted, never assigned back,
+// which would shadow a later file's stub on Element's for the worker's files after this one
+const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getBoundingClientRect');
 afterEach(() => {
-  HTMLElement.prototype.getBoundingClientRect = own;
+  if (own) Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', own);
+  else delete (HTMLElement.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect;
 });
 
 const key = (el: Element, k: string, init: KeyboardEventInit = {}) => {
