@@ -26,7 +26,11 @@ this round.
 Items 5 and 6 built (`cd3e98603`, `1c5b1c565`): a moved plane 0.04 to 0.06 ms at 256³ (the CPU image 6 to 48 ms); the slab
 at 63 samples within 3 ms at 1600 × 1000 on Dawn. A fresh agent reviews `aa3d0c9cb..1c5b1c565`; the lane builds what
 the draft asks and they left out (the count of marks, layers by instance past a bound, a saved state's test, periodic
-volumes from the texture). The WebGL2 shaders were never compiled here. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
+volumes from the texture). Its second round (`9d2e7319b`, `4e8efc470`): the count of marks, layers by instance past 2^24 cell-instances, a
+saved state's test; periodic volumes stay on the CPU image, a rule with its reason. The WebGL2 shaders run by hand in
+headless Chrome (ANGLE on Metal) found a 3D texture's `TEXTURE_WRAP_R` left at REPEAT, fixed; it is in the base too, so
+a line in the root `CHANGELOG.md` at the merge (direct volumes at their faces, not looked at). The review of
+`aa3d0c9cb..1c5b1c565` runs; the second round is read after it. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
 and 28 medium fail, all said to fail on the base too, four of them only after the GPU surfaces' files in one worker (the
 order of files). For the changelogs at the merge: item 1's bugs and the marks by instance are in 5.x too.
 
