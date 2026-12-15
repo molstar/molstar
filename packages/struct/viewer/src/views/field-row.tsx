@@ -16,8 +16,8 @@ import { Select } from '@molstar/ui/components/select/select';
 import type { Child } from '@molstar/ui/dom';
 
 /**
- * A labelled row of the form's columns, on the section's inset: a bare `FormGroup` row has no padding of its own (a
- * `ParamsForm` pads its rows, the group's other children, the `ViewRow`s, pad themselves).
+ * A labelled row of the form's columns, on the section's inset wherever it is (a `FormGroup` pads a row of its own as it
+ * is; one inside another element of the section is padded here).
  */
 export function FieldRow(props: { label: string; children: Child }) {
   const el = (<Row head={props.label}>{props.children}</Row>) as HTMLElement;

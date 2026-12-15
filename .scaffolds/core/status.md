@@ -38,3 +38,6 @@ writing at scale, built and gated; its fold-back applied (item 8 of the guide). 
 pinch, from the graphics scaffold's needs: built and merged, I1 as an `isPinch` flag (the author's answer), at its last gate (the author's end review). A next `repr` plan starts from `packages/core/TODO.md`'s Repr items, and with item 8: a spelling's draft tables every place a node sits before
 Gate 0, a speed-up keeps its predecessor as the oracle, heavy rows run while no sibling work runs one, and an export
 finds its copies across the workspace. After the merge, Seq\*'s private `under` moves onto `isUnder` (its session).
+
+`slice-6`, at its Gate 0 (`execution/slice-6/plan.md`): geometry to share (C3–C7) and an error for a download no server
+answered (C8).

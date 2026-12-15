@@ -43,11 +43,17 @@ export function aliases(c: { alias?: string | readonly string[] }): readonly str
   return c.alias === undefined ? [] : typeof c.alias === 'string' ? [c.alias] : c.alias;
 }
 
+/** Whether the menu may list it (commands §4.3). */
+export function isListed(c: CommandDefinition<any>): boolean {
+  return c.listed !== false;
+}
+
 export function queryCommands<Ctx>(
-  all: readonly CommandDefinition<Ctx>[],
+  commands: readonly CommandDefinition<Ctx>[],
   text: string,
   source: QuerySource<Ctx>,
 ): CommandQuery<Ctx> {
+  const all = commands.filter(isListed);
   const q = text.trim();
   const lower = text.toLowerCase().trimStart().replace(/\s+/g, ' ');
   const direct = directAlias(all, lower, source);
@@ -73,7 +79,7 @@ export function queryCommands<Ctx>(
     const recent: CommandMatch<Ctx>[] = [];
     for (const id of source.recents) {
       const c = source.byId.get(id);
-      if (c && !seen.has(id)) {
+      if (c && isListed(c) && !seen.has(id)) {
         seen.add(id);
         recent.push(source.match(c));
       }

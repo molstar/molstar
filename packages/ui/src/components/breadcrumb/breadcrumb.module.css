@@ -26,7 +26,8 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  height: var(--msui-row);
+  /* a row, or its host's button height (the toolbar line's 28) */
+  height: var(--msui-button-height, var(--msui-row));
   padding: 0 var(--msui-space-1);
   border: 0;
   border-radius: var(--msui-radius-md);

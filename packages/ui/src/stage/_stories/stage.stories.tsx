@@ -21,6 +21,8 @@ import { GlassEmptyMark } from '../glass-empty-mark.js';
 import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
+import { BottomRowDemo } from './bottom-row.js';
+import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
 
 const meta: Meta = { title: 'Stage/Stage' };
@@ -267,6 +269,28 @@ export const StatusAndChips: StoryObj = {
     }),
 };
 
+/**
+ * The bottom row beside a docked column (stage §2, who yields), at 560, 800, 1000 and 1440: the chips are cut first, to
+ * their first characters and no more, then the status (hover it: whole), never the corner's toolbar; short of room for
+ * that, the status has a row of its own, then whole chips go (560). With room for all the chips are in the middle. The
+ * last two keep 160 px of the middle clear (`reserve`).
+ */
+export const BottomRow: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; gap: var(--msui-space-3); padding: var(--msui-space-3);">
+        <BottomRowDemo width={560} message="short" />
+        <BottomRowDemo width={800} message="long" />
+        <BottomRowDemo width={800} message="short" />
+        <BottomRowDemo width={1000} message="long" />
+        <BottomRowDemo width={1440} message="long" />
+        <BottomRowDemo width={1440} message="short" />
+        <BottomRowDemo width={800} message="long" reserve={160} />
+        <BottomRowDemo width={1440} message="long" reserve={160} />
+      </div>
+    )),
+};
+
 /** Playback: a deck top-left, under a band (a tour's steps, a timed animation, a simulation without an end). */
 export const Playback: StoryObj = {
   render: () =>
@@ -300,3 +324,18 @@ export const Playback: StoryObj = {
       );
     }),
 };
+
+/**
+ * A card at the top left, the last of the lead, and the chrome going idle while it plays.
+ *
+ * Try: step with the card's arrows; fold it and close it; turn the deck on; turn Long text on and scroll it; drag First
+ * past Second in the card and press Escape in mid drag; narrow the stage to its least. Press Play and leave the pointer
+ * still over the canvas for 3 s, then move it; again with Keep the caption off; while idle press Tab.
+ *
+ * What should happen: the card is under the line, and under the deck where there is one; every block is as high as the
+ * line's; a long text scrolls in the room above the bottom row; Escape in mid drag leaves the card open, and closes it
+ * after; under 480 px wide the card is its title alone until it is unfolded. Playing, the line, the deck, the bottom row
+ * and the corner fade together after 3 s, the caption staying where it was (or fading with them); a move, a key or the
+ * pointer resting on the chrome brings everything back, and Tab lands in the chrome.
+ */
+export const Card: StoryObj = { render: () => story(() => <StageCardDemo />) };

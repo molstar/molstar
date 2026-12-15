@@ -74,7 +74,7 @@ export const CameraHelperParams = {
       on: PD.Group(ScaleLineParams),
       off: PD.Group({}),
     },
-    { cycle: true, description: 'Show a scale line: a length in Å at the camera target (`ScaleLine`)' },
+    { cycle: true, description: 'Show a scale line: a length at the camera target (`ScaleLine`)' },
   ),
 };
 export type CameraHelperParams = typeof CameraHelperParams;

@@ -131,6 +131,45 @@ export const FailedCommand: StoryObj = {
     }),
 };
 
+/**
+ * A message that offers something to read and answer (status §1, its own time): it stays 20 s, its ring as slow, held
+ * while hovered or focused; beside it a routine one, with an Undo, that goes after 3 s.
+ */
+export const MessageOffer: StoryObj = {
+  render: () =>
+    story(() => {
+      const status = new StatusModel();
+      onCleanup(() => status.retire());
+      const offer = () =>
+        status.post('A newer copy of the notes is in the archive', 'info', {
+          ms: 20000,
+          actions: [
+            { label: 'Open it', run: () => status.post('Opened the newer copy', 'success') },
+            { label: 'Compare', run: () => status.post('Showed what changed', 'success') },
+          ],
+        });
+      offer();
+      return (
+        <div style={page}>
+          <Stage>{(box) => <Line status={status} onOpenLog={() => {}} returnFocus={box} />}</Stage>
+          <div style={row}>
+            <Button onClick={offer}>Offer</Button>
+            <Button
+              onClick={() =>
+                status.post('Renamed the layer', 'success', {
+                  actions: [{ label: 'Undo', icon: 'undo-2', run: () => status.post('Undone') }],
+                })
+              }
+            >
+              Routine
+            </Button>
+          </div>
+          <Note>The offer stays 20 s, the routine one 3 s; hover either: its ring and its time hold.</Note>
+        </div>
+      );
+    }),
+};
+
 /** A line of its own: dismissed after its time, a ring around its ✕ counting it down, held while hovered. */
 export const StatusPill: StoryObj = {
   render: () =>
@@ -248,6 +287,31 @@ export const TaskPillsNarrow: StoryObj = {
             </div>
           ))}
           <Note>Three widths: the label cuts first, to its first word; then the words shrink to an ellipsis.</Note>
+        </div>
+      );
+    }),
+};
+
+/**
+ * A message in a narrow line (status §2): cut, its tip says it whole with its detail, then "Show the problems in the
+ * log"; in the wide one, where nothing is cut, the tip is the press's alone. Hover each.
+ */
+export const MessageNarrow: StoryObj = {
+  render: () =>
+    story(() => {
+      const status = new StatusModel();
+      onCleanup(() => status.retire());
+      status.post('The archive has no entry under this name', 'error', {
+        detail: 'Try its older id, or search by title',
+      });
+      return (
+        <div style={page}>
+          {[560, 280].map((width) => (
+            <div style={`width: ${width}px;`}>
+              <Stage>{(box) => <Line status={status} onOpenLog={() => {}} returnFocus={box} />}</Stage>
+            </div>
+          ))}
+          <Note>Two widths: whole, and cut (hover the message).</Note>
         </div>
       );
     }),

@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { Vec3 } from '../../linear-algebra/3d/vec3.js';
+import { Mat4 } from '../../linear-algebra/3d/mat4.js';
 import { Box3D } from '../primitives/box3d.js';
 import { Sphere3D } from '../primitives/sphere3d.js';
 
@@ -99,5 +100,21 @@ describe('Sphere3D', () => {
     // a sphere copied into itself keeps its points
     Sphere3D.copy(s, s);
     expect(s.extrema).toEqual(points);
+  });
+
+  it('from dimensions and a transform is around all corners, whichever diagonal of a skewed box is the longest', () => {
+    const dimensions = Vec3.create(4, 5, 6);
+    for (const [b, c] of [
+      [Vec3.create(0, 1, 0), Vec3.create(0, 0, 1)],
+      [Vec3.create(0.8, 0.6, 0), Vec3.create(0, 0, 1)],
+      [Vec3.create(-0.8, 0.6, 0), Vec3.create(0, 0, 1)],
+      [Vec3.create(0.8, 0.6, 0), Vec3.create(-0.8, 0, 0.6)],
+      [Vec3.create(-0.8, 0.6, 0), Vec3.create(0.8, 0, 0.6)],
+    ]) {
+      const transform = Mat4.fromBasis(Mat4(), Vec3.create(1, 0, 0), b, c);
+      const s = Sphere3D.fromDimensionsAndTransform(Sphere3D(), dimensions, transform);
+      const distances = s.extrema!.map((p) => Vec3.distance(p, s.center));
+      expect(s.radius).toBeCloseTo(Math.max(...distances), 6);
+    }
   });
 });

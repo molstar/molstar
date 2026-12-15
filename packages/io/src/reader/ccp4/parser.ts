@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Task, type RuntimeContext } from '@molstar/core/task';
@@ -147,7 +148,7 @@ function getCcp4DataType(mode: number) {
     case 4:
       throw new Error('mode 4 unsupported, complex 32-bit reals');
     case 6:
-      TypedArrayValueType.Uint16;
+      return TypedArrayValueType.Uint16;
     case 16:
       throw new Error('mode 16 unsupported, unsigned char * 3 (for rgb data, non-standard)');
   }
@@ -180,7 +181,7 @@ async function parseInternal(file: FileHandle, size: number, ctx: RuntimeContext
   const byteCount = count * elementByteSize;
 
   const buffer = createTypedArrayBufferContext(count, valueType);
-  readCcp4Slices(header, buffer, file, offset, byteCount, littleEndian);
+  await readCcp4Slices(header, buffer, file, offset, byteCount, littleEndian);
 
   const result: Ccp4File = { header, values: buffer.values, name: file.name };
   return result;
@@ -191,7 +192,7 @@ export function parseFile(file: FileHandle, size: number) {
     try {
       return Result.success(await parseInternal(file, size, ctx));
     } catch (e) {
-      return Result.error(e);
+      return Result.error(e instanceof Error ? e.message : String(e));
     }
   });
 }

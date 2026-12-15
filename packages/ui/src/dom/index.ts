@@ -35,7 +35,7 @@ export {
 export { type DropTargetOptions, dragHasFiles, dropTarget } from './drop-target.js';
 export { Kept } from './kept.js';
 export { type LongPressOptions, longPress } from './long-press.js';
-export { activeElement, eventTarget, isEditable, isInside } from './events.js';
+export { activeElement, eventTarget, InteractiveSelector, isEditable, isInside } from './events.js';
 export {
   deepActiveElement,
   focusables,
@@ -59,6 +59,7 @@ export {
   requestFrame,
   requestFrameCallback,
 } from './frame.js';
+export { type DragEscape, dragEscape } from './drag-escape.js';
 export { DomHost } from './host.js';
 export type {
   Child,
@@ -96,6 +97,7 @@ export {
 } from './scope.js';
 export {
   type DragHandlers,
+  type DragOptions,
   drag,
   frame,
   frames,

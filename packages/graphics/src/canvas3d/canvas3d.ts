@@ -1763,6 +1763,9 @@ namespace Canvas3D {
 
       const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated, plan, outputOnly);
 
+      // a frame without the overlay: its next pick tests no depths of an earlier view
+      if (didRender && !helper.overlay.isEnabled) helper.overlay.clearOccluder();
+
       if (didRender && retiredPasses) {
         retiredPasses.dispose();
         retiredPasses = undefined;
@@ -1882,6 +1885,21 @@ namespace Canvas3D {
       until.then(release, release);
     }
 
+    /** whether the last frame drew the overlay (`OverlayHelper.isEnabled`) */
+    let overlayDrawn = false;
+    /** whether the frames with and without the overlay were prepared (`prepare`) since the last commit */
+    let overlayPrepared = false;
+    /**
+     * The overlay drawn from the next frame on, or no more: other passes and targets, also of the scene. Nothing else asks
+     * for them where a state alone changed, so the frames wait for what was not prepared yet instead of skipping it
+     */
+    function syncOverlayDrawn() {
+      const drawn = helper.overlay.isEnabled;
+      if (drawn === overlayDrawn) return;
+      overlayDrawn = drawn;
+      if (!overlayPrepared) holdFramesUntilPrepared();
+    }
+
     /**
      * `inFlight`: also while work started before is pending, which may be what the frames need (an update whose
      * pipelines `prepareObjects` requested while it built)
@@ -1894,6 +1912,7 @@ namespace Canvas3D {
       const { pending } = graphics.resources;
       const trackedCount = pending.trackedCount;
       preparer.prepare();
+      overlayPrepared = true;
       if (pending.trackedCount === trackedCount && !(inFlight && !pending.isReady())) return;
       // the work pending once prepared (what the props need, requested by the prepare), not what is tracked after:
       // waiting until nothing is pending (`whenReady`) never settled while a trajectory played (each frame's reads),
@@ -1930,6 +1949,7 @@ namespace Canvas3D {
 
     function draw(options?: { force?: boolean; isSynchronous?: boolean; xrFrame?: XRFrame; plan?: ViewPlan }) {
       if (drawPaused || isContextLost) return false;
+      syncOverlayDrawn();
       if (propsPreparing > 0 || commitHolding > 0 || !shaderManager.finalizeRequired(options?.isSynchronous)) {
         forceNextRender = true;
         return false;
@@ -2188,8 +2208,13 @@ namespace Canvas3D {
       commitAlone = false;
       // after the scene: a representation moved between the layers is removed from the scene (its renderable disposed,
       // with resources it may share with the new one) before the overlay creates its renderable
+      const overlayCommitted = helper.overlay.scene.needsCommit;
       const overlayChanged = commitOverlay();
       if (sceneChanged || overlayChanged) {
+        overlayPrepared = false;
+        // what a commit adds is waited for as it compiles (below), an object of the overlay as one of the scene; one
+        // shown by its state beside a commit of the scene alone is not added by it (`syncOverlayDrawn`)
+        if (overlayCommitted) overlayDrawn = helper.overlay.isEnabled;
         preparer.releasePreparedObjects();
         // frames held for the props (`holdFramesUntilPrepared`) wait for the new scene too: the hold's prepare had the
         // previous one, so the first frame after it would compile (and skip) the draws of what was added meanwhile;
@@ -2216,6 +2241,8 @@ namespace Canvas3D {
     function commitOverlay() {
       // every tick: no arrays made
       let changed = commitLayerScene(helper.overlay.scene);
+      // the frames with and without it, before a state shows or hides it
+      if (changed) preparer.scheduleWarmUp();
       const screens = helper.screen.scenes;
       for (let i = 0, il = screens.length; i < il; ++i) changed = commitLayerScene(screens[i]) || changed;
       return changed;
@@ -2872,10 +2899,13 @@ namespace Canvas3D {
           passes.set,
           effects,
           () => {
-            if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return applyChangedValues();
-            commit(true);
-            applyChangedValues();
-            return true;
+            const committing = scene.needsCommit || helper.overlay.scene.needsCommit;
+            if (committing) commit(true);
+            const changed = applyChangedValues();
+            // marks no frame applied yet (a canvas without frames, headless): in the image, and in the next frame
+            const marked = marks.pending && marks.resolve();
+            if (marked) requestDraw();
+            return committing || changed || marked;
           },
         );
         imagePasses.add(new WeakRef(pass));

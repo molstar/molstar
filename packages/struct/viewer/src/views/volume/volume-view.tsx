@@ -83,8 +83,10 @@ function PickedColor(props: {
 /** A slice's plane: Axis (X | Y | Z) and Position (a slider and a field, of the grid's planes along it). */
 function SlicePlane(props: { m: VolumeReprModel }) {
   const { m } = props;
+  // shown while there is a slice, never remade by its value: each move of a drag is a new one, and a row remade
+  // mid-drag cancels the press's transaction (params §4)
   return (
-    <Show when={m.slice}>
+    <Show when={derive(m.slice, (s) => s !== undefined)}>
       {() => (
         <ViewStack gap="blocks">
           <div class="msui-block" style="display: grid;">

@@ -263,6 +263,26 @@ describe('Toolbar: a caption and a badge as one item', () => {
     t.dispose();
   });
 
+  it('is a square button while its caption is empty, a captioned one as it has words', () => {
+    const caption = state('');
+    const t = mount({
+      groups: [{ id: 'g', items: [{ id: 'a', icon: 'rotate-3d', title: 'Rotate', badge: 'box', caption }] }],
+    });
+    const a = t.button('Rotate');
+    const words = a.querySelector<HTMLElement>('[data-tip-part]')!;
+    expect(a.hasAttribute('data-captioned')).toBe(false);
+    expect(words.hidden).toBe(true);
+    expect(a.getAttribute('aria-label')).toBe('Rotate');
+    caption.set('Box');
+    flush();
+    expect(a.hasAttribute('data-captioned')).toBe(true);
+    expect(words.hidden).toBe(false);
+    caption.set('');
+    flush();
+    expect(a.hasAttribute('data-captioned')).toBe(false);
+    t.dispose();
+  });
+
   it('its face changing keeps the badge (the icon is replaced, not the badge)', () => {
     const face = new State<ToolbarFace>({ icon: 'rotate-3d', title: 'Rotate' });
     const t = mount({

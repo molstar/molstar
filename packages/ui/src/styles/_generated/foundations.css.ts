@@ -317,6 +317,32 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     bottom: -1px;
   }
 
+  .msui-reorder-x > [data-drop]:after {
+    width: 2px;
+    height: auto;
+    inset-block: 0;
+    inset-inline: auto;
+  }
+
+  .msui-reorder-x > [data-drop="before"]:after {
+    left: calc(-1px - var(--msui-reorder-gap, 0px) / 2);
+  }
+
+  .msui-reorder-x > [data-drop="before"]:first-child:after {
+    left: 0;
+  }
+
+  .msui-reorder-x > [data-drop="after"]:after {
+    right: 0;
+  }
+
+  @media (hover: none) {
+    .msui-reorder > * {
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+  }
+
   [data-paint] {
     outline: 2px solid var(--msui-accent);
     outline-offset: -2px;

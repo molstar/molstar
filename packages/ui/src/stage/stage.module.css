@@ -23,6 +23,7 @@
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
   --msui-stage-bottom-height: 0px;
+  --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
   --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
 
   position: relative;
@@ -51,6 +52,11 @@
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: -2px;
+  }
+
+  /* a tool's cursor (stage §3.4), over the canvas's own */
+  &[data-tool-cursor] * {
+    cursor: inherit !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -98,13 +104,15 @@
 
 /* A line (stage §2): a slot's items side by side, never wrapped nor overlapping; what does not fit is cut (clipped, its
    text with an ellipsis, whole on hover: `data-tip-overflow`, marked by the stage), the first item first. The clip keeps
-   a margin for shadows and focus rings. `:where`: a component's own rules win. */
+   a margin for shadows and focus rings: a floating shadow's reach (12), an item's at most the gap to the next (8), in
+   plain px, as Chrome drops an `overflow-clip-margin` with a `calc()` (the space tokens are) and then cuts the shadow
+   square. `:where`: a component's own rules win. */
 :where(.line) {
   display: flex;
   flex-wrap: nowrap;
   min-width: 0;
   overflow: clip;
-  overflow-clip-margin: var(--msui-space-2);
+  overflow-clip-margin: 12px;
   white-space: nowrap;
 }
 
@@ -112,7 +120,7 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: clip;
-  overflow-clip-margin: var(--msui-space-1);
+  overflow-clip-margin: 8px;
   text-overflow: ellipsis;
 }
 
@@ -178,6 +186,8 @@
     var(--msui-stage-edge)
   );
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
+  /* a share of its width is a share of the stage's (the card's) */
+  container-type: inline-size;
   display: flex;
   align-items: flex-start;
   gap: var(--msui-space-2);
@@ -193,44 +203,63 @@
   justify-items: start;
   gap: var(--msui-space-2);
   min-width: 0;
+  /* the room above the bottom row, its height definite: an item that scrolls (the card) shrinks to what is left */
+  align-self: stretch;
+  align-content: start;
 }
 
 :where(.lead) > * {
   max-width: 100%;
   min-width: 0;
   overflow: clip;
-  overflow-clip-margin: var(--msui-space-1);
+  overflow-clip-margin: 8px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The bottom bar: status | chips | corner, on the stage's edge; each column as wide as its content allows. */
+/* The bottom bar: status | chips | corner, on the stage's edge. The columns never overlap: the corner its width always,
+   the status its words, the chips what is left (cut first, never under `--msui-stage-chips-least`, the sum of the least
+   each may be), and with room for all the two sides equal, so the chips are in the middle. A size container: the
+   status's most is the row less the corner and the middle (their widths written by the stage). */
 .bottom {
+  container-type: inline-size;
   position: absolute;
   /* Clear of what covers the stage's edges and its bottom corners (`insets`: docked parts, a shell's shared chrome). */
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
   bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(var(--msui-stage-middle), auto) minmax(max-content, 1fr);
   grid-template-areas: "status chips corner";
   align-items: end;
   gap: var(--msui-space-2);
   pointer-events: none;
 }
 
-/* The bottom left: one line, cut before the corner (which never yields). */
+/* The bottom left: one line, cut where the corner and the middle's least leave it no more. */
 .status {
+  --msui-stage-status-most: calc(
+    100cqi -
+    var(--msui-stage-corner-width, 0px) -
+    var(--msui-stage-middle) -
+    2 *
+    var(--msui-space-2)
+  );
+
   grid-area: status;
+  max-width: var(--msui-stage-status-most);
   align-items: end;
   gap: var(--msui-space-1);
   min-width: 0;
 }
 
+/* The row's middle kept clear (`reserve`): the status stops at its side of it, never pushing it off the middle. */
+.stage[data-reserve] .status {
+  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
+}
+
 .chips {
   grid-area: chips;
-  min-width: var(--msui-stage-reserve, 0px);
-  display: flex;
   justify-content: center;
   gap: var(--msui-space-1);
 }
@@ -262,6 +291,10 @@
   & > * {
     pointer-events: auto;
   }
+
+  &:empty {
+    margin-right: 0;
+  }
 }
 
 /* The corner's toolbar. Hidden by the app (`toolbarShown` false: a stage that is not the active one): faded out and
@@ -292,10 +325,16 @@
   grid-template-areas:
     "status status"
     "chips corner";
+
+  & > .status {
+    max-width: none;
+  }
 }
 
-/* Compact (`StageModel.compact`, its `compactWidth`): the status on a row of its own above the chips and the corner. */
-.stage[data-compact] {
+/* Compact (`StageModel.compact`, its `compactWidth`), or no room on one row for the corner, the chips as narrow as they
+   may be and a least of the status (`data-stacked`, measured by the stage): the status on a row of its own above the
+   chips and the corner. */
+.stage:is([data-compact], [data-stacked]) {
   .bottom {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -303,9 +342,37 @@
       "chips corner";
   }
 
+  .status {
+    max-width: none;
+  }
+
   .chips {
-    min-width: 0;
     justify-content: flex-start;
+  }
+}
+
+/* Idle (`StageModel.idle`, stage §2): the line, the lead, the bottom row and the corner fade and take no pointer, all
+   at once, each keeping its place; an item that stays (`data-msui-stage-stays`, a caption) stays. Opacity only: all of
+   it is still in the tab order and read, and a focus coming to it ends idle. Back at once. */
+.toolbar > *,
+.lead > *,
+.status > *,
+.chips > *,
+.row > *,
+.tools {
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+}
+
+.stage[data-idle] {
+  & :is(.toolbar, .lead, .status, .chips, .row) > :not([data-msui-stage-stays]),
+  & .tools {
+    opacity: 0;
+    transition: opacity var(--msui-exit);
+
+    &,
+    & * {
+      pointer-events: none;
+    }
   }
 }
 
@@ -362,7 +429,7 @@
   flex: none;
 }
 
-/* First on the toolbar line (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
+/* On the toolbar line, after the options (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
    other segments yield to it). */
 .hint[data-placement="line"] {
   position: relative;
@@ -377,6 +444,36 @@
 
   & .hintText {
     white-space: nowrap;
+  }
+
+  /* its end as the line's other buttons: the block's height less its pad */
+  & > button {
+    --msui-button-height: calc(7 * var(--msui-unit));
+
+    padding-inline: var(--msui-space-2);
+    border-radius: var(--msui-radius-md);
+  }
+
+  /* its modes bare in the block, the line's buttons: no well of their own, the one on drawn as a tool is */
+  & .hintModes {
+    --msui-segmented-height: calc(7 * var(--msui-unit));
+    --msui-segmented-pad: 0px;
+
+    margin-inline-start: calc(-1 * var(--msui-space-2));
+  }
+
+  & [role="radiogroup"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  & [role="radio"] {
+    border-radius: var(--msui-radius-md);
+
+    &[aria-checked="true"] {
+      background: var(--msui-control-active);
+      box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
+    }
   }
 }
 

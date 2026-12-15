@@ -12,6 +12,7 @@
 // and a change of the commands stales it only when the shown groups move: its own publish is a change of the commands,
 // so either would make it again in a microtask, for ever, while the lists are wanted.
 
+import { isListed } from '@molstar/ui/commands/query';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import type { StructCommandManager } from './table.js';
 
@@ -78,13 +79,14 @@ export class MenuGroups {
     this.#lazy.stale();
   }
 
-  /** The groups shown now: each holding at least `min` commands at any depth, or a shared argument. */
+  /** The groups shown now: each holding at least `min` commands the menu lists at any depth, or a shared argument. */
   shown(): CommandGroup[] {
     const groups = this.#groups;
     if (this.#min <= 1) return [...groups];
     const byId = new Map(groups.map((g) => [g.id, g]));
     const counts = new Map<string, number>();
     for (const c of this.#manager.commands.value) {
+      if (!isListed(c)) continue;
       // up the parents, once each (a cycle stops at the first group seen again)
       const seen = new Set<string>();
       for (let g = c.group === undefined ? undefined : byId.get(c.group); g && !seen.has(g.id); ) {

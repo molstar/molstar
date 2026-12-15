@@ -34,7 +34,7 @@ export type StatusMessage = LogEntry & {
   readonly kind: StatusKind;
   readonly scope?: string;
   readonly actions?: readonly StatusAction[];
-  /** How long it stays on show (ms, status §1: `messageMs`); none for an error (it stays). */
+  /** How long it stays on show (ms, status §1: `messageMs`, or as posted); none for an error (it stays). */
   readonly ms?: number;
 };
 
@@ -56,6 +56,13 @@ export interface StatusPostOptions {
    */
   readonly costly?: boolean;
   /**
+   * How long this one stays (ms at the default setting, scaled by the person's: status §1), in place of `messageMs`'s
+   * time. For a message whose actions are an offer to read and answer ("Open the newer copy?", about 20 s). Not for a
+   * routine one that only carries an Undo: it would stay long after it was read (`costly` is for a step whose Undo
+   * matters more). Ignored for an error (it stays) and unless positive and finite.
+   */
+  readonly ms?: number;
+  /**
    * Said (default true); false: shown (and logged) only, not said (status §1: the part it came from said the same
    * words, a help view's key change, so one path speaks).
    */
@@ -72,6 +79,15 @@ export const DefaultFadeMs = 3000;
 export function messageMs(base: number, text: string, costly = false): number {
   const reading = Math.max(0, text.length - 60) * 40;
   return Math.round(Math.min(base * 3, base * (costly ? 2 : 1) + reading));
+}
+
+/** The longest time a timer takes (a longer one would run out at once). */
+const MostMs = 2 ** 31 - 1;
+
+/** How long a message posted with its own time stays (status §1): `ms` scaled by the person's setting; none if unfit. */
+function ownMs(base: number, ms: number | undefined): number | undefined {
+  if (ms === undefined || !Number.isFinite(ms) || ms <= 0) return undefined;
+  return Math.min(MostMs, Math.round((ms * base) / DefaultFadeMs));
 }
 
 export interface StatusTask {
@@ -239,7 +255,7 @@ export class StatusModel extends ReactiveModel {
   }
 
   /**
-   * Shows a message (it fades after `fadeMs` unless an error), says it, and writes it into the log. `scope`: what it
+   * Shows a message (it fades after its time, `messageMs` or its own `ms`, unless an error), says it, and writes it into the log. `scope`: what it
    * is about (status §1: the line of that scope shows it; the app maps scopes to its parts, a pane each). `actions`:
    * what it offers (status §1), each run dismissing it unless the run posts again.
    */
@@ -268,7 +284,8 @@ export class StatusModel extends ReactiveModel {
           }),
         )
       : undefined;
-    const ms = kind === 'error' ? undefined : messageMs(this.#fadeMs, text, options.costly);
+    const ms =
+      kind === 'error' ? undefined : (ownMs(this.#fadeMs, options.ms) ?? messageMs(this.#fadeMs, text, options.costly));
     const message: StatusMessage = {
       ...entry,
       ...(options.scope === undefined ? {} : { scope: options.scope }),

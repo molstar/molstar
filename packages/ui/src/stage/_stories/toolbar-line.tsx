@@ -68,7 +68,7 @@ const MaxWidth = 1280;
  * too: its box is named, so a press focuses it. The line is given the stage's width as its free width (no
  * insets here), and the stage its size, so the fit follows the control with or without layout.
  */
-export function ToolbarLineDemo(props: { width?: number; idleHideMs?: number }) {
+export function ToolbarLineDemo(props: { width?: number }) {
   const width = new State(props.width ?? 1040);
   const stage = new StageModel({ empty: false, background: 'var(--msui-surface-sunken)' });
   onCleanup(() => stage.dispose());
@@ -178,7 +178,6 @@ export function ToolbarLineDemo(props: { width?: number; idleHideMs?: number }) 
               view={demoView()}
               chip={{ tool: chip, onDone: () => tool.set('select') }}
               width={width}
-              {...(props.idleHideMs === undefined ? {} : { idleHideMs: props.idleHideMs })}
             />
           }
         />

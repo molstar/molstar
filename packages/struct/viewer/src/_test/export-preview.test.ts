@@ -257,14 +257,16 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     await plugin.settle();
     const runs: string[] = [];
     const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
-    let done!: () => void;
+    let done: (() => void) | undefined;
     const task = plugin.runTask('A video', () => new Promise<void>((r) => (done = r)), { holds: true });
+    // the task's work starts once its runner is loaded (a dynamic import: slow the first time in a worker)
+    await until(() => done !== undefined);
     await plugin.commands.run('camera.reset', {} as never);
     await until(() => m.preview.value === 'stale');
     await wait(40);
     expect(runs).toEqual([]);
     expect(m.preview.value).toBe('stale');
-    done();
+    done!();
     await task;
     await until(() => runs.length === 1 && m.preview.value === 'settled');
     await plugin.settle();

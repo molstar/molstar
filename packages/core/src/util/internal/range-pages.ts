@@ -11,6 +11,7 @@ import { type AssetRange, AssetRangeError, type AssetRangeReader, type RangeRead
 import { checkMaxBytes, HttpStatusError, SizeLimitExceeded } from '../data-source.js';
 import { RUNNING_IN_NODEJS } from '../nodejs-shims.js';
 import { fileUrlPath, getFS } from './fs.js';
+import { networkError, requestError } from './network-error.js';
 
 // The range reads' implementation (`_spec/assets.md` §10): `DefaultAssetManager.openRange`'s page stores
 // (`defaultRanges`) and `openRanges`' whole-asset fallback (`wholeReader`). Not published (`./util/internal/*` is not
@@ -353,8 +354,16 @@ function storeReader(store: PageStore): AssetRangeReader {
   };
 }
 
-/** The bytes of a response body, at most `limit` (`over` is thrown past it, also on a declared length over it). */
-async function readBody(response: Response, limit: number, over: () => Error): Promise<Uint8Array> {
+/**
+ * The bytes of a response body, at most `limit` (`over` is thrown past it, also on a declared length over it); a body
+ * that breaks off throws what `failure` makes of its error.
+ */
+async function readBody(
+  response: Response,
+  limit: number,
+  over: () => Error,
+  failure: (e: unknown) => unknown,
+): Promise<Uint8Array> {
   const declared = Number(response.headers.get('Content-Length') ?? Number.NaN);
   const encoded = (response.headers.get('Content-Encoding') ?? 'identity') !== 'identity';
   if (!encoded && Number.isSafeInteger(declared) && declared > limit) {
@@ -365,7 +374,9 @@ async function readBody(response: Response, limit: number, over: () => Error): P
   let loaded = 0;
   const reader = response.body?.getReader();
   while (reader) {
-    const next = await reader.read();
+    const next = await reader.read().catch((e) => {
+      throw failure(e);
+    });
     if (next.done) break;
     if (loaded + next.value.length > limit) {
       await reader.cancel().catch(() => {});
@@ -400,15 +411,20 @@ type Net = Pick<RangeReadOptions, 'credentials' | 'redirect' | 'maxBytes'>;
 function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: number, onEmpty: () => void) {
   const url = asset.url;
   let validator: { name: 'ETag' | 'Last-Modified'; value: string } | undefined;
+  /** What a body that broke off fails with. */
+  const failure = (signal: AbortSignal) => (e: unknown) => (signal.aborted ? e : networkError(e, url));
   const request = async (a: number, b: number | undefined, signal: AbortSignal) => {
     const headers: Record<string, string> = { ...asset.headers };
     if (b !== undefined) headers.Range = `bytes=${a}-${b - 1}`;
-    return fetch(url, {
+    const init: RequestInit = {
       signal,
       method: 'GET',
       headers,
       ...(net.credentials !== undefined ? { credentials: net.credentials } : {}),
       ...(net.redirect !== undefined ? { redirect: net.redirect } : {}),
+    };
+    return fetch(url, init).catch((e) => {
+      throw signal.aborted ? e : requestError(e, url, init);
     });
   };
   const fail = async (response: Response, why: string) => {
@@ -436,7 +452,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
         throw await fail(response, `the size changed from ${store.size} to ${range.total}`);
       if (validator && response.headers.get(validator.name) !== validator.value)
         throw await fail(response, `the ${validator.name} changed between pages`);
-      return readBody(response, b - a, () => new AssetRangeError('a body longer than its range', url));
+      return readBody(response, b - a, () => new AssetRangeError('a body longer than its range', url), failure(signal));
     },
     onEmpty,
   );
@@ -452,7 +468,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
     }
     if (response.status === 200) {
       const limit = net.maxBytes ?? Number.POSITIVE_INFINITY;
-      const bytes = await readBody(response, limit, () => new SizeLimitExceeded(limit, url));
+      const bytes = await readBody(response, limit, () => new SizeLimitExceeded(limit, url), failure(signal));
       store.validators = httpValidators(response);
       store.size = bytes.length;
       store.whole = bytes;
@@ -487,7 +503,12 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
       : modified
         ? { name: 'Last-Modified', value: modified }
         : undefined;
-    const bytes = await readBody(response, range.b + 1, () => new AssetRangeError('a body longer than its range', url));
+    const bytes = await readBody(
+      response,
+      range.b + 1,
+      () => new AssetRangeError('a body longer than its range', url),
+      failure(signal),
+    );
     if (bytes.length !== range.b + 1)
       throw new AssetRangeError(`${bytes.length} bytes for a range of ${range.b + 1}`, url);
     store.keep(0, bytes);

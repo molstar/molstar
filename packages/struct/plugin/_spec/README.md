@@ -670,10 +670,10 @@ The command menu's model, DOM-free; `@molstar/ui`'s `CommandMenu` draws it (`src
   sentence) naming where it looked; a query's completion is explained (its language, what it selects, where); a target
   in two structures or more lists one row per structure, `@<ref>: <target>`, named as the scene's rows name them
   ("1CBS", "1CBS (2)"); then each part's `menu.formats`) and the shown groups (`MenuGroups`, a lazy contribution after
-  every part's own: a group only while it holds `groupMin` commands at any depth, 3, the viewer's `menu.groupMin`, 0
-  all; made again on the next read after the commands change; a smaller group's commands browse as ungrouped ones; a
-  group with a shared argument always stays). Each menu holds its `groupMin` until `dispose`, the latest still held
-  applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the host's, a char once (a later one
+  every part's own: a group only while it holds `groupMin` listed commands at any depth, 3, the viewer's
+  `menu.groupMin`, 0 all; made again on the next read after the commands change; a smaller group's commands browse as
+  ungrouped ones; a group with a shared argument always stays). Each menu holds its `groupMin` until `dispose`, the
+  latest still held applying. Its prefixes: the parts' `menu.prefixes(ctx)` then the host's, a char once (a later one
   `struct.menu.prefix-taken`, a throw `struct.menu.prefix-failed`, each left out), read again when a lazy part loads; a
   command's own form by id, opaque (the viewer's view), found only while its command is registered.
 
@@ -1195,6 +1195,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.data.source`                     | invalid   | One source: {problem}                                                                    | a load with no source or two (EC-244): the field names the one at fault                                                                                         |
 | `struct.data.unknown-format`             | failed    | No reader for {what}: the known formats are {formats}                                    | a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)                                                        |
 | `struct.data.unreadable`                 | failed    | The data could not be read as {format}                                                   | a reader of a registered format that could not parse the data it was given (the engine's words are the detail)                                                  |
+| `struct.data.text-for-binary`            | failed    | {format} is binary: give its bytes, or its base64 text with Base64 on                    | text that is not base64-flagged given for a format read only from bytes (a pasted map)                                                                          |
 | `struct.data.lazy-format`                | failed    | {format} is read by "{owner}", which could not load: {why}                               | a file of a lazy part's format whose owner the extension host could not load (EC-54, EC-220)                                                                    |
 | `struct.data.unknown-source`             | invalid   | No database "{source}": {known}                                                          | `data.load-entry` with a source `config.data.entries` lacks (`field: source`)                                                                                   |
 | `struct.data.no-hierarchy`               | failed    | No hierarchy preset "{id}": {ids}                                                        | a structure load naming a hierarchy preset the loads do not build                                                                                               |

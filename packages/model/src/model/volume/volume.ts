@@ -502,23 +502,32 @@ export namespace Volume {
   };
 
   type PeriodicRange = { min: Vec3; max: Vec3 };
+  /**
+   * The unit cell each instance of a periodic `volume` is: its translation in whole grids along the grid's own axes,
+   * whatever their angles and the grid's origin
+   */
+  function getPeriodicCells(volume: Volume): Vec3[] {
+    const matrix = Mat4.mul(
+      Mat4(),
+      Grid.getGridToCartesianTransform(volume.grid),
+      Mat4.fromScaling(Mat4(), volume.grid.cells.space.dimensions as Vec3),
+    );
+    const toCells = Mat4.invert(Mat4(), Mat4.setTranslation(matrix, Vec3.origin));
+    return volume.instances.map(({ transform }) => {
+      const cell = Mat4.getTranslation(Vec3(), transform);
+      return Vec3.round(cell, Vec3.transformMat4(cell, cell, toCells));
+    });
+  }
   export function getPeriodicRange(volume: Volume): PeriodicRange | undefined {
     if (!isPeriodic(volume)) return;
 
     const v = volume.parent || volume;
     if (!v._localPropertyData['__periodicRange__']) {
-      const dim = Vec3.fromArray(Vec3(), v.grid.cells.space.dimensions, 0);
-      const gridToCartn = Grid.getGridToCartesianTransform(v.grid);
-      Vec3.transformMat4(dim, dim, gridToCartn);
       const min = Vec3.create(Infinity, Infinity, Infinity);
       const max = Vec3.create(-Infinity, -Infinity, -Infinity);
-      const tg = Vec3();
-      for (const { transform } of v.instances) {
-        Mat4.getTranslation(tg, transform);
-        Vec3.div(tg, tg, dim);
-        Vec3.round(tg, tg);
-        Vec3.min(min, min, tg);
-        Vec3.max(max, max, tg);
+      for (const cell of getPeriodicCells(v)) {
+        Vec3.min(min, min, cell);
+        Vec3.max(max, max, cell);
       }
       Vec3.addScalar(max, max, 1);
       v._localPropertyData['__periodicRange__'] = { min, max };
@@ -535,19 +544,12 @@ export namespace Volume {
     const v = volume.parent || volume;
     if (!v._localPropertyData['__periodicInstanceMapping__']) {
       const map = new Map<number, InstanceIndex>();
-      const dim = Vec3.fromArray(Vec3(), v.grid.cells.space.dimensions, 0);
-      const gridToCartn = Grid.getGridToCartesianTransform(v.grid);
-      Vec3.transformMat4(dim, dim, gridToCartn);
       const { min } = getPeriodicRange(v)!;
       const tg = Vec3();
-      for (let i = 0, il = v.instances.length; i < il; i++) {
-        const { transform } = v.instances[i];
-        Mat4.getTranslation(tg, transform);
-        Vec3.div(tg, tg, dim);
-        Vec3.round(tg, tg);
-        Vec3.sub(tg, tg, min);
+      getPeriodicCells(v).forEach((cell, i) => {
+        Vec3.sub(tg, cell, min);
         map.set(mortonOrder3d(tg[0], tg[1], tg[2]), i as InstanceIndex);
-      }
+      });
       const dd = Vec3.fromArray(Vec3(), v.grid.cells.space.dimensions, 0);
       v._localPropertyData['__periodicInstanceMapping__'] = {
         get(x: number, y: number, z: number) {

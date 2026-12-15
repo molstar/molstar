@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Taken/adapted from DensityServer (https://github.com/dsehnal/DensityServer)
  *
@@ -126,10 +126,8 @@ const _volume_data_3d: CifWriter.Category<ResultContext> = {
     const E = ArrayEncoding;
     let encoder: ArrayEncoder;
     let typedArray: any;
-    if (
-      ctx.query.data.header.valueType === TypedArrayValueType.Float32 ||
-      ctx.query.data.header.valueType === TypedArrayValueType.Int16
-    ) {
+    // only signed bytes fit the byte encoding; every wider type is quantized
+    if (ctx.query.data.header.valueType !== TypedArrayValueType.Int8) {
       let min: number, max: number;
       (min = data[0]), (max = data[0]);
       for (let i = 0, n = data.length; i < n; i++) {

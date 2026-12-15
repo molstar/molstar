@@ -2,9 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { toHalfFloat } from '@molstar/core/util/number-conversion';
+import { toHalfFloatArray } from '@molstar/core/util/number-conversion';
 import { idFactory } from '@molstar/core/util/id-factory';
 import { isDebugMode } from '@molstar/core/util/debug';
 import type { TextureImage, TextureVolume } from '../renderable/util.js';
@@ -326,7 +327,7 @@ export function createWebGPUTexture(
     let { array } = image as TextureImage<any>;
     const d = 'depth' in image ? (image as TextureVolume<any>).depth : 1;
     // half floats as their bits (`Uint16Array`, as WebGL's `HALF_FLOAT` takes them); floats are converted
-    if (type === 'fp16' && array instanceof Float32Array) array = Uint16Array.from(array, toHalfFloat);
+    if (type === 'fp16' && array instanceof Float32Array) array = toHalfFloatArray(array);
     allocateForWrite(w, h, d);
 
     const channels = getChannelCount(format);
@@ -374,6 +375,24 @@ export function createWebGPUTexture(
       );
     }
     loaded = image;
+  }
+
+  /** `Texture.loadLayers`: a queue write of the layers */
+  function loadLayers(array: ArrayBufferView<ArrayBuffer>, z: number, count: number) {
+    if (destroyed) return;
+    if (dimension !== '3d') throw new Error('layers are of 3d textures');
+    ensureStorage();
+    // queue writes run before the commands recorded so far, which may still read the current contents
+    if (isDebugMode && env.inCallerFrame()) warnCallerFrameWrite();
+    env.flush();
+    env.device.queue.writeTexture(
+      { texture: texture!, origin: { x: 0, y: 0, z } },
+      array,
+      { bytesPerRow: width * channelsOf(format) * bytesPerChannel, rowsPerImage: height },
+      { width, height, depthOrArrayLayers: count },
+    );
+    loaded = undefined;
+    mipmapped = false;
   }
 
   /** Frees the GPU storage, keeping the size: allocated again by the next write (`ensureStorage`) */
@@ -441,6 +460,7 @@ export function createWebGPUTexture(
     define,
     load,
     loadRows,
+    loadLayers,
     mipmap: () => {
       if (!texture || dimension !== '2d' || isDepth || !isFilterableFormat(env.device, gpuFormat)) return;
       const mipLevelCount = getMipLevelCount(width, height);

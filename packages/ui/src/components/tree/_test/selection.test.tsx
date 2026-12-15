@@ -12,6 +12,7 @@ import { DomHost, flush, render } from '../../../dom/index.js';
 import { KeyPlatform } from '../../../commands/keys.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
+import { openContextMenu } from '../../context-menu/context-menu.js';
 import { selectionOfOne, Tree, type TreeProps } from '../tree.js';
 
 // The tree's selection (tree §1, selection §1): every member lit (`aria-selected`), a press and the list's keys through
@@ -289,5 +290,89 @@ describe('selectionOfOne', () => {
     one.item('c').dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
     one.dispose();
+  });
+});
+
+describe('a focus a layer gives back', () => {
+  const at = () => document.activeElement?.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+
+  it('stays on its row, not the last member, the layer still there or gone; Tab into the tree rings the member', () => {
+    const t = mount({}, ['a']);
+    const before = document.createElement('button');
+    document.body.append(before);
+    for (const gone of [false, true]) {
+      before.focus();
+      // the runtime has no Tab of its own in jsdom: the browser's is a focus from outside
+      t.item('c').focus();
+      flush();
+      expect(at()).toBe('a');
+      t.item('d').focus();
+      const menu = document.createElement('div');
+      menu.setAttribute('role', 'menu');
+      menu.tabIndex = -1;
+      document.body.append(menu);
+      menu.focus();
+      if (gone) menu.remove();
+      t.item('d').focus();
+      menu.remove();
+      flush();
+      expect(at()).toBe('d');
+    }
+    // the layer is behind it: the next one in from outside is a Tab again
+    before.focus();
+    t.item('d').focus();
+    flush();
+    expect(at()).toBe('a');
+    t.dispose();
+  });
+
+  it('a real Tab rings the last member: out of a dialog that stays, and after a layer closed elsewhere', () => {
+    const t = mount({}, ['a']);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const inside = document.createElement('button');
+    dialog.append(inside);
+    document.body.append(dialog);
+    // the browser's: the key, then, its handlers done, the focus
+    const tabTo = (row: string, from: Element) => {
+      from.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      t.item(row).focus();
+      flush();
+    };
+    inside.focus();
+    tabTo('d', inside);
+    expect(at()).toBe('a');
+    // to the layer from a row, the layer closed with the focus lost, then a Tab from nothing
+    t.item('d').focus();
+    inside.focus();
+    dialog.remove();
+    tabTo('d', document.body);
+    expect(at()).toBe('a');
+    // a layer that closes on Tab gives the focus back during the key: its row
+    t.item('d').focus();
+    document.body.append(dialog);
+    inside.focus();
+    inside.addEventListener('keydown', () => t.item('d').focus());
+    inside.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    flush();
+    expect(at()).toBe('d');
+    dialog.remove();
+    t.dispose();
+  });
+
+  it('a row’s context menu closed by Escape leaves the focus on its row', async () => {
+    const t = mount({}, ['a']);
+    t.item('a').focus();
+    t.item('e').focus();
+    openContextMenu(t.tree.parentElement!, { x: 4, y: 4 }, [{ id: 'rename', label: 'Rename', run: () => {} }]);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(document.activeElement?.closest('[role="menu"]')).not.toBeNull();
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    flush();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(at()).toBe('e');
+    t.dispose();
   });
 });

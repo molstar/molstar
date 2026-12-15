@@ -118,7 +118,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - **Toolbars** (`components/toolbar`):
   - A button is square on the grid, a header's height (`--msui-header`, 32px), with a 16px icon (`--msui-icon`): in a
     toolbar the icon is the label, so it takes the object size. A captioned button keeps the 16px icon, with xs text
-    under it (a unit taller: 40px) or beside it (the icon where a square button has it).
+    under it (a unit taller: 40px) or beside it (the icon where a square button has it). While its caption is empty it
+    is a square button: no caption's padding or gap.
   - A block of buttons is a surface: `--msui-radius-lg`, `--msui-surface-pad` between its edge and the buttons, whose
     radius is concentric (`--msui-radius-md`, §6); the gaps between blocks (`--msui-space-2`) are the grouping. Or
     (`grouping="separators"`) the bar is one block and a hairline (`--msui-line-strong`, an icon long) separates its
@@ -132,10 +133,12 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - A button with a menu shows a corner mark; with an action too, a press runs it, and a press held (`MenuHoldMs`) or a
     press on the mark opens the menu (as hover does with a mouse, a tap on touch). A **badge** (`badge`) is a 12px icon
     on the button's corner, in its color, naming a setting the button works at (the picking level on a select button);
-    it takes the mark's place; a tap on it opens the menu as the mark does, but a mouse click on it runs the button (the
-    menu opens on hover). Why: a mode and its level read as one button, and the level is seen without opening the menu;
-    a click on the badge that opened the menu instead was a click on the mode lost (the author: "clicking the selection
-    mode icon in the toolbar doesn't always accept the click").
+    it takes the mark's place (the mark back while a badge that is a state has none); a tap on it opens the menu as the
+    mark does, but a mouse click on it runs the button (the menu opens on hover). Why: a mode and its level read as one
+    button, and the level is seen without opening the menu; a click on the badge that opened the menu instead was a
+    click on the mode lost (the author: "clicking the selection mode icon in the toolbar doesn't always accept the
+    click"). It is 2px in from a square button's corner and over the same 6px of the icon at every height (32, the
+    toolbar line's 28: the icon moves up and left there). Why: nearer, the two stroke icons read as one tangled shape.
 
 ## 5. Alignment
 
@@ -212,6 +215,19 @@ Things that belong together visually share a column; each column is a token, so 
   place (its `aria-keyshortcuts`), the focus kept on the moved row's grip and where it went said ("2 of 3") by the
   announcer (dom §7). A list that can be reordered is dragged: arrows are the keyboard's path, never buttons as the only
   control. Why: every reorderable list looks and moves the same, and no view styles the gesture's marks again.
+  - Across a strip (`axis: 'x'`): the middles read along it, the line on the item's side in the middle of the room
+    between two (inside the item at the strip's two ends, where nothing cuts it); Alt+← → on an item moves it a place,
+    an end taking the key too. Why: the browser's own Alt+← is Back, and a strip's items have no grip to press the
+    arrows on.
+  - On both axes a drag held within 32px of an end of what scrolls the list, or past it, scrolls it, faster nearer the
+    edge, the line following. Why: a place out of view is otherwise reached by several drags.
+  - A finger on a whole-row handle is the browser's (a swipe scrolls, a tap clicks) until it was held 350ms; from then
+    it drags. Held still on a row with a context menu it opens that. Why: a strip of cards leaves no bare place to
+    swipe.
+  - Escape cancels the drag and nothing else (dom §6, `dragEscape`).
+  - The item moved has the focus it had, or its grip, once the list shows it there, and its place is said; a host may
+    show it later (2s waited), and a focus the person moved on stays. Why: an element put elsewhere in the page loses
+    its focus, and the next key would go to the page.
 - **Forms of one section share columns** (`FormGroup`, params-form): several `ParamsForm`s in one section are subgrids
   of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
   with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with
@@ -602,13 +618,17 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 
 - **A grouped select** (`OptionList`: a `Select` and a form's select): a group's head is a small muted capital label,
   shorter than an option, with a rule and a gap above it; its options are indented under it. Why: a head drawn like an
-  option made a long list (a Color theme) hard to read. It opens with the focus on its current option (else the first),
-  the arrows moving from it. A list of `SearchFrom` (12) options or more has a search field above the listbox: a
-  character typed in the list moves the focus to it with that character (inserted at the field's selection, the key's
-  default prevented; AltGr's (Ctrl+Alt) and Option's characters too; Meta with or without Alt, and Ctrl without Alt, are
-  shortcuts (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the composition lands in the
-  field; the field's undo starts after it), the matches (by label or group) show with their groups open, ArrowDown
-  enters them, Enter picks the first.
+  option made a long list (a Color theme) hard to read. Groups start closed but the current option's and those a host
+  names (`openGroups`: the few an everyday pick is in). It opens over its field, the current option on the field's text
+  (`placement`); `below` keeps the field in sight, the list scrolling in the room on that side, for a field read while
+  picking (the side chosen as it opens, and again only when the field moves or the window resizes, never as a search
+  narrows it); `inline` is for a panel's flow. It opens with the focus on its current option (else the first), a long
+  list scrolled to it, the arrows moving from it. A list of `SearchFrom` (12) options or more has a search field above
+  the listbox: a character typed in the list moves the focus to it with that character (inserted at the field's
+  selection, the key's default prevented; AltGr's (Ctrl+Alt) and Option's characters too; Meta with or without Alt, and
+  Ctrl without Alt, are shortcuts (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the
+  composition lands in the field; the field's undo starts after it), the matches (by label or group) show with their
+  groups open, ArrowDown enters them, Enter picks the first.
 - **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
   are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's

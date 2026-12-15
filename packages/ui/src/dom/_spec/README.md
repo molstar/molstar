@@ -13,6 +13,7 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `kept.ts`                                                        | `Kept` (§1)                                                                                                        |
 | `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
+| `drag-escape.ts`                                                 | `dragEscape` (§6)                                                                                                  |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
@@ -156,7 +157,13 @@ its sections (`dom §2.2`). The code is the truth for how.
   It follows the pointer that started it. It ends on a release (`up`, the only commit), and as a cancel on
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost
   with no button held waits 100 ms for its release on the document (Chrome drops the capture just before it). Why: a
-  release lost to a window switch leaves no listener and no drag on.
+  release lost to a window switch leaves no listener and no drag on. `capture`: its target's listeners in the capture
+  phase, so it has a press before what is in the target.
+- **`dragEscape(document)`** (`drag-escape.ts`): Escape during a drag is the drag's: while one is held (`hold(cancel)` …
+  `release()`) the key cancels it, its default prevented, and reaches nothing else, its repeats neither; the next Escape
+  is whatever is open's. One listener a document, on the window's capture, there while a gesture that asked for it
+  lives. Why: the hand is on the drag, not on the card around it; heard any later, a layer's dismissal (the document's
+  capture) takes the key first.
 - **`dropTarget(el, { onDrop, onOver? })`** (`drop-target.ts`): one element that takes the files dropped on it, for the
   scope's life. Only a drag carrying files counts (`dragHasFiles`, which makes no array: it runs on every drag-over);
   the element carries `data-dragging` while one is over it or what it holds (entered and left counted); the cursor says

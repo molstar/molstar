@@ -1809,3 +1809,60 @@ re-exports them as before. A particle pack's traces are made without graphics so
 or, with `tryUseGpu` on WebGPU, the tube drawn from the trace's control points (`PolymerTraceTubeVisual`), and
 `PolymerTraceParams` has the parameters of both. Code importing the two names from `polymer-trace-mesh` imports them
 from `polymer-trace`; code that wants the mesh whatever the device takes `PolymerTraceMeshVisual`.
+
+## Errors of downloads without an answer
+
+A download that fails with no HTTP answer, or is cut off before its end, rejects with `NetworkError`
+(`@molstar/core/util/data-source`; `code: 'network'`, `source`: the URL). In Node.js it was `fetch`'s own `TypeError`,
+which is now its `cause`: code testing `e instanceof TypeError` tests `e.code === 'network'`, and reads the system's code
+from `e.cause.cause.code` (was `e.cause.code`). A mistake in the call (an invalid URL or header name) is still a
+`TypeError`.
+
+## CryoET Data Portal records
+
+`CryoEtDataPortalNdjsonRecord` (`@molstar/io/reader/cryoet/ndjson`) has a third type, `instancePoint` (with
+`instance_id`): code telling records apart tests each `type`. A particle list made with no `type` filter includes these
+points, which were skipped.
+
+## Volume server value types
+
+`VolumeServerHeader.ValueType` and `ValueArray` have `int16` and `uint16` beside `float32` and `int8`: the server answered
+`int16` already, and `uint16` with maps of mode 6. Code that handles each type handles these two.
+
+## Marking in headless images
+
+An image of `HeadlessScreenshotHelper` (and `HeadlessPluginContext`) takes the canvas's `marking`, where it took
+`MarkingParams`' defaults, and shows what is marked on the canvas though no frame was drawn. For images without marks set
+`imagePass: { ...defaultImagePassParams(), marking: { ...marking, enabled: false } }` in the helper's options, or the
+same with `imagePass.setProps`.
+
+## Opaque images
+
+`Image` (`@molstar/graphics/geo/geometry/image/image`) has a field `opaque` and `ImageSchema` a value `imageOpaque`:
+whether no texel drawn is transparent. Code making either by hand adds it (`false` keeps the image in the transparent
+pass too); `Image.create` takes it as an optional argument.
+
+## Direct volumes from the grid's texture
+
+`createDirectVolume3d` (`@molstar/graphics/repr/volume/direct-volume`) is async: it waits for the grid's texture, one for
+every visual of the grid. Callers `await` it.
+
+## Image sources
+
+`Image` has fields for a second source, the volume's grid texture (`source`, `gridTexture`, `gridDim`, `slab*` and their
+kin; `Image.setVolumeSource`), and its layers a granularity of their own (`uLayerInstanceGranularity`). Code making an
+`Image` by hand takes them from `Image.create` (`source: 'texels'`).
+
+## Volume slices
+
+A volume slice draws each cell whole, centred on its grid point: the picture moves by half a cell, a frame turns about
+the middle of the cells, and `nearest` in frame and plane modes shows each cell's own value where it interpolated. Saved
+states keep their params (`slab` off, `tryUseGpu` on). A slice drawn from the grid's texture picks by cell index: code
+reading its raw group ids reads cells, not texels.
+
+## Bounds of skewed boxes and periodic volumes
+
+`Sphere3D.fromDimensionsAndTransform` encloses all four diagonals of a skewed box (its radius grows for skewed cells).
+`Volume.getPeriodicRange` and `getPeriodicMapping` find unit cells along the grid's axes, with its origin: their results
+change for volumes with an origin or a skewed cell.
+

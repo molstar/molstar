@@ -6,6 +6,7 @@
  */
 
 import { loadLegendEyes } from '@molstar/seq-viewer/mount-legend';
+import { until } from '@molstar/test-harness/wait';
 import { DomHost } from '@molstar/ui/dom';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HoverAndSelect } from '../host-link.stories.js';
@@ -69,8 +70,12 @@ describe('the host link story in a DOM', () => {
     expect(el.querySelector('canvas')).not.toBeNull();
     const rows = [...el.querySelectorAll<HTMLElement>('[data-item]')];
     expect(rows.map((r) => r.dataset.item)).toEqual(['item-1', 'item-2', 'item-3', 'item-4']);
-    // linked once the view settles: the rows show their marks
-    for (let i = 0; i < 50 && rows[0].dataset.lit === undefined; i++) await vi.advanceTimersByTimeAsync(100);
+    // linked once the view settles: the rows show their marks. The settling waits on real work too (a lazy chunk the
+    // first mount in a worker loads), so the wait is in real time, the clock moved as it goes; never a count of turns
+    await until(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+      return rows[0].dataset.lit !== undefined;
+    });
     expect(rows[0].dataset.lit).toBe('false');
     rows[2].dispatchEvent(new Event('pointerenter'));
     rows[2].dispatchEvent(new MouseEvent('click'));

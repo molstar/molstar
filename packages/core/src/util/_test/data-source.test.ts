@@ -16,6 +16,7 @@ import {
   fetchData,
   fetchDataMany,
   HttpStatusError,
+  NetworkError,
   readFromFile,
   setFSModule,
   SizeLimitExceeded,
@@ -167,11 +168,16 @@ describe('fetchData', () => {
     expect(fetch.mock.calls[0][1].signal!.aborted).toBe(true);
   });
 
-  it('fails on a network error with the error Node.js gives', async () => {
+  it('fails on a network error by its name, with the message and the error Node.js gives', async () => {
     // a browser hides the cause: there it is the generic message ("Failed to download data. ..."), as with XHR
     const refused = new TypeError('fetch failed');
     stubFetch(() => Promise.reject(refused));
-    await expect(fetchData('https://example.org/x').run()).rejects.toBe(refused);
+    const e = await fetchData('https://example.org/x')
+      .run()
+      .catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(NetworkError);
+    expect(e).toMatchObject({ code: 'network', source: 'https://example.org/x', message: 'fetch failed' });
+    expect((e as Error).cause).toBe(refused);
 
     const terminated = new TypeError('terminated');
     const broken = new ReadableStream<Uint8Array>({
@@ -180,7 +186,28 @@ describe('fetchData', () => {
       },
     });
     stubFetch(() => new Response(broken));
-    await expect(fetchData('https://example.org/x').run()).rejects.toBe(terminated);
+    await expect(fetchData('https://example.org/x').run()).rejects.toMatchObject({
+      code: 'network',
+      message: 'terminated',
+      cause: terminated,
+    });
+  });
+
+  it('a mistake in the call is not a network error: it fails as fetch does', async () => {
+    // the platform's own `fetch`, which refuses both before it connects
+    vi.unstubAllGlobals();
+    const failure = (params: Parameters<typeof fetchData>[0]) =>
+      fetchData(params as any)
+        .run()
+        .catch((x: unknown) => x);
+    const url = await failure('not a url');
+    expect(url).toBeInstanceOf(TypeError);
+    expect((url as Error).message).toContain('not a url');
+    expect(url).not.toHaveProperty('code', 'network');
+    const header = await failure({ url: 'https://example.org/x', headers: { 'not a name': 'x' } });
+    expect(header).toBeInstanceOf(TypeError);
+    expect((header as Error).message).toContain('not a name');
+    expect(header).not.toHaveProperty('code', 'network');
   });
 
   it('stops reading when the task is aborted', async () => {

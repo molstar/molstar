@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { PassBuilder } from './pass-builder.js';
@@ -322,7 +323,8 @@ export class PickPass {
     }
 
     const { overlay } = helper;
-    if (overlay.isEnabled) {
+    // preparing: the objects not pickable now too, a state alone makes one pickable
+    if (b.drawing ? overlay.isPicked : overlay.hasObjects) {
       // the overlay is drawn over the scene, so it takes its pixels: the scene's depth is cleared; where it is behind
       // the scene, its occluded alpha decides (the scene's depth of the last draw, see `apply_occlusion`)
       const overlayCamera = b.drawing ? overlay.getCamera(camera) : camera;

@@ -25,6 +25,6 @@ describe('fetchData in a browser', () => {
     await expect(run).rejects.toThrow(
       'Failed to download data. Possible reasons: Resource is not available, or CORS is not allowed on the server.',
     );
-    await expect(run).rejects.toHaveProperty('cause', failed);
+    await expect(run).rejects.toMatchObject({ code: 'network', source: 'https://example.org/x', cause: failed });
   });
 });

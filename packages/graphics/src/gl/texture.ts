@@ -82,6 +82,12 @@ export interface Texture {
    * the texture holds another size, or the image is flipped
    */
   loadRows?: (image: TextureImage<any>, rows: readonly number[]) => void;
+  /**
+   * Writes `count` layers of a 3d texture of a defined size (`define`) from layer `z`, an element per texel and x
+   * fastest (half floats as their bits). The array is not kept (`getSource`), the caller may write it again: a large
+   * grid is filled a few layers at a time through one small array
+   */
+  loadLayers?: (array: ArrayBufferView<ArrayBuffer> & ArrayLike<number>, z: number, count: number) => void;
   /** no-op where unsupported (non-power-of-two sizes on WebGL1) */
   mipmap: () => void;
   /**

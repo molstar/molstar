@@ -244,7 +244,13 @@ namespace Sphere3D {
 
     Vec3.add(tmpCenter, cpA, cpB);
     Vec3.scale(tmpCenter, tmpCenter, 0.5);
-    const d = Math.max(Vec3.distance(cpA, cpB), Vec3.distance(cpC, cpD));
+    // the four diagonals: a skewed box's longest may be any of them
+    const d = Math.max(
+      Vec3.distance(cpA, cpB),
+      Vec3.distance(cpC, cpD),
+      Vec3.distance(cpE, cpG),
+      Vec3.distance(cpF, cpH),
+    );
     Sphere3D.set(out, tmpCenter, d / 2);
     Sphere3D.setExtrema(out, [cpA, cpB, cpC, cpD, cpE, cpF, cpG, cpH]);
 

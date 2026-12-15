@@ -33,8 +33,11 @@ import {
   loadedUrl,
   nameOf,
   loadedFormat,
+  parsedBy,
   readerOf,
+  refuseTextForBinary,
   type Source,
+  unreadable,
 } from '../../load/pipeline.js';
 import type { LoadResult } from '../../load/types.js';
 import {
@@ -208,14 +211,20 @@ export async function loadVolume(
           })
         : await dataCell(lc, source, format, label);
     format ??= formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
+    refuseTextForBinary(source, format);
     // a lazy owner's volume format: its owner loads first (EC-54)
     format = await loadedFormat(lc, format);
     if (format.category !== 'volume') {
       const code = 'struct.volume.not-a-volume';
       throw codedError(code, codeMessage(code, { label: `'${label}'`, format: format.label }));
     }
-    const parsed = await readerOf(lc, format).parse(engine, data, { entryId: args.id });
+    const parsed = await parsedBy(lc, format, readerOf(lc, format), data, { entryId: args.id });
     let volumes = volumesOf(parsed);
+    // a reader whose commit reverted on an error returns refs to cells it never made: the data is not the format
+    if (!volumes.length || volumes.some((v) => !v.cell?.obj)) {
+      if (signal.aborted) throw new Error('aborted');
+      throw unreadable(format, 'nothing was read');
+    }
     if (args.entry !== undefined) {
       if (args.entry >= volumes.length) {
         const code = 'struct.volume.no-entry';

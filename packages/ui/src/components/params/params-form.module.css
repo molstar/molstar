@@ -44,6 +44,13 @@
     grid-template-columns: subgrid;
   }
 
+  /* An app's own row beside the forms: on the inset, as a form pads its rows, so both start their labels and their
+     values at one place, side by side or stacked. */
+  & > .row,
+  & > .part > .row {
+    padding-inline: var(--msui-inner);
+  }
+
   /* A part of the group (`FormGroupSection`: a named section, its own rows and forms): on the group's columns too. */
   & > .part {
     display: grid;
@@ -679,8 +686,10 @@
   }
 }
 
-/* Why a row is disabled: one line under it, muted, at the value column. */
-.field > .fieldNote {
+/* Why a row is disabled, or what an app's own row says of its value (`Row`'s `note`): one line under it, muted, at the
+   value column. */
+.field > .fieldNote,
+.row > .fieldNote {
   grid-column: 2;
   margin-block: 0 var(--msui-space-1);
   padding-inline: var(--msui-control-inset);
@@ -690,6 +699,29 @@
 
   &[hidden] {
     display: none;
+  }
+}
+
+/* Where a control is under its label, what is said under it starts where the control does: a text's block at any width, a
+   vector's in a form under 300px, every one in the narrow form (a switch's too, its label at the row's start). */
+.field:has(> .row > .control > .textarea) > :is(.fieldError, .fieldNote),
+.row:has(> .control > .textarea) > .fieldNote {
+  grid-column: 1 / -1;
+}
+
+@container (width < 300px) {
+  .field:has(> .row > .control [data-wide]) > :is(.fieldError, .fieldNote),
+  .row:has(> .control [data-wide]) > .fieldNote {
+    grid-column: 1 / -1;
+    margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+  }
+}
+
+@container (width < 220px) {
+  .field > :is(.fieldError, .fieldNote),
+  .row > .fieldNote {
+    grid-column: 1 / -1;
+    margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
   }
 }
 

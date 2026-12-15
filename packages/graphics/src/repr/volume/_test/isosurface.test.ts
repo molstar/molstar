@@ -11,6 +11,7 @@ import { perVertexLines } from '../../../geo/geometry/_test/item-vertices.js';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { type Grid, Volume } from '@molstar/model/model/volume';
 import { Mat4, Tensor } from '@molstar/core/math/linear-algebra';
+import { computeIsosurface } from '@molstar/core/math/geometry/marching-cubes/isosurface';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import {
   type AtlasIsosurfaceExtraction,
@@ -137,5 +138,29 @@ describe('volume isosurface gpu fallback', () => {
     const cpu = IsosurfaceVisual(0, key, props('on'), graphics);
     expect(cpu.mustRecreate?.(key, props('on'), graphics)).toBe(false);
     expect(cpu.mustRecreate?.(key, props('off'), graphics)).toBe(true);
+  });
+});
+
+describe('the isosurface of a plain array', () => {
+  it.each(['off', 'on'] as const)("is a volume's mesh, array by array (wrap: %s)", async (wrap) => {
+    const volume = createTestVolume();
+    const transform = Mat4.fromScaling(Mat4(), [2, 3, 4] as any);
+    Mat4.setTranslation(transform, [5, 6, 7] as any);
+    volume.grid = { ...volume.grid, transform: { kind: 'matrix', matrix: transform } } as any;
+    const isoValue = Volume.IsoValue.absolute(1000);
+    const props = { ...PD.getDefaultValues(IsosurfaceMeshParams), isoValue, wrap };
+    const mesh = await createVolumeIsosurfaceMesh({ runtime: SyncRuntimeContext }, volume, 0, {} as any, props);
+    const data = volume.grid.cells.data as unknown as Float32Array;
+    const surface = await computeIsosurface(
+      { data, dimensions: [N, N, N] },
+      { isoLevel: 1000, transform, wrap: wrap === 'on', groups: true },
+    );
+    expect(surface.vertexCount).toBe(mesh.vertexCount);
+    expect(surface.triangleCount).toBe(mesh.triangleCount);
+    const { vertexBuffer, normalBuffer, indexBuffer, groupBuffer } = mesh;
+    expect(surface.vertices).toEqual(vertexBuffer.ref.value.slice(0, 3 * mesh.vertexCount));
+    expect(surface.normals).toEqual(normalBuffer.ref.value.slice(0, 3 * mesh.vertexCount));
+    expect(surface.indices).toEqual(indexBuffer.ref.value.slice(0, 3 * mesh.triangleCount));
+    expect(surface.groups).toEqual(groupBuffer.ref.value.slice(0, mesh.vertexCount));
   });
 });

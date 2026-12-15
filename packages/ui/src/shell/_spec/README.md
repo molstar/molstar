@@ -39,6 +39,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `shell-region.ts`                     | `ShellRegion`: the base of `ShellModel` over the main area's panes and the docked sizes (maximize, the active pane, a pane's status, port, title and insets, fit, resize, the grid, the widths) (§2.1) |
 | `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                                                                                                   |
 | `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`, `railHideIcon`: the rail's order, steps, More and Hide icon (§3.2)                                                                                              |
+| `pane-label.tsx`                      | `PaneLabel`: a pane's label over its stage (§2.1)                                                                                                                                                      |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                                                                                                    |
 | `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                                                                                                   |
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane; `PaneLinks`: panes the app keeps in step; app side (§2.1)                                                                                                     |
@@ -521,6 +522,13 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   other pane that shows) and Unlink in the pane menu; a pane closed (hidden in its place, or out of the layout) leaves
   its links, the view over the content keeps them. What is kept in step (a camera, a selection, a range) is the app's.
   Why: the shell knows panes, not what they show.
+- **The pane's label** (`PaneLabel`, `pane-label.tsx`): the app puts it in the lead of a pane's stage (stage §2), at its
+  top left, as the toolbar line's block (stage §3.2). It says what the pane shows (`paneTitle`); its button's menu is
+  the app's rows first (what the pane shows, as choices), then the pane menu (Maximize first; for the content, Maximize
+  alone); a double click on the block beside the button fills the area with the pane and back (`toggleMaximize`). Why
+  beside: on the button the first click opens the menu; the menu's Maximize is the keyboard's path. The shell draws no
+  grid of panes for a stage: the region splits, grids and resizes them. One toolbar, the active pane's: the stage's
+  `toolbarShown` from its port's `active`.
 
 **An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`; `placements.cardMax`, default
 `CardMax` 960 × 640 px; `OverHost`): with `card` the over host draws the view's body on a raised card (the surface, its
@@ -1349,11 +1357,12 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,
   `noBack`; `expandTitle`, `expandedMessage`, `notExpandedMessage`; `fullscreenTitle`; `toggleRailTitle`,
-  `viewsShownMessage`, `viewsHiddenMessage`; `maximizePaneTitle`, `maximizedMessage`, `allPanesMessage`, `onePane`;
-  `gridTitle`, `gridMessage`; `closePaneTitle`, `nothingToClose`, `paneClosedMessage`; `showViewTitle`;
-  `resetLayoutTitle`, `layoutResetMessage`; `resetLocationTitle`, `locationResetMessage(title)`, `atHome(title)`,
-  `noSuchView`; `layoutsTitle`, `layoutAppliedMessage(label)`, `noSuchLayout` (a named layout's own label is the app's),
-  `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
+  `viewsShownMessage`, `viewsHiddenMessage`; `maximizePaneTitle`, `paneOptions` (a pane's label's button),
+  `maximizedMessage`, `allPanesMessage`, `onePane`; `gridTitle`, `gridMessage`; `closePaneTitle`, `nothingToClose`,
+  `paneClosedMessage`; `showViewTitle`; `resetLayoutTitle`, `layoutResetMessage`; `resetLocationTitle`,
+  `locationResetMessage(title)`, `atHome(title)`, `noSuchView`; `layoutsTitle`, `layoutAppliedMessage(label)`,
+  `noSuchLayout` (a named layout's own label is the app's), `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`,
+  `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
 - **The drag's targets** (§3.10; Move to's rows are the same words): `dockSplit`, `dockJoin`, `dockJoinBefore`,
   `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow` (In place and Over take `placeReplace`,
   `placeOver`: one name a placement); a dragged group `dockGroup` ("Files and 2 more"); `dockTooSmall`,

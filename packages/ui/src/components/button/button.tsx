@@ -61,6 +61,8 @@ export interface ButtonProps {
   'aria-expanded'?: MaybeReactive<boolean | undefined>;
   /** The id of what it shows or hides. */
   'aria-controls'?: MaybeReactive<string | undefined>;
+  /** It opens a menu (`aria-haspopup`), its `aria-expanded` saying whether it is open. */
+  'aria-haspopup'?: 'menu' | 'dialog' | 'listbox';
   /**
    * In a row's trailing actions: the button says a state of the row (an eye showing it is hidden), so it shows while the
    * row is idle; the others show on the row's hover (`data-row-state`, styles §8.5).
@@ -148,6 +150,7 @@ export function Button(props: ButtonProps) {
       aria-pressed={props.pressed}
       aria-expanded={props['aria-expanded']}
       aria-controls={props['aria-controls']}
+      aria-haspopup={props['aria-haspopup']}
       data-row-state={rowState === undefined ? undefined : derive(held(rowState, false), (v) => (v ? '' : undefined))}
       onClick={(e: MouseEvent) => {
         if ((reason !== undefined && held(reason, undefined).value) || busy?.value) return;

@@ -379,10 +379,17 @@ function ParamRow(props: {
       );
     case 'script':
       return wrap(<ScriptControl head={head} label={label} labelId={labelId} binding={binding} place={place} />);
-    default:
+    default: {
+      // the row's own reset, one edit; a row the form has no path to (a conditioned value's) sets its param's default
+      const cleared = place.options.clearToDefault
+        ? () =>
+            place.form.param(formPath)
+              ? place.form.useDefault(formPath)
+              : binding.set((param as PD.Base<unknown>).defaultValue)
+        : undefined;
       return wrap(
         <Row head={head}>
-          {control(param, binding, labelId, label, place.labels, place.options.units?.[name]) ?? (
+          {control(param, binding, labelId, label, place.labels, place.options.units?.[name], cleared) ?? (
             <Unclaimed
               label={label}
               labelId={labelId}
@@ -393,6 +400,7 @@ function ParamRow(props: {
           )}
         </Row>,
       );
+    }
   }
 }
 

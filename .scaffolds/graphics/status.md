@@ -32,6 +32,7 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 | `slice-4` (built; last gate) | the store's own transform (G6); interaction picks optional (G7); zoom about the pointer (G9); a value written each frame drawn that frame (G11) | `execution/slice-4/` |
 | `slice-5` (built; last gate) | marking's edges per object and through what is in front (G10): design first | `execution/slice-5/` |
 | `slice-6` (parked before Gate 0: notes) | the object's transform in named parts; a marker layer that counts its own writes; the store's update decided apart; a note on the boundary helper's `'ritter'` mode (core's): design first | `execution/slice-6/` |
+| `slice-7` (at Gate 0) | the canvas and its images as their settings say (G12–G17) | `execution/slice-7/` |
 
 Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across
 realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `../core/execution/slice-5/`;
@@ -42,3 +43,6 @@ realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `..
 
 The author's end review of `slice-2` to `slice-5` (each `state.md`: its open questions, departures and looks); then
 each closes.
+
+`slice-7`'s Gate 0. After it, each a work of its own with a design first: the volumes' (G22–G24), the clips' (G25, G26),
+the page store's (G18, G27–G35, after `slice-6`'s Gate 0) ([sources](sources/README.md)).
