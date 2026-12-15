@@ -11,50 +11,27 @@ import { noop } from '@molstar/core/util';
 import { Mesh } from '../../geometry/mesh/mesh.js';
 import { AllowedContours } from '@molstar/core/math/geometry/marching-cubes/tables';
 import type { MarchingCubesBuilder } from '@molstar/core/math/geometry/marching-cubes/algorithm';
+import { MarchingCubesArraysBuilder } from '@molstar/core/math/geometry/marching-cubes/arrays-builder';
 import { LinesBuilder } from '../../geometry/lines/lines-builder.js';
 import type { Lines } from '../../geometry/lines/lines.js';
 
 export type { MarchingCubesBuilder };
 
 export function MarchingCubesMeshBuilder(vertexChunkSize: number, mesh?: Mesh): MarchingCubesBuilder<Mesh> {
-  const triangleChunkSize = Math.min(1 << 16, vertexChunkSize * 4);
-
-  const vertices = ChunkedArray.create(Float32Array, 3, vertexChunkSize, mesh && mesh.vertexBuffer.ref.value);
-  const normals = ChunkedArray.create(Float32Array, 3, vertexChunkSize, mesh && mesh.normalBuffer.ref.value);
-  const groups = ChunkedArray.create(Uint32Array, 1, vertexChunkSize, mesh && mesh.groupBuffer.ref.value);
-  const indices = ChunkedArray.create(Uint32Array, 3, triangleChunkSize, mesh && mesh.indexBuffer.ref.value);
-
-  let vertexCount = 0;
-  let triangleCount = 0;
-
+  const { get, ...builder } = MarchingCubesArraysBuilder(
+    vertexChunkSize,
+    mesh && {
+      vertices: mesh.vertexBuffer.ref.value,
+      normals: mesh.normalBuffer.ref.value,
+      groups: mesh.groupBuffer.ref.value as Uint32Array,
+      indices: mesh.indexBuffer.ref.value,
+    },
+  );
   return {
-    addVertex: (x: number, y: number, z: number) => {
-      ++vertexCount;
-      return ChunkedArray.add3(vertices, x, y, z);
-    },
-    addNormal: (x: number, y: number, z: number) => {
-      ChunkedArray.add3(normals, x, y, z);
-    },
-    addGroup: (group: number) => {
-      ChunkedArray.add(groups, group);
-    },
-    addTriangle: (vertList: number[], a: number, b: number, c: number) => {
-      const i = vertList[a],
-        j = vertList[b],
-        k = vertList[c];
-      // vertex indices <0 mean that the vertex was ignored and is not available
-      // and hence we don't add a triangle when this occurs
-      if (i >= 0 && j >= 0 && k >= 0) {
-        ++triangleCount;
-        ChunkedArray.add3(indices, i, j, k);
-      }
-    },
+    ...builder,
     get: () => {
-      const vb = ChunkedArray.compactTrimmed(vertices) as Float32Array;
-      const nb = ChunkedArray.compactTrimmed(normals) as Float32Array;
-      const ib = ChunkedArray.compactTrimmed(indices) as Uint32Array;
-      const gb = ChunkedArray.compactTrimmed(groups) as Uint32Array;
-      return Mesh.create(vb, ib, nb, gb, vertexCount, triangleCount, mesh);
+      const { vertices, indices, normals, groups, vertexCount, triangleCount } = get();
+      return Mesh.create(vertices, indices, normals, groups, vertexCount, triangleCount, mesh);
     },
   };
 }

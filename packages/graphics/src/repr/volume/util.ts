@@ -13,7 +13,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { packIntToRGBArray } from '@molstar/core/util/number-packing';
 import { SetUtils } from '@molstar/core/util/set';
 import { Box3D } from '@molstar/core/math/geometry';
-import { toHalfFloat } from '@molstar/core/util/number-conversion';
+import { toHalfFloatArray } from '@molstar/core/util/number-conversion';
 import { clamp } from '@molstar/core/math/interpolate';
 import { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
 import { Tensor } from '@molstar/core/math/linear-algebra/tensor';
@@ -189,13 +189,9 @@ export function createVolumeTexture2d(
   const { width, height } = getVolumeTexture2dLayout(dim, padding);
 
   const itemSize = variant === 'data' ? 1 : 4;
+  const count = width * height * itemSize;
   const array =
-    type === 'byte'
-      ? new Uint8Array(width * height * itemSize)
-      : type === 'halfFloat'
-        ? new Uint16Array(width * height * itemSize)
-        : new Float32Array(width * height * itemSize);
-  const textureImage = { array, width, height };
+    type === 'byte' ? new Uint8Array(count) : type === 'halfFloat' ? new Uint16Array(count) : new Float32Array(count);
 
   const diff = max - min;
   const [xn, yn, zn] = dim;
@@ -209,38 +205,46 @@ export function createVolumeTexture2d(
   const yn1 = yn - 1;
   const zn1 = zn - 1;
 
+  // half floats converted a row of tiles at a time, from floats of that row alone
+  const band = ynp * width * itemSize;
+  const values = type === 'halfFloat' ? new Float32Array(band) : undefined;
+  const out = (values ?? array) as Uint8Array | Float32Array;
+  let bandRow = 0;
+  const flush = () => {
+    if (!values) return;
+    const start = bandRow * band;
+    const end = Math.min(start + band, count);
+    toHalfFloatArray(values.subarray(0, end - start), (array as Uint16Array).subarray(start, end));
+    values.fill(0);
+  };
+
   for (let z = 0; z < zn; ++z) {
+    const column = Math.floor(((z * xnp) % width) / xnp);
+    const row = Math.floor((z * xnp) / width);
+    if (row !== bandRow) {
+      flush();
+      bandRow = row;
+    }
+    // where converted by rows of tiles, the row's own
+    const rowStart = values ? 0 : row * ynp * width;
     for (let y = 0; y < yn; ++y) {
       for (let x = 0; x < xn; ++x) {
-        const column = Math.floor(((z * xnp) % width) / xnp);
-        const row = Math.floor((z * xnp) / width);
         const px = column * xnp + x;
-        const index = itemSize * (row * ynp * width + y * width + px);
+        const index = itemSize * (rowStart + y * width + px);
         const offset = o(x, y, z);
 
         let value: number;
         if (type === 'byte') {
           value = Math.round(((data[offset] - min) / diff) * 255);
-        } else if (type === 'halfFloat') {
-          value = toHalfFloat((data[offset] - min) / diff);
         } else {
           value = (data[offset] - min) / diff;
         }
 
         if (variant === 'data') {
-          array[index] = value;
+          out[index] = value;
         } else {
           if (variant === 'groups') {
-            if (type === 'halfFloat') {
-              let group = clamp(Math.round(offset), 0, 16777216 - 1) + 1;
-              array[index + 2] = toHalfFloat(group % 256);
-              group = Math.floor(group / 256);
-              array[index + 1] = toHalfFloat(group % 256);
-              group = Math.floor(group / 256);
-              array[index] = toHalfFloat(group % 256);
-            } else {
-              packIntToRGBArray(offset, array, index);
-            }
+            packIntToRGBArray(offset, out, index);
           } else {
             v3set(
               n0,
@@ -258,23 +262,20 @@ export function createVolumeTexture2d(
             v3addScalar(n0, v3scale(n0, n0, 0.5), 0.5);
 
             if (type === 'byte') {
-              v3toArray(v3scale(n0, n0, 255), array, index);
-            } else if (type === 'halfFloat') {
-              array[index] = toHalfFloat(n0[0]);
-              array[index + 1] = toHalfFloat(n0[1]);
-              array[index + 2] = toHalfFloat(n0[2]);
+              v3toArray(v3scale(n0, n0, 255), out, index);
             } else {
-              v3toArray(n0, array, index);
+              v3toArray(n0, out, index);
             }
           }
 
-          array[index + 3] = value;
+          out[index + 3] = value;
         }
       }
     }
   }
 
-  return textureImage;
+  flush();
+  return { array, width, height };
 }
 
 /**
@@ -366,43 +367,55 @@ export function createVolumeBrickRange(volume: Volume): BrickRange {
 }
 
 /**
+ * Reads the values of `grid` a few layers at a time (at most `maxCount`), normalized by its min and max, one channel per
+ * cell, x fastest, as `type` (half floats as their bits): the array of a call is written again by the next one
+ */
+export function createGridLayers(grid: Grid, type: 'byte' | 'float' | 'halfFloat', maxCount: number) {
+  const {
+    cells,
+    stats: { max, min },
+  } = grid;
+  const [width, height] = cells.space.dimensions as Vec3;
+  // offsets from strides, not `dataOffset` per cell (polymorphic, seven calls a cell)
+  const { data, sx, sy, sz } = getStridedGrid(cells);
+  const layer = width * height;
+  const diff = max - min;
+  const length = layer * maxCount;
+  const array =
+    type === 'byte'
+      ? new Uint8Array(length)
+      : type === 'halfFloat'
+        ? new Uint16Array(length)
+        : new Float32Array(length);
+  // half floats converted a layer at a time
+  const values = type === 'halfFloat' ? new Float32Array(layer) : undefined;
+  return (z0: number, count: number) => {
+    for (let k = 0; k < count; ++k) {
+      const out = array.subarray(k * layer, (k + 1) * layer);
+      let i = 0;
+      for (let y = 0; y < height; ++y) {
+        let offset = (z0 + k) * sz + y * sy;
+        if (type === 'byte') {
+          for (let x = 0; x < width; ++x, offset += sx, ++i) out[i] = ((data[offset] - min) / diff) * 255 + 0.5;
+        } else {
+          const to = values ?? out;
+          for (let x = 0; x < width; ++x, offset += sx, ++i) to[i] = (data[offset] - min) / diff;
+        }
+      }
+      if (values) toHalfFloatArray(values, out as Uint16Array);
+    }
+    return count === maxCount ? array : array.subarray(0, count * layer);
+  };
+}
+
+/**
  * The values of `volume` normalized by its min and max, one channel per cell, x fastest: the direct volume's 3d grid
  * texture, whose normals the shader computes from the filtered values (a quarter of the bytes of values with stored
  * gradients, and faster for float data, where bandwidth dominates)
  */
 export function createVolumeTexture3d(volume: Volume, type: 'byte' | 'float' | 'halfFloat' = 'byte') {
-  const {
-    cells,
-    stats: { max, min },
-  } = volume.grid;
-  const [width, height, depth] = cells.space.dimensions as Vec3;
-  // offsets from strides, not `dataOffset` per cell (polymorphic, seven calls a cell)
-  const { data, sx, sy, sz } = getStridedGrid(cells);
-  const count = width * height * depth;
-  const array =
-    type === 'byte' ? new Uint8Array(count) : type === 'halfFloat' ? new Uint16Array(count) : new Float32Array(count);
-  const diff = max - min;
-  let i = 0;
-  if (type === 'byte') {
-    for (let z = 0; z < depth; ++z) {
-      for (let y = 0; y < height; ++y) {
-        for (let x = 0, offset = z * sz + y * sy; x < width; ++x, offset += sx, ++i) {
-          array[i] = ((data[offset] - min) / diff) * 255 + 0.5;
-        }
-      }
-    }
-    return { array, width, height, depth };
-  }
-  for (let z = 0; z < depth; ++z) {
-    for (let y = 0; y < height; ++y) {
-      let offset = z * sz + y * sy;
-      for (let x = 0; x < width; ++x, offset += sx, ++i) {
-        const value = (data[offset] - min) / diff;
-        array[i] = type === 'halfFloat' ? toHalfFloat(value) : value;
-      }
-    }
-  }
-  return { array, width, height, depth };
+  const [width, height, depth] = volume.grid.cells.space.dimensions as Vec3;
+  return { array: createGridLayers(volume.grid, type, depth)(0, depth), width, height, depth };
 }
 
 /**
@@ -498,37 +511,8 @@ export function createSegmentTexture2d(volume: Volume, set: number[], bbox: Box3
   return textureImage;
 }
 
-/**
- * Create a new tensor that is wrapped by one cell in all dimensions.
- * Reuses the original tensor data with new data accessors.
- * Only intended for isosurface construction.
- */
-export function createWrappedTensor(tensor: Tensor): Tensor {
-  const { space, data } = tensor;
-  const { get, set, add, dataOffset } = space;
-  const [xn, yn, zn] = space.dimensions as Vec3;
-
-  const _dimensions = Vec3.create(xn + 1, yn + 1, zn + 1);
-
-  const _get = (data: Tensor.Data, x: number, y: number, z: number) => get(data, x % xn, y % yn, z % zn);
-  const _set = (data: Tensor.Data, x: number, y: number, z: number, d: number) => set(data, x % xn, y % yn, z % zn, d);
-  const _add = (data: Tensor.Data, x: number, y: number, z: number, d: number) => add(data, x % xn, y % yn, z % zn, d);
-  const _dataOffset = (x: number, y: number, z: number) => dataOffset(x % xn, y % yn, z % zn);
-
-  const _space: Tensor.Space = {
-    ...space,
-    dimensions: _dimensions,
-    get: _get,
-    set: _set,
-    add: _add,
-    dataOffset: _dataOffset,
-  };
-
-  return {
-    data,
-    space: _space,
-  };
-}
+/** `Tensor.createWrapped`: only intended for isosurface construction */
+export const createWrappedTensor = Tensor.createWrapped;
 
 /**
  * Create a new volume that is wrapped by one cell in all dimensions.
@@ -577,10 +561,9 @@ export function createPeriodicVolume(volume: Volume, min: Vec3, max: Vec3): Volu
 
   const matrix = Grid.getGridToCartesianTransform(volume.grid);
 
-  const t = Mat4.getScaling(Vec3(), matrix);
-  Vec3.mul(t, t, space.dimensions as Vec3);
-  const s = Vec3.mul(Vec3(), min, t);
-  Mat4.setTranslation(matrix, s);
+  // from the first of the range's unit cells, along the grid's own axes and from its own origin
+  const first = Vec3.mul(Vec3(), min, space.dimensions as Vec3);
+  Mat4.mul(matrix, matrix, Mat4.fromTranslation(Mat4(), first));
 
   const _transform: Grid.Transform = { kind: 'matrix', matrix };
 

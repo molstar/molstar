@@ -152,12 +152,14 @@ const VolumeInstances = PluginStateTransform.BuiltIn({
       const [minA, minB, minC] = min;
       const [maxA, maxB, maxC] = max;
 
+      // whole grids along the grid's own axes: its origin stays the first one's
+      const origin = Mat4.getTranslation(Vec3(), gridToCartn);
       const t = Vec3();
       for (let ia = minA; ia < maxA; ia++) {
         for (let ib = minB; ib < maxB; ib++) {
           for (let ic = minC; ic < maxC; ic++) {
             Vec3.set(t, dims[0] * ia, dims[1] * ib, dims[2] * ic);
-            Vec3.transformMat4(t, t, gridToCartn);
+            Vec3.sub(t, Vec3.transformMat4(t, t, gridToCartn), origin);
             instances.push({ transform: Mat4.fromTranslation(Mat4(), t) });
           }
         }

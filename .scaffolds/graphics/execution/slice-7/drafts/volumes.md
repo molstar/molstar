@@ -55,10 +55,15 @@ more than 512 MB of texture, a space without strides, another theme, or `tryUseG
 name). The reason goes to `logGpuFallback`. It has the same placement, nearest cell and thickness, a texel a smallest
 cell edge. A change of source makes the render object anew: a periodic image is one quad, not an instance a cell.
 
-**Cost then.** A moved plane: a few uniforms and 48 bytes of corners, under 0.1 ms of CPU (estimate); with only those
-changed, the bench's image took the same 5 ms. The first slice: the texture, 0.13 to 0.15 s at 256³ (estimate from the
-parts above) against 9 ms for one grid image, repaid after some 15 moves in grid mode and 2 in frame mode. Memory at
-256³: 34 MB of texture, the same while it is filled, 17 MB of marks; per move, none.
+**Cost then, measured** (Apple M4, Node, 256³, a context whose textures keep nothing): a moved plane 0.04 ms in grid mode
+and 0.06 ms in frame mode, against 6 ms and 48 ms for the image made again; the first slice 37 to 42 ms (the half-float
+layers; the upload not counted), against 11.5 ms (grid) and 60 ms (frame) for the image. The slab over 1600 × 1000 on
+Dawn (Metal, the same machine), an image drawn and read back, median of 7: 2.1, 2.7 and 2.9 ms at 1, 9 and 63 samples,
+the empty scene 3.0 ms, so 63 samples are well under 8 ms here. With a highlight (the marking pass too) 2.1, 3.0 and
+2.9 ms. The pick pass (400 × 250, drawn and read back, median of 11): 0.57 ms at 1 sample, 0.46 ms at 63 with no level,
+0.54 ms at 63 with a level of 0.2 (all 63 read), the empty scene 0.52 ms: below what wall clocks tell apart; no
+timestamp queries. Memory at 256³: 34 MB of texture, filled a megacell of layers at a time;
+per move, none.
 
 **Exports.** Images and the tracer draw the same object. Geometry export has no case for images and skips it, as now.
 
@@ -71,7 +76,7 @@ parts above) against 9 ms for one grid image, repaid after some 15 moves in grid
 | A context change moves no shared texture: `transferTextures` passes it by, and its visuals acquire it again | it copies an object at a time: each sharer would hold its own, uncounted |
 | A periodic instance's point of the plane, in its own cell's frame, is data by `aInstance`, written by the hook; the normal is shared | `aTransform` has the cell's and the representation's transforms in one |
 | The position in the grid is computed at the quad's corners in doubles and interpolated; the fragment multiplies by no matrix | at 1e5 Å a float is 0.008 Å apart, and a product loses more |
-| The quad and the bounds are of `[-0.5, n - 0.5]`, and the hook sets the sphere again after the corners | the grid's own sphere cuts the outer cells' halves; the image takes the quad's sphere once the corners change |
+| The quad is of `[-0.5, n - 0.5]`; the bounds are the box's sphere, set again by the hook after the corners | the grid's own sphere cuts the outer cells' halves; the quad's own sphere (it is as wide as the box's diagonal) would be larger than what is drawn, the box's holds every fragment drawn and stays as the plane moves |
 | The CPU image colours a `direct` theme itself, its value over the normalized domain as the palette's index | such a theme has no colour by location: a refused slice would be one flat colour |
 | The slice keeps its count of marks; layers (overpaint and its kin) take 4 bytes a cell and go by instance past a stated bound | clearing one mark would read a marker a cell; 67 MB a layer at 256³ |
 | A builder's flag keeps the picked group under instance granularity | question 4: the pick answers its cell, the marking the whole slice |

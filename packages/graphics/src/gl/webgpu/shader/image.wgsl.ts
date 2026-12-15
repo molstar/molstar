@@ -21,7 +21,8 @@ import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 
 /**
  * Images: a textured quad per instance with colors (\`tImageTex\`), groups (\`tGroupTex\`) and values (\`tValueTex\`,
- * for iso-level cut-offs) per texel, optionally cubic interpolation, trimmed by a shape
+ * for iso-level cut-offs) per texel, optionally cubic interpolation, trimmed by a shape; or (\`dImageSource_volume\`)
+ * a plane through a volume's grid texture (\`tGridTex\`), a cell drawn per grid point, its value read where it is drawn
  */
 export const image_wgsl = /* wgsl */ `
 ${common_wgsl}
@@ -29,9 +30,16 @@ ${read_from_texture_wgsl}
 ${material_functions_wgsl}
 ${clip_functions_wgsl}
 ${packing_wgsl}
-${texture_sample_wgsl('tImageTex')}
-${texture_sample_wgsl('tGroupTex')}
-${texture_sample_wgsl('tValueTex')}
+#if defined(dImageSource_volume)
+    // the value at a place in the grid, a grid point at a texel's centre
+    fn gridValue(p: vec3<f32>) -> f32 {
+        return textureSampleLevel(tGridTex, sLinear, (p + 0.5) / uObject.uGridDim, 0.0).r;
+    }
+#else
+    ${texture_sample_wgsl('tImageTex')}
+    ${texture_sample_wgsl('tGroupTex')}
+    ${texture_sample_wgsl('tValueTex')}
+#endif
 
 const PaletteScale = 16777214.0; // (1 << 24) - 2
 
@@ -42,6 +50,7 @@ struct VertexOutput {
     @location(2) vUv: vec2<f32>,
     @location(3) @interpolate(flat) vInstance: f32,
     @location(4) vPosition: vec3<f32>,
+    @location(5) vGridPosition: vec3<f32>,
 };
 
 ${fragment_output_wgsl()}
@@ -60,6 +69,11 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     out.vUv = in.aUv;
     out.vInstance = f32(in.aInstance);
     out.vPosition = in.aPosition;
+    #if defined(dImageSource_volume)
+        out.vGridPosition = in.aGridPosition;
+    #else
+        out.vGridPosition = vec3<f32>(0.0);
+    #endif
     return out;
 }
 
@@ -98,6 +112,22 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         }
     #endif
 
+    #if defined(dImageSource_volume)
+    // 4 × 4 reads around the fragment along the lattice's steps, weighted as the texels' (\`biCubic\`)
+    fn gridCubic(p: vec3<f32>, uv: vec2<f32>) -> f32 {
+        let f = fract(uv);
+        var nSum = 0.0;
+        var nDenom = 0.0;
+        for (var m = -1.0; m <= 2.0; m += 1.0) {
+            for (var n = -1.0; n <= 2.0; n += 1.0) {
+                let c = abs(cubicFilter(m - f.x) * cubicFilter(n - f.y));
+                nSum += gridValue(p + (m - f.x) * uObject.uGridStepU + (n - f.y) * uObject.uGridStepV) * c;
+                nDenom += c;
+            }
+        }
+        return nSum / nDenom;
+    }
+    #else
     fn biCubic(texCoordIn: vec2<f32>) -> vec4<f32> {
         let texDim = uObject.uImageTexDim;
         let texelSize = 1.0 / texDim;
@@ -114,6 +144,53 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
             }
         }
         return nSum / nDenom;
+    }
+    #endif
+#endif
+
+#if defined(dImageSource_volume)
+    // the slab's samples along the normal taken together (in the grid, the middle one always), its reads linear or the
+    // nearest cell's; else the cell's value, or the cubic interpolation's
+    fn sliceValue(cell: vec3<f32>, gridPosition: vec3<f32>, uv: vec2<f32>) -> f32 {
+        let count = uObject.uSlabCount;
+        if (count > 0) {
+            // the cell's grid point, or the lattice point nearest (a texel's centre), within the grid: drawn whole
+            let node = floor(uv + 0.5) - uv;
+            let lattice = clamp(gridPosition + node.x * uObject.uGridStepU + node.y * uObject.uGridStepV, vec3<f32>(0.0), uObject.uGridDim - 1.0);
+            let p = select(lattice, cell, uObject.uSlabAtCell != 0u);
+            let c = f32(count - 1) * 0.5;
+            var sum = 0.0;
+            var n = 0.0;
+            var hi = 0.0;
+            var lo = 1.0;
+            for (var i = 0; i < 63; i++) {
+                if (i >= count) {
+                    break;
+                }
+                let o = f32(i) - c;
+                let q = p + o * uObject.uSlabStep;
+                let qc = floor(q + 0.5 - 1e-3);
+                if (o != 0.0 && (any(qc < vec3<f32>(0.0)) || any(qc > uObject.uGridDim - 1.0))) {
+                    continue;
+                }
+                #if defined(dInterpolation_nearest)
+                    let v = gridValue(select(qc, q, uObject.uSlabAtCell != 0u));
+                #else
+                    let v = gridValue(q);
+                #endif
+                sum += v;
+                n += 1.0;
+                hi = max(hi, v);
+                lo = min(lo, v);
+            }
+            let aggregation = uObject.uSlabAggregation;
+            return select(select(sum / n, lo, aggregation == 2), hi, aggregation == 1);
+        }
+        #if defined(dInterpolation_cubic)
+            return gridCubic(gridPosition, uv);
+        #else
+            return gridValue(cell);
+        #endif
     }
 #endif
 
@@ -134,51 +211,90 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     ${clip_pixel_wgsl('in.vModelPosition')}
 
     let uv = in.vUv;
-    #if defined(dInterpolation_cubic)
-        #if defined(dUsePalette)
-            var material = sample_tImageTex(uv);
-            if (any(material.rgb != vec3<f32>(1.0))) {
-                material = biCubic(uv);
-            }
-        #else
-            var material = biCubic(uv);
-        #endif
-    #else
-        var material = sample_tImageTex(uv);
-    #endif
-
     let alpha = uMaterial.uAlpha;
-    if (uObject.uIsoLevel >= 0.0) {
-        if (sample_tValueTex(uv).r < uObject.uIsoLevel) {
+    #if defined(dImageSource_volume)
+        // the cell of the nearest grid point, the lower halfway between two (a plane through the middle of an even
+        // grid); none outside the box of the cells
+        let cell = floor(in.vGridPosition + 0.5 - 1e-3);
+        if (any(cell < vec3<f32>(0.0)) || any(cell > uObject.uGridDim - 1.0)) {
             discard;
         }
-        material.a = alpha;
-    } else {
-        if (material.a == 0.0) {
+        #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
+            let value = sliceValue(cell, in.vGridPosition, uv);
+        #else
+            // no colour: where the level cuts nothing, nothing read
+            var value = 1.0;
+            if (uObject.uIsoLevel > 0.0) {
+                value = sliceValue(cell, in.vGridPosition, uv);
+            }
+        #endif
+        if (value < uObject.uIsoLevel) {
             discard;
         }
-        // an alpha of 1 interpolated may round below it (texels are in steps of 1/255)
-        if (material.a > 0.998) {
-            material.a = 1.0;
+        #if defined(dColorType_direct) && defined(dUsePalette)
+            let domain = uObject.uPaletteDomain;
+            let paletteValue = clamp((value - domain.x) / (domain.y - domain.x), 0.0, 1.0);
+            var material = vec4<f32>(sample_tPalette(vec2<f32>(paletteValue, 0.0)).rgb, alpha);
+        #else
+            var material = vec4<f32>(uMaterial.uColor * clamp(value, 0.0, 1.0), alpha);
+        #endif
+
+        let gridPoint = vec3<i32>(cell) * uObject.uGridStrides;
+        let group = gridPoint.x + gridPoint.y + gridPoint.z;
+    #else
+        #if defined(dInterpolation_cubic)
+            #if defined(dUsePalette)
+                var material = sample_tImageTex(uv);
+                if (any(material.rgb != vec3<f32>(1.0))) {
+                    material = biCubic(uv);
+                }
+            #else
+                var material = biCubic(uv);
+            #endif
+        #else
+            var material = sample_tImageTex(uv);
+        #endif
+
+        if (uObject.uIsoLevel >= 0.0) {
+            #if defined(dInterpolation_nearest)
+                // the texel's own value, as its colour: a texel cut whole, as the volume's source cuts a cell
+                let valueUv = (floor(uv * uObject.uImageTexDim) + 0.5) / uObject.uImageTexDim;
+            #else
+                let valueUv = uv;
+            #endif
+            if (sample_tValueTex(valueUv).r < uObject.uIsoLevel) {
+                discard;
+            }
+            material.a = alpha;
+        } else {
+            if (material.a == 0.0) {
+                discard;
+            }
+            // an alpha of 1 interpolated may round below it (texels are in steps of 1/255)
+            if (material.a > 0.998) {
+                material.a = 1.0;
+            }
+            material.a *= alpha;
         }
-        material.a *= alpha;
-    }
+
+        // the group in four bytes (id + 1, the top byte in alpha), -1 where none
+        let b = vec4<u32>(sample_tGroupTex(uv) * 255.0 + 0.5);
+        let group = i32(((b.a << 24u) | (b.r << 16u) | (b.g << 8u) | b.b) - 1u);
+    #endif
 
     let fragmentDepth = in.position.z;
     let interior = false;
-
-    // the group in four bytes (id + 1, the top byte in alpha), -1 where none
-    let b = vec4<u32>(sample_tGroupTex(uv) * 255.0 + 0.5);
-    let group = i32(((b.a << 24u) | (b.r << 16u) | (b.g << 8u) | b.b) - 1u);
     let instance = i32(in.vInstance);
     // the marker and layer data per instance or group instance, an integer
     let dataIndex = select(instance * i32(uObject.uGroupCount) + group, instance, uObject.uInstanceGranularity != 0u);
+    // the layers' (overpaint and its kin): by instance past a bound of their own (\`MaxLayerEntries\`)
+    let layerIndex = select(instance * i32(uObject.uGroupCount) + group, instance, uObject.uLayerInstanceGranularity != 0u);
 
     // per-group transparency
     #if defined(dTransparency) && !defined(dRenderVariant_depth)
         #if defined(dTransparencyType_texture)
             // an empty pixel (no group) has no data
-            var transparency = select(read_tTransparency(dataIndex).r, 0.0, group == -1);
+            var transparency = select(read_tTransparency(layerIndex).r, 0.0, group == -1);
         #else
             var transparency = 0.0;
         #endif
@@ -224,7 +340,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         } else {
             #if defined(dEmissive)
                 #if defined(dEmissiveType_texture)
-                    emissive += read_tEmissive(dataIndex).r * uMaterial.uEmissiveStrength;
+                    emissive += read_tEmissive(layerIndex).r * uMaterial.uEmissiveStrength;
                 #endif
             #endif
         }
@@ -256,7 +372,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     #elif defined(dRenderVariant_emissive)
         out.color = vec4<f32>(emissive);
     #else
-        #if defined(dUsePalette)
+        #if defined(dUsePalette) && !defined(dImageSource_volume)
             if (all(material.rgb == vec3<f32>(1.0))) {
                 material = vec4<f32>(uObject.uPaletteDefault, material.a);
             } else {
@@ -270,7 +386,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
             var overpaint = vec4<f32>(0.0);
             if (group != -1) {
                 #if defined(dOverpaintType_texture)
-                    overpaint = read_tOverpaint(dataIndex);
+                    overpaint = read_tOverpaint(layerIndex);
                 #endif
                 overpaint *= uMaterial.uOverpaintStrength;
             }

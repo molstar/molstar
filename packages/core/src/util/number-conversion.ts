@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * This code has been modified from https://github.com/mrdoob/three.js/,
  * copyright (c) 2010-2024 three.js authors. MIT License
@@ -119,6 +120,30 @@ export function toHalfFloat(val: number) {
   const f = Tables.uint32View[0];
   const e = (f >> 23) & 0x1ff;
   return Tables.baseTable[e] + ((f & 0x007fffff) >> Tables.shiftTable[e]);
+}
+
+/** The bits of 65504, the largest finite float16, as a float32 */
+const MaxHalfBits = 0x477fe000;
+
+/**
+ * `toHalfFloat` of every value of `array`, into `out` (its first `array.length` values): an order of magnitude faster
+ * than a call a value for arrays of millions
+ */
+export function toHalfFloatArray(array: Float32Array, out: Uint16Array = new Uint16Array(array.length)): Uint16Array {
+  const bits = new Uint32Array(array.buffer, array.byteOffset, array.length);
+  const { baseTable, shiftTable } = Tables;
+  for (let i = 0, il = bits.length; i < il; ++i) {
+    const f = bits[i];
+    const e = f >>> 23;
+    const magnitude = f & 0x7fffffff;
+    if (magnitude <= MaxHalfBits) {
+      out[i] = baseTable[e] + ((f & 0x007fffff) >> shiftTable[e]);
+    } else {
+      // clamped, NaN kept
+      out[i] = (magnitude > 0x7f800000 ? 0x7e00 : 0x7bff) | ((e & 0x100) << 7);
+    }
+  }
+  return out;
 }
 
 /** float16 to float32 */
