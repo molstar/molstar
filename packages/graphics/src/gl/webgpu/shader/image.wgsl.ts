@@ -31,8 +31,15 @@ ${material_functions_wgsl}
 ${clip_functions_wgsl}
 ${packing_wgsl}
 #if defined(dImageSource_volume)
-    // the value at a place in the grid, a grid point at a texel's centre
+    // the value at a place in the grid, a grid point at a texel's centre: a grid point's own texel read exactly (a
+    // filter's weights carry a few bits only, so a read a hair off the centre takes some of the neighbour's value on a
+    // device that does not snap: software rasterizers), a place between grid points filtered
     fn gridValue(p: vec3<f32>) -> f32 {
+        let node = round(p);
+        if (all(abs(p - node) < vec3<f32>(1e-3))) {
+            let size = vec3<i32>(textureDimensions(tGridTex));
+            return textureLoad(tGridTex, clamp(vec3<i32>(node), vec3<i32>(0), size - 1), 0).r;
+        }
         return textureSampleLevel(tGridTex, sLinear, (p + 0.5) / uObject.uGridDim, 0.0).r;
     }
 #else
