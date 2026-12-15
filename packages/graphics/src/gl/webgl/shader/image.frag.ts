@@ -246,13 +246,19 @@ void main() {
     #else
         int dataIndex = uInstanceGranularity ? int(vInstance) : int(vInstance) * uGroupCount + group;
     #endif
+    // the layers' (overpaint and its kin): by instance past a bound of their own (\`MaxLayerEntries\`)
+    #if __VERSION__ == 100
+        float layerIndex = uLayerInstanceGranularity ? vInstance : vInstance * float(uGroupCount) + group;
+    #else
+        int layerIndex = uLayerInstanceGranularity ? int(vInstance) : int(vInstance) * uGroupCount + group;
+    #endif
 
     // apply per-group transparency
     #if defined(dTransparency) && (defined(dRenderVariant_pick) || defined(dRenderVariant_color) || defined(dRenderVariant_emissive) || defined(dRenderVariant_tracing) || defined(dRenderVariant_marking))
         float transparency = 0.0;
         #if defined(dTransparencyType_texture)
             // an empty pixel (no group) has no data
-            if (group != GroupId(-1)) transparency = read_tTransparency(dataIndex).r;
+            if (group != GroupId(-1)) transparency = read_tTransparency(layerIndex).r;
         #endif
         transparency *= uTransparencyStrength;
 
@@ -293,7 +299,7 @@ void main() {
         } else {
             #ifdef dEmissive
                 #if defined(dEmissiveType_texture)
-                    emissive += read_tEmissive(dataIndex).r * uEmissiveStrength;
+                    emissive += read_tEmissive(layerIndex).r * uEmissiveStrength;
                 #endif
             #endif
         }
@@ -343,7 +349,7 @@ void main() {
             vec4 overpaint = vec4(0.0);
             if (group != GroupId(-1)) {
                 #if defined(dOverpaintType_texture)
-                    overpaint = read_tOverpaint(dataIndex);
+                    overpaint = read_tOverpaint(layerIndex);
                 #endif
                 overpaint *= uOverpaintStrength;
             }

@@ -11,7 +11,11 @@ import { Grid, Volume } from '@molstar/model/model/volume';
 import { Mat4, Tensor, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Image } from '@molstar/graphics/geo/geometry/image/image';
+import { Image, MaxLayerEntries } from '@molstar/graphics/geo/geometry/image/image';
+import { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
+import { NullLocation } from '@molstar/model/model/location';
+import { Visual } from '@molstar/graphics/repr/visual';
+import { createTransform } from '@molstar/graphics/geo/geometry/transform-data';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import {
   applySliceGroupIntervals,
@@ -643,5 +647,95 @@ describe('the slab of a slice', () => {
     expect(await peakOf({ ...plane, slab: max(1.9) })).toBe(0);
     // its texels a cell apart in the plane, not over the peak: less of it
     expect(await peakOf({ ...plane, slab: max(2.5) })).toBeGreaterThan(0.1);
+  });
+});
+
+describe('the marks and layers of a slice', () => {
+  it('keeps its count of marks: a mark and its clearing read the cells they change alone', async () => {
+    const volume = createPeakVolume(Skewed);
+    const repr = SliceRepresentation({ graphics: createGraphics().graphics } as any, getSliceParams);
+    const props = { ...PD.getDefaultValues(getSliceParams({} as any, volume)), ...getSlices(Skewed)[2] };
+    await repr.createOrUpdate(props, volume).run();
+    const values = repr.renderObjects[0].values as ImageValues & { markedCount: { ref: { value: number } } };
+    const cells = N[0] * N[1] * N[2];
+    const loci = (...indices: number[]) =>
+      Volume.Cell.Loci(volume, [
+        {
+          indices: OrderedSet.ofSortedArray(indices as Volume.CellIndex[]),
+          instances: OrderedSet.ofSingleton(0 as never),
+        },
+      ]);
+    expect(values.markedCount.ref.value).toBe(0);
+    expect(repr.mark(loci(3, 7, 9), MarkerAction.Highlight)).toBe(true);
+    expect([values.markedCount.ref.value, values.markerAverage.ref.value]).toEqual([3, 3 / cells]);
+    // the clearing of a hover: the cells it changes read, the average the count's
+    const array = values.tMarker.ref.value.array;
+    // a byte no mark wrote: a pass over the cells would count it
+    array[cells - 1] = 2;
+    expect(repr.mark(loci(7), MarkerAction.RemoveHighlight)).toBe(true);
+    expect([values.markedCount.ref.value, values.markerAverage.ref.value]).toEqual([2, 2 / cells]);
+    expect(repr.mark(loci(3, 9), MarkerAction.RemoveHighlight)).toBe(true);
+    expect([values.markedCount.ref.value, values.markerAverage.ref.value, values.markerStatus.ref.value]).toEqual([
+      0, 0, 0,
+    ]);
+    expect(array.findIndex((m) => m !== 0)).toBe(cells - 1);
+    array[cells - 1] = 0;
+    // markers made again (the texels' groups): none marked
+    expect(repr.mark(loci(3), MarkerAction.Select)).toBe(true);
+    await repr.createOrUpdate({ ...props, tryUseGpu: false }, volume).run();
+    expect((repr.renderObjects[0].values as typeof values).markedCount.ref.value).toBe(0);
+    repr.destroy();
+  });
+
+  it(`has its layers by cell up to ${MaxLayerEntries} cells and instances, by instance past them`, () => {
+    const image = Image.createEmpty();
+    const props = PD.getDefaultValues(Image.Params);
+    const theme = { color: { granularity: 'uniform', color: () => Color(0) }, size: {} } as any;
+    const of = (groups: number, instances: number) => {
+      const it = LocationIterator(groups, instances, 1, () => NullLocation);
+      const transform = createTransform(new Float32Array(16 * instances), instances, undefined, 0, 0);
+      const values = Image.Utils.createValues(image, transform, it, theme, props);
+      return [values.uInstanceGranularity.ref.value, Visual.isLayerByInstance(values as never)];
+    };
+    // markers by cell either way (below `instanceGranularity`'s own threshold)
+    expect(of(MaxLayerEntries, 1)).toEqual([false, false]);
+    expect(of(MaxLayerEntries / 2, 2)).toEqual([false, false]);
+    expect(of(MaxLayerEntries / 2 + 1, 2)).toEqual([false, true]);
+  });
+
+  it('applies a layer by cell to its cells', async () => {
+    const volume = createPeakVolume(Skewed);
+    const repr = SliceRepresentation({ graphics: createGraphics().graphics } as any, getSliceParams);
+    await repr.createOrUpdate({ ...PD.getDefaultValues(getSliceParams({} as any, volume)) }, volume).run();
+    const cell = volume.grid.cells.space.dataOffset(Cell[0], Cell[1], Cell[2]);
+    const loci = Volume.Cell.Loci(volume, [
+      { indices: OrderedSet.ofSingleton(cell as Volume.CellIndex), instances: OrderedSet.ofSingleton(0 as never) },
+    ]);
+    repr.setState({ overpaint: { layers: [{ loci, color: Color(0xff0000), clear: false }] } } as never);
+    const { tOverpaint } = repr.renderObjects[0].values as ImageValues;
+    expect(tOverpaint.ref.value.array.length).toBeGreaterThanOrEqual(4 * N[0] * N[1] * N[2]);
+    expect(Array.from(tOverpaint.ref.value.array.subarray(4 * cell, 4 * cell + 4))).toEqual([255, 0, 0, 255]);
+    repr.destroy();
+  });
+
+  it('of a state saved before its slab and its GPU source loads as it was, drawn from the texture', async () => {
+    const volume = createPeakVolume(Skewed);
+    const params = getSliceParams({} as any, volume);
+    const {
+      slab: _slab,
+      tryUseGpu: _tryUseGpu,
+      ...saved
+    } = {
+      ...PD.getDefaultValues(params),
+      ...getSlices(Skewed)[3],
+    } as SliceProps;
+    const loaded = PD.normalizeParams(params, saved, 'all') as SliceProps;
+    expect(loaded).toEqual({ ...saved, slab: { name: 'off', params: {} }, tryUseGpu: true });
+    // the image as before; drawn from the texture, the same plane
+    const texels = await createSlice(volume, { ...loaded, tryUseGpu: false });
+    const ctx = { runtime: SyncRuntimeContext, graphics: createGraphics().graphics } as any;
+    const image = await createImage(ctx, volume, -1, UniformTheme, loaded);
+    expect(image.source.ref.value).toBe('volume');
+    getCorners(texels).forEach((c, k) => expect(Vec3.distance(c, getCorners(image)[k])).toBeLessThan(1e-3));
   });
 });

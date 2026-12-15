@@ -49,6 +49,16 @@ export const InterpolationTypes = {
 export type InterpolationTypes = keyof typeof InterpolationTypes;
 export const InterpolationTypeNames = Object.keys(InterpolationTypes) as InterpolationTypes[];
 
+/**
+ * The most group instances an image's layers (overpaint and its kin) go by: 4 bytes each, 64 MB a layer (a 256³ grid's
+ * slice by cell); past it by instance, while the markers (a byte each) still go by group
+ */
+export const MaxLayerEntries = 1 << 24;
+
+function isLayerByInstance(instanceGranularity: boolean, groupCount: number, instanceCount: number) {
+  return instanceGranularity || groupCount * instanceCount > MaxLayerEntries;
+}
+
 export { Image };
 
 interface Image {
@@ -345,6 +355,7 @@ namespace Image {
     const wiggle = createEmptyWiggle();
 
     const counts = { drawCount: QuadIndices.length, vertexCount: QuadPositions.length / 3, groupCount, instanceCount };
+    const base = BaseGeometry.createValues(props, counts);
 
     const invariantBoundingSphere = Sphere3D.clone(image.boundingSphere);
     const boundingSphere = calculateTransformBoundingSphere(
@@ -366,7 +377,10 @@ namespace Image {
       ...clipping,
       ...wiggle,
       ...transform,
-      ...BaseGeometry.createValues(props, counts),
+      ...base,
+      uLayerInstanceGranularity: ValueCell.create(
+        isLayerByInstance(base.uInstanceGranularity.ref.value, groupCount, instanceCount),
+      ),
 
       aPosition: image.cornerBuffer,
       aUv: image.uvBuffer,
@@ -422,6 +436,14 @@ namespace Image {
   function updateValues(values: ImageValues, props: PD.Values<Params>) {
     BaseGeometry.updateValues(values, props);
     ValueCell.updateIfChanged(values.dInterpolation, props.interpolation);
+    ValueCell.updateIfChanged(
+      values.uLayerInstanceGranularity,
+      isLayerByInstance(
+        values.uInstanceGranularity.ref.value,
+        values.uGroupCount.ref.value,
+        values.instanceCount.ref.value,
+      ),
+    );
   }
 
   function updateBoundingSphere(values: ImageValues, image: Image) {

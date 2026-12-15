@@ -278,12 +278,14 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     let instance = i32(in.vInstance);
     // the marker and layer data per instance or group instance, an integer
     let dataIndex = select(instance * i32(uObject.uGroupCount) + group, instance, uObject.uInstanceGranularity != 0u);
+    // the layers' (overpaint and its kin): by instance past a bound of their own (\`MaxLayerEntries\`)
+    let layerIndex = select(instance * i32(uObject.uGroupCount) + group, instance, uObject.uLayerInstanceGranularity != 0u);
 
     // per-group transparency
     #if defined(dTransparency) && !defined(dRenderVariant_depth)
         #if defined(dTransparencyType_texture)
             // an empty pixel (no group) has no data
-            var transparency = select(read_tTransparency(dataIndex).r, 0.0, group == -1);
+            var transparency = select(read_tTransparency(layerIndex).r, 0.0, group == -1);
         #else
             var transparency = 0.0;
         #endif
@@ -329,7 +331,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         } else {
             #if defined(dEmissive)
                 #if defined(dEmissiveType_texture)
-                    emissive += read_tEmissive(dataIndex).r * uMaterial.uEmissiveStrength;
+                    emissive += read_tEmissive(layerIndex).r * uMaterial.uEmissiveStrength;
                 #endif
             #endif
         }
@@ -375,7 +377,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
             var overpaint = vec4<f32>(0.0);
             if (group != -1) {
                 #if defined(dOverpaintType_texture)
-                    overpaint = read_tOverpaint(dataIndex);
+                    overpaint = read_tOverpaint(layerIndex);
                 #endif
                 overpaint *= uMaterial.uOverpaintStrength;
             }

@@ -46,8 +46,8 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   level writes the corners and a uniform (the builder's `updateGeometry`), no colours, locations or marks made again.
   Why: a move of 48 ms at 256³ on the CPU takes 0.05 ms.
 - **The image of texels stays** without a context, 3d or filtered half-float textures, for a side over half the largest
-  3d texture, over 512 MB of texture, a space without strides, a periodic volume (its unit cells' parts of the plane), a
-  theme by location, or `tryUseGpu` off; the reason goes to `logGpuFallback`. Why: each lacks what the shader reads.
+  3d texture, over 512 MB of texture, a space without strides, a periodic volume, a theme by location, or `tryUseGpu`
+  off; the reason goes to `logGpuFallback`. Why: each lacks what the shader reads.
 - **A slab takes the values about the plane together** (`slab`: `mean`, `max`, `min`), then colours and cuts them by the
   level: by slices a smallest cell edge apart (grid mode: the cell's own in each layer, stored values), by Å a sample
   each half edge, odd, 63 at most (a mean spreads them past that, a maximum or minimum ends at 31 half edges); along the
@@ -55,6 +55,16 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   the cell's grid point, so a cell is drawn whole; cubic reads are off under a slab. Its count, step and aggregation are
   uniforms; a pass drawing no colour reads nothing where the level cuts nothing. Why: the aggregate of the data, not of
   colours; a radius scrubbed compiles nothing.
+- **A periodic volume is drawn by the image of texels.** Why: from the texture each instance (a unit cell) would draw
+  its own part of the one plane, a point of the plane in its cell's frame by `aInstance` and a quad collapsed where the
+  plane misses the cell; grid mode indexes the layers of the whole range, so a layer maps to a cell and a layer in it;
+  reads across a face wrap by hand in the cubic and the slab. More than a day's work for a picture the image already
+  draws.
+- **A slice keeps its count of marks** (`markedCount`, `marking.md §1`), set to 0 wherever its markers are made. Why: a
+  hover cleared on a slice of 16 M cells would otherwise read a marker a cell.
+- **An image's layers go by group up to `MaxLayerEntries` (2^24) group instances, by instance past them**
+  (`uLayerInstanceGranularity`), the markers by group still. Why: a layer takes 4 bytes an entry, 64 MB at the bound (a
+  256³ slice), a marker one.
 - **A slice's pick keeps its cell under instance granularity** (`picksGroupOfInstance`); its marking is the instance's.
   Why: the cell is the answer, the marks the cost.
 

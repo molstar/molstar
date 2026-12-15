@@ -127,6 +127,11 @@ interface VolumeVisualBuilder<P extends VolumeParams, G extends Geometry> {
   updateGeometry?: (volume: Volume, key: number, theme: Theme, props: PD.Values<P>, geometry: G) => boolean;
   /** the group picked is kept under instance granularity: the pick answers its cell, the marking the instance's */
   picksGroupOfInstance?: true;
+  /**
+   * The count of marked entries kept (`markedCount`, `marking.md §1`): a mark and its clearing read the entries they
+   * change alone, never a marker a cell
+   */
+  keepsMarkedCount?: true;
   initUpdateState?: (state: VisualUpdateState, volume: Volume, newProps: PD.Values<P>, newTheme: Theme) => void;
   mustRecreate?: (volumeKey: VolumeKey, props: PD.Values<P>) => boolean;
   /**
@@ -276,6 +281,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       if (newGeometry) {
         locationIt = createLocationIterator(newVolume, newKey, newGeometry);
         renderObject = createVolumeRenderObject(newVolume, newGeometry, locationIt, newTheme, newProps, materialId);
+        // its markers new, none marked
+        if (builder.keepsMarkedCount) Object.assign(renderObject.values, { markedCount: ValueCell.create(0) });
         if (geometry === undefined || geometryGraphics === newGraphics)
           foreignResources.created(renderObject, newGraphics);
         positionIt = createPositionIterator(newGeometry, renderObject.values);
@@ -305,6 +312,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         } else {
           createMarkers(instanceCount * groupCount, 'groupInstance', renderObject.values);
         }
+        const { markedCount } = renderObject.values as { markedCount?: ValueCell<number> };
+        if (markedCount) ValueCell.updateIfChanged(markedCount, 0);
       }
 
       if (updateState.updateMatrix) {
@@ -405,12 +414,11 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     return changed;
   }
 
-  function lociApply(loci: Loci, apply: (interval: Interval) => boolean) {
-    const instanceGranularity = resolveInstanceGranularity(
-      currentProps.instanceGranularity,
-      locationIt.groupCount,
-      locationIt.instanceCount,
-    );
+  /** the markers' entries of `loci`, or the layers' where `byInstance` is theirs (`Visual.isLayerByInstance`) */
+  function lociApply(loci: Loci, apply: (interval: Interval) => boolean, byInstance?: boolean) {
+    const instanceGranularity =
+      byInstance ??
+      resolveInstanceGranularity(currentProps.instanceGranularity, locationIt.groupCount, locationIt.instanceCount);
     if (isEveryLoci(loci)) {
       if (instanceGranularity) {
         return apply(Interval.ofBounds(0, locationIt.instanceCount));
@@ -425,6 +433,9 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       }
     }
   }
+
+  const layerLociApply = (loci: Loci, apply: (interval: Interval) => boolean) =>
+    lociApply(loci, apply, renderObject ? Visual.isLayerByInstance(renderObject.values) : undefined);
 
   return {
     get groupCount() {
@@ -477,7 +488,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       }
     },
     mark(loci: Loci, action: MarkerAction) {
-      return Visual.mark(renderObject, loci, action, lociApply);
+      return Visual.mark(renderObject, loci, action, (loci, apply) => lociApply(loci, apply));
     },
     setVisibility(visible: boolean) {
       Visual.setVisibility(renderObject, visible);
@@ -492,22 +503,22 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       Visual.setTransform(renderObject, matrix, instanceMatrices);
     },
     setOverpaint(overpaint: Overpaint) {
-      return Visual.setOverpaint(renderObject, overpaint, lociApply, true);
+      return Visual.setOverpaint(renderObject, overpaint, layerLociApply, true);
     },
     setTransparency(transparency: Transparency) {
-      return Visual.setTransparency(renderObject, transparency, lociApply, true);
+      return Visual.setTransparency(renderObject, transparency, layerLociApply, true);
     },
     setEmissive(emissive: Emissive) {
-      return Visual.setEmissive(renderObject, emissive, lociApply, true);
+      return Visual.setEmissive(renderObject, emissive, layerLociApply, true);
     },
     setSubstance(substance: Substance) {
-      return Visual.setSubstance(renderObject, substance, lociApply, true);
+      return Visual.setSubstance(renderObject, substance, layerLociApply, true);
     },
     setClipping(clipping: Clipping) {
-      return Visual.setClipping(renderObject, clipping, lociApply, true);
+      return Visual.setClipping(renderObject, clipping, layerLociApply, true);
     },
     setWiggle(wiggle: Wiggle) {
-      return Visual.setWiggle(renderObject, wiggle, lociApply, true);
+      return Visual.setWiggle(renderObject, wiggle, layerLociApply, true);
     },
     setThemeStrength(strength: {
       overpaint: number;

@@ -73,6 +73,8 @@ export const ImageSchema = {
   uTrimTransform: UniformSpec('m4'),
 
   uIsoLevel: UniformSpec('f'),
+  /** the layers (overpaint and its kin) by instance: as the markers, or past \`MaxLayerEntries\` group instances */
+  uLayerInstanceGranularity: UniformSpec('b'),
   /** every fragment drawn as opaque as the object, whatever its texels' alpha (`Image.opaque`): read by `getCheckFacts` */
   imageOpaque: ValueSpec('boolean'),
 

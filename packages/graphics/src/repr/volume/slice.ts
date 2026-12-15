@@ -1054,6 +1054,7 @@ export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
         dImageSource: graphics && !graphics.capabilities.texture3d ? ['texels'] : ['texels', 'volume'],
       }),
       picksGroupOfInstance: true,
+      keepsMarkedCount: true,
       createLocationIterator: createVolumeSliceCellLocationIterator,
       getLoci: getSliceLoci,
       eachLocation: eachSlice,
