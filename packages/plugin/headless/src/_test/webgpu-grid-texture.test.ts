@@ -143,7 +143,8 @@ describe.skipIf(!WebGPU.module)("a grid's shared texture on WebGPU", () => {
   // a direct volume and a slice drawn from the texture
   for (const type of ['direct-volume', 'slice'])
     it(`is filled again after the context is restored, the image the same: ${type}`, { tags: ['medium'] }, async () => {
-      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+      // its context released and restored: one of its own, not the worker's shared one
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own: true });
       try {
         await plugin.init();
         await plugin
