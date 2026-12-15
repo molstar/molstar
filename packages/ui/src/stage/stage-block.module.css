@@ -47,7 +47,7 @@
   white-space: nowrap;
 
   /* after a button, whose icon has its own room */
-  button + & {
+  * + & {
     padding-inline-start: 0;
   }
 }

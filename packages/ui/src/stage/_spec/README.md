@@ -440,7 +440,8 @@ press on the canvas. Its modes, hint and status are its chip's (§3.3).
 
 A stage is one canvas; several stages are the shell's (shell §2.1): stage views in the main area's region, each with its
 own `StageModel` and slots, so nothing here changes for a split. The pane a person works in is the shell's `activePane`;
-whether a toolbar is per stage or shared over the main area is the app's.
+whether a toolbar is per stage or shared over the main area is the app's. The stage draws no grid of panes of its own; a
+pane's label goes in its lead (`PaneLabel`, shell §2.1), as the line's block.
 
 ## 6. Placeholders
 

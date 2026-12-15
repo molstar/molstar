@@ -14,6 +14,9 @@ export interface StageBlockProps {
   'aria-label'?: MaybeReactive<string>;
   children: Child;
   class?: string;
+  /** Its tooltip (a pane's label: what its double click does). */
+  'data-tip'?: MaybeReactive<string | undefined>;
+  onDblClick?: (e: MouseEvent) => void;
 }
 
 /**
@@ -27,6 +30,8 @@ export function StageBlock(props: StageBlockProps) {
       role="group"
       aria-label={props['aria-label']}
       data-stage-block=""
+      data-tip={props['data-tip']}
+      onDblClick={props.onDblClick}
     >
       {props.children}
     </div>

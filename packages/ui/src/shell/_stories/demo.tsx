@@ -29,6 +29,7 @@ import { StatusChips, StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { PaneMap } from '../pane-map.js';
+import { PaneLabel } from '../pane-label.js';
 import { type PanePort, ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { type ShellBusy, ShellView } from '../shell-view.js';
 import { SectionList } from '../section-list.js';
@@ -388,6 +389,8 @@ function DemoStage(props: {
   colors?: readonly string[];
   /** The toolbar only while the pane is active, hovered or focused (its port's status: the stage decides). */
   activeOnly?: boolean;
+  /** Its pane's label at its top left (what it shows, its menu), and the toolbar on the active pane only. */
+  label?: boolean;
 }) {
   const { shell, stage, status } = props;
   const own = (): CameraTarget => ({ stage, pane: props.port.id, title: props.name });
@@ -418,8 +421,34 @@ function DemoStage(props: {
       status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} />}
       chips={props.rest ? <StatusChips status={status} /> : undefined}
       corner={groups.length ? <StageToolbar groups={groups} stage={stage} /> : undefined}
-      toolbarShown={props.activeOnly ? derive(props.port.status, (p) => p.active || p.hovered || p.focused) : true}
+      toolbarShown={
+        props.label
+          ? derive(props.port.status, (p) => p.active)
+          : props.activeOnly
+            ? derive(props.port.status, (p) => p.active || p.hovered || p.focused)
+            : true
+      }
       insets={props.port.insets}
+      lead={props.label ? <DemoLabel shell={shell} port={props.port} name={props.name} /> : undefined}
+    />
+  );
+}
+
+/** What a pane shows, the app's: its label's choices. */
+const Shows = ['Front', 'Side', 'Top'] as const;
+
+/** A pane's label: its title says what it shows, the app's rows change it, the shell's pane menu follows. */
+function DemoLabel(props: { shell: ShellModel; port: PanePort; name: string }) {
+  const shows = new State<string>(Shows[0]);
+  onCleanup(props.port.setTitle(derive(shows, (s) => `${props.name}, ${s}`)));
+  return (
+    <PaneLabel
+      shell={props.shell}
+      pane={props.port.id}
+      icon="eye"
+      rows={() =>
+        Shows.map((s) => ({ id: `shows:${s}`, label: s, checked: shows.value === s, run: () => shows.set(s) }))
+      }
     />
   );
 }
@@ -441,6 +470,7 @@ function stageViews(
   panes: PaneMap<DemoPane>,
   toolbars: DemoToolbars,
   activeOnly: boolean,
+  labels: boolean,
 ): ShellViewDef[] {
   let n = 0;
   return [
@@ -469,6 +499,7 @@ function stageViews(
             toolbars={toolbars}
             colors={PaneColors[n++ % PaneColors.length]}
             activeOnly={activeOnly}
+            label={labels}
           />
         );
       }),
@@ -508,6 +539,8 @@ export interface DemoOptions extends ShellOptions {
   toolbars?: DemoToolbars;
   /** A pane's toolbar only on the active or hovered stage. */
   activeOnly?: boolean;
+  /** A label on each pane's stage, and its toolbar on the active pane only. */
+  paneLabels?: boolean;
   /** The Mol* star that shows a hidden rail (default on). */
   railToggle?: boolean;
   /** What can be dropped (a hint under the drop overlay's words, `labels.dropFiles`). */
@@ -530,7 +563,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   });
   // What the demo keeps a pane (app side): the shell says which pane is active, this says what it holds.
   const panes = new PaneMap<DemoPane>(shell.activePane);
-  shell.registerViews([...demoViews(), ...stageViews(shell, status, panes, toolbars, !!o.activeOnly)]);
+  shell.registerViews([...demoViews(), ...stageViews(shell, status, panes, toolbars, !!o.activeOnly, !!o.paneLabels)]);
   shell.registerSections([
     {
       id: 'image',
@@ -637,6 +670,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
               port={pane}
               rest={toolbars === 'pane'}
               activeOnly={o.activeOnly}
+              label={o.paneLabels}
             />
           );
         }}

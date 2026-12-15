@@ -49,7 +49,7 @@ defineStyles('stage/stage-block.module.css', `@layer msui.components {
   white-space: nowrap;
   overflow: hidden;
 
-  button + & {
+  * + & {
     padding-inline-start: 0;
   }
 }

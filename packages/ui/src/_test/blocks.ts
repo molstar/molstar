@@ -26,6 +26,13 @@ export interface DrawnBlock {
 }
 
 /** The shown elements of `root` with a floating (not only inset) shadow, in document order; `named` finds their names. */
+/** It or what holds it (inside the root) is drawn with no opacity: a hidden toolbar, an idle chrome. */
+function faded(el: Element, root: Element): boolean {
+  for (let e: Element | null = el; e && e !== root; e = e.parentElement)
+    if (Number(getComputedStyle(e).opacity) === 0) return true;
+  return false;
+}
+
 export function blocksIn(root: HTMLElement, named: (el: Element) => string | undefined): DrawnBlock[] {
   const o = root.getBoundingClientRect();
   const found: Element[] = [];
@@ -33,7 +40,7 @@ export function blocksIn(root: HTMLElement, named: (el: Element) => string | und
   for (const el of root.querySelectorAll('*')) {
     const s = getComputedStyle(el);
     const r = el.getBoundingClientRect();
-    if (s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
+    if (s.visibility === 'hidden' || faded(el, root)) continue;
     if (s.boxShadow === 'none' || r.width < 1 || r.height < 1 || el.closest('[popover], [role="tooltip"]')) continue;
     // a layer of it outside: its offsets and blur, with no `inset`
     const layers = s.boxShadow.split(/,(?![^(]*\))/);
