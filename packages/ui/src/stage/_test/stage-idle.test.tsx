@@ -176,6 +176,48 @@ describe('the stage idle', () => {
     expect(s.idle()).toBe(false);
   });
 
+  it('a menu open outside the chrome (opened from the canvas) keeps it awake too', () => {
+    const s = mount();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    document.body.append(menu);
+    expect(s.idle()).toBe(false);
+    menu.remove();
+    expect(s.idle()).toBe(true);
+  });
+
+  it('nothing listens while the app does not let it idle; the view gone, the model keeps none of it', () => {
+    // the notices' observer, the idle view's: one that watches the awake mark
+    let made = 0;
+    let gone = 0;
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        #ours = false;
+        observe(_: Node, o?: MutationObserverInit) {
+          this.#ours = !!o?.attributeFilter?.includes('data-msui-stage-awake');
+          if (this.#ours) made++;
+        }
+        disconnect() {
+          if (this.#ours) gone++;
+        }
+      },
+    );
+    const s = mount();
+    expect([made, gone]).toEqual([1, 0]);
+    s.model.setMayIdle(false);
+    expect([made, gone]).toEqual([1, 1]);
+    s.model.setMayIdle(true);
+    // a press held over the stage keeps it awake while the view is there
+    s.canvas.dispatchEvent(pointer('pointerdown'));
+    expect(s.idle()).toBe(false);
+    for (const d of disposers.splice(0, 1)) d();
+    expect(gone).toBe(2);
+    // the model is the app's: it outlives the view, and the view's press no longer holds it
+    vi.advanceTimersByTime(2500);
+    expect(s.model.idle.value).toBe(true);
+  });
+
   it('fades the line, the lead, the bottom row and the corner by opacity alone; a staying item stays', () => {
     const rule = /\.msui-stage-stage\[data-idle\] [^{]*\{[^}]*opacity: 0/.exec(css)?.[0] ?? '';
     for (const part of ['toolbar', 'lead', 'status', 'chips', 'row', 'tools'])

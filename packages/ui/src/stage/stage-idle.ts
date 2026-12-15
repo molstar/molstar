@@ -4,7 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { bind, eventTarget, on, requireScope, setAttr } from '../dom/index.js';
+import {
+  bind,
+  effect,
+  eventTarget,
+  on,
+  onCleanup,
+  requireScope,
+  runInScope,
+  setAttr,
+  type ViewScope,
+} from '../dom/index.js';
 import { pressGuard } from './press-guard.js';
 import type { StageModel } from './stage-model.js';
 
@@ -17,26 +27,46 @@ export const StaysAttribute = 'data-msui-stage-stays';
 export const AwakeAttribute = 'data-msui-stage-awake';
 
 /**
- * Follows `root` (the stage) for its model's idle: a pointer move, a press, a key or a focus over it ends idle and
- * starts the wait over; its `data-idle` the styles fade the chrome by. Listeners attached once, in the current scope;
- * a move writes a flag (the model's), nothing else.
+ * Follows `root` (the stage) for its model's idle: its `data-idle` the styles fade the chrome by, and, only while the
+ * app lets it idle (`mayIdle`), what ends idle or keeps it awake: a pointer move, a press, a key or a focus over it
+ * ends idle and starts the wait over. Off, nothing listens; on, a move reads its event and writes a flag, nothing more.
  */
 export function idleChrome(root: HTMLElement, ink: HTMLElement, model: StageModel): void {
-  requireScope('idleChrome');
+  const owner = requireScope('idleChrome');
+  bind(model.idle, (i) => setAttr(root, 'data-idle', i));
+  let wired: ViewScope | undefined;
+  const unwire = () => {
+    wired?.dispose();
+    wired = undefined;
+  };
+  effect(model.mayIdle, (may) => {
+    unwire();
+    if (!may) return;
+    wired = owner.child();
+    runInScope(wired, () => wire(root, ink, model));
+  });
+  onCleanup(unwire);
+}
+
+/** What idle listens to while the app lets it, in the current scope; its end takes it all back. */
+function wire(root: HTMLElement, ink: HTMLElement, model: StageModel): void {
   const doc = root.ownerDocument;
   const win: EventTarget = doc.defaultView ?? doc;
   const wake = () => model.activity();
   let pressed = false;
   let onChrome = false;
-  bind(model.idle, (i) => setAttr(root, 'data-idle', i));
 
-  // what keeps it awake, asked as the wait ends
+  // What keeps it awake, asked as the wait ends. A menu open anywhere in the stage's document (or shadow root): one
+  // opened from the canvas too (a right click), which lies outside the chrome.
+  const menus = root.getRootNode() as ParentNode;
   model.setAwake(
     () =>
       pressed ||
       onChrome ||
-      !!ink.querySelector(`[${AwakeAttribute}], [aria-haspopup][aria-expanded="true"], :focus-visible`),
+      !!ink.querySelector(`[${AwakeAttribute}], :focus-visible`) ||
+      !!menus.querySelector('[role="menu"]'),
   );
+  onCleanup(() => model.setAwake(undefined));
 
   // A touch while idle ends it, and does only that: its press reaches nothing under it (a staying item was seen)
   const guard = pressGuard(root);
@@ -65,11 +95,12 @@ export function idleChrome(root: HTMLElement, ink: HTMLElement, model: StageMode
       },
       { capture: true },
     );
+  // the target as dispatched (no `composedPath`: an array a move); retargeted out of a shadow tree, still in the chrome
   on<PointerEvent>(
     root,
     'pointermove',
     (e) => {
-      onChrome = e.pointerType === 'mouse' && ink.contains(eventTarget(e) as Node);
+      onChrome = e.pointerType === 'mouse' && ink.contains(e.target as Node | null);
       wake();
     },
     { capture: true, passive: true },
@@ -83,7 +114,7 @@ export function idleChrome(root: HTMLElement, ink: HTMLElement, model: StageMode
     win,
     'keydown',
     (e) => {
-      const at = eventTarget(e);
+      const at = e.target;
       if (at === doc.body || at === doc.documentElement || (at instanceof Node && root.contains(at))) wake();
     },
     { capture: true },
@@ -94,7 +125,7 @@ export function idleChrome(root: HTMLElement, ink: HTMLElement, model: StageMode
       if (model.idle.value && ink.querySelector(`[${AwakeAttribute}]`)) wake();
     });
     notices.observe(ink, { childList: true, subtree: true, attributeFilter: [AwakeAttribute] });
-    requireScope('idleChrome').onCleanup(() => notices.disconnect());
+    onCleanup(() => notices.disconnect());
   }
   // never under reduced motion, followed as it changes
   const query = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;

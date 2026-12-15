@@ -57,6 +57,8 @@ describe('the idle chrome in Chromium', () => {
     const before = await drawn();
     await waitIdle();
     const after = await drawn();
+    expect(after.length).toBe(before.length);
+    expect(after.length).toBeGreaterThan(0);
     for (const [i, b] of after.entries()) {
       expect.soft([b.name, b.top], b.name).toEqual([b.name, before[i].top]);
       expect.soft([b.name, b.opacity], b.name).toEqual([b.name, b.name === 'card' ? 1 : 0]);

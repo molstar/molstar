@@ -62,9 +62,10 @@ export function StageCard(props: StageCardProps) {
     props.onClose?.();
     // gone with the focus on its Close: to the canvas that takes keys, never the page
     queueMicrotask(() => {
-      const now = deepActiveElement(document);
+      const doc = card.ownerDocument;
+      const now = deepActiveElement(doc);
       const canvas = stage?.querySelector<HTMLElement>('[data-msui-stage-canvas]');
-      if (!card.isConnected && canvas && canvas.tabIndex >= 0 && (!now || now === document.body)) canvas.focus();
+      if (!card.isConnected && canvas && canvas.tabIndex >= 0 && (!now || now === doc.body)) canvas.focus();
     });
   };
   const card = (

@@ -63,9 +63,13 @@ input.interactionEnd.subscribe(() => void heard.push('end'));
 
 const stageToolsPage = {
   setTool: (on: boolean) => tool.set(on ? draw : undefined),
-  /** What each side heard since the last call, each word once, in order. */
+  /**
+   * What each side heard since the last call, in order, a repeat in a row once (a drag's moves are many, their count
+   * the pointer's): a word heard again after another stays.
+   */
   heard(): { canvas: string[]; tool: string[] } {
-    const r = { canvas: [...new Set(heard)], tool: [...new Set(told)] };
+    const runs = (all: string[]) => all.filter((w, i) => w !== all[i - 1]);
+    const r = { canvas: runs(heard), tool: runs(told) };
     heard.length = told.length = 0;
     return r;
   },

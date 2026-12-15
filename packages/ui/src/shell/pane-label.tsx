@@ -73,30 +73,22 @@ export function PaneLabel(props: PaneLabelProps) {
         if (!(e.target as Element).closest('button')) shell.toggleMaximize(pane);
       }}
     >
-      <span
-        style="display: contents;"
-        ref={(el: HTMLElement) => {
-          const button = el.firstElementChild as HTMLElement;
-          button.setAttribute('aria-haspopup', 'menu');
-          button.setAttribute('aria-expanded', 'false');
+      <Button
+        variant="ghost"
+        icon={<Icon name={props.icon} />}
+        title={t.paneOptions}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e: MouseEvent) => {
+          if (close) return close();
+          const at = e.currentTarget as HTMLElement;
+          open.set(true);
+          close = openMenuBelow(menuRoot(at), at, rows(), () => {
+            close = undefined;
+            open.set(false);
+          });
         }}
-      >
-        <Button
-          variant="ghost"
-          icon={<Icon name={props.icon} />}
-          title={t.paneOptions}
-          aria-expanded={open}
-          onClick={(e: MouseEvent) => {
-            if (close) return close();
-            const at = e.currentTarget as HTMLElement;
-            open.set(true);
-            close = openMenuBelow(menuRoot(at), at, rows(), () => {
-              close = undefined;
-              open.set(false);
-            });
-          }}
-        />
-      </span>
+      />
       <StageBlockWords>{title}</StageBlockWords>
     </StageBlock>
   );

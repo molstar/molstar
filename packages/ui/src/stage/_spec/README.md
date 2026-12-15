@@ -96,9 +96,14 @@ spec's sections (`stage §2`). The code is the truth for how.
   - It comes after `idleMs` (3 s, at most a quarter more: the wait runs in ticks, a move writes a flag and reads no
     clock) with no pointer move, press, key or focus over the stage, and only while the app lets it (`setMayIdle`: a
     playback, a presentation). Why: chrome hiding by itself while a person works surprises.
-  - Any of them ends it at once. A held press, the mouse resting on the chrome, an open menu, the keyboard's focus in
-    the chrome (`:focus-visible`) and a notice with an action (`data-msui-stage-awake`, the status line's) keep it
-    awake; never under reduced motion (followed as it changes).
+  - Any of them ends it at once. A held press, the mouse resting on the chrome, a menu open anywhere in the stage's
+    document or shadow root (one opened from the canvas lies outside the chrome), the keyboard's focus in the chrome
+    (`:focus-visible`) and a notice with an action (`data-msui-stage-awake`, the status line's) keep it awake; never
+    under reduced motion (followed as it changes). Why the whole document for menus: the view sees a menu by its role,
+    wherever it is mounted, with nothing for the app to say.
+  - The view listens only while the app lets it idle: off, no listener, observer or guard of idle's; on, a move reads
+    its event's own fields (no `composedPath`) and writes a flag (`_test/toolbar-line.quick.ts`). What keeps it awake is
+    the view's, given to the model (`setAwake`) and taken back with the view: the model is the app's and outlives it.
   - Opacity and no pointer, never `visibility`, `display` or `inert`: all stays in the tab order and the accessibility
     tree, and Tab coming to it ends idle. A touch that ends idle does only that (its press is kept from what is under
     it, as a tool's, §3.4); a mouse press goes on. Why: a tap to see the chrome must not press what was hidden there.
@@ -400,7 +405,9 @@ press on the canvas. Its modes, hint and status are its chip's (§3.3).
 - **Offered first**: in the capture phase on the canvas's box. Claimed, the canvas gets none of its pointer, mouse,
   touch, click or context menu events until its release, a cancelled one's too (on the window also, where a canvas
   follows its drags); a canvas that takes keys takes the focus. Why: a Mol\* canvas listens to mouse and touch events,
-  so a claim by pointer events alone would turn its camera, and a cancelled drag's release would read as a click.
+  so a claim by pointer events alone would turn its camera, and a cancelled drag's release would read as a click. The
+  guard (`press-guard.ts`) listens only while a press is kept, so a move costs nothing otherwise; a mouse release lost
+  outside the window ends it at the first move with no button, or the page would never hear a mouse move again.
 - **`move` begins past the slop** (4 px; a finger 10) and `up` says whether it was a click; a modifier pressed or let go
   during the drag repeats the last `move` with it.
 - **The canvas keeps** the other buttons (`buttons`, default the main one) and the wheel, during a claim too. A second

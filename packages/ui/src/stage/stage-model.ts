@@ -98,6 +98,9 @@ export const StageIdleMs = 3000;
  */
 const IdleTicks = 4;
 
+/** Nothing keeps the chrome awake. */
+const Asleep = () => false;
+
 export interface StageModelOptions {
   /** The canvas's background, a CSS color (default white). */
   background?: string;
@@ -208,7 +211,7 @@ export class StageModel {
   #quiet = 0;
   #idleTimer: unknown;
   #reduced = false;
-  #awake: () => boolean = () => false;
+  #awake: () => boolean = Asleep;
   readonly #tick = () => this.#wake();
 
   constructor(options: StageModelOptions = {}) {
@@ -281,10 +284,11 @@ export class StageModel {
 
   /**
    * What keeps the chrome awake, asked as the wait ends (the view's: a held press, the pointer on the chrome, a menu
-   * open, the keyboard's focus in the chrome, a notice with an action): true, the wait starts over.
+   * open, the keyboard's focus in the chrome, a notice with an action): true, the wait starts over. Undefined: nothing
+   * (the view gone), so the model holds no view.
    */
-  setAwake(awake: () => boolean): void {
-    this.#awake = awake;
+  setAwake(awake: (() => boolean) | undefined): void {
+    this.#awake = awake ?? Asleep;
   }
 
   #stopIdle(): void {
