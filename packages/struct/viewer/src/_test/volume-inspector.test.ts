@@ -129,6 +129,25 @@ describe("a slice's plane", () => {
   });
 });
 
+describe("a slice's Position dragged", () => {
+  it('each move shown at once, the release one step at the last place', async () => {
+    const { i, ref, m } = await open();
+    i.setType('slice');
+    await settled();
+    const before = steps();
+    const tx = m.positionEdit();
+    for (const at of [2, 5, 7]) {
+      tx.update(at);
+      expect(m.slice.value!.index).toBe(at);
+    }
+    await tx.commit();
+    await settled();
+    expect(params(ref).type.params.dimension).toEqual({ name: 'x', params: 7 });
+    expect(m.slice.value!.index).toBe(7);
+    expect(steps()).toBe(before + 1);
+  });
+});
+
 describe('the level', () => {
   it('its marker and the other levels quiet; a drag is one step; the field in σ or map units; the color', async () => {
     const { i, ref, m } = await open('isosurface');
