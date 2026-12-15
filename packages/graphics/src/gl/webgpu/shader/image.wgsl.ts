@@ -131,13 +131,16 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     fn biCubic(texCoordIn: vec2<f32>) -> vec4<f32> {
         let texDim = uObject.uImageTexDim;
         let texelSize = 1.0 / texDim;
-        let texCoord = texCoordIn - texelSize / 2.0;
+        // the texel the weights are of, found once: each read at a texel's centre, so a fragment on a texels' edge never
+        // weighs one texel's neighbours with another's weights (its own floor of each read may fall either side)
+        let p = texCoordIn * texDim - 0.5;
+        let base = floor(p);
+        let cell = p - base;
         var nSum = vec4<f32>(0.0);
         var nDenom = 0.0;
-        let cell = fract(texCoord * texDim);
         for (var m = -1.0; m <= 2.0; m += 1.0) {
             for (var n = -1.0; n <= 2.0; n += 1.0) {
-                let vecData = sample_tImageTex(texCoord + texelSize * vec2<f32>(m, n));
+                let vecData = sample_tImageTex((base + vec2<f32>(m, n) + 0.5) * texelSize);
                 let c = abs(cubicFilter(m - cell.x) * cubicFilter(-n + cell.y));
                 nSum += vecData * c;
                 nDenom += c;

@@ -127,13 +127,16 @@ varying vec3 vPosition;
 
     vec4 biCubic(sampler2D tex, vec2 texCoord) {
         vec2 texelSize = 1.0 / uImageTexDim;
-        texCoord -= texelSize / 2.0;
+        // the texel the weights are of, found once: each read at a texel's centre, so a fragment on a texels' edge never
+        // weighs one texel's neighbours with another's weights (its own floor of each read may fall either side)
+        vec2 p = texCoord * uImageTexDim - 0.5;
+        vec2 base = floor(p);
+        vec2 cell = p - base;
         vec4 nSum = vec4(0.0);
         float nDenom = 0.0;
-        vec2 cell = fract(texCoord * uImageTexDim);
         for (float m = -1.0; m <= 2.0; ++m) {
             for (float n = -1.0; n <= 2.0; ++n) {
-                vec4 vecData = texture2D(tex, texCoord + texelSize * vec2(m, n));
+                vec4 vecData = texture2D(tex, (base + vec2(m, n) + 0.5) * texelSize);
                 float c = abs(cubicFilter(m - cell.x) * cubicFilter(-n + cell.y));
                 nSum += vecData * c;
                 nDenom += c;
