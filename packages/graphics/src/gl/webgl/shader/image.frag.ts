@@ -228,7 +228,13 @@ void main() {
         #endif
 
         if (uIsoLevel >= 0.0) {
-            if (texture2D(tValueTex, vUv).r < uIsoLevel) discard;
+            #if defined(dInterpolation_nearest)
+                // the texel's own value, as its colour: a texel cut whole, as the volume's source cuts a cell
+                vec2 valueUv = (floor(vUv * uImageTexDim) + 0.5) / uImageTexDim;
+            #else
+                vec2 valueUv = vUv;
+            #endif
+            if (texture2D(tValueTex, valueUv).r < uIsoLevel) discard;
 
             material.a = uAlpha;
         } else {

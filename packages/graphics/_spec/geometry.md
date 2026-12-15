@@ -49,8 +49,8 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   3d texture, over 512 MB of texture, a space without strides, a periodic volume, a theme by location, or `tryUseGpu`
   off; the reason goes to `logGpuFallback`. Why: each lacks what the shader reads.
 - **`nearest` is the nearest cell's value**, on the GPU at each fragment, in the image of texels at each texel's centre
-  (not a value interpolated there): at a texel's centre both draw and pick the same cell. Why: one picture and one pick
-  for one setting, whichever draws it.
+  (not a value interpolated there), the level cutting a texel whole: at a texel's centre both draw and pick the same
+  cell. Why: one picture and one pick for one setting, whichever draws it.
 - **A slab takes the values about the plane together** (`slab`: `mean`, `max`, `min`), then colours and cuts them by the
   level: by slices a smallest cell edge apart (grid mode: the cell's own in each layer, stored values), by Å a sample
   each half edge, odd, 63 at most (a mean spreads them past that, a maximum or minimum ends at 31 half edges); along the
@@ -68,7 +68,8 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
   hover cleared on a slice of 16 M cells would otherwise read a marker a cell.
 - **An image's layers go by group up to `MaxLayerEntries` (2^24) group instances, by instance past them**
   (`uLayerInstanceGranularity`), the markers by group still. Why: a layer takes 4 bytes an entry, 64 MB at the bound (a
-  256³ slice), a marker one.
+  256³ slice), a marker one. An update that lays them out anew (that granularity, the group or instance count) in the
+  same render object gets the representation's layers again. Why: entries in the old layout are another's.
 - **A slice's pick keeps its cell under instance granularity** (`picksGroupOfInstance`); its marking is the instance's.
   Why: the cell is the answer, the marks the cost.
 

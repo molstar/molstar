@@ -256,7 +256,13 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         #endif
 
         if (uObject.uIsoLevel >= 0.0) {
-            if (sample_tValueTex(uv).r < uObject.uIsoLevel) {
+            #if defined(dInterpolation_nearest)
+                // the texel's own value, as its colour: a texel cut whole, as the volume's source cuts a cell
+                let valueUv = (floor(uv * uObject.uImageTexDim) + 0.5) / uObject.uImageTexDim;
+            #else
+                let valueUv = uv;
+            #endif
+            if (sample_tValueTex(valueUv).r < uObject.uIsoLevel) {
                 discard;
             }
             material.a = alpha;

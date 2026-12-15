@@ -718,7 +718,7 @@ describe('the marks and layers of a slice', () => {
     repr.destroy();
   });
 
-  it('of a state saved before its slab and its GPU source loads as it was, drawn from the texture', async () => {
+  it('of a state without `slab` or `tryUseGpu` takes their defaults, drawn from the texture as the texels', async () => {
     const volume = createPeakVolume(Skewed);
     const params = getSliceParams({} as any, volume);
     const {
@@ -781,5 +781,68 @@ describe('the interpolation of a slice', () => {
       }
       expect(checked, props.mode).toBeGreaterThan(20);
     }
+  });
+
+  it('updated live to another interpolation has the texels of one built with it', async () => {
+    const volume = createPeakVolume(Skewed);
+    const { data } = volume.grid.cells;
+    for (let i = 0; i < data.length; ++i) (data as Float32Array)[i] = 0.5 + 0.5 * Math.sin(i * 0.37);
+    const defaults = PD.getDefaultValues(getSliceParams({} as any, volume));
+    const props = { ...defaults, ...getSlices(Skewed)[3], tryUseGpu: false } as SliceProps;
+    const build = async (interpolation: SliceProps['interpolation'], repr?: ReturnType<typeof SliceRepresentation>) => {
+      repr ??= SliceRepresentation({ graphics: createGraphics().graphics } as any, getSliceParams);
+      await repr.createOrUpdate({ ...props, interpolation }, volume).run();
+      return repr;
+    };
+    const texels = (repr: ReturnType<typeof SliceRepresentation>) => {
+      const values = repr.renderObjects[0].values as ImageValues;
+      return [values.dInterpolation.ref.value, Array.from(values.tValueTex.ref.value.array)];
+    };
+    const live = await build('bspline');
+    for (const interpolation of ['nearest', 'bspline'] as const) {
+      await build(interpolation, live);
+      const fresh = await build(interpolation);
+      expect(texels(live), interpolation).toEqual(texels(fresh));
+      fresh.destroy();
+    }
+    live.destroy();
+  });
+});
+
+describe('the layers of a slice laid out again', () => {
+  it('as its texels change in number, are those of one built with them', async () => {
+    const volume = createPeakVolume(Skewed);
+    const defaults = PD.getDefaultValues(getSliceParams({} as any, volume));
+    // two layers through the cell: 10 × 11 cells, then 9 × 10
+    const [first, second] = [getSlices(Skewed)[0], getSlices(Skewed)[2]];
+    const cell = volume.grid.cells.space.dataOffset(Cell[0], Cell[1], Cell[2]);
+    const loci = Volume.Cell.Loci(volume, [
+      { indices: OrderedSet.ofSingleton(cell as Volume.CellIndex), instances: OrderedSet.ofSingleton(0 as never) },
+    ]);
+    const overpaint = { layers: [{ loci, color: Color(0xff0000), clear: false }] };
+    const build = async (slice: Partial<SliceProps>, repr?: ReturnType<typeof SliceRepresentation>) => {
+      const fresh = !repr;
+      repr ??= SliceRepresentation({ graphics: createGraphics().graphics } as any, getSliceParams);
+      await repr.createOrUpdate({ ...defaults, ...slice, tryUseGpu: false } as SliceProps, volume).run();
+      if (fresh) repr.setState({ overpaint } as never);
+      return repr;
+    };
+    const layers = (repr: ReturnType<typeof SliceRepresentation>) => {
+      const values = repr.renderObjects[0].values as ImageValues;
+      const count = values.uGroupCount.ref.value * values.instanceCount.ref.value;
+      return [count, Array.from(values.tOverpaint.ref.value.array.subarray(0, 4 * count))];
+    };
+    const live = await build(first);
+    const before = live.renderObjects[0];
+    const [count] = layers(live);
+    await build(second, live);
+    // the same render object, its texels other in number
+    expect(live.renderObjects[0]).toBe(before);
+    expect(layers(live)[0]).not.toBe(count);
+    const fresh = await build(second);
+    expect(layers(live)).toEqual(layers(fresh));
+    expect(layers(live)[1].some((v) => v === 255)).toBe(true);
+    live.destroy();
+    fresh.destroy();
   });
 });

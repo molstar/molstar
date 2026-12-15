@@ -459,4 +459,105 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
     }
     canvas.setProps({ pickScale });
   });
+
+  it('cuts by the level whole cells as the image does its texels, nearest or under a slab, and picks so', {
+    tags: ['medium'],
+  }, async () => {
+    const canvas = plugin.canvas3d!;
+    const volume = createPeakVolume();
+    const data = volume.grid.cells.data as Float32Array;
+    for (let i = 0; i < data.length; ++i) data[i] = 0.5 + 0.5 * Math.sin(i * 0.37);
+    const middle = Vec3.transformMat4(Vec3(), Vec3.create(5.5, 5.5, 3), Transform);
+    const view = () =>
+      canvas.camera.setState(
+        {
+          mode: 'orthographic',
+          target: middle,
+          position: Vec3.scaleAndAdd(Vec3(), middle, Vec3.unitZ, 100),
+          up: Vec3.clone(Vec3.unitY),
+          radius: 60,
+          radiusMax: 400,
+        },
+        0,
+      );
+    // a layer's cells are the image's texels: the two cut the same squares
+    const level = { isoValue: Volume.IsoValue.absolute(0.6), mode: 'grid', dimension: { name: 'z', params: 3 } };
+    const cases: [string, object][] = [
+      ['nearest', { ...level, interpolation: 'nearest' }],
+      // a mean nearer the middle
+      [
+        'a slab',
+        {
+          ...level,
+          isoValue: Volume.IsoValue.absolute(0.5),
+          slab: { name: 'slices', params: { radius: 2, aggregation: 'mean' } },
+        },
+      ],
+    ];
+    let time = 0;
+    for (const [what, props] of cases) {
+      const drawn: { image: number[]; cells: number[] }[] = [];
+      for (const tryUseGpu of [false, true]) {
+        const slice = await create(volume, SliceRepresentationProvider, { ...props, tryUseGpu });
+        expect(sourceOf(slice)).toBe(tryUseGpu ? 'volume' : 'texels');
+        canvas.add(slice);
+        canvas.commit(true);
+        // the view fitted to the scene in its first frames, then set: the image and the picks in the same view
+        for (let i = 0; i < 3; ++i) {
+          canvas.requestDraw();
+          canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+        }
+        view();
+        canvas.requestDraw();
+        canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+        const { data: raw } = await plugin.getImageRaw(
+          { width: Size, height: Size },
+          {
+            antialiasing: { name: 'off', params: {} },
+          },
+        );
+        const image = Array.from({ length: Size * Size }, (_, i) => raw[4 * i]);
+        // along the middle row, every 4th pixel
+        // the picks in the view the image was drawn in
+        canvas.camera.update();
+        const cells: number[] = [];
+        canvas.requestDraw();
+        for (let x = 2; x < Size - 2; x += 4) {
+          const pixel = Vec2.create(x, Size / 2);
+          let hit = canvas.identify(pixel);
+          for (let i = 0; i < 50 && hit === 'pending'; ++i) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            hit = canvas.identify(pixel);
+          }
+          const loci = hit && hit !== 'pending' ? slice.getLoci(hit.id) : undefined;
+          cells.push(loci && Volume.Cell.isLoci(loci) ? OrderedSet.getAt(loci.elements[0].indices, 0) : -1);
+        }
+        drawn.push({ image, cells });
+        canvas.remove(slice);
+        canvas.commit(true);
+        slice.destroy();
+      }
+      const [cpu, gpu] = drawn;
+      // some drawn, some cut (the view's background too)
+      const drawnCount = cpu.image.filter((c) => c > 0).length;
+      expect(drawnCount, what).toBeGreaterThan(Size * Size * 0.08);
+      expect(drawnCount, what).toBeLessThan(Size * Size * 0.6);
+      // every pixel within a level of the image's there or next to it (a cell's edge through a pixel's centre)
+      const near = gpu.image.map((g, i) => {
+        const [x, y] = [i % Size, Math.floor(i / Size)];
+        let best = 255;
+        for (let dy = -1; dy <= 1; ++dy)
+          for (let dx = -1; dx <= 1; ++dx) {
+            const [u, v] = [x + dx, y + dy];
+            if (u >= 0 && v >= 0 && u < Size && v < Size) best = Math.min(best, Math.abs(g - cpu.image[v * Size + u]));
+          }
+        return best;
+      });
+      expect(Math.max(...near), what).toBeLessThanOrEqual(1);
+      expect(cpu.cells.filter((c) => c < 0).length, `${what}: picks cut`).toBeGreaterThan(0);
+      // a pick off by its pixel's edge at most
+      const off = cpu.cells.filter((c, i) => c !== gpu.cells[i]).length;
+      expect(off, `${what}: picks ${cpu.cells} ${gpu.cells}`).toBeLessThanOrEqual(1);
+    }
+  });
 });

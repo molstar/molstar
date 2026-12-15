@@ -1110,7 +1110,9 @@ export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
           !Vec3.equals(newProps.plane.point, currentProps.plane.point) ||
           !Vec3.equals(newProps.plane.normal, currentProps.plane.normal) ||
           !Volume.IsoValue.areSame(newProps.isoValue, currentProps.isoValue, newVolume.grid.stats) ||
-          !PD.isParamEqual(SliceParams.slab, newProps.slab, currentProps.slab);
+          !PD.isParamEqual(SliceParams.slab, newProps.slab, currentProps.slab) ||
+          // the texels' values: a texel's nearest cell's or interpolated (`getSampledImage`)
+          newProps.interpolation !== currentProps.interpolation;
         // what may change the source
         state.createGeometry =
           newProps.tryUseGpu !== currentProps.tryUseGpu ||
