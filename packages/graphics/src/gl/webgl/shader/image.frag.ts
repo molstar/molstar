@@ -56,14 +56,7 @@ varying vec3 vPosition;
     varying vec3 vGridPosition;
 
     // the value at a place in the grid, a grid point at a texel's centre
-    // a grid point's own texel read exactly (a filter's weights carry a few bits only: a read a hair off the centre
-    // takes some of the neighbour's value where the device does not snap), a place between grid points filtered
     float gridValue(vec3 p) {
-        vec3 node = floor(p + 0.5);
-        if (all(lessThan(abs(p - node), vec3(1e-3)))) {
-            ivec3 size = textureSize(tGridTex, 0);
-            return texelFetch(tGridTex, clamp(ivec3(node), ivec3(0), size - 1), 0).r;
-        }
         return textureLod(tGridTex, (p + 0.5) / uGridDim, 0.0).r;
     }
 #endif
