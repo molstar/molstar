@@ -32,8 +32,9 @@ headless Chrome (ANGLE on Metal) found a 3D texture's `TEXTURE_WRAP_R` left at R
 a line in the root `CHANGELOG.md` at the merge (direct volumes at their faces, not looked at). The review of
 `aa3d0c9cb..1c5b1c565` ran the GLSL in WebGL2 (it draws in every variant) and found the same wrap, and the CPU and
 GPU images apart under a slab with a cubic and in frame and plane modes with `nearest`: its fix round is done
-(`02a83b60b`, `aa7ca5016`: CPU and GPU within a level under a slab and `nearest`). A fresh agent reviews
-`1c5b1c565..aa7ca5016`, then the merge. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
+(`02a83b60b`, `aa7ca5016`: CPU and GPU within a level under a slab and `nearest`). Its review found a live change of
+`interpolation` leaving the CPU image's values stale, the CPU image's level cut not following `nearest`, and layers
+left in their old layout when an update crosses the layer bound: a last fix round, then the merge. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
 and 28 medium fail, all said to fail on the base too, four of them only after the GPU surfaces' files in one worker (the
 order of files). For the changelogs at the merge: item 1's bugs and the marks by instance are in 5.x too.
 
