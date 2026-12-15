@@ -16,3 +16,18 @@ changed for it (what a press and a claim are, idle by the keyboard, the chip's p
   card, the block and the pane label added at the merge. Checks: tsc, check:workspace, lint, format, quick ui/struct/seq
   11169 passed. Not driven: linked panes moving together (the demo's canvases do not move). Followup, older than this:
   in a split the first pane fills to the area's edges and the others are inset by 4 to 6 px.
+## Owners
+
+None.
+
+## Next
+
+1. The integration branch's final checks; the stage in the Struct\* app by eye.
+
+## Blockers and open questions
+
+None of the author's. Not driven: the linked panes moving together.
+
+## Verify
+
+`pnpm test:unit packages/ui`; the instance's checks (`../../AGENTS.md`, Checks).
