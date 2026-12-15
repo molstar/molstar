@@ -5,7 +5,7 @@
  */
 
 // The quick allocation tier (`test:perf`) of the toolbar line (stage §3.2): a pointer frame over the stage (the hover
-// label's move and the frame that places it, and the line's idle wait told of the move) allocates nothing warm, and the
+// label's move and the frame that places it, and the stage's idle wait told of the move) allocates nothing warm, and the
 // line does not refit: its fit is measured once a write or a resize, never per frame; a resize refits and allocates
 // nothing while the items keep their forms. The label and its layer are stand-ins.
 
@@ -14,6 +14,7 @@ import { State } from '@molstar/core/reactive';
 import { expect, it } from 'vitest';
 import { createRoot, DomHost } from '../../dom/index.js';
 import { type FollowedLabel, type FollowedLayer, HoverFollower } from '../hover-label.js';
+import { StageModel } from '../stage-model.js';
 import { plainItems, ToolbarLineModel } from '../toolbar-line-model.js';
 
 let tick: ((t: number) => void) | undefined;
@@ -55,7 +56,9 @@ const label: FollowedLabel = {
 };
 
 it('pointerFrame', ({ task }) => {
-  const line = new ToolbarLineModel({ compact: new State(false), idleHideMs: 60_000 });
+  const line = new ToolbarLineModel({ compact: new State(false) });
+  const stage = new StageModel({ idleMs: 60_000 });
+  stage.setMayIdle(true);
   line.setItems(plainItems(4, [92, 100, 116, 104, 92], 3));
   line.setFree(1040);
   let follower!: HoverFollower;
@@ -68,7 +71,7 @@ it('pointerFrame', ({ task }) => {
   let reads = 0;
   const { r } = quickCase(task, 'toolbar line: pointerFrame', (i) => {
     follower.move(100 + (i % 1100), 100 + (i % 700), false, true);
-    line.activity();
+    stage.activity();
     runFrame();
     if (line.layout.value === fit) reads++;
   });
@@ -76,8 +79,9 @@ it('pointerFrame', ({ task }) => {
   expect(writes).toBeGreaterThan(0);
   expect(reads).toBeGreaterThan(0);
   expect(line.fits).toBe(fits);
-  expect(line.idle.value).toBe(false);
+  expect(stage.idle.value).toBe(false);
   line.dispose();
+  stage.dispose();
 });
 
 it('resize', ({ task }) => {

@@ -30,6 +30,7 @@ import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
 import { HoverLabel } from './hover-label.js';
+import { idleChrome } from './stage-idle.js';
 import type { StageModel } from './stage-model.js';
 import type { StageTools } from './stage-tools.js';
 
@@ -396,6 +397,8 @@ export function Stage(props: StageProps) {
     if (props.canvasKeys !== undefined)
       bind(props.canvasKeys, (k) => setAttr(canvasBox, 'aria-keyshortcuts', k || false));
   }
+  // before the tools': a touch that ends idle is no tool's press
+  idleChrome(root, ink, model);
   props.tools?.attach(canvasBox, root);
   bind(model.compact, (c) => setAttr(root, 'data-compact', c));
   // The size the model is told (stage §1): the stage's box, its width less what covers its left and right edges, so a

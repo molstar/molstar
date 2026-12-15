@@ -351,6 +351,31 @@
   }
 }
 
+/* Idle (`StageModel.idle`, stage §2): the line, the lead, the bottom row and the corner fade and take no pointer, all
+   at once, each keeping its place; an item that stays (`data-msui-stage-stays`, a caption) stays. Opacity only: all of
+   it is still in the tab order and read, and a focus coming to it ends idle. Back at once. */
+.toolbar > *,
+.lead > *,
+.status > *,
+.chips > *,
+.row > *,
+.tools {
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+}
+
+.stage[data-idle] {
+  & :is(.toolbar, .lead, .status, .chips, .row) > :not([data-msui-stage-stays]),
+  & .tools {
+    opacity: 0;
+    transition: opacity var(--msui-exit);
+
+    &,
+    & * {
+      pointer-events: none;
+    }
+  }
+}
+
 /* Anything else over the canvas: the content's rectangle (inside the insets). */
 .overlays {
   position: absolute;

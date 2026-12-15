@@ -21,7 +21,6 @@ import {
   FieldForms,
   type FitPart,
   formOf,
-  idleHide,
   itemBlocks,
   keepFocus,
   type LinePlan,
@@ -99,7 +98,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
   const model = new ToolbarLineModel({
     compact: props.stage.compact,
     ...(props.viewMenuBelow === undefined ? {} : { viewMenuBelow: props.viewMenuBelow }),
-    ...(props.idleHideMs === undefined ? {} : { idleHideMs: props.idleHideMs }),
   });
   onCleanup(() => model.dispose());
 
@@ -568,7 +566,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
           if (first) first = false;
           else showFit(line, s);
         });
-        if (props.idleHideMs) idleHide(line, model);
         for (const type of ['pointerover', 'pointerdown', 'focusin', 'keydown'])
           on(line, type, opening, { capture: true });
         // the free width measured once a resize (the line's own, which does not follow its fit, and its edges), unless

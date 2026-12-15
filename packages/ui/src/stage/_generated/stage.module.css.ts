@@ -322,6 +322,21 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 }
 
+.msui-stage-toolbar > *, .msui-stage-lead > *, .msui-stage-status > *, .msui-stage-chips > *, .msui-stage-row > *, .msui-stage-tools {
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+}
+
+.msui-stage-stage[data-idle] {
+  & :is(.msui-stage-toolbar, .msui-stage-lead, .msui-stage-status, .msui-stage-chips, .msui-stage-row) > :not([data-msui-stage-stays]), & .msui-stage-tools {
+    opacity: 0;
+    transition: opacity var(--msui-exit);
+
+    &, & * {
+      pointer-events: none;
+    }
+  }
+}
+
 .msui-stage-overlays {
   inset: var(--msui-stage-inset-top) var(--msui-stage-inset-right) var(--msui-stage-inset-bottom)
     var(--msui-stage-inset-left);

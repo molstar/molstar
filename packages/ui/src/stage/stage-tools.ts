@@ -7,7 +7,6 @@
 import { isState, type ReadonlyState, State, type Subscription } from '@molstar/core/reactive';
 import {
   bind,
-  DomHost,
   drag,
   dragEscape,
   eventTarget,
@@ -18,6 +17,7 @@ import {
   requireScope,
   setAttr,
 } from '../dom/index.js';
+import { pressGuard } from './press-guard.js';
 
 // The stage's tools by drags (stage §3.4): what a tool answers a press with, and the stage's side of it, which offers
 // the press before the canvas hears it and keeps it from the canvas while it is claimed.
@@ -200,13 +200,7 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
       // --- A claimed press: the canvas gets none of its events until its release
       let current: Claimed | undefined;
       /** The pointer whose events the canvas does not get; -1: none. */
-      let kept = -1;
-      let ending: unknown;
-      const giveBack = () => {
-        if (ending !== undefined) DomHost.clearTimeout(ending);
-        ending = undefined;
-        kept = -1;
-      };
+      const guard = pressGuard(box);
       const escape = dragEscape(doc);
 
       const slopOf = (c: Claimed) => (c.pointerType === 'touch' ? TouchSlopPx : ClickSlopPx);
@@ -229,9 +223,9 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
         box,
         'pointerdown',
         (e) => {
-          if (current?.pointerType !== 'touch' || e.pointerType !== 'touch' || e.pointerId === kept) return;
+          if (current?.pointerType !== 'touch' || e.pointerType !== 'touch' || e.pointerId === guard.kept) return;
           gesture.cancel();
-          giveBack();
+          guard.giveBack();
         },
         { capture: true },
       );
@@ -239,7 +233,7 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
         box,
         {
           start(e) {
-            giveBack();
+            guard.giveBack();
             const t = tool.value;
             if (space) {
               space.used = true;
@@ -260,7 +254,7 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
             const claim = t.down(press, mode?.value);
             if (!claim) return undefined;
             endHover();
-            kept = e.pointerId;
+            guard.keep(e.pointerId);
             e.preventDefault();
             e.stopPropagation();
             // the press's own default is not the browser's any more: the focus it would give a canvas that takes keys
@@ -289,53 +283,6 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
         { capture: true },
       );
       cancel = () => gesture.cancel();
-
-      const keep = (e: Event) => {
-        if (kept < 0) return;
-        // a release lost (a mouse moving with no button): the canvas's again
-        if (e.type === 'pointermove' && !current) {
-          const p = e as PointerEvent;
-          if (p.pointerId === kept && p.buttons === 0 && p.pointerType === 'mouse') return giveBack();
-        }
-        if ('pointerId' in e && e.type.startsWith('pointer') && e.pointerId !== kept) return;
-        if (e.cancelable && !e.type.startsWith('pointer')) e.preventDefault();
-        e.stopPropagation();
-      };
-      for (const type of [
-        'pointermove',
-        'pointerup',
-        'pointercancel',
-        'mousedown',
-        'touchstart',
-        'touchmove',
-        'touchend',
-        'touchcancel',
-        'click',
-        'auxclick',
-        'dblclick',
-        'contextmenu',
-      ])
-        on(box, type, keep, { capture: true, passive: false });
-      // a canvas follows its drag on the window
-      for (const type of ['mousemove', 'mouseup'])
-        on(
-          win,
-          type,
-          (e) => {
-            if (kept >= 0) e.stopImmediatePropagation();
-          },
-          { capture: true },
-        );
-      // its release: what the browser sends for it (the touch's end, a mouse's, a click) comes in the same task
-      for (const type of ['pointerup', 'pointercancel'])
-        on<PointerEvent>(
-          win,
-          type,
-          (e) => {
-            if (e.pointerId === kept) ending ??= DomHost.setTimeout(giveBack, 0);
-          },
-          { capture: true },
-        );
 
       // --- Outside a drag: the tool's hover, once a frame
       let hovering: StagePressTool<Hit> | undefined;
@@ -400,7 +347,6 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
       scope.onActive((active) => {
         if (active) return;
         letGo();
-        giveBack();
       });
       scope.onCleanup(() => {
         for (const s of followed) s.unsubscribe();

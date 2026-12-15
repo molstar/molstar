@@ -5,10 +5,9 @@
  */
 
 import { type ReadonlyState, State, type Subscription } from '@molstar/core/reactive';
-import type { StageTimers } from './stage-model.js';
 
 // The toolbar line's state (stage §3.2), DOM-free: its fit, widths in and a fit out (`lineFit`, pure), refitted only
-// when a width or an item changes (a write or a resize), never per frame; and its idle hide, on injectable timers.
+// when a width or an item changes (a write or a resize), never per frame.
 
 /**
  * How the line fits: every item in its own form (`full`), some of the view in its one menu (`view-menu`), the tools
@@ -257,23 +256,7 @@ export interface ToolbarLineModelOptions {
   compact: ReadonlyState<boolean>;
   /** Below this free width (px) the view segment is one menu (default `ToolbarLineViewMenuBelow`, 800). */
   viewMenuBelow?: number;
-  /** With no pointer move or key over the stage for this long (ms), the segments hide (`idle`); default off. */
-  idleHideMs?: number;
-  /** The timers the idle wait runs on (the globals by default, read at each call). */
-  timers?: StageTimers;
 }
-
-/**
- * The idle wait's ticks: a quarter of `idleHideMs` each; the line goes idle after this many with no activity, so between
- * `idleHideMs` and a quarter more after the last. Why ticks: a move then writes a flag, never reads a clock (a clock's
- * number boxed on a move is 16 B a frame).
- */
-const IdleTicks = 4;
-
-const GlobalTimers: StageTimers = {
-  setTimeout: (fn, ms) => setTimeout(fn, ms),
-  clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
-};
 
 type Widths = { -readonly [K in keyof LineWidths]: LineWidths[K] };
 
@@ -290,86 +273,22 @@ export class ToolbarLineModel {
   readonly #layout: State<LineLayout>;
   readonly #compact: Subscription;
   #fits = 0;
-  readonly #idle = new State(false);
-  readonly #idleMs: number;
-  readonly #timers: StageTimers;
-  /** A pointer move or a key since the last tick. */
-  #moved = false;
-  /** Ticks with no activity. */
-  #quiet = 0;
-  #timer: unknown;
-  #reduced = false;
-  #disposed = false;
-  readonly #check = () => this.#wake();
 
   /** Below this free width (px) the view segment is one menu. */
   readonly viewMenuBelow: number;
   /** The fit, and how many fields are on the line. */
   readonly layout: ReadonlyState<LineLayout>;
-  /**
-   * The segments are hidden: no pointer move or key for `idleHideMs` (at most a quarter more: the wait's ticks; never
-   * without one, nor under reduced motion).
-   */
-  readonly idle: ReadonlyState<boolean>;
-
   constructor(options: ToolbarLineModelOptions) {
     const below = (this.viewMenuBelow = options.viewMenuBelow ?? ToolbarLineViewMenuBelow);
     this.#w = { free: 0, compact: options.compact.value, chip: 0, viewMenuBelow: below, items: [] };
     this.#fits++;
     this.layout = this.#layout = new State(lineFit(this.#w));
     this.#compact = options.compact.subscribe((c) => this.#set('compact', c));
-    this.idle = this.#idle;
-    this.#idleMs = options.idleHideMs ?? 0;
-    this.#timers = options.timers ?? GlobalTimers;
-    this.activity();
   }
 
-  /**
-   * A pointer move or a key over the stage: the segments show, and the idle wait starts over (at the next tick). A move
-   * writes a flag, its timer runs on: 0 B a move.
-   */
-  activity(): void {
-    if (this.#idleMs <= 0 || this.#disposed) return;
-    this.#moved = true;
-    if (this.#idle.value) this.#idle.set(false);
-    if (this.#timer === undefined && !this.#reduced) this.#tick();
-  }
-
-  /** Reduced motion: the segments never hide (they show at once, and the wait stops). */
-  setReducedMotion(on: boolean): void {
-    this.#reduced = on;
-    if (on) {
-      this.#cancel();
-      this.#idle.set(false);
-    } else this.activity();
-  }
-
-  /** Stops the idle wait and the compact flag's subscription. */
+  /** Stops the compact flag's subscription. */
   dispose(): void {
-    this.#disposed = true;
-    this.#cancel();
     this.#compact.unsubscribe();
-  }
-
-  #cancel(): void {
-    if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
-    this.#timer = undefined;
-  }
-
-  #tick(): void {
-    this.#timer = this.#timers.setTimeout(this.#check, this.#idleMs / IdleTicks);
-  }
-
-  /** A tick: activity since the last starts the count over; `IdleTicks` quiet ones, idle (and no timer till the next). */
-  #wake(): void {
-    this.#timer = undefined;
-    if (this.#disposed || this.#reduced) return;
-    if (this.#moved) {
-      this.#moved = false;
-      this.#quiet = 0;
-    } else this.#quiet++;
-    if (this.#quiet >= IdleTicks) this.#idle.set(true);
-    else this.#tick();
   }
 
   /** How many times the fit was computed (a test's count: one per change of a width or an item). */

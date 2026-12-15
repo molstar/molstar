@@ -16,6 +16,7 @@ import { adoptStyles } from '../../styles/registry.js';
 import { StageCardDemo, type StageCardDemoProps } from '../_stories/stage-card.js';
 
 const Cases: Record<string, StageCardDemoProps> = {
+  playing: { deck: true, playing: true, idleMs: 800 },
   plain: {},
   deck: { deck: true },
   long: { deck: true, long: true, height: 300 },

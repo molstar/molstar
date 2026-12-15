@@ -6,33 +6,33 @@ the empty mark) in the canvas's ink. Its sizes follow the foundations (`styles �
 An app with tools and their options puts them in the toolbar line over its content (§2, §3.2). Code comments cite this
 spec's sections (`stage §2`). The code is the truth for how.
 
-| File                                                 | What                                                                                                                        |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)                            |
-| `stage-model.ts`                                     | `StageModel`, the hover label's types (§1)                                                                                  |
-| `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                                  |
-| `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                                                          |
-| `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                                           |
-| `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                                               |
-| `toolbar-line-types.ts`                              | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2)             |
-| `stage-card.tsx`, `stage-block.tsx`                  | `StageCard`, the lead's card; `StageBlock`, a block as the line's (§2)                                                      |
-| `stage-tools.ts`                                     | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                                        |
-| `toolbar-line-subject.tsx`                           | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)                        |
-| `toolbar-line-parts.ts`                              | the line's parts: what a fit shows and hides, the focus handed on, the idle hide, the items' plan, `lineButtonWidth` (§3.2) |
-| `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit and idle hide, DOM-free (§3.2)                                                |
-| `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                                                   |
-| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                              |
-| `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                                            |
-| `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                                             |
-| `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                              |
-| `placeholders.tsx`                                   | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)                 |
+| File                                                 | What                                                                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)                |
+| `stage-model.ts`                                     | `StageModel`, the hover label's types (§1)                                                                      |
+| `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                      |
+| `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                                              |
+| `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                               |
+| `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
+| `toolbar-line-types.ts`                              | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
+| `stage-card.tsx`, `stage-block.tsx`                  | `StageCard`, the lead's card; `StageBlock`, a block as the line's (§2)                                          |
+| `stage-tools.ts`                                     | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
+| `toolbar-line-subject.tsx`                           | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
+| `toolbar-line-parts.ts`                              | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)    |
+| `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit, DOM-free (§3.2)                                                  |
+| `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                                       |
+| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                  |
+| `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                                |
+| `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                                 |
+| `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                  |
+| `placeholders.tsx`                                   | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)     |
 
 ## 1. The model
 
 - **Every state is the model's, DOM-free** (`StageModel`): the background and its ink, `empty`, `busy`, the hover lines
-  and their placement, the band (`band`, `topInset`), the size (`compact`), the empty mark's phase and `quiet`. Every
-  change is a method (`setBackground`, `setEmpty`, `setBusy`, `setHover`, `showBand`, …). Why: an app, a script or an
-  agent drives the stage with no document (headless: `src/_test/headless.test.ts`).
+  and their placement, the band (`band`, `topInset`), the size (`compact`), the empty mark's phase and `quiet`, `idle`.
+  Every change is a method (`setBackground`, `setEmpty`, `setBusy`, `setHover`, `showBand`, …). Why: an app, a script or
+  an agent drives the stage with no document (headless: `src/_test/headless.test.ts`).
 - **What the view measures is an input with a default**: `setTopInset` and `setSize` are written by the view's
   observers; headless, `topInset` is 0 and the size unknown (0: not compact). Nothing waits on a measurement.
 - **The size is the room the chrome has**: the view writes the stage's box, its width less its left and right `insets`
@@ -90,6 +90,20 @@ spec's sections (`stage §2`). The code is the truth for how.
 - **A block beside or under the line** (`StageBlock`, `StageBlockWords`, `stage-block.tsx`; a deck, a pane's label): the
   line's block (§3.2), its buttons and a toolbar in it bare. Why one part: the app draws no surface of its own over the
   stage.
+- **Idle** (`StageModel.idle`, `stage-idle.ts`): one state for the whole chrome, read by the line, the lead, the corner
+  and the bottom row (`data-idle` on the stage), so they fade together. Why one: chrome that hides piece by piece reads
+  as broken.
+  - It comes after `idleMs` (3 s, at most a quarter more: the wait runs in ticks, a move writes a flag and reads no
+    clock) with no pointer move, press, key or focus over the stage, and only while the app lets it (`setMayIdle`: a
+    playback, a presentation). Why: chrome hiding by itself while a person works surprises.
+  - Any of them ends it at once. A held press, the mouse resting on the chrome, an open menu, the keyboard's focus in
+    the chrome (`:focus-visible`) and a notice with an action (`data-msui-stage-awake`, the status line's) keep it
+    awake; never under reduced motion (followed as it changes).
+  - Opacity and no pointer, never `visibility`, `display` or `inert`: all stays in the tab order and the accessibility
+    tree, and Tab coming to it ends idle. A touch that ends idle does only that (its press is kept from what is under
+    it, as a tool's, §3.4); a mouse press goes on. Why: a tap to see the chrome must not press what was hidden there.
+  - An item that stays (`data-msui-stage-stays`; the card by default, `stays`) keeps its place, and so do the faded
+    ones: nothing moves as idle comes or goes.
 - **The top-right column** (`topRight`, `data-msui-stage-top-right`): below the band and the edge, one column at the
   right edge of the lead's line: the hover label first while it is at the top right, then the app's (legends), each its
   own width. Stacked, never overlapping: what is under the label moves down while it shows, and up once it has faded (it
@@ -368,10 +382,7 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing
   (`_test/toolbar-line.quick.ts`). Why: a line that measured its items per frame would cost on the hot path, and one
   that measured what it draws would fold back and forth.
-- **Idle hide** (`idleHideMs`, default off: a toolbar hiding by itself surprises): with no pointer move, press or key
-  over the stage that long (at most a quarter more: the wait runs in ticks, a move writes a flag and reads no clock),
-  the segments fade (`--msui-exit`) and take no pointer (`data-idle`); any move or key, or the focus in the line
-  (`:focus-within`), brings them back; never under reduced motion (followed as it changes).
+- **Idle**: the stage's (§2, Idle); the line has no wait of its own.
 - **Text**: `labels` (`ToolbarLineLabels`, `DefaultToolbarLineLabels` English: `tools`, `options`, `view`, `more(n)`,
   `menu`).
 
@@ -446,7 +457,7 @@ whether a toolbar is per stage or shared over the main area is the app's.
 | `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                                                                                                                                                                         |
 | `stageTools`              | `tool`, `mode`, `hit`; `StageTools`: `claimed`, `passing`, `cancel()`; `StagePressTool`, `StagePress`, `StageClaim`, `StagePointer`                                                                                                                                                                           |
 | `ToolbarLine`             | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubject`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
-| `ToolbarLineModel`        | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`                                                                                                                                                                                                         |
+| `ToolbarLineModel`        | `layout`, `fits`; `setFree`, `setChip`, `setItems`, `dispose`                                                                                                                                                                                                                                                 |
 | `LineSubject`             | `ToolbarLine.subject`'s content (above); `empty` (`LineSubjectEmpty`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                             |
 | `Contributions<T>`        | `contribution-list.ts`: `register(...items)` returns its undo; `items`; `Items<T>`, `itemsOf`                                                                                                                                                                                                                 |
 | `lineFit`                 | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                               |
@@ -467,4 +478,4 @@ a next form); the views in jsdom (`stage`, `stage-slots` (the insets, the lines 
 with the mark, loaded with the toolbar, a dark band, the label at the cursor); the CSS rules a test cannot see in jsdom
 read from the generated module. `test:perf`: `hover-label.quick.ts` (a cursor move and its frame, with the layer
 invalidated now and then; a corner move with holds: 0 B); `toolbar-line.quick.ts` (a pointer frame over the stage with
-the line's idle wait told: 0 B, no refit; a resize within a fit: 0 B).
+the stage's idle wait told: 0 B, no refit; a resize within a fit: 0 B).

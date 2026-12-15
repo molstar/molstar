@@ -139,22 +139,6 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   padding: 0;
 }
 
-.msui-stage-toolbar-line-segment {
-  transition: opacity var(--msui-exit);
-}
-
-.msui-stage-toolbar-line-line[data-idle]:not(:focus-within) .msui-stage-toolbar-line-segment {
-  opacity: 0;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .msui-stage-toolbar-line-line[data-idle]:not(:focus-within) .msui-stage-toolbar-line-segment {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
 .msui-stage-toolbar-line-viewPart {
   display: flex;
 }

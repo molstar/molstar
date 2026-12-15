@@ -38,12 +38,19 @@ export interface StageCardDemoProps {
   height?: number;
   deck?: boolean;
   long?: boolean;
+  /** Playing at first; how long nothing happens before the chrome is idle (ms). */
+  playing?: boolean;
+  idleMs?: number;
 }
 
 export function StageCardDemo(props: StageCardDemoProps) {
   const height = props.height ?? 400;
   const width = new State(props.width ?? 960);
-  const stage = new StageModel({ empty: false, background: 'var(--msui-surface-sunken)' });
+  const stage = new StageModel({
+    empty: false,
+    background: 'var(--msui-surface-sunken)',
+    ...(props.idleMs ? { idleMs: props.idleMs } : {}),
+  });
   onCleanup(() => stage.dispose());
   effect(width, (w) => stage.setSize(w, height));
   const status = new StatusModel();
@@ -51,7 +58,16 @@ export function StageCardDemo(props: StageCardDemoProps) {
   const card = new State(true);
   const deck = new State(props.deck ?? false);
   const long = new State(props.long ?? false);
-  const playing = new State(false);
+  const playing = new State(props.playing ?? false);
+  const stays = new State(true);
+  // playing, the chrome may go idle, and the steps turn
+  effect(playing, (p) => stage.setMayIdle(p));
+  let turn: ReturnType<typeof setInterval> | undefined;
+  effect(playing, (p) => {
+    if (turn !== undefined) clearInterval(turn);
+    turn = p ? setInterval(() => go(1), 4000) : undefined;
+  });
+  onCleanup(() => turn !== undefined && clearInterval(turn));
   const order = new State<readonly string[]>(['First', 'Second', 'Third']);
   const go = (by: number) => at.set((at.value + by + Steps.length) % Steps.length);
   const play: ToolbarItem = {
@@ -86,6 +102,9 @@ export function StageCardDemo(props: StageCardDemoProps) {
         {toggle(card, 'Card')}
         {toggle(deck, 'Deck')}
         {toggle(long, 'Long text')}
+        {toggle(playing, 'Play')}
+        {toggle(stays, 'Keep the caption')}
+        <span data-readout="">{derive(stage.idle, (i) => (i ? 'idle' : 'in use'))}</span>
       </div>
       <div
         data-line-stage=""
@@ -150,6 +169,7 @@ export function StageCardDemo(props: StageCardDemoProps) {
                     stage={stage}
                     title={derive(at, (i) => Steps[i][0])}
                     onClose={() => card.set(false)}
+                    stays={stays}
                     footer={
                       <>
                         <Button variant="ghost" icon="chevron-left" title="Back" onClick={() => go(-1)} />

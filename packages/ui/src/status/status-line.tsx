@@ -284,6 +284,8 @@ export function StatusPill(props: StatusPillProps) {
     <span
       class={classes.pill}
       data-kind={props.kind}
+      // a notice with an action keeps a stage's chrome awake (stage §2, Idle)
+      data-msui-stage-awake={props.actions?.length ? '' : undefined}
       ref={(el: HTMLElement) => (pill = el)}
       onPointerEnter={() => hold(true)}
       onPointerLeave={() => hold(false)}

@@ -137,12 +137,6 @@ export interface ToolbarLineProps {
   /** Below this free width (px) the view segment is one "View" menu (default `ToolbarLineViewMenuBelow`, 800). */
   viewMenuBelow?: number;
   /**
-   * With no pointer move or key over the stage for this long (ms), the segments fade and take no pointer; any move, a
-   * key or the focus in the line brings them back. Default off (a toolbar hiding by itself surprises); never under
-   * reduced motion.
-   */
-  idleHideMs?: number;
-  /**
    * The free width (px: the content's rectangle's, the line `--msui-stage-edge` in from each side), when the app knows
    * it (the shell's `contentRect`); default measured from the line once a resize.
    */

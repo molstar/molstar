@@ -21,6 +21,7 @@ import {
 } from '../dom/index.js';
 import { classes } from './_generated/stage-card.module.css.js';
 import { DefaultStageLabels, type StageLabels } from './stage-labels.js';
+import { StaysAttribute } from './stage-idle.js';
 import type { StageModel } from './stage-model.js';
 
 export interface StageCardProps {
@@ -39,6 +40,8 @@ export interface StageCardProps {
    * keeps it (a card made anew for each step stays as it was left).
    */
   folded?: State<boolean | undefined>;
+  /** While the chrome is idle it stays (default true): it is read, not worked. */
+  stays?: MaybeReactive<boolean>;
   labels?: Partial<StageLabels>;
 }
 
@@ -102,6 +105,7 @@ export function StageCard(props: StageCardProps) {
     const observer = observeResize(el, reach);
     if (el.firstElementChild) observer?.observe(el.firstElementChild);
   }
+  bind(props.stays ?? true, (s) => setAttr(card, StaysAttribute, s));
   bind(folded, (f) => {
     setAttr(card, 'data-folded', f);
     if (area) area.hidden = f;
