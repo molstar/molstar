@@ -154,7 +154,10 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     fn sliceValue(cell: vec3<f32>, gridPosition: vec3<f32>, uv: vec2<f32>) -> f32 {
         let count = uObject.uSlabCount;
         if (count > 0) {
-            let p = select(gridPosition, cell, uObject.uSlabAtCell != 0u);
+            // the cell's grid point, or the lattice point nearest (a texel's centre), within the grid: drawn whole
+            let node = floor(uv + 0.5) - uv;
+            let lattice = clamp(gridPosition + node.x * uObject.uGridStepU + node.y * uObject.uGridStepV, vec3<f32>(0.0), uObject.uGridDim - 1.0);
+            let p = select(lattice, cell, uObject.uSlabAtCell != 0u);
             let c = f32(count - 1) * 0.5;
             var sum = 0.0;
             var n = 0.0;

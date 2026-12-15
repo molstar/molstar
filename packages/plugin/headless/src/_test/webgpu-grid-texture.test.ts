@@ -140,42 +140,44 @@ describe.skipIf(!WebGPU.module)("a grid's shared texture on WebGPU", () => {
     }
   });
 
-  it('is filled again after the context is restored, the image the same', { tags: ['medium'] }, async () => {
-    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
-    try {
-      await plugin.init();
-      await plugin
-        .build()
-        .toRoot()
-        .apply(RawData, { data: createCube(), label: 'cube' })
-        .apply(ParseCube)
-        .apply(VolumeFromCube)
-        .apply(VolumeRepresentation3D, {
-          type: { name: 'direct-volume', params: {} },
-          colorTheme: { name: 'volume-value', params: {} },
-          sizeTheme: { name: 'uniform', params: {} },
-        } as never)
-        .commit();
-      const image = await plugin.getImageRaw({ width: Size, height: Size });
-      expect(new Set(image.data).size).toBeGreaterThan(2);
-      const graphics = plugin.canvas3d!.graphics;
-      const camera = plugin.canvas3d!.camera.getSnapshot();
+  // a direct volume and a slice drawn from the texture
+  for (const type of ['direct-volume', 'slice'])
+    it(`is filled again after the context is restored, the image the same: ${type}`, { tags: ['medium'] }, async () => {
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+      try {
+        await plugin.init();
+        await plugin
+          .build()
+          .toRoot()
+          .apply(RawData, { data: createCube(), label: 'cube' })
+          .apply(ParseCube)
+          .apply(VolumeFromCube)
+          .apply(VolumeRepresentation3D, {
+            type: { name: type, params: type === 'slice' ? { dimension: { name: 'z', params: 3 } } : {} },
+            colorTheme: { name: 'volume-value', params: {} },
+            sizeTheme: { name: 'uniform', params: {} },
+          } as never)
+          .commit();
+        const image = await plugin.getImageRaw({ width: Size, height: Size });
+        expect(new Set(image.data).size).toBeGreaterThan(2);
+        const graphics = plugin.canvas3d!.graphics;
+        const camera = plugin.canvas3d!.camera.getSnapshot();
 
-      const context = plugin.renderer.canvas3dContext!;
-      const lost = new Promise<void>((resolve) => context.contextLost!.subscribe(() => resolve()));
-      expect(context.release!()).toBe(true);
-      await lost;
-      expect(await context.restore!()).toBe(true);
-      const restored = plugin.canvas3d!.graphics as WebGPUContext;
-      expect(restored).not.toBe(graphics);
-      // the view is fitted again with the context, once the volume is in the scene
-      await plugin.getImageRaw({ width: Size, height: Size });
-      plugin.canvas3d!.camera.setState(camera, 0);
-      const again = await plugin.getImageRaw({ width: Size, height: Size });
-      expect(again.data).toEqual(image.data);
-      expect(restored.takeErrors?.() ?? []).toEqual([]);
-    } finally {
-      plugin.dispose();
-    }
-  });
+        const context = plugin.renderer.canvas3dContext!;
+        const lost = new Promise<void>((resolve) => context.contextLost!.subscribe(() => resolve()));
+        expect(context.release!()).toBe(true);
+        await lost;
+        expect(await context.restore!()).toBe(true);
+        const restored = plugin.canvas3d!.graphics as WebGPUContext;
+        expect(restored).not.toBe(graphics);
+        // the view is fitted again with the context, once the volume is in the scene
+        await plugin.getImageRaw({ width: Size, height: Size });
+        plugin.canvas3d!.camera.setState(camera, 0);
+        const again = await plugin.getImageRaw({ width: Size, height: Size });
+        expect(again.data).toEqual(image.data);
+        expect(restored.takeErrors?.() ?? []).toEqual([]);
+      } finally {
+        plugin.dispose();
+      }
+    });
 });

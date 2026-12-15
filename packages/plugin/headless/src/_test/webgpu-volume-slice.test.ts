@@ -13,8 +13,9 @@ import { IsosurfaceRepresentationProvider } from '@molstar/graphics/repr/volume/
 import type { VolumeRepresentation } from '@molstar/graphics/repr/volume/representation';
 import { SliceRepresentationProvider } from '@molstar/graphics/repr/volume/slice';
 import type { ImageValues } from '@molstar/graphics/gl/renderable/image';
-import { Vec2 } from '@molstar/core/math/linear-algebra';
+import { Vec2, Vec4 } from '@molstar/core/math/linear-algebra';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { now } from '@molstar/core/util/now';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Volume } from '@molstar/model/model/volume';
 import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
@@ -62,13 +63,18 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
   });
   afterAll(() => plugin?.dispose());
 
-  /** The red channel of what `repr` draws in the view */
+  /** The red channel of what `repr` draws in the view, as drawn: no edge smoothed */
   async function imageOf(repr: VolumeRepresentation<never>, view: () => void) {
     const canvas = plugin.canvas3d!;
     canvas.add(repr);
     canvas.commit(true);
     view();
-    const { data } = await plugin.getImageRaw({ width: Size, height: Size });
+    const { data } = await plugin.getImageRaw(
+      { width: Size, height: Size },
+      {
+        antialiasing: { name: 'off', params: {} },
+      },
+    );
     canvas.remove(repr);
     canvas.commit(true);
     return Array.from({ length: Size * Size }, (_, i) => data[4 * i]);
@@ -282,7 +288,7 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
     }
   });
 
-  it('takes a slab together as the image does', { tags: ['medium'] }, async () => {
+  it('takes a slab together as the image does, a cubic too, at a face as well', { tags: ['medium'] }, async () => {
     // values of no pattern, a skewed grid
     const volume = createPeakVolume();
     const data = volume.grid.cells.data as Float32Array;
@@ -300,13 +306,26 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
         },
         0,
       );
-    for (const slab of [
-      { name: 'slices', params: { radius: 2, aggregation: 'mean' } },
-      { name: 'slices', params: { radius: 3, aggregation: 'max' } },
-      { name: 'angstrom', params: { radius: 12, aggregation: 'min' } },
-    ]) {
+    const slab = (name: string, radius: number, aggregation: string) => ({ name, params: { radius, aggregation } });
+    const plane = { mode: 'plane', plane: { point: middle, normal: Vec3.create(0.2, -0.1, 1) } };
+    const cases: [string, object][] = [
       // the layer next to a face: samples past it not counted
-      const props = { mode: 'grid', dimension: { name: 'z', params: 1 }, slab, interpolation: 'nearest' };
+      ['grid, slices, mean', { mode: 'grid', dimension: { name: 'z', params: 1 }, slab: slab('slices', 2, 'mean') }],
+      ['grid, slices, max', { mode: 'grid', dimension: { name: 'z', params: 1 }, slab: slab('slices', 3, 'max') }],
+      ['grid, Å, min', { mode: 'grid', dimension: { name: 'z', params: 1 }, slab: slab('angstrom', 12, 'min') }],
+      // on the face
+      [
+        'grid at the face, slices, mean',
+        { mode: 'grid', dimension: { name: 'z', params: 0 }, slab: slab('slices', 2, 'mean') },
+      ],
+      ['plane, Å, mean', { ...plane, slab: slab('angstrom', 12, 'mean') }],
+      ['plane, slices, max, nearest', { ...plane, slab: slab('slices', 2, 'max'), interpolation: 'nearest' }],
+      ['frame, Å, max', { mode: 'frame', axis: 'c', offset: 0.3, slab: slab('angstrom', 8, 'max') }],
+      // cubic reads at the face, no slab
+      ['grid at the face, cubic', { mode: 'grid', dimension: { name: 'z', params: 0 } }],
+      ['grid, cubic', { mode: 'grid', dimension: { name: 'z', params: 3 } }],
+    ];
+    for (const [what, props] of cases) {
       const images = [];
       for (const tryUseGpu of [false, true]) {
         const slice = await create(volume, SliceRepresentationProvider, { ...props, tryUseGpu });
@@ -315,11 +334,129 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
         slice.destroy();
       }
       const [cpu, gpu] = images;
-      // a cell's edge may fall either side of a pixel; within half floats and 8 bits elsewhere
       const differences = cpu.map((c, i) => Math.abs(c - gpu[i])).sort((a, b) => a - b);
-      const what = `${slab.name} ${slab.params.aggregation}`;
       expect(cpu.filter((c) => c > 0).length, what).toBeGreaterThan(Size * Size * 0.3);
-      expect(differences[Math.floor(0.97 * differences.length)], what).toBeLessThanOrEqual(2);
+      const near = gpu.map((g, i) => {
+        const [x, y] = [i % Size, Math.floor(i / Size)];
+        let best = 255;
+        for (let dy = -1; dy <= 1; ++dy)
+          for (let dx = -1; dx <= 1; ++dx) {
+            const [u, v] = [x + dx, y + dy];
+            if (u >= 0 && v >= 0 && u < Size && v < Size) best = Math.min(best, Math.abs(g - cpu[v * Size + u]));
+          }
+        return best;
+      });
+      // every pixel within a level (8 bits, half floats) of the image's there or next to it: a cell's edge through a
+      // pixel's centre falls either side; at most one pixel in a hundred so
+      expect(Math.max(...near), what).toBeLessThanOrEqual(1);
+      expect(differences.filter((d) => d > 1).length, what).toBeLessThanOrEqual(Size * Size * 0.01);
     }
+  });
+
+  it('draws and picks the nearest cell as the image does, at its texels, in frame and plane modes', {
+    tags: ['medium'],
+  }, async () => {
+    const canvas = plugin.canvas3d!;
+    // a pick a pixel: not a coarser pick's place, a few Å off
+    const { pickScale } = canvas.props;
+    canvas.setProps({ pickScale: 1 });
+    const volume = createPeakVolume();
+    const data = volume.grid.cells.data as Float32Array;
+    for (let i = 0; i < data.length; ++i) data[i] = 0.5 + 0.5 * Math.sin(i * 0.37);
+    const { space } = volume.grid.cells;
+    const toGrid = Mat4.invert(Mat4(), Transform);
+    const middle = Vec3.transformMat4(Vec3(), Vec3.create(5.5, 5.5, 5), Transform);
+    const halfDiagonal = Vec3.magnitude(Vec3.transformMat4(Vec3(), Vec3.create(N, N, N), Transform)) / 2;
+    const view = () =>
+      canvas.camera.setState(
+        {
+          mode: 'orthographic',
+          target: middle,
+          position: Vec3.scaleAndAdd(Vec3(), middle, Vec3.unitZ, 100),
+          up: Vec3.clone(Vec3.unitY),
+          radius: 60,
+          radiusMax: 400,
+        },
+        0,
+      );
+    for (const props of [
+      // through the grid points of layer 6 (5.5 is the middle)
+      { mode: 'frame', axis: 'c', offset: 5 / halfDiagonal, interpolation: 'nearest' },
+      { mode: 'plane', plane: { point: middle, normal: Vec3.create(0.2, -0.1, 1) }, interpolation: 'nearest' },
+    ]) {
+      const drawn: { pixels: number[]; cells: number[] }[] = [];
+      let time = 0;
+      let points: { pixel: Vec2; at: Vec3; cell: number }[] = [];
+      for (const tryUseGpu of [false, true]) {
+        const slice = await create(volume, SliceRepresentationProvider, { ...props, tryUseGpu });
+        canvas.add(slice);
+        canvas.commit(true);
+        // the view fitted to the scene in its first frames, then set: the image and the picks in the same view
+        for (let i = 0; i < 3; ++i) {
+          canvas.requestDraw();
+          canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+        }
+        view();
+        canvas.requestDraw();
+        canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+        const { data: image } = await plugin.getImageRaw(
+          { width: Size, height: Size },
+          {
+            antialiasing: { name: 'off', params: {} },
+          },
+        );
+        if (!tryUseGpu) {
+          // the matrices of the view the image was drawn in
+          canvas.camera.update();
+          // texels where the box is, their centres well inside a cell: a pick a pixel of 4 × 4 (\`pickScale\`), a few
+          // Å off, still in it; their nearest cell
+          const values = slice.renderObjects[0].values as ImageValues;
+          const q = values.aPosition.ref.value;
+          const [width, height] = values.uImageTexDim.ref.value;
+          for (let k = 0; k < width * height; ++k) {
+            const [u, w] = [((k % width) + 0.5) / width, (Math.floor(k / width) + 0.5) / height];
+            const at = Vec3.create(
+              ...([0, 1, 2].map((a) => q[a] + u * (q[a + 6] - q[a]) + w * (q[a + 3] - q[a])) as [
+                number,
+                number,
+                number,
+              ]),
+            );
+            const g = Vec3.transformMat4(Vec3(), at, toGrid);
+            if ([0, 1, 2].some((a) => g[a] < -0.4 || g[a] > N - 0.6 || Math.abs((g[a] % 1) - 0.5) < 0.3)) continue;
+            const window = canvas.camera.project(Vec4(), at);
+            const pixel = Vec2.create(Math.floor(window[0]), Math.floor(window[1]));
+            if (pixel[0] < 1 || pixel[1] < 1 || pixel[0] >= Size - 1 || pixel[1] >= Size - 1) continue;
+            const [x, y, z] = [0, 1, 2].map((a) => Math.round(g[a]));
+            points.push({ pixel, at, cell: space.dataOffset(x, y, z) });
+          }
+          points = points.filter((p, i) => i === 0 || !Vec2.areEqual(p.pixel, points[i - 1].pixel));
+        }
+        const cells: number[] = [];
+        canvas.requestDraw();
+        for (const { pixel, at } of points) {
+          let hit = canvas.identify(pixel);
+          for (let i = 0; i < 50 && hit === 'pending'; ++i) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            hit = canvas.identify(pixel);
+          }
+          const loci = hit && hit !== 'pending' ? slice.getLoci(hit.id) : undefined;
+          cells.push(loci && Volume.Cell.isLoci(loci) ? OrderedSet.getAt(loci.elements[0].indices, 0) : -1);
+        }
+        drawn.push({ pixels: points.map(({ pixel }) => image[4 * (pixel[1] * Size + pixel[0])]), cells });
+        canvas.remove(slice);
+        canvas.commit(true);
+        slice.destroy();
+      }
+      const [cpu, gpu] = drawn;
+      const what = props.mode;
+      expect(points.length, what).toBeGreaterThan(8);
+      // the nearest cell's value (the same pixel), and the nearest cell picked
+      const differences = cpu.pixels.map((c, i) => Math.abs(c - gpu.pixels[i]));
+      expect(Math.max(...differences), what).toBeLessThanOrEqual(1);
+      expect(cpu.cells, what).toEqual(points.map((p) => p.cell));
+      expect(gpu.cells, what).toEqual(points.map((p) => p.cell));
+    }
+    canvas.setProps({ pickScale });
   });
 });

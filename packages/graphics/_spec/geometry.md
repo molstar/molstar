@@ -48,13 +48,17 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
 - **The image of texels stays** without a context, 3d or filtered half-float textures, for a side over half the largest
   3d texture, over 512 MB of texture, a space without strides, a periodic volume, a theme by location, or `tryUseGpu`
   off; the reason goes to `logGpuFallback`. Why: each lacks what the shader reads.
+- **`nearest` is the nearest cell's value**, on the GPU at each fragment, in the image of texels at each texel's centre
+  (not a value interpolated there): at a texel's centre both draw and pick the same cell. Why: one picture and one pick
+  for one setting, whichever draws it.
 - **A slab takes the values about the plane together** (`slab`: `mean`, `max`, `min`), then colours and cuts them by the
   level: by slices a smallest cell edge apart (grid mode: the cell's own in each layer, stored values), by Å a sample
   each half edge, odd, 63 at most (a mean spreads them past that, a maximum or minimum ends at 31 half edges); along the
-  plane's true normal; a sample outside the box not counted, the middle one always. In grid mode the samples are about
-  the cell's grid point, so a cell is drawn whole; cubic reads are off under a slab. Its count, step and aggregation are
-  uniforms; a pass drawing no colour reads nothing where the level cuts nothing. Why: the aggregate of the data, not of
-  colours; a radius scrubbed compiles nothing.
+  plane's true normal; a sample outside the box not counted, the middle one always. The samples are about the cell's
+  grid point in grid mode, about the nearest lattice point (a texel's centre) in frame and plane modes, so a cell or
+  texel is drawn whole, and the image of texels draws its texels whole (`nearest`): the two draw the same. Cubic reads
+  are off under a slab. Its count, step and aggregation are uniforms; a pass drawing no colour reads nothing where the
+  level cuts nothing. Why: the aggregate of the data, not of colours; a radius scrubbed compiles nothing.
 - **A periodic volume is drawn by the image of texels.** Why: from the texture each instance (a unit cell) would draw
   its own part of the one plane, a point of the plane in its cell's frame by `aInstance` and a quad collapsed where the
   plane misses the cell; grid mode indexes the layers of the whole range, so a layer maps to a cell and a layer in it;

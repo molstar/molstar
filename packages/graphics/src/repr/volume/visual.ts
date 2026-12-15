@@ -77,8 +77,10 @@ function createVolumeRenderObject<G extends Geometry>(
   theme: Theme,
   props: PD.Values<Geometry.Params<G>>,
   materialId: number,
+  utils: GeometryUtils<G>,
 ) {
-  const { createValues, createRenderableState } = Geometry.getUtils(geometry);
+  // the builder's, which may differ from the geometry kind's
+  const { createValues, createRenderableState } = utils;
   const transform = locationIt.nonInstanceable
     ? createIdentityTransform()
     : createVolumeInstancesTransform(volume, geometry.boundingSphere, props.cellSize, props.batchSize);
@@ -280,7 +282,15 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     if (updateState.createNew) {
       if (newGeometry) {
         locationIt = createLocationIterator(newVolume, newKey, newGeometry);
-        renderObject = createVolumeRenderObject(newVolume, newGeometry, locationIt, newTheme, newProps, materialId);
+        renderObject = createVolumeRenderObject(
+          newVolume,
+          newGeometry,
+          locationIt,
+          newTheme,
+          newProps,
+          materialId,
+          builder.geometryUtils,
+        );
         // its markers new, none marked
         if (builder.keepsMarkedCount) Object.assign(renderObject.values, { markedCount: ValueCell.create(0) });
         if (geometry === undefined || geometryGraphics === newGraphics)

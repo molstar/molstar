@@ -148,7 +148,10 @@ varying vec3 vPosition;
     // nearest cell's; else the cell's value, or the cubic interpolation's
     float sliceValue(vec3 cell) {
         if (uSlabCount > 0) {
-            vec3 p = uSlabAtCell ? cell : vGridPosition;
+            // the cell's grid point, or the lattice point nearest (a texel's centre), within the grid: drawn whole
+            vec3 p = uSlabAtCell
+                ? cell
+                : clamp(vGridPosition + (floor(vUv.x + 0.5) - vUv.x) * uGridStepU + (floor(vUv.y + 0.5) - vUv.y) * uGridStepV, vec3(0.0), uGridDim - 1.0);
             float c = float(uSlabCount - 1) * 0.5;
             float sum = 0.0;
             float n = 0.0;

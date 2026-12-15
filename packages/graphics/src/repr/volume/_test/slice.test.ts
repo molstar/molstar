@@ -739,3 +739,47 @@ describe('the marks and layers of a slice', () => {
     getCorners(texels).forEach((c, k) => expect(Vec3.distance(c, getCorners(image)[k])).toBeLessThan(1e-3));
   });
 });
+
+describe('the interpolation of a slice', () => {
+  it('under a slab draws the texels whole, as the shader draws a slab a lattice point', async () => {
+    const volume = createPeakVolume(Skewed);
+    const defaults = PD.getDefaultValues(getSliceParams({} as any, volume));
+    const slab = { name: 'slices', params: { radius: 1, aggregation: 'mean' } } as SliceProps['slab'];
+    const interpolation = async (props: Partial<SliceProps>) => {
+      const repr = SliceRepresentation({ graphics: createGraphics().graphics } as any, getSliceParams);
+      await repr.createOrUpdate({ ...defaults, ...props }, volume).run();
+      const values = repr.renderObjects[0].values as ImageValues;
+      const result = [values.dImageSource.ref.value, values.dInterpolation.ref.value];
+      repr.destroy();
+      return result;
+    };
+    expect(defaults.interpolation).toBe('bspline');
+    expect(await interpolation({ tryUseGpu: false })).toEqual(['texels', 'bspline']);
+    expect(await interpolation({ tryUseGpu: false, slab })).toEqual(['texels', 'nearest']);
+    // the shader reads a slab linearly whatever the define; its cubic is for the plane alone
+    expect(await interpolation({ slab })).toEqual(['volume', 'bspline']);
+  });
+
+  it('nearest, has at each texel the value of the cell its centre is nearest, in frame and plane modes', async () => {
+    const volume = createPeakVolume(Skewed);
+    const { space, data } = volume.grid.cells;
+    for (let i = 0; i < data.length; ++i) (data as Float32Array)[i] = 0.5 + 0.5 * Math.sin(i * 0.37);
+    const toGrid = Mat4.invert(Mat4(), Skewed);
+    for (const props of getSlices(Skewed).filter((p) => p.mode !== 'grid')) {
+      const image = await createSlice(volume, { ...props, interpolation: 'nearest' });
+      const values = image.valueTexture.ref.value.array;
+      const { cell } = getMapping(image);
+      let checked = 0;
+      for (let i = 0; i < values.length; ++i) {
+        const g = Vec3.transformMat4(Vec3(), getTexelPosition(image, i), toGrid);
+        if (![0, 1, 2].every((a) => g[a] > -0.5 && g[a] < N[a] - 0.5)) continue;
+        const nearest = [0, 1, 2].map((a) => Math.floor(g[a] + 0.5 - 1e-3));
+        const offset = space.dataOffset(nearest[0], nearest[1], nearest[2]);
+        expect(cell[i], `${props.mode}: the cell at ${g}`).toBe(offset);
+        expect(values[i], `${props.mode}: the value at ${g}`).toBe(Math.fround(data[offset]));
+        checked += 1;
+      }
+      expect(checked, props.mode).toBeGreaterThan(20);
+    }
+  });
+});

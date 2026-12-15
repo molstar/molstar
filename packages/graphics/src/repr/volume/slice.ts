@@ -390,6 +390,12 @@ export function getSlab(grid: Grid, slab: SliceProps['slab'], normal: Vec3, grid
   return { count: 2 * side + 1, step, atCell: gridAxis !== undefined, aggregation };
 }
 
+/** The cell nearest `g` (grid coordinates), as the shader has it (the lower halfway between two), within `[0, last]` */
+function setNearestCell(out: Vec3, g: Vec3, last: Vec3) {
+  for (let a = 0; a < 3; ++a) out[a] = Math.min(Math.max(Math.floor(g[a] + 0.5 - 1e-3), 0), last[a]);
+  return out;
+}
+
 /** Whether the cell nearest `g` (grid coordinates) is in the grid, as the shader has it: the lower halfway between two */
 function isInGrid(g: Vec3, dimensions: ArrayLike<number>) {
   for (let a = 0; a < 3; ++a) {
@@ -499,6 +505,8 @@ function getSampledImage(
   info: SamplingInfo,
   isoValue: Volume.IsoValue,
   slab: Slab,
+  /** a texel the value of its nearest cell (`nearest`), as the shader reads it, else interpolated there */
+  nearest: boolean,
   image?: Image,
 ): Image {
   const { m, width, height, trim } = info;
@@ -538,9 +546,13 @@ function getSampledImage(
   const isPeriodic = Volume.isPeriodic(volume);
   const periodicMapping = Volume.getPeriodicMapping(volume);
 
-  // a slab's sample: no values past the outer points
+  // a slab's sample: no values past the outer points; with `nearest` its nearest cell's
   const sample = Vec3();
   const readSample = (q: Vec3) => {
+    if (nearest) {
+      setNearestCell(sample, q, last);
+      return normalize(space.get(volume.grid.cells.data, sample[0], sample[1], sample[2]), min, max);
+    }
     Vec3.min(sample, Vec3.max(sample, q, Vec3.origin), last);
     return normalize(getTrilinearlyInterpolated(Vec3.transformMat4(sample, sample, gridToCartn)), min, max);
   };
@@ -561,8 +573,7 @@ function getSampledImage(
       // the nearest cell. A texel just outside the box (within what the interpolation reads) has the value and the cell
       // of the face, so that the outer cells are drawn and picked up to the trim. Halfway between two layers (a frame
       // through the middle of an even grid) the lower, not either by rounding
-      Vec3.round(cell, Vec3.subScalar(cell, gridCoords, 1e-4));
-      Vec3.min(cell, Vec3.max(cell, cell, Vec3.origin), last);
+      setNearestCell(cell, gridCoords, last);
       const isNear = Vec3.distance(cell, gridCoords) < OutsideTexels;
       const [ix, iy, iz] = cell;
 
@@ -576,7 +587,9 @@ function getSampledImage(
       const val =
         slab.count > 0
           ? getSlabValue(slab, gridCoords, space.dimensions, readSample)
-          : normalize(getTrilinearlyInterpolated(v), min, max);
+          : nearest
+            ? normalize(space.get(volume.grid.cells.data, ix, iy, iz), min, max)
+            : normalize(getTrilinearlyInterpolated(v), min, max);
       Color.toArray(color(pl, val), imageArray, i4);
       if (isUniform) {
         imageArray[i4] *= val;
@@ -709,7 +722,8 @@ function getPlaneRotation(grid: Grid, props: SliceProps): { m: Mat4; point: Vec3
 function createPlaneImage(volume: Volume, theme: Theme, props: SliceProps, image?: Image): Image {
   const { m, point } = getPlaneRotation(volume.grid, props);
   const slab = getSlab(volume.grid, props.slab, Vec3.normalize(Vec3(), Vec3.create(m[8], m[9], m[10])));
-  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), props.isoValue, slab, image);
+  const info = getSamplingInfo(volume.grid, m, point);
+  return getSampledImage(volume, theme, info, props.isoValue, slab, props.interpolation === 'nearest', image);
 }
 
 async function createGridImage(
@@ -1042,6 +1056,23 @@ function eachSlice(
 
 //
 
+/**
+ * The image's interpolation under a slab: its texels drawn whole (`nearest`), as the shader draws a slab's value a
+ * lattice point (a texel's centre) or a cell; the cubic filters neither
+ */
+function getImageProps<P extends PD.Values<Image.Params>>(props: P, source: Image.Source): P {
+  const { slab } = props as unknown as Partial<SliceProps>;
+  return slab && slab.name !== 'off' && source === 'texels' ? { ...props, interpolation: 'nearest' } : props;
+}
+
+const SliceImageUtils: typeof Image.Utils = {
+  ...Image.Utils,
+  createValues: (image, transform, locationIt, theme, props) =>
+    Image.Utils.createValues(image, transform, locationIt, theme, getImageProps(props, image.source.ref.value)),
+  updateValues: (values, props) =>
+    Image.Utils.updateValues(values, getImageProps(props, values.dImageSource.ref.value as Image.Source)),
+};
+
 export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
   return VolumeVisual<Image, SliceParams>(
     {
@@ -1086,7 +1117,7 @@ export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
           !ColorTheme.areEqual(newTheme.color, currentTheme.color) ||
           !Volume.areInstanceTransformsEqual(newVolume, currentVolume);
       },
-      geometryUtils: Image.Utils,
+      geometryUtils: SliceImageUtils,
     },
     materialId,
   );

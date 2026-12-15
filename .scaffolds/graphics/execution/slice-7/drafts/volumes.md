@@ -76,7 +76,7 @@ per move, none.
 | A context change moves no shared texture: `transferTextures` passes it by, and its visuals acquire it again | it copies an object at a time: each sharer would hold its own, uncounted |
 | A periodic instance's point of the plane, in its own cell's frame, is data by `aInstance`, written by the hook; the normal is shared | `aTransform` has the cell's and the representation's transforms in one |
 | The position in the grid is computed at the quad's corners in doubles and interpolated; the fragment multiplies by no matrix | at 1e5 Å a float is 0.008 Å apart, and a product loses more |
-| The quad and the bounds are of `[-0.5, n - 0.5]`, and the hook sets the sphere again after the corners | the grid's own sphere cuts the outer cells' halves; the image takes the quad's sphere once the corners change |
+| The quad is of `[-0.5, n - 0.5]`; the bounds are the box's sphere, set again by the hook after the corners | the grid's own sphere cuts the outer cells' halves; the quad's own sphere (it is as wide as the box's diagonal) would be larger than what is drawn, the box's holds every fragment drawn and stays as the plane moves |
 | The CPU image colours a `direct` theme itself, its value over the normalized domain as the palette's index | such a theme has no colour by location: a refused slice would be one flat colour |
 | The slice keeps its count of marks; layers (overpaint and its kin) take 4 bytes a cell and go by instance past a stated bound | clearing one mark would read a marker a cell; 67 MB a layer at 256³ |
 | A builder's flag keeps the picked group under instance granularity | question 4: the pick answers its cell, the marking the whole slice |
