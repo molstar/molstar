@@ -21,7 +21,12 @@ range found a frame slice of a one-cell-thick grid gone, periodic volumes with a
 the worker that never settle; its fix round is done (`761c8910d..79ac19c30`,
 each test shown failing without its fix; read here: the periodic cells and the frame's centre). Item 4 (`9367057a3`)
 landed before the round and is unreviewed, so the first items merge with 4 to 6, after one review of those and of
-this round. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
+this round.
+
+Items 5 and 6 built (`cd3e98603`, `1c5b1c565`): a moved plane 0.04 to 0.06 ms at 256³ (the CPU image 6 to 48 ms); the slab
+at 63 samples within 3 ms at 1600 × 1000 on Dawn. A fresh agent reviews `aa3d0c9cb..1c5b1c565`; the lane builds what
+the draft asks and they left out (the count of marks, layers by instance past a bound, a saved state's test, periodic
+volumes from the texture). The WebGL2 shaders were never compiled here. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
 and 28 medium fail, all said to fail on the base too, four of them only after the GPU surfaces' files in one worker (the
 order of files). For the changelogs at the merge: item 1's bugs and the marks by instance are in 5.x too.
 
