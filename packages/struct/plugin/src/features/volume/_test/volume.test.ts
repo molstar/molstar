@@ -185,6 +185,29 @@ describe('the volume commands', () => {
   });
 });
 
+describe('a pasted map', () => {
+  it('base64 with `binary` loads; text without it for a binary format is refused in words, nothing left', async () => {
+    const map = ccp4Map('pasted').bytes as Uint8Array;
+    const b64 = Buffer.from(map).toString('base64');
+    expect(await p.api.data.loadData({ data: b64, format: 'ccp4', binary: true })).toMatchObject({ ok: true });
+    await p.commands.run('session.clear', { confirm: true });
+    const before = p.host.engine.state.data.cells.size;
+    for (const data of [b64, Buffer.from(map).toString('latin1')]) {
+      const r = await p.api.data.loadData({ data, format: 'ccp4' });
+      expect(r).toMatchObject({ ok: false, detail: { code: 'struct.data.text-for-binary', data: { format: 'ccp4' } } });
+      if (!r.ok) expect(r.message).toBe('CCP4/MRC/MAP is binary: give its bytes, or its base64 text with Base64 on');
+    }
+    expect(p.host.engine.state.data.cells.size).toBe(before);
+  });
+
+  it("bytes that are not a map are `struct.data.unreadable`, never the engine's words (its reader reverts)", async () => {
+    const before = p.host.engine.state.data.cells.size;
+    const r = await p.api.data.loadData({ data: new Uint8Array(300), format: 'ccp4' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.data.unreadable', data: { format: 'ccp4' } } });
+    expect(p.host.engine.state.data.cells.size).toBe(before);
+  });
+});
+
 describe('EC-352: a map past `config.data.volume.maxBytes` is never loaded whole silently', () => {
   it('refused however it arrives: an extensionless URL, data, a bounded read of its own URL', async () => {
     const map = ccp4Map('big').bytes;

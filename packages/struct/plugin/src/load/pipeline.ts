@@ -176,6 +176,16 @@ function dataOf(ctx: LoadContext, source: { data: string | Uint8Array; binary?: 
   return source.data;
 }
 
+/**
+ * Text given for a binary format (a pasted map without Base64): refused in words before any reader sees it, as its
+ * reader would fail on the tree's text node with the engine's words (plugin › Loading › Formats).
+ */
+export function refuseTextForBinary(source: Source, format: RegisteredFormat): void {
+  if (!('data' in source) || typeof source.data !== 'string' || source.binary || !format.binary) return;
+  const code = 'struct.data.text-for-binary';
+  throw codedError(code, codeMessage(code, { format: format.label }), undefined, undefined, { format: format.id });
+}
+
 /** The data cell of a source, read through the engine (its asset manager, judged by the lane run's scope). */
 export async function dataCell(
   ctx: LoadContext,
@@ -204,6 +214,7 @@ export async function dataCell(
     const { name, bytes } = await fileBytes(source.file, maxBytesOf(ctx));
     return engine.builders.data.rawData({ data: bytes as Uint8Array<ArrayBuffer>, label: label ?? name });
   }
+  if (format) refuseTextForBinary(source, format);
   const data = dataOf(ctx, source);
   return engine.builders.data.rawData({
     data: data as string | Uint8Array<ArrayBuffer>,
@@ -517,6 +528,7 @@ export async function loadSource(
   const before = cellRefs(ctx.engine);
   const data = await dataCell(ctx, source, format, options.label);
   if (!format) format = ctx.formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
+  refuseTextForBinary(source, format);
   format = await loadedFormat(ctx, format);
   if (commandOf(ctx, format)) {
     // sniffed as a format another command opens: its bytes go there, the cell read for it goes
@@ -550,9 +562,10 @@ export async function parsedBy(
   format: RegisteredFormat,
   reader: DataFormatProvider,
   data: Parameters<DataFormatProvider['parse']>[1],
+  params?: Parameters<DataFormatProvider['parse']>[2],
 ) {
   try {
-    return await reader.parse(ctx.engine, data);
+    return await reader.parse(ctx.engine, data, params);
   } catch (e) {
     // a cancel (or a coded refusal) is not the data being unreadable
     if (isCodedError(e) || ctx.signal.aborted) throw e;
@@ -560,7 +573,8 @@ export async function parsedBy(
   }
 }
 
-function unreadable(format: RegisteredFormat, reason: string, cause?: unknown) {
+/** `struct.data.unreadable`: the data is not the format (the reader's words, or what it lacked, are the detail). */
+export function unreadable(format: RegisteredFormat, reason: string, cause?: unknown) {
   const code = 'struct.data.unreadable';
   return codedError(code, codeMessage(code, { format: format.label }), reason, cause, { format: format.id, reason });
 }
