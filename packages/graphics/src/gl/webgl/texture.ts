@@ -379,6 +379,8 @@ export function createTexture(
     // clamp-to-edge needed for non-power-of-two textures in webgl
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // a 3d texture's depth too, as WebGPU's samplers: repeated, a read past the last layer mixes in the first
+    if (isWebGL2(gl) && target === gl.TEXTURE_3D) gl.texParameteri(target, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
     gl.bindTexture(target, null);
   }
   init();
