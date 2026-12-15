@@ -206,6 +206,12 @@ export interface DragHandlers<S> {
   end?(state: S, how: 'up' | 'cancel', e: PointerEvent | undefined): void;
 }
 
+/** How a drag listens (`drag`). */
+export interface DragOptions {
+  /** Its target's listeners in the capture phase: it has a press before what is in the target does (default false). */
+  readonly capture?: boolean;
+}
+
 /**
  * A pointer drag on `target` (dom §6, gestures): its listeners attached once, with
  * the current scope (`on`: detached while it is paused, gone when it ends), acting only while a drag is on; the
@@ -222,8 +228,13 @@ export interface DragHandlers<S> {
 /** How long a capture lost with no button held waits for its release (Chrome's came 1 ms after it). */
 const LostReleaseMs = 100;
 
-export function drag<S>(target: Element, handlers: DragHandlers<S>): { readonly active: boolean; cancel(): void } {
+export function drag<S>(
+  target: Element,
+  handlers: DragHandlers<S>,
+  options: DragOptions = {},
+): { readonly active: boolean; cancel(): void } {
   const scope = requireScope('drag');
+  const phase = { capture: !!options.capture };
   let state: S | undefined;
   let pointer = -1;
   // The capture lost with no button held: the release that follows ends the drag; none after a moment, a cancel.
@@ -245,32 +256,47 @@ export function drag<S>(target: Element, handlers: DragHandlers<S>): { readonly 
     pointer = -1;
     handlers.end?.(s, how, e);
   };
-  on<PointerEvent>(target, 'pointerdown', (e) => {
-    if (state !== undefined) {
-      // Another finger while the first one holds the drag: not this drag's.
-      if (e.pointerId !== pointer && (target as HTMLElement).hasPointerCapture?.(pointer)) return;
-      // A press while one is on (its release lost): that one ends first.
-      finish('cancel', e);
-    }
-    const s = handlers.start(e);
-    if (s === undefined) return;
-    state = s;
-    pointer = e.pointerId;
-    try {
-      (target as HTMLElement).setPointerCapture?.(e.pointerId);
-    } catch {
-      // A synthetic or already-ended pointer: the moves still come over the target.
-    }
-  });
-  on<PointerEvent>(target, 'pointermove', (e) => {
-    if (state === undefined || e.pointerId !== pointer || lost !== undefined) return;
-    // No button held: the release went missing; end here.
-    if (e.buttons === 0 && e.pointerType !== 'touch') return finish('cancel', e);
-    handlers.move?.(e, state);
-  });
-  on<PointerEvent>(target, 'pointerup', (e) => {
-    if (e.pointerId === pointer) finish('up', e);
-  });
+  on<PointerEvent>(
+    target,
+    'pointerdown',
+    (e) => {
+      if (state !== undefined) {
+        // Another finger while the first one holds the drag: not this drag's.
+        if (e.pointerId !== pointer && (target as HTMLElement).hasPointerCapture?.(pointer)) return;
+        // A press while one is on (its release lost): that one ends first.
+        finish('cancel', e);
+      }
+      const s = handlers.start(e);
+      if (s === undefined) return;
+      state = s;
+      pointer = e.pointerId;
+      try {
+        (target as HTMLElement).setPointerCapture?.(e.pointerId);
+      } catch {
+        // A synthetic or already-ended pointer: the moves still come over the target.
+      }
+    },
+    phase,
+  );
+  on<PointerEvent>(
+    target,
+    'pointermove',
+    (e) => {
+      if (state === undefined || e.pointerId !== pointer || lost !== undefined) return;
+      // No button held: the release went missing; end here.
+      if (e.buttons === 0 && e.pointerType !== 'touch') return finish('cancel', e);
+      handlers.move?.(e, state);
+    },
+    phase,
+  );
+  on<PointerEvent>(
+    target,
+    'pointerup',
+    (e) => {
+      if (e.pointerId === pointer) finish('up', e);
+    },
+    phase,
+  );
   // While a capture lost with no button held waits: its release, sent elsewhere in the page, is the drag's own pointer
   // let go; a press is another gesture (the release never came).
   const doc = target.ownerDocument;
@@ -292,18 +318,28 @@ export function drag<S>(target: Element, handlers: DragHandlers<S>): { readonly 
       { capture: true },
     );
   }
-  on<PointerEvent>(target, 'pointercancel', (e) => {
-    if (e.pointerId === pointer) finish('cancel', e);
-  });
-  on<PointerEvent>(target, 'lostpointercapture', (e) => {
-    if (state === undefined || e.pointerId !== pointer) return;
-    // No button held: the release is coming (Chrome drops the capture just before it); a moment for it.
-    if (e.buttons === 0 && e.pointerType !== 'touch') {
-      lost ??= DomHost.setTimeout(() => finish('cancel', e), LostReleaseMs);
-      return;
-    }
-    finish('cancel', e);
-  });
+  on<PointerEvent>(
+    target,
+    'pointercancel',
+    (e) => {
+      if (e.pointerId === pointer) finish('cancel', e);
+    },
+    phase,
+  );
+  on<PointerEvent>(
+    target,
+    'lostpointercapture',
+    (e) => {
+      if (state === undefined || e.pointerId !== pointer) return;
+      // No button held: the release is coming (Chrome drops the capture just before it); a moment for it.
+      if (e.buttons === 0 && e.pointerType !== 'touch') {
+        lost ??= DomHost.setTimeout(() => finish('cancel', e), LostReleaseMs);
+        return;
+      }
+      finish('cancel', e);
+    },
+    phase,
+  );
   scope.onActive((active) => {
     if (!active) finish('cancel');
   });

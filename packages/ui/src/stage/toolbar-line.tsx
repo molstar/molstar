@@ -7,7 +7,7 @@
  */
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
-import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
+import { Toolbar, type ToolbarItem, type ToolbarMenuRow, withOwnAction } from '../components/toolbar/toolbar.js';
 import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { itemsOf } from '../contribution-list.js';
 import { forgetFonts } from '../styles/measure.js';
@@ -21,7 +21,6 @@ import {
   FieldForms,
   type FitPart,
   formOf,
-  idleHide,
   itemBlocks,
   keepFocus,
   type LinePlan,
@@ -45,7 +44,7 @@ import {
 } from './toolbar-line-types.js';
 
 export { lineButtonWidth } from './toolbar-line-parts.js';
-export { type LineSubject, LineSubjectMinWidth } from './toolbar-line-subject.js';
+export { type LineSubject, type LineSubjectEmpty, LineSubjectMinWidth } from './toolbar-line-subject.js';
 export {
   DefaultToolbarLineLabels,
   type LineActivity,
@@ -61,12 +60,12 @@ export {
 const NoPlan: LinePlan = Object.freeze({ items: [], tools: -1, activity: -1, subject: -1, fields: 0, view: 0 });
 
 // The toolbar line (stage §3.2): one line over the content, in the stage's `toolbar` slot. Its segments in one order:
-// the chip, the tools (a toggle group, in groups), the activity, the options (the subject first), the view; an empty
+// the tools (a toggle group, in groups), the activity, the options (the subject first), the chip, the view; an empty
 // segment is not drawn, and nothing is drawn while the app gives no items. Its items yield by priority (`lineFit`).
 
 /**
- * The toolbar line (stage §3.2), for a stage's `toolbar` slot: the chip, the tools (in groups), the activity, the
- * options (the subject first) and the view, in that order, each a raised segment 36 px high; an empty segment is not
+ * The toolbar line (stage §3.2), for a stage's `toolbar` slot: the tools (in groups), the activity, the options (the
+ * subject first), the chip and the view, in that order, each a raised segment 36 px high; an empty segment is not
  * drawn, and nothing at all while there is no item (the chrome under the line then takes its room back). It never
  * wraps: its items yield by priority (`lineFit`, refitted once a write or a resize): the options' fields go under their
  * ⋯ first, the view to its icons then its View menu (below `viewMenuBelow` of free width at once), the subject to its
@@ -94,11 +93,11 @@ export function ToolbarLine(props: ToolbarLineProps) {
   // the subject's part made here from its prop (its widths measured at the line as its words change)
   const subject = props.subject ? subjectPart(props.subject, attached) : undefined;
   const subjectOn = subject?.on ?? new State(false);
+  const subjectSelected = subject?.selected ?? new State(false);
   const subjectWidths = subject?.widths ?? new State<readonly number[]>([]);
   const model = new ToolbarLineModel({
     compact: props.stage.compact,
     ...(props.viewMenuBelow === undefined ? {} : { viewMenuBelow: props.viewMenuBelow }),
-    ...(props.idleHideMs === undefined ? {} : { idleHideMs: props.idleHideMs }),
   });
   onCleanup(() => model.dispose());
 
@@ -119,10 +118,36 @@ export function ToolbarLine(props: ToolbarLineProps) {
   });
   const tools = derive(groups, (gs) => gs.flatMap((g) => g.tools));
 
+  // A tool's words change its width: the items' captions that are states, followed as the tools are
+  const captions = new State(0);
+  let followed: { unsubscribe(): void }[] = [];
+  const unfollow = () => {
+    for (const s of followed) s.unsubscribe();
+    followed = [];
+  };
+  effect(tools, (list) => {
+    unfollow();
+    for (const t of list)
+      if (isState(t.caption)) followed.push(t.caption.subscribe(() => captions.set(captions.value + 1)));
+  });
+  onCleanup(unfollow);
+
   // The items in the line's order, written to the model as they change (a layout write); the widths the fit cannot be
   // told are measured here once (`measureText`), never read from the page
   const plan = derive(
-    [groups, activityOn, activityItems, activityNarrow, subjectOn, subjectWidths, options, view, extraRows, attached],
+    [
+      groups,
+      activityOn,
+      activityItems,
+      activityNarrow,
+      subjectOn,
+      subjectWidths,
+      options,
+      view,
+      extraRows,
+      attached,
+      captions,
+    ],
     (gs, aOn, aItems, aNarrow, sOn, sWidths, opts, viewItems, rows, at): LinePlan => {
       // before the line is in the page, its theme is not known: nothing measured, nothing fitted
       if (!at) return NoPlan;
@@ -134,7 +159,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
       const count = gs.reduce((c, g) => c + g.tools.length, 0);
       if (count > 0) {
         starts.tools = items.length;
-        const width = count * s.button + (gs.length - 1) * s.separator;
+        const buttons = gs.reduce((w, g) => g.tools.reduce((v, t) => v + lineButtonWidth(captionOf(t), at), w), 0);
+        const width = buttons + (gs.length - 1) * s.separator;
         const priority = props.toolsPriority ?? LinePriority.tools;
         items.push({ segment: 'tools', priority, forms: ToolForms, widths: [width, 0] });
       }
@@ -214,6 +240,10 @@ export function ToolbarLine(props: ToolbarLineProps) {
     icon: t.icon,
     title: t.title,
     pressed: derive(active, (a) => a === t.id),
+    ...(t.face ? { face: t.face } : {}),
+    ...(t.menu ? { menu: t.menu } : {}),
+    ...(t.badge ? { badge: t.badge } : {}),
+    ...(t.caption ? { caption: t.caption } : {}),
     ...(t.refused === undefined
       ? {}
       : { disabled: isState(t.refused) ? derive(t.refused, (r) => r ?? false) : t.refused }),
@@ -229,22 +259,32 @@ export function ToolbarLine(props: ToolbarLineProps) {
 
   // The menus' rows, built as a menu is about to open (the items' faces and states now), never while one is open.
   const refusedNow = (t: ToolbarLineTool) => (isState(t.refused) ? t.refused.value : t.refused);
-  const toolRows = (): ToolbarMenuRow[] => {
+  const toolRows = (anchor: () => HTMLElement): ToolbarMenuRow[] => {
     const gs = groups.value;
     return gs.flatMap((g) =>
       g.tools.map((t, i) => {
         const reason = refusedNow(t);
+        const face = t.face?.value ?? t;
+        const pressed = derive(active, (a) => a === t.id);
+        const run = () => props.onTool?.(t.id);
+        // its menu is its submenu, led by the tool itself
+        const menu = isState(t.menu) ? t.menu.value : t.menu;
+        const own: ToolbarItem = { id: t.id, icon: face.icon, title: face.title, pressed, run };
+        const items = menu?.length
+          ? withOwnAction(own, menu, anchor).map((r) => (r.id === `${t.id}:run` ? { ...r, choice: true } : r))
+          : undefined;
         return {
           id: t.id,
-          label: t.title,
-          icon: t.icon,
+          label: face.title,
+          icon: face.icon,
           group: `\u0000tools${g.id}`,
           // the groups are the menu's sections
           ...(gs.length > 1 && i === 0 ? { heading: g.label } : {}),
           choice: true,
-          pressed: derive(active, (a) => a === t.id),
+          pressed,
           ...(reason ? { disabled: reason } : {}),
-          run: () => props.onTool?.(t.id),
+          ...(items ? { items } : {}),
+          run,
         };
       }),
     );
@@ -282,14 +322,16 @@ export function ToolbarLine(props: ToolbarLineProps) {
     // compact: the rest of the line there too (the tools as a choice, the options)
     else if (segment === 'view')
       viewMenuRows.set(
-        compactKept.value ? [...toolRows(), ...optionRows(true), ...viewRows(anchor, true)] : viewRows(anchor, false),
+        compactKept.value
+          ? [...toolRows(anchor), ...optionRows(true), ...viewRows(anchor, true)]
+          : viewRows(anchor, false),
       );
-    else if (segment === 'one') oneRows.set([...toolRows(), ...optionRows(false), ...viewRows(anchor, false)]);
+    else if (segment === 'one') oneRows.set([...toolRows(anchor), ...optionRows(false), ...viewRows(anchor, false)]);
   };
 
   const oneFace = derive([active, tools], (a, list) => {
     const t = list.find((x) => x.id === a);
-    return { icon: t?.icon ?? OneMenuIcon, title: labels.menu };
+    return { icon: t?.face?.value.icon ?? t?.icon ?? OneMenuIcon, title: labels.menu };
   });
 
   const chipSegment = () =>
@@ -358,6 +400,19 @@ export function ToolbarLine(props: ToolbarLineProps) {
     />
   );
   const segments = [
+    // in the tools' place, as it holds them
+    <div class={classes.segment} data-line-segment="one" data-fit-part="one" hidden={hide('one')} inert={hide('one')}>
+      <Toolbar
+        groups={[
+          {
+            id: 'one',
+            items: [{ id: 'one-menu', icon: OneMenuIcon, title: labels.menu, face: oneFace, menu: oneRows }],
+          },
+        ]}
+        elevated
+        aria-label={labels.menu}
+      />
+    </div>,
     <Show when={derive(tools, (t) => t.length > 0)}>
       {() => (
         <div
@@ -396,7 +451,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
           data-line-segment="options"
           data-fit-part="options"
           // the subject stretches over the room the other items leave
-          data-stretch={derive(subjectOn, (s) => (s ? '' : undefined))}
+          data-stretch={derive(subjectSelected, (s) => (s ? '' : undefined))}
           hidden={hide('options')}
           inert={hide('options')}
           role="group"
@@ -411,7 +466,11 @@ export function ToolbarLine(props: ToolbarLineProps) {
                     data-fit-part="subject-full"
                     hidden={hide('subject-full')}
                     inert={hide('subject-full')}
-                    style={{ minWidth: derive(subjectWidths, (w) => `${w[1] ?? 0}px`) }}
+                    style={{
+                      minWidth: derive(subjectWidths, (w) => `${w[1] ?? 0}px`),
+                      // the empty form is its declared width at most: no bare block past it
+                      width: derive([subjectSelected, subjectWidths], (s, w) => (s ? 'auto' : `${w[0] ?? 0}px`)),
+                    }}
                   >
                     {subject.full()}
                   </div>,
@@ -440,6 +499,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
         </div>
       )}
     </Show>,
+    // after the options, whose place does not depend on it: a tool picked moves no tool under the pointer
+    chipSegment(),
     // compact keeps the rest of the line in the View menu: drawn then with no view of its own
     <Show
       when={derive(
@@ -478,18 +539,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
         </div>
       )}
     </Show>,
-    <div class={classes.segment} data-line-segment="one" data-fit-part="one" hidden={hide('one')} inert={hide('one')}>
-      <Toolbar
-        groups={[
-          {
-            id: 'one',
-            items: [{ id: 'one-menu', icon: OneMenuIcon, title: labels.menu, face: oneFace, menu: oneRows }],
-          },
-        ]}
-        elevated
-        aria-label={labels.menu}
-      />
-    </div>,
   ];
 
   return (
@@ -497,7 +546,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
       {() => {
         const line = (
           <div class={classes.line} data-msui-toolbar-line="">
-            {chipSegment()}
             {segments}
           </div>
         ) as HTMLElement;
@@ -518,7 +566,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
           if (first) first = false;
           else showFit(line, s);
         });
-        if (props.idleHideMs) idleHide(line, model);
         for (const type of ['pointerover', 'pointerdown', 'focusin', 'keydown'])
           on(line, type, opening, { capture: true });
         // the free width measured once a resize (the line's own, which does not follow its fit, and its edges), unless

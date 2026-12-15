@@ -247,8 +247,12 @@ describe('Toolbar: the menu button pattern', () => {
     flush();
     expect(badge.querySelector('svg')).toBeNull();
     expect(select.hasAttribute('data-badged')).toBe(false);
+    // without one, the mark: the button says it has a menu either way
+    const mark = () => select.querySelector('[data-toolbar-mark]:not([data-toolbar-badge])');
+    expect(mark()).not.toBeNull();
     level.set('circle');
     flush();
+    expect(mark()).toBeNull();
     // a mouse click on the badge is a click on the button: the mode runs
     badge.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();

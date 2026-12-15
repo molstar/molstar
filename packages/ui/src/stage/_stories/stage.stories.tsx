@@ -22,6 +22,7 @@ import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 import { BottomRowDemo } from './bottom-row.js';
+import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
 
 const meta: Meta = { title: 'Stage/Stage' };
@@ -323,3 +324,18 @@ export const Playback: StoryObj = {
       );
     }),
 };
+
+/**
+ * A card at the top left, the last of the lead, and the chrome going idle while it plays.
+ *
+ * Try: step with the card's arrows; fold it and close it; turn the deck on; turn Long text on and scroll it; drag First
+ * past Second in the card and press Escape in mid drag; narrow the stage to its least. Press Play and leave the pointer
+ * still over the canvas for 3 s, then move it; again with Keep the caption off; while idle press Tab.
+ *
+ * What should happen: the card is under the line, and under the deck where there is one; every block is as high as the
+ * line's; a long text scrolls in the room above the bottom row; Escape in mid drag leaves the card open, and closes it
+ * after; under 480 px wide the card is its title alone until it is unfolded. Playing, the line, the deck, the bottom row
+ * and the corner fade together after 3 s, the caption staying where it was (or fading with them); a move, a key or the
+ * pointer resting on the chrome brings everything back, and Tab lands in the chrome.
+ */
+export const Card: StoryObj = { render: () => story(() => <StageCardDemo />) };

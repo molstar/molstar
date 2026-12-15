@@ -22,6 +22,17 @@ export interface ToolbarLineTool {
   readonly icon: IconRef;
   /** Its name and tooltip. */
   readonly title: string;
+  /** Its icon and title while they change: with a `menu`, the choice in its title ("Select: groups"). */
+  readonly face?: ToolbarItem['face'];
+  /**
+   * Its menu (the toolbar item's, under its corner mark): what it works at (a level a click picks). A press on the
+   * tool still chooses it. Folded into the one menu, the tool's submenu, the tool itself first.
+   */
+  readonly menu?: ToolbarItem['menu'];
+  /** The choice as a small icon on its icon: the tool stays a square button, so a choice moves nothing after it. */
+  readonly badge?: ToolbarItem['badge'];
+  /** The choice in words beside its icon (the tools after it move as it changes; its width is in the fit). */
+  readonly caption?: ToolbarItem['caption'];
   /** Why it cannot run now: greyed with this as its reason (still in the arrows' order); none, it can. */
   readonly refused?: string | ReadonlyState<string | undefined>;
 }
@@ -113,7 +124,7 @@ export interface ToolbarLineProps {
   toolsPriority?: number;
   /** The activity after the tools. */
   activity?: LineActivity;
-  /** The subject at the start of the options segment: the selection's summary, while something is selected. */
+  /** The subject at the start of the options segment: the selection's summary, or its `empty` form with none. */
   subject?: LineSubject;
   /** The options segment's fields. */
   options?: Items<ToolbarLineOption>;
@@ -121,16 +132,10 @@ export interface ToolbarLineProps {
   view?: Items<ToolbarLineViewItem>;
   /** Rows of the View menu only (no button on the line): with any, the View menu shows. */
   viewRows?: Items<ToolbarMenuRow>;
-  /** The active tool's chip (§3.3), first on the line while a tool is on; never cut. */
+  /** The active tool's chip (§3.3), after the options and before the view while a tool is on; never cut. */
   chip?: ToolChipProps;
   /** Below this free width (px) the view segment is one "View" menu (default `ToolbarLineViewMenuBelow`, 800). */
   viewMenuBelow?: number;
-  /**
-   * With no pointer move or key over the stage for this long (ms), the segments fade and take no pointer; any move, a
-   * key or the focus in the line brings them back. Default off (a toolbar hiding by itself surprises); never under
-   * reduced motion.
-   */
-  idleHideMs?: number;
   /**
    * The free width (px: the content's rectangle's, the line `--msui-stage-edge` in from each side), when the app knows
    * it (the shell's `contentRect`); default measured from the line once a resize.

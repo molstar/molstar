@@ -78,6 +78,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
     outline-offset: -2px;
   }
 
+  &[data-tool-cursor] * {
+    cursor: inherit !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
@@ -187,6 +191,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   pointer-events: none;
   display: flex;
   position: absolute;
+  container-type: inline-size;
 }
 
 .msui-stage-lead {
@@ -194,6 +199,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   gap: var(--msui-space-2);
   flex: 0 auto;
   grid-template-columns: minmax(0, auto);
+  align-content: start;
+  align-self: stretch;
   min-width: 0;
   display: grid;
 }
@@ -315,6 +322,21 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 }
 
+.msui-stage-toolbar > *, .msui-stage-lead > *, .msui-stage-status > *, .msui-stage-chips > *, .msui-stage-row > *, .msui-stage-tools {
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+}
+
+.msui-stage-stage[data-idle] {
+  & :is(.msui-stage-toolbar, .msui-stage-lead, .msui-stage-status, .msui-stage-chips, .msui-stage-row) > :not([data-msui-stage-stays]), & .msui-stage-tools {
+    opacity: 0;
+    transition: opacity var(--msui-exit);
+
+    &, & * {
+      pointer-events: none;
+    }
+  }
+}
+
 .msui-stage-overlays {
   inset: var(--msui-stage-inset-top) var(--msui-stage-inset-right) var(--msui-stage-inset-bottom)
     var(--msui-stage-inset-left);
@@ -372,6 +394,32 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   & .msui-stage-hintText {
     white-space: nowrap;
+  }
+
+  & > button {
+    --msui-button-height: calc(7 * var(--msui-unit));
+    padding-inline: var(--msui-space-2);
+    border-radius: var(--msui-radius-md);
+  }
+
+  & .msui-stage-hintModes {
+    --msui-segmented-height: calc(7 * var(--msui-unit));
+    --msui-segmented-pad: 0px;
+    margin-inline-start: calc(-1 * var(--msui-space-2));
+  }
+
+  & [role="radiogroup"] {
+    box-shadow: none;
+    background: none;
+  }
+
+  & [role="radio"] {
+    border-radius: var(--msui-radius-md);
+
+    &[aria-checked="true"] {
+      background: var(--msui-control-active);
+      box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
+    }
   }
 }
 

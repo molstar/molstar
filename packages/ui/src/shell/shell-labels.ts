@@ -151,6 +151,8 @@ export interface ShellLabels {
   readonly viewsShownMessage: string;
   readonly viewsHiddenMessage: string;
   readonly maximizePaneTitle: string;
+  /** A pane's label's button (`PaneLabel`): its menu, what the pane shows and the pane's rows. */
+  readonly paneOptions: string;
   readonly maximizedMessage: string;
   readonly allPanesMessage: string;
   readonly onePane: string;
@@ -318,6 +320,7 @@ export const DefaultShellLabels: ShellLabels = {
   viewsShownMessage: 'Controls shown',
   viewsHiddenMessage: 'Controls hidden',
   maximizePaneTitle: 'Maximize the pane',
+  paneOptions: 'Pane options',
   maximizedMessage: 'Maximized: Escape to come back',
   allPanesMessage: 'All panes',
   onePane: 'There is one pane',

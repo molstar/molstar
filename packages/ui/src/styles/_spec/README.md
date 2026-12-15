@@ -133,12 +133,12 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - A button with a menu shows a corner mark; with an action too, a press runs it, and a press held (`MenuHoldMs`) or a
     press on the mark opens the menu (as hover does with a mouse, a tap on touch). A **badge** (`badge`) is a 12px icon
     on the button's corner, in its color, naming a setting the button works at (the picking level on a select button);
-    it takes the mark's place; a tap on it opens the menu as the mark does, but a mouse click on it runs the button (the
-    menu opens on hover). Why: a mode and its level read as one button, and the level is seen without opening the menu;
-    a click on the badge that opened the menu instead was a click on the mode lost (the author: "clicking the selection
-    mode icon in the toolbar doesn't always accept the click"). It is 2px in from a square button's corner and over the
-    same 6px of the icon at every height (32, the toolbar line's 28: the icon moves up and left there). Why: nearer, the
-    two stroke icons read as one tangled shape.
+    it takes the mark's place (the mark back while a badge that is a state has none); a tap on it opens the menu as the
+    mark does, but a mouse click on it runs the button (the menu opens on hover). Why: a mode and its level read as one
+    button, and the level is seen without opening the menu; a click on the badge that opened the menu instead was a
+    click on the mode lost (the author: "clicking the selection mode icon in the toolbar doesn't always accept the
+    click"). It is 2px in from a square button's corner and over the same 6px of the icon at every height (32, the
+    toolbar line's 28: the icon moves up and left there). Why: nearer, the two stroke icons read as one tangled shape.
 
 ## 5. Alignment
 
@@ -215,6 +215,19 @@ Things that belong together visually share a column; each column is a token, so 
   place (its `aria-keyshortcuts`), the focus kept on the moved row's grip and where it went said ("2 of 3") by the
   announcer (dom §7). A list that can be reordered is dragged: arrows are the keyboard's path, never buttons as the only
   control. Why: every reorderable list looks and moves the same, and no view styles the gesture's marks again.
+  - Across a strip (`axis: 'x'`): the middles read along it, the line on the item's side in the middle of the room
+    between two (inside the item at the strip's two ends, where nothing cuts it); Alt+← → on an item moves it a place,
+    an end taking the key too. Why: the browser's own Alt+← is Back, and a strip's items have no grip to press the
+    arrows on.
+  - On both axes a drag held within 32px of an end of what scrolls the list, or past it, scrolls it, faster nearer the
+    edge, the line following. Why: a place out of view is otherwise reached by several drags.
+  - A finger on a whole-row handle is the browser's (a swipe scrolls, a tap clicks) until it was held 350ms; from then
+    it drags. Held still on a row with a context menu it opens that. Why: a strip of cards leaves no bare place to
+    swipe.
+  - Escape cancels the drag and nothing else (dom §6, `dragEscape`).
+  - The item moved has the focus it had, or its grip, once the list shows it there, and its place is said; a host may
+    show it later (2s waited), and a focus the person moved on stays. Why: an element put elsewhere in the page loses
+    its focus, and the next key would go to the page.
 - **Forms of one section share columns** (`FormGroup`, params-form): several `ParamsForm`s in one section are subgrids
   of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
   with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with

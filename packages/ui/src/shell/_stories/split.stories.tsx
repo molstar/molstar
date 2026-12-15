@@ -107,3 +107,23 @@ export const ToolbarActiveOnly = splitStory({
     s.arrangeGrid();
   },
 });
+
+/**
+ * A label on each pane's stage, at its top left, and the toolbar on the active pane only.
+ *
+ * Try: press a pane; open a label's menu and pick Side; double-click a label beside its button, and again; open the menu
+ * from the keyboard (Tab to the label's button, Enter) and pick Maximize; Link two panes from the menu.
+ *
+ * What should happen: each label says what its pane shows and is as high as the toolbar line; the corner's toolbar shows
+ * on the active pane alone; a double click on the label fills the area with its pane and a second brings every pane
+ * back; the menu lists the app's choices first, then the pane's rows (Maximize, Split, Float, Link, Close).
+ */
+export const PaneLabels = splitStory({
+  paneLabels: true,
+  setup: (s) => {
+    s.show('stage', { key: 'b' });
+    s.show('stage', { key: 'c' });
+    s.show('stage', { key: 'd' });
+    s.arrangeGrid();
+  },
+});

@@ -7,48 +7,14 @@
 import { isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { IconRef } from '../components/icon/icon.js';
 import type { ToolbarGroup, ToolbarItem } from '../components/toolbar/toolbar.js';
-import { bind, on, requireScope, runInScope, setAttr } from '../dom/index.js';
+import { on } from '../dom/index.js';
 import { measureText } from '../styles/measure.js';
-import {
-  type LineForm,
-  type LineItem,
-  type LineLayout,
-  LineSizes,
-  type ToolbarLineModel,
-} from './toolbar-line-model.js';
+import { type LineForm, type LineItem, type LineLayout, LineSizes } from './toolbar-line-model.js';
 
-// The toolbar line's parts (stage §3.2): what its fits show and hide, the focus handed on as they change, the idle
-// hide, the plan of its items for the fit and the blocks of its toolbars (`ToolbarLine`, `toolbar-line.tsx`).
+// The toolbar line's parts (stage §3.2): what its fits show and hide, the focus handed on as they change, the plan of its items for the fit and the blocks of its toolbars (`ToolbarLine`, `toolbar-line.tsx`).
 
 export const stateOr = <T>(v: T | ReadonlyState<T> | undefined, fallback: T): ReadonlyState<T> =>
   isState(v) ? (v as ReadonlyState<T>) : new State((v as T | undefined) ?? fallback);
-
-/**
- * The idle hide (stage §3.2): a pointer move, a press or a key over the stage brings the segments back and restarts the
- * wait (`ToolbarLineModel.activity`: nothing made a move); reduced motion, followed as it changes, keeps them shown.
- * The stage is found once the line is in the page.
- */
-export function idleHide(line: HTMLElement, model: ToolbarLineModel) {
-  bind(model.idle, (i) => setAttr(line, 'data-idle', i));
-  const scope = requireScope('ToolbarLine');
-  const wake = () => model.activity();
-  queueMicrotask(() => {
-    if (scope.disposed) return;
-    const stage = line.closest('[data-msui-stage]') ?? line.parentElement ?? line;
-    runInScope(scope, () => {
-      on(stage, 'pointermove', wake, { passive: true });
-      on(stage, 'pointerdown', wake, { passive: true });
-      on(stage, 'keydown', wake);
-      on(line, 'focusin', wake);
-      const query = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-      if (query) {
-        model.setReducedMotion(!!query.matches);
-        if (typeof query.addEventListener === 'function')
-          on(query, 'change', () => model.setReducedMotion(!!query.matches));
-      }
-    });
-  });
-}
 
 /** The parts of the line a fit shows or hides (`data-fit-part`). */
 export type FitPart =

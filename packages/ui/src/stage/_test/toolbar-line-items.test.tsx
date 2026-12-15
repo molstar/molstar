@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToolbarItem, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
 import { flush, render } from '../../dom/index.js';
@@ -638,5 +638,127 @@ describe('the review’s cases', () => {
     expect(named(buttons, 'Grid')!.closest('[hidden]')).not.toBeNull();
     press(named(slot.querySelector('[data-line-segment="one"]')!, 'Tools and options')!);
     expect(menuText()).toEqual(['Select', 'Pen', 'Shape', 'Measure', 'Grid']);
+  });
+});
+
+describe('a tool with a menu', () => {
+  const level = () => new State('shape');
+  const withMenu = (at: State<string>, extra: Partial<ToolbarLineTool> = {}): ToolbarLineTool => ({
+    ...select,
+    face: derive(at, (l) => ({ icon: select.icon, title: `Select: ${l}` })),
+    menu: ['shape', 'group'].map((id) => ({
+      id,
+      label: `Level ${id}`,
+      choice: true,
+      pressed: derive(at, (l) => l === id),
+      run: () => at.set(id),
+    })),
+    ...extra,
+  });
+
+  it('is the toolbar item’s own: a press chooses the tool, its menu the choice, said by its title and its badge', () => {
+    const at = level();
+    const tool = new State<string | undefined>('pen');
+    const badge = derive(at, (l) => (l === 'shape' ? ('square' as const) : ('layers' as const)));
+    const { slot } = mountLine({ tools: [withMenu(at, { badge }), pen], tool, onTool: (id) => tool.set(id) });
+    const button = slot.querySelector<HTMLElement>('[data-line-segment="tools"] [data-toolbar-button]')!;
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.getAttribute('aria-label')).toBe('Select: shape');
+    expect(button.querySelector('[data-toolbar-badge] svg')).toBeTruthy();
+    button.click();
+    flush();
+    expect(tool.value).toBe('select');
+    at.set('group');
+    flush();
+    expect(button.getAttribute('aria-label')).toBe('Select: group');
+  });
+
+  it('folded into the one menu, it is the tool’s submenu, led by the tool itself', () => {
+    const at = level();
+    const tool = new State<string | undefined>('pen');
+    const { slot, model } = mountLine({ tools: [withMenu(at), pen], tool, onTool: (id) => tool.set(id) });
+    model.setSize(400, 300);
+    flush();
+    press(slot.querySelector('[data-line-segment="one"] button')!);
+    expect(menuText()).toEqual(['Select: shape', 'Pen']);
+    press(document.querySelector('[role="menu"] [role^="menuitem"]')!);
+    expect(menuText()).toEqual(['Select: shape', 'Pen', 'Select: shape', 'Level shape', 'Level group']);
+    press([...document.querySelectorAll('[role^="menuitem"]')].find((r) => r.textContent === 'Level group')!);
+    expect(at.value).toBe('group');
+  });
+
+  it('its words are in the fit, and followed as they change: they fold the fields earlier', () => {
+    const words = new State('');
+    const option: ToolbarLineOption = { id: 'f', width: 100, view: () => <i />, row: () => ({ id: 'f', label: 'F' }) };
+    const width = new State(220);
+    const { slot } = mountLine({ tools: [withMenu(level(), { caption: words }), pen], options: [option], width });
+    const field = () => slot.querySelector('[data-field="f"]');
+    expect(field()).toBeTruthy();
+    words.set('A level of many words');
+    flush();
+    expect(field()).toBeNull();
+    words.set('');
+    flush();
+    expect(field()).toBeTruthy();
+  });
+});
+
+describe('the subject’s empty form', () => {
+  const subject = (count: State<number>, width: State<number>): LineSubject => ({
+    count,
+    clear: () => count.set(0),
+    priority: 5,
+    empty: {
+      view: () => <button type="button">Path</button>,
+      width,
+      minWidth: 60,
+      icon: { id: 'path', icon: 'folder-open', title: 'Where you are', menu: [{ id: 'a', label: 'A' }] },
+    },
+  });
+
+  it('is in the subject’s place with nothing selected, its own width, and the summary instead while something is', () => {
+    const count = new State(0);
+    const { slot, segments } = mountLine({ tools: [select], subject: subject(count, new State(200)) });
+    expect(segments()).toEqual(['tools', 'options']);
+    const full = slot.querySelector<HTMLElement>('[data-fit-part="subject-full"]')!;
+    const options = slot.querySelector<HTMLElement>('[data-line-segment="options"]')!;
+    expect([full.textContent, full.style.width, full.style.minWidth]).toEqual(['Path', '208px', '68px']);
+    expect(options.hasAttribute('data-stretch')).toBe(false);
+    count.set(3);
+    flush();
+    expect(full.textContent).toContain('3');
+    expect(full.textContent).not.toContain('Path');
+    expect([full.style.width, options.hasAttribute('data-stretch')]).toEqual(['auto', true]);
+  });
+
+  it('yields under the subject’s priority, to its least then to its icon with its menu; kept so under compact', () => {
+    const count = new State(0);
+    const width = new State(400);
+    const { slot, model } = mountLine({ tools: [select, pen], subject: subject(count, new State(200)), width });
+    const shown = () => slot.querySelector<HTMLElement>('[data-fit-part="subject-icon"]')!.hidden === false;
+    expect(shown()).toBe(false);
+    width.set(170);
+    flush();
+    expect(shown()).toBe(false);
+    width.set(140);
+    flush();
+    expect(shown()).toBe(true);
+    press(slot.querySelector('[data-fit-part="subject-icon"] button')!);
+    expect(menuText()).toEqual(['A']);
+    width.set(400);
+    model.setSize(400, 300);
+    flush();
+    expect(shown()).toBe(true);
+  });
+
+  it('a focus in the summary, cleared, goes to the empty form in its place', async () => {
+    const count = new State(2);
+    const { slot } = mountLine({ tools: [select], subject: subject(count, new State(200)) });
+    const clear = slot.querySelector<HTMLElement>('[data-fit-part="subject-full"] button:last-of-type')!;
+    clear.focus();
+    count.set(0);
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement?.textContent).toBe('Path');
   });
 });

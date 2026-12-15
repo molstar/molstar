@@ -398,6 +398,35 @@
     bottom: -1px;
   }
 
+  /* Items across a strip (`axis: 'x'`): the line on an item's side, in the middle of the room between two
+     (`--msui-reorder-gap`, read at the press); at the strip's own ends inside the item, where nothing cuts it. */
+  .msui-reorder-x > [data-drop]::after {
+    inset-block: 0;
+    inset-inline: auto;
+    width: 2px;
+    height: auto;
+  }
+
+  .msui-reorder-x > [data-drop="before"]::after {
+    left: calc(-1px - var(--msui-reorder-gap, 0px) / 2);
+  }
+
+  .msui-reorder-x > [data-drop="before"]:first-child::after {
+    left: 0;
+  }
+
+  .msui-reorder-x > [data-drop="after"]::after {
+    right: 0;
+  }
+
+  /* A finger held on a row drags it: no text is selected under it, no callout opens. */
+  @media (hover: none) {
+    .msui-reorder > * {
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+  }
+
   /* A toggle column painted by a drag (`paintToggles`, tree §6): each cell crossed drawn as it will be before the
      release sets it: ringed inside in the accent (an outline: an eye's own rule clears its fill and shadow), an off
      one's icon dimmed. */
