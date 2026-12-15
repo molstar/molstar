@@ -1842,11 +1842,6 @@ same with `imagePass.setProps`.
 whether no texel drawn is transparent. Code making either by hand adds it (`false` keeps the image in the transparent
 pass too); `Image.create` takes it as an optional argument.
 
-## Overlay state
-
-`OverlayHelper.isEnabled` says whether the overlay draws something, and `hasObjects` whether it holds objects, which
-`isEnabled` said. `ShaderManager.getRequired` and `ensureRequired` take the overlay as `{ hasObjects }`.
-
 ## Direct volumes from the grid's texture
 
 `createDirectVolume3d` (`@molstar/graphics/repr/volume/direct-volume`) is async: it waits for the grid's texture, one for
