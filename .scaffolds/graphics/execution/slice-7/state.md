@@ -18,7 +18,10 @@ hold: the plane mode's quad sized in cells (`slice.ts`, `createPlaneImage`), gri
 
 CANVAS built `briefs/volumes.md` items 1 to 3 (`2b3edf47d..aa3d0c9cb` on `shared/canvas`): a fresh agent's review of that
 range found a frame slice of a one-cell-thick grid gone, periodic volumes with an origin still misplaced, and requests to
-the worker that never settle; the fix round is under way, items 4 to 6 after it. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
+the worker that never settle; its fix round is done (`761c8910d..79ac19c30`,
+each test shown failing without its fix; read here: the periodic cells and the frame's centre). Item 4 (`9367057a3`)
+landed before the round and is unreviewed, so the first items merge with 4 to 6, after one review of those and of
+this round. Nothing of it is merged. Its report: type check, lint and format pass; 2 quick
 and 28 medium fail, all said to fail on the base too, four of them only after the GPU surfaces' files in one worker (the
 order of files). For the changelogs at the merge: item 1's bugs and the marks by instance are in 5.x too.
 
