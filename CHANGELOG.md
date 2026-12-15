@@ -10,8 +10,8 @@ here.
 
 ## [Unreleased]
 
-- Fix cubic interpolation of images (volume slices): a pixel on the edge between two texels could weigh the texels
-  one over with the other's weights, a spot off its neighbours on some devices
+- Fix cubic interpolation of images (volume slices): a pixel on the edge between two texels could weigh the texels one
+  over with the other's weights, a spot off its neighbours on some devices
 - Fix volume slices: grid slices half a cell off their grid points and their outer cells cut; plane slices not covering
   the whole volume on uneven cells; a click picking the cell below the nearest; a periodic slice placed from the grid's
   first cell, not its origin
