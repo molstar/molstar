@@ -47,6 +47,46 @@ function createPeakVolume(dimensions = [N, N, N], peak = Peak, transform = Trans
   };
 }
 
+/**
+ * Where two images differ most, for a failure's message: the worst pixel with both images' values around it (5 × 5,
+ * rows top down), and how often each offset of the image's within two pixels matches a pixel best (a shift of one
+ * image against the other shows as one offset winning)
+ */
+function describeDifference(cpu: ArrayLike<number>, gpu: ArrayLike<number>, near: number[]) {
+  const worst = near.indexOf(Math.max(...near));
+  const [x, y] = [worst % Size, Math.floor(worst / Size)];
+  const around = (image: ArrayLike<number>) => {
+    const rows: string[] = [];
+    for (let dy = -2; dy <= 2; ++dy) {
+      const row: number[] = [];
+      for (let dx = -2; dx <= 2; ++dx) {
+        const [u, v] = [x + dx, y + dy];
+        row.push(u >= 0 && v >= 0 && u < Size && v < Size ? image[v * Size + u] : -1);
+      }
+      rows.push(row.join(' '));
+    }
+    return rows.join(' / ');
+  };
+  const offsets = new Map<string, number>();
+  for (let i = 0; i < gpu.length; ++i) {
+    if (!gpu[i]) continue;
+    const [px, py] = [i % Size, Math.floor(i / Size)];
+    let best = 256;
+    let at = '';
+    for (let dy = -2; dy <= 2; ++dy)
+      for (let dx = -2; dx <= 2; ++dx) {
+        const [u, v] = [px + dx, py + dy];
+        if (u < 0 || v < 0 || u >= Size || v >= Size) continue;
+        const d = Math.abs(gpu[i] - cpu[v * Size + u]) + 0.01 * (Math.abs(dx) + Math.abs(dy));
+        if (d < best) [best, at] = [d, `${dx},${dy}`];
+      }
+    offsets.set(at, (offsets.get(at) ?? 0) + 1);
+  }
+  const top = [...offsets].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const over = near.filter((d) => d > 1).length;
+  return `worst ${near[worst]} at ${x},${y}, ${over} over 1; image ${around(cpu)}; GPU ${around(gpu)}; best offsets ${top.map(([k, n]) => `${k}:${n}`).join(' ')}`;
+}
+
 describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
   let plugin: HeadlessPluginContext;
 
@@ -346,12 +386,10 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
           }
         return best;
       });
-      // every pixel within two levels of the image's there or next to it, at most one in a hundred over one (8 bits, half
-      // floats; a cell's edge through a pixel's centre falls either side). Two: the values of no pattern make the image
-      // steep, and where a device places the plane a fraction of a pixel off, a peak's pixel falls below the image's
-      // peak while its neighbours are all far lower (a software rasterizer, one pixel at a level more)
-      expect(Math.max(...near), what).toBeLessThanOrEqual(2);
-      expect(differences.filter((d) => d > 1).length, what).toBeLessThanOrEqual(Size * Size * 0.01);
+      // every pixel within a level (8 bits, half floats) of the image's there or next to it: a cell's edge through a
+      // pixel's centre falls either side; at most one pixel in a hundred so
+      expect.soft(Math.max(...near), `${what}: ${describeDifference(cpu, gpu, near)}`).toBeLessThanOrEqual(1);
+      expect.soft(differences.filter((d) => d > 1).length, what).toBeLessThanOrEqual(Size * Size * 0.01);
     }
   });
 
