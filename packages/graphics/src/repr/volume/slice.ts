@@ -27,6 +27,7 @@ import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Quat } from '@molstar/core/math/linear-algebra/3d/quat';
 import { degToRad } from '@molstar/core/math/misc';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
+import { Mat3 } from '@molstar/core/math/linear-algebra/3d/mat3';
 import { clamp, normalize } from '@molstar/core/math/interpolate';
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
@@ -36,6 +37,38 @@ import { cantorPairing } from '@molstar/core/data/util/hash-functions';
 import { Tensor } from '@molstar/core/math/linear-algebra/tensor';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { acquireGridTexture, type GridTexture } from './grid-texture.js';
+
+/** How the values of a slab are taken together: their mean, their greatest or their least */
+export const SlabAggregation = PD.Select('mean', PD.arrayToOptions(['mean', 'max', 'min'] as const), {
+  description: 'How the values across the slab are taken together.',
+});
+export type SlabAggregation = PD.Values<{ a: typeof SlabAggregation }>['a'];
+
+/** The most samples of a slab: 31 each side of the plane */
+const MaxSlabSamples = 63;
+
+/** A radius in Å up to `maxRadius`, half the volume's size */
+function createSlabParam(maxRadius: number) {
+  return PD.MappedStatic(
+    'off',
+    {
+      off: PD.EmptyGroup(),
+      slices: PD.Group({
+        radius: PD.Numeric(2, { min: 1, max: 31, step: 1 }, { immediateUpdate: true, description: 'Slices each side' }),
+        aggregation: SlabAggregation,
+      }),
+      angstrom: PD.Group({
+        radius: PD.Numeric(
+          Math.min(5, maxRadius),
+          { min: 0.1, max: maxRadius, step: 0.1 },
+          { immediateUpdate: true, description: 'Å each side' },
+        ),
+        aggregation: SlabAggregation,
+      }),
+    },
+    { description: 'The values of a slab around the slice taken together: its radius in slices or Å each side.' },
+  );
+}
 
 export const SliceParams = {
   ...Image.Params,
@@ -90,6 +123,7 @@ export const SliceParams = {
     },
     { isExpanded: true, hideIf: (p) => p.mode !== 'plane' },
   ),
+  slab: createSlabParam(100),
   tryUseGpu: PD.Boolean(true, {
     description: "Draw from the grid's texture on the GPU where it can: a moved plane then makes no image.",
   }),
@@ -119,6 +153,8 @@ export function getSliceParams(ctx: ThemeRegistryContext, volume: Volume) {
     { isEssential: true, hideIf: (p) => p.mode !== 'grid' },
   );
   p.isoValue = Volume.createIsoValueParam(Volume.IsoValue.absolute(volume.grid.stats.min), volume.grid.stats);
+  // a radius up to half the volume's size
+  p.slab = createSlabParam(Math.max(0.1, Math.round(getSliceBox(volume.grid).sphere.radius * 10) / 10));
   return p;
 }
 
@@ -227,8 +263,11 @@ function getVolumeSource(grid: Grid, props: SliceProps, texture: GridTexture['te
   const p = Vec3();
   const g = Vec3();
 
+  let slab: Slab;
   if (props.mode === 'grid') {
     const dim = props.dimension.name;
+    const { axis, normal } = getGridSliceNormal(grid, dim);
+    slab = getSlab(grid, props.slab, normal, axis);
     const positions = getGridCorners(dim, getSliceInfo(grid, props));
     // the in-plane axes: the other two
     const [u, v] = dim === 'x' || dim === 'relativeX' ? [1, 2] : dim === 'y' || dim === 'relativeY' ? [0, 2] : [0, 1];
@@ -243,6 +282,7 @@ function getVolumeSource(grid: Grid, props: SliceProps, texture: GridTexture['te
     }
   } else {
     const { m, point } = getPlaneRotation(grid, props);
+    slab = getSlab(grid, props.slab, Vec3.normalize(Vec3(), Vec3.create(m[8], m[9], m[10])));
     const { m: placed, width: size } = getSamplingInfo(grid, m, point);
     const side = Vec3.magnitude(Vec3.create(placed[0], placed[1], placed[2]));
     const step = side / size;
@@ -266,7 +306,7 @@ function getVolumeSource(grid: Grid, props: SliceProps, texture: GridTexture['te
     }
   }
 
-  return { texture, dimensions, strides, corners, gridPositions, uvs, stepU, stepV };
+  return { texture, dimensions, strides, corners, gridPositions, uvs, stepU, stepV, slab };
 }
 
 async function createTexelImage(
@@ -309,6 +349,84 @@ function getTexelColor(theme: Theme) {
 }
 
 //
+
+/** The samples of a slab: how many (0 without one), the step between them in grid coordinates, how taken together */
+export type Slab = {
+  readonly count: number;
+  readonly step: Vec3;
+  /** grid mode: the samples about the cell's grid point, a cell drawn whole (by slices the cell's own in each layer) */
+  readonly atCell: boolean;
+  readonly aggregation: SlabAggregation;
+};
+
+const NoSlab: Slab = { count: 0, step: Vec3(), atCell: false, aggregation: 'mean' };
+
+/**
+ * The slab around a slice of Cartesian unit `normal` (`geometry.md §3`): by slices, one a smallest cell edge thick (grid
+ * mode: a layer, `gridAxis`); by Å a sample each half edge, 63 at most: past them a mean spreads its samples, a maximum
+ * and a minimum end at 31 half edges
+ */
+export function getSlab(grid: Grid, slab: SliceProps['slab'], normal: Vec3, gridAxis?: number): Slab {
+  if (slab.name === 'off') return NoSlab;
+  const { radius, aggregation } = slab.params;
+  if (slab.name === 'slices' && gridAxis !== undefined) {
+    const step = Vec3();
+    step[gridAxis] = 1;
+    return { count: 2 * radius + 1, step, atCell: true, aggregation };
+  }
+  const gridToCartn = Grid.getGridToCartesianTransform(grid);
+  const edge = Math.min(...Mat4.getScaling(Vec3(), gridToCartn));
+  let side: number;
+  let length: number;
+  if (slab.name === 'slices') {
+    side = radius;
+    length = edge;
+  } else {
+    side = Math.min((MaxSlabSamples - 1) / 2, Math.ceil(radius / (edge / 2)));
+    length = side * (edge / 2) < radius && aggregation !== 'mean' ? edge / 2 : radius / side;
+  }
+  const toGrid = Mat3.fromMat4(Mat3(), Mat4.invert(Mat4(), gridToCartn));
+  const step = Vec3.transformMat3(Vec3(), Vec3.scale(Vec3(), normal, length), toGrid);
+  return { count: 2 * side + 1, step, atCell: gridAxis !== undefined, aggregation };
+}
+
+/** Whether the cell nearest `g` (grid coordinates) is in the grid, as the shader has it: the lower halfway between two */
+function isInGrid(g: Vec3, dimensions: ArrayLike<number>) {
+  for (let a = 0; a < 3; ++a) {
+    const c = Math.floor(g[a] + 0.5 - 1e-3);
+    if (c < 0 || c > dimensions[a] - 1) return false;
+  }
+  return true;
+}
+
+/** The slab's value about `g`: its samples in the grid taken together, the middle one always */
+function getSlabValue(slab: Slab, g: Vec3, dimensions: ArrayLike<number>, read: (q: Vec3) => number) {
+  const c = (slab.count - 1) / 2;
+  const q = Vec3();
+  let sum = 0;
+  let n = 0;
+  let hi = -Infinity;
+  let lo = Infinity;
+  for (let k = 0; k < slab.count; ++k) {
+    Vec3.scaleAndAdd(q, g, slab.step, k - c);
+    if (k !== c && !isInGrid(q, dimensions)) continue;
+    const v = read(q);
+    sum += v;
+    n += 1;
+    if (v > hi) hi = v;
+    if (v < lo) lo = v;
+  }
+  return slab.aggregation === 'max' ? hi : slab.aggregation === 'min' ? lo : sum / n;
+}
+
+/** The Cartesian unit normal of a grid slice's layer, and its axis */
+function getGridSliceNormal(grid: Grid, dim: SliceProps['dimension']['name']) {
+  const axis = dim === 'x' || dim === 'relativeX' ? 0 : dim === 'y' || dim === 'relativeY' ? 1 : 2;
+  const m = Grid.getGridToCartesianTransform(grid);
+  const column = (a: number) => Vec3.create(m[4 * a], m[4 * a + 1], m[4 * a + 2]);
+  const normal = Vec3.cross(Vec3(), column((axis + 1) % 3), column((axis + 2) % 3));
+  return { axis, normal: Vec3.normalize(normal, normal) };
+}
 
 /**
  * What a slice draws of a grid (`geometry.md §3`): its cells whole, each centred on its grid point, so from half a cell
@@ -380,6 +498,7 @@ function getSampledImage(
   theme: Theme,
   info: SamplingInfo,
   isoValue: Volume.IsoValue,
+  slab: Slab,
   image?: Image,
 ): Image {
   const { m, width, height, trim } = info;
@@ -419,6 +538,13 @@ function getSampledImage(
   const isPeriodic = Volume.isPeriodic(volume);
   const periodicMapping = Volume.getPeriodicMapping(volume);
 
+  // a slab's sample: no values past the outer points
+  const sample = Vec3();
+  const readSample = (q: Vec3) => {
+    Vec3.min(sample, Vec3.max(sample, q, Vec3.origin), last);
+    return normalize(getTrilinearlyInterpolated(Vec3.transformMat4(sample, sample, gridToCartn)), min, max);
+  };
+
   let i = 0;
   for (let ih = 0; ih < height; ++ih) {
     for (let iw = 0; iw < width; ++iw) {
@@ -447,7 +573,10 @@ function getSampledImage(
       }
 
       Vec3.copy(pl.position, v);
-      const val = normalize(getTrilinearlyInterpolated(v), min, max);
+      const val =
+        slab.count > 0
+          ? getSlabValue(slab, gridCoords, space.dimensions, readSample)
+          : normalize(getTrilinearlyInterpolated(v), min, max);
       Color.toArray(color(pl, val), imageArray, i4);
       if (isUniform) {
         imageArray[i4] *= val;
@@ -579,7 +708,8 @@ function getPlaneRotation(grid: Grid, props: SliceProps): { m: Mat4; point: Vec3
 
 function createPlaneImage(volume: Volume, theme: Theme, props: SliceProps, image?: Image): Image {
   const { m, point } = getPlaneRotation(volume.grid, props);
-  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), props.isoValue, image);
+  const slab = getSlab(volume.grid, props.slab, Vec3.normalize(Vec3(), Vec3.create(m[8], m[9], m[10])));
+  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), props.isoValue, slab, image);
 }
 
 async function createGridImage(
@@ -608,6 +738,20 @@ async function createGridImage(
   const { width, height, x0, y0, z0, nx, ny, nz } = info;
   const corners = getGridCorners(dim, info);
 
+  const { axis, normal } = getGridSliceNormal(volume.grid, dim);
+  const slab = getSlab(volume.grid, props.slab, normal, axis);
+  const last = Vec3.create(space.dimensions[0] - 1, space.dimensions[1] - 1, space.dimensions[2] - 1);
+  const sample = Vec3();
+  // stored values by slices, else interpolated; none past the outer points
+  const isStored = slab.step.every(Number.isInteger);
+  const getTrilinearlyInterpolated = isStored ? undefined : Grid.makeGetTrilinearlyInterpolated(volume.grid, 'none');
+  const readSample = (q: Vec3) => {
+    if (isStored) return normalize(space.get(data, q[0], q[1], q[2]), min, max);
+    Vec3.min(sample, Vec3.max(sample, q, Vec3.origin), last);
+    return normalize(getTrilinearlyInterpolated!(Vec3.transformMat4(sample, sample, gridToCartn)), min, max);
+  };
+  const cellCoords = Vec3();
+
   const imageArray = new Uint8Array(width * height * 4);
   const groupArray = new Uint8Array(width * height * 4);
   const valueArray = new Float32Array(width * height);
@@ -631,7 +775,10 @@ async function createGridImage(
 
         Vec3.set(l.position, ix, iy, iz);
         Vec3.transformMat4(l.position, l.position, gridToCartn);
-        const val = normalize(space.get(data, ix, iy, iz), min, max);
+        const val =
+          slab.count > 0
+            ? getSlabValue(slab, Vec3.set(cellCoords, ix, iy, iz), space.dimensions, readSample)
+            : normalize(space.get(data, ix, iy, iz), min, max);
         Color.toArray(color(l, val), imageArray, i4);
         if (isUniform) {
           imageArray[i4] *= val;
@@ -930,7 +1077,8 @@ export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
           newProps.axis !== currentProps.axis ||
           !Vec3.equals(newProps.plane.point, currentProps.plane.point) ||
           !Vec3.equals(newProps.plane.normal, currentProps.plane.normal) ||
-          !Volume.IsoValue.areSame(newProps.isoValue, currentProps.isoValue, newVolume.grid.stats);
+          !Volume.IsoValue.areSame(newProps.isoValue, currentProps.isoValue, newVolume.grid.stats) ||
+          !PD.isParamEqual(SliceParams.slab, newProps.slab, currentProps.slab);
         // what may change the source
         state.createGeometry =
           newProps.tryUseGpu !== currentProps.tryUseGpu ||

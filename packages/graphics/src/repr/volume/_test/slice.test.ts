@@ -18,6 +18,7 @@ import {
   applySliceObjectLoci,
   createImage,
   getGpuFallback,
+  getSlab,
   getSliceParams,
   SliceRepresentation,
   type SliceProps,
@@ -494,6 +495,16 @@ describe("a slice from the grid's texture", () => {
     expect(values.aGridPosition.ref.value).not.toBe(corners);
     expect(textures.length).toBe(1);
 
+    // a slab, its radius scrubbed: uniforms
+    const slab = (radius: number) =>
+      ({ name: 'angstrom', params: { radius, aggregation: 'mean' } }) as SliceProps['slab'];
+    await repr.createOrUpdate({ ...props, slab: slab(2) }, volume).run();
+    const count = values.uSlabCount.ref.value;
+    await repr.createOrUpdate({ ...props, slab: slab(4) }, volume).run();
+    expect(repr.renderObjects[0]).toBe(object);
+    expect(values.tMarker.ref.value).toBe(marker);
+    expect([count, values.uSlabCount.ref.value]).toEqual([2 * Math.ceil(2 / 1.5) + 1, 2 * Math.ceil(4 / 1.5) + 1]);
+
     await repr.createOrUpdate({ ...props, tryUseGpu: false }, volume).run();
     expect((repr.renderObjects[0].values as ImageValues).dImageSource.ref.value).toBe('texels');
     // the texture let go once the texels are drawn
@@ -544,5 +555,93 @@ describe("a slice from the grid's texture", () => {
     for (const offset of [0.1, 0.2, 0.3])
       await within(2, () => repr.createOrUpdate({ ...props, offset }, volume).run());
     repr.destroy();
+  });
+});
+
+describe('the slab of a slice', () => {
+  const z = Vec3.create(0, 0, 1);
+
+  it('has a sample a slice or each half edge, 63 at most: a mean spreads them, a maximum ends', () => {
+    const grid = createPeakVolume(scaled(2)).grid;
+    const length = (slab: { step: Vec3 }) => Vec3.magnitude(slab.step);
+    const of = (name: 'slices' | 'angstrom', radius: number, aggregation: 'mean' | 'max' | 'min' = 'mean') =>
+      ({ name, params: { radius, aggregation } }) as SliceProps['slab'];
+    expect(getSlab(grid, { name: 'off', params: {} } as SliceProps['slab'], z).count).toBe(0);
+    // grid mode: the cell's own in each layer
+    const layers = getSlab(grid, of('slices', 2), z, 2);
+    expect([layers.count, layers.atCell, [...layers.step]]).toEqual([5, true, [0, 0, 1]]);
+    // a slice a smallest edge (2 Å) thick, in grid coordinates
+    const slices = getSlab(grid, of('slices', 3), z);
+    expect([slices.count, slices.atCell, length(slices)]).toEqual([7, false, 1]);
+    // 4 Å each side: a sample each 1 Å
+    const near = getSlab(grid, of('angstrom', 4), z);
+    expect([near.count, length(near)]).toEqual([9, 0.5]);
+    // grid mode by Å: about the cell's grid point too
+    expect(getSlab(grid, of('angstrom', 4), z, 2).atCell).toBe(true);
+    // 100 Å: a mean spreads 63 samples over it; a maximum ends at 31 half edges
+    expect([getSlab(grid, of('angstrom', 100), z).count, length(getSlab(grid, of('angstrom', 100), z))]).toEqual([
+      63,
+      100 / 31 / 2,
+    ]);
+    const max = getSlab(grid, of('angstrom', 100, 'max'), z);
+    expect([max.count, length(max)]).toEqual([63, 0.5]);
+  });
+
+  it('by slices in grid mode is the aggregate of the layers from the array, exactly; a sample past a face not counted', async () => {
+    const volume = createPeakVolume(Skewed);
+    const { space, data } = volume.grid.cells;
+    for (let i = 0; i < data.length; ++i) (data as Float32Array)[i] = Math.sin(i * 0.37) * 3;
+    const stats = { min: Infinity, max: -Infinity, mean: 0, sigma: 1 };
+    for (const v of data as Float32Array) [stats.min, stats.max] = [Math.min(stats.min, v), Math.max(stats.max, v)];
+    const ramp = { ...volume, grid: { ...volume.grid, stats } };
+    const layer = 1;
+    for (const aggregation of ['mean', 'max', 'min'] as const) {
+      const image = await createSlice(ramp, {
+        mode: 'grid',
+        dimension: { name: 'z', params: layer },
+        slab: { name: 'slices', params: { radius: 2, aggregation } },
+      });
+      const values = image.valueTexture.ref.value.array;
+      for (const [ix, iy] of [
+        [0, 0],
+        [3, 5],
+        [N[0] - 1, N[1] - 1],
+      ]) {
+        // layers -1 (none), 0 to 3
+        const layers = [0, 1, 2, 3].map((k) => (space.get(data, ix, iy, k) - stats.min) / (stats.max - stats.min));
+        const expected =
+          aggregation === 'max'
+            ? Math.max(...layers)
+            : aggregation === 'min'
+              ? Math.min(...layers)
+              : layers.reduce((a, b) => a + b) / layers.length;
+        expect(values[iy * N[0] + ix], `${aggregation} at ${ix} ${iy}`).toBe(Math.fround(expected));
+      }
+    }
+  });
+
+  it('by Å reaches as far as its radius along the true normal', async () => {
+    const volume = createPeakVolume(scaled(1));
+    const peakOf = async (props: Partial<SliceProps>) => {
+      const image = await createSlice(volume, props);
+      const values = image.valueTexture.ref.value.array;
+      let best = 0;
+      for (const v of values) if (v > best) best = v;
+      return best;
+    };
+    // 3 cells above the peak: its value reaches a cell around it
+    const above = { mode: 'grid', dimension: { name: 'z', params: Cell[2] + 3 } } as Partial<SliceProps>;
+    const max = (radius: number) =>
+      ({ name: 'angstrom', params: { radius, aggregation: 'max' } }) as SliceProps['slab'];
+    expect(await peakOf({ ...above, slab: max(1.9) })).toBe(0);
+    expect(await peakOf({ ...above, slab: max(2.5) })).toBeCloseTo(0.5, 5);
+    // a plane: the same, along its normal
+    const plane = {
+      mode: 'plane',
+      plane: { point: Vec3.create(Cell[0], Cell[1], Cell[2] + 3), normal: Vec3.create(0, 0, 1) },
+    } as Partial<SliceProps>;
+    expect(await peakOf({ ...plane, slab: max(1.9) })).toBe(0);
+    // its texels a cell apart in the plane, not over the peak: less of it
+    expect(await peakOf({ ...plane, slab: max(2.5) })).toBeGreaterThan(0.1);
   });
 });

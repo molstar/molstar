@@ -55,10 +55,13 @@ more than 512 MB of texture, a space without strides, another theme, or `tryUseG
 name). The reason goes to `logGpuFallback`. It has the same placement, nearest cell and thickness, a texel a smallest
 cell edge. A change of source makes the render object anew: a periodic image is one quad, not an instance a cell.
 
-**Cost then.** A moved plane: a few uniforms and 48 bytes of corners, under 0.1 ms of CPU (estimate); with only those
-changed, the bench's image took the same 5 ms. The first slice: the texture, 0.13 to 0.17 s at 256³ (its array as half
-floats measured in step 2, x slowest; 0.04 s with x fastest) against 9 ms for one grid image, repaid after some 15 moves in grid mode and 2 in frame mode. Memory at
-256³: 34 MB of texture, the same while it is filled, 17 MB of marks; per move, none.
+**Cost then, measured** (Apple M4, Node, 256³, a context whose textures keep nothing): a moved plane 0.04 ms in grid mode
+and 0.06 ms in frame mode, against 6 ms and 48 ms for the image made again; the first slice 37 to 42 ms (the half-float
+layers; the upload not counted), against 11.5 ms (grid) and 60 ms (frame) for the image. The slab over 1600 × 1000 on
+Dawn (Metal, the same machine), an image drawn and read back, median of 7: 2.1, 2.7 and 2.9 ms at 1, 9 and 63 samples,
+the empty scene 3.0 ms, so 63 samples are well under 8 ms here; the pick and marking passes were not timed apart (they
+read nothing where the level cuts nothing). Memory at 256³: 34 MB of texture, filled a megacell of layers at a time;
+per move, none.
 
 **Exports.** Images and the tracer draw the same object. Geometry export has no case for images and skips it, as now.
 

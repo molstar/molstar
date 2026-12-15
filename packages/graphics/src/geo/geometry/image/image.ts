@@ -77,6 +77,11 @@ interface Image {
   readonly gridStrides: ValueCell<Vec3>;
   readonly gridStepU: ValueCell<Vec3>;
   readonly gridStepV: ValueCell<Vec3>;
+  readonly slabCount: ValueCell<number>;
+  readonly slabStep: ValueCell<Vec3>;
+  readonly slabAtCell: ValueCell<boolean>;
+  /** 0 the mean, 1 the greatest, 2 the least */
+  readonly slabAggregation: ValueCell<number>;
 
   /**
    * Whether every fragment drawn is as opaque as the object: no texel drawn has an alpha below 1, or an iso level cuts
@@ -112,6 +117,13 @@ namespace Image {
     readonly uvs: Float32Array;
     readonly stepU: Vec3;
     readonly stepV: Vec3;
+    /** the values of a slab around the plane taken together (`getSlab`): 0 samples without one */
+    readonly slab: {
+      readonly count: number;
+      readonly step: Vec3;
+      readonly atCell: boolean;
+      readonly aggregation: 'mean' | 'max' | 'min';
+    };
   };
 
   /**
@@ -132,11 +144,20 @@ namespace Image {
     }
     ValueCell.update(image.gridStepU, Vec3.copy(image.gridStepU.ref.value, source.stepU));
     ValueCell.update(image.gridStepV, Vec3.copy(image.gridStepV.ref.value, source.stepV));
+    const { slab } = source;
+    ValueCell.updateIfChanged(image.slabCount, slab.count);
+    if (!Vec3.exactEquals(image.slabStep.ref.value, slab.step)) {
+      ValueCell.update(image.slabStep, Vec3.copy(image.slabStep.ref.value, slab.step));
+    }
+    ValueCell.updateIfChanged(image.slabAtCell, slab.atCell);
+    ValueCell.updateIfChanged(image.slabAggregation, SlabAggregationIndex[slab.aggregation]);
     setTrim(image, trim);
     ValueCell.updateIfChanged(image.isoLevel, isoLevel);
     ValueCell.updateIfChanged(image.opaque, true);
     return image;
   }
+
+  const SlabAggregationIndex = { mean: 0, max: 1, min: 2 };
 
   export type Trim = {
     type: 0 | 1 | 2 | 3 | 4 | 5;
@@ -206,6 +227,10 @@ namespace Image {
       gridStrides: ValueCell.create(Vec3()),
       gridStepU: ValueCell.create(Vec3()),
       gridStepV: ValueCell.create(Vec3()),
+      slabCount: ValueCell.create(0),
+      slabStep: ValueCell.create(Vec3()),
+      slabAtCell: ValueCell.create(false),
+      slabAggregation: ValueCell.create(0),
       opaque: ValueCell.create(opaque),
       get boundingSphere() {
         const newHash = hashCode(image);
@@ -353,6 +378,10 @@ namespace Image {
       uGridStrides: image.gridStrides,
       uGridStepU: image.gridStepU,
       uGridStepV: image.gridStepV,
+      uSlabCount: image.slabCount,
+      uSlabStep: image.slabStep,
+      uSlabAtCell: image.slabAtCell,
+      uSlabAggregation: image.slabAggregation,
 
       // aGroup is used as a vertex index here, group id is in tGroupTex
       aGroup: ValueCell.create(fillSerial(new Float32Array(4))),

@@ -48,6 +48,13 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
 - **The image of texels stays** without a context, 3d or filtered half-float textures, for a side over half the largest
   3d texture, over 512 MB of texture, a space without strides, a periodic volume (its unit cells' parts of the plane), a
   theme by location, or `tryUseGpu` off; the reason goes to `logGpuFallback`. Why: each lacks what the shader reads.
+- **A slab takes the values about the plane together** (`slab`: `mean`, `max`, `min`), then colours and cuts them by the
+  level: by slices a smallest cell edge apart (grid mode: the cell's own in each layer, stored values), by Å a sample
+  each half edge, odd, 63 at most (a mean spreads them past that, a maximum or minimum ends at 31 half edges); along the
+  plane's true normal; a sample outside the box not counted, the middle one always. In grid mode the samples are about
+  the cell's grid point, so a cell is drawn whole; cubic reads are off under a slab. Its count, step and aggregation are
+  uniforms; a pass drawing no colour reads nothing where the level cuts nothing. Why: the aggregate of the data, not of
+  colours; a radius scrubbed compiles nothing.
 - **A slice's pick keeps its cell under instance granularity** (`picksGroupOfInstance`); its marking is the instance's.
   Why: the cell is the answer, the marks the cost.
 

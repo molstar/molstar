@@ -58,6 +58,13 @@ export const ImageSchema = {
   /** a step of the lattice (`aUv`) along u and v, in grid coordinates: where the cubic interpolations read */
   uGridStepU: UniformSpec('v3'),
   uGridStepV: UniformSpec('v3'),
+  /** a slab's samples along the plane's normal, 0 without one, 63 at most; uniforms: a radius scrubbed compiles nothing */
+  uSlabCount: UniformSpec('i'),
+  uSlabStep: UniformSpec('v3'),
+  /** the samples about the cell's grid point, read linearly (grid mode: a cell drawn whole) */
+  uSlabAtCell: UniformSpec('b'),
+  /** 0 the mean, 1 the greatest, 2 the least */
+  uSlabAggregation: UniformSpec('i'),
 
   uTrimType: UniformSpec('i'),
   uTrimCenter: UniformSpec('v3'),

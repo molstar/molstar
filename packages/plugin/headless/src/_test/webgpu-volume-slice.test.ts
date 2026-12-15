@@ -62,6 +62,18 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
   });
   afterAll(() => plugin?.dispose());
 
+  /** The red channel of what `repr` draws in the view */
+  async function imageOf(repr: VolumeRepresentation<never>, view: () => void) {
+    const canvas = plugin.canvas3d!;
+    canvas.add(repr);
+    canvas.commit(true);
+    view();
+    const { data } = await plugin.getImageRaw({ width: Size, height: Size });
+    canvas.remove(repr);
+    canvas.commit(true);
+    return Array.from({ length: Size * Size }, (_, i) => data[4 * i]);
+  }
+
   /** The middle of what `repr` draws in the canvas's view, weighted by brightness, in pixels */
   async function middleOf(repr: VolumeRepresentation<never>, view: () => void) {
     const canvas = plugin.canvas3d!;
@@ -267,6 +279,47 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
       expect(values.aGridPosition.ref.value).not.toBe(corners);
       expect(values.aGridPosition.ref.value[2]).toBeCloseTo(corners[2] - 3, 4);
       gpu.destroy();
+    }
+  });
+
+  it('takes a slab together as the image does', { tags: ['medium'] }, async () => {
+    // values of no pattern, a skewed grid
+    const volume = createPeakVolume();
+    const data = volume.grid.cells.data as Float32Array;
+    for (let i = 0; i < data.length; ++i) data[i] = 0.5 + 0.5 * Math.sin(i * 0.37);
+    const middle = Vec3.transformMat4(Vec3(), Vec3.create(5.5, 5.5, 3), Transform);
+    const view = () =>
+      plugin.canvas3d!.camera.setState(
+        {
+          mode: 'orthographic',
+          target: middle,
+          position: Vec3.scaleAndAdd(Vec3(), middle, Vec3.unitZ, 100),
+          up: Vec3.clone(Vec3.unitY),
+          radius: 60,
+          radiusMax: 400,
+        },
+        0,
+      );
+    for (const slab of [
+      { name: 'slices', params: { radius: 2, aggregation: 'mean' } },
+      { name: 'slices', params: { radius: 3, aggregation: 'max' } },
+      { name: 'angstrom', params: { radius: 12, aggregation: 'min' } },
+    ]) {
+      // the layer next to a face: samples past it not counted
+      const props = { mode: 'grid', dimension: { name: 'z', params: 1 }, slab, interpolation: 'nearest' };
+      const images = [];
+      for (const tryUseGpu of [false, true]) {
+        const slice = await create(volume, SliceRepresentationProvider, { ...props, tryUseGpu });
+        expect(sourceOf(slice)).toBe(tryUseGpu ? 'volume' : 'texels');
+        images.push(await imageOf(slice, view));
+        slice.destroy();
+      }
+      const [cpu, gpu] = images;
+      // a cell's edge may fall either side of a pixel; within half floats and 8 bits elsewhere
+      const differences = cpu.map((c, i) => Math.abs(c - gpu[i])).sort((a, b) => a - b);
+      const what = `${slab.name} ${slab.params.aggregation}`;
+      expect(cpu.filter((c) => c > 0).length, what).toBeGreaterThan(Size * Size * 0.3);
+      expect(differences[Math.floor(0.97 * differences.length)], what).toBeLessThanOrEqual(2);
     }
   });
 });

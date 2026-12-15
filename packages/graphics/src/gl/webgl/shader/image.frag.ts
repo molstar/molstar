@@ -57,7 +57,7 @@ varying vec3 vPosition;
 
     // the value at a place in the grid, a grid point at a texel's centre
     float gridValue(vec3 p) {
-        return texture(tGridTex, (p + 0.5) / uGridDim).r;
+        return textureLod(tGridTex, (p + 0.5) / uGridDim, 0.0).r;
     }
 #endif
 
@@ -143,6 +143,43 @@ varying vec3 vPosition;
     }
 #endif
 
+#if defined(dImageSource_volume)
+    // the slab's samples along the normal taken together (in the grid, the middle one always), its reads linear or the
+    // nearest cell's; else the cell's value, or the cubic interpolation's
+    float sliceValue(vec3 cell) {
+        if (uSlabCount > 0) {
+            vec3 p = uSlabAtCell ? cell : vGridPosition;
+            float c = float(uSlabCount - 1) * 0.5;
+            float sum = 0.0;
+            float n = 0.0;
+            float hi = 0.0;
+            float lo = 1.0;
+            for (int i = 0; i < 63; ++i) {
+                if (i >= uSlabCount) break;
+                float o = float(i) - c;
+                vec3 q = p + o * uSlabStep;
+                vec3 qc = floor(q + 0.5 - 1e-3);
+                if (o != 0.0 && (any(lessThan(qc, vec3(0.0))) || any(greaterThan(qc, uGridDim - 1.0)))) continue;
+                #if defined(dInterpolation_nearest)
+                    float v = gridValue(uSlabAtCell ? q : qc);
+                #else
+                    float v = gridValue(q);
+                #endif
+                sum += v;
+                n += 1.0;
+                hi = max(hi, v);
+                lo = min(lo, v);
+            }
+            return uSlabAggregation == 1 ? hi : uSlabAggregation == 2 ? lo : sum / n;
+        }
+        #if defined(dInterpolation_cubic)
+            return gridCubic(vGridPosition, vUv);
+        #else
+            return gridValue(cell);
+        #endif
+    }
+#endif
+
 void main() {
     if (uTrimType != 0 && getSignedDistance(vPosition, uTrimType, uTrimCenter, uTrimRotation, uTrimScale, uTrimTransform) > 0.0) discard;
 
@@ -154,10 +191,11 @@ void main() {
         // grid); none outside the box of the cells
         vec3 cell = floor(vGridPosition + 0.5 - 1e-3);
         if (any(lessThan(cell, vec3(0.0))) || any(greaterThan(cell, uGridDim - 1.0))) discard;
-        #if defined(dInterpolation_cubic)
-            float value = gridCubic(vGridPosition, vUv);
+        #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
+            float value = sliceValue(cell);
         #else
-            float value = gridValue(cell);
+            // no colour: where the level cuts nothing, nothing read
+            float value = uIsoLevel > 0.0 ? sliceValue(cell) : 1.0;
         #endif
         if (value < uIsoLevel) discard;
 

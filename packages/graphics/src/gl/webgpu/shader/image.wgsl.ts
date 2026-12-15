@@ -148,6 +148,49 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     #endif
 #endif
 
+#if defined(dImageSource_volume)
+    // the slab's samples along the normal taken together (in the grid, the middle one always), its reads linear or the
+    // nearest cell's; else the cell's value, or the cubic interpolation's
+    fn sliceValue(cell: vec3<f32>, gridPosition: vec3<f32>, uv: vec2<f32>) -> f32 {
+        let count = uObject.uSlabCount;
+        if (count > 0) {
+            let p = select(gridPosition, cell, uObject.uSlabAtCell != 0u);
+            let c = f32(count - 1) * 0.5;
+            var sum = 0.0;
+            var n = 0.0;
+            var hi = 0.0;
+            var lo = 1.0;
+            for (var i = 0; i < 63; i++) {
+                if (i >= count) {
+                    break;
+                }
+                let o = f32(i) - c;
+                let q = p + o * uObject.uSlabStep;
+                let qc = floor(q + 0.5 - 1e-3);
+                if (o != 0.0 && (any(qc < vec3<f32>(0.0)) || any(qc > uObject.uGridDim - 1.0))) {
+                    continue;
+                }
+                #if defined(dInterpolation_nearest)
+                    let v = gridValue(select(qc, q, uObject.uSlabAtCell != 0u));
+                #else
+                    let v = gridValue(q);
+                #endif
+                sum += v;
+                n += 1.0;
+                hi = max(hi, v);
+                lo = min(lo, v);
+            }
+            let aggregation = uObject.uSlabAggregation;
+            return select(select(sum / n, lo, aggregation == 2), hi, aggregation == 1);
+        }
+        #if defined(dInterpolation_cubic)
+            return gridCubic(gridPosition, uv);
+        #else
+            return gridValue(cell);
+        #endif
+    }
+#endif
+
 @fragment
 fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     var out: FragmentOutput;
@@ -173,10 +216,14 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
         if (any(cell < vec3<f32>(0.0)) || any(cell > uObject.uGridDim - 1.0)) {
             discard;
         }
-        #if defined(dInterpolation_cubic)
-            let value = gridCubic(in.vGridPosition, uv);
+        #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
+            let value = sliceValue(cell, in.vGridPosition, uv);
         #else
-            let value = gridValue(cell);
+            // no colour: where the level cuts nothing, nothing read
+            var value = 1.0;
+            if (uObject.uIsoLevel > 0.0) {
+                value = sliceValue(cell, in.vGridPosition, uv);
+            }
         #endif
         if (value < uObject.uIsoLevel) {
             discard;
