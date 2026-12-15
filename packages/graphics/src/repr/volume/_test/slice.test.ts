@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OrderedSet, Interval } from '@molstar/core/data/int';
 import { Grid, Volume } from '@molstar/model/model/volume';
 import { Mat4, Tensor, Vec3 } from '@molstar/core/math/linear-algebra';
@@ -17,9 +17,18 @@ import {
   applySliceGroupIntervals,
   applySliceObjectLoci,
   createImage,
+  getGpuFallback,
   getSliceParams,
+  SliceRepresentation,
   type SliceProps,
 } from '../slice.js';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { isBounded, itWithin } from '@molstar/test-harness/timing';
+import { MarkerAction } from '@molstar/core/util/marker-action';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { ImageValues } from '@molstar/graphics/gl/renderable/image';
+import { ColorTheme } from '@molstar/graphics/theme/color';
+import { VolumeValueColorThemeProvider } from '@molstar/graphics/theme/color/volume-value';
 import { createPeriodicVolume } from '../util.js';
 
 function createTestVolume(instanceCount: number, periodic = false, stats: Grid['stats'] = Grid.One.stats): Volume {
@@ -357,5 +366,183 @@ describe('the cells of a slice', () => {
     // still over the box
     const corners = getCorners(image);
     expect(Vec3.distance(corners[0], corners[1])).toBeGreaterThan(Math.hypot(900, 1000));
+  });
+});
+
+/** A context of filtered half-float 3d textures that keep nothing */
+function createGraphics(capabilities: object = {}) {
+  const textures: { destroy: ReturnType<typeof vi.fn> }[] = [];
+  const graphics = {
+    capabilities: { texture3d: true, halfFloatTexture: true, halfFloatTextureLinear: true, ...capabilities },
+    resources: {
+      limits: { max3dTextureSize: 2048 },
+      ownsTexture: (t: never) => textures.includes(t),
+      texture: () => {
+        const texture = { define: () => {}, loadLayers: () => {}, destroy: vi.fn() };
+        textures.push(texture);
+        return texture;
+      },
+    },
+  } as unknown as GraphicsContext;
+  return { graphics, textures };
+}
+
+const UniformTheme = { color: { granularity: 'uniform', color: () => Color(0xffffff) } } as any;
+
+describe("a slice from the grid's texture", () => {
+  it('is drawn where the GPU can, else by the texels, saying why', () => {
+    const volume = createPeakVolume(Skewed);
+    const { graphics } = createGraphics();
+    const on = { tryUseGpu: true };
+    expect(getGpuFallback(volume, on, UniformTheme, graphics)).toBeUndefined();
+    expect(getGpuFallback(volume, { tryUseGpu: false }, UniformTheme, graphics)).toBe('tryUseGpu is off');
+    expect(getGpuFallback(volume, on, UniformTheme, undefined)).toBe('no graphics context');
+    expect(getGpuFallback(volume, on, UniformTheme, createGraphics({ texture3d: false }).graphics)).toBe(
+      'no 3d textures',
+    );
+    expect(getGpuFallback(volume, on, UniformTheme, createGraphics({ halfFloatTextureLinear: false }).graphics)).toBe(
+      'no filtered half-float textures',
+    );
+    const vertex = { color: { granularity: 'vertex', color: () => Color(0) } } as any;
+    expect(getGpuFallback(volume, on, vertex, graphics)).toBe('a color theme other than uniform or by value');
+    const direct = { color: { granularity: 'direct', palette: ColorTheme.Palette([Color(0)], 'interpolate') } } as any;
+    expect(getGpuFallback(volume, on, direct, graphics)).toBeUndefined();
+    // two unit cells along x
+    const single = createPeakVolume(scaled(10), true);
+    const second = Mat4.fromTranslation(Mat4(), Vec3.create(10 * N[0], 0, 0));
+    const periodic = { ...single, instances: [{ transform: Mat4.identity() }, { transform: second }] };
+    expect(getGpuFallback(periodic, on, UniformTheme, graphics)).toBe('a periodic volume');
+    const small = { ...graphics, resources: { ...graphics.resources, limits: { max3dTextureSize: 2 * N[0] - 2 } } };
+    expect(getGpuFallback(volume, on, UniformTheme, small as GraphicsContext)).toBe(
+      'a side over half the largest 3d texture',
+    );
+  });
+
+  for (const [grid, transform] of Object.entries(Grids))
+    it(`has the texels' quad, its places in the grid and a lattice of reads at the texels' centres: ${grid}`, async () => {
+      const volume = createPeakVolume(transform);
+      const toGrid = Mat4.invert(Mat4(), transform);
+      for (const props of getSlices(transform)) {
+        const what = `${props.mode} ${props.dimension?.name ?? ''}`;
+        const texels = await createSlice(volume, props);
+        const all = { ...PD.getDefaultValues(getSliceParams({} as any, volume)), ...props } as SliceProps;
+        const ctx = { runtime: SyncRuntimeContext, graphics: createGraphics().graphics } as any;
+        const image = await createImage(ctx, volume, -1, UniformTheme, all);
+        expect([texels.source.ref.value, image.source.ref.value]).toEqual(['texels', 'volume']);
+        expect(image.meta.mapping).toBeUndefined();
+        expect(image.isoLevel.ref.value).toBe(texels.isoLevel.ref.value);
+        expect(Array.from(image.gridStrides.ref.value)).toEqual(Array.from(Tensor.strides(volume.grid.cells.space)!));
+
+        const corners = getCorners(image);
+        getCorners(texels).forEach((c, k) => expect(Vec3.distance(c, corners[k]), what).toBeLessThan(1e-3));
+        const positions = image.gridPositionBuffer.ref.value;
+        const uvs = image.uvBuffer.ref.value;
+        const at = (k: number) => Vec3.fromArray(Vec3(), positions, 3 * k);
+        for (let k = 0; k < 4; ++k) {
+          const g = Vec3.transformMat4(Vec3(), corners[k], toGrid);
+          expect(Vec3.distance(g, at(k)), what).toBeLessThan(1e-3);
+        }
+        // a step of the lattice is the step of the reads
+        for (const k of [1, 2, 3]) {
+          const expected = Vec3.scaleAndAdd(
+            Vec3(),
+            Vec3.scale(Vec3(), image.gridStepU.ref.value, uvs[2 * k] - uvs[0]),
+            image.gridStepV.ref.value,
+            uvs[2 * k + 1] - uvs[1],
+          );
+          expect(Vec3.distance(expected, Vec3.sub(Vec3(), at(k), at(0))), what).toBeLessThan(1e-3);
+        }
+        if (props.mode === 'grid') {
+          // a lattice point at each grid point: the uvs are grid coordinates
+          expect(
+            [...uvs].every((u) => Number.isInteger(u + 0.5)),
+            what,
+          ).toBe(true);
+        } else {
+          // one at each texel's centre: half a texel inside the quad's edges
+          const { width } = texels.imageTexture.ref.value;
+          expect([uvs[0], uvs[2]], what).toEqual([-0.5, width - 0.5]);
+        }
+      }
+    });
+
+  it('moved, writes its cells: its marks, colours and render object kept; without the GPU, makes the texels', async () => {
+    const volume = createPeakVolume(Skewed);
+    const { graphics, textures } = createGraphics();
+    const repr = SliceRepresentation({ graphics } as any, getSliceParams);
+    const props = { ...PD.getDefaultValues(getSliceParams({} as any, volume)), ...getSlices(Skewed)[3] };
+    await repr.createOrUpdate(props, volume).run();
+    const [object] = repr.renderObjects;
+    const values = object.values as ImageValues;
+    expect(values.dImageSource.ref.value).toBe('volume');
+    // a group a cell
+    expect(values.uGroupCount.ref.value).toBe(N[0] * N[1] * N[2]);
+    const cell = volume.grid.cells.space.dataOffset(Cell[0], Cell[1], Cell[2]);
+    const loci = Volume.Cell.Loci(volume, [
+      { indices: OrderedSet.ofSingleton(cell as Volume.CellIndex), instances: OrderedSet.ofSingleton(0 as never) },
+    ]);
+    expect(repr.mark(loci, MarkerAction.Select)).toBe(true);
+    const marker = values.tMarker.ref.value;
+    const color = values.uColor.ref.version;
+    const corners = values.aGridPosition.ref.value;
+
+    await repr.createOrUpdate({ ...props, offset: props.offset! + 0.1 }, volume).run();
+    expect(repr.renderObjects[0]).toBe(object);
+    expect(values.tMarker.ref.value).toBe(marker);
+    expect(marker.array[cell]).toBeGreaterThan(0);
+    expect(values.uColor.ref.version).toBe(color);
+    expect(values.aGridPosition.ref.value).not.toBe(corners);
+    expect(textures.length).toBe(1);
+
+    await repr.createOrUpdate({ ...props, tryUseGpu: false }, volume).run();
+    expect((repr.renderObjects[0].values as ImageValues).dImageSource.ref.value).toBe('texels');
+    // the texture let go once the texels are drawn
+    expect(textures[0].destroy).toHaveBeenCalledTimes(1);
+    repr.destroy();
+  });
+
+  it('by value without the GPU, has the palette indices of its values over the domain (`volume-value`)', async () => {
+    const volume = createPeakVolume(scaled(1));
+    const theme = {
+      color: VolumeValueColorThemeProvider.factory(
+        { volume, locationKinds: ['position-location', 'direct-location'] },
+        {
+          ...PD.getDefaultValues(VolumeValueColorThemeProvider.getParams({ volume })),
+          domain: { name: 'custom', params: [0, 0.5] },
+        } as any,
+      ),
+    } as any;
+    expect(theme.color.granularity).toBe('direct');
+    const all = {
+      ...PD.getDefaultValues(getSliceParams({} as any, volume)),
+      mode: 'grid',
+      dimension: { name: 'z', params: Cell[2] },
+      tryUseGpu: false,
+    } as SliceProps;
+    const image = await createImage({} as any, volume, -1, theme, all);
+    const { array, width } = image.imageTexture.ref.value;
+    const index = (i: number) => (array[4 * i] << 16) | (array[4 * i + 1] << 8) | array[4 * i + 2];
+    // the texel of the peak's cell (its value 1, past the domain's end) and of a cell of 0
+    const peak = Cell[1] * width + Cell[0];
+    expect(index(peak)).toBe(ColorTheme.PaletteScale);
+    expect(index(0)).toBe(0);
+  });
+
+  itWithin('moves its plane at 256³ in a few uniforms and corners', async (within) => {
+    const n = isBounded(within) ? 256 : 32;
+    const space = Tensor.Space([n, n, n], [2, 1, 0], Float32Array);
+    const data = space.create();
+    for (let i = 0; i < data.length; ++i) data[i] = Math.sin(i / 7);
+    const volume: Volume = {
+      ...createTestVolume(1),
+      grid: { ...Grid.One, cells: Tensor.create(space, data), stats: { min: -1, max: 1, mean: 0, sigma: 1 } },
+    };
+    const repr = SliceRepresentation({ graphics: createGraphics().graphics } as any, getSliceParams);
+    const props = { ...PD.getDefaultValues(getSliceParams({} as any, volume)), mode: 'frame' as const };
+    await repr.createOrUpdate(props, volume).run();
+    // 0.05 ms measured (Apple M4); the image made on the CPU took 48 ms
+    for (const offset of [0.1, 0.2, 0.3])
+      await within(2, () => repr.createOrUpdate({ ...props, offset }, volume).run());
+    repr.destroy();
   });
 });

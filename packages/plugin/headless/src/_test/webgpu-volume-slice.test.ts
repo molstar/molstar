@@ -12,6 +12,9 @@ import { DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { IsosurfaceRepresentationProvider } from '@molstar/graphics/repr/volume/isosurface';
 import type { VolumeRepresentation } from '@molstar/graphics/repr/volume/representation';
 import { SliceRepresentationProvider } from '@molstar/graphics/repr/volume/slice';
+import type { ImageValues } from '@molstar/graphics/gl/renderable/image';
+import { Vec2 } from '@molstar/core/math/linear-algebra';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Volume } from '@molstar/model/model/volume';
 import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
@@ -82,6 +85,9 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
     return [x / sum, y / sum];
   }
 
+  const sourceOf = (repr: VolumeRepresentation<never>) =>
+    (repr.renderObjects[0].values as ImageValues).dImageSource.ref.value;
+
   async function create(
     volume: Volume,
     provider: typeof SliceRepresentationProvider | typeof IsosurfaceRepresentationProvider,
@@ -121,13 +127,22 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
       const isosurface = await create(volume, IsosurfaceRepresentationProvider, {
         isoValue: Volume.IsoValue.absolute(0.5),
       });
-      const slice = await create(volume, SliceRepresentationProvider, { dimension: { name, params: Peak[a] } });
       const expected = await middleOf(isosurface, view);
-      const at = await middleOf(slice, view);
       isosurface.destroy();
-      slice.destroy();
-      // half a cell is about 3 pixels
-      for (const k of [0, 1]) expect(Math.abs(at[k] - expected[k]), `${name}: ${at} for ${expected}`).toBeLessThan(1);
+      // from the grid's texture and by the image's texels
+      for (const tryUseGpu of [true, false]) {
+        const slice = await create(volume, SliceRepresentationProvider, {
+          dimension: { name, params: Peak[a] },
+          tryUseGpu,
+        });
+        expect(sourceOf(slice)).toBe(tryUseGpu ? 'volume' : 'texels');
+        const at = await middleOf(slice, view);
+        slice.destroy();
+        // half a cell is about 3 pixels
+        for (const k of [0, 1]) {
+          expect(Math.abs(at[k] - expected[k]), `${name}, ${tryUseGpu}: ${at} for ${expected}`).toBeLessThan(1);
+        }
+      }
     }
   });
 
@@ -155,10 +170,103 @@ describe.skipIf(!WebGPU.module)('a volume slice on WebGPU', () => {
       { mode: 'frame', axis: 'c', offset: 0 },
       { mode: 'plane', plane: { point: peak, normal: Vec3.create(0, 0, 1) } },
     ]) {
-      const slice = await create(volume, SliceRepresentationProvider, props);
-      const at = await middleOf(slice, view);
-      slice.destroy();
-      for (const k of [0, 1]) expect(Math.abs(at[k] + 0.5 - Size / 2), `${props.mode}: ${at}`).toBeLessThan(1);
+      for (const tryUseGpu of [true, false]) {
+        const slice = await create(volume, SliceRepresentationProvider, { ...props, tryUseGpu });
+        const at = await middleOf(slice, view);
+        slice.destroy();
+        for (const k of [0, 1]) {
+          expect(Math.abs(at[k] + 0.5 - Size / 2), `${props.mode}, ${tryUseGpu}: ${at}`).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
+  it("draws from the grid's texture what the image draws, picked by cell, moved without a new image", {
+    tags: ['medium'],
+  }, async () => {
+    const canvas = plugin.canvas3d!;
+    const volume = createPeakVolume();
+    const peak = Vec3.transformMat4(Vec3(), Peak, Transform);
+    const view = () =>
+      canvas.camera.setState(
+        {
+          mode: 'orthographic',
+          target: peak,
+          position: Vec3.scaleAndAdd(Vec3(), peak, Vec3.unitZ, 100),
+          up: Vec3.clone(Vec3.unitY),
+          radius: 60,
+          radiusMax: 400,
+        },
+        0,
+      );
+    // the frame's offset: a fraction of half the box's diagonal, from its middle (5.5 cells along c)
+    const halfDiagonal = Vec3.magnitude(Vec3.transformMat4(Vec3(), Vec3.create(N, N, N), Transform)) / 2;
+    const cases = [
+      { mode: 'grid', dimension: { name: 'z', params: Peak[2] } },
+      { mode: 'frame', axis: 'c', offset: ((Peak[2] - (N - 1) / 2) * 10) / halfDiagonal },
+      { mode: 'plane', plane: { point: peak, normal: Vec3.create(0, 0, 1) } },
+    ];
+    for (const props of cases) {
+      const cpu = await create(volume, SliceRepresentationProvider, { ...props, tryUseGpu: false });
+      const expected = await middleOf(cpu, view);
+      cpu.destroy();
+
+      const gpu = await create(volume, SliceRepresentationProvider, props);
+      expect(sourceOf(gpu)).toBe('volume');
+      const at = await middleOf(gpu, view);
+      for (const k of [0, 1])
+        expect(Math.abs(at[k] - expected[k]), `${props.mode}: ${at} for ${expected}`).toBeLessThan(1);
+
+      // the cell under the pointer: the one whose grid point is nearest the place picked, as the image's
+      const pickCell = async (repr: VolumeRepresentation<never>) => {
+        canvas.add(repr);
+        canvas.commit(true);
+        view();
+        // off the middle of the box, a cell's edge: about 0.4 cells
+        const { width, height } = canvas.camera.viewport;
+        const middle = Vec2.create(Math.floor(width / 2) + 5, Math.floor(height / 2) + 5);
+        canvas.requestDraw();
+        let hit = canvas.identify(middle);
+        for (let i = 0; i < 50 && hit === 'pending'; ++i) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          hit = canvas.identify(middle);
+        }
+        canvas.remove(repr);
+        canvas.commit(true);
+        if (!hit || hit === 'pending') throw new Error(`${props.mode}: nothing picked`);
+        const loci = repr.getLoci(hit.id);
+        expect(Volume.Cell.isLoci(loci), props.mode).toBe(true);
+        const { indices } = (loci as Volume.Cell.Loci).elements[0];
+        expect(OrderedSet.size(indices)).toBe(1);
+        const g = Vec3.transformMat4(Vec3(), hit.position, Mat4.invert(Mat4(), Transform));
+        // the place read back is a pixel's (one of the coarser pick's): within a few hundredths of a cell
+        const cell = OrderedSet.getAt(indices, 0);
+        const [x, y, z] = [cell % N, Math.floor(cell / N) % N, Math.floor(cell / N / N)];
+        for (const [k, c] of [x, y, z].entries()) expect(Math.abs(c - g[k]), props.mode).toBeLessThan(0.55);
+        return cell;
+      };
+      const picked = await pickCell(gpu);
+      const image = await create(volume, SliceRepresentationProvider, { ...props, tryUseGpu: false });
+      expect(await pickCell(image)).toBe(picked);
+      image.destroy();
+
+      // moved: its marks and textures kept, the corners written
+      const [object] = gpu.renderObjects;
+      const values = object.values as ImageValues;
+      const marker = values.tMarker.ref.value;
+      const corners = values.aGridPosition.ref.value;
+      const moved =
+        props.mode === 'grid'
+          ? { dimension: { name: 'z', params: Peak[2] - 3 } }
+          : props.mode === 'frame'
+            ? { offset: (props.offset as number) - 30 / halfDiagonal }
+            : { plane: { point: Vec3.add(Vec3(), peak, Vec3.create(0, 0, -30)), normal: Vec3.create(0, 0, 1) } };
+      await gpu.createOrUpdate(moved as never).run();
+      expect(gpu.renderObjects[0]).toBe(object);
+      expect(values.tMarker.ref.value).toBe(marker);
+      expect(values.aGridPosition.ref.value).not.toBe(corners);
+      expect(values.aGridPosition.ref.value[2]).toBeCloseTo(corners[2] - 3, 4);
+      gpu.destroy();
     }
   });
 });

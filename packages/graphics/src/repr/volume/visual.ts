@@ -120,6 +120,13 @@ interface VolumeVisualBuilder<P extends VolumeParams, G extends Geometry> {
     newTheme: Theme,
     currentTheme: Theme,
   ): void;
+  /**
+   * Writes what `setUpdateState` asked by `updateGeometry` into the geometry's cells, its colours, locations and marks
+   * kept; false where it cannot, the geometry then made again
+   */
+  updateGeometry?: (volume: Volume, key: number, theme: Theme, props: PD.Values<P>, geometry: G) => boolean;
+  /** the group picked is kept under instance granularity: the pick answers its cell, the marking the instance's */
+  picksGroupOfInstance?: true;
   initUpdateState?: (state: VisualUpdateState, volume: Volume, newProps: PD.Values<P>, newTheme: Theme) => void;
   mustRecreate?: (volumeKey: VolumeKey, props: PD.Values<P>) => boolean;
   /**
@@ -321,7 +328,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         }
       }
 
-      if (updateState.updateTransform || updateState.createGeometry) {
+      if (updateState.updateTransform || updateState.createGeometry || updateState.updateGeometry) {
         updateBoundingSphere(renderObject.values, newGeometry || geometry);
         positionIt = createPositionIterator(newGeometry || geometry, renderObject.values);
       }
@@ -431,6 +438,16 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     },
     async createOrUpdate(ctx: VisualContext, theme: Theme, props: Partial<PD.Values<P>> = {}, volumeKey?: VolumeKey) {
       prepareUpdate(theme, props, volumeKey?.volume || currentVolume, volumeKey?.key || currentKey, ctx.graphics);
+      if (
+        updateState.updateGeometry &&
+        !updateState.createGeometry &&
+        !builder.updateGeometry?.(newVolume, newKey, newTheme, newProps, geometry)
+      ) {
+        updateState.createGeometry = true;
+        updateState.updateColor = true;
+        updateState.updateSize = true;
+        updateState.updateLocation = true;
+      }
       if (updateState.createGeometry) {
         const newGeometry = createGeometry(ctx, newVolume, newKey, newTheme, newProps, geometry);
         return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) => {
@@ -445,6 +462,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     getLoci(pickingId: PickingId) {
       if (!renderObject) return EmptyLoci;
       if (
+        !builder.picksGroupOfInstance &&
         resolveInstanceGranularity(currentProps.instanceGranularity, locationIt.groupCount, locationIt.instanceCount)
       ) {
         pickingId = { ...pickingId, groupId: PickingId.Null };

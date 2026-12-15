@@ -34,6 +34,7 @@ import { QuadPositions } from '@molstar/graphics/gl/compute/util';
 import { createEmptySubstance } from '../substance-data.js';
 import { createEmptyEmissive } from '../emissive-data.js';
 import { createEmptyWiggle } from '../wiggle-data.js';
+import { createNullTexture, type Texture } from '@molstar/graphics/gl/texture';
 
 const QuadIndices = new Uint32Array([0, 1, 2, 1, 3, 2]);
 
@@ -67,6 +68,16 @@ interface Image {
 
   readonly isoLevel: ValueCell<number>;
 
+  /** What is drawn: the textures above, or a plane through a volume's grid texture (`Image.setVolumeSource`) */
+  readonly source: ValueCell<Image.Source>;
+  readonly uvBuffer: ValueCell<Float32Array>;
+  readonly gridPositionBuffer: ValueCell<Float32Array>;
+  readonly gridTexture: ValueCell<Texture>;
+  readonly gridDim: ValueCell<Vec3>;
+  readonly gridStrides: ValueCell<Vec3>;
+  readonly gridStepU: ValueCell<Vec3>;
+  readonly gridStepV: ValueCell<Vec3>;
+
   /**
    * Whether every fragment drawn is as opaque as the object: no texel drawn has an alpha below 1, or an iso level cuts
    * the image (its fragments then take the object's alpha). Said by what makes the image, never read from its texels (`geometry.md §2`)
@@ -83,6 +94,50 @@ interface Image {
 }
 
 namespace Image {
+  export type Source = 'texels' | 'volume';
+
+  /**
+   * A plane through a volume's grid texture: the quad's corners, their places in the grid and in the lattice of the
+   * in-plane reads; a fragment draws the cell of the nearest grid point, its value read there, and nothing outside the
+   * box of the cells (`[-0.5, n - 0.5)` along each axis)
+   */
+  export type VolumeSource = {
+    readonly texture: Texture;
+    readonly dimensions: Vec3;
+    /** the grid point's index into the data: `x * sx + y * sy + z * sz` */
+    readonly strides: Vec3;
+    /** four, as the texels' quad: x and y in the plane */
+    readonly corners: Float32Array;
+    readonly gridPositions: Float32Array;
+    readonly uvs: Float32Array;
+    readonly stepU: Vec3;
+    readonly stepV: Vec3;
+  };
+
+  /**
+   * Shows `source` in place of the texels, or moves the plane: the cells of the source and its level written, nothing
+   * else made again. The texture stays its owner's
+   */
+  export function setVolumeSource(image: Image, source: VolumeSource, isoLevel: number, trim: Trim) {
+    ValueCell.updateIfChanged(image.source, 'volume');
+    ValueCell.update(image.cornerBuffer, source.corners);
+    ValueCell.update(image.gridPositionBuffer, source.gridPositions);
+    ValueCell.update(image.uvBuffer, source.uvs);
+    ValueCell.updateIfChanged(image.gridTexture, source.texture);
+    if (!Vec3.exactEquals(image.gridDim.ref.value, source.dimensions)) {
+      ValueCell.update(image.gridDim, Vec3.copy(image.gridDim.ref.value, source.dimensions));
+    }
+    if (!Vec3.exactEquals(image.gridStrides.ref.value, source.strides)) {
+      ValueCell.update(image.gridStrides, Vec3.copy(image.gridStrides.ref.value, source.strides));
+    }
+    ValueCell.update(image.gridStepU, Vec3.copy(image.gridStepU.ref.value, source.stepU));
+    ValueCell.update(image.gridStepV, Vec3.copy(image.gridStepV.ref.value, source.stepV));
+    setTrim(image, trim);
+    ValueCell.updateIfChanged(image.isoLevel, isoLevel);
+    ValueCell.updateIfChanged(image.opaque, true);
+    return image;
+  }
+
   export type Trim = {
     type: 0 | 1 | 2 | 3 | 4 | 5;
     center: Vec3;
@@ -143,6 +198,14 @@ namespace Image {
       trimScale: ValueCell.create(trim.scale),
       trimTransform: ValueCell.create(trim.transform),
       isoLevel: ValueCell.create(isoLevel),
+      source: ValueCell.create<Source>('texels'),
+      uvBuffer: ValueCell.create(QuadUvs),
+      gridPositionBuffer: ValueCell.create(new Float32Array(4 * 3)),
+      gridTexture: ValueCell.create(NullGridTexture),
+      gridDim: ValueCell.create(Vec3.create(1, 1, 1)),
+      gridStrides: ValueCell.create(Vec3()),
+      gridStepU: ValueCell.create(Vec3()),
+      gridStepV: ValueCell.create(Vec3()),
       opaque: ValueCell.create(opaque),
       get boundingSphere() {
         const newHash = hashCode(image);
@@ -183,17 +246,26 @@ namespace Image {
     ValueCell.update(image.cornerBuffer, corners);
     ValueCell.update(image.groupTexture, groupTexture);
     ValueCell.update(image.valueTexture, valueTexture);
+    ValueCell.updateIfChanged(image.source, 'texels');
+    ValueCell.updateIfChanged(image.uvBuffer, QuadUvs);
+    ValueCell.updateIfChanged(image.gridTexture, NullGridTexture);
 
+    setTrim(image, trim);
+    ValueCell.updateIfChanged(image.isoLevel, isoLevel);
+    ValueCell.updateIfChanged(image.opaque, opaque);
+    return image;
+  }
+
+  function setTrim(image: Image, trim: Trim) {
     ValueCell.updateIfChanged(image.trimType, trim.type);
     ValueCell.update(image.trimCenter, Vec3.copy(image.trimCenter.ref.value, trim.center));
     ValueCell.update(image.trimRotation, Quat.copy(image.trimRotation.ref.value, trim.rotation));
     ValueCell.update(image.trimScale, Vec3.copy(image.trimScale.ref.value, trim.scale));
     ValueCell.update(image.trimTransform, Mat4.copy(image.trimTransform.ref.value, trim.transform));
-
-    ValueCell.updateIfChanged(image.isoLevel, isoLevel);
-    ValueCell.updateIfChanged(image.opaque, opaque);
-    return image;
   }
+
+  /** the texels' grid texture, a source's let go */
+  const NullGridTexture = createNullTexture();
 
   export function createEmpty(image?: Image): Image {
     const imageTexture = createTextureImage(0, 4, Uint8Array);
@@ -272,8 +344,15 @@ namespace Image {
       ...BaseGeometry.createValues(props, counts),
 
       aPosition: image.cornerBuffer,
-      aUv: ValueCell.create(QuadUvs),
+      aUv: image.uvBuffer,
       elements: ValueCell.create(QuadIndices),
+      dImageSource: image.source,
+      aGridPosition: image.gridPositionBuffer,
+      tGridTex: image.gridTexture,
+      uGridDim: image.gridDim,
+      uGridStrides: image.gridStrides,
+      uGridStepU: image.gridStepU,
+      uGridStepV: image.gridStepV,
 
       // aGroup is used as a vertex index here, group id is in tGroupTex
       aGroup: ValueCell.create(fillSerial(new Float32Array(4))),

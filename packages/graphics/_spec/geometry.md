@@ -39,6 +39,17 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
 - **A frame turns about the middle of the box**, between the outer grid points. Why: half a cell off, a grid one cell
   thick has nothing in its middle.
 - **A pick answers the nearest cell**, the lower one halfway between two layers. Why: it is the cell drawn there.
+- **A slice is drawn from the grid's texture where it can** (`Image.VolumeSource`, `dImageSource`): the same quad, its
+  corners' places in the grid computed in doubles and interpolated, a fragment the cell of its nearest grid point, its
+  value read there (a cubic reading the texels' lattice), coloured uniformly times the value or by its palette (a theme
+  by value gives the palette alone, `direct`); its group the cell's index by the tensor's strides. A moved plane or
+  level writes the corners and a uniform (the builder's `updateGeometry`), no colours, locations or marks made again.
+  Why: a move of 48 ms at 256³ on the CPU takes 0.05 ms.
+- **The image of texels stays** without a context, 3d or filtered half-float textures, for a side over half the largest
+  3d texture, over 512 MB of texture, a space without strides, a periodic volume (its unit cells' parts of the plane), a
+  theme by location, or `tryUseGpu` off; the reason goes to `logGpuFallback`. Why: each lacks what the shader reads.
+- **A slice's pick keeps its cell under instance granularity** (`picksGroupOfInstance`); its marking is the instance's.
+  Why: the cell is the answer, the marks the cost.
 
 ## 4. A grid's texture
 

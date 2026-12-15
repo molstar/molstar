@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -134,6 +135,8 @@ const FeatureDefines: { [k: string]: string | boolean | number } = {
   dVaryingGroup: true,
   dGridTexType: '3d',
   dInterpolation: 'catmulrom',
+  // three textures, the volume's one
+  dImageSource: 'texels',
   dPointStyle: 'fuzzy',
 };
 

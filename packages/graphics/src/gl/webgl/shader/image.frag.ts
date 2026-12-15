@@ -52,6 +52,15 @@ varying vec2 vUv;
 varying float vInstance;
 varying vec3 vPosition;
 
+#if defined(dImageSource_volume)
+    varying vec3 vGridPosition;
+
+    // the value at a place in the grid, a grid point at a texel's centre
+    float gridValue(vec3 p) {
+        return texture(tGridTex, (p + 0.5) / uGridDim).r;
+    }
+#endif
+
 #if defined(dInterpolation_catmulrom) || defined(dInterpolation_mitchell) || defined(dInterpolation_bspline)
     #define dInterpolation_cubic
 #endif
@@ -99,6 +108,23 @@ varying vec3 vPosition;
         }
     #endif
 
+    #if defined(dImageSource_volume)
+        // 4 × 4 reads around the fragment along the lattice's steps, weighted as the texels' (\`biCubic\`)
+        float gridCubic(vec3 p, vec2 uv) {
+            vec2 f = fract(uv);
+            float nSum = 0.0;
+            float nDenom = 0.0;
+            for (float m = -1.0; m <= 2.0; ++m) {
+                for (float n = -1.0; n <= 2.0; ++n) {
+                    float c = abs(cubicFilter(m - f.x) * cubicFilter(n - f.y));
+                    nSum += gridValue(p + (m - f.x) * uGridStepU + (n - f.y) * uGridStepV) * c;
+                    nDenom += c;
+                }
+            }
+            return nSum / nDenom;
+        }
+    #endif
+
     vec4 biCubic(sampler2D tex, vec2 texCoord) {
         vec2 texelSize = 1.0 / uImageTexDim;
         texCoord -= texelSize / 2.0;
@@ -123,35 +149,60 @@ void main() {
     ${fade_lod}
     ${clip_pixel}
 
-    #if defined(dInterpolation_cubic)
-        #ifdef dUsePalette
-            vec4 material = texture2D(tImageTex, vUv);
-            if (material.rgb != vec3(1.0)) {
-                material = biCubic(tImageTex, vUv);
-            }
+    #if defined(dImageSource_volume)
+        // the cell of the nearest grid point, the lower halfway between two (a plane through the middle of an even
+        // grid); none outside the box of the cells
+        vec3 cell = floor(vGridPosition + 0.5 - 1e-3);
+        if (any(lessThan(cell, vec3(0.0))) || any(greaterThan(cell, uGridDim - 1.0))) discard;
+        #if defined(dInterpolation_cubic)
+            float value = gridCubic(vGridPosition, vUv);
         #else
-            vec4 material = biCubic(tImageTex, vUv);
+            float value = gridValue(cell);
         #endif
+        if (value < uIsoLevel) discard;
+
+        #if defined(dColorType_direct) && defined(dUsePalette)
+            float paletteValue = (value - uPaletteDomain[0]) / (uPaletteDomain[1] - uPaletteDomain[0]);
+            vec4 material = vec4(texture2D(tPalette, vec2(clamp(paletteValue, 0.0, 1.0), 0.0)).rgb, uAlpha);
+        #else
+            vec4 material = vec4(uColor * clamp(value, 0.0, 1.0), uAlpha);
+        #endif
+
+        float fragmentDepth = gl_FragCoord.z;
+
+        ivec3 gridPoint = ivec3(cell) * uGridStrides;
+        GroupId group = gridPoint.x + gridPoint.y + gridPoint.z;
     #else
-        vec4 material = texture2D(tImageTex, vUv);
+        #if defined(dInterpolation_cubic)
+            #ifdef dUsePalette
+                vec4 material = texture2D(tImageTex, vUv);
+                if (material.rgb != vec3(1.0)) {
+                    material = biCubic(tImageTex, vUv);
+                }
+            #else
+                vec4 material = biCubic(tImageTex, vUv);
+            #endif
+        #else
+            vec4 material = texture2D(tImageTex, vUv);
+        #endif
+
+        if (uIsoLevel >= 0.0) {
+            if (texture2D(tValueTex, vUv).r < uIsoLevel) discard;
+
+            material.a = uAlpha;
+        } else {
+            if (material.a == 0.0) discard;
+            // an alpha of 1 interpolated may round below it (texels are in steps of 1/255)
+            if (material.a > 0.998) material.a = 1.0;
+
+            material.a *= uAlpha;
+        }
+
+        float fragmentDepth = gl_FragCoord.z;
+
+        // the group in four bytes (id + 1, the top byte in alpha), -1 where none; the data index an integer (WebGL2)
+        GroupId group = unpackGroupId(texture2D(tGroupTex, vUv));
     #endif
-
-    if (uIsoLevel >= 0.0) {
-        if (texture2D(tValueTex, vUv).r < uIsoLevel) discard;
-
-        material.a = uAlpha;
-    } else {
-        if (material.a == 0.0) discard;
-        // an alpha of 1 interpolated may round below it (texels are in steps of 1/255)
-        if (material.a > 0.998) material.a = 1.0;
-
-        material.a *= uAlpha;
-    }
-
-    float fragmentDepth = gl_FragCoord.z;
-
-    // the group in four bytes (id + 1, the top byte in alpha), -1 where none; the data index an integer (WebGL2)
-    GroupId group = unpackGroupId(texture2D(tGroupTex, vUv));
     #if __VERSION__ == 100
         float dataIndex = uInstanceGranularity ? vInstance : vInstance * float(uGroupCount) + group;
     #else
@@ -240,7 +291,7 @@ void main() {
     #elif defined(dRenderVariant_emissive)
         gl_FragColor = vec4(emissive);
     #elif defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
-        #ifdef dUsePalette
+        #if defined(dUsePalette) && !defined(dImageSource_volume)
             if (material.rgb == vec3(1.0)) {
                 material.rgb = uPaletteDefault;
             } else {

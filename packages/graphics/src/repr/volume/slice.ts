@@ -12,7 +12,7 @@ import type { ThemeRegistryContext, Theme } from '@molstar/graphics/theme/theme'
 import { Grid, Volume } from '@molstar/model/model/volume';
 import { VolumeRepresentation, VolumeRepresentationProvider } from './representation.js';
 import { PositionLocation } from '@molstar/graphics/geo/util/location-iterator';
-import type { VisualUpdateState } from '../util.js';
+import { logGpuFallback, type VisualUpdateState } from '../util.js';
 import type { RepresentationContext, RepresentationParamsGetter } from '../representation.js';
 import type { VisualContext } from '../visual.js';
 import { PickingId } from '@molstar/graphics/geo/geometry/picking';
@@ -33,6 +33,9 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Interval } from '@molstar/core/data/int/interval';
 import { VolumeVisual } from './visual.js';
 import { cantorPairing } from '@molstar/core/data/util/hash-functions';
+import { Tensor } from '@molstar/core/math/linear-algebra/tensor';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { acquireGridTexture, type GridTexture } from './grid-texture.js';
 
 export const SliceParams = {
   ...Image.Params,
@@ -87,6 +90,9 @@ export const SliceParams = {
     },
     { isExpanded: true, hideIf: (p) => p.mode !== 'plane' },
   ),
+  tryUseGpu: PD.Boolean(true, {
+    description: "Draw from the grid's texture on the GPU where it can: a moved plane then makes no image.",
+  }),
 };
 export type SliceParams = typeof SliceParams;
 export type SliceProps = PD.Values<SliceParams>;
@@ -124,6 +130,153 @@ export async function createImage(
   props: SliceProps,
   image?: Image,
 ): Promise<Image> {
+  const reason = getGpuFallback(volume, props, theme, ctx.graphics);
+  if (!reason) return createVolumeImage(ctx, volume, props, image);
+  if (props.tryUseGpu) logGpuFallback('Volume slice', reason);
+  const result = await createTexelImage(ctx, volume, key, theme, props, image);
+  releaseGridTexture(result);
+  return result;
+}
+
+/** The most bytes of a grid's texture (1024 × 1024 × 256 half floats): past it the image is made on the CPU */
+const MaxGridTextureBytes = 512 * 1024 * 1024;
+
+/** Why the slice is not drawn from the grid's texture (`Image.VolumeSource`), undefined where it is */
+export function getGpuFallback(
+  volume: Volume,
+  props: Pick<SliceProps, 'tryUseGpu'>,
+  theme: Theme,
+  graphics: GraphicsContext | undefined,
+): string | undefined {
+  if (!props.tryUseGpu) return 'tryUseGpu is off';
+  if (!graphics) return 'no graphics context';
+  const { capabilities, resources } = graphics;
+  if (!capabilities.texture3d) return 'no 3d textures';
+  if (!capabilities.halfFloatTexture || !capabilities.halfFloatTextureLinear) return 'no filtered half-float textures';
+  // its instances are unit cells, each drawing its part of the plane: not done from the texture
+  if (Volume.getPeriodicRange(volume)) return 'a periodic volume';
+  const { space } = volume.grid.cells;
+  const [nx, ny, nz] = space.dimensions;
+  if (Math.max(nx, ny, nz) > resources.limits.max3dTextureSize / 2) return 'a side over half the largest 3d texture';
+  if (2 * nx * ny * nz > MaxGridTextureBytes) return 'a texture over 512 MB';
+  if (!Tensor.strides(space)) return 'a grid without strides';
+  const { granularity } = theme.color;
+  if (granularity !== 'uniform' && !(granularity === 'direct' && theme.color.palette)) {
+    return 'a color theme other than uniform or by value';
+  }
+  return undefined;
+}
+
+/** The grid's texture an image drawing it holds (`acquireGridTexture`) */
+const heldTextures = new WeakMap<Image, GridTexture>();
+
+function releaseGridTexture(image: Image) {
+  heldTextures.get(image)?.release();
+  heldTextures.delete(image);
+}
+
+async function createVolumeImage(ctx: VisualContext, volume: Volume, props: SliceProps, image?: Image) {
+  const held = await acquireGridTexture(ctx.runtime, ctx.graphics!, volume.grid, 'halfFloat');
+  // the texels' let go
+  const im = image && image.source.ref.value === 'volume' ? image : Image.createEmpty(image);
+  setVolumeSource(im, volume, props, held.texture);
+  // the one before let go once its cell has the new one
+  releaseGridTexture(im);
+  heldTextures.set(im, held);
+  return im;
+}
+
+/** Moves the plane of an image drawn from the grid's texture, or sets its level; false for an image of texels */
+function updateVolumeImage(volume: Volume, props: SliceProps, image: Image) {
+  const held = heldTextures.get(image);
+  if (!held || image.source.ref.value !== 'volume') return false;
+  setVolumeSource(image, volume, props, held.texture);
+  return true;
+}
+
+function setVolumeSource(image: Image, volume: Volume, props: SliceProps, texture: GridTexture['texture']) {
+  const { grid } = volume;
+  const { stats } = grid;
+  const isoLevel = clamp(
+    normalize(Volume.IsoValue.toAbsolute(props.isoValue, stats).absoluteValue, stats.min, stats.max),
+    0,
+    1,
+  );
+  Image.setVolumeSource(image, getVolumeSource(grid, props, texture), isoLevel, Image.createEmptyTrim());
+  image.setBoundingSphere(getSliceBox(grid).sphere);
+  // picked and marked by cell (`createVolumeCellLocationIterator`)
+  delete image.meta.mapping;
+}
+
+/**
+ * The quad of the plane, its corners' places in the grid (in doubles, then stored) and in the lattice of the in-plane
+ * reads: in grid mode the layer's cells, a grid point at each integer; else the square of the texels' image, a read at
+ * each of its texels' centres (`getSamplingInfo`: a smallest cell edge apart, or more past `MaxImageSize`)
+ */
+function getVolumeSource(grid: Grid, props: SliceProps, texture: GridTexture['texture']): Image.VolumeSource {
+  const gridToCartn = Grid.getGridToCartesianTransform(grid);
+  const cartnToGrid = Mat4.invert(Mat4(), gridToCartn);
+  const dimensions = Vec3.clone(grid.cells.space.dimensions as Vec3);
+  const strides = Vec3.clone(Tensor.strides(grid.cells.space)! as unknown as Vec3);
+
+  const corners = new Float32Array(12);
+  const gridPositions = new Float32Array(12);
+  const uvs = new Float32Array(8);
+  const stepU = Vec3();
+  const stepV = Vec3();
+  const p = Vec3();
+  const g = Vec3();
+
+  if (props.mode === 'grid') {
+    const dim = props.dimension.name;
+    const positions = getGridCorners(dim, getSliceInfo(grid, props));
+    // the in-plane axes: the other two
+    const [u, v] = dim === 'x' || dim === 'relativeX' ? [1, 2] : dim === 'y' || dim === 'relativeY' ? [0, 2] : [0, 1];
+    stepU[u] = 1;
+    stepV[v] = 1;
+    for (let i = 0; i < 4; ++i) {
+      Vec3.fromArray(g, positions, 3 * i);
+      Vec3.toArray(g, gridPositions, 3 * i);
+      Vec3.toArray(Vec3.transformMat4(p, g, gridToCartn), corners, 3 * i);
+      uvs[2 * i] = g[u];
+      uvs[2 * i + 1] = g[v];
+    }
+  } else {
+    const { m, point } = getPlaneRotation(grid, props);
+    const { m: placed, width: size } = getSamplingInfo(grid, m, point);
+    const side = Vec3.magnitude(Vec3.create(placed[0], placed[1], placed[2]));
+    const step = side / size;
+    const center = Mat4.getTranslation(Vec3(), placed);
+    const centerInGrid = Vec3.transformMat4(Vec3(), center, cartnToGrid);
+    const axisStep = (out: Vec3, column: number) => {
+      const axis = Vec3.create(placed[column], placed[column + 1], placed[column + 2]);
+      Vec3.scaleAndAdd(p, center, axis, step / side);
+      return Vec3.sub(out, Vec3.transformMat4(out, p, cartnToGrid), centerInGrid);
+    };
+    axisStep(stepU, 0);
+    axisStep(stepV, 4);
+    const local = [-0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5];
+    for (let i = 0; i < 4; ++i) {
+      Vec3.transformMat4(p, Vec3.set(g, local[2 * i], local[2 * i + 1], 0), placed);
+      Vec3.toArray(p, corners, 3 * i);
+      Vec3.toArray(Vec3.transformMat4(g, p, cartnToGrid), gridPositions, 3 * i);
+      // a lattice point at each texel's centre
+      uvs[2 * i] = (local[2 * i] + 0.5) * size - 0.5;
+      uvs[2 * i + 1] = (local[2 * i + 1] + 0.5) * size - 0.5;
+    }
+  }
+
+  return { texture, dimensions, strides, corners, gridPositions, uvs, stepU, stepV };
+}
+
+async function createTexelImage(
+  ctx: VisualContext,
+  volume: Volume,
+  key: number,
+  theme: Theme,
+  props: SliceProps,
+  image?: Image,
+): Promise<Image> {
   const periodicRange = Volume.getPeriodicRange(volume);
   if (periodicRange) {
     const { min, max } = periodicRange;
@@ -131,14 +284,28 @@ export async function createImage(
   }
   switch (props.mode) {
     case 'frame':
-      return createFrameImage(ctx, volume, key, theme, props, image);
+    case 'plane':
+      return createPlaneImage(volume, theme, props, image);
     case 'grid':
       return createGridImage(ctx, volume, key, theme, props, image);
-    case 'plane':
-      return createPlaneImage(ctx, volume, key, theme, props, image);
     default:
       assertUnreachable(props.mode);
   }
+}
+
+/**
+ * The colour of a texel by its value normalized by the grid's min and max: a theme by value without colours by location
+ * (`direct`, the provider listing `direct-location`) as the index into its palette over its normalized domain
+ */
+function getTexelColor(theme: Theme) {
+  const { granularity, palette } = theme.color;
+  if (granularity === 'direct' && palette) {
+    const [d0, d1] = palette.domain ?? [0, 1];
+    return (_location: PositionLocation, value: number) =>
+      (clamp((value - d0) / (d1 - d0), 0, 1) * ColorTheme.PaletteScale) as Color;
+  }
+  const color = 'color' in theme.color && theme.color.color ? theme.color.color : () => Color(0xffffff);
+  return (location: PositionLocation, _value: number) => color(location, false);
 }
 
 //
@@ -224,7 +391,7 @@ function getSampledImage(
   const { min, max } = stats;
 
   const isUniform = theme.color.granularity === 'uniform';
-  const color = 'color' in theme.color && theme.color.color ? theme.color.color : () => Color(0xffffff);
+  const color = getTexelColor(theme);
 
   const v = Vec3();
 
@@ -280,10 +447,8 @@ function getSampledImage(
       }
 
       Vec3.copy(pl.position, v);
-      const c = color(pl, false);
-      Color.toArray(c, imageArray, i4);
-
       const val = normalize(getTrilinearlyInterpolated(v), min, max);
+      Color.toArray(color(pl, val), imageArray, i4);
       if (isUniform) {
         imageArray[i4] *= val;
         imageArray[i4 + 1] *= val;
@@ -345,18 +510,16 @@ function getSampledImage(
   return im;
 }
 
-async function createFrameImage(
-  ctx: VisualContext,
-  volume: Volume,
-  key: number,
-  theme: Theme,
-  props: SliceProps,
-  image?: Image,
-): Promise<Image> {
-  const { axis, rotation, offset, isoValue } = props;
+/** Frame and plane modes: the rotation whose z axis is the plane's normal, and a point of the plane */
+function getPlaneRotation(grid: Grid, props: SliceProps): { m: Mat4; point: Vec3 } {
+  if (props.mode === 'plane') {
+    const { point, normal } = props.plane;
+    return { m: Mat4.fromPlane(Mat4(), Vec3.normalize(Vec3(), normal), point), point };
+  }
+  const { axis, rotation, offset } = props;
 
-  const gridToCartn = Grid.getGridToCartesianTransform(volume.grid);
-  const [a, b, c] = volume.grid.cells.space.dimensions;
+  const gridToCartn = Grid.getGridToCartesianTransform(grid);
+  const [a, b, c] = grid.cells.space.dimensions;
 
   const dirA = Vec3.create(a, 0, 0);
   const dirB = Vec3.create(0, b, 0);
@@ -411,25 +574,12 @@ async function createFrameImage(
   Mat4.targetTo(m, center, Vec3.add(Vec3(), center, major), minor);
   Mat4.mul(m, m, Mat4.rotY90);
 
-  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), isoValue, image);
+  return { m, point };
 }
 
-async function createPlaneImage(
-  ctx: VisualContext,
-  volume: Volume,
-  key: number,
-  theme: Theme,
-  props: SliceProps,
-  image?: Image,
-): Promise<Image> {
-  const {
-    plane: { point, normal },
-    isoValue,
-  } = props;
-
-  const m = Mat4.fromPlane(Mat4(), Vec3.normalize(Vec3(), normal), point);
-
-  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), isoValue, image);
+function createPlaneImage(volume: Volume, theme: Theme, props: SliceProps, image?: Image): Image {
+  const { m, point } = getPlaneRotation(volume.grid, props);
+  return getSampledImage(volume, theme, getSamplingInfo(volume.grid, m, point), props.isoValue, image);
 }
 
 async function createGridImage(
@@ -452,19 +602,11 @@ async function createGridImage(
   const { min, max } = stats;
 
   const isUniform = theme.color.granularity === 'uniform';
-  const color = 'color' in theme.color && theme.color.color ? theme.color.color : () => Color(0xffffff);
+  const color = getTexelColor(theme);
 
-  const { width, height, x, y, z, x0, y0, z0, nx, ny, nz } = getSliceInfo(volume.grid, props);
-
-  // half a cell around the outer grid points: a texel's centre, half a texel in, is its cell's point
-  const [x1, y1, z1] = [x - 0.5, y - 0.5, z - 0.5];
-  const corners = new Float32Array(
-    dim === 'x' || dim === 'relativeX'
-      ? [x, -0.5, -0.5, x, y1, -0.5, x, -0.5, z1, x, y1, z1]
-      : dim === 'y' || dim === 'relativeY'
-        ? [-0.5, y, -0.5, x1, y, -0.5, -0.5, y, z1, x1, y, z1]
-        : [-0.5, -0.5, z, -0.5, y1, z, x1, -0.5, z, x1, y1, z],
-  );
+  const info = getSliceInfo(volume.grid, props);
+  const { width, height, x0, y0, z0, nx, ny, nz } = info;
+  const corners = getGridCorners(dim, info);
 
   const imageArray = new Uint8Array(width * height * 4);
   const groupArray = new Uint8Array(width * height * 4);
@@ -489,9 +631,8 @@ async function createGridImage(
 
         Vec3.set(l.position, ix, iy, iz);
         Vec3.transformMat4(l.position, l.position, gridToCartn);
-        Color.toArray(color(l, false), imageArray, i4);
-
         const val = normalize(space.get(data, ix, iy, iz), min, max);
+        Color.toArray(color(l, val), imageArray, i4);
         if (isUniform) {
           imageArray[i4] *= val;
           imageArray[i4 + 1] *= val;
@@ -544,6 +685,22 @@ async function createGridImage(
 }
 
 //
+
+/**
+ * The corners of a grid slice in grid coordinates: the layer's cells, half a cell around the outer grid points (a
+ * texel's centre, half a texel in, is its cell's point)
+ */
+function getGridCorners(dim: SliceProps['dimension']['name'], info: { x: number; y: number; z: number }) {
+  const { x, y, z } = info;
+  const [x1, y1, z1] = [x - 0.5, y - 0.5, z - 0.5];
+  return new Float32Array(
+    dim === 'x' || dim === 'relativeX'
+      ? [x, -0.5, -0.5, x, y1, -0.5, x, -0.5, z1, x, y1, z1]
+      : dim === 'y' || dim === 'relativeY'
+        ? [-0.5, y, -0.5, x1, y, -0.5, -0.5, y, z1, x1, y, z1]
+        : [-0.5, -0.5, z, -0.5, y1, z, x1, -0.5, z, x1, y1, z],
+  );
+}
 
 function getRelativeIndex(dim: number, index: number) {
   return clamp(Math.round((dim - 1) * index), 0, dim - 1);
@@ -743,6 +900,13 @@ export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
     {
       defaultProps: PD.getDefaultValues(SliceParams),
       createGeometry: createImage,
+      updateGeometry: (volume, _key, _theme, props, image) => updateVolumeImage(volume, props, image),
+      dispose: releaseGridTexture,
+      // both sources, the volume's where 3d textures are
+      signatureDefines: (_props, graphics) => ({
+        dImageSource: graphics && !graphics.capabilities.texture3d ? ['texels'] : ['texels', 'volume'],
+      }),
+      picksGroupOfInstance: true,
       createLocationIterator: createVolumeSliceCellLocationIterator,
       getLoci: getSliceLoci,
       eachLocation: eachSlice,
@@ -755,7 +919,8 @@ export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
         newTheme: Theme,
         currentTheme: Theme,
       ) => {
-        state.createGeometry =
+        // the plane and the level: drawn from the texture, its cells written (`updateGeometry`), else a new image
+        state.updateGeometry =
           newProps.dimension.name !== currentProps.dimension.name ||
           newProps.dimension.params !== currentProps.dimension.params ||
           newProps.mode !== currentProps.mode ||
@@ -765,7 +930,10 @@ export function SliceVisual(materialId: number): VolumeVisual<SliceParams> {
           newProps.axis !== currentProps.axis ||
           !Vec3.equals(newProps.plane.point, currentProps.plane.point) ||
           !Vec3.equals(newProps.plane.normal, currentProps.plane.normal) ||
-          !Volume.IsoValue.areSame(newProps.isoValue, currentProps.isoValue, newVolume.grid.stats) ||
+          !Volume.IsoValue.areSame(newProps.isoValue, currentProps.isoValue, newVolume.grid.stats);
+        // what may change the source
+        state.createGeometry =
+          newProps.tryUseGpu !== currentProps.tryUseGpu ||
           !ColorTheme.areEqual(newTheme.color, currentTheme.color) ||
           !Volume.areInstanceTransformsEqual(newVolume, currentVolume);
       },
@@ -791,5 +959,7 @@ export const SliceRepresentationProvider = VolumeRepresentationProvider({
   defaultValues: PD.getDefaultValues(SliceParams),
   defaultColorTheme: { name: 'uniform' },
   defaultSizeTheme: { name: 'uniform' },
+  // a theme by value gives its palette alone (\`direct\`), drawn from the texture or by the image's texels
+  locationKinds: ['position-location', 'direct-location'],
   isApplicable: (volume: Volume) => !Volume.isEmpty(volume) && !Volume.Segmentation.get(volume),
 });
