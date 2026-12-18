@@ -45,9 +45,16 @@ ATOM 5 C CA GLY D 3 1 0.0 15.0 0.0 1 D 1 ? ? ? ?
 
 async function getStructure() {
   const parsed = await CIF.parseText(Cif).run();
-  if (parsed.isError) throw new Error(parsed.message);
-  const model = (await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run()).representative;
-  await SIFTSMapping.Provider.attach({ runtime: SyncRuntimeContext, assetManager: new DefaultAssetManager() }, model);
+  if (parsed.isError) {
+    throw new Error(parsed.message);
+  }
+
+  const trajectory = await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run();
+  const model = trajectory.representative;
+
+  const context = { runtime: SyncRuntimeContext, assetManager: new DefaultAssetManager() };
+  await SIFTSMapping.Provider.attach(context, model);
+
   return Structure.ofModel(model);
 }
 
@@ -57,14 +64,30 @@ function createTheme(structure: Structure, props = DefaultProps) {
   return SIFTSMappingColorThemeProvider.factory({ structure }, props);
 }
 
-function unitOfChain(structure: Structure, asymId: string) {
-  const { label_asym_id } = structure.model.atomicHierarchy.chains;
-  return structure.units.find((u) => label_asym_id.value(u.chainIndex[u.elements[0]]) === asymId)!;
+/** The rows of the theme's legend, which must be a table legend. */
+function getLegendTable(theme: ReturnType<typeof createTheme>) {
+  const legend = theme.legend;
+  if (legend?.kind !== 'table-legend') {
+    throw new Error(`Expected a table legend, got ${legend?.kind}`);
+  }
+
+  return legend.table;
 }
 
-function colorOfChain(structure: Structure, theme: ReturnType<typeof createTheme>, asymId: string) {
-  const unit = unitOfChain(structure, asymId);
-  return theme.color(StructureElement.Location.create(structure, unit, unit.elements[0]), false);
+function getChainUnit(structure: Structure, asymId: string) {
+  const chainAsymIds = structure.model.atomicHierarchy.chains.label_asym_id;
+
+  return structure.units.find((unit) => {
+    const chainIndex = unit.chainIndex[unit.elements[0]];
+    return chainAsymIds.value(chainIndex) === asymId;
+  })!;
+}
+
+function getChainColor(structure: Structure, theme: ReturnType<typeof createTheme>, asymId: string) {
+  const unit = getChainUnit(structure, asymId);
+  const firstAtom = StructureElement.Location.create(structure, unit, unit.elements[0]);
+
+  return theme.color(firstAtom, false);
 }
 
 describe('SIFTS mapping color theme legend', () => {
@@ -72,41 +95,41 @@ describe('SIFTS mapping color theme legend', () => {
     const structure = await getStructure();
     const theme = createTheme(structure);
 
-    expect(theme.legend?.kind).toBe('table-legend');
-    if (theme.legend?.kind !== 'table-legend') return;
-    expect(theme.legend.table).toEqual([
-      ['P69905', colorOfChain(structure, theme, 'A')],
-      ['P68871', colorOfChain(structure, theme, 'B')],
+    expect(getLegendTable(theme)).toEqual([
+      ['P69905', getChainColor(structure, theme, 'A')],
+      ['P68871', getChainColor(structure, theme, 'B')],
     ]);
-    expect(colorOfChain(structure, theme, 'C')).toBe(colorOfChain(structure, theme, 'A'));
+
+    // chain C is a second copy of chain A's protein
+    expect(getChainColor(structure, theme, 'C')).toBe(getChainColor(structure, theme, 'A'));
   });
 
   it('lists only the accessions of the residues in the structure', async () => {
     const structure = await getStructure();
-    const child = Structure.create([unitOfChain(structure, 'B')], { parent: structure });
-    const theme = createTheme(child);
+    const chainB = Structure.create([getChainUnit(structure, 'B')], { parent: structure });
 
-    expect(theme.legend?.kind).toBe('table-legend');
-    if (theme.legend?.kind !== 'table-legend') return;
-    expect(theme.legend.table.map(([label]) => label)).toEqual(['P68871']);
+    const theme = createTheme(chainB);
+
+    const labels = getLegendTable(theme).map(([label]) => label);
+    expect(labels).toEqual(['P68871']);
   });
 
   it('has no legend when no residue is mapped', async () => {
     const structure = await getStructure();
-    const theme = createTheme(Structure.create([unitOfChain(structure, 'D')], { parent: structure }));
+    const chainD = Structure.create([getChainUnit(structure, 'D')], { parent: structure });
+
+    const theme = createTheme(chainD);
+
     expect(theme.legend).toBeUndefined();
   });
 
   it('puts accessions that share a palette color in one row', async () => {
     const structure = await getStructure();
     const red = Color(0xff0000);
-    const theme = createTheme(structure, {
-      ...DefaultProps,
-      palette: { name: 'colors', params: { list: { kind: 'set', colors: [red] } } },
-    });
+    const oneColorPalette = { name: 'colors' as const, params: { list: { kind: 'set' as const, colors: [red] } } };
 
-    expect(theme.legend?.kind).toBe('table-legend');
-    if (theme.legend?.kind !== 'table-legend') return;
-    expect(theme.legend.table).toEqual([['P69905, P68871', red]]);
+    const theme = createTheme(structure, { ...DefaultProps, palette: oneColorPalette });
+
+    expect(getLegendTable(theme)).toEqual([['P69905, P68871', red]]);
   });
 });

@@ -32,35 +32,64 @@ export function getSIFTSMappingColorThemeParams(ctx: ThemeDataContext) {
   return SIFTSMappingColorThemeParams; // TODO return copy
 }
 
-/** Accessions mapped to the atomic residues of a structure, in the order they first appear. */
+/**
+ * The accessions mapped to the atomic residues of a structure, in the order they first appear.
+ */
 function getStructureAccessions(structure: Structure): string[] {
   const accessions = new Set<string>();
-  // the units of a symmetry group share their model and elements: one per group is enough
-  for (const { units } of structure.unitSymmetryGroups) {
-    const unit = units[0];
-    if (!Unit.isAtomic(unit)) continue;
-    const mapping = SIFTSMapping.Provider.get(unit.model).value;
-    if (!mapping) continue;
 
-    const residueIt = Segmentation.transientSegments(unit.model.atomicHierarchy.residueAtomSegments, unit.elements);
-    while (residueIt.hasNext) {
-      const acc = mapping.accession[residueIt.move().index];
-      if (acc) accessions.add(acc);
+  // The units of a symmetry group share their model and their elements, so one unit per group is enough.
+  for (const group of structure.unitSymmetryGroups) {
+    const unit = group.units[0];
+    if (!Unit.isAtomic(unit)) {
+      continue;
+    }
+
+    const mapping = SIFTSMapping.Provider.get(unit.model).value;
+    if (!mapping) {
+      continue;
+    }
+
+    const residueSegments = unit.model.atomicHierarchy.residueAtomSegments;
+    const residues = Segmentation.transientSegments(residueSegments, unit.elements);
+
+    while (residues.hasNext) {
+      const residueIndex = residues.move().index;
+      const accession = mapping.accession[residueIndex];
+
+      if (accession) {
+        accessions.add(accession);
+      }
     }
   }
+
   return Array.from(accessions);
 }
 
-/** One row per color; accessions that share a color (a palette shorter than their count) share its row. */
-function getLegend(accessions: string[], getColor: (acc: string) => Color): TableLegend {
-  const rows = new Map<Color, string[]>();
-  for (const acc of accessions) {
-    const color = getColor(acc);
-    const row = rows.get(color);
-    if (row) row.push(acc);
-    else rows.set(color, [acc]);
+/**
+ * A legend with one row per color. When the palette has fewer colors than there are accessions,
+ * the accessions that end up with the same color share its row.
+ */
+function getLegend(accessions: string[], getAccessionColor: (accession: string) => Color): TableLegend {
+  const accessionsByColor = new Map<Color, string[]>();
+
+  for (const accession of accessions) {
+    const color = getAccessionColor(accession);
+    const accessionsWithColor = accessionsByColor.get(color);
+
+    if (accessionsWithColor) {
+      accessionsWithColor.push(accession);
+    } else {
+      accessionsByColor.set(color, [accession]);
+    }
   }
-  return TableLegend(Array.from(rows, ([color, labels]) => [labels.join(', '), color]));
+
+  const rows: [string, Color][] = [];
+  for (const [color, accessionsWithColor] of accessionsByColor) {
+    rows.push([accessionsWithColor.join(', '), color]);
+  }
+
+  return TableLegend(rows);
 }
 
 export function SIFTSMappingColorTheme(
@@ -84,22 +113,30 @@ export function SIFTSMappingColorTheme(
     const palette = getPalette(globalAccessionMap.size + 1, props, { valueLabel: (i) => `${i}` });
     const colorMap = new Map<string, Color>();
 
-    const getAccessionColor = (acc: string) => {
-      if (colorMap.has(acc)) return colorMap.get(acc)!;
+    const getAccessionColor = (accession: string) => {
+      const knownColor = colorMap.get(accession);
+      if (knownColor !== undefined) {
+        return knownColor;
+      }
 
-      const color = palette.color(globalAccessionMap.get(acc)!);
-      colorMap.set(acc, color);
+      const color = palette.color(globalAccessionMap.get(accession)!);
+      colorMap.set(accession, color);
       return color;
     };
 
     const getColor = (location: StructureElement.Location) => {
-      const key = SIFTSMapping.getKey(location);
-      if (!key) return DefaultColor;
-      return getAccessionColor(key);
+      const accession = SIFTSMapping.getKey(location);
+      if (!accession) {
+        return DefaultColor;
+      }
+
+      return getAccessionColor(accession);
     };
 
     const accessions = getStructureAccessions(ctx.structure);
-    if (accessions.length > 0) legend = getLegend(accessions, getAccessionColor);
+    if (accessions.length > 0) {
+      legend = getLegend(accessions, getAccessionColor);
+    }
 
     color = (location: Location): Color => {
       if (StructureElement.Location.is(location) && Unit.isAtomic(location.unit)) {
