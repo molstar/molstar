@@ -11,14 +11,11 @@ import type { CommandItem } from '../commands/items.js';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
-  cancelFrameCallback,
   DomHost,
   deepActiveElement,
   For,
-  observeResize,
   on,
   onCleanup,
-  requestFrameCallback,
   rovingFocus,
   Show,
   setAttr,
