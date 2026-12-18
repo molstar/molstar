@@ -792,6 +792,8 @@ export function checkDataNode(
       const length = systemOf('target')?.length;
       if (isColumn(values) && length !== undefined && (values as ArrayLike<number>).length !== length)
         say('seq.lang.values.length', 'There is not one value per position', 'values');
+      // inline values over an assembly name each value's sequence, as a matrix's items do
+      if (isColumn(values)) names('target', n.params!, 'name', undefined, (values as ArrayLike<number>).length);
       break;
     }
     case 'map': {

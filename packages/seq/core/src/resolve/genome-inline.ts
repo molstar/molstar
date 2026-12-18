@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Inline pairs, grids and matrices over an assembly (_spec/README.md "Resolve", Assemblies: data over an assembly), in
-// the genome chunk: each row's sequences by its name columns (`a_name`/`b_name`, `x_name`/`y_name`, `name`) through
+// Inline pairs, grids, matrices and values over an assembly (_spec/README.md "Resolve", Assemblies: data over an
+// assembly), in the genome chunk: each row's sequences by its name columns (`a_name`/`b_name`, `x_name`/`y_name`, `name`) through
 // the names rule, a side on a sequence its own system. Pairs are held, as a complex's links are: each end on its
 // sequence's unit (`PairsData.aUnit`, `bUnit` over the entry's `units`), every column kept, binned by the pairs level
-// in the reader (region-reads "Held pairs get the same levels"). Grids and matrices are split by sequence (a sequence
-// pair's values one grid, a sequence's items its positions in order) into one inline `seq` source over every system
+// in the reader (region-reads "Held pairs get the same levels"). Grids, matrices and values are split by sequence (a
+// sequence pair's values one grid, a sequence's items or values its positions in order) into one inline `seq` source over every system
 // named, each system named by its address: the same access plan a source gets. Nothing is dropped silently: names the
 // assembly lacks, rows naming none and ends past a sequence's length are counted and said once (EC-189).
 
@@ -114,7 +114,9 @@ export function inlineOverAssembly(
     const built: { data: SeqData; sizes?: readonly string[] } =
       kind === 'grid'
         ? gridBySystem(at.node, sides, said, length, order)
-        : matrixBySystem(at.node, sides[0], said, length, order, states ?? 0);
+        : kind === 'values'
+          ? valuesBySystem(at.node, sides[0], said, length, order)
+          : matrixBySystem(at.node, sides[0], said, length, order, states ?? 0);
     const shape = kind as Shape;
     const source = { address: at.address, format: 'seq', value: seqToValue(built.data) };
     const bySystem = new Map<string, AccessPlan>();
@@ -133,7 +135,7 @@ export function inlineOverAssembly(
   }
   const say = (code: 'seq.resolve.assembly.name' | 'seq.resolve.assembly.bounds', message: string) =>
     issues.push(issueOf(GenomeIssues, code, message, { address: at.address, hint: GenomeIssues.codes[code].hint }));
-  const what = kind === 'matrix' ? 'items' : kind === 'grid' ? 'values' : 'rows';
+  const what = kind === 'matrix' ? 'items' : kind === 'grid' || kind === 'values' ? 'values' : 'rows';
   if (said.unknown.size)
     say(
       'seq.resolve.assembly.name',
@@ -277,6 +279,46 @@ function gridBySystem(
  * inline items; an item's key its index in the node, so two sequences' items are never one. Items past a sequence's
  * length are left out, counted.
  */
+/**
+ * Values: a sequence's values (in the node's order, by their `name`) its positions in order from its start, a
+ * `positions` table a system; values past a sequence's length left out, counted. Their coarse levels are the store's
+ * summaries (one level served, as any inline values).
+ */
+function valuesBySystem(
+  node: Node,
+  side: InlineSide,
+  said: Said,
+  length: (s: string) => number,
+  order: (names: Iterable<string>) => string[],
+) {
+  const values = isColumn(p(node, 'values')) ? (p(node, 'values') as unknown as Float32Array) : new Float32Array(0);
+  const valueNames = names(p(node, 'name'));
+  const bySystem = new Map<string, number[]>();
+  for (let i = 0; i < values.length; i++) {
+    const s = systemOn(side, nameAt(valueNames, i), i, said);
+    if (s === undefined) continue;
+    let g = bySystem.get(s);
+    if (!g) bySystem.set(s, (g = []));
+    if (g.length < length(s)) g.push(i);
+    else said.past++;
+  }
+  const shapes: ShapeInfo[] = [];
+  const pairs: SeqPair[] = [];
+  const systems = order(bySystem.keys());
+  for (const system of systems) {
+    const g = bySystem.get(system)!;
+    shapes.push({ system, shape: 'values' });
+    pairs.push({
+      request: { system, start: 0, end: length(system), level: 1, shapes: ['values'] },
+      answer: {
+        ok: true,
+        tables: { values: { form: 'positions', start: 0, value: Float32Array.from(g, (i) => values[i]) } },
+      },
+    });
+  }
+  return { data: seqData(systems, length, shapes, pairs) };
+}
+
 function matrixBySystem(
   node: Node,
   side: InlineSide,

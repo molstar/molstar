@@ -27,7 +27,7 @@ import { TooltipKinds } from './tooltip-language.js';
  * The version of the language this description is (the package's `LanguageVersion` is the same). Pre-release (`0.x`):
  * a change moves it with no migration (_spec/README.md, Versions).
  */
-export const SeqLanguageVersion = '0.13.0';
+export const SeqLanguageVersion = '0.14.0';
 
 /**
  * What `pairs.a`/`b`, `ranges.target` and `map.to` take: a system, or an alignment by its columns system (its address;
@@ -447,6 +447,11 @@ export const SeqLanguage = defineLanguage({
           type: 'column',
           of: 'float32',
           doc: 'One value per position, inline (instead of `source`); NaN is missing.',
+        },
+        name: {
+          type: 'column',
+          of: 'category',
+          doc: 'Over an assembly: each value’s sequence (a sequence’s values are its positions in order, from its start).',
         },
         source: {
           type: 'ref',

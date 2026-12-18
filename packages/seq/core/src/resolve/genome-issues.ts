@@ -45,9 +45,4 @@ export const GenomeIssues = defineIssues('seq.resolve.assembly', {
     description: 'Inline rows over an assembly end past their sequence’s length: left out',
     hint: 'Check the rows’ positions against the assembly',
   },
-  'seq.resolve.assembly.inline': {
-    severity: 'info',
-    description: 'Inline values over an assembly are not read yet (they name no sequence a value)',
-    hint: 'Name a source, or target a sequence',
-  },
 });

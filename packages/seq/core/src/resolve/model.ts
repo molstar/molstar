@@ -46,7 +46,13 @@ import {
   unionLocations,
 } from '@molstar/seq-core/query';
 import { type AssemblyEntry, genomeLoaded } from './genome.js';
-import { assemblyAnnotations, assemblyLengths, lengthKey, resolveAssemblies } from './model-assemblies.js';
+import {
+  assemblyAnnotations,
+  assemblyLengths,
+  derivedTarget,
+  lengthKey,
+  resolveAssemblies,
+} from './model-assemblies.js';
 import type { GeneticCode } from './codon.js';
 import { type GridData, type PairsData } from './held.js';
 import {
@@ -768,10 +774,17 @@ function build(spec: Node, options: ResolveOptions, cached: Cached, carried?: Re
   for (const at of [...data, ...tables]) {
     if (at.node.kind !== 'ranges' && at.node.kind !== 'values') continue;
     if (overAssembly(at.node, assemblies)) continue;
-    const target = ref(at, 'target', at.node.kind === 'ranges' ? ColumnsRefs : SystemRefs);
+    // a target on one derived sequence of an assembly (its form, or the assembly's override): that system, as any
+    // sequence's; waiting while the assembly is pending
+    const derived = derivedTarget(at.node.params?.target, assemblies, byAddress, systems);
+    if (derived === 'pending') continue;
+    const target = derived
+      ? { node: derived.assembly.node, address: derived.system }
+      : ref(at, 'target', at.node.kind === 'ranges' ? ColumnsRefs : SystemRefs);
     if (!target) continue;
     const src = p(at.node, 'source') === undefined ? undefined : ref(at, 'source', ['source']);
-    const entry = cached(`${at.address}|${key(at, target)}`, () =>
+    const length = systems.get(target.address)!.length ?? '';
+    const entry = cached(`${at.address}|${key(at, target)}|${target.address}|${length}`, () =>
       annotationEntry(at, systems.get(target.address)!, src?.address),
     );
     annotations.set(at.address, entry.annotation);

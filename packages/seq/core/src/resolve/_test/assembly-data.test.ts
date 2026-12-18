@@ -164,7 +164,7 @@ describe('data over an assembly, read by sequence', () => {
     }
   });
 
-  it('over two assemblies, a listed name neither has is said, once; inline values, which name no sequence, say they are not read', () => {
+  it('over two assemblies, a listed name neither has is said, once; inline values naming no sequence are counted', () => {
     const b = createSeqSpec();
     const a = b.data.assembly('a', assembly('A', [{ name: 'chrA1', length: 100 }]));
     const g = b.data.assembly('b', assembly('B', [{ name: 'chrB1', length: 100 }]));
@@ -183,7 +183,7 @@ describe('data over an assembly, read by sequence', () => {
       .map((i) => `${i.address} ${i.code}: ${i.message}`);
     expect(said).toEqual([
       '/data/syn seq.resolve.assembly.name: The source names 1 sequences neither assembly has (chrZ)',
-      '/data/vals seq.resolve.assembly.inline: inline values over an assembly is not read yet: name a source, or target a sequence',
+      '/data/vals seq.resolve.assembly.name: 100 values name no sequence: left out',
     ]);
   });
 

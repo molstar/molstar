@@ -15,7 +15,7 @@ is added in the change that builds what it describes.
 
 ## Versions
 
-- The language has one version, `SeqLanguageVersion` (`0.13.0`). Why: one language, one description, one number for
+- The language has one version, `SeqLanguageVersion` (`0.14.0`). Why: one language, one description, one number for
   readers to check.
 - **Pre-release** (`0.x`): a change to the language moves the version with no migration (`0.1.0`: every child of the
   spec has an id, `layer` included; `0.2.0`: the `refs` container and the `ref` kind; `0.3.0`: the `snapshots` container
@@ -60,9 +60,10 @@ is added in the change that builds what it describes.
   the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
   opening state of its fold to one line; Render, Track groups, A folded section). `0.13.0`: a `binned` palette's
   `closed` (`below`, `above`; Themes, Palettes) and a section's `summary` (the track its folded line draws; Render,
-  Track groups, A folded section). A reader without groups (an older minor, another renderer; EC-244) draws a group's
-  tracks as the section's, every group open, its `summary` track left out: `FlattenedKinds` lists `group` with the
-  version it came in (and `FlattenedValues` the param values, `height: content`), and a spec of an older `version`
+  Track groups, A folded section). `0.14.0`: a `values` node's `name` column (inline values over an assembly, each
+  value's sequence; Language, Assemblies). A reader without groups (an older minor, another renderer; EC-244) draws a
+  group's tracks as the section's, every group open, its `summary` track left out: `FlattenedKinds` lists `group` with
+  the version it came in (and `FlattenedValues` the param values, `height: content`), and a spec of an older `version`
   holding one is told so (`seq.lang.version.kind`). A spec in an earlier `0.x` reads as one in this one, and is reported
   where it no longer fits: a `0.6.0` spec reads unchanged (every addition is optional; inline pairs, grids or matrices
   over an assembly, never read in 0.6, now need their names: `seq.lang.data.names`), with one change of behaviour:
@@ -371,14 +372,17 @@ never chemistry: a component code, a SMILES, a GlyTouCan id are strings it match
   and `navigator.system` may name one; a row is on the sequence its `target` field names (Resolve). Inline rows of two
   ends or axes name theirs in columns parallel to a segments map's `from_name`/`to_name`: a pairs row's `a_name` and
   `b_name`, a grid value's `x_name` and `y_name` (a sequence pair's values x-major as one grid's, pairs joined), a
-  matrix item's `name` (a sequence's items its positions in order, as one matrix's, sequences joined); each required
-  where its side names an assembly and refused elsewhere, one a row (`seq.lang.data.names`). Why columns, not one node a
-  sequence: one file's rows over every chromosome stay one node, as a BEDPE or a map's runs. A section `of` an assembly,
-  or a list of them (a group each, EC-210), has a block a derived sequence; its `include` (the assembly's grammar,
-  within the assembly's own) keeps some (`seq.lang.section.include`, a warning, on a section of none). A block's
-  `direction` (`section` when absent, `reversed`) and `scale` (1 when absent, positive: `seq.lang.block.scale`) are the
-  figure's; a block child overrides a derived block by its `of` (the derived sequence's address), or by an id that is
-  the sequence's name. `navigator.switch` (`none` when absent, `include`).
+  matrix item's `name` (a sequence's items its positions in order, as one matrix's, sequences joined), a `values` node's
+  `name`, one a value (a sequence's values its positions in order from its start, as one sequence's; why a name a value
+  and not the sequences joined in the assembly's order: an `order` and an `include` are the figure's, and a value's
+  sequence must not move when either does); each required where its side names an assembly and refused elsewhere, one a
+  row (`seq.lang.data.names`). Why columns, not one node a sequence: one file's rows over every chromosome stay one
+  node, as a BEDPE or a map's runs. A section `of` an assembly, or a list of them (a group each, EC-210), has a block a
+  derived sequence; its `include` (the assembly's grammar, within the assembly's own) keeps some
+  (`seq.lang.section.include`, a warning, on a section of none). A block's `direction` (`section` when absent,
+  `reversed`) and `scale` (1 when absent, positive: `seq.lang.block.scale`) are the figure's; a block child overrides a
+  derived block by its `of` (the derived sequence's address), or by an id that is the sequence's name.
+  `navigator.switch` (`none` when absent, `include`).
 - **Bridges**: the `bridge` kind under a view (`a`, `b` two sections, `seq.lang.bridge.sides`; `label`, `height`, `lock`
   `none` or `px`, `hidden`; its children layers), read by the resolved view (Resolved view, Bridges); a `pairs` layer's
   data a segments `map` (a run a pair), anywhere; in a bridge the `shape` words `ribbon` and `line`.
@@ -2373,20 +2377,29 @@ Seq\* holds pointers and labels: codes and identifiers are strings.
   (the coverage lists each x's y systems), one past `DefaultMaxBlockValues` refused before anything is allocated and one
   of the wrong count left out (`seq.resolve.grid.size`); a sequence's items are a matrix's positions in order (its
   states the inline `states`), one inline `seq` source over every system named, its grid pyramid the summaries' of a
-  one-level source. Nothing is dropped silently: names the assembly lacks (never while it is pending), rows naming none
-  (a null, a short column, no string: `seq.resolve.assembly.name`) and rows or items past their sequence's length
-  (`seq.resolve.assembly.bounds`, warning: never drawn past the block) are counted and said once a node. Inline values
-  name no sequence a value: they read nothing and say so once (`seq.resolve.assembly.inline`, info). A source is read by
-  region on each sequence under the name it lists the sequence by: its coverage's names (and aliases) mapped through the
-  names rule (`17` is `chr17`), carried to the next resolve inside the lengths as an assembly's own source's coverage is
-  (`listedSystems`); before it opens, the sequence's printed name. A sequence `include` leaves out has no plan and reads
-  nothing. Said: a source naming another assembly (`seq.resolve.assembly.mismatch`), inline rows whose `target` (or name
-  columns) names no sequence and the names a source lists that no sequence is (over two assemblies, that neither's is),
-  each counted once with the first (`seq.resolve.assembly.name`). A matrix's states are as many as its source lists for
-  any sequence. Pairs over two assemblies plan both's sequences (inline ones too, each side by its own assembly's names
-  rule). Why a plan a sequence: each block is a system the store reads by region, and a layer on a block reads its own
-  plan; nothing new in the store or the protocol. Pairs, grids and maps read from a source, and inline grids and
-  matrices over an assembly, are not held.
+  one-level source; a sequence's values (by their `name`) are its positions in order from its start, a `positions` table
+  a system in one inline `seq` source, their coarse levels the store's summaries (as any inline values). Nothing is
+  dropped silently: names the assembly lacks (never while it is pending), rows naming none (a null, a short column, no
+  string: `seq.resolve.assembly.name`) and rows or items past their sequence's length (`seq.resolve.assembly.bounds`,
+  warning: never drawn past the block) are counted and said once a node. A source is read by region on each sequence
+  under the name it lists the sequence by: its coverage's names (and aliases) mapped through the names rule (`17` is
+  `chr17`), carried to the next resolve inside the lengths as an assembly's own source's coverage is (`listedSystems`);
+  before it opens, the sequence's printed name. A sequence `include` leaves out has no plan and reads nothing. Said: a
+  source naming another assembly (`seq.resolve.assembly.mismatch`), inline rows whose `target` (or name columns) names
+  no sequence and the names a source lists that no sequence is (over two assemblies, that neither's is), each counted
+  once with the first (`seq.resolve.assembly.name`). A matrix's states are as many as its source lists for any sequence.
+  Pairs over two assemblies plan both's sequences (inline ones too, each side by its own assembly's names rule). Why a
+  plan a sequence: each block is a system the store reads by region, and a layer on a block reads its own plan; nothing
+  new in the store or the protocol. Pairs, grids and maps read from a source, and inline grids and matrices over an
+  assembly, are not held.
+- **A target on one derived sequence**: a `ranges` or `values` node's `target` may name one derived sequence of an
+  assembly, by its form (`/data/g/(sequence :name chr17)`, the name through the names rule: `17` is `chr17`) or by the
+  assembly's `sequence` override (`/data/g/chr17`: its `name`, else its id); the node is on that system as on any
+  sequence (`derivedTarget`, `model-assemblies.ts`, eager: a form is a pattern step, never an exact address, so the
+  data's own nodes never hold it). While the assembly is pending (its source not open, the genome chunk not landed) the
+  node waits, saying nothing; a name the assembly lacks, or a sequence its `include` leaves out, is
+  `seq.resolve.ref.missing`. Why: a derived sequence is a system like any other once derived, and a host writing one
+  chromosome's signal names that chromosome, never the whole assembly.
 - **A map between assemblies** is one map over every sequence pair: its inline runs grouped by `from_name` and `to_name`
   into one entry a pair, each keyed apart and stepping as the map (`Edge.map` its address), so a path between two
   sequences is one step of it and the ambiguity rules read one map (EC-207); a run naming no sequence is left out
@@ -2540,10 +2553,9 @@ Seq\* holds pointers and labels: codes and identifiers are strings.
 `path.none`, `path.ambiguous`, `path.limit`, `complex.units`, `ref.system` (a reference to a sequence, molecule or unit
 that made no system: a unit of a refused complex or of nothing held; what reads it is left out), `assembly.lengths`,
 `assembly.duplicate` (a name twice: the later dropped), `genome.load`, `assembly.alias`, `assembly.mismatch`,
-`assembly.name`, `assembly.override` (a `sequence` override naming no sequence: dropped), `assembly.inline` (inline
-values over an assembly: not read yet), `assembly.bounds` (inline rows or items past their sequence's length: left out)
-(Assemblies), `param.unread` (Unread params), and the overlay's `node.invalid`, `node.ref`, `node.depth`. A test checks
-the catalog against the sources.
+`assembly.name`, `assembly.override` (a `sequence` override naming no sequence: dropped), `assembly.bounds` (inline
+rows, items or values past their sequence's length: left out) (Assemblies), `param.unread` (Unread params), and the
+overlay's `node.invalid`, `node.ref`, `node.depth`. A test checks the catalog against the sources.
 
 ## Overlay
 
