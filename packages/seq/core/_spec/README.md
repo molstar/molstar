@@ -2434,8 +2434,10 @@ Seq\* holds pointers and labels: codes and identifiers are strings.
   cross the origin and is split there (EC-11); on one of unknown length it is left out with
   `seq.resolve.length.unknown`. A coding length that is not whole codons, or not 3 per residue with or without a stop,
   is `seq.resolve.map.codon_length` (EC-17), judged only when no piece is left out.
-- **Genetic codes**: a codon map's `table` (NCBI id, 1 when absent); built: 1, 2 and 11 (`GeneticCodes`); another is
-  `seq.resolve.map.table` and the map has no code. `codonStatus` reads letters through the code: T and U alike, an IUPAC
+- **Genetic codes**: a codon map's `table` (NCBI id, 1 when absent); built: every table NCBI lists (`GeneticCodes`: 1–6,
+  9–16, 21–33, their amino acids and starts as NCBI's `gc.prt` writes them); an id NCBI never assigned is
+  `seq.resolve.map.table` and the map has no code. Why every table: a genome's record names its own
+  (`/transl_table=4`: UGA tryptophan), and a table is 128 bytes. `codonStatus` reads letters through the code: T and U alike, an IUPAC
   letter stands for its set of bases and the codon pairs with every amino acid of the codons it stands for, an unknown
   residue (X) pairs with any codon, a first codon pairs with M where the code starts there, TGA pairs with U and TAG
   with O, other stops pair with nothing; a minus-strand codon is read on the complement (EC-16).

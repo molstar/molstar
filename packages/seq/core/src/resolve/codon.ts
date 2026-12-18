@@ -82,22 +82,173 @@ export interface GeneticCode {
   readonly starts: string;
 }
 
-/** The NCBI genetic codes built so far, by id: 1 (standard), 2 (vertebrate mitochondrial), 11 (bacterial, plastid). */
+/**
+ * The NCBI genetic codes by id (_spec/README.md "Resolve", Genetic codes): every table NCBI's `gc.prt` lists, its amino
+ * acids (`ncbieaa`) and starts (`sncbieaa`: `M` a start, `*` a stop, `-` neither) as it writes them. Ids NCBI never
+ * assigned (7, 8, 17–20) have none.
+ */
 export const GeneticCodes: Readonly<Record<number, GeneticCode>> = {
+  /** Standard */
   1: {
     id: 1,
     aminoAcids: 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
     starts: '---M------**--*----M---------------M----------------------------',
   },
+  /** Vertebrate Mitochondrial */
   2: {
     id: 2,
     aminoAcids: 'FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNKKSS**VVVVAAAADDEEGGGG',
-    starts: '--------------------------------MMMM---------------M------------',
+    starts: '----------**--------------------MMMM----------**---M------------',
   },
+  /** Yeast Mitochondrial */
+  3: {
+    id: 3,
+    aminoAcids: 'FFLLSSSSYY**CCWWTTTTPPPPHHQQRRRRIIMMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------**----------------------MM---------------M------------',
+  },
+  /** Mold, Protozoan and Coelenterate Mitochondrial; Spiroplasma and other mollicutes */
+  4: {
+    id: 4,
+    aminoAcids: 'FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '--MM------**-------M------------MMMM---------------M------------',
+  },
+  /** Invertebrate Mitochondrial */
+  5: {
+    id: 5,
+    aminoAcids: 'FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNKKSSSSVVVVAAAADDEEGGGG',
+    starts: '---M------**--------------------MMMM---------------M------------',
+  },
+  /** Ciliate Nuclear; Dasycladacean Nuclear; Hexamita Nuclear */
+  6: {
+    id: 6,
+    aminoAcids: 'FFLLSSSSYYQQCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '--------------*--------------------M----------------------------',
+  },
+  /** Echinoderm Mitochondrial; Flatworm Mitochondrial */
+  9: {
+    id: 9,
+    aminoAcids: 'FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNNKSSSSVVVVAAAADDEEGGGG',
+    starts: '----------**-----------------------M---------------M------------',
+  },
+  /** Euplotid Nuclear */
+  10: {
+    id: 10,
+    aminoAcids: 'FFLLSSSSYY**CCCWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------**-----------------------M----------------------------',
+  },
+  /** Bacterial, Archaeal and Plant Plastid */
   11: {
     id: 11,
     aminoAcids: 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
     starts: '---M------**--*----M------------MMMM---------------M------------',
+  },
+  /** Alternative Yeast Nuclear */
+  12: {
+    id: 12,
+    aminoAcids: 'FFLLSSSSYY**CC*WLLLSPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------**--*----M---------------M----------------------------',
+  },
+  /** Ascidian Mitochondrial */
+  13: {
+    id: 13,
+    aminoAcids: 'FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNKKSSGGVVVVAAAADDEEGGGG',
+    starts: '---M------**----------------------MM---------------M------------',
+  },
+  /** Alternative Flatworm Mitochondrial */
+  14: {
+    id: 14,
+    aminoAcids: 'FFLLSSSSYYY*CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNNKSSSSVVVVAAAADDEEGGGG',
+    starts: '-----------*-----------------------M----------------------------',
+  },
+  /** Blepharisma Macronuclear */
+  15: {
+    id: 15,
+    aminoAcids: 'FFLLSSSSYY*QCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------*---*--------------------M----------------------------',
+  },
+  /** Chlorophycean Mitochondrial */
+  16: {
+    id: 16,
+    aminoAcids: 'FFLLSSSSYY*LCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------*---*--------------------M----------------------------',
+  },
+  /** Trematode Mitochondrial */
+  21: {
+    id: 21,
+    aminoAcids: 'FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNNKSSSSVVVVAAAADDEEGGGG',
+    starts: '----------**-----------------------M---------------M------------',
+  },
+  /** Scenedesmus obliquus Mitochondrial */
+  22: {
+    id: 22,
+    aminoAcids: 'FFLLSS*SYY*LCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '------*---*---*--------------------M----------------------------',
+  },
+  /** Thraustochytrium Mitochondrial */
+  23: {
+    id: 23,
+    aminoAcids: 'FF*LSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '--*-------**--*-----------------M--M---------------M------------',
+  },
+  /** Rhabdopleuridae Mitochondrial */
+  24: {
+    id: 24,
+    aminoAcids: 'FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSSKVVVVAAAADDEEGGGG',
+    starts: '---M------**-------M---------------M---------------M------------',
+  },
+  /** Candidate Division SR1 and Gracilibacteria */
+  25: {
+    id: 25,
+    aminoAcids: 'FFLLSSSSYY**CCGWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '---M------**-----------------------M---------------M------------',
+  },
+  /** Pachysolen tannophilus Nuclear */
+  26: {
+    id: 26,
+    aminoAcids: 'FFLLSSSSYY**CC*WLLLAPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------**--*----M---------------M----------------------------',
+  },
+  /** Karyorelict Nuclear */
+  27: {
+    id: 27,
+    aminoAcids: 'FFLLSSSSYYQQCCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '--------------*--------------------M----------------------------',
+  },
+  /** Condylostoma Nuclear */
+  28: {
+    id: 28,
+    aminoAcids: 'FFLLSSSSYYQQCCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------**--*--------------------M----------------------------',
+  },
+  /** A ciliate's nuclear code: TAA and TAG tyrosine */
+  29: {
+    id: 29,
+    aminoAcids: 'FFLLSSSSYYYYCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '--------------*--------------------M----------------------------',
+  },
+  /** Peritrich Nuclear */
+  30: {
+    id: 30,
+    aminoAcids: 'FFLLSSSSYYEECC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '--------------*--------------------M----------------------------',
+  },
+  /** Blastocrithidia Nuclear */
+  31: {
+    id: 31,
+    aminoAcids: 'FFLLSSSSYYEECCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '----------**-----------------------M----------------------------',
+  },
+  /** Balanophoraceae Plastid */
+  32: {
+    id: 32,
+    aminoAcids: 'FFLLSSSSYY*WCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG',
+    starts: '---M------*---*----M------------MMMM---------------M------------',
+  },
+  /** Cephalodiscidae Mitochondrial */
+  33: {
+    id: 33,
+    aminoAcids: 'FFLLSSSSYYY*CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSSKVVVVAAAADDEEGGGG',
+    starts: '---M-------*-------M---------------M---------------M------------',
   },
 };
 
