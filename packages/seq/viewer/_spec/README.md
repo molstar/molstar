@@ -1882,24 +1882,31 @@ frame.
   whose subject and measures fit the layer); `preview(layer, channel, value)` shows one hovered (a preview, ended by
   `layer.channel` or Esc).
 - **The Legend part's groups run one a line** (a column, 12 px apart; each title muted, 600, 11 px: grouping is seen
-  without reading) and **its channels row keeps its place**: the row is outside the listbox (a listbox holds options),
-  one line (`nowrap`, the first two channels named, the rest a `+n` chip), and `channels: reserve` (the default) holds
-  it whether or not a channel is active: empty, it holds a hidden copy of a channel's row, so the height is the real one
-  at any text size; `collapse` has the row only while one is (an unknown value throws).
+  without reading). **A legend is a group** (named by its title) holding its title, its eye, its entries and its "+n";
+  its entries are a listbox of their own (named by the title too), holding options alone, the eye and the "+n" beside it
+  in the group, never in it (a listbox holds options and groups of options: axe's `aria-required-children`); a legend
+  with no entries has no listbox. The legends' listboxes are one tab stop: the one holding the focused entry is in the
+  tab order (`tabIndex` 0), the others not (−1), and an arrow past a legend's last entry (or before its first) moves the
+  focus to the next listbox (or the previous), so the keyboard walks every entry as through one list; a draw that
+  replaces the focused listbox gives the focus to the new one. **Its channels row keeps its place**: the row is outside
+  the listboxes (a listbox holds options), one line (`nowrap`, the first two channels named, the rest a `+n` chip), and
+  `channels: reserve` (the default) holds it whether or not a channel is active: empty, it holds a hidden copy of a
+  channel's row, so the height is the real one at any text size; `collapse` has the row only while one is (an unknown
+  value throws).
 - **The Legend part's options** (`mountLegend(element, viewer, options)`): `of`, `omit`, `maxItems` as above, `form`
   (`full`, the default; `compact`), `orient` (`vertical`, the default: legends stacked; `horizontal`: in a row,
   wrapping), `channels` and `layers` (the eye, below); an unknown `form`, `orient` or `channels` throws. **The compact
   form** is one line a legend (`nowrap`): its title, then its swatches unlabelled (each entry's `title` and accessible
   name carry the label), a ramp a 40 px bar with its domain's ends as text, steps joined cells, a `+n` button past
   `maxItems` (its title "Show n more"; the full form writes the same; it opens the list in place, see above); the same
-  entries, roving focus, gestures and hover outline, only the drawing differs. **Focus**: items have ids and the
-  listbox's `aria-activedescendant` follows the roving focus, so a screen reader says the entry's name; in the compact
-  form it is also shown beside the groups while the part has focus. An `of` naming no layer gives an empty part, nothing
-  said; rows come in the view's order, never `of`'s. A compact group wraps in a horizontal band and is clipped in a
-  vertical one. **Hiding has two owners**: the figure's, the layer's `legend: none` (core, Themes), and the host's, `of`
-  and `omit`; no session command hides a legend, and editing stays the application's. Why: a legend derives from the
-  spec, so a third owner would make "why is there no key" unanswerable. Hiding a **layer** (the eye, below) is not
-  hiding a legend: it is the spec's `layer.hide`, and the layer's legend stays.
+  entries, roving focus, gestures and hover outline, only the drawing differs. **Focus**: items have ids and the focused
+  listbox's `aria-activedescendant` follows the roving focus (the others have none), so a screen reader says the entry's
+  name; in the compact form it is also shown beside the groups while the part has focus. An `of` naming no layer gives
+  an empty part, nothing said; rows come in the view's order, never `of`'s. A compact group wraps in a horizontal band
+  and is clipped in a vertical one. **Hiding has two owners**: the figure's, the layer's `legend: none` (core, Themes),
+  and the host's, `of` and `omit`; no session command hides a legend, and editing stays the application's. Why: a legend
+  derives from the spec, so a third owner would make "why is there no key" unanswerable. Hiding a **layer** (the eye,
+  below) is not hiding a legend: it is the spec's `layer.hide`, and the layer's legend stays.
 - **A layer's eye** (`layers`, an option of the part, `true` by default): after a legend's title, an `@molstar/ui` ghost
   icon button (eye; eye-off while hidden), a toggle of one name, "Visibility of <layer>" (its tooltip the same), pressed
   while shown (`aria-pressed` the state, `data-eye`: `@molstar/ui`'s eye, styles §10), runs `layer.hide` or `layer.show`

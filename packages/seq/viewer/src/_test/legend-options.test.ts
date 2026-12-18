@@ -151,11 +151,11 @@ describe('the compact form', () => {
   it('the full form keeps its labels; `orient` sets the direction; unknown forms and orientations throw', async () => {
     const full = await mounted({ of: Domains });
     expect([...full.el.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['kinase', 'linker']);
-    const box = full.el.querySelector<HTMLElement>('[role="listbox"]')!;
+    const box = full.el.querySelector<HTMLElement>('[data-orient]')!;
     expect(box.style.flexDirection).toBe('column');
     full.dispose();
     const h = await mounted({ orient: 'horizontal' });
-    const row = h.el.querySelector<HTMLElement>('[role="listbox"]')!;
+    const row = h.el.querySelector<HTMLElement>('[data-orient]')!;
     expect(row.style.flexFlow).toBe('row wrap');
     expect(row.dataset.orient).toBe('horizontal');
     const bad = document.createElement('div');
@@ -167,19 +167,21 @@ describe('the compact form', () => {
 describe('the part’s focus', () => {
   it('items have ids and aria-activedescendant follows the arrows; compact shows the focused name while focused', async () => {
     const { el } = await mounted({ form: 'compact', of: Domains });
-    const box = el.querySelector<HTMLElement>('[role="listbox"]')!;
+    // the listbox as drawn now (a hover draws the legends again, the focus kept on the new one)
+    const box = () => el.querySelector<HTMLElement>('[role="listbox"]')!;
     const options = [...el.querySelectorAll<HTMLElement>('[role="option"]')];
     expect(new Set(options.map((o) => o.id)).size).toBe(2);
     expect(options.every((o) => o.id !== '')).toBe(true);
-    expect(box.getAttribute('aria-activedescendant')).toBe(options[0].id);
+    expect(box().getAttribute('aria-activedescendant')).toBe(options[0].id);
     const shown = () => el.querySelector('[data-focus-name]')!.textContent;
     expect(shown()).toBe('');
-    box.focus();
+    box().focus();
     expect(shown()).toBe('Domains: kinase');
-    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-    expect(box.getAttribute('aria-activedescendant')).toBe(options[1].id);
+    box().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(document.activeElement).toBe(box());
+    expect(box().getAttribute('aria-activedescendant')).toBe(options[1].id);
     expect(shown()).toBe('Domains: linker');
-    box.blur();
+    box().blur();
     expect(shown()).toBe('');
   });
 
