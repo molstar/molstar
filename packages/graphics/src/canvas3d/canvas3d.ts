@@ -47,6 +47,7 @@ import { StereoCamera, StereoCameraParams } from './camera/stereo.js';
 import type { CameraTransitionManager } from './camera/transition.js';
 import { TransitionTrajectoryParamDefinition, type TransitionTrajectory } from './camera/transition-functions.js';
 import { Viewport } from './camera/util.js';
+import { setViewFrame } from './util.js';
 import { DefaultTrackballControlsAttribs, TrackballControls, TrackballControlsParams } from './controls/trackball.js';
 import { CameraHelperParams, isCameraAxesLoci } from './helper/camera-helper.js';
 import type { DebugRegistry } from './helper/debug-registry.js';
@@ -3009,28 +3010,7 @@ namespace Canvas3D {
       const oldFrame = Viewport.clone(viewFrame);
       const drs = graphics.getDrawingBufferSize();
 
-      if (p.viewport.name === 'canvas') {
-        Viewport.set(viewFrame, 0, 0, drs.width, drs.height);
-      } else if (p.viewport.name === 'static-frame') {
-        const { params } = p.viewport;
-        const { pixelRatio } = graphics;
-        Viewport.set(
-          viewFrame,
-          params.x * pixelRatio,
-          params.y * pixelRatio,
-          params.width * pixelRatio,
-          params.height * pixelRatio,
-        );
-      } else if (p.viewport.name === 'relative-frame') {
-        const { params } = p.viewport;
-        Viewport.set(
-          viewFrame,
-          Math.round(params.x * drs.width),
-          Math.round(params.y * drs.height),
-          Math.round(params.width * drs.width),
-          Math.round(params.height * drs.height),
-        );
-      }
+      setViewFrame(viewFrame, p.viewport, drs, graphics.pixelRatio);
 
       // the frame's part inside the drawing buffer is drawn, the camera projecting that part of the frame's frustum
       // (`Camera.Crop`): implementations may reject a viewport outside the target (Safari's WebGPU). Not in stereo

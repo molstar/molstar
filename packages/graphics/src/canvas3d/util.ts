@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { Renderer } from '@molstar/graphics/gl/renderer';
@@ -10,6 +11,7 @@ import type { Scene } from '@molstar/graphics/gl/scene';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Camera, ICamera } from './camera.js';
 import type { StereoCamera } from './camera/stereo.js';
+import { Viewport } from './camera/util.js';
 import type { Helper } from './helper/helper.js';
 import type { PassBuilder } from './passes/pass-builder.js';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
@@ -111,4 +113,39 @@ export async function canvasToBlob(canvas: HTMLCanvasElement, type?: string, qua
       canvas.toBlob(callback, type, quality);
     }
   });
+}
+
+/** Canvas3D's `viewport` prop: the whole drawing buffer, a frame in CSS px, or a frame in shares of the buffer */
+export type ViewFrameProp =
+  | { readonly name: 'canvas' }
+  | { readonly name: 'static-frame'; readonly params: Readonly<Viewport> }
+  | { readonly name: 'relative-frame'; readonly params: Readonly<Viewport> };
+
+/**
+ * The frame the view draws in drawing buffer pixels, from the `viewport` prop: whole pixels, a frame in CSS px times the
+ * pixel ratio rounded as one in shares is (`canvas.md` §1)
+ */
+export function setViewFrame(
+  out: Viewport,
+  prop: ViewFrameProp,
+  drawingBuffer: { readonly width: number; readonly height: number },
+  pixelRatio: number,
+) {
+  const { width, height } = drawingBuffer;
+  if (prop.name === 'static-frame') {
+    const { x, y, width: w, height: h } = prop.params;
+    const r = pixelRatio;
+    return Viewport.set(out, Math.round(x * r), Math.round(y * r), Math.round(w * r), Math.round(h * r));
+  }
+  if (prop.name === 'relative-frame') {
+    const { x, y, width: w, height: h } = prop.params;
+    return Viewport.set(
+      out,
+      Math.round(x * width),
+      Math.round(y * height),
+      Math.round(w * width),
+      Math.round(h * height),
+    );
+  }
+  return Viewport.set(out, 0, 0, width, height);
 }
