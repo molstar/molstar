@@ -86,7 +86,7 @@ async function make(
   const ext = defineViewerExtension({
     id: 'demo',
     version: '0.1.0',
-    requires: '0.13',
+    requires: '0.14',
     registry: [{ kind: 'layer-type', type: Bars }],
     commands: [open],
     bindings,

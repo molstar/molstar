@@ -255,6 +255,12 @@ export interface RenderConfig {
     /** The most lanes a layer packs (1,000): past them the last lane is the density row (layout work is bounded). */
     readonly maxLanes: number;
     readonly connector: { readonly width: number; readonly ink: 'item' | 'muted'; readonly alpha: number };
+    /**
+     * A dense layer's strip (more items than its box's pixels): `theme`, a coloured layer's in its theme's colours (a
+     * column the colour most of its items take, or of their mean value on a continuous palette); `count`, the heat
+     * strip of the counts, as a layer of one colour draws (_spec/README.md "Render", Layer types, `ranges`).
+     */
+    readonly density: 'theme' | 'count';
   };
   /**
    * Values: below a device pixel a position, each column's extent (`minmax`, negative extremes show) or its maximum;
@@ -560,7 +566,12 @@ export const DefaultRenderConfig: RenderConfig = {
   maxTemplateTracks: 200,
   maxNumberingPositions: 1 << 18,
   nodes: { holdShown: true },
-  ranges: { overflow: 'extra-lanes', maxLanes: 1000, connector: { width: 1, ink: 'item', alpha: 0.6 } },
+  ranges: {
+    overflow: 'extra-lanes',
+    maxLanes: 1000,
+    connector: { width: 1, ink: 'item', alpha: 0.6 },
+    density: 'theme',
+  },
   values: {
     aggregate: 'minmax',
     coarser: 1,

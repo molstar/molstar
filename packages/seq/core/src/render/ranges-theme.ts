@@ -33,8 +33,13 @@ export function themeItems(lay: RangesLay, prep: RangesPrep, ctx: LayoutContext)
   lay.color = color;
   lay.size = size;
   lay.extents.reset([color, size, opacity]);
-  const painted = color.legend?.kind === 'palette' ? color.legend.field : undefined;
   const cconst = color.constant;
+  const painted = color.legend?.kind === 'palette' ? color.legend.field : undefined;
+  // a continuous palette's number a item (a dense layer's themed strip takes a column's mean of them)
+  const valued =
+    cconst === undefined && color.legend?.kind === 'palette' && color.legend.palette.kind === 'continuous'
+      ? color.legend.field
+      : undefined;
   const sconst = size.constant;
   const oconst = opacity.constant;
   // the color groups a merged run takes its majority by: a palette's values in the legend's order, else distinct fills
@@ -82,6 +87,10 @@ export function themeItems(lay: RangesLay, prep: RangesPrep, ctx: LayoutContext)
         const v = datum.field(painted);
         lay.painted[j] = typeof v === 'string' ? v : undefined;
       }
+    }
+    if (valued !== undefined) {
+      const v = datum.field(valued);
+      lay.values[j] = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : Number.NaN;
     }
     if (lay.extents.any) lay.extents.add(datum);
     lay.fills[j] = fill;

@@ -80,7 +80,6 @@ describe('the Legend part', () => {
 
   it('a hover survives no redraw it should not: the entry under the pointer is replaced by the highlight it brings, and leaving the part still clears it', async () => {
     const { el } = await mounted({ of: '/views/main/p/domains' });
-    const box = el.querySelector<HTMLElement>('[role="listbox"]')!;
     const entry = el.querySelector<HTMLElement>('[role="option"][data-value="linker"]')!;
     // as a browser sends them: pointerenter on the entry (no bubbling) and pointerover (bubbling)
     entry.dispatchEvent(new PointerEvent('pointerenter'));
@@ -96,7 +95,7 @@ describe('the Legend part', () => {
     );
     expect(viewer!.highlight.names.value).toContain('legend');
     // and out of the part: always cleared, whatever was replaced in between (the removed node fires nothing)
-    box.dispatchEvent(new PointerEvent('pointerleave'));
+    el.querySelector<HTMLElement>('[data-orient]')!.dispatchEvent(new PointerEvent('pointerleave'));
     expect(viewer!.highlight.names.value).not.toContain('legend');
   });
 
@@ -171,7 +170,7 @@ describe('the Legend part', () => {
 
   it('groups one a line: a column, each title muted, 600, 11 px, 12 px between', async () => {
     const { el } = await mounted({});
-    const box = el.querySelector<HTMLElement>('[role="listbox"]')!;
+    const box = el.querySelector<HTMLElement>('[data-orient]')!;
     expect(box.style.flexDirection).toBe('column');
     expect(box.style.gap).toBe('12px');
     const title = el.querySelector<HTMLElement>('[role="group"] > span')!;
@@ -220,6 +219,50 @@ describe('the Legend part', () => {
     expect(row.style.overflow).toBe('hidden');
     expect(row.querySelectorAll('[data-highlight]').length).toBe(2);
     expect(row.querySelector('[data-more]')?.textContent).toBe('+1');
+  });
+
+  it('a listbox holds options alone (axe’s aria-required-children): the eyes and the "+n" beside it, in its group', async () => {
+    const { el } = await mounted({ maxItems: 1 });
+    await loadLegendEyes();
+    await Promise.resolve();
+    const lists = [...el.querySelectorAll<HTMLElement>('[role="listbox"]')];
+    expect(lists.length).toBeGreaterThanOrEqual(2);
+    // every element in a listbox is an option or inside one (a swatch, its text), never a button or another role
+    for (const list of lists) {
+      expect(list.getAttribute('aria-label')).toBe(list.closest('[role="group"]')!.getAttribute('aria-label'));
+      for (const x of list.querySelectorAll('*')) expect(x.closest('[role="option"]'), x.outerHTML).not.toBeNull();
+      expect(list.querySelector('button, [role]:not([role="option"])')).toBeNull();
+    }
+    // the buttons are there, outside every listbox
+    const buttons = [...el.querySelectorAll('button')];
+    expect(buttons.some((b) => b.closest('[data-legend-eye]'))).toBe(true);
+    expect(buttons.some((b) => b.dataset.legendMore !== undefined)).toBe(true);
+    for (const b of buttons) expect(b.closest('[role="listbox"]')).toBeNull();
+  });
+
+  it('one tab stop across the legends: the arrows past a legend’s end move it, and the focus, into the next listbox', async () => {
+    const { el } = await mounted({});
+    const lists = () => [...el.querySelectorAll<HTMLElement>('[role="listbox"]')];
+    const stops = () => [...el.querySelectorAll<HTMLElement>('[role="option"]')].filter((o) => o.tabIndex === 0);
+    expect(lists().length).toBe(2);
+    const firstOf = (i: number) => lists()[i].querySelector<HTMLElement>('[role="option"]')!;
+    expect(stops()).toEqual([firstOf(0)]);
+    firstOf(0).focus();
+    const first = lists()[0].querySelectorAll('[role="option"]').length;
+    for (let k = 0; k < first; k++)
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+    // the second legend's first entry: the one stop, focused
+    expect(stops()).toEqual([firstOf(1)]);
+    expect(document.activeElement).toBe(firstOf(1));
+    // and back, to the first legend's last entry
+    (document.activeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
+    );
+    const last = [...lists()[0].querySelectorAll<HTMLElement>('[role="option"]')].at(-1);
+    expect(document.activeElement).toBe(last);
+    expect(stops()).toEqual([last]);
   });
 
   it('the row model: reserve is the same with none or some, collapse only with some', () => {

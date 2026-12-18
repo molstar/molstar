@@ -532,4 +532,8 @@ extension kinds.
   changes outside a command is not seen until the next layout, hover change or header run.
 - **A section of blocks folds to its line** (`setSectionFolded` folds a section of tracks only): the blocks layout finds
   its layers per block by track index, and the line's band is no track of the section; a stacked arrangement lays a row
-  per block against the line's one height. A design first. Trigger: a host folding an assembly's section.
+  per block against the line's one height. Designed (the line a section of tracks' line: its band the summary track's,
+  the blocks along it, the band's track index in place of `-1` so the per-block lookup holds); open for the authors:
+  what a stacked section's line shows (all blocks in one row, recommended; those in view; the first), its positions text
+  (the blocks' names in view, recommended, or the total length), whether a block's `include` and `direction` hold on the
+  line (recommended: yes). Trigger: a host folding an assembly's section.

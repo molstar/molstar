@@ -122,3 +122,22 @@ export const LinksWrittenInTheSpec: StoryObj = {
 export const AMatrixWrittenInTheSpec: StoryObj = {
   render: () => exampleStory(view('inline-matrix'), { stacked: true }),
 };
+
+/**
+ * Values written in the spec over a small genome: a signal a position, `name` each value's chromosome (`II` is
+ * `chrII`), each block drawing its own; and chrII's GC on chrII alone, its target the derived sequence's form
+ * (`/data/small/(sequence :name chrII)`), drawn on its block.
+ */
+export const ValuesWrittenInTheSpec: StoryObj = {
+  render: () => exampleStory(view('inline-values'), { stacked: true }),
+};
+
+/**
+ * A readout a gene a row over the whole genome's ring: 20,000 genes, far more than the ring's pixels. Each ring is a
+ * strip in its own colours, a column a colour: Expression the mean of its genes' values on viridis, Region the region
+ * most of its genes are in; each keyed in the legend. Zoom into a chromosome and the genes part into items.
+ */
+export const AReadoutAGeneARow: StoryObj = {
+  name: 'A Readout A Gene A Row',
+  render: () => exampleStory(view('dense-readout'), { stacked: true }),
+};

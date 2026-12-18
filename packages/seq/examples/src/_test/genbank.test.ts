@@ -81,10 +81,7 @@ describe('the plasmid from GenBank and from GFF3', () => {
     const gff = await ctx.renderSvg(plasmidGff.build(), { size });
     const gb = await ctx.renderSvg(genbank.plasmid(), { size });
     expect(gff.issues).toEqual([]);
-    expect(gb.issues.map((i) => i.code).sort()).toEqual([
-      'seq.source.genbank.header',
-      'seq.source.genbank.translation',
-    ]);
+    expect(gb.issues.map((i) => i.code)).toEqual(['seq.source.genbank.header']);
     expect(gb.settled && gff.settled).toBe(true);
     const a = recordDrawLists(gff.lists);
     const b = recordDrawLists(gb.lists);

@@ -15,7 +15,7 @@ is added in the change that builds what it describes.
 
 ## Versions
 
-- The language has one version, `SeqLanguageVersion` (`0.13.0`). Why: one language, one description, one number for
+- The language has one version, `SeqLanguageVersion` (`0.14.0`). Why: one language, one description, one number for
   readers to check.
 - **Pre-release** (`0.x`): a change to the language moves the version with no migration (`0.1.0`: every child of the
   spec has an id, `layer` included; `0.2.0`: the `refs` container and the `ref` kind; `0.3.0`: the `snapshots` container
@@ -60,9 +60,10 @@ is added in the change that builds what it describes.
   the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
   opening state of its fold to one line; Render, Track groups, A folded section). `0.13.0`: a `binned` palette's
   `closed` (`below`, `above`; Themes, Palettes) and a section's `summary` (the track its folded line draws; Render,
-  Track groups, A folded section). A reader without groups (an older minor, another renderer; EC-244) draws a group's
-  tracks as the section's, every group open, its `summary` track left out: `FlattenedKinds` lists `group` with the
-  version it came in (and `FlattenedValues` the param values, `height: content`), and a spec of an older `version`
+  Track groups, A folded section). `0.14.0`: a `values` node's `name` column (inline values over an assembly, each
+  value's sequence; Language, Assemblies). A reader without groups (an older minor, another renderer; EC-244) draws a
+  group's tracks as the section's, every group open, its `summary` track left out: `FlattenedKinds` lists `group` with
+  the version it came in (and `FlattenedValues` the param values, `height: content`), and a spec of an older `version`
   holding one is told so (`seq.lang.version.kind`). A spec in an earlier `0.x` reads as one in this one, and is reported
   where it no longer fits: a `0.6.0` spec reads unchanged (every addition is optional; inline pairs, grids or matrices
   over an assembly, never read in 0.6, now need their names: `seq.lang.data.names`), with one change of behaviour:
@@ -75,9 +76,11 @@ is added in the change that builds what it describes.
 checks it cannot express.
 
 - **Kinds**: `spec` (root: `version`, `title`); the containers `data`, `views`, `refs` and `snapshots` (reserved ids of
-  the same name); under `data`: `source`, `sequence`, `ranges`, `values`, `map`, `alignment` (rows over columns: its
-  `rows` inline, a `label` and aligned `letters` a row, every row as wide, or a `source`; its `reference` row by label;
-  the columns system its address, the rows system `rowsSystemOf(address)`, `<address>/(rows)`: rows are a system,
+  the same name); under `data`: `source`, `sequence`, `ranges` (its `rows` inline: `start`, `end`, `id`, `label`,
+  `category`, `strand`; any other column rides along as a field a theme reads by name, text or numbers, a number through
+  a palette or a scale: a score on a `continuous` ramp, keyed as one), `values`, `map`, `alignment` (rows over columns:
+  its `rows` inline, a `label` and aligned `letters` a row, every row as wide, or a `source`; its `reference` row by
+  label; the columns system its address, the rows system `rowsSystemOf(address)`, `<address>/(rows)`: rows are a system,
   EC-35), `tree` (`of` an alignment, `newick` its text; leaves matched to rows when drawn), `pairs` (two locations that
   belong together: `a` a system, `b` another or `a`'s, `a` required under `data` (`seq.lang.link.target`); its `rows`
   inline, `a_start`, `a_end`, `b_start`, `b_end` each pair's two ends, never wrapping, at least a position each (EC-10),
@@ -371,14 +374,17 @@ never chemistry: a component code, a SMILES, a GlyTouCan id are strings it match
   and `navigator.system` may name one; a row is on the sequence its `target` field names (Resolve). Inline rows of two
   ends or axes name theirs in columns parallel to a segments map's `from_name`/`to_name`: a pairs row's `a_name` and
   `b_name`, a grid value's `x_name` and `y_name` (a sequence pair's values x-major as one grid's, pairs joined), a
-  matrix item's `name` (a sequence's items its positions in order, as one matrix's, sequences joined); each required
-  where its side names an assembly and refused elsewhere, one a row (`seq.lang.data.names`). Why columns, not one node a
-  sequence: one file's rows over every chromosome stay one node, as a BEDPE or a map's runs. A section `of` an assembly,
-  or a list of them (a group each, EC-210), has a block a derived sequence; its `include` (the assembly's grammar,
-  within the assembly's own) keeps some (`seq.lang.section.include`, a warning, on a section of none). A block's
-  `direction` (`section` when absent, `reversed`) and `scale` (1 when absent, positive: `seq.lang.block.scale`) are the
-  figure's; a block child overrides a derived block by its `of` (the derived sequence's address), or by an id that is
-  the sequence's name. `navigator.switch` (`none` when absent, `include`).
+  matrix item's `name` (a sequence's items its positions in order, as one matrix's, sequences joined), a `values` node's
+  `name`, one a value (a sequence's values its positions in order from its start, as one sequence's; why a name a value
+  and not the sequences joined in the assembly's order: an `order` and an `include` are the figure's, and a value's
+  sequence must not move when either does); each required where its side names an assembly and refused elsewhere, one a
+  row (`seq.lang.data.names`). Why columns, not one node a sequence: one file's rows over every chromosome stay one
+  node, as a BEDPE or a map's runs. A section `of` an assembly, or a list of them (a group each, EC-210), has a block a
+  derived sequence; its `include` (the assembly's grammar, within the assembly's own) keeps some
+  (`seq.lang.section.include`, a warning, on a section of none). A block's `direction` (`section` when absent,
+  `reversed`) and `scale` (1 when absent, positive: `seq.lang.block.scale`) are the figure's; a block child overrides a
+  derived block by its `of` (the derived sequence's address), or by an id that is the sequence's name.
+  `navigator.switch` (`none` when absent, `include`).
 - **Bridges**: the `bridge` kind under a view (`a`, `b` two sections, `seq.lang.bridge.sides`; `label`, `height`, `lock`
   `none` or `px`, `hidden`; its children layers), read by the resolved view (Resolved view, Bridges); a `pairs` layer's
   data a segments `map` (a run a pair), anywhere; in a bridge the `shape` words `ribbon` and `line`.
@@ -1799,7 +1805,7 @@ share), and two chunks loaded on first use: `vcf-indexed.ts` (the first indexed 
 
 `runtimes/genbank.ts` (`@molstar/seq-core/runtimes/genbank`, opt in: `GenbankRuntime`, `genbankRuntime(over)`,
 `GenbankOptions`, `DefaultGenbankOptions`, `GenbankFormats`, `GenbankSource` (an opened source with its `records`: name,
-accession, DEFINITION, organism, molecule, length, topology, features; what a host shows of the file),
+accession, DEFINITION, organism, DBLINK's links, molecule, length, topology, features; what a host shows of the file),
 `GenbankRecordInfo`, `GenbankItem`, `parseGenbank`, `GenbankRecord`, `GenbankFeature`, `GenbankFile`, `GenbankLimits`,
 `parseLocation`, `Location`, `MaxDepth`, `GenbankIssues`): `genbank` read whole; `genbank-parse.ts` (the records),
 `genbank-location.ts` (the location grammar), the items and their answers `internal/items.ts` (shared with GFF).
@@ -1811,10 +1817,13 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
   system, the molecule its alphabet (`aa` protein, a type with `RNA` rna, else dna), its length ORIGIN's letters'
   (digits and whitespace dropped, case kept as read) and LOCUS's without an ORIGIN (ranges only); letters that disagree
   with LOCUS: the letters win (`.length`, warning). DEFINITION (its continuation lines) and SOURCE's ORGANISM are the
-  record's (`GenbankSource.records`: the protocol's `SystemInfo` has no description); REFERENCE, COMMENT, DBLINK,
-  KEYWORDS and every other header field skipped, one issue with its count (`.header`, info). Lines before the first
-  `LOCUS` and between records are read past. A record of a CONTIG, WGS, WGS_SCAFLD, TSA or TLS assembly of other records
-  is not read (`.record`, warning).
+  record's (`GenbankSource.records`: the protocol's `SystemInfo` has no description). **DBLINK** is the record's too
+  (`GenbankRecord.dblink`, `GenbankRecordInfo.dblink`: a database's name to its values, `Assembly: GCF_000027325.1`
+  naming the genome assembly a chromosome's reference is): a line `Name: a, b` its values split at commas, a line with
+  no `Name:` more values of the last name; a first line with no name, a line past `maxQualifierBytes` or a name past
+  `maxQualifiers` names is left out (`.header`). REFERENCE, COMMENT, KEYWORDS and every other header field skipped, one
+  issue with its count (`.header`, info). Lines before the first `LOCUS` and between records are read past. A record of
+  a CONTIG, WGS, WGS_SCAFLD, TSA or TLS assembly of other records is not read (`.record`, warning).
 - **Refused, the file** (`seq.source.malformed`): no `LOCUS` line; no complete record; a protein record's letters
   outside the language's protein letters (`[A-Za-z*-]`). The last record cut short (no `//` at the end of the file) is
   left out and said (`.record`), the records before it kept. A line from the first column ends a feature table, so a
@@ -1827,11 +1836,15 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
   closed so too. Each feature an item: `category` its key, `label` `/label`, else `/gene`, else `/locus_tag`, else the
   key; every other qualifier a category field by its name in order of first use, at most 256 names (`.names`; a
   qualifier named as a fixed field is that field's), a name repeated in a feature joined by `; ` (its values each its
-  name in the index); `/translation` never held (`.translation`, info, counted); `partial_start`, `partial_end` (int8, 1
-  for a `<` or `>` anywhere in the location); `strand` from `complement` (all pieces −1, none 1, mixed 0; a protein's
-  0). **Identity** (EC-196): `<key>@<first>-<last>`, the hull from 1, ends inclusive (an origin join's last past the
-  length, as GFF3 writes it), `#2`, `#3` on a repeat in file order. Pieces, their item's extent on every row and span
-  rows as GFF3's (`internal/items.ts`).
+  name in the index); **a `/translation`** is no qualifier and no field (a protein's letters are no category; a genome's
+  would be a column of hundreds of kB): the parse keeps its letters on the feature (`GenbankFeature.translation`,
+  whitespace dropped, not counted against `maxQualifiers`), for a host reading the records; one past
+  `maxQualifierBytes`, one not of the protein letters (`[A-Za-z*-]`) or a second one on a feature is left out, its
+  feature kept (`.translation`, warning); `partial_start`, `partial_end` (int8, 1 for a `<` or `>` anywhere in the
+  location); `strand` from `complement` (all pieces −1, none 1, mixed 0; a protein's 0). **Identity** (EC-196):
+  `<key>@<first>-<last>`, the hull from 1, ends inclusive (an origin join's last past the length, as GFF3 writes it),
+  `#2`, `#3` on a repeat in file order. Pieces, their item's extent on every row and span rows as GFF3's
+  (`internal/items.ts`).
 - **Locations** (`parseLocation(text, length, circular, maxPieces)`, whitespace dropped, one pass, never a throw):
   `a..b`, a single base `a`, `a.b` read as its hull (`.approximate`, info), `<` and `>` partial ends, `complement(…)`,
   `join(…)`, `order(…)` nested as INSDC writes them (`complement(join(…))`, `join(complement(…),…)`), at most 16
@@ -1857,12 +1870,12 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
   search stays in its line (counted in the quick lane).
 - **Configuration** (`genbankRuntime(over)`; `GenbankRuntime` is `genbankRuntime()`):
 
-  | Item                | Default | Why the default; the alternatives                                     |
-  | ------------------- | ------- | --------------------------------------------------------------------- |
-  | `maxRecords`        | 1,000   | a file of a genome's chromosomes and plasmids, a batch of clones; any |
-  | `maxQualifiers`     | 256     | GFF's attributes a row; NCBI writes a few tens at most; any           |
-  | `maxQualifierBytes` | 64 KiB  | the longest `/note` or `/product`; `/translation` is never held; any  |
-  | `maxLocationPieces` | 10,000  | a gene of thousands of exons (titin's 363); any                       |
+  | Item                | Default | Why the default; the alternatives                                       |
+  | ------------------- | ------- | ----------------------------------------------------------------------- |
+  | `maxRecords`        | 1,000   | a file of a genome's chromosomes and plasmids, a batch of clones; any   |
+  | `maxQualifiers`     | 256     | GFF's attributes a row; NCBI writes a few tens at most; any             |
+  | `maxQualifierBytes` | 64 KiB  | the longest `/note`, `/product` or `/translation` (titin's 34,350); any |
+  | `maxLocationPieces` | 10,000  | a gene of thousands of exons (titin's 363); any                         |
 
 - **Tests**: the location grammar (every form, nesting, partial ends, the origin join on both strands, each refusal);
   records (letters, alphabets, aliases, several records, a repeated name, no ORIGIN, a CONTIG); features (ids, labels,
@@ -2366,20 +2379,29 @@ Seq\* holds pointers and labels: codes and identifiers are strings.
   (the coverage lists each x's y systems), one past `DefaultMaxBlockValues` refused before anything is allocated and one
   of the wrong count left out (`seq.resolve.grid.size`); a sequence's items are a matrix's positions in order (its
   states the inline `states`), one inline `seq` source over every system named, its grid pyramid the summaries' of a
-  one-level source. Nothing is dropped silently: names the assembly lacks (never while it is pending), rows naming none
-  (a null, a short column, no string: `seq.resolve.assembly.name`) and rows or items past their sequence's length
-  (`seq.resolve.assembly.bounds`, warning: never drawn past the block) are counted and said once a node. Inline values
-  name no sequence a value: they read nothing and say so once (`seq.resolve.assembly.inline`, info). A source is read by
-  region on each sequence under the name it lists the sequence by: its coverage's names (and aliases) mapped through the
-  names rule (`17` is `chr17`), carried to the next resolve inside the lengths as an assembly's own source's coverage is
-  (`listedSystems`); before it opens, the sequence's printed name. A sequence `include` leaves out has no plan and reads
-  nothing. Said: a source naming another assembly (`seq.resolve.assembly.mismatch`), inline rows whose `target` (or name
-  columns) names no sequence and the names a source lists that no sequence is (over two assemblies, that neither's is),
-  each counted once with the first (`seq.resolve.assembly.name`). A matrix's states are as many as its source lists for
-  any sequence. Pairs over two assemblies plan both's sequences (inline ones too, each side by its own assembly's names
-  rule). Why a plan a sequence: each block is a system the store reads by region, and a layer on a block reads its own
-  plan; nothing new in the store or the protocol. Pairs, grids and maps read from a source, and inline grids and
-  matrices over an assembly, are not held.
+  one-level source; a sequence's values (by their `name`) are its positions in order from its start, a `positions` table
+  a system in one inline `seq` source, their coarse levels the store's summaries (as any inline values). Nothing is
+  dropped silently: names the assembly lacks (never while it is pending), rows naming none (a null, a short column, no
+  string: `seq.resolve.assembly.name`) and rows or items past their sequence's length (`seq.resolve.assembly.bounds`,
+  warning: never drawn past the block) are counted and said once a node. A source is read by region on each sequence
+  under the name it lists the sequence by: its coverage's names (and aliases) mapped through the names rule (`17` is
+  `chr17`), carried to the next resolve inside the lengths as an assembly's own source's coverage is (`listedSystems`);
+  before it opens, the sequence's printed name. A sequence `include` leaves out has no plan and reads nothing. Said: a
+  source naming another assembly (`seq.resolve.assembly.mismatch`), inline rows whose `target` (or name columns) names
+  no sequence and the names a source lists that no sequence is (over two assemblies, that neither's is), each counted
+  once with the first (`seq.resolve.assembly.name`). A matrix's states are as many as its source lists for any sequence.
+  Pairs over two assemblies plan both's sequences (inline ones too, each side by its own assembly's names rule). Why a
+  plan a sequence: each block is a system the store reads by region, and a layer on a block reads its own plan; nothing
+  new in the store or the protocol. Pairs, grids and maps read from a source, and inline grids and matrices over an
+  assembly, are not held.
+- **A target on one derived sequence**: a `ranges` or `values` node's `target` may name one derived sequence of an
+  assembly, by its form (`/data/g/(sequence :name chr17)`, the name through the names rule: `17` is `chr17`) or by the
+  assembly's `sequence` override (`/data/g/chr17`: its `name`, else its id); the node is on that system as on any
+  sequence (`derivedTarget`, `model-assemblies.ts`, eager: a form is a pattern step, never an exact address, so the
+  data's own nodes never hold it). While the assembly is pending (its source not open, the genome chunk not landed) the
+  node waits, saying nothing; a name the assembly lacks, or a sequence its `include` leaves out, is
+  `seq.resolve.ref.missing`. Why: a derived sequence is a system like any other once derived, and a host writing one
+  chromosome's signal names that chromosome, never the whole assembly.
 - **A map between assemblies** is one map over every sequence pair: its inline runs grouped by `from_name` and `to_name`
   into one entry a pair, each keyed apart and stepping as the map (`Edge.map` its address), so a path between two
   sequences is one step of it and the ambiguity rules read one map (EC-207); a run naming no sequence is left out
@@ -2533,10 +2555,9 @@ Seq\* holds pointers and labels: codes and identifiers are strings.
 `path.none`, `path.ambiguous`, `path.limit`, `complex.units`, `ref.system` (a reference to a sequence, molecule or unit
 that made no system: a unit of a refused complex or of nothing held; what reads it is left out), `assembly.lengths`,
 `assembly.duplicate` (a name twice: the later dropped), `genome.load`, `assembly.alias`, `assembly.mismatch`,
-`assembly.name`, `assembly.override` (a `sequence` override naming no sequence: dropped), `assembly.inline` (inline
-values over an assembly: not read yet), `assembly.bounds` (inline rows or items past their sequence's length: left out)
-(Assemblies), `param.unread` (Unread params), and the overlay's `node.invalid`, `node.ref`, `node.depth`. A test checks
-the catalog against the sources.
+`assembly.name`, `assembly.override` (a `sequence` override naming no sequence: dropped), `assembly.bounds` (inline
+rows, items or values past their sequence's length: left out) (Assemblies), `param.unread` (Unread params), and the
+overlay's `node.invalid`, `node.ref`, `node.depth`. A test checks the catalog against the sources.
 
 ## Overlay
 
@@ -2939,6 +2960,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `maxNumberingPositions`                                                           | 2^18                                                                                                                   | the positions a numbering from a source covers at most; past it `seq.render.numbering.limit` and nothing asked for: its labels are held whole                                                                                                                                                                                                                                                                             |
 | `nodes.holdShown`                                                                 | true                                                                                                                   | a layout lists the nodes it shows, for its owner to hold in the store; false: nothing held by showing                                                                                                                                                                                                                                                                                                                     |
 | `ranges.overflow`                                                                 | `extra-lanes`                                                                                                          | only the items past the lanes collapse into a density row; `layer`, the whole layer                                                                                                                                                                                                                                                                                                                                       |
+| `ranges.density`                                                                  | `theme`                                                                                                                | a dense coloured layer's strip in its theme's colours (a column's majority, or its mean on a continuous palette); `count`, the heat strip of the counts (Layer types, `ranges`)                                                                                                                                                                                                                                           |
 | `ranges.connector.width`, `.ink`, `.alpha`                                        | 1, `item`, 0.6                                                                                                         | the hairline joining an item's pieces across shown positions: its width in CSS px, its ink (`item`: the item's colour; `muted`) and its alpha                                                                                                                                                                                                                                                                             |
 | `values.aggregate`                                                                | `minmax`                                                                                                               | below a device pixel a position, each column's extent, so negative extremes show; `max`                                                                                                                                                                                                                                                                                                                                   |
 | `values.coarser`                                                                  | 1                                                                                                                      | the coarsest level whose bin is no wider than k device pixels' positions (below)                                                                                                                                                                                                                                                                                                                                          |
@@ -3311,14 +3333,24 @@ in page coordinates: what crosses strips; `bridge`, internal, once a bridge with
   value, in the legend's order on a tie; never the neutral colour), and a hover over a run of several categories lists
   them (`Hit.categories`, the card's "Categories"); at `density`, or a density table, one heat strip, a device column a
   pixel, except a list of few rows (at most one a CSS pixel of the band): those stay items, each its own mark, so a
-  chromosome's bands at its fit keep their labels, hits and arrows. Items past the lanes collapse into a density row in
-  the last lane, the rest drawn as items (`ranges.overflow: 'extra-lanes'`), or the whole layer becomes the strip
-  (`'layer'`). In a band under a lane's height (a text line's underline) the strip uses only the light `ThinStripShare`
-  (0.3) of the density ramp, so it reads as a band, not as a dark rule. **The connector** (`connector`, `line` when
-  absent, or `none`): an item the path splits into pieces with shown positions between them that it does not reach (a
-  domain over a gene whose intron is shown) is joined by a hairline at its lane's mid-height from one piece's end to the
-  next's start, in the item's colour at `ranges.connector.alpha` (0.6), `ranges.connector.width` thick (1 CSS px;
-  `ink: 'muted'` the muted ink instead), in the data pass, so the canvas and the SVG draw it alike; the pieces' ends
+  chromosome's bands at its fit keep their labels, hits and arrows. **A dense layer keeps its colours** (`themedStrip`,
+  `ranges.density: 'theme'`, the default): more items than the band's pixels at `density`, coloured by their data (a
+  colour that is no constant) and read as items alone (no source's density bins, which hold no colour), is one strip in
+  the theme's colours, a device column a colour: a `continuous` palette's colour of the mean value of the column's items
+  (`RangesLay.values`; an item counts once a column it covers, a missing value in no column), any other the colour most
+  of the column's items take (their colour groups, as a run's majority, a tie to the earlier group; past 64 groups the
+  count strip); a column no item covers clear. Its legend is the colour's, the values of the items in view
+  (`RangesLay.themed`); its counts stay the strip's, so what it used is read as the count strip's. A layer of one
+  colour, a source's bins, the row past the lanes and `ranges.density: 'count'` draw the count strip (no legend). Why: a
+  readout a gene a row over a whole genome's ring is denser than its pixels, and the count said nothing of the data its
+  colour carries; a mean and a majority say what the data says at the column. Items past the lanes collapse into a
+  density row in the last lane, the rest drawn as items (`ranges.overflow: 'extra-lanes'`), or the whole layer becomes
+  the strip (`'layer'`). In a band under a lane's height (a text line's underline) the strip uses only the light
+  `ThinStripShare` (0.3) of the density ramp, so it reads as a band, not as a dark rule. **The connector** (`connector`,
+  `line` when absent, or `none`): an item the path splits into pieces with shown positions between them that it does not
+  reach (a domain over a gene whose intron is shown) is joined by a hairline at its lane's mid-height from one piece's
+  end to the next's start, in the item's colour at `ranges.connector.alpha` (0.6), `ranges.connector.width` thick (1 CSS
+  px; `ink: 'muted'` the muted ink instead), in the data pass, so the canvas and the SVG draw it alike; the pieces' ends
   there stay square. Across a collapsed break (zero units wide) nothing is drawn; with `pad`, a gap with shown positions
   on both sides of a break is one, the line through it (the break's hairline over it); only at `items` (not `bars`,
   `density`). A hit on it is the item's; the hover draws it in the hover ink as thick as the outline, a selected item's

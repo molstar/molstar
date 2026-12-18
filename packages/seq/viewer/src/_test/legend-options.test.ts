@@ -132,8 +132,8 @@ describe('the compact form', () => {
     expect(options.map((o) => o.textContent)).toEqual(['', '']);
     options[1].click();
     expect(viewer!.selection.value.value.elements.keys.map((k) => k.key)).toEqual(['B']);
-    const box = el.querySelector<HTMLElement>('[role="listbox"]')!;
-    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    const stop = el.querySelector<HTMLElement>('[role="option"][tabindex="0"]')!;
+    stop.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true']);
     expect(viewer!.highlight.names.value).toContain('legend');
   });
@@ -151,11 +151,11 @@ describe('the compact form', () => {
   it('the full form keeps its labels; `orient` sets the direction; unknown forms and orientations throw', async () => {
     const full = await mounted({ of: Domains });
     expect([...full.el.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['kinase', 'linker']);
-    const box = full.el.querySelector<HTMLElement>('[role="listbox"]')!;
+    const box = full.el.querySelector<HTMLElement>('[data-orient]')!;
     expect(box.style.flexDirection).toBe('column');
     full.dispose();
     const h = await mounted({ orient: 'horizontal' });
-    const row = h.el.querySelector<HTMLElement>('[role="listbox"]')!;
+    const row = h.el.querySelector<HTMLElement>('[data-orient]')!;
     expect(row.style.flexFlow).toBe('row wrap');
     expect(row.dataset.orient).toBe('horizontal');
     const bad = document.createElement('div');
@@ -165,21 +165,25 @@ describe('the compact form', () => {
 });
 
 describe('the part’s focus', () => {
-  it('items have ids and aria-activedescendant follows the arrows; compact shows the focused name while focused', async () => {
+  it('items have ids; the focused entry is the one tab stop and the arrows move it; compact shows the focused name while focused', async () => {
     const { el } = await mounted({ form: 'compact', of: Domains });
-    const box = el.querySelector<HTMLElement>('[role="listbox"]')!;
-    const options = [...el.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(new Set(options.map((o) => o.id)).size).toBe(2);
-    expect(options.every((o) => o.id !== '')).toBe(true);
-    expect(box.getAttribute('aria-activedescendant')).toBe(options[0].id);
+    // the options as drawn now (a hover draws the legends again, the focus kept on the new one)
+    const options = () => [...el.querySelectorAll<HTMLElement>('[role="option"]')];
+    const stops = () => options().filter((o) => o.tabIndex === 0);
+    expect(new Set(options().map((o) => o.id)).size).toBe(2);
+    expect(options().every((o) => o.id !== '')).toBe(true);
+    expect(stops()).toEqual([options()[0]]);
+    // the listbox takes no focus of its own (its options lay out in the group's line: `display: contents`)
+    expect(el.querySelector<HTMLElement>('[role="listbox"]')!.hasAttribute('tabindex')).toBe(false);
     const shown = () => el.querySelector('[data-focus-name]')!.textContent;
     expect(shown()).toBe('');
-    box.focus();
+    options()[0].focus();
     expect(shown()).toBe('Domains: kinase');
-    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-    expect(box.getAttribute('aria-activedescendant')).toBe(options[1].id);
+    (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(document.activeElement).toBe(options()[1]);
+    expect(stops()).toEqual([options()[1]]);
     expect(shown()).toBe('Domains: linker');
-    box.blur();
+    (document.activeElement as HTMLElement).blur();
     expect(shown()).toBe('');
   });
 
