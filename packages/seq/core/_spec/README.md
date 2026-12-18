@@ -76,9 +76,11 @@ is added in the change that builds what it describes.
 checks it cannot express.
 
 - **Kinds**: `spec` (root: `version`, `title`); the containers `data`, `views`, `refs` and `snapshots` (reserved ids of
-  the same name); under `data`: `source`, `sequence`, `ranges`, `values`, `map`, `alignment` (rows over columns: its
-  `rows` inline, a `label` and aligned `letters` a row, every row as wide, or a `source`; its `reference` row by label;
-  the columns system its address, the rows system `rowsSystemOf(address)`, `<address>/(rows)`: rows are a system,
+  the same name); under `data`: `source`, `sequence`, `ranges` (its `rows` inline: `start`, `end`, `id`, `label`,
+  `category`, `strand`; any other column rides along as a field a theme reads by name, text or numbers, a number through
+  a palette or a scale: a score on a `continuous` ramp, keyed as one), `values`, `map`, `alignment` (rows over columns:
+  its `rows` inline, a `label` and aligned `letters` a row, every row as wide, or a `source`; its `reference` row by
+  label; the columns system its address, the rows system `rowsSystemOf(address)`, `<address>/(rows)`: rows are a system,
   EC-35), `tree` (`of` an alignment, `newick` its text; leaves matched to rows when drawn), `pairs` (two locations that
   belong together: `a` a system, `b` another or `a`'s, `a` required under `data` (`seq.lang.link.target`); its `rows`
   inline, `a_start`, `a_end`, `b_start`, `b_end` each pair's two ends, never wrapping, at least a position each (EC-10),

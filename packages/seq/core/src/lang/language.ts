@@ -422,7 +422,7 @@ export const SeqLanguage = defineLanguage({
             category: { type: 'column', of: 'category', doc: 'A category of each range (a theme colors by it).' },
             strand: { type: 'column', of: 'category', doc: 'The strand of each range: `+` or `-`.' },
           },
-          doc: 'The ranges inline, a column for each field (instead of `source`).',
+          doc: 'The ranges inline, a column for each field (instead of `source`); a column of another name rides along as a field a theme reads by name (text, or a number through a palette or a scale).',
         },
         source: { type: 'ref', kinds: ['source'], doc: 'The source that holds the ranges (instead of `rows`).' },
         map: {
