@@ -41,6 +41,8 @@ import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { createDataArray } from '@molstar/graphics/gl/renderable/util';
 import { createMergedValues, type MergeableValues } from '@molstar/graphics/gl/renderable/merged';
 import { createPagedMergedCuller } from '@molstar/graphics/gl/renderable/merged-paged-culler';
+import { LodView } from '@molstar/graphics/gl/renderable';
+import type { MultiDrawBaseData } from '@molstar/graphics/gl/render-item';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
@@ -91,6 +93,54 @@ async function advancedIfAny(culler: { readonly frameVersion: number }, v: numbe
   await landed();
   await until(() => culler.frameVersion !== v, { timeout: 50 }).catch(() => {});
   return culler.frameVersion > v;
+}
+
+/** a page store's changes of none */
+const noChanges = () => ({
+  written: [],
+  released: [],
+  runs: [],
+  extras: [],
+  members: new Set<number>(),
+  freed: [],
+  grown: false,
+});
+
+/**
+ * the merged values of `store` as a target representation's pool: its members (targets 1 and 3) and the gaps' member,
+ * the store's changes taken (`setChanges` the next)
+ */
+function createPagedMerged(store: ParticlePageStore) {
+  const members: MergeableValues[] = [];
+  for (let i = 0; i < 3; ++i) {
+    const values = Spheres.Utils.createValuesSimple(
+      Spheres.createEmpty(),
+      PD.getDefaultValues(Spheres.Params),
+      ColorNames.orange,
+      1,
+    ) as unknown as MergeableValues;
+    ValueCell.update(values.colorType, 'instance');
+    ValueCell.update(values.markerType, 'instance');
+    members.push(values);
+  }
+  const markers = ValueCell.create(createDataArray(store.pageCapacity * StorePageSize, 1, Uint8Array));
+  let pending: ReturnType<ParticlePageStore['takeChanges']> = store.takeChanges();
+  const merged = createMergedValues('spheres', members[0], members, true, false, {
+    layers: new Map([
+      ['tColor', ValueCell.create(createDataArray(store.pageCapacity * StorePageSize, 4, Uint8Array))],
+      ['tMarker', markers],
+    ]),
+    paged: {
+      source: store,
+      takeChanges: () => {
+        const taken = pending;
+        pending = noChanges();
+        return taken;
+      },
+      reaches: [2, 3, 1.5],
+    },
+  });
+  return { merged, members, markers, setChanges: (c: typeof pending) => (pending = c) };
 }
 
 /** one plugin for the file: compute only, each test's store and cullers its own */
@@ -734,36 +784,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       0,
       placement,
     );
-    // the store's members (targets 1 and 3) and the gaps' member, as a target representation's pool
-    const members: MergeableValues[] = [];
-    for (let i = 0; i < 3; ++i) {
-      const values = Spheres.Utils.createValuesSimple(
-        Spheres.createEmpty(),
-        PD.getDefaultValues(Spheres.Params),
-        ColorNames.orange,
-        1,
-      ) as unknown as MergeableValues;
-      ValueCell.update(values.colorType, 'instance');
-      ValueCell.update(values.markerType, 'instance');
-      members.push(values);
-    }
-    const markers = ValueCell.create(createDataArray(store.pageCapacity * StorePageSize, 1, Uint8Array));
-    let pending = store.takeChanges();
-    const merged = createMergedValues('spheres', members[0], members, true, false, {
-      layers: new Map([
-        ['tColor', ValueCell.create(createDataArray(store.pageCapacity * StorePageSize, 4, Uint8Array))],
-        ['tMarker', markers],
-      ]),
-      paged: {
-        source: store,
-        takeChanges: () => {
-          const taken = pending;
-          pending = { written: [], released: [], runs: [], extras: [], members: new Set(), freed: [], grown: false };
-          return taken;
-        },
-        reaches: [2, 3, 1.5],
-      },
-    });
+    const { merged, members, markers, setChanges } = createPagedMerged(store);
     const culler = createPagedMergedCuller(graphics.compute!, graphics.resources, merged, members, false);
     culler.sync();
     const synced = culler.dataVersion;
@@ -779,15 +800,81 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       100,
       placement,
     );
-    pending = store.takeChanges();
+    setChanges(store.takeChanges());
     culler.sync();
     expect(culler.dataVersion).toBeGreaterThan(synced);
     // a member's geometry replaced alone (another target's, its reach with it): no page written, culled again
     const added = culler.dataVersion;
-    pending = { written: [], released: [], runs: [], extras: [], members: new Set([1]), freed: [], grown: false };
+    setChanges({ ...noChanges(), members: new Set([1]) });
     culler.sync();
     expect(culler.dataVersion).toBeGreaterThan(added);
     culler.destroy();
+  }, 120_000);
+  it("reads no draw records of a still view once destroyed: its second phase's read not issued", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const compute = graphics.compute!;
+    graphics.takeErrors?.();
+    const store = new ParticlePageStore();
+    store.add(
+      1,
+      createList(2000, (i) => (i % 2 ? 1 : 3), true),
+      0,
+      placement,
+    );
+    // the buffers' reads after their destruction recorded (the second phase's grown at its first dispatch)
+    const late: string[] = [];
+    const createBuffer = compute.createBuffer.bind(compute);
+    const spy = vi.spyOn(compute, 'createBuffer').mockImplementation((bytes, label) => {
+      const buffer = createBuffer(bytes, label);
+      let destroyed = false;
+      const { readAsync, destroy } = buffer;
+      return Object.assign(buffer, {
+        readAsync: (...a: Parameters<StorageBuffer['readAsync']>) => {
+          if (destroyed) late.push(label ?? '');
+          return readAsync(...a);
+        },
+        destroy: () => {
+          destroyed = true;
+          destroy();
+        },
+      });
+    });
+    const { merged, members } = createPagedMerged(store);
+    const culler = createPagedMergedCuller(compute, graphics.resources, merged, members, false);
+    culler.sync();
+    const eye = Vec3.create(30, 40, 250);
+    const target = Vec3.create(50, 50, 40);
+    const { frustum, cameraPlane } = createView(eye, target);
+    // a pyramid of one texel at the far plane (reversed depth): nothing occluded
+    const texture = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
+    texture.load({ array: Float32Array.of(0), width: 1, height: 1 });
+    const pyramid = {
+      texture,
+      levelCount: 1,
+      minLevel: 0,
+      width: 1,
+      height: 1,
+      view: Mat4.lookAt(Mat4(), eye, target, Vec3.create(0, 1, 0)),
+      projection: Mat4.perspective(Mat4(), -0.08, 0.08, 0.08, -0.08, 1, 400),
+      near: 1,
+      far: 400,
+      version: 1,
+    } as OcclusionPyramid;
+    const lod = LodView();
+    const dispatch = () => culler.dispatch(cameraPlane, frustum, lod, pyramid, undefined, undefined, false, true);
+    // its kernels compiled in the background
+    await until(dispatch);
+    expect(culler.dispatchSecond(pyramid)).toBe(true);
+    const levels = [{ uniforms: [] }] as unknown as MultiDrawBaseData[];
+    expect(culler.getLists(levels).length).toBe(2);
+    // the same view again: its records read back (both phases'), destroyed before the first read lands
+    dispatch();
+    culler.destroy();
+    await landed();
+    await graphics.resources.pending.whenReady();
+    spy.mockRestore();
+    expect(late).toEqual([]);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
   }, 120_000);
   it('grows its extras in place: the pages synced before read theirs still, the tables not laid out again', async () => {
     const graphics = plugin.canvas3d!.graphics;
