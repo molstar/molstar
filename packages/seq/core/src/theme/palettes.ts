@@ -132,6 +132,8 @@ export interface Palette {
   readonly at?: readonly number[];
   /** Binned: the n + 1 edges; continuous: the domain's ends. */
   readonly edges?: readonly number[];
+  /** Binned: its bins closed above (an inner edge's value in the bin below it); absent, closed below. */
+  readonly closed?: 'above';
   readonly domain?: readonly [number, number];
   /** Categorical: the listed values in order and their colors. */
   readonly values?: readonly string[];
@@ -237,6 +239,10 @@ export function compilePalette(node: ThemeNode, options: PaletteOptions): Palett
     const overC = over !== undefined ? color(over, tokens, report) : colors[colors.length - 1];
     const lo = edges[0];
     const hi = edges[edges.length - 1];
+    // closed above (_spec/README.md "Themes", Palettes): an inner edge's value in the bin below it, the first edge
+    // closed too; the bins' own colors, as Mol*'s discrete palette closed below
+    const above = param(node, 'closed') === 'above';
+    const bins = Math.min(edges.length - 1, colors.length);
     const o = { value: 0 };
     const num = (x: number) => {
       if (Number.isNaN(x)) return undefined;
@@ -246,6 +252,11 @@ export function compilePalette(node: ThemeNode, options: PaletteOptions): Palett
       }
       if (x < lo) return underC;
       if (x > hi) return overC;
+      if (above) {
+        let i = 0;
+        while (i + 1 < bins && x > edges![i + 1]) i++;
+        return fromRgb(toRgb(colors[i]));
+      }
       o.value = x;
       const c = f.at!(o);
       return c === undefined ? undefined : fromRgb(c);
@@ -256,6 +267,7 @@ export function compilePalette(node: ThemeNode, options: PaletteOptions): Palett
       edges,
       domain: [lo, hi],
       scale: type,
+      ...(above ? { closed: 'above' as const } : {}),
       ...(clamp ? { clamp } : {}),
       ...(under !== undefined ? { under: underC } : {}),
       ...(over !== undefined ? { over: overC } : {}),

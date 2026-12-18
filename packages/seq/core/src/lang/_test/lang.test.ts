@@ -48,7 +48,7 @@ describe('a folded section (language 0.12.0)', () => {
   };
 
   it('validates with `folded` a boolean (the opening state; not `collapsed`, the pieces `section.collapse` switches to)', () => {
-    expect(SeqLanguageVersion).toBe('0.12.0');
+    expect(SeqLanguageVersion).toBe('0.13.0');
     expect(checkSeqSpec(at(true))).toEqual([]);
     expect(checkSeqSpec(at(false))).toEqual([]);
     expect(SeqLanguage.kinds.section.params.folded).toMatchObject({ type: 'boolean', default: false });
@@ -488,7 +488,7 @@ describe('the gates and the places', () => {
       children: [{ kind: 'from-the-future', id: 'x' }],
     };
     expect(checkSeqSpec(future).map((i) => i.code)).toEqual(['seq.lang.version.unsupported']);
-    expect(checkSeqSpec({ ...future, params: { version: '0.12.0' } }).map((i) => i.code)).toEqual([
+    expect(checkSeqSpec({ ...future, params: { version: '0.13.0' } }).map((i) => i.code)).toEqual([
       'repr.schema.kind.unknown',
     ]);
   });
@@ -499,30 +499,30 @@ describe('the gates and the places', () => {
       params: { version },
       children: [{ kind: 'from-the-future', id: 'x', children: [{ kind: 'also-new', id: 'y' }] }],
     });
-    const newer = checkSeqSpec(at('0.13.0'));
+    const newer = checkSeqSpec(at('0.14.0'));
     expect(newer.map((i) => [i.code, i.severity])).toEqual([
       ['repr.schema.kind.unknown', 'warning'],
       ['repr.schema.kind.unknown', 'warning'],
     ]);
     expect(newer[0].hint).toContain('newer minor');
     expect(newer[0].message).toBe(
-      `A spec of 0.13.0, this reader ${SeqLanguageVersion}: unknown kinds drawn by their fallback`,
+      `A spec of 0.14.0, this reader ${SeqLanguageVersion}: unknown kinds drawn by their fallback`,
     );
-    // `0.13` and a pre-release are read as the same newer minor: their kinds are warnings; the grammar's
+    // `0.14` and a pre-release are read as the same newer minor: their kinds are warnings; the grammar's
     // `major.minor.patch` still refuses the version's own spelling, the one error
-    for (const v of ['0.13', '0.13.0-rc.1'])
+    for (const v of ['0.14', '0.14.0-rc.1'])
       expect(checkSeqSpec(at(v)).map((i) => [i.code, i.severity])).toEqual([
         ['repr.schema.param.pattern', 'error'],
         ['repr.schema.kind.unknown', 'warning'],
         ['repr.schema.kind.unknown', 'warning'],
       ]);
-    expect(checkSeqSpec(at('0.12.0')).map((i) => i.severity)).toEqual(['error', 'error']);
+    expect(checkSeqSpec(at('0.13.0')).map((i) => i.severity)).toEqual(['error', 'error']);
     expect(checkSeqSpec(at('0.9.0')).map((i) => i.severity)).toEqual(['error', 'error']);
     expect(checkSeqSpec(at('1.0.0')).map((i) => [i.code, i.severity])).toEqual([
       ['seq.lang.version.unsupported', 'error'],
     ]);
     // the warning leaves the rest read: another error in the spec is still an error
-    const bad = at('0.13.0');
+    const bad = at('0.14.0');
     bad.children!.push({
       kind: 'data',
       id: 'd',

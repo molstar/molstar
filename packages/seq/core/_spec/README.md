@@ -15,7 +15,7 @@ is added in the change that builds what it describes.
 
 ## Versions
 
-- The language has one version, `SeqLanguageVersion` (`0.12.0`). Why: one language, one description, one number for
+- The language has one version, `SeqLanguageVersion` (`0.13.0`). Why: one language, one description, one number for
   readers to check.
 - **Pre-release** (`0.x`): a change to the language moves the version with no migration (`0.1.0`: every child of the
   spec has an id, `layer` included; `0.2.0`: the `refs` container and the `ref` kind; `0.3.0`: the `snapshots` container
@@ -58,7 +58,8 @@ is added in the change that builds what it describes.
   `height: content` on a `track` and a `section` (no `track.maxPx`, `rows.maxPx` or `section.maxPx` cap; Render, Track
   heights, Section scroll; a rings section reads it as absent, a ring having no content height; an older reader reads
   the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
-  opening state of its fold to one line; Render, Track groups, A folded section). A reader without groups (an older
+  opening state of its fold to one line; Render, Track groups, A folded section). `0.13.0`: a `binned` palette's `closed` (`below`, `above`;
+  Themes, Palettes). A reader without groups (an older
   minor, another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left
   out: `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
   `height: content`), and a spec of an older `version` holding one is told so (`seq.lang.version.kind`). A spec in an
@@ -541,8 +542,8 @@ layout per token table, held domains and the reader's substitution (`LayerChanne
 - **Forms**: `uniform` (one value), `field` (a measure through a palette or a scale), `rules` (clauses tried in order,
   then a default), `scheme` (a registered scheme by name, its params overriding), `letters` (by letter). Palettes:
   `categorical` (values to colors; unlisted values `missing`, `others` or `hash`: FNV-1a over UTF-8 into the list),
-  `direct` (the value is the color), `binned` (edges), `continuous` (stops interpolated in Oklab through a 256-entry
-  table). Clauses: `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `one-of`, `in`, `within`. Measures: `field`, `value`, `letter`,
+  `direct` (the value is the color), `binned` (edges; a bin closed below, the last closed, or with `closed: above` a bin
+  closed above, the first closed), `continuous` (stops interpolated in Oklab through a 256-entry table). Clauses: `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `one-of`, `in`, `within`. Measures: `field`, `value`, `letter`,
   and the measures a host registers (a column's share, a reference row) offered only where registered. Why words for
   clauses: a kind is a word in the description.
 - **A layer with no color takes the next categorical color** (a ranges layer whose spec gives no `color`): the theme's
@@ -561,14 +562,16 @@ layout per token table, held domains and the reader's substitution (`LayerChanne
 - **Palettes are Mol\*'s value palettes**, evaluated by `@molstar/core/util/color/value-palette-eval` (scale, mid,
   unlisted hash; the module without Mol\*'s named lists, which `value-palette` re-exports with them), converted both
   ways with MolViewSpec's palettes, their scale with them (`toMvsPalette`; `fromMvsPalette` and `fromMvsScale`: type,
-  domain, center, `non_positive`, the colors past the ends). Why: one palette model across Mol\*. A named list is one
+  domain, center, `non_positive`, the colors past the ends). A palette closed above is written with its edges as they are: MolViewSpec's
+  discrete palette is closed below, so a value on an inner edge reads one bin up there. Why: one palette model across Mol\*. A named list is one
   the schemes use (`NamedLists`: viridis, cividis, magma, blues, greens, greens-r (greens dark to light), rd-bu,
   okabe-ito, tableau10, category10) or a token list (ramp, diverging, categories); no other of Mol\*'s lists. Why: a
   spec reads the same wherever Seq\* runs, and a list added to Mol\* is not one here until named. Each is imported by
   its constant (`ColorListViridis`, …), never through `ColorLists`: a bundle ships those lists, none of Mol\*'s others.
 - **Schemes** (`SchemeRegistry`, `builtInSchemes()`): residue schemes as data from core (Clustal X, Zappo, Taylor,
   hydrophobicity, helix, strand, turn, buried), nucleotide ones, ramps and categories (viridis, cividis, magma, blues,
-  rd-bu, pLDDT's bands, Okabe–Ito, Tableau 10), secondary structure, Giemsa; each says its subject, the measures it
+  rd-bu, pLDDT's bands: AlphaFold DB's, closed above, `> 90` very high, `> 70` confident, `> 50` low, Okabe–Ito,
+  Tableau 10), secondary structure, Giemsa; each says its subject, the measures it
   needs, whether it is safe under the three color-vision deficiencies (checked: 0.06 Oklab apart under Machado 2009) and
   the safe one a reader's substitution draws instead (`theme.cvdSafe`). Every substitute is itself safe (a test over the
   registry): an unsafe protein scheme (`classes`, the default, included) substitutes to `classes-safe`, `classes`'

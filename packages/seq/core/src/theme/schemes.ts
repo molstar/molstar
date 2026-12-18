@@ -353,7 +353,12 @@ export const BuiltInSchemes: readonly SchemeEntry[] = [
         name: (p.field as string) ?? 'value',
         palette: {
           kind: 'binned',
-          params: { edges: [0, 50, 70, 90, 100], colors: ['#ff7d45', '#ffdb13', '#65cbf3', '#0053d6'] },
+          // AlphaFold DB's bands, closed above: `> 90` very high, `> 70` confident, `> 50` low
+          params: {
+            edges: [0, 50, 70, 90, 100],
+            colors: ['#ff7d45', '#ffdb13', '#65cbf3', '#0053d6'],
+            closed: 'above',
+          },
         },
       },
     }),

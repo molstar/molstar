@@ -34,7 +34,7 @@ describe('molecules, complexes, units and links', () => {
   const spec = moleculesSpec();
 
   it('are valid with every new param, the host-only note aside (0.5.0’s, read at 0.12.0)', () => {
-    expect(SeqLanguageVersion).toBe('0.12.0');
+    expect(SeqLanguageVersion).toBe('0.13.0');
     expect(checkSeqSpec(spec)).toEqual([]);
   });
 
