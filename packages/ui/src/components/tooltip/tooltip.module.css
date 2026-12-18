@@ -19,10 +19,12 @@
   color: var(--msui-bg);
   font-size: var(--msui-text-xs);
   line-height: 1.3;
-  white-space: nowrap;
-  /* one line: a hint longer than the card ends in an ellipsis, never past the card */
+  /* whole: a title longer than the card wraps at its width, never cut (a short one stays one line: the card's width is
+     its text's); a long word with no space breaks where it must; never past the window's height */
+  max-height: calc(100vh - 2 * var(--msui-space-1));
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   pointer-events: none;
   animation: tooltip-in var(--msui-motion-fast) var(--msui-ease);
 
@@ -31,8 +33,8 @@
   }
 }
 
-/* A cut element's own text (`data-tip-overflow`): whole, wrapping where long, never cut again by the tip's one line (a
-   pill cut by its line, stage §2: whole on hover). */
+/* A cut element's own text (`data-tip-overflow`): whole, wrapping where long, as every tip (a pill cut by its line,
+   stage §2: whole on hover). */
 .tooltip[data-kind="overflow"] {
   /* never past the window: a text taller than it is clamped there (the tip takes no pointer, so it cannot scroll), its
      placement keeping it inside */

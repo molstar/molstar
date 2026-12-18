@@ -14,12 +14,15 @@ import {
   activity,
   type Child,
   deepActiveElement,
+  DomHost,
   effect,
   focusables,
+  getScope,
   observeResize,
   on,
   onCleanup,
   requireScope,
+  runInScope,
   Show,
   setAttr,
   watch,
@@ -193,7 +196,16 @@ export function ShellView(props: ShellViewProps) {
   observeResize(root, () => shell.setWidth(root.clientWidth));
   // Docking (shell §2.1): in `over`, the main area fills the layout's box, the docked parts over its margins.
   setAttr(root, 'data-docking', shell.docking === 'over' && 'over');
-  if (props.tooltips !== false) onCleanup(installTooltips(root));
+  if (props.tooltips !== false) {
+    onCleanup(installTooltips(root));
+    // Its menus open at the closest `.msui-root` (`menuRoot`), outside it when the app's root wraps it: the layer there
+    // too, once the shell is in the document (shell §3.5); inside the shell, its own layer answers (the nearest).
+    const scope = getScope();
+    DomHost.queueMicrotask(() => {
+      const at = root.parentElement?.closest<HTMLElement>('.msui-root');
+      if (at && scope && !scope.disposed) runInScope(scope, () => onCleanup(installTooltips(at)));
+    });
+  }
   // menus open on the press, a release on a row runs it (context-menu §3)
   installMenuPress(root);
   watch([shell.mode], () => setAttr(root, 'data-mode', shell.mode.value));

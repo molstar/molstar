@@ -12,6 +12,13 @@ const ShowDelayMs = 350;
 /** After a tip hides, the next anchor of its group still shows at once for this long (the pointer crossing the gap). */
 const GroupGraceMs = 300;
 
+/**
+ * The events a layer answered: a layer inside another (a shell's in the app's root) answers what happens in it, and the
+ * outer one leaves it, so one pointer shows one tip (the nearest layer's: the inner's listeners run first).
+ */
+const answered = new WeakSet<Event>();
+const answer = (e: Event) => !answered.has(e) && (answered.add(e), true);
+
 /** What carries a tip: a title, an element's own text while cut, a row's parts while one is cut. */
 const Anchors = '[data-tip], [data-tip-overflow], [data-tip-row]';
 
@@ -34,7 +41,7 @@ function groupOf(el: HTMLElement): Element | undefined {
  * other side where there is no room), on hover or keyboard focus (never for an element in an `inert` part: hidden UI takes no pointer). One element is reused,
  * positioned in the viewport; buttons keep their `aria-label` for assistive technology (no native `title` as well).
  * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
- * long label, faded at its end), whole: wrapped, never cut by the tip's own one line; never over a native `title` the
+ * long label, faded at its end), whole: wrapped as every tip (a title too: wrapped at the tip's width, never cut); never over a native `title` the
  * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside
  * a `data-tip`: a toolbar button's caption) are said whole with its title only while cut, never a word twice
  * (`titleWithCut`: the title alone when it says them, else the words, " · ", the title when it adds to them).
@@ -47,6 +54,8 @@ function groupOf(el: HTMLElement): Element | undefined {
  * Tooltip groups: once a tip is shown, the next anchor of the same group shows at once while the pointer stays in the
  * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the nearest ancestor with `data-tip-group` (`none` opts out), else a
  * toolbar, menu, menubar, listbox, tree, tablist, grid or list. The keyboard's focus always shows at once.
+ * A layer inside another (on an element in the other's root) answers the pointer and the focus in it; the outer one
+ * leaves those events, so one tip shows, the nearest layer's.
  * Called in a scope (its listeners are `on`'s: paused and released with it); returns the uninstall function.
  */
 export function installTooltips(root: HTMLElement): () => void {
@@ -223,6 +232,7 @@ export function installTooltips(root: HTMLElement): () => void {
   };
 
   const onOver = (e: PointerEvent) => {
+    if (!answer(e)) return;
     try {
       // A pointer event anywhere: a tip whose anchor was removed ends now (a connected check, nothing more).
       if (target && !target.isConnected) hide();
@@ -239,11 +249,13 @@ export function installTooltips(root: HTMLElement): () => void {
     }
   };
   const onOut = (e: PointerEvent) => {
+    if (!answer(e)) return;
     if (shownGroup && !shownGroup.contains(e.relatedTarget as Node | null)) inGroup = false;
     const el = tipOf(e);
     if (el && !el.contains(e.relatedTarget as Node)) hide();
   };
   const onFocus = (e: FocusEvent) => {
+    if (!answer(e)) return;
     const el = tipOf(e, true);
     if (el?.matches(':focus-visible')) show(el, true, false);
   };

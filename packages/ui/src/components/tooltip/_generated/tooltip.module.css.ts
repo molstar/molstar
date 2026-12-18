@@ -23,8 +23,9 @@ defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
   background: var(--msui-text);
   color: var(--msui-bg);
   font-size: var(--msui-text-xs);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  max-height: calc(100vh - 2 * var(--msui-space-1));
+  white-space: normal;
+  overflow-wrap: anywhere;
   pointer-events: none;
   animation: msui-tooltip-tooltip-in var(--msui-motion-fast) var(--msui-ease);
   border: 0;

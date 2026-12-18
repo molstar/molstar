@@ -445,6 +445,8 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
               aria-disabled={item.disabled ? 'true' : undefined}
               aria-description={reason}
               data-tip={reason}
+              // a greyed row's reason beside the menu, never over the next rows (context-menu §1)
+              data-tip-side={reason ? 'right' : undefined}
               onClick={(e: MouseEvent) => choose(item, row, e.detail === 0)}
             >
               {icons ? <span class={classes.slot}>{pictureOf(item, options.swatch)}</span> : null}
