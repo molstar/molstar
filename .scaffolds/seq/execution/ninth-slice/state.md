@@ -4,6 +4,7 @@
 already met on the base (plan, The needs); S33 designed with its open questions (plan; the TODO's line), not built. The
 stories and the changelog entry written.
 
-**In progress**: the checks.
+**In progress**: nothing; the checks pass but for what fails on the base too (`tsc -b`: seven errors in the viewer's
+`viewer-extend.ts` and `behaviors/providers.ts`; four scaffold checks over other scaffolds' files).
 
 **Next**: the authors' answers on S33's open questions.

@@ -13,4 +13,5 @@
 - [x] S31: already met (a host's channel), reported
 - [x] S33: designed (plan, Approach), not built; the TODO's line carries the open questions
 - [x] the changelog entry
-- [ ] the checks
+- [x] the checks (format, lint, `tsc -b`, the quick lanes of Seq\* and Struct\*, the medium lane, `check:workspace`,
+      the scaffold's)
