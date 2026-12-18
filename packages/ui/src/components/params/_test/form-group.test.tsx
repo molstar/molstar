@@ -15,6 +15,7 @@ import path from 'node:path';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render, Show } from '../../../dom/index.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { state } from '../../../state.js';
 import { Select } from '../../select/select.js';
@@ -26,6 +27,40 @@ afterEach(() => {
 });
 
 describe('FormGroup', () => {
+  it('an own row’s end is after its value, at the value column’s end, never shrunk; its note still under the value', () => {
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/params-form.module.css.ts'));
+    const box = document.createElement('div');
+    document.body.append(box);
+    try {
+      render(
+        () => (
+          <FormGroup>
+            <Row head="Width" note="Half at the ends." end={<button type="button" aria-label="Reset" />}>
+              <b>2</b>
+            </Row>
+          </FormGroup>
+        ),
+        box,
+      );
+      flush();
+      const row = box.querySelector('[data-field]')!;
+      expect([...row.children].map((c) => c.textContent)).toEqual(['Width', '2', 'Half at the ends.']);
+      const control = row.children[1];
+      const end = control.querySelector<HTMLElement>('[data-row-end]')!;
+      // after the value, in its column
+      expect(control.lastElementChild).toBe(end);
+      expect(end.querySelector('[aria-label="Reset"]')).not.toBeNull();
+      const style = getComputedStyle(end);
+      expect(style.flexShrink).toBe('0');
+      expect(style.marginInlineStart).toBe('auto');
+      // the end's controls are the row's: the note describes them
+      const id = row.children[2].id;
+      expect(end.querySelector('button')!.getAttribute('aria-describedby')).toBe(id);
+    } finally {
+      remove();
+    }
+  });
+
   it('an own row in it is on the forms’ inset, its note a line of the row, under the value', () => {
     const box = document.createElement('div');
     document.body.append(box);

@@ -11,6 +11,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { state } from '../../../state.js';
+import { Button } from '../../button/button.js';
 import { Select } from '../../select/select.js';
 import { Row } from '../extra-controls.js';
 import { FormGroup, NumberField, ParamsForm } from '../params-form.js';
@@ -51,7 +52,12 @@ export function RowsTogether() {
           />
         </Row>
         <ParamsForm form={drawn()} />
-        <Row head={<span>Width</span>} note="Half of it at the ends.">
+        <Row
+          head={<span>Width</span>}
+          note="Half of it at the ends."
+          // after the value, at the column's end (`end`): its reset
+          end={<Button size="xs" variant="ghost" icon="rotate-ccw" title="Reset the width" onClick={() => width.set(2)} />}
+        >
           <NumberField value={width} unit="Å" aria-label="Width" onChange={(v) => width.set(v)} />
         </Row>
         <Row head={<span>Read as</span>}>

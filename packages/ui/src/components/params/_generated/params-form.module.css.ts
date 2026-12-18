@@ -46,6 +46,7 @@ export const classes = {
   'presets': 'msui-params-params-form-presets',
   'range': 'msui-params-params-form-range',
   'row': 'msui-params-params-form-row',
+  'rowEnd': 'msui-params-params-form-rowEnd',
   'slider': 'msui-params-params-form-slider',
   'swatch': 'msui-params-params-form-swatch',
   'switch': 'msui-params-params-form-switch',
@@ -157,6 +158,14 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   min-width: 0;
   min-height: var(--msui-row);
   display: flex;
+}
+
+.msui-params-params-form-rowEnd {
+  align-items: center;
+  gap: var(--msui-space-1);
+  flex: none;
+  margin-inline-start: auto;
+  display: inline-flex;
 }
 
 .msui-params-params-form-input, .msui-params-params-form-number, .msui-params-params-form-textarea {

@@ -144,6 +144,15 @@
   min-height: var(--msui-row);
 }
 
+/* What a row has after its value (`Row`'s `end`: a reset): at the value column's end, never shrunk (styles §5). */
+.rowEnd {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--msui-space-1);
+  margin-inline-start: auto;
+}
+
 /* A text field: a control (20px), its text at the control inset (styles §5). */
 .input,
 .number,
