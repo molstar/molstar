@@ -392,6 +392,7 @@ function denseReadout(): Node {
   const end: number[] = [];
   const expression: number[] = [];
   const region: string[] = [];
+  const id: string[] = [];
   const genes = 20_000;
   const total = karyotype.reduce((n, c) => n + c.length, 0);
   for (const c of karyotype) {
@@ -399,6 +400,7 @@ function denseReadout(): Node {
     for (let k = 0; k < n; k++) {
       const at = Math.floor(((k + (rng.int() % 1000) / 1000) * c.length) / n);
       target.push(c.name);
+      id.push(`gene ${id.length + 1}`);
       start.push(at);
       end.push(Math.min(c.length, at + 20_000));
       // expression high in a few regions of each chromosome (log scale, 0 to 10)
@@ -410,7 +412,7 @@ function denseReadout(): Node {
     }
   }
   // `region`, never `kind`: a record with a `kind` is a node
-  const rows = { target, start, end, expression, region } as never;
+  const rows = { target, start, end, id, expression, region } as never;
   const readout = b.data.ranges('readout', { target: g, rows });
   b.views.view('main', (v) =>
     genome(v, 'ring', g, { layout: 'rings' }, (s) => {

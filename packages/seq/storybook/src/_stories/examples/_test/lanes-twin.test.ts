@@ -34,11 +34,17 @@ const Skipped: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** The views whose export lays out another window of a layer's section than the canvas shows, each with why. */
-const Vacuous: ReadonlyMap<string, string> = new Map(
-  ['genomes/by-name', 'genomes/names', 'genomes/liftover', 'genome/bed-over-rows', 'across/across-liftover'].map(
-    (id) => [id, 'the export shows another window of the section than the canvas: no item in both (a followup)'],
+const Vacuous: ReadonlyMap<string, string> = new Map([
+  ...['genomes/by-name', 'genomes/names', 'genomes/liftover', 'genome/bed-over-rows', 'across/across-liftover'].map(
+    (id) =>
+      [id, 'the export shows another window of the section than the canvas: no item in both (a followup)'] as const,
   ),
-);
+  [
+    'genome/dense-readout',
+    'a ring over a genome holds a lay a chromosome under one layer key, the canvas’s chr1 and the export’s the last ' +
+      'chromosome: no item in both; its layers are dense strips besides (no lane drawn)',
+  ],
+]);
 
 const Views: readonly ExampleView[] = [...ExampleViews, ...GenomeViews, ...RegionReadsViews, ...AcrossViews].filter(
   (v) => !Skipped.has(v.id),
