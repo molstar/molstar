@@ -250,7 +250,7 @@ function behavior(): BehaviorProvider {
 export const rondoViewer: SeqViewerExtension = defineViewerExtension({
   id: 'rondo',
   version: RondoVersion,
-  requires: '0.13',
+  requires: '0.14',
   doc: rondo.doc,
   registry: rondo.registry,
   params: RondoParams as never,
