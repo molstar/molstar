@@ -41,6 +41,11 @@ export const GroupsHooks: {
   hitLine?: typeof import('./section-line.js').hitSectionLine;
 } = {};
 
+/** Whether the track groups' chunk is loaded (a folded section is drawn as its line only then). */
+export function groupsLoaded(): boolean {
+  return GroupsHooks.lineBands !== undefined;
+}
+
 /** Loads the track groups' chunk. */
 export function loadGroups(): Promise<void> {
   return Promise.all([import('./groups.js'), import('./groups-draw.js')]).then(([g, d]) => {

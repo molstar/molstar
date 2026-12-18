@@ -4312,7 +4312,8 @@ the bands, never a warm frame's work).
 #### A folded section
 
 `section-line.ts`, in the groups chunk (it loads for a spec holding a section with `folded: true` as for one with a
-group; a host folding a section first loads it, `loadGroups`). Why: a short band shows each section as one line and
+group; the viewer's `setSectionFolded` loads it, a host drawing frames itself first loads it, `loadGroups`;
+`groupsLoaded` says whether it is). Why: a short band shows each section as one line and
 opens the one being worked in, the section keeping its scroll and history (a host swapping specs loses both).
 
 - **Folded or open**: the viewport's `folded` (the viewer's session state), else the section's `folded` (the opening

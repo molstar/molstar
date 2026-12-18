@@ -148,7 +148,7 @@ export {
   textParams,
 } from './layout/text.js';
 export { clampWindow, sameWindow, TracksLayout, TracksNav } from './layout/tracks.js';
-export { loadGroups } from './groups-hooks.js';
+export { groupsLoaded, loadGroups } from './groups-hooks.js';
 export type { SectionLine } from './section-line.js';
 export {
   ContentSizing,
