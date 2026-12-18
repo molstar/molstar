@@ -15,6 +15,7 @@ import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRe
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { changedName, changedProps } from './badge.js';
 import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
+import { isFolded } from './folds.js';
 import { isRemovable, menuRoot, shownViews, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
@@ -60,12 +61,22 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
     lastOpen = now;
     if (changed) picked.set(changed);
   });
+  // A `show` picks its view (shell §3.7), also one that changes no layout (a view already active in an open group);
+  // a pane's (in the main area's region or on its top) shows there, so it picks nothing.
+  effect(shell.lastShow, (s) => {
+    if (!s) return;
+    const l = shell.layout.value;
+    const place = findView(l, s.ref);
+    if (place && (place.window || !inRegion(l, place.group.id))) picked.set(s.ref);
+  });
   const shown = derive([shell.layout, shell.card, shell.absent, shell.views, picked], (l, card, _a, _v, ref) => {
     if (card) return { ref: card.ref, kind: 'card' as const };
     if (!ref || !shell.shows(ref)) return undefined;
     const place = findView(l, ref);
     // A pane (in the main area's region or on its top) shows there, not in the sheet.
     if (!place || (!place.window && inRegion(l, place.group.id))) return undefined;
+    // A folded group's view (the app's rest, a fold, its column's head folded) leaves the sheet; woken, it is back.
+    if (!place.window && isFolded(l, place.group.id)) return undefined;
     return { ref, kind: place.window ? ('window' as const) : ('docked' as const) };
   });
   const key = derive(shown, (s) => (s ? `${s.kind}:${s.ref}` : ''));

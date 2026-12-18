@@ -128,6 +128,8 @@ export class ShellModel extends ShellRegion {
   readonly changedViews: ChangedViews;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
+  /** The placed view a `show` named last, a new object per call (shell §3.7: the compact sheet picks it). */
+  readonly #lastShow = new State<{ readonly ref: ViewRef } | undefined>(undefined);
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
   readonly #panes: PaneState;
   readonly #maximized: State<string | undefined>;
@@ -524,8 +526,18 @@ export class ShellModel extends ShellRegion {
         // Opening a docked view leaves a card (it shows in the card's place).
         if (this.#chrome.cardState.value && !options.target) this.#chrome.cardState.set(undefined);
         this.#setLayout(this.#moves.shown(ref, def, options, rules), ref);
+        this.#lastShow.set({ ref });
       }),
     );
+  }
+
+  /**
+   * The placed view (docked, in a window, a pane) a `show` named last: a new object per call, so a show that changes no
+   * layout (a view already active in an open group) is still heard (shell §3.7: the compact sheet picks it). A layer's
+   * view (a card, a page, a modal) is not here: it opens in its layer.
+   */
+  get lastShow(): ReadonlyState<{ readonly ref: ViewRef } | undefined> {
+    return this.#lastShow.asReadonly;
   }
 
   /** A press on a strip button: shows the view, or folds its open docked group (a pane's or a window's tab never folds). */

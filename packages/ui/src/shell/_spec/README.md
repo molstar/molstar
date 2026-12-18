@@ -1093,7 +1093,11 @@ keeps its state (a canvas is not rebuilt).
 - **Compact**: the tree is not rendered; the main area sits over a bottom sheet (`min(45cqh, 420px)`) and a bar of 44 px
   buttons (a touch target; icon and label). The sheet shows the card, else the view picked last (from the bar or More,
   by a `show`, a window opened or raised: a window is a card here); a bar button picked again closes the sheet; its ✕
-  closes the card or the window, or the sheet. The bar holds the `compactBar` views docked beside the main area; the
+  closes the card or the window, or the sheet. Every `show` of a docked or window view picks it, also one that changes
+  no layout (a view already active in an open group: `ShellModel.lastShow`, a new value per call); a pane's picks
+  nothing. A view whose group is folded (the app's `rest`, a fold, its column's head folded) leaves the sheet, and is
+  back when the group wakes. Why: the sheet followed the layout's open views only, so a show of an open one picked
+  nothing, and the app could not put the sheet away. The bar holds the `compactBar` views docked beside the main area; the
   rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body is
   in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`,
   an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of sight; the focus in it

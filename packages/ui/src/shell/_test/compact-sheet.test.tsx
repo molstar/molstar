@@ -1,0 +1,81 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The compact sheet (shell §3.7): a `show` picks its view, also one that changes no layout; a folded group's view
+// (the app's rest) leaves the sheet, and is back when the group wakes.
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { flush } from '../../dom/index.js';
+import { classes } from '../_generated/shell.module.css.js';
+import { findView } from '../layout.js';
+import { type Mounted, mountShell, probeView } from './fixture.js';
+
+let m: Mounted | undefined;
+afterEach(() => {
+  m?.dispose();
+  m = undefined;
+  document.body.innerHTML = '';
+});
+
+const views = () => [
+  probeView('home', { place: 'head', order: 0, compactBar: true }),
+  probeView('layers', { order: 1, compactBar: true }),
+];
+/** What the sheet shows: its open view's ref, or none. */
+const inSheet = () => {
+  const sheet = m!.q<HTMLElement>(`.${classes.sheet}`)!;
+  if (sheet.dataset.open !== 'true') return undefined;
+  return sheet.querySelector<HTMLElement>('[data-msui-view]')?.getAttribute('data-msui-view') ?? undefined;
+};
+const barButton = (title: string) =>
+  [...m!.root.querySelectorAll<HTMLElement>(`.${classes.sheetButton}`)].find((b) => b.textContent === title)!;
+
+describe('the compact sheet (shell §3.7)', () => {
+  it('a show picks a view already active in an open group', () => {
+    m = mountShell(views(), { mode: 'compact' });
+    m.shell.show('layers');
+    flush();
+    expect(inSheet()).toBe('layers');
+    // its bar button again: the sheet closes, the layout as it was
+    barButton('Layers').click();
+    flush();
+    expect(inSheet()).toBeUndefined();
+    // already active in its open group: the show changes no open view
+    const place = findView(m.shell.layout.value, 'layers')!;
+    expect(place.group.active).toBe('layers');
+    expect(place.group.fold).toBeUndefined();
+    m.shell.show('layers');
+    flush();
+    expect(inSheet()).toBe('layers');
+  });
+
+  it('a rested group’s view leaves the sheet, back when it wakes', () => {
+    m = mountShell(views(), { mode: 'compact' });
+    m.shell.show('layers');
+    flush();
+    expect(inSheet()).toBe('layers');
+    const group = findView(m.shell.layout.value, 'layers')!.group.id;
+    m.shell.rest(group);
+    flush();
+    expect(inSheet()).toBeUndefined();
+    m.shell.wake(group);
+    flush();
+    expect(inSheet()).toBe('layers');
+  });
+
+  it('a show of a pane’s view leaves the sheet as it is', () => {
+    m = mountShell([...views(), probeView('chart', { home: 'stage' })], { mode: 'compact', moves: 'all' });
+    m.shell.show('layers');
+    flush();
+    m.shell.place('chart', 'beside', 'right');
+    m.shell.show('chart');
+    flush();
+    expect(inSheet()).toBe('layers');
+  });
+});
