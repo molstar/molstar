@@ -239,23 +239,32 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       group.setAttribute('aria-label', row.title);
       // an open legend wraps and is bounded (a legend over hundreds of values scrolls, never the whole page)
       const nowrap = compact && !horizontal && !row.open;
-      group.style.cssText = `display: flex; flex-wrap: ${nowrap ? 'nowrap' : 'wrap'}; max-width: 100%;${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto;` : ''} align-items: center; gap: ${compact ? '0 2px' : '4px 8px'};`;
+      // a run of text: the title, the eye, the listbox's entries and the "+n" wrap as one line (the listbox an inline
+      // box, focusable, its options atomic inlines: a flex listbox would wrap as one block under the title); a cell's
+      // margin the run's gap
+      group.style.cssText = `display: block; max-width: 100%; white-space: ${nowrap ? 'nowrap' : 'normal'};${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto;` : ''}`;
+      const cell = `display: inline-flex; vertical-align: middle; margin: ${compact ? '0 2px 0 0' : '2px 8px 2px 0'};`;
       group.dataset.open = String(row.open);
       if (row.hidden) group.dataset.hidden = 'true';
       const dim = row.hidden ? ` opacity: ${HiddenOpacity};` : '';
       const title = doc.createElement('span');
       title.textContent = row.title + (row.note ? ` (${row.note})` : '');
       // a group's title: muted, 600, 11 px (_spec/README.md "Legends")
-      title.style.cssText = `color: var(--msui-text-muted, gray); font-weight: 600; font-size: 11px;${compact ? ' margin-right: 6px;' : ''}${dim}`;
+      title.style.cssText = `${cell} color: var(--msui-text-muted, gray); font-weight: 600; font-size: 11px;${compact ? ' margin-right: 8px;' : ''}${dim}`;
       group.append(title);
-      if (eyes && row.layers.length) group.append(eyeOf(row));
+      if (eyes && row.layers.length) {
+        const eye = eyeOf(row);
+        eye.style.verticalAlign = 'middle';
+        eye.style.marginRight = compact ? '2px' : '8px';
+        group.append(eye);
+      }
       // the entries: a listbox of options alone, named by the legend's title; none, no listbox (an empty one is
       // missing its options)
       const list = doc.createElement('div');
       list.setAttribute('role', 'listbox');
       list.setAttribute('aria-label', row.title);
       list.tabIndex = -1;
-      list.style.cssText = `display: flex; flex-wrap: ${nowrap ? 'nowrap' : 'wrap'}; min-width: 0; max-width: 100%;${nowrap ? ' overflow: hidden;' : ''} align-items: center; gap: ${compact ? '0 2px' : '4px 8px'};`;
+      list.style.cssText = 'display: inline;';
       if (row.entries.length) {
         lists.push(list);
         group.append(list);
@@ -277,7 +286,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         if (compact) item.title = hint ? `${e.name}\n${hint}` : e.name;
         else if (hint) item.title = hint;
         // a hidden layer's entries: no action, and the pointer says so
-        item.style.cssText = `display: inline-flex; align-items: center; gap: 4px; cursor: ${row.hidden ? 'not-allowed' : e.action ? 'pointer' : 'default'}; border-radius: 3px; padding: 0 2px;${e.hovered ? ' outline: 2px solid var(--msui-accent, currentColor);' : ''}${dim}`;
+        item.style.cssText = `${cell} align-items: center; gap: 4px; cursor: ${row.hidden ? 'not-allowed' : e.action ? 'pointer' : 'default'}; border-radius: 3px; padding: 0 2px;${e.hovered ? ' outline: 2px solid var(--msui-accent, currentColor);' : ''}${dim}`;
         if (row.hidden) item.setAttribute('aria-disabled', 'true');
         const swatch = doc.createElement('span');
         // the swatches match the canvas: never forced (forced colors keep data colors)
@@ -303,8 +312,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
           // removed node never fires its `pointerleave`
           targets.set(item, { address: row.layer, entry: value });
         }
-        // a step's cells join: the group's gap taken back
-        if (compact && e.step) item.style.cssText += 'padding: 0; margin-right: -2px;';
+        // a step's cells join: no gap
+        if (compact && e.step) item.style.cssText += 'padding: 0; margin-right: 0;';
         items.push(item);
         list.append(item);
       }
@@ -312,7 +321,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         const rest = doc.createElement('span');
         rest.dataset.beyond = String(row.beyond);
         rest.textContent = `${row.beyond} more not shown`;
-        rest.style.cssText = 'color: var(--msui-text-muted, gray); font-size: 11px;';
+        rest.style.cssText = `${cell} color: var(--msui-text-muted, gray); font-size: 11px;`;
         group.append(rest);
       }
       if (row.more || row.open) {
@@ -329,8 +338,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         );
         more.title = label;
         more.textContent = row.open ? 'Show fewer' : `+${row.more}`;
-        more.style.cssText =
-          'font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline dotted;';
+        more.style.cssText = `${cell} font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline dotted;`;
         more.addEventListener('click', () => viewer.legends.setOpen(row.id, !row.open));
         group.append(more);
       }

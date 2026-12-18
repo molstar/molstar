@@ -123,7 +123,7 @@ describe('the compact form', () => {
   it('a line a legend: its title then unlabelled swatches, each named, with the same roving focus and gestures', async () => {
     const { el } = await mounted({ form: 'compact', of: Domains });
     const group = el.querySelector<HTMLElement>('[role="group"]')!;
-    expect(group.style.flexWrap).toBe('nowrap');
+    expect(group.style.whiteSpace).toBe('nowrap');
     const options = [...group.querySelectorAll<HTMLElement>('[role="option"]')];
     expect(options.map((o) => o.getAttribute('aria-label'))).toEqual(['Domains: kinase', 'Domains: linker']);
     // the label is on hover, never text beside the swatch
