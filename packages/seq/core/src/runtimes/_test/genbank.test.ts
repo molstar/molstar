@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { checkCoverage } from '../../data/seq-format.js';
 import { checkAnswer } from '../../data/tables.js';
 import { DefaultOpenLimits, type OpenedSource, type RangesList, type RegionAnswer } from '../../data/protocol.js';
-import { GenbankRuntime, type GenbankSource, genbankRuntime, parseLocation } from '../genbank.js';
+import { GenbankCauses } from '../genbank-issues.js';
+import { GenbankRuntime, type GenbankSource, genbankRuntime, parseGenbank, parseLocation } from '../genbank.js';
 import { memoryAssets } from './bed-fixtures.js';
 import { generated, letters, plasmidGenbank, record } from './genbank-fixtures.js';
 
@@ -229,7 +230,7 @@ describe('records and their features', () => {
     ]);
   });
 
-  it('each refusal said once a cause with its places (EC-86), never the file; `/translation` counted', async () => {
+  it('each refusal said once a cause with its places (EC-86), never the file', async () => {
     const s = await open(text);
     const issues = s.issues ?? [];
     const location = issues.filter((i) => i.code === 'seq.source.genbank.location');
@@ -240,8 +241,8 @@ describe('records and their features', () => {
         expect.stringMatching(/a site between two bases.*: 1 \(line \d+\)/),
       ].sort((a, b) => String(a).localeCompare(String(b))) as never,
     );
-    expect(codes(s)).toContain('seq.source.genbank.translation');
-    expect(issues.find((i) => i.code === 'seq.source.genbank.translation')!.severity).toBe('info');
+    // a CDS's `/translation` is read: nothing said of it
+    expect(codes(s)).not.toContain('seq.source.genbank.translation');
   });
 
   it('`base` and `ends` not read, said (EC-195)', async () => {
@@ -261,6 +262,54 @@ describe('records and their features', () => {
     expect(header).toHaveLength(1);
     expect(header[0].message).toMatch(/: 2 \(KEYWORDS, COMMENT\)/);
     expect(codes(s)).toContain('seq.source.genbank.length');
+  });
+});
+
+describe('a CDS’s `/translation`, apart from its qualifiers', () => {
+  const parse = (text: string, maxQualifierBytes = 64 * 1024) => {
+    const causes = new GenbankCauses();
+    const file = parseGenbank(text, causes, {
+      maxRecords: 10,
+      maxFeatures: 100,
+      maxQualifiers: 2,
+      maxQualifierBytes,
+      maxLocationPieces: 100,
+    });
+    if (!file.ok) throw new Error(file.message);
+    return { features: file.records[0].features, issues: causes.issues('/data/gb') };
+  };
+  const cds = (...qualifiers: [string, string][]) =>
+    record('demo', letters(300), [{ key: 'CDS', location: '10..99', qualifiers }]);
+
+  it('its letters over lines, whitespace dropped, on the feature; not a qualifier, not a field, not counted', async () => {
+    const { features, issues } = parse(
+      cds(['gene', '"abcA"'], ['product', '"a protein"'], ['translation', '"MKV\n                     LLA*"']),
+    );
+    // two qualifiers at most: the translation is not one of them
+    expect(features[0].qualifiers).toEqual({ gene: 'abcA', product: 'a protein' });
+    expect(features[0].translation).toBe('MKVLLA*');
+    expect(issues).toEqual([]);
+    const r = list(await read(await open(cds(['translation', '"MKV"'])), 'demo', 0, 300));
+    expect(r.fields!.map((f) => f.name)).not.toContain('translation');
+  });
+
+  it('one past its bound, one not of protein letters, a second one: left out and said, the feature kept', () => {
+    const long = parse(cds(['gene', '"g"'], ['translation', `"${'M'.repeat(80)}"`]), 40);
+    expect(long.features[0]).toMatchObject({ qualifiers: { gene: 'g' } });
+    expect(long.features[0].translation).toBeUndefined();
+    expect(long.issues.map((i) => [i.code, i.severity, i.message])).toEqual([
+      [
+        'seq.source.genbank.translation',
+        'warning',
+        expect.stringMatching(/past 40 characters: left out: 1 \(line \d+\)/),
+      ],
+    ]);
+    const bad = parse(cds(['translation', '"MK1V"']));
+    expect(bad.features[0].translation).toBeUndefined();
+    expect(bad.issues[0].message).toMatch(/not of protein letters/);
+    const two = parse(cds(['translation', '"MKV"'], ['translation', '"LLA"']));
+    expect(two.features[0].translation).toBe('MKV');
+    expect(two.issues[0].message).toMatch(/A second `\/translation`: the first kept/);
   });
 });
 
@@ -406,7 +455,7 @@ describe('the examples’ generated plasmid record', () => {
     expect(s.records[0]).toMatchObject({ organism: 'Cloning vector pUC19c', circular: true, features: 19 });
     // the GFF3's 13 sites as protein_bind, no track of the views drawing them
     expect(s.records[0].features - 6).toBe(13);
-    expect(codes(s).sort()).toEqual(['seq.source.genbank.header', 'seq.source.genbank.translation']);
+    expect(codes(s)).toEqual(['seq.source.genbank.header']);
     const a = await read(s, 'pUC19c', 0, 2686);
     const letters = a.ok ? (a.tables.letters?.letters as string) : '';
     expect(letters).toMatch(/^[acgt]{2686}$/);

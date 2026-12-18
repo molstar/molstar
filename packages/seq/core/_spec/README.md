@@ -1827,11 +1827,15 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
   closed so too. Each feature an item: `category` its key, `label` `/label`, else `/gene`, else `/locus_tag`, else the
   key; every other qualifier a category field by its name in order of first use, at most 256 names (`.names`; a
   qualifier named as a fixed field is that field's), a name repeated in a feature joined by `; ` (its values each its
-  name in the index); `/translation` never held (`.translation`, info, counted); `partial_start`, `partial_end` (int8, 1
-  for a `<` or `>` anywhere in the location); `strand` from `complement` (all pieces −1, none 1, mixed 0; a protein's
-  0). **Identity** (EC-196): `<key>@<first>-<last>`, the hull from 1, ends inclusive (an origin join's last past the
-  length, as GFF3 writes it), `#2`, `#3` on a repeat in file order. Pieces, their item's extent on every row and span
-  rows as GFF3's (`internal/items.ts`).
+  name in the index); **a `/translation`** is no qualifier and no field (a protein's letters are no category; a genome's
+  would be a column of hundreds of kB): the parse keeps its letters on the feature (`GenbankFeature.translation`,
+  whitespace dropped, not counted against `maxQualifiers`), for a host reading the records; one past
+  `maxQualifierBytes`, one not of the protein letters (`[A-Za-z*-]`) or a second one on a feature is left out, its
+  feature kept (`.translation`, warning); `partial_start`, `partial_end` (int8, 1 for a `<` or `>` anywhere in the
+  location); `strand` from `complement` (all pieces −1, none 1, mixed 0; a protein's 0). **Identity** (EC-196):
+  `<key>@<first>-<last>`, the hull from 1, ends inclusive (an origin join's last past the length, as GFF3 writes it),
+  `#2`, `#3` on a repeat in file order. Pieces, their item's extent on every row and span rows as GFF3's
+  (`internal/items.ts`).
 - **Locations** (`parseLocation(text, length, circular, maxPieces)`, whitespace dropped, one pass, never a throw):
   `a..b`, a single base `a`, `a.b` read as its hull (`.approximate`, info), `<` and `>` partial ends, `complement(…)`,
   `join(…)`, `order(…)` nested as INSDC writes them (`complement(join(…))`, `join(complement(…),…)`), at most 16
@@ -1857,12 +1861,12 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
   search stays in its line (counted in the quick lane).
 - **Configuration** (`genbankRuntime(over)`; `GenbankRuntime` is `genbankRuntime()`):
 
-  | Item                | Default | Why the default; the alternatives                                     |
-  | ------------------- | ------- | --------------------------------------------------------------------- |
-  | `maxRecords`        | 1,000   | a file of a genome's chromosomes and plasmids, a batch of clones; any |
-  | `maxQualifiers`     | 256     | GFF's attributes a row; NCBI writes a few tens at most; any           |
-  | `maxQualifierBytes` | 64 KiB  | the longest `/note` or `/product`; `/translation` is never held; any  |
-  | `maxLocationPieces` | 10,000  | a gene of thousands of exons (titin's 363); any                       |
+  | Item                | Default | Why the default; the alternatives                                       |
+  | ------------------- | ------- | ----------------------------------------------------------------------- |
+  | `maxRecords`        | 1,000   | a file of a genome's chromosomes and plasmids, a batch of clones; any   |
+  | `maxQualifiers`     | 256     | GFF's attributes a row; NCBI writes a few tens at most; any             |
+  | `maxQualifierBytes` | 64 KiB  | the longest `/note`, `/product` or `/translation` (titin's 34,350); any |
+  | `maxLocationPieces` | 10,000  | a gene of thousands of exons (titin's 363); any                         |
 
 - **Tests**: the location grammar (every form, nesting, partial ends, the origin join on both strands, each refusal);
   records (letters, alphabets, aliases, several records, a repeated name, no ORIGIN, a CONTIG); features (ids, labels,

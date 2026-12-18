@@ -19,7 +19,7 @@ import {
 import { wholeLevel } from '../data/seq-format.js';
 import { GenbankCauses } from './genbank-issues.js';
 import { parseLocation } from './genbank-location.js';
-import { type GenbankRecord, parseGenbank } from './genbank-parse.js';
+import { type GenbankRecord, ProteinLetters, parseGenbank } from './genbank-parse.js';
 import { failure, refuse } from './internal/answers.js';
 import { lowerBound } from '@molstar/seq-core/data/intervals';
 import { fieldInfos, type ItemField, type PieceItem, rangesOf, rowsIn, systemItems } from './internal/items.js';
@@ -92,9 +92,6 @@ export interface GenbankItem extends PieceItem {
   readonly partialStart: boolean;
   readonly partialEnd: boolean;
 }
-
-/** A protein's letters (the language's rule for `protein`). */
-const ProteinLetters = /^[A-Za-z*-]*$/;
 
 /** Qualifier names fields at most (the rest said). */
 const MaxNames = 256;
