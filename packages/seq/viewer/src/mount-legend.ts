@@ -24,7 +24,7 @@ import type { SeqViewer } from './viewer.js';
 
 // The `Legend` part (_spec/README.md "Legends"): a part the host places (beside a track header, in a panel, in a Mol*
 // host's legend control), never drawn on the canvas. A legend a group: its title, its eye, its entries (a listbox of
-// options alone) and its "+n"; the legends' listboxes share one tab stop and a roving focus: arrows move between entries
+// options alone) and its "+n"; the legends' entries share one tab stop (a roving tab index): arrows move between entries
 // (across legends too), Enter or Space selects a value's items (as a click), Cmd/Ctrl+Enter toggles them, focus hovers
 // them; the hovered item's entry is outlined; the active highlight channels are rows with a clear. Thin over the
 // DOM-free rows (`legendRows`), which the headless twin reads. Everything it adds is taken away by the function it
@@ -182,25 +182,16 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
   nameEl.dataset.focusName = '';
   nameEl.style.cssText = 'font-size: 11px; min-height: 1.4em; color: var(--msui-text-muted, gray);';
   if (compact) root.append(nameEl);
-  /** The listbox an entry is in (its parent). */
-  const listOf = (it: HTMLElement | undefined) => it?.parentElement ?? undefined;
-  /** Whether the focus is in one of the legends' listboxes. */
-  const listFocused = () => lists.includes(doc.activeElement as HTMLElement);
-  // one tab stop: the listbox holding the focused entry (0), the others −1; its active descendant the entry
+  /** Whether the focus is on one of the legends' entries. */
+  const listFocused = () => items.includes(doc.activeElement as HTMLElement);
+  // one tab stop across the legends: the focused entry (0), the others −1 (a roving tab index)
   const syncFocus = () => {
     const it = items[focus];
-    const at = listOf(it);
-    for (const l of lists) {
-      l.tabIndex = l === at ? 0 : -1;
-      if (l === at) l.setAttribute('aria-activedescendant', it!.id);
-      else l.removeAttribute('aria-activedescendant');
-    }
-    nameEl.textContent = compact && it && doc.activeElement === at ? (it.getAttribute('aria-label') ?? '') : '';
+    for (const x of items) x.tabIndex = x === it ? 0 : -1;
+    nameEl.textContent = compact && it && doc.activeElement === it ? (it.getAttribute('aria-label') ?? '') : '';
   };
   let items: HTMLElement[] = [];
-  /** The legends' listboxes, in order (made again on every draw). */
-  let lists: HTMLElement[] = [];
-  /** A draw is replacing the listboxes: a focus leaving the removed one is no leaving of the part. */
+  /** A draw is replacing the entries: a focus leaving the removed one is no leaving of the part. */
   let redrawing = false;
   /** What each entry's element hovers (its layer and value); the elements are made again on every draw. */
   const targets = new WeakMap<HTMLElement, { address: string; entry: string }>();
@@ -231,7 +222,6 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     eyeScopes = [];
     host.replaceChildren();
     items = [];
-    lists = [];
     const rows = legendRows(viewer, options);
     for (const row of rows) {
       const group = doc.createElement('div');
@@ -239,40 +229,31 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       group.setAttribute('aria-label', row.title);
       // an open legend wraps and is bounded (a legend over hundreds of values scrolls, never the whole page)
       const nowrap = compact && !horizontal && !row.open;
-      // a run of text: the title, the eye, the listbox's entries and the "+n" wrap as one line (the listbox an inline
-      // box, focusable, its options atomic inlines: a flex listbox would wrap as one block under the title); a cell's
-      // margin the run's gap
-      group.style.cssText = `display: block; max-width: 100%; white-space: ${nowrap ? 'nowrap' : 'normal'};${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto;` : ''}`;
-      const cell = `display: inline-flex; vertical-align: middle; margin: ${compact ? '0 2px 0 0' : '2px 8px 2px 0'};`;
+      group.style.cssText = `display: flex; flex-wrap: ${nowrap ? 'nowrap' : 'wrap'}; max-width: 100%;${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto;` : ''} align-items: center; gap: ${compact ? '0 2px' : '4px 8px'};`;
       group.dataset.open = String(row.open);
       if (row.hidden) group.dataset.hidden = 'true';
       const dim = row.hidden ? ` opacity: ${HiddenOpacity};` : '';
       const title = doc.createElement('span');
       title.textContent = row.title + (row.note ? ` (${row.note})` : '');
       // a group's title: muted, 600, 11 px (_spec/README.md "Legends")
-      title.style.cssText = `${cell} color: var(--msui-text-muted, gray); font-weight: 600; font-size: 11px;${compact ? ' margin-right: 8px;' : ''}${dim}`;
+      title.style.cssText = `color: var(--msui-text-muted, gray); font-weight: 600; font-size: 11px;${compact ? ' margin-right: 6px;' : ''}${dim}`;
       group.append(title);
-      if (eyes && row.layers.length) {
-        const eye = eyeOf(row);
-        eye.style.verticalAlign = 'middle';
-        eye.style.marginRight = compact ? '2px' : '8px';
-        group.append(eye);
-      }
+      if (eyes && row.layers.length) group.append(eyeOf(row));
       // the entries: a listbox of options alone, named by the legend's title; none, no listbox (an empty one is
       // missing its options)
       const list = doc.createElement('div');
       list.setAttribute('role', 'listbox');
       list.setAttribute('aria-label', row.title);
-      list.tabIndex = -1;
-      list.style.cssText = 'display: inline;';
-      if (row.entries.length) {
-        lists.push(list);
-        group.append(list);
-      }
+      // its options the group's flex items, wrapping with the title and the buttons as one run (a box of its own
+      // wraps as a block under the title); so the focus is on the options (a roving tab index), never the listbox
+      list.style.cssText = 'display: contents;';
+      if (row.entries.length) group.append(list);
       const largest = Math.max(1e-9, ...row.entries.map((x) => x.size ?? 0));
       for (const e of row.entries) {
         const item = doc.createElement('span');
         item.setAttribute('role', 'option');
+        // focusable from the start (a removed button's focus may land here before `syncFocus` picks the stop)
+        item.tabIndex = -1;
         item.id = `${idBase}-${items.length}`;
         item.setAttribute('aria-label', e.name);
         item.dataset.legend = row.key;
@@ -286,7 +267,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         if (compact) item.title = hint ? `${e.name}\n${hint}` : e.name;
         else if (hint) item.title = hint;
         // a hidden layer's entries: no action, and the pointer says so
-        item.style.cssText = `${cell} align-items: center; gap: 4px; cursor: ${row.hidden ? 'not-allowed' : e.action ? 'pointer' : 'default'}; border-radius: 3px; padding: 0 2px;${e.hovered ? ' outline: 2px solid var(--msui-accent, currentColor);' : ''}${dim}`;
+        item.style.cssText = `display: inline-flex; align-items: center; gap: 4px; cursor: ${row.hidden ? 'not-allowed' : e.action ? 'pointer' : 'default'}; border-radius: 3px; padding: 0 2px;${e.hovered ? ' outline: 2px solid var(--msui-accent, currentColor);' : ''}${dim}`;
         if (row.hidden) item.setAttribute('aria-disabled', 'true');
         const swatch = doc.createElement('span');
         // the swatches match the canvas: never forced (forced colors keep data colors)
@@ -312,8 +293,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
           // removed node never fires its `pointerleave`
           targets.set(item, { address: row.layer, entry: value });
         }
-        // a step's cells join: no gap
-        if (compact && e.step) item.style.cssText += 'padding: 0; margin-right: 0;';
+        // a step's cells join: the group's gap taken back
+        if (compact && e.step) item.style.cssText += 'padding: 0; margin-right: -2px;';
         items.push(item);
         list.append(item);
       }
@@ -321,7 +302,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         const rest = doc.createElement('span');
         rest.dataset.beyond = String(row.beyond);
         rest.textContent = `${row.beyond} more not shown`;
-        rest.style.cssText = `${cell} color: var(--msui-text-muted, gray); font-size: 11px;`;
+        rest.style.cssText = 'color: var(--msui-text-muted, gray); font-size: 11px;';
         group.append(rest);
       }
       if (row.more || row.open) {
@@ -338,7 +319,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         );
         more.title = label;
         more.textContent = row.open ? 'Show fewer' : `+${row.more}`;
-        more.style.cssText = `${cell} font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline dotted;`;
+        more.style.cssText = `font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline dotted;`;
         more.addEventListener('click', () => viewer.legends.setOpen(row.id, !row.open));
         group.append(more);
       }
@@ -404,8 +385,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       } else channelsEl.append(channelItem('legend', true));
       if (channelsEl.parentNode !== root) root.append(channelsEl);
     } else channelsEl.remove();
-    /** The part's tab stop among the legends (the listbox of the focused entry), where a removed button's focus goes. */
-    const stop = () => listOf(items[Math.min(focus, items.length - 1)]) ?? lists[0];
+    /** The part's tab stop among the legends (the focused entry), where a removed button's focus goes. */
+    const stop = () => items[Math.min(focus, items.length - 1)];
     if (focusedEye !== undefined)
       (
         [...host.querySelectorAll<HTMLElement>('[data-legend-eye] button')].find(
@@ -427,8 +408,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     focus = Math.min(focus, Math.max(0, items.length - 1));
     items.forEach((it, i) => it.setAttribute('aria-selected', String(i === focus)));
     syncFocus();
-    // the focus in a listbox the draw replaced: the one holding the focused entry now
-    if (focusedList) listOf(items[focus])?.focus();
+    // the focus on an entry the draw replaced: the focused entry now
+    if (focusedList) items[focus]?.focus();
     redrawing = false;
     syncFocus();
   };
@@ -451,8 +432,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     } else return;
     ev.preventDefault();
     items.forEach((x, i) => x.setAttribute('aria-selected', String(i === focus)));
-    // past a legend's end: its next listbox takes the focus (the one tab stop moves with it)
-    const moved = listOf(items[focus]);
+    // the focus follows (past a legend's end, into the next legend's listbox)
+    const moved = items[focus];
     const was = listFocused();
     syncFocus();
     if (was && moved && doc.activeElement !== moved) {
@@ -475,13 +456,13 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     void viewer.execute('legend.hover', t ? { address: t.address, entry: t.entry } : {});
   });
   host.addEventListener('pointerleave', () => void viewer.execute('legend.hover', {}));
-  // in the capture phase: a key on a listbox is the part's whatever its listener order (the listboxes are made anew)
+  // in the capture phase: a key on an entry is the part's whatever its listener order (the entries are made anew)
   host.addEventListener('keydown', onKey, true);
   host.addEventListener('focusin', syncFocus);
-  // leaving the listboxes (not moving between them, nor a draw replacing one): the focused name and the hover cleared
+  // leaving the entries (not moving between them, nor a draw replacing one): the focused name and the hover cleared
   host.addEventListener('focusout', (ev) => {
-    if (redrawing || !lists.includes(ev.target as HTMLElement)) return;
-    if (lists.includes(ev.relatedTarget as HTMLElement)) return;
+    if (redrawing || !items.includes(ev.target as HTMLElement)) return;
+    if (items.includes(ev.relatedTarget as HTMLElement)) return;
     nameEl.textContent = '';
     void viewer.execute('legend.hover', {});
   });

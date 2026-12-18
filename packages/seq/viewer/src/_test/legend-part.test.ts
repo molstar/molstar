@@ -240,30 +240,29 @@ describe('the Legend part', () => {
     for (const b of buttons) expect(b.closest('[role="listbox"]')).toBeNull();
   });
 
-  it('one tab stop across the legends: the arrows past a legend’s end move it, and the focus, to the next listbox', async () => {
+  it('one tab stop across the legends: the arrows past a legend’s end move it, and the focus, into the next listbox', async () => {
     const { el } = await mounted({});
     const lists = () => [...el.querySelectorAll<HTMLElement>('[role="listbox"]')];
-    const stops = () => lists().filter((l) => l.tabIndex === 0);
+    const stops = () => [...el.querySelectorAll<HTMLElement>('[role="option"]')].filter((o) => o.tabIndex === 0);
     expect(lists().length).toBe(2);
-    expect(stops()).toEqual([lists()[0]]);
-    lists()[0].focus();
+    const firstOf = (i: number) => lists()[i].querySelector<HTMLElement>('[role="option"]')!;
+    expect(stops()).toEqual([firstOf(0)]);
+    firstOf(0).focus();
     const first = lists()[0].querySelectorAll('[role="option"]').length;
     for (let k = 0; k < first; k++)
       (document.activeElement as HTMLElement).dispatchEvent(
         new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
       );
-    // the second legend's first entry: its listbox the one stop, focused, its active descendant that entry
-    expect(stops()).toEqual([lists()[1]]);
-    expect(document.activeElement).toBe(lists()[1]);
-    const entry = lists()[1].querySelector<HTMLElement>('[role="option"]')!;
-    expect(lists()[1].getAttribute('aria-activedescendant')).toBe(entry.id);
-    expect(lists()[0].hasAttribute('aria-activedescendant')).toBe(false);
-    // and back
+    // the second legend's first entry: the one stop, focused
+    expect(stops()).toEqual([firstOf(1)]);
+    expect(document.activeElement).toBe(firstOf(1));
+    // and back, to the first legend's last entry
     (document.activeElement as HTMLElement).dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
     );
-    expect(document.activeElement).toBe(lists()[0]);
-    expect(stops()).toEqual([lists()[0]]);
+    const last = [...lists()[0].querySelectorAll<HTMLElement>('[role="option"]')].at(-1);
+    expect(document.activeElement).toBe(last);
+    expect(stops()).toEqual([last]);
   });
 
   it('the row model: reserve is the same with none or some, collapse only with some', () => {
