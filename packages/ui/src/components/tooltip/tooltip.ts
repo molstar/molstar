@@ -73,7 +73,8 @@ export function installTooltips(root: HTMLElement): () => void {
     if (typeof tip.showPopover === 'function' && tip.isConnected && !tip.matches(':popover-open')) tip.showPopover();
   };
   const conceal = () => {
-    tip.hidden = true;
+    // no write when hidden already: every key hides the tip, and a layer per root would write on each
+    if (!tip.hidden) tip.hidden = true;
     if (typeof tip.hidePopover === 'function' && tip.matches(':popover-open')) tip.hidePopover();
   };
 

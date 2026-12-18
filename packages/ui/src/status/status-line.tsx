@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, isState, listen, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
@@ -360,8 +360,9 @@ export function StatusPill(props: StatusPillProps) {
   if (props.actions?.some((a) => a.icon)) {
     const text = el.querySelector(`.${classes.text}`);
     const refit = fitCompact(el, () => !isCut(el) && !(text && isCut(text)), compact);
-    // again when its words change (and when its room does: `fitCompact`)
-    watch([held2(props.text, '')], refit);
+    refit();
+    // again when its words change (and when its room does: `fitCompact`); a listener, not a render of the line's
+    if (isState(props.text)) onCleanup(listen(props.text, refit));
   }
   return el;
 }
