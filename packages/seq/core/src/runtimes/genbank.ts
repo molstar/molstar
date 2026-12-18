@@ -63,12 +63,14 @@ export const DefaultGenbankOptions: GenbankOptions = {
   maxLocationPieces: 10_000,
 };
 
-/** What a host shows of a record besides its sequence: its accession, DEFINITION, organism, molecule. */
+/** What a host shows of a record besides its sequence: its accession, DEFINITION, organism, links, molecule. */
 export interface GenbankRecordInfo {
   readonly name: string;
   readonly accession?: string;
   readonly definition?: string;
   readonly organism?: string;
+  /** DBLINK's links, a database's name to its values (`Assembly: ['GCF_000027325.1']`). */
+  readonly dblink?: Readonly<Record<string, readonly string[]>>;
   /** LOCUS's molecule type (`DNA`, `mRNA`, `AA`, …). */
   readonly molecule: string;
   readonly length: number;
@@ -331,6 +333,7 @@ async function open(source: SourceEntry, ctx: OpenContext, options: GenbankOptio
     ...(r.accession !== undefined ? { accession: r.accession } : {}),
     ...(r.definition !== undefined ? { definition: r.definition } : {}),
     ...(r.organism !== undefined ? { organism: r.organism } : {}),
+    ...(r.dblink ? { dblink: r.dblink } : {}),
     molecule: r.molecule,
     length,
     circular: r.circular,

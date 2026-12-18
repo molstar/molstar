@@ -313,6 +313,47 @@ describe('a CDS’s `/translation`, apart from its qualifiers', () => {
   });
 });
 
+describe('DBLINK, a record’s links', () => {
+  const linked = (lines: string) => record('demo', letters(100), []).replace('VERSION', `${lines}\nVERSION`);
+
+  it('each database’s values by its name, a continuation line more values of the last name; not a header not read', async () => {
+    const s = await open(
+      linked(
+        [
+          'DBLINK      BioProject: PRJNA224116',
+          '            BioSample: SAMN02604091',
+          '            Assembly: GCF_000027325.1',
+          '            Sequence Read Archive: SRR1, SRR2,',
+          '            SRR3',
+        ].join('\n'),
+      ),
+    );
+    expect(s.records[0].dblink).toEqual({
+      BioProject: ['PRJNA224116'],
+      BioSample: ['SAMN02604091'],
+      Assembly: ['GCF_000027325.1'],
+      'Sequence Read Archive': ['SRR1', 'SRR2', 'SRR3'],
+    });
+    expect(codes(s)).not.toContain('seq.source.genbank.header');
+    // a record with none has none
+    expect((await open(record('demo', letters(100), []))).records[0].dblink).toBeUndefined();
+  });
+
+  it('a line with no name first, a line past its bound: left out and said; a name like a prototype’s is a name', () => {
+    const causes = new GenbankCauses();
+    const file = parseGenbank(
+      linked(['DBLINK      PRJNA1', `            __proto__: x`, `            Assembly: ${'G'.repeat(80)}`].join('\n')),
+      causes,
+      { maxRecords: 1, maxFeatures: 1, maxQualifiers: 4, maxQualifierBytes: 60, maxLocationPieces: 1 },
+    );
+    expect(file.ok && file.records[0].dblink?.__proto__).toEqual(['x']);
+    expect(causes.issues('/data/gb').map((i) => i.message)).toEqual([
+      'A DBLINK line with no database name: left out: 1 (line 4)',
+      'A DBLINK line past `maxQualifierBytes`: left out: 1 (line 6)',
+    ]);
+  });
+});
+
 describe('circular records, molecules and several records', () => {
   it('`circular` a cyclic system; a join over its origin one piece past the length, found from either end', async () => {
     const t = record('ring', letters(500), [{ key: 'CDS', location: 'complement(join(450..500,1..30))' }], {

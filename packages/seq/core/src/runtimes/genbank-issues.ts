@@ -32,7 +32,8 @@ export const GenbankIssues = defineIssues('seq.source.genbank', {
   },
   'seq.source.genbank.header': {
     severity: 'info',
-    description: 'Header fields not read (REFERENCE, COMMENT, DBLINK, KEYWORDS, …)',
+    description:
+      'Header fields not read (REFERENCE, COMMENT, KEYWORDS, …), or a DBLINK line left out (no database name, past `maxQualifierBytes`, past `maxQualifiers` names)',
   },
   'seq.source.genbank.length': {
     severity: 'warning',

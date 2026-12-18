@@ -1799,7 +1799,7 @@ share), and two chunks loaded on first use: `vcf-indexed.ts` (the first indexed 
 
 `runtimes/genbank.ts` (`@molstar/seq-core/runtimes/genbank`, opt in: `GenbankRuntime`, `genbankRuntime(over)`,
 `GenbankOptions`, `DefaultGenbankOptions`, `GenbankFormats`, `GenbankSource` (an opened source with its `records`: name,
-accession, DEFINITION, organism, molecule, length, topology, features; what a host shows of the file),
+accession, DEFINITION, organism, DBLINK's links, molecule, length, topology, features; what a host shows of the file),
 `GenbankRecordInfo`, `GenbankItem`, `parseGenbank`, `GenbankRecord`, `GenbankFeature`, `GenbankFile`, `GenbankLimits`,
 `parseLocation`, `Location`, `MaxDepth`, `GenbankIssues`): `genbank` read whole; `genbank-parse.ts` (the records),
 `genbank-location.ts` (the location grammar), the items and their answers `internal/items.ts` (shared with GFF).
@@ -1811,10 +1811,13 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
   system, the molecule its alphabet (`aa` protein, a type with `RNA` rna, else dna), its length ORIGIN's letters'
   (digits and whitespace dropped, case kept as read) and LOCUS's without an ORIGIN (ranges only); letters that disagree
   with LOCUS: the letters win (`.length`, warning). DEFINITION (its continuation lines) and SOURCE's ORGANISM are the
-  record's (`GenbankSource.records`: the protocol's `SystemInfo` has no description); REFERENCE, COMMENT, DBLINK,
-  KEYWORDS and every other header field skipped, one issue with its count (`.header`, info). Lines before the first
-  `LOCUS` and between records are read past. A record of a CONTIG, WGS, WGS_SCAFLD, TSA or TLS assembly of other records
-  is not read (`.record`, warning).
+  record's (`GenbankSource.records`: the protocol's `SystemInfo` has no description). **DBLINK** is the record's too
+  (`GenbankRecord.dblink`, `GenbankRecordInfo.dblink`: a database's name to its values, `Assembly: GCF_000027325.1`
+  naming the genome assembly a chromosome's reference is): a line `Name: a, b` its values split at commas, a line with
+  no `Name:` more values of the last name; a first line with no name, a line past `maxQualifierBytes` or a name past
+  `maxQualifiers` names is left out (`.header`). REFERENCE, COMMENT, KEYWORDS and every other header field skipped, one
+  issue with its count (`.header`, info). Lines before the first `LOCUS` and between records are read past. A record of
+  a CONTIG, WGS, WGS_SCAFLD, TSA or TLS assembly of other records is not read (`.record`, warning).
 - **Refused, the file** (`seq.source.malformed`): no `LOCUS` line; no complete record; a protein record's letters
   outside the language's protein letters (`[A-Za-z*-]`). The last record cut short (no `//` at the end of the file) is
   left out and said (`.record`), the records before it kept. A line from the first column ends a feature table, so a

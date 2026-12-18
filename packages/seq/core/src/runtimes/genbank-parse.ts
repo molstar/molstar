@@ -7,7 +7,7 @@
 import type { GenbankCauses } from './genbank-issues.js';
 
 // A GenBank flat file's records (_spec/README.md "Data", GenBank): `LOCUS` … `//`, each its name, length, molecule and
-// topology, DEFINITION, ACCESSION and VERSION, SOURCE's ORGANISM, its feature table (a key, a location's text, the
+// topology, DEFINITION, ACCESSION and VERSION, SOURCE's ORGANISM, DBLINK's links, its feature table (a key, a location's text, the
 // qualifiers, a `/translation`'s letters apart) and ORIGIN's letters (digits and spaces dropped, case kept). The other
 // header fields skipped, said once.
 // One pass over the lines; every scan bounded to its line, every text it holds to its bound before it is held; never a
@@ -57,6 +57,11 @@ export interface GenbankRecord {
   readonly accession?: string;
   readonly definition?: string;
   readonly organism?: string;
+  /**
+   * DBLINK's links: each database's name (`Assembly`, `BioProject`, `BioSample`, `Sequence Read Archive`) to its
+   * values, in the file's order (absent: no DBLINK).
+   */
+  readonly dblink?: Readonly<Record<string, readonly string[]>>;
   /** ORIGIN's letters as read (absent: no ORIGIN). */
   readonly letters?: string;
   readonly features: readonly GenbankFeature[];
@@ -69,7 +74,18 @@ export type GenbankFile =
   | { readonly ok: false; readonly kind: 'too-large' | 'malformed'; readonly message: string };
 
 /** Header keywords read; the others skipped (said once a keyword). */
-const Read = new Set(['LOCUS', 'DEFINITION', 'ACCESSION', 'VERSION', 'SOURCE', 'FEATURES', 'ORIGIN', 'BASE', '//']);
+const Read = new Set([
+  'LOCUS',
+  'DEFINITION',
+  'ACCESSION',
+  'VERSION',
+  'DBLINK',
+  'SOURCE',
+  'FEATURES',
+  'ORIGIN',
+  'BASE',
+  '//',
+]);
 /** Keywords of an assembly of other records: the record not read. */
 const Assembly = new Set(['CONTIG', 'WGS', 'WGS_SCAFLD', 'TSA', 'TLS']);
 /** A protein's letters (the language's rule for `protein`): what a `/translation` holds. */
@@ -118,6 +134,9 @@ interface OpenRecord {
   version?: string;
   definition?: string;
   organism?: string;
+  /** DBLINK's names to their values (a map without a prototype), and the name a continuation line adds to. */
+  dblink?: Record<string, string[]>;
+  dblinkName?: string;
   letters?: string[];
   letterCount: number;
   features: GenbankFeature[];
@@ -258,6 +277,7 @@ export function parseGenbank(text: string, causes: GenbankCauses, limits: Genban
       ...(accession !== undefined ? { accession } : {}),
       ...(r.definition !== undefined ? { definition: r.definition } : {}),
       ...(r.organism !== undefined ? { organism: r.organism } : {}),
+      ...(r.dblink ? { dblink: r.dblink } : {}),
       ...(r.letters ? { letters: r.letters.join('') } : {}),
       features: r.features,
       line: r.line,
@@ -331,8 +351,10 @@ export function parseGenbank(text: string, causes: GenbankCauses, limits: Genban
       if (word === 'DEFINITION') rec.definition = rest.slice(0, limits.maxQualifierBytes);
       else if (word === 'ACCESSION') rec.accession = token(after, e)[0] || undefined;
       else if (word === 'VERSION') rec.version = token(after, e)[0] || undefined;
+      else if (word === 'DBLINK') dblink(rec, after, e, line);
       return;
     }
+    if (indent >= 12 && keyword === 'DBLINK') return dblink(rec, s, e, line);
     const [word, after] = token(s, e);
     if (indent < 12 && word === 'ORGANISM' && keyword === 'SOURCE') {
       rec.organism = text.slice(after, e).trim().slice(0, limits.maxQualifierBytes);
@@ -347,6 +369,45 @@ export function parseGenbank(text: string, causes: GenbankCauses, limits: Genban
     ) {
       const more = `${rec.definition} ${text.slice(s, e).trim()}`;
       rec.definition = more.slice(0, limits.maxQualifierBytes);
+    }
+  };
+
+  /**
+   * A DBLINK line's `Name: a, b` (its values split at commas), or more values of the last name on a line without one;
+   * each value within `maxQualifierBytes`, at most `maxQualifiers` names (past either, said and left out).
+   */
+  const dblink = (r: OpenRecord, s: number, e: number, line: number) => {
+    if (e - s > limits.maxQualifierBytes) {
+      causes.add('seq.source.genbank.header', 'A DBLINK line past `maxQualifierBytes`: left out', `line ${line}`);
+      return;
+    }
+    const body = text.slice(s, e).trim();
+    if (!body) return;
+    const colon = body.indexOf(':');
+    // a name: up to its colon, with no comma before it (a value may hold a colon of its own: `SRA: SRR1:2`)
+    const named = colon > 0 && !body.slice(0, colon).includes(',');
+    const name = named ? body.slice(0, colon).trim() : r.dblinkName;
+    if (name === undefined || !name) {
+      causes.add('seq.source.genbank.header', 'A DBLINK line with no database name: left out', `line ${line}`);
+      return;
+    }
+    const links = (r.dblink ??= Object.create(null) as Record<string, string[]>);
+    let values = links[name];
+    if (!values) {
+      if (Object.keys(links).length >= limits.maxQualifiers) {
+        causes.add(
+          'seq.source.genbank.header',
+          `More than ${limits.maxQualifiers} DBLINK names: left out`,
+          `line ${line}`,
+        );
+        return;
+      }
+      links[name] = values = [];
+    }
+    r.dblinkName = name;
+    for (const v of (named ? body.slice(colon + 1) : body).split(',')) {
+      const value = v.trim();
+      if (value) values.push(value);
     }
   };
 
