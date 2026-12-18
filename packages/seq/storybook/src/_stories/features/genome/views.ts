@@ -6,7 +6,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { assembly, createSeqSpec, genome, theme } from '@molstar/seq-core/lang';
 import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { registry as genomeBedRegistry } from '@molstar/seq-examples/genomes/bed';
 import { CytobandsFile } from '@molstar/seq-examples/genomes/files';
@@ -341,6 +341,99 @@ function inlineMatrix(): Node {
   return b.build();
 }
 
+/** A small genome: two chromosomes of a bacterium's scale (a value a position written inline stays small). */
+export const SmallGenome = [
+  { name: 'chrI', length: 60_000 },
+  { name: 'chrII', length: 40_000 },
+];
+
+/**
+ * Values written in the spec over a genome: a signal a position of each chromosome, `name` each value's chromosome
+ * (`II` is `chrII`), and a second signal on chrII alone, its target the derived sequence's form.
+ */
+function inlineValues(): Node {
+  const b = createSeqSpec({ title: 'Values written in the spec, over a genome' });
+  const g = b.data.assembly('small', assembly('Small2', SmallGenome, { order: 'source' }));
+  const rng = new PCG(13);
+  const values: number[] = [];
+  const name: string[] = [];
+  for (const c of SmallGenome)
+    for (let i = 0; i < c.length; i++) {
+      name.push(c.name === 'chrII' ? 'II' : c.name);
+      // a coverage-like signal: slow waves along the chromosome, a little noise
+      values.push(20 + 12 * Math.sin(i / 2500) + 6 * Math.sin(i / 380) + ((rng.int() % 100) - 50) / 25);
+    }
+  const signal = b.data.values('signal', { target: g, values, name } as never);
+  const chrII = '/data/small/(sequence :name chrII)';
+  const own = b.data.values('chrII-gc', {
+    target: chrII as never,
+    values: Array.from({ length: 40_000 }, (_, i) => 0.5 + 0.2 * Math.sin(i / 1200)),
+  });
+  b.views.view('main', (v) =>
+    genome(v, 'genome', g, {}, (s) => {
+      s.track('signal', { label: 'Signal' }).layer('signal', { type: 'values', data: signal });
+      s.track('gc', { label: 'chrII’s GC' }).layer('gc', { type: 'values', data: own });
+    }),
+  );
+  return b.build();
+}
+
+/**
+ * A readout a gene a row over a whole genome's ring: 20,000 genes (far more than the ring's pixels), coloured by a
+ * number on a continuous palette and by a region on a categorical one; each ring a strip in its colours.
+ */
+function denseReadout(): Node {
+  const b = createSeqSpec({ title: 'A readout a gene a row, on a ring' });
+  const karyotype = toyKaryotype().filter((c) => c.name !== 'chrM');
+  const g = b.data.assembly('toy', assembly(AssemblyName, karyotype));
+  const rng = new PCG(17);
+  const target: string[] = [];
+  const start: number[] = [];
+  const end: number[] = [];
+  const expression: number[] = [];
+  const region: string[] = [];
+  const genes = 20_000;
+  const total = karyotype.reduce((n, c) => n + c.length, 0);
+  for (const c of karyotype) {
+    const n = Math.round((genes * c.length) / total);
+    for (let k = 0; k < n; k++) {
+      const at = Math.floor(((k + (rng.int() % 1000) / 1000) * c.length) / n);
+      target.push(c.name);
+      start.push(at);
+      end.push(Math.min(c.length, at + 20_000));
+      // expression high in a few regions of each chromosome (log scale, 0 to 10)
+      const x = at / c.length;
+      expression.push(
+        Math.max(0, Math.min(10, 5 + 4 * Math.sin(x * 12 + c.length / 1e7) + ((rng.int() % 100) - 50) / 50)),
+      );
+      region.push(x < 0.15 ? 'telomeric' : x > 0.45 && x < 0.55 ? 'centromeric' : 'arm');
+    }
+  }
+  // `region`, never `kind`: a record with a `kind` is a node
+  const rows = { target, start, end, expression, region } as never;
+  const readout = b.data.ranges('readout', { target: g, rows });
+  b.views.view('main', (v) =>
+    genome(v, 'ring', g, { layout: 'rings' }, (s) => {
+      s.track('expression', { label: 'Expression' }).layer('expression', {
+        type: 'ranges',
+        data: readout,
+        color: theme.field('expression', { domain: [0, 10], palette: theme.continuous({ colors: 'viridis' }) }),
+      });
+      s.track('region', { label: 'Region' }).layer('region', {
+        type: 'ranges',
+        data: readout,
+        color: theme.field('region', {
+          palette: theme.categorical({
+            values: ['telomeric', 'arm', 'centromeric'],
+            colors: ['#e8a33d', '#9db4d0', '#d9536f'],
+          }),
+        }),
+      });
+    }),
+  );
+  return b.build();
+}
+
 export const GenomeViews: readonly ExampleView[] = [
   {
     dataset: 'genome',
@@ -439,5 +532,21 @@ export const GenomeViews: readonly ExampleView[] = [
     summary:
       'Four samples’ levels written in the spec over two short chromosomes, `name` an item’s chromosome: each block draws its own items, a chromosome’s items its positions in order.',
     build: inlineMatrix,
+  },
+  {
+    dataset: 'genome',
+    id: 'inline-values',
+    title: 'Values written in the spec, over a genome',
+    summary:
+      'A signal a position written in the spec over a small genome, `name` each value’s chromosome (`II` is `chrII`), each block drawing its own; and a second signal on chrII alone, its target the derived sequence’s form.',
+    build: inlineValues,
+  },
+  {
+    dataset: 'genome',
+    id: 'dense-readout',
+    title: 'A readout a gene a row, on a ring',
+    summary:
+      '20,000 genes over the toy genome’s ring, far more than its pixels: the expression ring a strip of each column’s mean on viridis, the region ring a strip of each column’s most frequent region, each with its legend.',
+    build: denseReadout,
   },
 ];

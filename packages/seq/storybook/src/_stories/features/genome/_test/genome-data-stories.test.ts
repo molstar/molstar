@@ -4,7 +4,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type BlockPlacement, DarkTokens, hitView, LightTokens, recordDrawLists } from '@molstar/seq-core/render';
+import {
+  type BlockPlacement,
+  DarkTokens,
+  hitView,
+  LightTokens,
+  type RangesLay,
+  recordDrawLists,
+  type ValuesLay,
+} from '@molstar/seq-core/render';
 import { loadGenome } from '@molstar/seq-core/resolve';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -14,7 +22,9 @@ import { GenomeViews } from '../views.js';
 // Features/Genome Coordinates, data over an assembly, headless on a fake clock as the stories compose them (a viewer of
 // the view, its navigator, its SVG export light and dark): a BED over the toy assembly's rows, hg38's cytobands over
 // every chromosome as a bands track and as the ideogram navigator (EC-187, EC-189), and data written in the spec over
-// an assembly by its name columns: links on a chord ring (`a_name`, `b_name`), a matrix over two chromosomes (`name`).
+// an assembly by its name columns: links on a chord ring (`a_name`, `b_name`), a matrix over two chromosomes (`name`),
+// values a position (`name`) and on one chromosome by its form; a readout a gene a row on a ring, each ring a strip
+// in its colours.
 
 let viewer: SeqViewer | undefined;
 
@@ -152,5 +162,46 @@ describe('Genome coordinates: data over an assembly, headless', () => {
     const dark = await exported(v, true);
     expect([light.settled, light.issues, dark.settled, dark.issues]).toEqual([true, [], true, []]);
     expect(dark.svg).not.toBe(light.svg);
+  });
+
+  it('values written in the spec over a genome: each block its own signal; chrII’s own on chrII alone', async () => {
+    const v = await open('inline-values');
+    expect(v.view.model.value.issues).toEqual([]);
+    const p = v.frame!.layout.sections[0].placement as BlockPlacement;
+    expect(p.labels).toEqual(['chrI', 'chrII']);
+    // the lays a band: the signal on both blocks, the GC on chrII's alone
+    const systems = (band: number) =>
+      v.frame!.layout.sections[0].lays.flatMap((lays, j) =>
+        j % p.strips.bands === band
+          ? lays
+              .map((l) => l.lay as ValuesLay)
+              .filter((l) => l.n > 0)
+              .map((l) => l.system)
+          : [],
+      );
+    expect(systems(1)).toEqual(['/data/small/(sequence :name chrI)', '/data/small/(sequence :name chrII)']);
+    expect(systems(2)).toEqual(['/data/small/(sequence :name chrII)']);
+    const light = await exported(v, false);
+    expect([light.settled, light.issues]).toEqual([true, []]);
+  });
+
+  it('a readout a gene a row on a ring: each ring one strip in its theme’s colours, each keyed', async () => {
+    const v = await open('dense-readout');
+    expect(v.view.model.value.issues).toEqual([]);
+    const lays = v.frame!.layout.sections[0].lays.flat().map((l) => l.lay as RangesLay);
+    const dense = lays.filter((l) => l.mode === 'density');
+    expect(dense.length).toBeGreaterThan(0);
+    expect(dense.every((l) => l.themed)).toBe(true);
+    // the expression ring: more than one colour along it (a mean a column, on viridis)
+    const colours = new Set<number>();
+    for (const l of dense) {
+      const d = l.density!.data;
+      for (let c = 0; c < l.density!.width; c++)
+        if (d[4 * c + 3]) colours.add((d[4 * c] << 16) | (d[4 * c + 1] << 8) | d[4 * c + 2]);
+    }
+    expect(colours.size).toBeGreaterThan(10);
+    expect(v.legends.legends.value.map((l) => l.field).sort()).toEqual(['expression', 'region']);
+    const light = await exported(v, false);
+    expect([light.settled, light.issues]).toEqual([true, []]);
   });
 });
