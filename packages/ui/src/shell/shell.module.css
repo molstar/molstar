@@ -850,7 +850,8 @@
     background-color var(--msui-motion-fast) var(--msui-ease),
     color var(--msui-motion-fast) var(--msui-ease);
 
-  &:hover {
+  /* none after a press until the pointer leaves (`data-pressed`): a press that folds the column reads as closed */
+  &:hover:not([data-pressed]) {
     background: var(--msui-control-hover);
     color: var(--msui-text);
   }

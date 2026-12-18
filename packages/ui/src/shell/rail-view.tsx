@@ -113,6 +113,10 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     anchor.setAttribute('aria-expanded', 'true');
     openMenuBeside(menuRoot(rail), anchor, item.menu(), 'left', () => anchor.setAttribute('aria-expanded', 'false'));
   };
+  // A press leaves no hover shade until the pointer leaves (shell §3.2): a press that folds the column would else keep
+  // the hover's step, one from the selected one, and the button read as open under the pointer.
+  const pressed = (el: HTMLElement) => el.setAttribute('data-pressed', '');
+  const unpressed = (ev: PointerEvent) => (ev.currentTarget as HTMLElement).removeAttribute('data-pressed');
   const button = (e: RailEntry) => {
     if (e.view) {
       const { ref, def } = e.view;
@@ -126,7 +130,12 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           data-tip-side="left"
           {...changedProps(shell, ref, badgedLabel(t, def.title, def.badge))}
           data-tip={def.title}
-          onClick={() => pressView(e.view!)}
+          onClick={(ev: MouseEvent) => {
+            pressed(ev.currentTarget as HTMLElement);
+            pressView(e.view!);
+          }}
+          onPointerEnter={unpressed}
+          onPointerLeave={unpressed}
           onContextMenu={(ev: MouseEvent) => {
             ev.preventDefault();
             openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref, isRtl(rail)));

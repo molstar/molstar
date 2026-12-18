@@ -878,6 +878,9 @@ keeps its state (a canvas is not rebuilt).
   rail button, or the rail's More when that button is under it (the rail out of room); the left column's to its view's
   button on its strip, the bottom group's to its fold button; with none shown, the main area, never the page. Why: its
   node is hidden, and the focus on it went to the page. The open view's button is its background only (`aria-selected`).
+  A press leaves no hover shade until the pointer leaves the button (`data-pressed`, cleared as the pointer leaves or
+  enters). Why: the hover step is one from the selected step, so a press that folds the column read as open under the
+  pointer.
   A view's badge is on its button (§2, Badges), read in its name.
 - **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
   changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the
