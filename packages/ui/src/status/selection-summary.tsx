@@ -28,6 +28,7 @@ import {
 import { CutText } from '../components/cut-text/cut-text.js';
 import { state } from '../state.js';
 import { classes } from './_generated/selection-bar.module.css.js';
+import { fitCompact, isCut } from './fit-compact.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-labels.js';
 
 /** One kind in a mixed selection (`SelectionBar`'s `kinds`): its id, its words, how many of it are selected. */
@@ -243,44 +244,10 @@ export function SelectionSummary(props: SelectionSummaryProps) {
   ) as HTMLElement;
   // One line (status §2): the actions keep their words while everything fits whole, else drop them (icon only); the
   // words and a Narrow to then cut by their flex. Measured, not estimated: the words are the app's, the font the theme's.
-  const cut = (el: Element) => el.scrollWidth > el.clientWidth + 1;
-  const whole = () => !cut(bar) && ![...bar.querySelectorAll(`.${classes.text}`)].some(cut);
-  // one forced layout while the words show whole with the actions' words, two while icon only (their words measured)
-  const fit = () => {
-    // no layout read while it is not drawn (a host's other form shows): its boxes resize as it shows again
-    if (!bar.isConnected || bar.closest('[hidden]')) return;
-    if (!compact.value && whole()) return;
-    setAttr(bar, 'data-compact', false);
-    const fits = whole();
-    setAttr(bar, 'data-compact', fits ? false : '');
-    compact.set(!fits);
-  };
-  let fitting = false;
-  const refit = () => {
-    if (fitting) return;
-    fitting = true;
-    DomHost.queueMicrotask(() => {
-      fitting = false;
-      fit();
-    });
-  };
-  // a resize: once a frame (a drag of a splitter resizes every frame), never in the observer's own turn (its loop)
-  let resizing = 0;
-  onCleanup(() => cancelFrameCallback(resizing));
-  const resized = () => {
-    if (resizing) return;
-    resizing = requestFrameCallback(() => {
-      resizing = 0;
-      fit();
-    });
-  };
-  // again when what it shows changes, and when the room it has does: every box it sits in, up to the page's, since a
-  // slot (a stage's row) may size to its content and never see the room it gains (the room is a box above it)
+  const whole = () => !isCut(bar) && ![...bar.querySelectorAll(`.${classes.text}`)].some(isCut);
+  const refit = fitCompact(bar, whole, compact);
+  // again when what it shows changes, and when the room it has does (`fitCompact`)
   watch([words, ...(kinds ? [kinds] : []), ...(actions ? [actions] : [])], refit);
-  const resize = observeResize(undefined, resized);
-  DomHost.queueMicrotask(() => {
-    for (let box = boxAbove(bar); box; box = boxAbove(box)) resize?.observe(box);
-  });
   // One Tab stop (dom §7, `rovingFocus`): the arrows move between the bar's buttons, wrapping; a press that removes
   // its own button (a Narrow to that leaves one kind, an action gone) gives the focus to the next, else the previous
   let last: HTMLElement | undefined;
@@ -322,7 +289,4 @@ export function SelectionSummary(props: SelectionSummaryProps) {
 }
 
 /** The box an element sits in: its parent, across a shadow root to its host. */
-const boxAbove = (el: Element): Element | null =>
-  el.parentElement ?? ((el.parentNode as ShadowRoot | null)?.host as Element | undefined) ?? null;
-
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);

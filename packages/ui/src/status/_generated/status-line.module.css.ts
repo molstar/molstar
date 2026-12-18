@@ -10,6 +10,7 @@ import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
   'action': 'msui-status-status-line-action',
+  'actionLabel': 'msui-status-status-line-actionLabel',
   'button': 'msui-status-status-line-button',
   'chip': 'msui-status-status-line-chip',
   'chipMain': 'msui-status-status-line-chipMain',
@@ -22,6 +23,7 @@ export const classes = {
   'parts': 'msui-status-status-line-parts',
   'pill': 'msui-status-status-line-pill',
   'pill-in': 'msui-status-status-line-pill-in',
+  'pillAction': 'msui-status-status-line-pillAction',
   'progress': 'msui-status-status-line-progress',
   'ring': 'msui-status-status-line-ring',
   'spin': 'msui-status-status-line-spin',
@@ -176,6 +178,23 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
     outline: 2px solid var(--msui-focus);
     outline-offset: -2px;
   }
+}
+
+.msui-status-status-line-pillAction {
+  flex: none;
+}
+
+.msui-status-status-line-pill[data-compact] .msui-status-status-line-pillAction[data-has-icon] {
+  width: var(--msui-row);
+  padding: 0;
+
+  & .msui-status-status-line-actionLabel {
+    display: none;
+  }
+}
+
+.msui-status-status-line-actionLabel {
+  white-space: nowrap;
 }
 
 .msui-status-status-line-button {
