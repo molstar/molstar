@@ -81,7 +81,7 @@ const insetStyle = (i: StageInsets) =>
 
 /**
  * The views of the stage's own stories: Crop, a drawing over the content as a card; Table, in the content's place
- * keeping its chrome; Track and Ruler, bands at the top and the bottom.
+ * keeping its chrome; Legend, over the content at its size; Track and Ruler, bands at the top and the bottom.
  */
 export const stageViews: readonly ShellViewDef[] = [
   {
@@ -99,6 +99,15 @@ export const stageViews: readonly ShellViewDef[] = [
     home: 'stage',
     placements: { replaceKeeps: 'chrome' },
     render: rowsView(['Row 1 · 0.42', 'Row 2 · 0.87', 'Row 3 · 0.13']),
+  },
+  {
+    // over the content at its size, the rest of the content live (shell §2.1, An over view of a size)
+    id: 'legend',
+    title: 'Legend',
+    icon: 'list',
+    home: 'stage',
+    placements: { overSize: { width: 220, height: '50%' } },
+    render: rowsView(['Bound', 'Opened', 'Released']),
   },
   { id: 'track', title: 'Track', icon: 'chart-gantt', home: 'band', region: { size: 40 }, render: rowsView(['Track']) },
   {
@@ -119,7 +128,12 @@ export const stageViews: readonly ShellViewDef[] = [
 function StagedScene(props: { shell: ShellModel }) {
   const { shell } = props;
   const model = new StageModel();
-  const items = [placementItem(shell, 'chart'), placementItem(shell, 'crop'), placementItem(shell, 'table')];
+  const items = [
+    placementItem(shell, 'chart'),
+    placementItem(shell, 'crop'),
+    placementItem(shell, 'table'),
+    placementItem(shell, 'legend'),
+  ];
   const view = derive(overItem(shell), (over) => [...items, ...over]);
   return (
     <Stage

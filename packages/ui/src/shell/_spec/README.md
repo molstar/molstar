@@ -539,6 +539,14 @@ scrim over that rectangle dims what lies under the card to `--msui-stage-over-di
 the focus back on the content's group. A property of the view, never of a `place` call: two calls never draw one view
 two ways. Why: a drawing over the content whose marks never mix with the content's, one line over both.
 
+**An over view of a size** (`placements.overSize?: { width, height }`, each `RegionSize`: px or a share of the
+rectangle): the framed over view at that size, at most the whole of the content's rectangle clear of the stage's line
+and bottom row (`contentRect` less `stageChrome`), at its top right, `--msui-stage-edge` in; its header and ✕ as a
+framed one's. The content is not dimmed and outside the frame nothing covers it: a pick there reaches the content.
+Ignored for a card (`overFrame: 'card'`). A property of the view, as `overFrame`. Why: a view over the content's whole
+share dims and covers it, so nothing on the canvas can be picked while it is there; a small view beside the content's
+work needs the rest live.
+
 - **The over view's item** (`overItem(shell, labels?)`, `placement-items.ts`: a state of toolbar items, for a toolbar
   line's view segment): none while no view is over the content; else its face (its icon and title, a press opening its
   menu: its placements, `placementRows`' order, the one it has checked; the view's handle, below: a drag from it moves
