@@ -39,3 +39,5 @@ packages.
 
 The trackball's zoom by a drag (`_zoomStart`/`_zoomEnd`, read as shares of the viewport: a ratio change moves both
 alike); the pick's spiral padding (in CSS px times the ratio, read once per `update`).
+
+Re-planned 2026-12-18: U94 moved out (its cause not pinned in the lane's time box; the leads in `state.md`).
