@@ -18,8 +18,8 @@ level nor takes the focus unasked (`focusStart`). Its look is `context-menu.modu
 path loads none of it. Its rows carry a value at their end as it is (`hint`), a group's heading in place of its
 separator (`heading`), a reason or none for a greyed row (`disabled: true`), and a check that follows a state while open
 (`checked` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a
-diagonal move). A greyed row's reason is its tip beside the menu (`data-tip-side="right"`, to the other side where there is no
-room), whole (a tip wraps, styles §10). Why: below the row it covered the next rows and was cut at one line.
+diagonal move). A greyed row's reason is its tip beside the menu (`data-tip-side="right"`, to the other side where there
+is no room), whole (a tip wraps, styles §10). Why: below the row it covered the next rows and was cut at one line.
 
 ## 1. Checked rows
 

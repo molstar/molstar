@@ -56,7 +56,10 @@ describe('a status message’s actions (status §2)', () => {
     const compact = () => pill.hasAttribute('data-compact');
     const actions = () => [...pill.querySelectorAll<HTMLElement>('button')].filter((b) => b.textContent);
     const actionsWidth = () =>
-      actions().reduce((w, b) => w + (compact() && b.hasAttribute('data-has-icon') ? 24 : 16 + 8 * b.textContent!.length), 0);
+      actions().reduce(
+        (w, b) => w + (compact() && b.hasAttribute('data-has-icon') ? 24 : 16 + 8 * b.textContent!.length),
+        0,
+      );
     const natural = () => 8 * text.value.length;
     const fixed = () => actionsWidth() + 24;
     Object.defineProperty(pill, 'scrollWidth', { configurable: true, get: () => fixed() + natural() });

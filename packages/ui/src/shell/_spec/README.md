@@ -888,8 +888,7 @@ keeps its state (a canvas is not rebuilt).
   node is hidden, and the focus on it went to the page. The open view's button is its background only (`aria-selected`).
   A press leaves no hover shade until the pointer leaves the button (`data-pressed`, cleared as the pointer leaves or
   enters). Why: the hover step is one from the selected step, so a press that folds the column read as open under the
-  pointer.
-  A view's badge is on its button (§2, Badges), read in its name.
+  pointer. A view's badge is on its button (§2, Badges), read in its name.
 - **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
   changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the
   shell's style: inside the shell only; `CanvasText` in forced colors) at the top right of wherever the view's button or
@@ -1035,8 +1034,8 @@ keeps its state (a canvas is not rebuilt).
   `.msui-root` around it, where its menus open (`menuRoot`): a menu row's tip (a greyed row's reason) shows. A layer
   inside another answers the pointer and the focus in it, the outer one leaves them: one tip, the nearest layer's. Why:
   a menu opened outside the shell had no layer, and an app's own layer around the shell would show a second tip.
-- **A tip is whole**: a title wraps at the tip's width (240 px), never cut by an ellipsis; a short one stays one line;
-  a long word breaks; never past the window's height. Why: a title that explains (why a state is so, a greyed row's
+- **A tip is whole**: a title wraps at the tip's width (240 px), never cut by an ellipsis; a short one stays one line; a
+  long word breaks; never past the window's height. Why: a title that explains (why a state is so, a greyed row's
   reason) is read whole or not at all.
 - Its docked groups, windows, card and sheet are tooltip edges (`data-tip-edge`): a row's card (`ViewRow`,
   `data-tip-row`) goes outside the view it is in, on the side with room (a docked group's: toward the main area), never
@@ -1097,12 +1096,12 @@ keeps its state (a canvas is not rebuilt).
   no layout (a view already active in an open group: `ShellModel.lastShow`, a new value per call); a pane's picks
   nothing. A view whose group is folded (the app's `rest`, a fold, its column's head folded) leaves the sheet, and is
   back when the group wakes. Why: the sheet followed the layout's open views only, so a show of an open one picked
-  nothing, and the app could not put the sheet away. The bar holds the `compactBar` views docked beside the main area; the
-  rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body is
-  in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`,
-  an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of sight; the focus in it
-  goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's corner brings them back:
-  hidden controls are hidden at any width.
+  nothing, and the app could not put the sheet away. The bar holds the `compactBar` views docked beside the main area;
+  the rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body
+  is in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden
+  (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of
+  sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's
+  corner brings them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,

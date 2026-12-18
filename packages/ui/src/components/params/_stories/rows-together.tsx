@@ -56,7 +56,9 @@ export function RowsTogether() {
           head={<span>Width</span>}
           note="Half of it at the ends."
           // after the value, at the column's end (`end`): its reset
-          end={<Button size="xs" variant="ghost" icon="rotate-ccw" title="Reset the width" onClick={() => width.set(2)} />}
+          end={
+            <Button size="xs" variant="ghost" icon="rotate-ccw" title="Reset the width" onClick={() => width.set(2)} />
+          }
         >
           <NumberField value={width} unit="Å" aria-label="Width" onChange={(v) => width.set(v)} />
         </Row>

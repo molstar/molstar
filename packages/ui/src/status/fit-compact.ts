@@ -5,14 +5,7 @@
  */
 
 import type { State } from '@molstar/core/reactive';
-import {
-  cancelFrameCallback,
-  DomHost,
-  observeResize,
-  onCleanup,
-  requestFrameCallback,
-  setAttr,
-} from '../dom/index.js';
+import { cancelFrameCallback, DomHost, observeResize, onCleanup, requestFrameCallback, setAttr } from '../dom/index.js';
 
 /** Cut off by more than rounding (scrollWidth rounds a fractional width up, clientWidth down). */
 export const isCut = (el: Element) => el.scrollWidth > el.clientWidth + 1;
