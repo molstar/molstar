@@ -920,6 +920,10 @@ export const SeqLanguage = defineLanguage({
           default: false,
           doc: 'Tracks and text: whether the section opens folded to one line (the reader folds it after).',
         },
+        summary: {
+          type: 'string',
+          doc: 'What its folded line draws: `auto` (when absent: its first shown track with a summary form) or the id of one of its tracks (a group’s by `<group>/<track>`).',
+        },
         layout: builtInOr(
           ['tracks', 'text', 'rings', 'grid'],
           'How the section is laid out: `tracks`, `text` (lines of letters, wrapped to the width), `rings` (its tracks as concentric rings round its whole axis), `grid` (a plot: `of` across, `of_y` down, its tracks’ layers over it); the view’s `layout` when absent.',

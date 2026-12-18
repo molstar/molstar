@@ -59,7 +59,8 @@ is added in the change that builds what it describes.
   heights, Section scroll; a rings section reads it as absent, a ring having no content height; an older reader reads
   the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
   opening state of its fold to one line; Render, Track groups, A folded section). `0.13.0`: a `binned` palette's `closed` (`below`, `above`;
-  Themes, Palettes). A reader without groups (an older
+  Themes, Palettes) and a section's `summary` (the track its folded line draws; Render, Track groups, A folded
+  section). A reader without groups (an older
   minor, another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left
   out: `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
   `height: content`), and a spec of an older `version` holding one is told so (`seq.lang.version.kind`). A spec in an
@@ -278,6 +279,10 @@ is, one place to read and edit; the price is that a track moved in or out of a g
   example needs nesting, and the header, cursor and summary rules stay one level; `group.parents` gaining `group` later
   is additive.
 - **`seq.lang.group.summary`** (error): a `summary` naming no track of the group (another parent's, or none).
+- **A section's `summary`** (`auto` when absent): the track its folded line draws, named by its id (a group's by
+  `<group>/<track>`), shown open as any track (Render, Track groups, A folded section). **`seq.lang.section.summary`**
+  (error): naming no track of the section. Why the section's own param and not a group's `summary`: a group's names a
+  track of its own drawn only while folded; a section's names one of its tracks, drawn open too.
 - **`seq.lang.version.kind`** (warning, once a kind): a group in a spec whose `version` is older than `0.11.0`: a reader
   of that version flattens it (`FlattenedKinds`, EC-244).
 - **The builder**: `section.group(id, params, body)` gives a `GroupBuilder` whose `track(...)` is a section's.
@@ -4319,15 +4324,17 @@ opens the one being worked in, the section keeping its scroll and history (a hos
 - **Folded or open**: the viewport's `folded` (the viewer's session state), else the section's `folded` (the opening
   state). Part of the section's key (`sameWindow`).
 - **F1, its line**: one band `section.line` (24) px high, laid out as `tracks` (a `text` section too: its whole axis),
-  no section header line, no rail, no track label or direction mark. Its band (`<section>#line`) is its first shown
-  track with a summary form, its `lane` and `strip` layers in those forms (a folded group's summary layers: a ranges
+  no section header line, no rail, no track label or direction mark. Its band (`<section>#line`) is the track its
+  `summary` names (Language, Groups of tracks: a section's `summary`), else its first shown track with a summary form, its `lane` and `strip` layers in those forms (a folded group's summary layers: a ranges
   layer in `lanes: one`, its prep shared; a values layer as a strip `group.summary.stripPx` high), centred in the line
   by its padding; with none, an empty row. Over the row's start, in the labels pass on a backdrop of `msui-bg`, its
   header inline (not in the label column, a line has no rows to label): the chevron ▸ (chrome: a figure draws none), the
   section's name (its system's), then muted the positions in view (`baseSpanText`) and its lit item, `·` between. The
   lit item is the host's words (`FrameInput.lit`, by section address: its selection's or hover's first item), part of
   the section's key. Why the first track with a form and not the first: a section's first track is often its letters or
-  ruler, which have none.
+  ruler, which have none; why a name: a section whose first track with a form is not the one to keep (a band of looks
+  over residues before their confidence) says which. A named track hidden or with no summary form leaves an empty row,
+  never another track: the line says what the section named.
 - **F2, its height fixed** while folded: the line whatever its `height` or its tracks; two folded sections one after the
   other stack with no `sectionGap` (two lines `2 × 24` px); next to an open section the gap stands.
 - **Hit**: the chevron `section-fold` (its section's address in `layer`), the rest of the header `section-header` (its

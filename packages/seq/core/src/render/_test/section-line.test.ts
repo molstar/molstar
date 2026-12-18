@@ -125,6 +125,45 @@ describe('a section folded to one line', () => {
   });
 });
 
+describe('the track a folded section’s line draws: its `summary`', () => {
+  /** A folded section: a looks band first, then a values track, a group's ranges track, its letters. */
+  function named(summary?: string): Node {
+    const b = createSeqSpec({ title: 'summary' });
+    const p = b.data.sequence('p', { alphabet: 'protein', letters: Letters, name: 'Alpha' });
+    const looks = b.data.ranges('looks', { target: p, rows: { start: new Int32Array([4]), end: new Int32Array([5]) } });
+    const domains = b.data.ranges('domains', {
+      target: p,
+      rows: { start: new Int32Array([0, 10]), end: new Int32Array([8, 28]) },
+    });
+    const values = b.data.values('values', { target: p, values: Float32Array.from(Letters, (_, i) => i) });
+    b.views.view('v', (v) => {
+      const s = v.section('res', { of: p, folded: true, ...(summary ? { summary } : {}) });
+      s.track('looks', {}, (t) => t.layer('l', { type: 'ranges', data: looks }));
+      s.track('conf', {}, (t) => t.layer('l', { type: 'values', data: values }));
+      s.group('g', {}).track('dom', {}, (t) => t.layer('l', { type: 'ranges', data: domains }));
+      s.track('letters', {}, (t) => t.layer('l', { type: 'letters' }));
+    });
+    return b.build();
+  }
+  const band = async (summary?: string) => {
+    const f = await (await settle(named(summary))).frame({ size: Size });
+    const res = f.layout.sections[0];
+    expect(res.height).toBe(config.section.line);
+    return res.tracks[0].track.layers.map((l) => l.address);
+  };
+
+  it('absent or `auto`: the first shown track with a summary form; else the track it names, a group’s too', async () => {
+    expect(await band()).toEqual(['/views/v/res/looks/l#summary']);
+    expect(await band('auto')).toEqual(['/views/v/res/looks/l#summary']);
+    expect(await band('conf')).toEqual(['/views/v/res/conf/l#summary']);
+    expect(await band('g/dom')).toEqual(['/views/v/res/g/dom/l#summary']);
+  });
+
+  it('a named track with no summary form: an empty row, not another track', async () => {
+    expect(await band('letters')).toEqual([]);
+  });
+});
+
 describe('an open section a reader can fold: its header line, ▾ and its name', () => {
   it('beside a folded section an open one draws its line, ▾ and the name its folded line shows; its chevron folds it', async () => {
     const s = await settle(spec({ features: true }));

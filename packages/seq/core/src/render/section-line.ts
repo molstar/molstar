@@ -60,8 +60,9 @@ export interface LineBands {
 const Bands = new WeakMap<ResolvedSection, { band: ResolvedTrack; out: LineBands }>();
 
 /**
- * A folded section's one band: its first shown track that has a summary form (a `lane` or a `strip` layer), its layers
- * in those forms, centred in `section.line` px by the band's padding; none such, an empty row.
+ * A folded section's one band: the track its `summary` names, else its first shown track that has a summary form (a
+ * `lane` or a `strip` layer), its layers in those forms, centred in `section.line` px by the band's padding; none such
+ * (the named track hidden, or with no such layer), an empty row.
  */
 export function lineBands(
   section: ResolvedSection,
@@ -73,9 +74,12 @@ export function lineBands(
   const originals = new Map<ResolvedLayer, ResolvedLayer>();
   let source: ResolvedTrack | undefined;
   let lane = false;
+  // the track the section names (`summary`), else its first shown track with a summary form
+  const sum = section.params.summary;
+  const named = typeof sum === 'string' && sum !== 'auto' ? `${section.address}/${sum}` : undefined;
   for (let j = 0; j < shown.length && !source; j++) {
     const t = shown[j];
-    if (t.summaryOf) continue;
+    if (t.summaryOf || (named !== undefined && t.address !== named)) continue;
     for (const l of t.layers) {
       if (!l.placed || l.params.hidden === true) continue;
       const form = collapseOf(typeOf(l));

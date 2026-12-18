@@ -26,6 +26,27 @@ describe('the language', () => {
   });
 });
 
+describe('a section’s summary (language 0.13.0): the track its folded line draws', () => {
+  const at = (summary: string) => {
+    const b = createSeqSpec();
+    const s = b.data.sequence('s', { alphabet: 'dna', letters: 'ACGT' });
+    b.views.view('v', (v) => {
+      const sec = v.section('sec', { of: s, folded: true, summary });
+      sec.track('letters', {}, (t) => t.layer('l', { type: 'letters' }));
+      sec.group('g', {}).track('inner', {}, (t) => t.layer('l', { type: 'letters' }));
+    });
+    return checkSeqSpec(b.build()).map((i) => [i.code, i.severity]);
+  };
+
+  it('names one of its tracks, a group’s by `<group>/<track>`, or `auto`; else an error', () => {
+    expect(at('letters')).toEqual([]);
+    expect(at('g/inner')).toEqual([]);
+    expect(at('auto')).toEqual([]);
+    for (const bad of ['inner', 'g', 'g/letters', 'nothing'])
+      expect(at(bad)).toEqual([['seq.lang.section.summary', 'error']]);
+  });
+});
+
 describe('a folded section (language 0.12.0)', () => {
   const at = (folded: unknown): Node => {
     const b = createSeqSpec();
@@ -252,6 +273,15 @@ const Misuses: Record<keyof typeof LangIssues.codes, () => Node> = {
       const sec = v.section('sec', { of: s });
       sec.track('outside', {}, (t) => t.layer('l', { type: 'letters' }));
       sec.group('g', { summary: 'outside' }).track('t', {}, (t) => t.layer('l', { type: 'letters' }));
+    });
+    return b.build();
+  },
+  'seq.lang.section.summary': () => {
+    const b = createSeqSpec();
+    const s = b.data.sequence('s', { alphabet: 'dna', letters: 'ACGT' });
+    b.views.view('v', (v) => {
+      v.section('other', { of: s }).track('t', {}, (t) => t.layer('l', { type: 'letters' }));
+      v.section('sec', { of: s, summary: 't' }).track('u', {}, (t) => t.layer('l', { type: 'letters' }));
     });
     return b.build();
   },
