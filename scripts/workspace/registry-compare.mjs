@@ -9,7 +9,7 @@
  *
  * Usage: node scripts/workspace/registry-compare.mjs
  *
- * Requires compiled library output (`pnpm build:lib`).
+ * Requires compiled library output (`npx tsc -b` is enough, as for `registry-dump.mjs`).
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>

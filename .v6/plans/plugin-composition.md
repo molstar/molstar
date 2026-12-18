@@ -546,7 +546,7 @@ Each step keeps the build, in-repo apps, and the full default Viewer working. St
 
 ### 4.1 Registry baseline dump
 
-`scripts/workspace/registry-dump.mjs` (run with `node`, after `pnpm build:lib`) writes `.v6/baselines/registry.json` and
+`scripts/workspace/registry-dump.mjs` (run with `node`, after `npx tsc -b` or `pnpm build:lib`) writes `.v6/baselines/registry.json` and
 `.v6/baselines/transformer-ids.json` for two targets: `default` (`new PluginContext(DefaultPluginSpec())`) and `viewer`
 (`new PluginUIContext(createViewerSpec({}))` plus the `ViewerAutoPreset` registration that `Viewer.create` does). It
 runs once in step 0 and again for the acceptance comparison; `--out <dir>` writes elsewhere.

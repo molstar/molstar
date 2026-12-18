@@ -18,6 +18,9 @@ assets. `pnpm build:apps` builds apps and browser examples directly from source 
 condition; it does not need a preceding library build. `pnpm build:distribution` assembles the Viewer/MVS Stories
 classic bundles and browser ESM modules in `distributions/molstar/build`. `pnpm pack:workspace` creates local public
 package tarballs in `build/packages` and checks their version ranges and published entry points/assets.
+`pnpm check:workspace` imports the compiled libraries; a type build alone (`npx tsc -b`) is enough for it: its
+checks read an image or style import as its URL, whether `build:lib` copied the file or not
+(`scripts/workspace/asset-hooks.mjs`).
 
 `tsc -b` does not delete output for removed or moved sources, so a local `lib/` can keep stale modules that would be
 packed. `pnpm clean` removes all generated `lib/` and `build/` output (`clean:lib` and `clean:build` remove one kind),
@@ -130,6 +133,33 @@ standard names. `expressionValidationIssues(expression, { getSymbol })` exposes 
 not check missing required arguments, argument types, selection-result types, or molecular execution support.
 `mvs-validate` uses the standard vocabulary and exits with status 1 if any file fails. Molecular compilation stays in
 model.
+
+## Building an app
+
+`scripts/esbuild/app.mjs` builds every browser app and example of the inventory into its `build/` folder
+(`pnpm build:apps`, `pnpm dev:apps -- <name>`), as its manifest's `molstar` field says:
+
+- `entry`, `filename`, `format`: the entry (`src/index.ts`) and its output; `format: "esm"` an ES module with its lazy
+  chunks in `chunks/`, else one IIFE file with a global (`globalName`).
+- `single`: one more ES module entry with its lazy parts inlined; `themes`, `variants`, `budgets` (or `budgets.json`).
+- `workers`: output names to workers, each beside the entries at that name, its URL relative to the build folder
+  ([workers.md](workers.md)). A string is a classic, self-contained script (`new Worker(url)`, any app). An object
+  `{ "entry": "src/worker.ts", "type": "module" }`, an `esm` app's only, is a module worker
+  (`new Worker(url, { type: 'module' })`): one more entry of the app's split build, so what it imports lazily (a
+  library) is a chunk it alone fetches, and the code it shares with the page is in shared
+  chunks.
+- `copy`: output names to `<package>/<path>`, a file of a package in the app's `dependencies` copied beside the entries
+  under that name, so a page or a worker reaches it at a stable URL. For a library's `.wasm` (a `wasm-bindgen` package
+  built for the web, whose `init` takes the binary's URL): the bundler does not follow the library's own
+  `new URL('x_bg.wasm', import.meta.url)`, so the app hands the copy's URL to `init`. For example
+  `"copy": { "x.wasm": "some-wasm-lib/x_bg.wasm" }`, fetched from a worker in the build folder as
+  `new URL('x.wasm', self.location.href)`.
+
+A production build also writes `THIRD-PARTY-LICENSES.txt` beside the entries: every package outside the workspace that
+any of the app's builds bundled (the metafiles' inputs) and every package a `copy` file comes from, with its version,
+its licence id, how it ships and the text of its licence and notice files. It lists; it decides nothing. `pnpm
+deploy:local` copies each app's whole `build/` folder, workers, copied files and licences with it. The Viewer and MVS
+Stories bundles of `distributions/molstar` are built by `scripts/distribution.mjs`, not by this script.
 
 ## Deploying the apps (GitHub Pages)
 

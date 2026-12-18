@@ -46,7 +46,9 @@
 `math/geometry/marching-cubes/`): 2 and 3, and the packages start no worker. A package exports the worker's side as one
 call over any port (`serveIsosurface(self)`) and a client over the worker its user made. An app built here names its
 workers in its manifest (`molstar.workers`: output name to entry, `scripts/esbuild/workers.mjs`): each one classic,
-self-contained script beside the app, started by its URL from the page; a bundler's user writes the module of that one
+self-contained script beside the app, started by its URL from the page, or, in an ES module app, a module worker
+(`{ entry, type: 'module' }`: an entry of the app's split build, its lazy imports chunks it alone fetches; a
+dependency's binary beside it by `molstar.copy`, [workspace-usage.md](workspace-usage.md) › Building an app); a bundler's user writes the module of that one
 call and starts it as the bundler does; Node's serves `parentPort`. Any number of clients share a worker and its other messages
 (listeners added, messages by kind and client id); every request settles but where the worker says nothing (one
 terminated, or never serving). Why: `new URL(…, import.meta.url)` in a library is
