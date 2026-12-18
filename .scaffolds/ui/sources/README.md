@@ -99,3 +99,21 @@ Line numbers are `master` at `81016e152`.
 | N45 | **`reorder` along a horizontal axis.** | `components/reorder/drag-to-reorder.ts`: rows, one under another | missing | the stage's work |
 | N46 | **A status message that says how long it stays**, for one whose actions are an offer to read and answer (about 20 s). | `status/status-model.ts:72` (`messageMs`): `fadeMs`, twice it when `costly`, at most three times; `post` takes no time | missing | `slice-9` |
 | N47 | **What an emptied number field does, by its context**: its old value back, or no value and what that means to the caller. | `components/params/number-field.tsx`: the old value back, always | partly | `slice-9` |
+
+### Shell parts, tips and rows of a canvas app
+
+Line numbers are `master` at `e6918d9ee`.
+
+| # | Need | Evidence | Stands | Work |
+|---|---|---|---|---|
+| N48 | **A rail press that folds its column no longer reads as open** under the pointer. | `shell/shell.module.css:853`: hover step 3, selected step 4 | missing | `slice-10` |
+| N49 | **The shell's tips reach its menus**, opened at the closest `.msui-root` outside it. | `shell/shell-view.tsx:196`: `installTooltips(root)` | missing | `slice-10` |
+| N50 | **A title's tip wraps**, never cut. | `components/tooltip/tooltip.module.css:22`: one line, an ellipsis | missing | `slice-10` |
+| N51 | **A greyed menu row's reason beside the menu**, whole. | `components/context-menu/menu-level.tsx:447`: `data-tip` below | missing | `slice-10` |
+| N52 | **`Row` with an end slot** after its value. | `components/params/extra-controls.tsx:53` | missing | `slice-10` |
+| N53 | **A status message's actions yield** before its words. | `status/status-line.module.css:151`: `flex: none` | missing | `slice-10` |
+| N54 | **A timeline row's controls laid from their start** on a host's columns. | `components/playback/playback.module.css:596`: `1fr auto 1fr` | missing | `slice-10` |
+| N55 | **An over view of a size**, the content outside it neither dimmed nor covered. | `shell/region-view.tsx:155`; `shell.module.css` `.overView` | missing | `slice-10` |
+| N56 | **A `show` picks the compact sheet's view** whatever the layout. | `shell/compact-view.tsx:56`: picks on the open docked views' change | missing | `slice-10` |
+| N57 | **A rested group's view leaves the compact sheet.** | `shell/compact-view.tsx:63`: `shown` reads no fold | missing | `slice-10` |
+| N58 | **A side column's head that rests alone**, its lower groups open. | `shell/folds.ts:86`: the head's fold is the column's | missing | moved out of `slice-10` (a design first) |
