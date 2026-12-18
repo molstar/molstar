@@ -14,4 +14,4 @@
 - [x] **U21** the frame view's viewport documented (91b47b5d5)
 
 <!-- Last stage -->
-- [ ] the checks: format, lint, type check, the quick lane of the touched packages, the medium lane where it covers them
+- [x] the checks: format, lint, type check, the whole quick lane, the medium lane of the touched packages (the branch's last commits)

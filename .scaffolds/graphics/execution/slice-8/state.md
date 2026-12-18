@@ -2,15 +2,15 @@
 
 ## Where it stands
 
-The plan written; ORCH's items under way, CULLER's in its lane.
+Built: U92, U112, U114, U105, U21 (ORCH), U95 (CULLER); U19 holds on the base; U94 moved out.
 
 ## In progress
 
-ORCH: U92, U112, U114, U105, U21. CULLER: U95, U94.
+Nothing.
 
 ## Next
 
-Merge CULLER; the checks; tick the checklist with the commits.
+The author's review of the pull request; U94's Dawn case when taken up.
 
 ## Blockers and open questions
 

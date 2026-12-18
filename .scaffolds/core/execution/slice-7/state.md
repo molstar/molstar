@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-C11 built (`caa3aa4be`): `input-observer.test.ts` (quick, jsdom) three cases, two shown failing on the parent (the
+C11 built (`628ecb4a0`): `input-observer.test.ts` (quick, jsdom) three cases, two shown failing on the parent (the
 third, a field's own key, holds there too: a guard); `util/_spec/README.md` › Keys held and let go. The checks green:
 the quick lane over `packages/core/src/util` and `packages/seq`, `tsc -b`, lint, format.
 
