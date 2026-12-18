@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author terry <186405119+tlq5l@users.noreply.github.com>
  */
 
 import fs from 'node:fs';
@@ -12,7 +13,9 @@ import { SymmetryOperator } from '@molstar/core/math/geometry/symmetry-operator'
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
+import { CIF } from '@molstar/io/reader/cif';
 import { parsePDB } from '@molstar/io/reader/pdb/parser';
+import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
 import { trajectoryFromPDB } from '@molstar/model/formats/structure/pdb';
 import { Structure, type StructureElement, Unit } from '@molstar/model/model/structure';
 import type { ElementIndex } from '@molstar/model/model/structure/model/indexing';
@@ -125,5 +128,24 @@ describe('hydrogen bonds', async () => {
     const expected = await hydrogenBonds(joined);
     expect(expected).toContain(`${donor}-${acceptor}`);
     expect(await hydrogenBonds(split)).toEqual(expected);
+  });
+});
+
+describe('hydrogen bonds with deuterium', () => {
+  const load = async (data: string) => {
+    const parsed = await CIF.parse(data).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const model = (await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run()).representative;
+    return Structure.ofModel(model);
+  };
+
+  it('are the same as with the deuterium atoms typed as hydrogen (3CWH, XUL O4 to GLU 181 OE1)', async () => {
+    const data = fs.readFileSync(path.join(examples, '3cwh-xul-glu181.cif'), 'utf8');
+    const asH = data.replace(/^((?:ATOM|HETATM) +\d+) +D /gm, '$1 H ');
+    expect(asH).not.toBe(data);
+    const expected = await hydrogenBonds(await load(asH));
+    // GLU OE1 (atom 7) and XUL O4 (atom 23), donated by XUL DO4
+    expect(expected).toContain('23-7');
+    expect(await hydrogenBonds(await load(data))).toEqual(expected);
   });
 });
