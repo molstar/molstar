@@ -30,7 +30,7 @@ const turn = async () => {
 
 describe('a status message’s actions (status §2)', () => {
   it('drop their words first short of room, the message’s words whole; back with room', async () => {
-    const text = new State('Added emd-1234');
+    const text = new State('Loaded notes-12');
     const host = document.createElement('div');
     document.body.append(host);
     render(
@@ -39,8 +39,8 @@ describe('a status message’s actions (status §2)', () => {
           icon={null}
           text={text}
           actions={[
-            { label: 'Show only', icon: 'eye', run: () => {} },
-            { label: 'Replace instead', icon: 'eye-off', run: () => {} },
+            { label: 'Open it', icon: 'eye', run: () => {} },
+            { label: 'Compare', icon: 'eye-off', run: () => {} },
             { label: 'Undo', run: () => {} },
           ]}
           onDismiss={() => {}}
@@ -70,22 +70,22 @@ describe('a status message’s actions (status §2)', () => {
       get: () => Math.min(natural(), Math.max(0, room - fixed())),
     });
     await turn();
-    // with their words the actions leave the message 2 characters ("Ad…"): icon only, the words whole
+    // with their words the actions leave the message 5 characters ("Loade…"): icon only, the words whole
     expect(compact()).toBe(true);
     expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
     const named = (n: string) => pill.querySelector<HTMLElement>(`button[aria-label="${n}"]`)!;
-    expect(named('Show only').getAttribute('data-tip')).toBe('Show only');
-    expect(named('Replace instead').hasAttribute('data-has-icon')).toBe(true);
+    expect(named('Open it').getAttribute('data-tip')).toBe('Open it');
+    expect(named('Compare').hasAttribute('data-has-icon')).toBe(true);
     // an action without an icon keeps its words
     const undo = actions().find((b) => b.textContent === 'Undo')!;
     expect(undo.hasAttribute('data-has-icon')).toBe(false);
     // room again: the words come back, their tip gone (their words say it)
     room = 600;
-    text.set('Added emd-1235');
+    text.set('Loaded notes-13');
     flush();
     await turn();
     expect(compact()).toBe(false);
-    expect(named('Show only').hasAttribute('data-tip')).toBe(false);
+    expect(named('Open it').hasAttribute('data-tip')).toBe(false);
   });
 
   it('icon only by its own rule: an action with an icon hides its words, one without keeps them', () => {
@@ -99,7 +99,7 @@ describe('a status message’s actions (status §2)', () => {
             icon={null}
             text="Added"
             actions={[
-              { label: 'Show only', icon: 'eye', run: () => {} },
+              { label: 'Open it', icon: 'eye', run: () => {} },
               { label: 'Undo', run: () => {} },
             ]}
           />
@@ -110,9 +110,9 @@ describe('a status message’s actions (status §2)', () => {
       const pill = host.querySelector<HTMLElement>(`.${classes.pill}`)!;
       const label = (n: string) =>
         [...pill.querySelectorAll<HTMLElement>(`.${classes.actionLabel}`)].find((l) => l.textContent === n)!;
-      expect(getComputedStyle(label('Show only')).display).not.toBe('none');
+      expect(getComputedStyle(label('Open it')).display).not.toBe('none');
       pill.setAttribute('data-compact', '');
-      expect(getComputedStyle(label('Show only')).display).toBe('none');
+      expect(getComputedStyle(label('Open it')).display).toBe('none');
       expect(getComputedStyle(label('Undo')).display).not.toBe('none');
     } finally {
       remove();

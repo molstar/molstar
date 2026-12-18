@@ -451,7 +451,7 @@ describe('on the host’s columns', () => {
             label="Frames"
             columns="host"
             controls="start"
-            actions={() => <button type="button" aria-label="Trace" />}
+            actions={() => <button type="button" aria-label="Export" />}
           />
         </div>
       ));

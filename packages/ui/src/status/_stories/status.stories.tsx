@@ -184,8 +184,8 @@ export const PillActionsNarrow: StoryObj = {
             text="Added the second map"
             kind="success"
             actions={[
-              { label: 'Show only', icon: 'eye', run: () => {} },
-              { label: 'Replace instead', icon: 'repeat', run: () => {} },
+              { label: 'Open it', icon: 'eye', run: () => {} },
+              { label: 'Compare', icon: 'repeat', run: () => {} },
             ]}
             onDismiss={() => {}}
           />

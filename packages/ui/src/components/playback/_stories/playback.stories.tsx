@@ -304,8 +304,8 @@ export const Clocks: StoryObj = {
               controls="start"
               actions={() => (
                 <>
-                  <Button size="sm">Trace</Button>
-                  <Button size="sm">Forget trace</Button>
+                  <Button size="sm">Export</Button>
+                  <Button size="sm">Clear marks</Button>
                 </>
               )}
             />
