@@ -8,7 +8,8 @@
 
 import { State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { story } from '../../_stories/support.js';
+import { Note, page, story } from '../../_stories/support.js';
+import { Button } from '../../components/button/button.js';
 import { findView, type Rect, RightGroup } from '../layout.js';
 import type { ShellModel } from '../shell-model.js';
 import type { ShellBusy } from '../shell-view.js';
@@ -157,6 +158,44 @@ export const CompactWindow = shellStory({
   height: '760px',
   setup: (s) => s.show('details', { key: 'a' }),
 });
+
+/**
+ * Compact, the sheet driven by the app (shell §3.7): a `show` picks its view in the sheet though the layout does not
+ * change (Layers already active in its open group); resting its group puts the sheet away, waking it brings it back.
+ *
+ * Try: close the sheet by its bar button; press Show Layers; press Rest Layers' group, then Wake.
+ *
+ * What should happen: Show Layers opens the sheet on Layers each time; Rest closes the sheet (nothing else in it);
+ * Wake shows Layers in the sheet again.
+ */
+export const CompactSheetByApp: StoryObj = {
+  render: () => {
+    let shell: ShellModel | undefined;
+    const group = () => (shell ? findView(shell.layout.value, 'layers')?.group.id : undefined);
+    return story(() => (
+      <div style="display: grid; grid-template-rows: auto 1fr; height: 100vh; width: 390px;">
+        <div style={page}>
+          <Note>The app's show, rest and wake on a compact shell.</Note>
+          <div>
+            <Button onClick={() => shell?.show('layers')}>Show Layers</Button>
+            <Button onClick={() => (group() ? shell?.rest(group()!) : undefined)}>Rest Layers' group</Button>
+            <Button onClick={() => (group() ? shell?.wake(group()!) : undefined)}>Wake</Button>
+          </div>
+        </div>
+        <DemoShell
+          options={{
+            width: '390px',
+            height: '100%',
+            setup: (s) => {
+              shell = s;
+              s.show('layers');
+            },
+          }}
+        />
+      </div>
+    ));
+  },
+};
 
 /** Embedded (a viewer inside a page): the rail starts hidden; windows open smaller. */
 export const Embedded = shellStory({ mode: 'embedded', width: '760px', height: '520px' });

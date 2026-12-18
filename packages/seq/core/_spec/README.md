@@ -15,7 +15,7 @@ is added in the change that builds what it describes.
 
 ## Versions
 
-- The language has one version, `SeqLanguageVersion` (`0.12.0`). Why: one language, one description, one number for
+- The language has one version, `SeqLanguageVersion` (`0.13.0`). Why: one language, one description, one number for
   readers to check.
 - **Pre-release** (`0.x`): a change to the language moves the version with no migration (`0.1.0`: every child of the
   spec has an id, `layer` included; `0.2.0`: the `refs` container and the `ref` kind; `0.3.0`: the `snapshots` container
@@ -58,15 +58,16 @@ is added in the change that builds what it describes.
   `height: content` on a `track` and a `section` (no `track.maxPx`, `rows.maxPx` or `section.maxPx` cap; Render, Track
   heights, Section scroll; a rings section reads it as absent, a ring having no content height; an older reader reads
   the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
-  opening state of its fold to one line; Render, Track groups, A folded section). A reader without groups (an older
-  minor, another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left
-  out: `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
-  `height: content`), and a spec of an older `version` holding one is told so (`seq.lang.version.kind`). A spec in an
-  earlier `0.x` reads as one in this one, and is reported where it no longer fits: a `0.6.0` spec reads unchanged (every
-  addition is optional; inline pairs, grids or matrices over an assembly, never read in 0.6, now need their names:
-  `seq.lang.data.names`), with one change of behaviour: `a_name`/`b_name` columns on pairs over a sequence, a ride-along
-  field before, are refused (`seq.lang.data.names`), but an extension's `requires: '0.6'` no longer covers it (0.x: the
-  minor).
+  opening state of its fold to one line; Render, Track groups, A folded section). `0.13.0`: a `binned` palette's
+  `closed` (`below`, `above`; Themes, Palettes) and a section's `summary` (the track its folded line draws; Render,
+  Track groups, A folded section). A reader without groups (an older minor, another renderer; EC-244) draws a group's
+  tracks as the section's, every group open, its `summary` track left out: `FlattenedKinds` lists `group` with the
+  version it came in (and `FlattenedValues` the param values, `height: content`), and a spec of an older `version`
+  holding one is told so (`seq.lang.version.kind`). A spec in an earlier `0.x` reads as one in this one, and is reported
+  where it no longer fits: a `0.6.0` spec reads unchanged (every addition is optional; inline pairs, grids or matrices
+  over an assembly, never read in 0.6, now need their names: `seq.lang.data.names`), with one change of behaviour:
+  `a_name`/`b_name` columns on pairs over a sequence, a ride-along field before, are refused (`seq.lang.data.names`),
+  but an extension's `requires: '0.6'` no longer covers it (0.x: the minor).
 
 ## Language
 
@@ -277,6 +278,10 @@ is, one place to read and edit; the price is that a track moved in or out of a g
   example needs nesting, and the header, cursor and summary rules stay one level; `group.parents` gaining `group` later
   is additive.
 - **`seq.lang.group.summary`** (error): a `summary` naming no track of the group (another parent's, or none).
+- **A section's `summary`** (`auto` when absent): the track its folded line draws, named by its id (a group's by
+  `<group>/<track>`), shown open as any track (Render, Track groups, A folded section). **`seq.lang.section.summary`**
+  (error): naming no track of the section. Why the section's own param and not a group's `summary`: a group's names a
+  track of its own drawn only while folded; a section's names one of its tracks, drawn open too.
 - **`seq.lang.version.kind`** (warning, once a kind): a group in a spec whose `version` is older than `0.11.0`: a reader
   of that version flattens it (`FlattenedKinds`, EC-244).
 - **The builder**: `section.group(id, params, body)` gives a `GroupBuilder` whose `track(...)` is a section's.
@@ -541,10 +546,11 @@ layout per token table, held domains and the reader's substitution (`LayerChanne
 - **Forms**: `uniform` (one value), `field` (a measure through a palette or a scale), `rules` (clauses tried in order,
   then a default), `scheme` (a registered scheme by name, its params overriding), `letters` (by letter). Palettes:
   `categorical` (values to colors; unlisted values `missing`, `others` or `hash`: FNV-1a over UTF-8 into the list),
-  `direct` (the value is the color), `binned` (edges), `continuous` (stops interpolated in Oklab through a 256-entry
-  table). Clauses: `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `one-of`, `in`, `within`. Measures: `field`, `value`, `letter`,
-  and the measures a host registers (a column's share, a reference row) offered only where registered. Why words for
-  clauses: a kind is a word in the description.
+  `direct` (the value is the color), `binned` (edges; a bin closed below, the last closed, or with `closed: above` a bin
+  closed above, the first closed), `continuous` (stops interpolated in Oklab through a 256-entry table). Clauses: `eq`,
+  `ne`, `lt`, `le`, `gt`, `ge`, `one-of`, `in`, `within`. Measures: `field`, `value`, `letter`, and the measures a host
+  registers (a column's share, a reference row) offered only where registered. Why words for clauses: a kind is a word
+  in the description.
 - **A layer with no color takes the next categorical color** (a ranges layer whose spec gives no `color`): the theme's
   `seq-cat-<n>` by its order in the view (`LayoutContext.colorIndex`), counted by what it shows: one data node shown in
   two sections (a ring and its detail) one color, a template's instances one, and over every ranges layer, coloured or
@@ -561,21 +567,24 @@ layout per token table, held domains and the reader's substitution (`LayerChanne
 - **Palettes are Mol\*'s value palettes**, evaluated by `@molstar/core/util/color/value-palette-eval` (scale, mid,
   unlisted hash; the module without Mol\*'s named lists, which `value-palette` re-exports with them), converted both
   ways with MolViewSpec's palettes, their scale with them (`toMvsPalette`; `fromMvsPalette` and `fromMvsScale`: type,
-  domain, center, `non_positive`, the colors past the ends). Why: one palette model across Mol\*. A named list is one
-  the schemes use (`NamedLists`: viridis, cividis, magma, blues, greens, greens-r (greens dark to light), rd-bu,
-  okabe-ito, tableau10, category10) or a token list (ramp, diverging, categories); no other of Mol\*'s lists. Why: a
-  spec reads the same wherever Seq\* runs, and a list added to Mol\* is not one here until named. Each is imported by
-  its constant (`ColorListViridis`, …), never through `ColorLists`: a bundle ships those lists, none of Mol\*'s others.
+  domain, center, `non_positive`, the colors past the ends). A palette closed above is written with its edges as they
+  are: MolViewSpec's discrete palette is closed below, so a value on an inner edge reads one bin up there. Why: one
+  palette model across Mol\*. A named list is one the schemes use (`NamedLists`: viridis, cividis, magma, blues, greens,
+  greens-r (greens dark to light), rd-bu, okabe-ito, tableau10, category10) or a token list (ramp, diverging,
+  categories); no other of Mol\*'s lists. Why: a spec reads the same wherever Seq\* runs, and a list added to Mol\* is
+  not one here until named. Each is imported by its constant (`ColorListViridis`, …), never through `ColorLists`: a
+  bundle ships those lists, none of Mol\*'s others.
 - **Schemes** (`SchemeRegistry`, `builtInSchemes()`): residue schemes as data from core (Clustal X, Zappo, Taylor,
   hydrophobicity, helix, strand, turn, buried), nucleotide ones, ramps and categories (viridis, cividis, magma, blues,
-  rd-bu, pLDDT's bands, Okabe–Ito, Tableau 10), secondary structure, Giemsa; each says its subject, the measures it
-  needs, whether it is safe under the three color-vision deficiencies (checked: 0.06 Oklab apart under Machado 2009) and
-  the safe one a reader's substitution draws instead (`theme.cvdSafe`). Every substitute is itself safe (a test over the
-  registry): an unsafe protein scheme (`classes`, the default, included) substitutes to `classes-safe`, `classes`'
-  groups on Okabe–Ito hues, the same in both tables. Why: the substitution must never draw an unsafe scheme. A scheme's
-  literal colors are the light table's; the dark table's are derived (lightness mapped into the dark band, Oklab L
-  0.30–0.62, hue kept) unless it is safe as it is. The band is bounded by the ink: above about 0.62 neither ink reaches
-  4.5:1. Provenance is `theme/provenance`'s (`schemeProvenance`), read by a picker, never by drawing.
+  rd-bu, pLDDT's bands: AlphaFold DB's, closed above, `> 90` very high, `> 70` confident, `> 50` low, Okabe–Ito, Tableau
+  10), secondary structure, Giemsa; each says its subject, the measures it needs, whether it is safe under the three
+  color-vision deficiencies (checked: 0.06 Oklab apart under Machado 2009) and the safe one a reader's substitution
+  draws instead (`theme.cvdSafe`). Every substitute is itself safe (a test over the registry): an unsafe protein scheme
+  (`classes`, the default, included) substitutes to `classes-safe`, `classes`' groups on Okabe–Ito hues, the same in
+  both tables. Why: the substitution must never draw an unsafe scheme. A scheme's literal colors are the light table's;
+  the dark table's are derived (lightness mapped into the dark band, Oklab L 0.30–0.62, hue kept) unless it is safe as
+  it is. The band is bounded by the ink: above about 0.62 neither ink reaches 4.5:1. Provenance is `theme/provenance`'s
+  (`schemeProvenance`), read by a picker, never by drawing.
 - **Column schemes** read the rows layer's measures (`share`, `identity`, `matches-reference`: Render, The rows layer):
   `clustal-x` (`share`), `percent-identity` (`identity` above 0.8, 0.6, 0.4 in three blues), `blosum62` (by
   `matches-reference`: a letter matching the reference row's; no substitution score yet), `espript` (EC-135: identical
@@ -2431,8 +2440,10 @@ Seq\* holds pointers and labels: codes and identifiers are strings.
   cross the origin and is split there (EC-11); on one of unknown length it is left out with
   `seq.resolve.length.unknown`. A coding length that is not whole codons, or not 3 per residue with or without a stop,
   is `seq.resolve.map.codon_length` (EC-17), judged only when no piece is left out.
-- **Genetic codes**: a codon map's `table` (NCBI id, 1 when absent); built: 1, 2 and 11 (`GeneticCodes`); another is
-  `seq.resolve.map.table` and the map has no code. `codonStatus` reads letters through the code: T and U alike, an IUPAC
+- **Genetic codes**: a codon map's `table` (NCBI id, 1 when absent); built: every table NCBI lists (`GeneticCodes`: 1–6,
+  9–16, 21–33, their amino acids and starts as NCBI's `gc.prt` writes them); an id NCBI never assigned is
+  `seq.resolve.map.table` and the map has no code. Why every table: a genome's record names its own (`/transl_table=4`:
+  UGA tryptophan), and a table is 128 bytes. `codonStatus` reads letters through the code: T and U alike, an IUPAC
   letter stands for its set of bases and the codon pairs with every amino acid of the codons it stands for, an unknown
   residue (X) pairs with any codon, a first codon pairs with M where the code starts there, TGA pairs with U and TAG
   with O, other stops pair with nothing; a minus-strand codon is read on the complement (EC-16).
@@ -2908,6 +2919,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `emphasis.selectionTint`, `emphasis.selectionOutline`                             | 0.18, 0.6                                                                                                              | a soft tint and one thin outline (the author's look)                                                                                                                                                                                                                                                                                                                                                                      |
 | `emphasis.highlightStripes`                                                       | 4                                                                                                                      | stripes a band splits into where channels overlap; the rest share the last                                                                                                                                                                                                                                                                                                                                                |
 | `emphasis.highlightBand`                                                          | 3                                                                                                                      | a `band`-style channel's bar, px                                                                                                                                                                                                                                                                                                                                                                                          |
+| `emphasis.minBandPx`                                                              | 0                                                                                                                      | the selection's and a highlight's band over a narrower range widened to this many CSS px about its middle (Emphasis, A band's least width); 0: a range's own extent                                                                                                                                                                                                                                                       |
 | `emphasis.hoverTint`                                                              | 0.1                                                                                                                    | a hovered member's row band in a layer that draws one (the matrix's): its tint's opacity                                                                                                                                                                                                                                                                                                                                  |
 | `emphasis.highlightTint`                                                          | 0.3                                                                                                                    | a highlight channel's tint                                                                                                                                                                                                                                                                                                                                                                                                |
 | `emphasis.projected`                                                              | 0.5                                                                                                                    | what is projected onto a linked section, a factor of its own look's opacity: the same look, lighter                                                                                                                                                                                                                                                                                                                       |
@@ -3101,6 +3113,14 @@ positions, not of a track, and one band reads as one selection; why a strip: the
 on its y systems itself, in the emphasis passes' `draw` (it alone knows its y transform); the x painting stays the
 strip's.
 
+- **A band's least width** (`emphasis.minBandPx`, 0 by default: a range's own extent, at least a device pixel): the
+  selection's tint and outline and a highlight channel's fill, band and outline over a piece of a range narrower than
+  this many CSS px are widened about the piece's middle to it, snapped to the device grid and kept inside the strip's
+  axis (a piece at its start begins there); a run a stripe change cuts keeps its extent (its neighbours meet it). On a
+  ring the width is in the strip's frame, warped as the band is. The range is unchanged: hits, the selection, words and
+  exports' items read the data's extent. Why an option: at a genome's scale a gene is a hairline of the selection's
+  accent, and a host showing one item in a long axis wants it seen; a reader of positions wants the extent exact. Tests:
+  `emphasis-min-band.test.ts` (quick).
 - **The order of emphasis** is fixed, below to above: data, highlight channels, selection, hover, cursor; a higher one
   never hides a lower one entirely (tints are translucent, outlines are thin lines that never touch).
 - `highlights`: the channels in order, each a Location, its element keys (`elements`: a layer of keyed items draws those
@@ -4298,21 +4318,25 @@ the bands, never a warm frame's work).
 #### A folded section
 
 `section-line.ts`, in the groups chunk (it loads for a spec holding a section with `folded: true` as for one with a
-group; a host folding a section first loads it, `loadGroups`). Why: a short band shows each section as one line and
-opens the one being worked in, the section keeping its scroll and history (a host swapping specs loses both).
+group; the viewer's `setSectionFolded` loads it, a host drawing frames itself first loads it, `loadGroups`;
+`groupsLoaded` says whether it is). Why: a short band shows each section as one line and opens the one being worked in,
+the section keeping its scroll and history (a host swapping specs loses both).
 
 - **Folded or open**: the viewport's `folded` (the viewer's session state), else the section's `folded` (the opening
   state). Part of the section's key (`sameWindow`).
 - **F1, its line**: one band `section.line` (24) px high, laid out as `tracks` (a `text` section too: its whole axis),
-  no section header line, no rail, no track label or direction mark. Its band (`<section>#line`) is its first shown
-  track with a summary form, its `lane` and `strip` layers in those forms (a folded group's summary layers: a ranges
-  layer in `lanes: one`, its prep shared; a values layer as a strip `group.summary.stripPx` high), centred in the line
-  by its padding; with none, an empty row. Over the row's start, in the labels pass on a backdrop of `msui-bg`, its
-  header inline (not in the label column, a line has no rows to label): the chevron ▸ (chrome: a figure draws none), the
-  section's name (its system's), then muted the positions in view (`baseSpanText`) and its lit item, `·` between. The
-  lit item is the host's words (`FrameInput.lit`, by section address: its selection's or hover's first item), part of
-  the section's key. Why the first track with a form and not the first: a section's first track is often its letters or
-  ruler, which have none.
+  no section header line, no rail, no track label or direction mark. Its band (`<section>#line`) is the track its
+  `summary` names (Language, Groups of tracks: a section's `summary`), else its first shown track with a summary form,
+  its `lane` and `strip` layers in those forms (a folded group's summary layers: a ranges layer in `lanes: one`, its
+  prep shared; a values layer as a strip `group.summary.stripPx` high), centred in the line by its padding; with none,
+  an empty row. Over the row's start, in the labels pass on a backdrop of `msui-bg`, its header inline (not in the label
+  column, a line has no rows to label): the chevron ▸ (chrome: a figure draws none), the section's name (its system's),
+  then muted the positions in view (`baseSpanText`) and its lit item, `·` between. The lit item is the host's words
+  (`FrameInput.lit`, by section address: its selection's or hover's first item), part of the section's key. Why the
+  first track with a form and not the first: a section's first track is often its letters or ruler, which have none; why
+  a name: a section whose first track with a form is not the one to keep (a band of looks over residues before their
+  confidence) says which. A named track hidden or with no summary form leaves an empty row, never another track: the
+  line says what the section named.
 - **F2, its height fixed** while folded: the line whatever its `height` or its tracks; two folded sections one after the
   other stack with no `sectionGap` (two lines `2 × 24` px); next to an open section the gap stands.
 - **Hit**: the chevron `section-fold` (its section's address in `layer`), the rest of the header `section-header` (its

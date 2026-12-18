@@ -27,7 +27,7 @@ import { TooltipKinds } from './tooltip-language.js';
  * The version of the language this description is (the package's `LanguageVersion` is the same). Pre-release (`0.x`):
  * a change moves it with no migration (_spec/README.md, Versions).
  */
-export const SeqLanguageVersion = '0.12.0';
+export const SeqLanguageVersion = '0.13.0';
 
 /**
  * What `pairs.a`/`b`, `ranges.target` and `map.to` take: a system, or an alignment by its columns system (its address;
@@ -919,6 +919,10 @@ export const SeqLanguage = defineLanguage({
           type: 'boolean',
           default: false,
           doc: 'Tracks and text: whether the section opens folded to one line (the reader folds it after).',
+        },
+        summary: {
+          type: 'string',
+          doc: 'What its folded line draws: `auto` (when absent: its first shown track with a summary form) or the id of one of its tracks (a group’s by `<group>/<track>`).',
         },
         layout: builtInOr(
           ['tracks', 'text', 'rings', 'grid'],

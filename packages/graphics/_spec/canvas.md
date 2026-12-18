@@ -16,6 +16,10 @@ takes from it.
   draw no scene), and where the bounds change (the camera's planes were fitted before the event: the forced frame fits
   them again). An update needing new programs holds the frames until they are ready, and the hold's release asks for a
   frame.
+- **The view's frame in whole pixels**: the `viewport` prop's frame (`setViewFrame`) is in whole drawing buffer pixels,
+  a `static-frame`'s CSS px times the pixel ratio rounded as a `relative-frame`'s shares are. Why: per-pixel buffers
+  (the sphere raster's visibility, the pick's targets) are sized from it, and a fractional ratio (1.7) made their sizes
+  fractional.
 
 ## 2. The overlay and the screen layer
 

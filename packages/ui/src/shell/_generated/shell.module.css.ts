@@ -822,7 +822,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   display: flex;
   position: relative;
 
-  &:hover {
+  &:hover:not([data-pressed]) {
     background: var(--msui-control-hover);
     color: var(--msui-text);
   }

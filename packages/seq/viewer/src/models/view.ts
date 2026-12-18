@@ -20,6 +20,8 @@ import {
   type SectionLayoutType,
   type SectionNav,
   type StepDir,
+  groupsLoaded,
+  loadGroups,
   TracksLayout,
 } from '@molstar/seq-core/render';
 import type { Location } from '@molstar/seq-core/query';
@@ -152,6 +154,8 @@ export class ViewModel extends ReactiveModel {
   /** Each section's folded track groups, the session's sets (_spec/README.md "ViewModel", Groups). */
   readonly groupFolds: ReadonlyState<GroupFolds> = this._folds.folds;
   private readonly _sectionFolds = new ViewSectionFolds();
+  /** The sections folded while render's groups chunk loads: set when it lands, unless a later call changed them. */
+  private readonly _foldsLoading = new Map<string, boolean>();
   /** Each section the reader folded to its line or opened (_spec/README.md "ViewModel", Groups: a section's fold). */
   readonly sectionFolds: ReadonlyState<SectionFolds> = this._sectionFolds.folds;
   /** How many steps back and forward the view's history holds. */
@@ -642,6 +646,19 @@ export class ViewModel extends ReactiveModel {
    * move kept by the next jump's step, as a group's fold. False when it already was so.
    */
   setSectionFolded(section: string, folded: boolean | undefined): boolean {
+    // its line is drawn by render's groups chunk, which a spec with no group and no `folded` has not loaded: the fold
+    // waits for it, so the frame it publishes draws the line (_spec/README.md "Behaviors", Groups); a later call wins
+    if (folded === true && !groupsLoaded()) {
+      if (this.isSectionFolded(section) || this._foldsLoading.get(section) === true) return false;
+      this._foldsLoading.set(section, true);
+      void loadGroups().then(() => {
+        if (this._foldsLoading.get(section) !== true) return;
+        this._foldsLoading.delete(section);
+        if (!this.isRetired) this.setSectionFolded(section, true);
+      });
+      return true;
+    }
+    this._foldsLoading.delete(section);
     if (!this._sectionFolds.set(section, folded)) return false;
     this._publish();
     return true;

@@ -170,6 +170,31 @@ export const MessageOffer: StoryObj = {
     }),
 };
 
+/**
+ * A message with two actions in a narrow line (status §2, One line): short of room, the actions with an icon drop their
+ * words first (their label their tip), then the message's words cut; widen the box and the words come back.
+ */
+export const PillActionsNarrow: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <div style="width: 320px; resize: horizontal; overflow: hidden; border: 1px dashed var(--msui-line); padding: 4px;">
+          <Pill
+            icon={<Icon name="circle-check" />}
+            text="Added the second map"
+            kind="success"
+            actions={[
+              { label: 'Open it', icon: 'eye', run: () => {} },
+              { label: 'Compare', icon: 'repeat', run: () => {} },
+            ]}
+            onDismiss={() => {}}
+          />
+        </div>
+        <Note>Drag the box's corner: the actions' words go before the message's.</Note>
+      </div>
+    )),
+};
+
 /** A line of its own: dismissed after its time, a ring around its ✕ counting it down, held while hovered. */
 export const StatusPill: StoryObj = {
   render: () =>

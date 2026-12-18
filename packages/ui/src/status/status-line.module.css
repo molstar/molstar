@@ -169,6 +169,26 @@
   }
 }
 
+/* A message's action (`StatusPill`'s, a `Button`): whole while the line has room; short of it, one with an icon drops
+   its words first (icon only, `data-compact`: its label still its name and its tip), then the message's words cut
+   (status §2, One line). */
+.pillAction {
+  flex: none;
+}
+
+.pill[data-compact] .pillAction[data-has-icon] {
+  width: var(--msui-row);
+  padding: 0;
+
+  & .actionLabel {
+    display: none;
+  }
+}
+
+.actionLabel {
+  white-space: nowrap;
+}
+
 /* A ✕ (dismiss, cancel, clear): a row-high square. */
 .button {
   --msui-icon-size: var(--msui-icon-sm);

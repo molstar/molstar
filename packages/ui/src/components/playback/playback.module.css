@@ -606,6 +606,13 @@
   }
 }
 
+/* `controls: 'start'`: the parts at their widths from the column's start, play not centred (a host's wide actions after
+   play count once, not again before it). */
+.bar[data-controls="start"] > .cell[data-cell="controls"] {
+  grid-template-columns: auto auto auto;
+  justify-content: start;
+}
+
 .speed {
   display: inline-flex;
   flex: none;

@@ -96,6 +96,7 @@ export class PickPass {
 
   private pickWidth: number;
   private pickHeight: number;
+  private sizedPickRatio: number;
 
   constructor(
     private graphics: GraphicsContext,
@@ -104,6 +105,7 @@ export class PickPass {
     private pickScale: number,
   ) {
     const pickRatio = pickScale / graphics.pixelRatio;
+    this.sizedPickRatio = pickRatio;
     this.pickWidth = Math.ceil(width * pickRatio);
     this.pickHeight = Math.ceil(height * pickRatio);
 
@@ -184,8 +186,10 @@ export class PickPass {
     }
   }
 
+  /** the pick px per drawing buffer px the pick targets were sized at (`setSize`): a pixel ratio changed since is not
+   * read until they follow it, or a pick between reads past them (`interaction.md` §1) */
   get pickRatio() {
-    return this.pickScale / this.graphics.pixelRatio;
+    return this.sizedPickRatio;
   }
 
   setPickScale(pickScale: number) {
@@ -274,6 +278,7 @@ export class PickPass {
     this.height = height;
 
     const pickRatio = this.pickScale / this.graphics.pixelRatio;
+    this.sizedPickRatio = pickRatio;
     const pickWidth = Math.ceil(this.width * pickRatio);
     const pickHeight = Math.ceil(this.height * pickRatio);
 

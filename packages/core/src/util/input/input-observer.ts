@@ -433,6 +433,12 @@ namespace InputObserver {
       return target === document.body || target === element;
     }
 
+    /**
+     * The keys `keyDown` reported and `keyUp` has not, by `code` (a key's `key` changes with Shift between its press and
+     * its release), with the `key` each was pressed as (_spec/README.md "Keys held and let go").
+     */
+    const heldKeys = new Map<string, string>();
+
     let dragging: DraggingState = DraggingState.Stopped;
     let disposed = false;
     let buttons = ButtonsType.create(ButtonsType.Flag.None);
@@ -533,6 +539,7 @@ namespace InputObserver {
     function dispose() {
       if (disposed) return;
       disposed = true;
+      heldKeys.clear();
 
       detachElement();
       window.removeEventListener('mousemove', onMouseMove as any, false);
@@ -588,6 +595,13 @@ namespace InputObserver {
     }
 
     function handleBlur() {
+      // every held key let go: its keyup goes to the window that lost the focus, never here
+      if (heldKeys.size) {
+        const held = [...heldKeys];
+        heldKeys.clear();
+        for (const [code, key] of held)
+          keyUp.next({ key, code, modifiers: { ...ModifiersKeys.None }, ...position, preventDefault: noop });
+      }
       if (buttons || modifierKeys.shift || modifierKeys.alt || modifierKeys.meta || modifierKeys.control) {
         buttons = 0 as ButtonsType;
         modifierKeys.shift = modifierKeys.alt = modifierKeys.control = modifierKeys.meta = false;
@@ -616,6 +630,7 @@ namespace InputObserver {
       if (changed && isInside) modifiers.next(getModifierKeys());
 
       if (getKeyOnElement(event) && isInside) {
+        heldKeys.set(event.code, event.key);
         keyDown.next({
           key: event.key,
           code: event.code,
@@ -650,7 +665,8 @@ namespace InputObserver {
 
       if (AllowedNonPrintableKeys.includes(event.key)) handleKeyPress(event);
 
-      if (getKeyOnElement(event) && isInside) {
+      // a held key is let go wherever it is let go (a field that took the focus meanwhile), else on the body or the element
+      if (heldKeys.delete(event.code) || (getKeyOnElement(event) && isInside)) {
         keyUp.next({
           key: event.key,
           code: event.code,

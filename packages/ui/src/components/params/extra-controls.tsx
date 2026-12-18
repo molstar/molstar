@@ -45,13 +45,23 @@ import { describeBy } from './params-place.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
 /**
- * A form row: the label (its text and help) on the label column, the control on the value column (styles §5); a `note` is
- * a muted line under the value, never beside it, and describes the row's controls for a reader (`aria-describedby`, as
+ * A form row: the label (its text and help) on the label column, the control on the value column (styles §5); `end`
+ * after the value, in the value column at the row's end, never shrunk (a reset, an option's toggle); a `note` is a
+ * muted line under the value, never beside it, and describes the row's controls for a reader (`aria-describedby`, as
  * a generated row's reason does). An app's own row goes in a `FormGroup`, among the forms there: on their columns and
  * inset.
  */
-export function Row(props: { head: Child; children: Child; note?: Child }) {
-  const control = (<div class={form.control}>{props.children}</div>) as HTMLElement;
+export function Row(props: { head: Child; children: Child; note?: Child; end?: Child }) {
+  const control = (
+    <div class={form.control}>
+      {props.children}
+      {props.end === undefined ? null : (
+        <span class={form.rowEnd} data-row-end="">
+          {props.end}
+        </span>
+      )}
+    </div>
+  ) as HTMLElement;
   const noteId = props.note === undefined ? undefined : uniqueId('msui-row-note');
   if (noteId) describeControls(control, noteId);
   return (

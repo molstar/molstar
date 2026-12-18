@@ -200,14 +200,18 @@ nothing and tells nothing. Beside `models/view.ts` (the moves and the publish): 
 - **A section's fold** (`view-folds.ts`, `ViewSectionFolds`; `sectionFolds`, `isSectionFolded(section)`,
   `setSectionFolded(section, folded)`): each section folded to its line (core's "Render", Track groups, A folded
   section) or opened by the reader, session state as a group's: absent, its `folded` (the opening state);
-  `setSectionFolded(section, undefined)` drops the session's. Published in its viewport (`Viewport.folded`, a follower's
-  entry too: the frame reads its fold, its window its leader's), kept by a step of the history
-  (`Snapshot.sectionFolds`); a setter is a hand's move. A new resolved view whose section's `folded` changed (a patch,
-  an undo), or that lost the section, drops the session's fold of it; other edits keep it. Why session: the host owns no
-  part of it, and a reader opens and folds as often as they scroll. **Its lit item** (`section-lit.ts`, lazy: loaded at
-  the first folded section, the frame drawn again once it lands): the hover card's title of the item hovered, else of
-  the item the selection was made on (a selection changed otherwise drops it), given to the frame (`FrameInput.lit`) for
-  each folded section on that item's system, one record while the words hold.
+  `setSectionFolded(section, undefined)` drops the session's. A fold set while render's groups chunk is not loaded (a
+  spec with no group and no `folded`; `groupsLoaded`) loads it first (`loadGroups`) and is set when it lands, unless a
+  later call for the section came between; `isSectionFolded` says so from then. Why: the frame draws a section as its
+  line only with the chunk, and a frame published before it would draw the section open with nothing to redraw it.
+  Published in its viewport (`Viewport.folded`, a follower's entry too: the frame reads its fold, its window its
+  leader's), kept by a step of the history (`Snapshot.sectionFolds`); a setter is a hand's move. A new resolved view
+  whose section's `folded` changed (a patch, an undo), or that lost the section, drops the session's fold of it; other
+  edits keep it. Why session: the host owns no part of it, and a reader opens and folds as often as they scroll. **Its
+  lit item** (`section-lit.ts`, lazy: loaded at the first folded section, the frame drawn again once it lands): the
+  hover card's title of the item hovered, else of the item the selection was made on (a selection changed otherwise
+  drops it), given to the frame (`FrameInput.lit`) for each folded section on that item's system, one record while the
+  words hold.
 - **History** (`jump`, `back`, `forward`, `history`): a jump (a focus, a fit, a reveal, a bookmark's or a link's move,
   the cursor's Enter) runs through `jump(move)`, which pushes the viewports it left (every group's range, a detached
   follower's among them) when it moved the view, and drops the steps forward; `same` when the view already showed it,

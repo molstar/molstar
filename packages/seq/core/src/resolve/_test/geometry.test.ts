@@ -174,16 +174,23 @@ describe('static model: sources and lengths not known yet', () => {
     });
   });
 
-  it('a genetic code not built is reported', () => {
+  it('a genetic code NCBI never assigned is reported; table 4 (UGA tryptophan) is built', () => {
     const b = createSeqSpec();
     const p = b.data.sequence('p', { alphabet: 'protein', letters: 'M' });
     const g = b.data.sequence('g', { alphabet: 'dna', letters: 'ATG' });
-    b.data.map('m', { from: p, to: g, method: 'codon', exons: { start: [0], end: [3] }, strand: '+', table: 4 });
+    b.data.map('m', { from: p, to: g, method: 'codon', exons: { start: [0], end: [3] }, strand: '+', table: 7 });
     b.data.map('mito', { from: p, to: g, method: 'codon', exons: { start: [0], end: [3] }, strand: '+', table: 2 });
     const m = resolveSpec(b.build());
     expect(codes(m.issues)).toEqual(['seq.resolve.map.table']);
     expect(m.maps.get('/data/m')!.code).toBeUndefined();
     expect(m.maps.get('/data/mito')!.code).toBe(GeneticCodes[2]);
+    const b4 = createSeqSpec();
+    const p4 = b4.data.sequence('p', { alphabet: 'protein', letters: 'MW' });
+    const g4 = b4.data.sequence('g', { alphabet: 'dna', letters: 'ATGTGA' });
+    b4.data.map('m', { from: p4, to: g4, method: 'codon', exons: { start: [0], end: [6] }, strand: '+', table: 4 });
+    const m4 = resolveSpec(b4.build());
+    expect(codes(m4.issues)).toEqual([]);
+    expect(m4.maps.get('/data/m')!.code).toBe(GeneticCodes[4]);
   });
 
   it('a row or an exon over the origin of a cyclic sequence of unknown length waits for it', () => {

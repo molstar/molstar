@@ -587,6 +587,11 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   }
 }
 
+.msui-playback-bar[data-controls="start"] > .msui-playback-cell[data-cell="controls"] {
+  grid-template-columns: auto auto auto;
+  justify-content: start;
+}
+
 .msui-playback-speed {
   flex: none;
   margin-inline-start: var(--msui-space-1);

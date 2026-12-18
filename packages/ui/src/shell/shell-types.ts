@@ -90,6 +90,13 @@ export interface ViewPlacements {
   /** A card's largest size (px; default `CardMax`, 960 × 640). */
   readonly cardMax?: { readonly width: number; readonly height: number };
   /**
+   * A framed over view of a size (shell §2.1, An over view of a size): px or a share (`'40%'`) of the content's
+   * rectangle clear of the stage's chrome, each at most all of it; at that rectangle's top right, the content outside it
+   * neither dimmed nor covered (a pick there reaches the content). Without it, the frame covers the content's share and
+   * dims the content.
+   */
+  readonly overSize?: { readonly width: RegionSize; readonly height: RegionSize };
+  /**
    * In place (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
    * line, status row and bands kept over it, the content pane not maximized).
    */

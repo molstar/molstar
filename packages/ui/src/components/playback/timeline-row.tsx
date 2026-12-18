@@ -91,6 +91,12 @@ export interface TimelineRowProps {
    * edges (playback §3, timeline rows).
    */
   columns?: 'own' | 'host';
+  /**
+   * On the host's columns, how the controls cell lays out (playback §3, timeline rows): `centred` (default), play at the
+   * column's centre, so every row's play is on one line down the grid; `start`, its parts at their widths from the
+   * column's start (a host's wide `actions` after play then take their width once, not again before play).
+   */
+  controls?: 'centred' | 'start';
 }
 
 /** A part of the row in one of the host's columns (`columns: 'host'`); in its own layout, the parts as they are. */
@@ -172,6 +178,7 @@ function NoClock(props: TimelineRowProps & { timeline?: string; refocus?: () => 
       data-row=""
       data-timeline={props.timeline}
       data-columns={props.columns === 'host' ? 'host' : undefined}
+      data-controls={props.columns === 'host' && props.controls === 'start' ? 'start' : undefined}
       tabIndex={-1}
       ref={(el: HTMLElement) => {
         // Where a removed control's focus goes (after it is in the page).
@@ -276,6 +283,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       data-timeline={props.timeline}
       data-kind={timed ? 'timed' : 'counted'}
       data-columns={props.columns === 'host' ? 'host' : undefined}
+      data-controls={props.columns === 'host' && props.controls === 'start' ? 'start' : undefined}
     >
       {cell(
         'names',
@@ -366,6 +374,7 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
       data-timeline={props.timeline}
       data-kind="durationless"
       data-columns={props.columns === 'host' ? 'host' : undefined}
+      data-controls={props.columns === 'host' && props.controls === 'start' ? 'start' : undefined}
     >
       {cell(
         'names',

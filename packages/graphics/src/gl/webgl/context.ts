@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type GLRenderingContext, isWebGL2 } from './compat.js';
@@ -161,6 +162,11 @@ const WebGLTarget: TargetDescriptor = { key: 'webgl', hasStencil: true };
 const tmpPixel = new Uint8Array(1 * 4);
 
 function checkSync(gl: WebGL2RenderingContext, sync: WebGLSync, resolve: () => void) {
+  // a lost context signals no fence made before the loss, and its commands are gone: nothing is left to wait for
+  if (gl.isContextLost()) {
+    resolve();
+    return;
+  }
   if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) {
     gl.deleteSync(sync);
     resolve();
@@ -181,7 +187,8 @@ function fence(gl: WebGL2RenderingContext, resolve: () => void) {
 }
 
 let SentWebglSyncObjectNotSupportedInWebglMessage = false;
-function waitForGpuCommandsComplete(gl: GLRenderingContext): Promise<void> {
+/** Settles once the GPU ran the commands issued so far, or the context is lost */
+export function waitForGpuCommandsComplete(gl: GLRenderingContext): Promise<void> {
   return new Promise((resolve) => {
     if (isWebGL2(gl)) {
       fence(gl, resolve);

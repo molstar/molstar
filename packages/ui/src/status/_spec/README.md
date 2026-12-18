@@ -10,6 +10,7 @@ right); the views are standalone.
 | `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
 | `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
 | `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)       |
+| `fit-compact.ts`    | `fitCompact`: a line's actions icon only short of room (§2, One line)   |
 
 ## 1. The model
 
@@ -78,18 +79,21 @@ right); the views are standalone.
   everything (one line in the app). **`returnFocus`**: where the focus goes when the message goes with it (§1).
 - **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
   and faded together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
-  never cut), a ✕. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another. The
-  announcer says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's words
-  (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the muted
-  text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
-  `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step with the button);
-  none without an action (the time still runs). It is paused while the pointer or the focus is on the line (`onHold`,
-  the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time still runs.
-  With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI,
-  gone with the line). An action may carry an icon (`StatusAction.icon`) before its label. **A message cut on the line
-  is whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the
-  tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are the ones most worth
-  reading, and the log is a step away.
+  never cut), a ✕. **One line**, as the selection's summary: short of room, its actions with an icon drop their words
+  first (icon only, `data-compact`: the label still their name and tip; one without an icon keeps them), then its words
+  cut; measured, not estimated (`fitCompact`), again when its text changes and when its room does. Why: two actions that
+  never shrank left the message a word. Focus order: the body (a button when it opens the log), the actions, the ✕; no
+  button in another. The announcer says the text only, once, not the buttons (they are reached by Tab). An action's
+  label is the app's words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may
+  set it), else the muted text. A message that fades shows its time as a subtle ring running around its first action
+  (Undo, Restore: `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step
+  with the button); none without an action (the time still runs). It is paused while the pointer or the focus is on the
+  line (`onHold`, the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time
+  still runs. With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused
+  with hidden UI, gone with the line). An action may carry an icon (`StatusAction.icon`) before its label. **A message
+  cut on the line is whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut
+  text); uncut, the tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are
+  the ones most worth reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel

@@ -8,9 +8,14 @@ zoom, focus) by bindings a host can change.
 - **Wheel**: `spinX`, `spinY` and `dz` of the observer's wheel event, its buttons and modifiers; its `x`, `y` in the
   element's CSS pixels, times the pixel ratio for the camera's window coordinates. Why: the bindings match buttons and
   modifiers alike for every input, and the camera's rays are in device pixels.
-- **Pinch**: `fractionDelta` for zoom; its centre in page pixels for pan; its centre in the element's pixels (`centerX`,
-  `centerY`, each event) for zoom about the pointer. Why: the camera's rays are from the element, and `startX`, `startY`
-  is where the first touch landed, not the centre.
+- **Pinch**: `fractionDelta` for zoom; its centre in the element's pixels (`centerX`, `centerY`, each event) for pan and
+  for zoom about the pointer. Why: the camera's rays are from the element, and `startX`, `startY` is where the first
+  touch landed, not the centre.
+- **Drag points in one unit**: a drag's (and a pinch's pan's) points are the element's CSS pixels times the input's
+  pixel ratio, read against `viewport` (drawing buffer pixels); the rotate and pan factors carry no ratio. Why: a drag
+  keeps its last point between moves, and a ratio changed under a held drag (a frame resized) read the next move in CSS
+  pixels against the new viewport, a turn of tens of degrees for a few pixels; page pixels also counted the element's
+  offset on the page.
 
 ## 2. Zoom
 

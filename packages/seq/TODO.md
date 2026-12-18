@@ -530,3 +530,6 @@ extension kinds.
   shared between identical copies. Profile the remaining microtask tails (~7.6, ~12 ms) first.
 - **A header's pressed state refreshes only on a header run** (CL10's report, the viewer spec): a host whose colouring
   changes outside a command is not seen until the next layout, hover change or header run.
+- **A section of blocks folds to its line** (`setSectionFolded` folds a section of tracks only): the blocks layout finds
+  its layers per block by track index, and the line's band is no track of the section; a stacked arrangement lays a row
+  per block against the line's one height. A design first. Trigger: a host folding an assembly's section.

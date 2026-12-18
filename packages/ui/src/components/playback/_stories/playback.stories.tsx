@@ -10,6 +10,7 @@ import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, story } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
+import { Button } from '../../button/button.js';
 import { Segmented } from '../../segmented/segmented.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import type { PlaybackLabels } from '../labels.js';
@@ -291,6 +292,22 @@ export const Clocks: StoryObj = {
                 { at: 3, label: 'Chapter 2' },
                 { at: 8, label: 'Chapter 3' },
               ]}
+            />
+          </section>
+          <Heading>One row with wide actions, its controls from their start</Heading>
+          <section aria-label="Run" style={ClockGrid}>
+            <TimelineRow
+              model={owned(new DurationlessRef())}
+              label="Run"
+              columns="host"
+              // after play, the host's actions take their width once (`controls: 'start'`, playback §3)
+              controls="start"
+              actions={() => (
+                <>
+                  <Button size="sm">Export</Button>
+                  <Button size="sm">Clear marks</Button>
+                </>
+              )}
             />
           </section>
           <Heading>One row on its own columns, its lanes under it</Heading>

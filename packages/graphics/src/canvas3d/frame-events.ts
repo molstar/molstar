@@ -16,7 +16,11 @@ import type { FrameProducts } from './passes/products.js';
 /** A view of a frame: the camera, per eye in stereo and XR */
 export interface Canvas3DFrameView {
   readonly eye: 'mono' | 'left' | 'right';
-  /** the eye's rectangle of the output, in drawing buffer pixels, top-left origin (`Camera.project`'s window) */
+  /**
+   * the eye's rectangle of the output, in drawing buffer pixels: the camera's `viewport` as the renderer sets it, its
+   * origin the backend's viewport origin (WebGL: bottom-left; WebGPU: top-left). `Camera.project`'s window is top-left
+   * within its rectangle
+   */
   readonly viewport: Viewport;
   /** without the samples' jitter */
   readonly view: Mat4;

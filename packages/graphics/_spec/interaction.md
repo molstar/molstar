@@ -16,3 +16,7 @@ click events with the loci under the pointer, so a host reacts to what is pointe
   off is dropped, and the last pick's loci, position and id are forgotten (a modifier's hover or a drag would emit them
   again). Why: a host that picks its own way would pay twice, and a click's synchronous read stalls the frame; the
   events still give the pointer's page position and buttons.
+- **A pick reads at the ratio its targets were sized at**: `PickPass.pickRatio` is the pick pixels per drawing buffer
+  pixel its targets were last sized at (`setSize`, `setPickScale`), not one from the live pixel ratio; the pick helper
+  follows it in `prepare`. Why: a pixel ratio changes before the canvas resizes the pick targets, and a pick between
+  read a rectangle past them (510 × 425 from a 350 × 213 target; on WebGPU an invalid command buffer).

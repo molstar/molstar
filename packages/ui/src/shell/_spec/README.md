@@ -539,6 +539,14 @@ scrim over that rectangle dims what lies under the card to `--msui-stage-over-di
 the focus back on the content's group. A property of the view, never of a `place` call: two calls never draw one view
 two ways. Why: a drawing over the content whose marks never mix with the content's, one line over both.
 
+**An over view of a size** (`placements.overSize?: { width, height }`, each `RegionSize`: px or a share of the
+rectangle): the framed over view at that size, at most the whole of the content's rectangle clear of the stage's line
+and bottom row (`contentRect` less `stageChrome`), at its top right, `--msui-stage-edge` in; its header and ✕ as a
+framed one's. The content is not dimmed and outside the frame nothing covers it: a pick there reaches the content.
+Ignored for a card (`overFrame: 'card'`). A property of the view, as `overFrame`. Why: a view over the content's whole
+share dims and covers it, so nothing on the canvas can be picked while it is there; a small view beside the content's
+work needs the rest live.
+
 - **The over view's item** (`overItem(shell, labels?)`, `placement-items.ts`: a state of toolbar items, for a toolbar
   line's view segment): none while no view is over the content; else its face (its icon and title, a press opening its
   menu: its placements, `placementRows`' order, the one it has checked; the view's handle, below: a drag from it moves
@@ -878,7 +886,9 @@ keeps its state (a canvas is not rebuilt).
   rail button, or the rail's More when that button is under it (the rail out of room); the left column's to its view's
   button on its strip, the bottom group's to its fold button; with none shown, the main area, never the page. Why: its
   node is hidden, and the focus on it went to the page. The open view's button is its background only (`aria-selected`).
-  A view's badge is on its button (§2, Badges), read in its name.
+  A press leaves no hover shade until the pointer leaves the button (`data-pressed`, cleared as the pointer leaves or
+  enters). Why: the hover step is one from the selected step, so a press that folds the column read as open under the
+  pointer. A view's badge is on its button (§2, Badges), read in its name.
 - **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
   changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the
   shell's style: inside the shell only; `CanvasText` in forced colors) at the top right of wherever the view's button or
@@ -1020,7 +1030,13 @@ keeps its state (a canvas is not rebuilt).
 ### 3.5 Tooltips
 
 - The shell installs one tooltip layer over itself (`installTooltips`, the `tooltips` prop, default on), so the app's
-  views and extensions' get tooltips without installing their own.
+  views and extensions' get tooltips without installing their own; once in the document, also on the closest
+  `.msui-root` around it, where its menus open (`menuRoot`): a menu row's tip (a greyed row's reason) shows. A layer
+  inside another answers the pointer and the focus in it, the outer one leaves them: one tip, the nearest layer's. Why:
+  a menu opened outside the shell had no layer, and an app's own layer around the shell would show a second tip.
+- **A tip is whole**: a title wraps at the tip's width (240 px), never cut by an ellipsis; a short one stays one line; a
+  long word breaks; never past the window's height. Why: a title that explains (why a state is so, a greyed row's
+  reason) is read whole or not at all.
 - Its docked groups, windows, card and sheet are tooltip edges (`data-tip-edge`): a row's card (`ViewRow`,
   `data-tip-row`) goes outside the view it is in, on the side with room (a docked group's: toward the main area), never
   over the view; with no room on either side, none. A row's card shows from a pointer over its text or the keyboard's
@@ -1076,12 +1092,16 @@ keeps its state (a canvas is not rebuilt).
 - **Compact**: the tree is not rendered; the main area sits over a bottom sheet (`min(45cqh, 420px)`) and a bar of 44 px
   buttons (a touch target; icon and label). The sheet shows the card, else the view picked last (from the bar or More,
   by a `show`, a window opened or raised: a window is a card here); a bar button picked again closes the sheet; its ✕
-  closes the card or the window, or the sheet. The bar holds the `compactBar` views docked beside the main area; the
-  rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body is
-  in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`,
-  an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of sight; the focus in it
-  goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's corner brings them back:
-  hidden controls are hidden at any width.
+  closes the card or the window, or the sheet. Every `show` of a docked or window view picks it, also one that changes
+  no layout (a view already active in an open group: `ShellModel.lastShow`, a new value per call); a pane's picks
+  nothing. A view whose group is folded (the app's `rest`, a fold, its column's head folded) leaves the sheet, and is
+  back when the group wakes. Why: the sheet followed the layout's open views only, so a show of an open one picked
+  nothing, and the app could not put the sheet away. The bar holds the `compactBar` views docked beside the main area;
+  the rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body
+  is in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden
+  (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of
+  sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's
+  corner brings them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,

@@ -10,6 +10,13 @@ here.
 
 ## [Unreleased]
 
+- Fix a `static-frame` viewport at a fractional pixel ratio: rounded to whole device pixels
+- Fix the trackball's drag after a pixel ratio change under a held drag (a few pixels turned the camera tens of
+  degrees): its points read as the element's pixels times the pixel ratio
+- Fix a pick right after a pixel ratio change reading past its targets: read at the ratio they were sized at
+- Fix waiting for the GPU's commands (`waitForGpuCommandsComplete`) never settling after a WebGL context loss
+- Fix a key pressed on the page and released in a field that took the focus staying down for the trackball: the input
+  observer hears a held key's release from any target, and lets held keys go when the window loses focus
 - Fix cubic interpolation of images (volume slices): a pixel on the edge between two texels could weigh the texels one
   over with the other's weights, a spot off its neighbours on some devices
 - Fix volume slices: grid slices half a cell off their grid points and their outer cells cut; plane slices not covering

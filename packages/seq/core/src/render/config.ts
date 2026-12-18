@@ -181,6 +181,11 @@ export interface RenderConfig {
     readonly highlightStripes: number;
     /** The height of a `band`-style channel's bar, px (3). */
     readonly highlightBand: number;
+    /**
+     * The least width of the selection's and a highlight's band over a range, CSS px (0: the range's own extent, at
+     * least a device pixel): a narrower range's band is widened about its middle; its range, hits and words unchanged.
+     */
+    readonly minBandPx: number;
     readonly projected: number;
     /** How far a hover's outline stands outside its mark (1 px): concentric, never touching what is under it. */
     readonly hoverOffset: number;
@@ -533,6 +538,7 @@ export const DefaultRenderConfig: RenderConfig = {
     highlightTint: 0.3,
     highlightStripes: 4,
     highlightBand: 3,
+    minBandPx: 0,
     projected: 0.5,
     hoverOffset: 1,
     cursorInk: 'msui-text',

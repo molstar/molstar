@@ -267,6 +267,14 @@ export function idRunOf(address: string): string[] {
 }
 
 /** The language's checks of one node, follow chains aside (`checkFollow`): what it alone, and what it names, decide. */
+/** A section's track by its id, or a group's track by `<group>/<track>`. */
+function sectionTrack(section: Node, id: string): boolean {
+  const [a, b] = id.split('/');
+  const child = section.children?.find((c) => c.id === a);
+  if (b === undefined) return child?.kind === 'track';
+  return child?.kind === 'group' && !!child.children?.some((c) => c.kind === 'track' && c.id === b);
+}
+
 export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
   const n = at.node;
   const p = param;
@@ -462,6 +470,11 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
       break;
     }
     case 'section': {
+      // a section's `summary` names one of its tracks, a group's by `<group>/<track>` (_spec/README.md, Language,
+      // Sections: what its folded line draws)
+      const sum = p(n, 'summary');
+      if (typeof sum === 'string' && sum !== 'auto' && !sectionTrack(n, sum))
+        say('seq.lang.section.summary', `The section's summary \`${sum}\` names no track of the section`, 'summary');
       const range = p(n, 'range');
       const sys = systemOf(n, 'of');
       if (Array.isArray(range) && range.length === 2) {

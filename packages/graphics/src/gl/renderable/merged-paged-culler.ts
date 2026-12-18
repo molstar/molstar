@@ -1169,17 +1169,23 @@ function makePagedMergedCuller(
       setListRecords(second, secondRasterLists, levels);
     }
   }
+  /**
+   * destroyed: the reads under way end where they land, none issued after (a read of a destroyed buffer submits a copy
+   * from it, a validation error)
+   */
+  let destroyed = false;
   /** a still view's records read once: the lists then of those with instances alone */
   let recordsGeneration = 0;
   let recordsRead = -1;
   let recordsCompact = false;
   function compactRecords() {
-    if (recordsRead === recordsGeneration || recordsCompact || lists.length === 0) return;
+    if (destroyed || recordsRead === recordsGeneration || recordsCompact || lists.length === 0) return;
     recordsRead = recordsGeneration;
     const generation = recordsGeneration;
     args.ref.value
       .readAsync(0, recordBlocks() * segmentCount * stride)
       .then(async (data) => {
+        // `destroy` advances the generation too: the second phase's read not issued
         if (generation !== recordsGeneration) return;
         const second =
           secondDispatched && secondLists.length > 0 ? await secondArgs.readAsync(0, data.byteLength) : undefined;
@@ -1201,7 +1207,7 @@ function makePagedMergedCuller(
   let wantsReading = false;
   function tellWants() {
     const wants = paged.wants;
-    if (!wants || wantsReading || lists.length === 0 || segmentCount === 0) return;
+    if (destroyed || !wants || wantsReading || lists.length === 0 || segmentCount === 0) return;
     const time = performance.now();
     const moved = wantsGeneration !== recordsGeneration && time - wantsAt >= PagedWantsMs;
     if (wants.version === wantsVersion && !moved) return;
@@ -1215,7 +1221,7 @@ function makePagedMergedCuller(
       .readAsync(0, blocks * count * stride)
       .then((data) => {
         wantsReading = false;
-        if (count === segmentCount) wants.tell(new Uint32Array(data), blocks, count, stride);
+        if (!destroyed && count === segmentCount) wants.tell(new Uint32Array(data), blocks, count, stride);
       })
       .catch(() => {
         wantsReading = false;
@@ -1706,6 +1712,8 @@ function makePagedMergedCuller(
       return recordsVersion;
     },
     destroy() {
+      destroyed = true;
+      recordsGeneration += 1;
       copyMarkers.ref.value.destroy();
       copyLayers.ref.value.destroy();
       argsKernel?.destroy();

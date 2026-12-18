@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, isState, listen, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
@@ -35,6 +35,7 @@ import { LogKindIcons } from '../log/log-icons.js';
 import { held as held2, state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-labels.js';
+import { fitCompact, isCut } from './fit-compact.js';
 import type { StatusAction, StatusKind, StatusModel, StatusTask } from './status-model.js';
 
 // The status views' text lives in a module of its own (no styles): a part that needs only the words does not load the
@@ -280,7 +281,23 @@ export function StatusPill(props: StatusPillProps) {
       {props.after ?? null}
     </>
   );
-  return (
+  // One line (status §2): short of room, its actions with an icon drop their words first (icon only, `data-compact`:
+  // the label still their name and tip), then its words cut. Measured as the selection's summary (`fitCompact`).
+  const compact = state(false);
+  const action = (a: StatusAction) => (
+    <Button
+      size="sm"
+      icon={a.icon}
+      class={classes.pillAction}
+      data-has-icon={a.icon ? '' : undefined}
+      aria-label={a.icon ? a.label : undefined}
+      title={a.icon ? derive(compact, (c) => (c ? a.label : undefined)) : undefined}
+      onClick={() => a.run()}
+    >
+      <span class={classes.actionLabel}>{a.label}</span>
+    </Button>
+  );
+  const el = (
     <span
       class={classes.pill}
       data-kind={props.kind}
@@ -314,9 +331,7 @@ export function StatusPill(props: StatusPillProps) {
         i === 0 ? (
           // its time, a subtle ring running around its first action (Undo): the countdown where the hand goes
           <span class={classes.timed}>
-            <Button size="sm" icon={a.icon} onClick={() => a.run()}>
-              {a.label}
-            </Button>
+            {action(a)}
             <Show when={countdown}>
               {(ms) => (
                 <svg class={classes.ring} aria-hidden="true" style={{ '--msui-countdown': `${ms}ms` }}>
@@ -326,9 +341,7 @@ export function StatusPill(props: StatusPillProps) {
             </Show>
           </span>
         ) : (
-          <Button size="sm" icon={a.icon} onClick={() => a.run()}>
-            {a.label}
-          </Button>
+          action(a)
         ),
       ) ?? null}
       {props.onDismiss ? (
@@ -343,7 +356,15 @@ export function StatusPill(props: StatusPillProps) {
         </button>
       ) : null}
     </span>
-  );
+  ) as HTMLElement;
+  if (props.actions?.some((a) => a.icon)) {
+    const text = el.querySelector(`.${classes.text}`);
+    const refit = fitCompact(el, () => !isCut(el) && !(text && isCut(text)), compact);
+    refit();
+    // again when its words change (and when its room does: `fitCompact`); a listener, not a render of the line's
+    if (isState(props.text)) onCleanup(listen(props.text, refit));
+  }
+  return el;
 }
 
 /**
