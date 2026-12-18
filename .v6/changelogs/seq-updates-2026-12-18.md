@@ -1,0 +1,6 @@
+## Seq*: language 0.14.0
+
+- Inline values over a genome assembly name each row's sequence (`name`), as inline ranges and pairs do, and are drawn per chromosome; a values node whose target is one sequence of an assembly (`/data/g/(sequence :name chr1)`) draws over that sequence alone. Values over an assembly were left out before 0.14.0; `seq.resolve.assembly.inline` is gone.
+- A ranges layer packed past one row per pixel keeps the colours its theme gives: each column the mean of its items' number on a continuous palette, else its most frequent colour (`render.ranges.density`: `'theme'`, the default, or `'count'`, the density ramp as before). Ranges coloured by a number of their own (`theme.field` with a continuous palette) were already drawn so at every zoom.
+- GenBank: a CDS's `/translation` is kept (`GenbankFeature.translation`); one past `limits.maxSequence`, not protein letters, or written twice is left out and said. A record's `DBLINK` links are kept (`GenbankRecord.dblink`, `GenbankRecordInfo.dblink`).
+- Legends: each legend is a group with its eye beside a listbox of its entries; the listboxes share one tab stop and the arrow keys move across them (axe `aria-required-children`).
