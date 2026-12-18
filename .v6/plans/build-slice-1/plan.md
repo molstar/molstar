@@ -29,3 +29,4 @@ touched scripts, `pnpm check:workspace` (after `tsc -b` alone, then after `pnpm 
 - U44 (a Rust and `wasm-bindgen` build step, or a prebuilt binary's rule): its own slice.
 - Meso\*'s use: a later Meso\* sync moves its worker and Rapier onto these and marks U43 landed.
 - A licence policy (which licences an app may bundle): the file lists; it decides nothing.
+- The licences of `distributions/molstar`'s bundles (built by `scripts/distribution.mjs`, not by the app script).
