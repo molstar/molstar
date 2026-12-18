@@ -302,7 +302,7 @@ export function misreadGenbank(): string {
     '  TITLE     Generated',
     'FEATURES             Location/Qualifiers',
     ...f('gene', '101..400', 'gene="good"'),
-    ...f('CDS', 'join(101..200,301..400)', 'gene="good"', 'product="a protein"', 'translation="MKV"'),
+    ...f('CDS', 'join(101..200,301..400)', 'gene="good"', 'product="a protein"', 'translation="MK1V"'),
     ...f('gene', 'J00194.1:100..202', 'gene="remote"'),
     ...f('misc_feature', '450^451', 'label="site between bases"'),
     ...f('gene', '1100..1300', 'gene="past the end"'),

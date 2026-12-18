@@ -125,7 +125,7 @@ export const GenomeFormatsViews: readonly ExampleView[] = [
     id: 'genbank-misread',
     title: 'A misread GenBank file',
     summary:
-      'A GenBank file with faults: a remote reference, a site between two bases, a location past the record’s length and a malformed one (each feature left out), an approximate `a.b` (read as its hull), more letters than LOCUS says (the letters win), a CONTIG assembly (not read) and a last record cut short; each said once with its line numbers, the rest drawn.',
+      'A GenBank file with faults: a remote reference, a site between two bases, a location past the record’s length and a malformed one (each feature left out), an approximate `a.b` (read as its hull), a `/translation` not of protein letters (left out, its CDS kept), more letters than LOCUS says (the letters win), a CONTIG assembly (not read) and a last record cut short; each said once with its line numbers, the rest drawn.',
     build: genomeGenbank.misread,
     registry: genomeGenbank.registry,
   },

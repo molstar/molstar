@@ -14,7 +14,7 @@ FEATURES             Location/Qualifiers
      CDS             join(101..200,301..400)
                      /gene="good"
                      /product="a protein"
-                     /translation="MKV"
+                     /translation="MK1V"
      gene            J00194.1:100..202
                      /gene="remote"
      misc_feature    450^451
