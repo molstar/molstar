@@ -7,7 +7,7 @@
  *
  * Usage: node scripts/workspace/registry-dump.mjs [--out <dir>]
  *
- * Requires compiled library output (`pnpm build:lib`). Each target runs in its own process so the global transformer
+ * Requires compiled library output (`npx tsc -b` is enough: asset imports are their URL, `asset-hooks.mjs`). Each target runs in its own process so the global transformer
  * registry only contains what that target imports.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -16,9 +16,9 @@
 
 import { execFileSync, execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { registerAssetHooks } from './asset-hooks.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const targets = ['default', 'viewer'];
@@ -71,15 +71,8 @@ function actions(manager, transformerByDisplay) {
 
 async function dumpTarget(target) {
   globalThis.window ??= globalThis;
-  registerHooks({
-    load(url, context, nextLoad) {
-      // Bundler-only asset imports (images, styles) resolve to their URL.
-      if (/\.(jpe?g|png|gif|svg|webp|css|scss)$/.test(url)) {
-        return { format: 'module', source: `export default ${JSON.stringify(url)};`, shortCircuit: true };
-      }
-      return nextLoad(url, context);
-    },
-  });
+  // Bundler-only asset imports (images, styles) are their URL, built or not.
+  registerAssetHooks();
 
   const plugin = await createPlugin(target);
   const { StateTransformer } = await import(lib('packages/core/lib/state/transformer.js'));

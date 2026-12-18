@@ -18,6 +18,9 @@ assets. `pnpm build:apps` builds apps and browser examples directly from source 
 condition; it does not need a preceding library build. `pnpm build:distribution` assembles the Viewer/MVS Stories
 classic bundles and browser ESM modules in `distributions/molstar/build`. `pnpm pack:workspace` creates local public
 package tarballs in `build/packages` and checks their version ranges and published entry points/assets.
+`pnpm check:workspace` imports the compiled libraries; a type build alone (`npx tsc -b`) is enough for it: its
+checks read an image or style import as its URL, whether `build:lib` copied the file or not
+(`scripts/workspace/asset-hooks.mjs`).
 
 `tsc -b` does not delete output for removed or moved sources, so a local `lib/` can keep stale modules that would be
 packed. `pnpm clean` removes all generated `lib/` and `build/` output (`clean:lib` and `clean:build` remove one kind),

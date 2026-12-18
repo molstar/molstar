@@ -13,7 +13,7 @@
  *
  * Usage: node scripts/workspace/composition-check.mjs
  *
- * Requires compiled library output (`pnpm build:lib`). Nothing is written to the repository.
+ * Requires compiled library output (`npx tsc -b` is enough: asset imports are their URL, `asset-hooks.mjs`). Nothing is written to the repository.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -22,10 +22,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { registerAssetHooks } from './asset-hooks.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const lib = (path) => pathToFileURL(join(root, path)).href;
@@ -44,14 +44,7 @@ async function check(name, fn) {
 
 // Node needs two shims for browser-oriented modules: `window`, and image/style imports as URL strings.
 globalThis.window ??= globalThis;
-registerHooks({
-  load(url, context, nextLoad) {
-    if (/\.(jpe?g|png|gif|svg|webp|css|scss)$/.test(url)) {
-      return { format: 'module', source: `export default ${JSON.stringify(url)};`, shortCircuit: true };
-    }
-    return nextLoad(url, context);
-  },
-});
+registerAssetHooks();
 
 const [{ DefaultPluginSpec }, { PluginContext }, { createViewerSpec }, { ViewerAutoPreset }, { PluginUIContext }] =
   await Promise.all([
