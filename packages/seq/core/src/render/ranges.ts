@@ -47,7 +47,7 @@ import { noteReachable } from './ranges-reach.js';
 import { rangesContent } from './ranges-content.js';
 import { connect, connectorAt, startConnectors } from './ranges-connector.js';
 import { RangesDraws, growWave, WaveStep } from './ranges-draw.js';
-import { densityStrip } from './ranges-density.js';
+import { densityStrip, themedStrip } from './ranges-density.js';
 import { themeItems } from './ranges-theme.js';
 
 export { addToStrip, paintStrip, resetStrip, type StripBuffers } from './ranges-density.js';
@@ -357,10 +357,21 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
     if (lay.mode === 'density') lay.arrow = 0;
     if (lay.style === 4) growWave(2 * Math.ceil(box.width / WaveStep + 8));
 
+    lay.themed = false;
     if (lay.mode === 'density') {
       lay.densityY = box.y;
       lay.densityH = box.height;
-      densityStrip(lay, src, axis, densities, tokens, false, box.height < config.laneHeight ? ThinStripShare : 1);
+      // a dense layer of coloured items alone (no source's bins, which hold no colour; not the items past a band's
+      // lanes, whose strip counts what does not fit): the strip in its theme's colours
+      lay.themed =
+        dense &&
+        config.ranges.density === 'theme' &&
+        !densities.length &&
+        lay.color !== undefined &&
+        lay.color.constant === undefined &&
+        themedStrip(lay, src, axis);
+      if (!lay.themed)
+        densityStrip(lay, src, axis, densities, tokens, false, box.height < config.laneHeight ? ThinStripShare : 1);
       return lay;
     }
     if (row) {
@@ -537,9 +548,15 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
   used: itemsUsed,
 
   legend(lay, options) {
-    // the density strip is a count, not a theme: its key is the strip itself
-    if (lay.mode === 'density') return [];
+    // the count strip is a count, not a theme: its key is the strip itself; a themed strip keys its colour, the values
+    // painted those of the items drawn (a column's majority or mean reads them all)
+    if (lay.mode === 'density' && !lay.themed) return [];
     const painted = new Set<string>();
+    if (lay.themed && lay.color?.legend?.kind === 'palette')
+      for (let j = 0; j < lay.items; j++) {
+        const v = lay.painted[j];
+        if (v !== undefined) painted.add(v);
+      }
     // the values of the items drawn (their hit marks: inside a merged run too), never those only read: a legend of
     // "values in view" lists no more than the view holds
     if (lay.color?.legend?.kind === 'palette')

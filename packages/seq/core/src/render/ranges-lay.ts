@@ -153,6 +153,10 @@ export interface RangesLay extends ItemsBase {
    * set only when a legend is derived (on settle, never per frame).
    */
   painted: (string | undefined)[];
+  /** Each item's number the color reads, where it is a `continuous` palette over a field (NaN: none): a themed strip's mean. */
+  values: number[];
+  /** The density strip is in the theme's colours (`themedStrip`), not a count: its legend is the color's. */
+  themed: boolean;
   /** A table's colors by dictionary code (kept, grown). */
   byCode: Uint32Array;
   /** Lane ids by key and occurrence, kept across frames (a layout makes no string an item); cleared when large. */
@@ -317,6 +321,8 @@ export function newLay(ctx: LayoutContext, prep: RangesPrep): RangesLay {
     fontSize: fontSize(ctx.config.itemFont),
     radius: { ratio: ctx.config.squircleRatio, max: ctx.config.squircleMax, min: ctx.config.squircleMin },
     painted: [],
+    values: [],
+    themed: false,
     byCode: NoU32,
     idCache: new Map(),
     order: NoI32,
