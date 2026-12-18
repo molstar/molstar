@@ -233,7 +233,11 @@ namespace TrackballControls {
     /** `x`, `y` in the element's CSS px */
     function getMouseOnScreen(x: number, y: number) {
       const pr = input.pixelRatio;
-      return Vec2.set(mouseOnScreenVec2, (x * pr - viewport.x) / viewport.width, (y * pr - viewport.y) / viewport.height);
+      return Vec2.set(
+        mouseOnScreenVec2,
+        (x * pr - viewport.x) / viewport.width,
+        (y * pr - viewport.y) / viewport.height,
+      );
     }
 
     const mouseOnCircleVec2 = Vec2();
@@ -791,16 +795,7 @@ namespace TrackballControls {
       }
     }
 
-    function onPinch({
-      isStart,
-      startX,
-      startY,
-      centerX,
-      centerY,
-      fractionDelta,
-      buttons,
-      modifiers,
-    }: PinchInput) {
+    function onPinch({ isStart, startX, startY, centerX, centerY, fractionDelta, buttons, modifiers }: PinchInput) {
       if (outsideViewport(startX, startY)) return;
 
       const pan = Binding.match(b.dragPan, buttons, modifiers);
