@@ -218,10 +218,29 @@ describe('maps: codon (EC-15 to EC-18)', () => {
     // Thraustochytrium TTA a stop, Rhabdopleuridae AGG lysine, SR1 TGA glycine, Pachysolen CTG alanine, table 29's TAA
     // tyrosine, peritrich TAA glutamate, Balanophoraceae TAG tryptophan, Cephalodiscidae TAA tyrosine
     const changed: [number, string, string][] = [
-      [3, 'CTG', 'T'], [5, 'AGG', 'S'], [6, 'TAA', 'Q'], [9, 'AAA', 'N'], [10, 'TGA', 'C'], [12, 'CTG', 'S'],
-      [13, 'AGA', 'G'], [14, 'TAA', 'Y'], [15, 'TAG', 'Q'], [16, 'TAG', 'L'], [21, 'ATA', 'M'], [22, 'TCA', '*'],
-      [23, 'TTA', '*'], [24, 'AGG', 'K'], [25, 'TGA', 'G'], [26, 'CTG', 'A'], [27, 'TAG', 'Q'], [28, 'TAA', 'Q'],
-      [29, 'TAA', 'Y'], [30, 'TAA', 'E'], [31, 'TAG', 'E'], [32, 'TAG', 'W'], [33, 'TAA', 'Y'],
+      [3, 'CTG', 'T'],
+      [5, 'AGG', 'S'],
+      [6, 'TAA', 'Q'],
+      [9, 'AAA', 'N'],
+      [10, 'TGA', 'C'],
+      [12, 'CTG', 'S'],
+      [13, 'AGA', 'G'],
+      [14, 'TAA', 'Y'],
+      [15, 'TAG', 'Q'],
+      [16, 'TAG', 'L'],
+      [21, 'ATA', 'M'],
+      [22, 'TCA', '*'],
+      [23, 'TTA', '*'],
+      [24, 'AGG', 'K'],
+      [25, 'TGA', 'G'],
+      [26, 'CTG', 'A'],
+      [27, 'TAG', 'Q'],
+      [28, 'TAA', 'Q'],
+      [29, 'TAA', 'Y'],
+      [30, 'TAA', 'E'],
+      [31, 'TAG', 'E'],
+      [32, 'TAG', 'W'],
+      [33, 'TAA', 'Y'],
     ];
     for (const [id, codon, aa] of changed) expect([id, translateCodon(codon, GeneticCodes[id])]).toEqual([id, aa]);
     // every table NCBI lists, 64 codons each; none for the ids it never assigned

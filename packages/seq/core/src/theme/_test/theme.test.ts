@@ -123,7 +123,12 @@ describe('palettes: properties', () => {
   });
 
   it('the pLDDT scheme’s bands are AlphaFold DB’s, closed above: > 90 very high, > 70 confident, > 50 low', () => {
-    const ch = compileChannel('color', { kind: 'scheme', params: { name: 'plddt', field: 'plddt' } }, 'token:range', env());
+    const ch = compileChannel(
+      'color',
+      { kind: 'scheme', params: { name: 'plddt', field: 'plddt' } },
+      'token:range',
+      env(),
+    );
     const at = (v: number) => ch.at(datum({ fields: { plddt: v } }));
     const [low, mid, high, top] = [0xff7d45ff, 0xffdb13ff, 0x65cbf3ff, 0x0053d6ff];
     expect([30, 50, 50.5, 70, 70.5, 90, 90.5, 100].map(at)).toEqual([low, low, mid, mid, high, high, top, top]);
