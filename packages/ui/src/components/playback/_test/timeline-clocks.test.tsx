@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame, render } from '../../../dom/index.js';
 import { classes } from '../_generated/playback.module.css.js';
 import { axeViolations } from '../../../testing/axe.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import {
   Durationless,
   laneCount,
@@ -436,6 +437,33 @@ describe('on the host’s columns', () => {
     ]);
     expect(controls.children[1].hasAttribute('data-play')).toBe(true);
     c.dispose();
+  });
+
+  it('`controls: start` lays the controls cell from its start, play not centred: what follows play counts once', () => {
+    const remove = applyGeneratedSheet(join(import.meta.dirname, '../_generated/playback.module.css.ts'));
+    try {
+      const c = new Timeline({ count: 10 });
+      const el = mount(() => (
+        <div>
+          <TimelineRow model={c} label="Frames" columns="host" />
+          <TimelineRow
+            model={c}
+            label="Frames"
+            columns="host"
+            controls="start"
+            actions={() => <button type="button" aria-label="Trace" />}
+          />
+        </div>
+      ));
+      const [centred, start] = [...el.querySelectorAll<HTMLElement>('[data-cell=controls]')];
+      expect(getComputedStyle(centred).gridTemplateColumns).toBe('1fr auto 1fr');
+      expect(start.closest<HTMLElement>('[data-row]')!.dataset.controls).toBe('start');
+      expect(getComputedStyle(start).gridTemplateColumns).toBe('auto auto auto');
+      expect(getComputedStyle(start).justifyContent).toBe('start');
+      c.dispose();
+    } finally {
+      remove();
+    }
   });
 
   it('a durationless row and a row with no clock take them too', () => {

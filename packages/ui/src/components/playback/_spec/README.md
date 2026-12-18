@@ -137,7 +137,9 @@ story's scenes, a recording's frames, a spin) is the app's.
   the row's. A row is one line of the grid (its cells on its first row: each names its column only, and a sparse
   placement would wrap a cell written before an earlier column's). Its play is at the controls column's centre, what
   comes before it (previous) at its left and after it (next, the speed, the lanes' button, the host's) at its right, so
-  every row's play is on one line down the grid.
+  every row's play is on one line down the grid. With `controls: 'start'` the cell lays its parts at their widths from the column's start,
+  play not centred. Why: centring counts what comes after play again before it, so a host's wide actions after play
+  took twice their width and crushed the track.
 - **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
   the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
   `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote
