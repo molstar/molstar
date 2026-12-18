@@ -72,6 +72,56 @@ describe('input-observer in a shadow root', () => {
   });
 });
 
+describe('input-observer keys held and let go', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  /** An observer on an element with the pointer over it, and a field beside it. */
+  function keys() {
+    const element = document.createElement('div');
+    const field = document.createElement('input');
+    document.body.append(element, field);
+    element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const observer = InputObserver.fromElement(element);
+    element.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 10, bubbles: true }));
+    const ups: string[] = [];
+    observer.keyUp.subscribe((k) => ups.push(`${k.code}:${k.key}`));
+    return { element, field, observer, ups };
+  }
+  const key = (type: string, code: string, k: string) => new KeyboardEvent(type, { code, key: k, bubbles: true });
+
+  it('a key pressed on the element and let go in a field is heard let go, by its code (Shift’s R for r)', () => {
+    const { element, field, observer, ups } = keys();
+    element.dispatchEvent(key('keydown', 'KeyR', 'r'));
+    field.dispatchEvent(key('keyup', 'KeyR', 'R'));
+    expect(ups).toEqual(['KeyR:R']);
+    // let go once: its next keyup in the field is a field's
+    field.dispatchEvent(key('keyup', 'KeyR', 'r'));
+    expect(ups).toEqual(['KeyR:R']);
+    observer.dispose();
+  });
+
+  it('a keyup in a field for a key never pressed on the element is not heard', () => {
+    const { field, observer, ups } = keys();
+    field.dispatchEvent(key('keydown', 'KeyP', 'p'));
+    field.dispatchEvent(key('keyup', 'KeyP', 'p'));
+    expect(ups).toEqual([]);
+    observer.dispose();
+  });
+
+  it('the window’s blur lets every held key go, once', () => {
+    const { element, observer, ups } = keys();
+    element.dispatchEvent(key('keydown', 'KeyW', 'w'));
+    element.dispatchEvent(key('keydown', 'KeyA', 'a'));
+    window.dispatchEvent(new Event('blur'));
+    expect(ups).toEqual(['KeyW:w', 'KeyA:a']);
+    window.dispatchEvent(new Event('blur'));
+    expect(ups).toEqual(['KeyW:w', 'KeyA:a']);
+    observer.dispose();
+  });
+});
+
 describe('input-observer click slop', () => {
   afterEach(() => {
     document.body.innerHTML = '';
