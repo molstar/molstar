@@ -726,6 +726,52 @@
   }
 }
 
+/* A pane as long as its content across its side (shell §2.1): at the side's start, its header and content's length
+   (laid out, never measured) or the length the person keeps (`--msui-shell-across`), at most the side's; the rest of the
+   side is the content's (the region's tree takes no pointer there). */
+.node[data-across="height"] {
+  align-self: flex-start;
+  height: var(--msui-shell-across, auto);
+  max-height: 100%;
+}
+
+.node[data-across="width"] {
+  align-self: flex-start;
+  width: var(--msui-shell-across, auto);
+  max-width: 100%;
+}
+
+/* Its bar at the free end: the length kept by a drag, fitted again by a double-click. */
+.acrossBar {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  background: transparent;
+  touch-action: none;
+}
+
+.node[data-across] > .group {
+  position: relative;
+}
+
+.node[data-across="height"] > .group > .acrossBar:not([hidden]) {
+  display: block;
+  left: 0;
+  right: 0;
+  bottom: calc(-0.5 * var(--msui-shell-splitter));
+  height: var(--msui-shell-splitter);
+  cursor: row-resize;
+}
+
+.node[data-across="width"] > .group > .acrossBar:not([hidden]) {
+  display: block;
+  top: 0;
+  bottom: 0;
+  right: calc(-0.5 * var(--msui-shell-splitter));
+  width: var(--msui-shell-splitter);
+  cursor: col-resize;
+}
+
 /* A splitter: a hit area over the boundary between a sized node and the one before or after it; only on a sized node
    (the one that takes the rest has none), on its side toward that one (`data-at` on the node, written in place). */
 .node:not([data-at]) > .splitter {

@@ -400,6 +400,19 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   where given, else the one size, else 40 % (`BesideShare`); a stage view shown at its home too. A share given before
   the main area is measured is taken again at its first size (placed or shown at its home), so it follows the window it
   opens in. Why: a view short below and wide at the right, a share that follows the window.
+- **A pane as long as its content** (`region.across?: 'whole' | 'content'`, default `whole`; `acrossAxis`,
+  `pane-across.ts`): with `content`, while the view is its pane's active view, the pane's node is laid out at its header
+  and content's length across its side (its height at the left or right, its width at the top or bottom), at the side's
+  start, at most the side's (`data-across`, the axis: laid out by the style, never measured; a view whose content
+  follows its pane's height says `whole`). Only a pane beside the content alone along its side (its split holds the
+  content; not split with another pane, not a grid's cell), not while a pane is maximized; anywhere else it takes what
+  its split gives. The rest of the side is the content's: under `over` the content shows there and takes the pointer,
+  under `beside` the region's ground. The rectangles (`free`, `contentRect`, the insets) still count the whole side.
+  **The person keeps a length** (`GroupNode.across`, `resizeAcross(group, px | undefined)`): the pane's bar at its free
+  end (a `separator`: a drag, one undo step; the arrows, 16 px, 64 with Shift), at least `MinAcrossSize` (56: a header
+  and a row), at most the side's; a double-click on it fits again (`undefined`); saved with the layout. Its splitter
+  along is as long as the pane. Why: a view short across (a square plot) left the rest of its pane an empty surface over
+  the content; a property of the view, never of a `place` call, as `overSize`.
 - **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
   Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
   each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement

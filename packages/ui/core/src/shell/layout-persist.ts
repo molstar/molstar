@@ -85,7 +85,8 @@ function validNode(v: unknown, depth: number): LayoutNode | undefined {
       return undefined;
     // the shell's fold is never kept (shell §3.3, the crowded rule): read as open
     const by = fold?.by === 'shell' ? undefined : (fold?.by as 'person' | 'part' | undefined);
-    return clean({ kind: 'group' as const, id: v.id, views, active, fold: by && { by }, size });
+    const across = typeof v.across === 'number' && v.across > 0 ? Math.round(v.across) : undefined;
+    return clean({ kind: 'group' as const, id: v.id, views, active, fold: by && { by }, size, across });
   }
   if (v.kind === 'split' && (v.dir === 'row' || v.dir === 'column') && Array.isArray(v.children)) {
     if (v.grid !== undefined && typeof v.grid !== 'boolean') return undefined;

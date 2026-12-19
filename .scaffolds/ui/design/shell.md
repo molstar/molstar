@@ -69,6 +69,15 @@ it. An app keeps its content, its tools, its views, its words and where it store
 - **Pointer**: in `over`, the shell's layout box takes no pointer except its parts (groups, splitters, edges, headers,
   windows, the rail); the main area under it takes the rest.
 
+- **A pane as long as its content across its side** (`region.across: 'content'`, the view's): a pane beside the content
+  alone along its side is laid out at its header and content's length at the side's start, the rest of the side the
+  content's (under `over` the content shows and takes the pointer there; under `beside` the ground); the rectangles
+  still count the whole side. The person keeps a length by the pane's bar at its free end (one undo step, saved), and a
+  double-click fits it again. Why: a square plot beside a tall content left an empty surface over it. Rejected: the pane
+  laid over the content (that is the over view: one at a time, no splitter, no pane menu), the app sizing the pane
+  across (no such size; every app would measure what the layout can lay out), fitted by default (a list that follows its
+  pane would shrink to its first rows).
+
 ### D2. Folding in place
 
 - **A fold is a state of a docked group** (`GroupNode.fold?: { by: 'person' | 'part' }`, the existing `collapsed`

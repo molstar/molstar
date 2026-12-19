@@ -141,6 +141,14 @@ export class ShellRegion extends ShellPresentation {
     this.#p.act(options, () => this.#p.sizing().resize(nodeId, size), true);
   }
 
+  /**
+   * A pane's length across its side the person keeps (shell §2.1, A pane as long as its content), px, at least
+   * `MinAcrossSize` and at most the side's; `undefined` fits it to its content again. One undo step for the person.
+   */
+  resizeAcross(groupId: string, px: number | undefined, options?: ActOptions): void {
+    this.#p.act(options, () => this.#p.sizing().resizeAcross(groupId, px), true);
+  }
+
   /** `auto`'s mode follows this (the shell's own width, px). */
   setWidth(width: number): void {
     this.#p.sizing().setWidth(width);

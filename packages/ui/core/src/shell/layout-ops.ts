@@ -16,6 +16,7 @@ import {
   type GroupNode,
   type Home,
   type LayoutNode,
+  MinAcrossSize,
   MinBandSize,
   MinGroupSize,
   MinPaneSize,
@@ -302,6 +303,17 @@ export function setGroupState(
 /** A group folded (`fold`: by whom, shell §2, Folds) or opened (undefined); every docked group folds (shell §3.3). */
 export function setFold(layout: ShellLayout, groupId: string, fold: GroupFold | undefined): ShellLayout {
   return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, fold } : g)));
+}
+
+/** A pane's kept length across its side (shell §2.1, A pane as long as its content): at least `MinAcrossSize`; none fits. */
+export function setAcross(layout: ShellLayout, groupId: string, px: number | undefined): ShellLayout {
+  const across = px === undefined ? undefined : Math.max(MinAcrossSize, Math.round(px));
+  return mapGroups(layout, (g) => {
+    if (g.id !== groupId || g.across === across) return g;
+    if (across !== undefined) return { ...g, across };
+    const { across: _, ...rest } = g;
+    return rest;
+  });
 }
 
 /**

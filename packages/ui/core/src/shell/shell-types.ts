@@ -266,6 +266,12 @@ export interface ShellViewDef {
     readonly side?: StageSide;
     /** One size, or one a side (shell §2.1, A placed view's size by side): a side's where given, else the one, else 40 %. */
     readonly size?: RegionSize | Partial<Record<StageSide, RegionSize>>;
+    /**
+     * Its pane's length across its side (shell §2.1, A pane as long as its content): `whole` (default), the side's; or
+     * `content`, its header and content's, at the side's start, the rest of the side the content's. Only for a pane
+     * beside the content alone along its side (not split with another, not a grid's cell), not while maximized.
+     */
+    readonly across?: 'whole' | 'content';
   };
   /** Where it may be placed on the stage, and what it refuses with its reason (`ShellModel.place`, shell §2.1). */
   readonly placements?: ViewPlacements;

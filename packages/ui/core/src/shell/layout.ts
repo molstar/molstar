@@ -28,6 +28,7 @@ export {
   RightGroup,
   MinGroupSize,
   MinPaneSize,
+  MinAcrossSize,
   MinMainSize,
   RailWidth,
   DefaultGroupSize,
@@ -45,6 +46,7 @@ export {
   defaultLayout,
 } from './layout-types.js';
 export { containsLeaf } from './layout-tree.js';
+export { acrossAxis } from './pane-across.js';
 export {
   type LayoutIndex,
   layoutIndex,
@@ -77,6 +79,7 @@ export {
   setGroupState,
   setFold,
   resizeNode,
+  setAcross,
   setSizes,
   gridPeers,
   arrangeGrid,

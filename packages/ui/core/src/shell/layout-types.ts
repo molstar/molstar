@@ -33,6 +33,11 @@ export interface GroupNode {
   readonly fold?: GroupFold;
   /** Its size along its parent split, px; undefined: it takes the rest. */
   readonly size?: number;
+  /**
+   * A pane's length across its side the person keeps (px; shell §2.1, A pane as long as its content), for a view whose
+   * pane fits its content; undefined: it fits.
+   */
+  readonly across?: number;
 }
 
 /** How a band lies on the content (shell §2.1, Bands): over it (the content keeps its size), or pushing it (a pane). */
@@ -127,6 +132,9 @@ export const MinGroupSize = 180;
  * not a panel.
  */
 export const MinPaneSize = 64;
+
+/** A pane's least kept length across its side (shell §2.1, A pane as long as its content): a header and a row (px). */
+export const MinAcrossSize = 56;
 
 /** The least width the main area keeps when docked sizes grow (px). */
 export const MinMainSize = 240;
