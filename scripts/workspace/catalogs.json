@@ -2,7 +2,7 @@
   "layers": [
     "@molstar/core",
     "@molstar/io",
-    "@molstar/query-language",
+    "@molstar/struct-query-language",
     "@molstar/model",
     "@molstar/graphics",
     "@molstar/engine",
@@ -14,7 +14,7 @@
     "packages/graphics/src/repr/volume/catalog.ts",
     "packages/graphics/src/theme/color/catalog.ts",
     "packages/graphics/src/theme/size/catalog.ts",
-    "packages/query-language/src/transpilers/all.ts",
+    "packages/struct/query-language/src/transpilers/all.ts",
     "packages/mvs/runtime/src/registry.ts",
     "packages/engine/core/src/behavior.ts",
     "packages/engine/core/src/behavior/dynamic/custom-props.ts",

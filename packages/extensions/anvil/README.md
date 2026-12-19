@@ -9,7 +9,7 @@ plugin behavior and lazy Struct* entries, `@molstar/anvil-extension/struct-plugi
 ## Install
 
 ```sh
-npm install @molstar/anvil-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/model@dev @molstar/engine@dev @molstar/query-language@dev
+npm install @molstar/anvil-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/model@dev @molstar/engine@dev @molstar/struct-query-language@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

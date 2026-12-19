@@ -5,7 +5,7 @@
  */
 
 import { CIF } from '@molstar/io/reader/cif';
-import { MolScriptBuilder as B } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as B } from '@molstar/struct-query-language/language/builder';
 import { describe, expect, it } from 'vitest';
 import { trajectoryFromMmCIF } from '../../../../formats/structure/mmcif.js';
 import { Script } from '../../../../script/script.js';

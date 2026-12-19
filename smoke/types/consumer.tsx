@@ -11,8 +11,8 @@ import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import type { ExternalModules } from '@molstar/engine-headless/screenshot';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { MolScriptBuilder as B, compileScript } from '@molstar/mvs-builder/molql';
-import type { Expression } from '@molstar/query-language/language/expression';
-import { SymbolMap } from '@molstar/query-language/language/symbol-table';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
+import { SymbolMap } from '@molstar/struct-query-language/language/symbol-table';
 
 const color: number = Color(0xff0000);
 const task: Task<number> = Task.create('types smoke', async () => 1);

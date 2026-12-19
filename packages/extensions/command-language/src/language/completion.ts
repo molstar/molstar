@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { all as PymolSymbols } from '@molstar/query-language/transpilers/pymol/symbols';
-import { all as VmdSymbols } from '@molstar/query-language/transpilers/vmd/symbols';
+import { all as PymolSymbols } from '@molstar/struct-query-language/transpilers/pymol/symbols';
+import { all as VmdSymbols } from '@molstar/struct-query-language/transpilers/vmd/symbols';
 import { PymolColorNames, pymolColor, VmdColorIds, vmdColor } from './colors.js';
 import type { ScriptEnv } from './env.js';
 import type { Dialect } from './ir.js';

@@ -76,7 +76,7 @@ per structure (`1CBS · A:12-40`, `4HHB · A:12-40`), so a person picks before r
   (`StructFeature.targets.keywords`: `membrane-residues`, `clashes`). A keyword an extension owns is unknown when the
   extension is not composed (`not-found`, naming the extension when the session says it).
 - **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; PyMOL, VMD and Jmol come
-  from `@molstar/query-language`'s transpilers as features, so a minimal plugin carries none.
+  from `@molstar/struct-query-language`'s transpilers as features, so a minimal plugin carries none.
 - **The default language** of typed query text (`config.targets.defaultLanguage`) is **PyMOL** in the default
   composition and MolScript in the minimal one (the only one it carries). Why: typed text is what people already know
   (PyMOL's selection syntax is the most widely typed in structural biology); MolScript stays the form every language

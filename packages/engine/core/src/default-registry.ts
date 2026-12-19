@@ -7,7 +7,7 @@
 
 import { DefaultEffects } from '@molstar/engine/registry/effects';
 import { DefaultPasses } from '@molstar/engine/registry/passes';
-import '@molstar/query-language/transpilers/all';
+import '@molstar/struct-query-language/transpilers/all';
 import '@molstar/engine/state/transforms/catalog';
 import type { ColorTheme } from '@molstar/graphics/theme/color';
 import type { SizeTheme } from '@molstar/graphics/theme/size';

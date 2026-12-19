@@ -6,7 +6,7 @@
  */
 
 import type { CCDFormat } from '@molstar/model/formats/structure/mmcif';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { Bonds, Loaded, Removals } from './extension.js';
 

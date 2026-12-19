@@ -19,7 +19,7 @@ import {
 import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { focusEntryLoci } from '@molstar/engine/state/manager/structure/focus';
 import { StructureFocusRepresentationName } from './structure-focus-representation/id.js';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { StateObjectCell, StateSelection, StateTransform } from '@molstar/core/state';
 import { UniformSizeThemeProvider } from '@molstar/graphics/theme/size/uniform';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

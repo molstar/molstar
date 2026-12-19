@@ -24,7 +24,7 @@ import { PluginContext } from '@molstar/engine/context';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { StructureSelectionQuery, StructureSelectionCategory } from '@molstar/engine/state/queries/structure/query';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import type { GenericRepresentationRef } from '@molstar/engine/state/manager/structure/hierarchy-state';
 
 const Tag = MembraneOrientation.Tag;

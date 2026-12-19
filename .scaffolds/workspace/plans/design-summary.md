@@ -117,7 +117,7 @@ scripts, with compiled-JS smoke tests.
 ## MolViewSpec
 
 `@molstar/mvs-builder` owns the schema, builder, MVSJ/MVSX serialization/validation, and validation/schema CLIs. It
-depends on the standalone `@molstar/query-language` package. `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and
+depends on the standalone `@molstar/struct-query-language` package. `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and
 `compileScript` for MolScript, PyMOL, VMD, and Jmol. Validation checks syntax and callable/argument names against symbol
 tables without the molecular query runtime; custom vocabularies use an explicit lookup. See the
 [MolQL design](design-architecture.md#72-molql-builder-and-validation-design). Replacing molviewspec-ts / JSR

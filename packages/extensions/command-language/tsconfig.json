@@ -12,7 +12,7 @@
       "path": "../../../packages/core"
     },
     {
-      "path": "../../../packages/query-language"
+      "path": "../../../packages/struct/query-language"
     },
     {
       "path": "../../../packages/model"

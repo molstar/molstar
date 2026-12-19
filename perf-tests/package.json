@@ -31,7 +31,7 @@
     "@molstar/model": "workspace:^",
     "@molstar/pdbe-extension": "workspace:^",
     "@molstar/engine": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@molstar/structure-info-cli": "workspace:^",
     "@types/benchmark": "catalog:",
     "@types/node": "catalog:",

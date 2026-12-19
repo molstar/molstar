@@ -175,12 +175,12 @@ only want the default UI parts import `DefaultPluginUIComponents()` and `Default
 
 #### Script languages
 
-PyMOL, VMD, and Jmol are no longer enabled implicitly. Import `@molstar/query-language/transpilers/pymol`, `.../vmd`,
-`.../jmol`, or `@molstar/query-language/transpilers/all` to enable a language; the default plugin spec and the Viewer
+PyMOL, VMD, and Jmol are no longer enabled implicitly. Import `@molstar/struct-query-language/transpilers/pymol`, `.../vmd`,
+`.../jmol`, or `@molstar/struct-query-language/transpilers/all` to enable a language; the default plugin spec and the Viewer
 import `all`. Using a language that was not imported throws `Script language '<x>' is not available in this build`.
 `mol-script` is always available. `Script.getAvailableLanguages()` returns `mol-script` plus the registered languages,
 and the script-language select in the plugin UI lists only those. The `_transpiler` object exported by `transpilers/all`
-is removed; after enabling the language, call `parse(language, text)` from `@molstar/query-language/transpile` (or
+is removed; after enabling the language, call `parse(language, text)` from `@molstar/struct-query-language/transpile` (or
 `Script.toExpression`), or import `transpiler` from `.../transpilers/<lang>/parser` directly.
 
 #### Data format providers
@@ -1624,12 +1624,12 @@ applied after an options change follows the options.
 ### Standalone MolQL validation
 
 The standalone builder and `mvs-validate` validate MolQL syntax, callable names, and argument names against
-`@molstar/query-language` symbol tables without loading the molecular query runtime. Unknown callable names fail
+`@molstar/struct-query-language` symbol tables without loading the molecular query runtime. Unknown callable names fail
 standalone validation by default; custom definitions can be supplied to `MVSData.validationIssues`/`isValid` through
 `getMolQLSymbol`. Runtime validation also checks executable compilation.
 
 `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and `compileScript` for MolScript, PyMOL, VMD, and Jmol text.
-Language-only imports moved to `@molstar/query-language`; executable compiler/runtime functionality remains under
+Language-only imports moved to `@molstar/struct-query-language`; executable compiler/runtime functionality remains under
 `@molstar/model/script/...`. See [the detailed migration notes](#standalone-query-language-and-mvs-molql-validation).
 
 The `@molstar/mvs/behavior-id` constants keep the existing `molviewspec` name and `ms-plugin.molviewspec` transformer
@@ -1638,12 +1638,12 @@ ID; the loader checks that stable ID without importing the behavior module. Seri
 ### Standalone query language and MVS MolQL validation
 
 Language modules (`language/*`, `script/*`, `transpile`, and `transpilers/*`) move from `@molstar/model/script` to the
-corresponding `@molstar/query-language` subpaths. Molecular `Script` operations and `runtime/query/*` remain in model.
-The text-only `@molstar/query-language/script` API provides `toExpression` and explicit language registration without
+corresponding `@molstar/struct-query-language` subpaths. Molecular `Script` operations and `runtime/query/*` remain in model.
+The text-only `@molstar/struct-query-language/script` API provides `toExpression` and explicit language registration without
 molecular imports. Existing serialized symbol IDs are unchanged.
 
 The duplicated `@molstar/mvs-builder/expression` module is removed. Import the canonical `Expression` from
-`@molstar/query-language/language/expression`. MVS authoring gains `@molstar/mvs-builder/molql`, exporting
+`@molstar/struct-query-language/language/expression`. MVS authoring gains `@molstar/mvs-builder/molql`, exporting
 `MolScriptBuilder` and `compileScript(language, source)` for MolScript, PyMOL, VMD, and Jmol. This facade requires no
 registration imports and does not modify the plugin's language registry.
 

@@ -515,7 +515,7 @@ default), `live` (`selection`, `focus`).
   does not move the structure's version). Why: a command's `check` resolves synchronously; attaching is an async
   computation (DSSP).
 - **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; `QueryLanguages` brings PyMOL,
-  VMD and Jmol from `@molstar/query-language`'s transpilers, a chunk of their own its `init` loads (at creation, not at
+  VMD and Jmol from `@molstar/struct-query-language`'s transpilers, a chunk of their own its `init` loads (at creation, not at
   the first query: reading a target is synchronous, a command's `check` reads it), so a minimal plugin carries none and
   MolScript (`src/selection/molscript.ts`) imports no transpiler. The default language
   (`config.targets.defaultLanguage`, `pymol`) falls back to MolScript where it is not composed. PyMOL text may name a

@@ -7,11 +7,14 @@
 // MolScript, the built-in query language (plugin › Targets › Resolution), and what every language's compile shares:
 // text compiled when read, never run, an error with where it is (EC-5). Imports no transpiler.
 
-import type { Expression } from '@molstar/query-language/language/expression';
-import { parseMolScript } from '@molstar/query-language/language/parser';
-import { SymbolMap as MolQLSymbols } from '@molstar/query-language/language/symbol-table';
-import { expressionValidationIssues } from '@molstar/query-language/language/validation';
-import { SymbolMap as MolScriptSymbols, transpileMolScript } from '@molstar/query-language/script/mol-script/symbols';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
+import { parseMolScript } from '@molstar/struct-query-language/language/parser';
+import { SymbolMap as MolQLSymbols } from '@molstar/struct-query-language/language/symbol-table';
+import { expressionValidationIssues } from '@molstar/struct-query-language/language/validation';
+import {
+  SymbolMap as MolScriptSymbols,
+  transpileMolScript,
+} from '@molstar/struct-query-language/script/mol-script/symbols';
 import type { QueryLanguageEntry, ScriptExpression } from './types.js';
 
 /** The parsers' `line L column C` as an offset into `text`. */

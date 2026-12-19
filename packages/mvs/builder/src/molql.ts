@@ -5,5 +5,5 @@
  */
 
 /** MolQL authoring API. Text compilation supports MolScript, PyMOL, VMD, and Jmol without a molecular runtime. */
-export { MolScriptBuilder } from '@molstar/query-language/language/builder';
-export { compileScript } from '@molstar/query-language/compile';
+export { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
+export { compileScript } from '@molstar/struct-query-language/compile';

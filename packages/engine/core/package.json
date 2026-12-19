@@ -60,7 +60,7 @@
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@types/webxr": "catalog:",
     "immutable": "catalog:",
     "rxjs": "catalog:",

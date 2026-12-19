@@ -18,7 +18,7 @@
       "path": "../../model"
     },
     {
-      "path": "../../query-language"
+      "path": "../../struct/query-language"
     },
     {
       "path": "../../io"

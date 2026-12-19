@@ -9,7 +9,7 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     {
-      "path": "../../query-language"
+      "path": "../../struct/query-language"
     }
   ]
 }

@@ -16,7 +16,7 @@ import { densityFitLabel, geometryQualityLabel, randomCoilIndexLabel } from './l
 import { DensityFitColorThemeProvider } from './color/density-fit.js';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { StructureSelectionQuery, StructureSelectionCategory } from '@molstar/engine/state/queries/structure/query';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { Task } from '@molstar/core/task';
 import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
 import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';

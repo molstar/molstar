@@ -23,7 +23,7 @@ import { Viewport, ViewportControls } from '@molstar/plugin-ui-v5/viewport';
 import { PluginCommands } from '@molstar/engine/commands';
 import { PluginConfig } from '@molstar/engine/config';
 import { PluginContext } from '@molstar/engine/context';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { StateObjectRef } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';
 import { Material } from '@molstar/core/util/material';

@@ -20,7 +20,7 @@
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
     "@molstar/engine": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
     "tslib": "catalog:"

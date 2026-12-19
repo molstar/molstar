@@ -64,7 +64,7 @@
   "dependencies": {
     "@molstar/core": "workspace:^",
     "@molstar/io": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "immutable": "catalog:",
     "tslib": "catalog:"
   },

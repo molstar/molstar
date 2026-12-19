@@ -34,7 +34,7 @@ import { StructureQueryHelper } from '@molstar/engine/state/helpers/structure-qu
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { PluginContext } from '@molstar/engine/context';
 import { ShapeRepresentation } from '@molstar/graphics/repr/shape/representation';
-import { Expression } from '@molstar/query-language/language/expression';
+import { Expression } from '@molstar/struct-query-language/language/expression';
 import { StateObject, StateTransformer } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import { round } from '@molstar/core/util';

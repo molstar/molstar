@@ -29,7 +29,7 @@ decisions the code follows; paths without a package prefix are relative to `pack
   An unresolved string throws. A preset statically imports the providers it runs and brings them in its entry; policy
   (the preset a format applies after loading) goes through config.
 - **Script languages** other than MolScript register by importing their transpiler
-  (`@molstar/query-language/transpilers/<lang>`); nothing about them goes in the spec.
+  (`@molstar/struct-query-language/transpilers/<lang>`); nothing about them goes in the spec.
 
 ### 1.2 Transformers
 

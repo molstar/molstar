@@ -3,13 +3,13 @@
 Mol* extension that runs PyMOL and VMD commands in Struct*
 
 Lets people type PyMOL or VMD commands (`show sticks, ligand`, `mol addrep top`) in Struct*, doing the same thing in
-Mol* or saying that it cannot. The language layer imports only `@molstar/core` and `@molstar/query-language`. Entries:
+Mol* or saying that it cannot. The language layer imports only `@molstar/core` and `@molstar/struct-query-language`. Entries:
 `/struct-plugin`, `/struct-viewer` and `/struct/console-view`.
 
 ## Install
 
 ```sh
-npm install @molstar/command-language-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/model@dev @molstar/engine@dev @molstar/query-language@dev
+npm install @molstar/command-language-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/model@dev @molstar/engine@dev @molstar/struct-query-language@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

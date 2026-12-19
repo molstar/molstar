@@ -1994,7 +1994,7 @@ Measured on 1tup copied into one model (`tests/src/pipeline`, PR #1997): 1.1M at
 - `plugin.register(entry)` registers an entry at run time and returns an undo; registries count registrations by
   provider and reject a different provider under a registered name
 - Presets resolve by id or an optional `alias`; the built-in short names (`'default'`, `'auto'`, ...) are aliases
-- Script languages other than MolScript are enabled by importing `@molstar/query-language/transpilers/<lang>` (or `all`)
+- Script languages other than MolScript are enabled by importing `@molstar/struct-query-language/transpilers/<lang>` (or `all`)
 - Snapshot loading checks all transformer ids before changing state; unregistered representation and theme names fall
   back to the registry default with a warning
 - `@molstar/plugin-ui-v5/default-ui` has the registry-free UI defaults that `DefaultPluginUISpec()` is composed from
@@ -2260,7 +2260,7 @@ allocating 72 → 4.2 GB.
 
 ### Standalone MolQL and MVS authoring
 
-- [Breaking] Language builders, symbol tables, text parsers, and transpilers move to `@molstar/query-language`;
+- [Breaking] Language builders, symbol tables, text parsers, and transpilers move to `@molstar/struct-query-language`;
   executable query compilation and molecular `Script` operations stay in model
 - `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and `compileScript` for MolScript, PyMOL, VMD, and Jmol,
   without loading the molecular query runtime or requiring plugin language registration
@@ -2268,7 +2268,7 @@ allocating 72 → 4.2 GB.
   names using symbol-definition tables; custom vocabularies use an explicit lookup
 - `mvs-validate` reports file/expression paths and continues checking later inputs after malformed JSON or file errors
 - [Breaking] Remove the duplicate `@molstar/mvs-builder/expression` module; use
-  `@molstar/query-language/language/expression`
+  `@molstar/struct-query-language/language/expression`
 
 ### Fixes
 

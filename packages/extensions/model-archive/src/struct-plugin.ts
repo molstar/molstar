@@ -13,8 +13,8 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { LazyStructExtension } from '@molstar/struct-plugin';
 import { autoPreset, CommonPresetParams } from '@molstar/struct-plugin/features/look/presets';
 import { hasConfidenceScore } from '@molstar/struct-plugin/models/look-facts';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import { Expression } from '@molstar/query-language/language/expression';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import { Expression } from '@molstar/struct-query-language/language/expression';
 import type { TargetKeyword } from '@molstar/struct-plugin/selection/types';
 import { Model } from '@molstar/model/model/structure/model';
 import { PaeListing } from './struct/listing.js';

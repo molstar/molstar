@@ -11,7 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MVSData } from '@molstar/mvs-builder';
 import { MolScriptBuilder as B, compileScript } from '@molstar/mvs-builder/molql';
-import { expressionValidationIssues } from '@molstar/query-language/language/validation';
+import { expressionValidationIssues } from '@molstar/struct-query-language/language/validation';
 
 const require = createRequire(import.meta.url);
 for (const name of [

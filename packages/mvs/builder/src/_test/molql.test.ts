@@ -9,10 +9,10 @@ import { MVSData } from '../mvs-data.js';
 import { MolScriptBuilder as B, compileScript } from '../molql.js';
 import { molQLValidationIssues } from '../molql-validation.js';
 import { MolQLExpressionT } from '../tree/mvs/param-types.js';
-import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
-import { SymbolMap } from '@molstar/query-language/language/symbol-table';
-import { Type } from '@molstar/query-language/language/type';
-import type { Expression } from '@molstar/query-language/language/expression';
+import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
+import { SymbolMap } from '@molstar/struct-query-language/language/symbol-table';
+import { Type } from '@molstar/struct-query-language/language/type';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 
 function state(expression: Expression) {
   const builder = MVSData.createBuilder();

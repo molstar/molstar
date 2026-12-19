@@ -40,7 +40,7 @@
     "@molstar/model": "workspace:^",
     "@molstar/pdbe-extension": "workspace:^",
     "@molstar/engine": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@types/argparse": "catalog:",
     "@types/compression": "catalog:",
     "@types/express": "catalog:",

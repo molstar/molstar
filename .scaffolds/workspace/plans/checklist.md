@@ -54,7 +54,7 @@ Source: [PR #1951 review](https://github.com/molstar/molstar/pull/1951#pullreque
       definition lookup. Argument type, required-argument, and selection-result checks are outside this pass. See the
       [MolQL design](design-architecture.md#72-molql-builder-and-validation-design).
 - [x] Expose `MolScriptBuilder` and `compileScript` through `@molstar/mvs-builder/molql`, backed by the standalone
-      `@molstar/query-language` package. Keep executable molecular compilation/evaluation in model.
+      `@molstar/struct-query-language` package. Keep executable molecular compilation/evaluation in model.
 - [x] Provide text-to-MolQL translation for MolScript, PyMOL, VMD, and Jmol. Preserve explicit per-language and
       all-languages registration for plugin use; keep text parsers out of JSON builder/validation imports. Verify the
       standalone dependency boundary and packed authoring/CLI consumers.

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -12,8 +12,8 @@ import { CifWriter } from '@molstar/io/writer/cif';
 import { Model, type ResidueIndex, Unit, IndexedCustomProperty } from '@molstar/model/model/structure';
 import { residueIdFields } from '@molstar/model/model/structure/export/categories/atom_site';
 import { StructureElement, CifExportContext, Structure } from '@molstar/model/model/structure/structure';
-import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
-import { Type } from '@molstar/query-language/language/type';
+import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
+import { Type } from '@molstar/struct-query-language/language/type';
 import { QuerySymbolRuntime } from '@molstar/model/script/runtime/query/compiler';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { arraySetAdd } from '@molstar/core/util/array';

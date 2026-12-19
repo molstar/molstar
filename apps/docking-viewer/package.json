@@ -41,7 +41,7 @@
     "@molstar/model": "workspace:^",
     "@molstar/engine": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {

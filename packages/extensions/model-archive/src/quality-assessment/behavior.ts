@@ -12,7 +12,7 @@ import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/co
 import { PLDDTConfidenceColorThemeProvider } from './color/plddt.js';
 import { QualityAssessment, QualityAssessmentProvider } from './prop.js';
 import { StructureSelectionCategory, StructureSelectionQuery } from '@molstar/engine/state/queries/structure/query';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { OrderedSet } from '@molstar/core/data/int';
 import { cantorPairing } from '@molstar/core/data/util';
 import { QmeanScoreColorThemeProvider } from './color/qmean.js';

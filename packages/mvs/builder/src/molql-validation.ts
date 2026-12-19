@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { expressionValidationIssues } from '@molstar/query-language/language/validation';
-import type { ExpressionValidationOptions } from '@molstar/query-language/language/validation';
+import { expressionValidationIssues } from '@molstar/struct-query-language/language/validation';
+import type { ExpressionValidationOptions } from '@molstar/struct-query-language/language/validation';
 import type { Tree, TreeSchema } from './tree/generic/tree-schema.js';
 import * as iots from 'io-ts';
 import { PrimitiveFieldTypes } from './tree/generic/field-schema.js';

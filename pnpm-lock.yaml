@@ -561,9 +561,9 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -766,9 +766,6 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../packages/query-language
       '@molstar/rcsb-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/rcsb
@@ -778,6 +775,9 @@ importers:
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../packages/struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../packages/struct/query-language
       '@molstar/struct-viewer':
         specifier: workspace:^
         version: link:../../packages/struct/viewer
@@ -872,9 +872,6 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../packages/query-language
       '@molstar/rcsb-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/rcsb
@@ -887,6 +884,9 @@ importers:
       '@molstar/shader-backgrounds-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/shader-backgrounds
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../packages/struct/query-language
       '@molstar/video-export-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/video-export
@@ -1285,9 +1285,9 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       '@molstar/viewer-v5':
         specifier: workspace:^
         version: link:../../apps/viewer
@@ -1337,9 +1337,9 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -1374,12 +1374,12 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../packages/query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../packages/struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../packages/struct/query-language
       '@molstar/struct-viewer':
         specifier: workspace:^
         version: link:../../packages/struct/viewer
@@ -1719,9 +1719,9 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -1765,9 +1765,9 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -1811,9 +1811,9 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       '@molstar/viewer-v5':
         specifier: workspace:^
         version: link:../../apps/viewer
@@ -1984,9 +1984,9 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../query-language
+        version: link:../../struct/query-language
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
@@ -2111,12 +2111,12 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@molstar/struct-viewer':
         specifier: workspace:^
         version: link:../../struct/viewer
@@ -2154,12 +2154,12 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../plugin-v5/ui
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@molstar/struct-viewer':
         specifier: workspace:^
         version: link:../../struct/viewer
@@ -2247,12 +2247,12 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@molstar/struct-viewer':
         specifier: workspace:^
         version: link:../../struct/viewer
@@ -2361,12 +2361,12 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2586,12 +2586,12 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../plugin-v5/ui
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@molstar/struct-viewer':
         specifier: workspace:^
         version: link:../../struct/viewer
@@ -2672,12 +2672,12 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2706,12 +2706,12 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2894,9 +2894,9 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../plugin-v5/ui
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../query-language
+        version: link:../../struct/query-language
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -3021,12 +3021,12 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../struct/query-language
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -3132,9 +3132,9 @@ importers:
       '@molstar/io':
         specifier: workspace:^
         version: link:../io
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../query-language
+        version: link:../struct/query-language
       immutable:
         specifier: 'catalog:'
         version: 5.1.9
@@ -3154,9 +3154,9 @@ importers:
 
   packages/mvs/builder:
     dependencies:
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../query-language
+        version: link:../../struct/query-language
       '@types/argparse':
         specifier: 'catalog:'
         version: 2.0.17
@@ -3206,9 +3206,9 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../builder
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../query-language
+        version: link:../../struct/query-language
       fp-ts:
         specifier: 'catalog:'
         version: 2.16.11
@@ -3277,25 +3277,6 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 18.3.1(react@18.3.1)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
-  packages/query-language:
-    dependencies:
-      '@molstar/core':
-        specifier: workspace:^
-        version: link:../core
-      tslib:
-        specifier: 'catalog:'
-        version: 2.8.1
-    devDependencies:
-      '@types/node':
-        specifier: 22.20.1
-        version: 22.20.1
-      '@types/webxr':
-        specifier: 'catalog:'
-        version: 0.5.24
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -3484,12 +3465,12 @@ importers:
       '@molstar/mvs':
         specifier: workspace:^
         version: link:../../mvs/runtime
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/seq-viewer':
         specifier: workspace:^
         version: link:../../seq/viewer
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../query-language
       '@molstar/ui':
         specifier: workspace:^
         version: link:../../ui
@@ -3518,6 +3499,25 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.5(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
+
+  packages/struct/query-language:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../core
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   packages/struct/storybook:
     dependencies:
@@ -3578,9 +3578,6 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../plugin-v5/ui
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
       '@molstar/rcsb-extension':
         specifier: workspace:^
         version: link:../../extensions/rcsb
@@ -3590,6 +3587,9 @@ importers:
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../plugin
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../query-language
       '@molstar/struct-viewer':
         specifier: workspace:^
         version: link:../viewer
@@ -3737,9 +3737,9 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../packages/extensions/pdbe
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../packages/query-language
+        version: link:../packages/struct/query-language
       '@molstar/structure-info-cli':
         specifier: workspace:^
         version: link:../cli/structure-info
@@ -3829,9 +3829,9 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       '@types/argparse':
         specifier: 'catalog:'
         version: 2.0.17
@@ -3887,9 +3887,9 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/pdbe
-      '@molstar/query-language':
+      '@molstar/struct-query-language':
         specifier: workspace:^
-        version: link:../../packages/query-language
+        version: link:../../packages/struct/query-language
       '@types/argparse':
         specifier: 'catalog:'
         version: 2.0.17
@@ -4110,12 +4110,12 @@ importers:
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../packages/plugin-v5/ui
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../packages/query-language
       '@molstar/screen-effects-extension':
         specifier: workspace:^
         version: link:../packages/extensions/screen-effects
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../packages/struct/query-language
       '@molstar/video-export-extension':
         specifier: workspace:^
         version: link:../packages/extensions/video-export

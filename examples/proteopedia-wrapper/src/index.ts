@@ -31,7 +31,7 @@ import {
 } from '@molstar/engine/behavior/dynamic/volume-streaming/transformers';
 import { PluginCommands } from '@molstar/engine/commands';
 import { PluginState } from '@molstar/engine/state';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { StateBuilder, StateObject, StateSelection } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';

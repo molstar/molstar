@@ -7,7 +7,7 @@
  * @author Adam Midlik <midlik@gmail.com>
  */
 
-import '@molstar/query-language/transpilers/all';
+import '@molstar/struct-query-language/transpilers/all';
 import type { MVSLoadOptions } from '@molstar/mvs/load';
 import { applyStructureInteractivity, type StructureInteractivityOptions } from '@molstar/viewer-v5-api/interactivity';
 import * as loaders from '@molstar/viewer-v5-api/loaders';

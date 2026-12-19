@@ -493,8 +493,8 @@
       "private": false
     },
     {
-      "name": "@molstar/query-language",
-      "path": "packages/query-language",
+      "name": "@molstar/struct-query-language",
+      "path": "packages/struct/query-language",
       "kind": "library",
       "private": false
     },

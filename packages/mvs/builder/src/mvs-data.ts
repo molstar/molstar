@@ -21,7 +21,7 @@ import { Root, createMVSBuilder } from '@molstar/mvs-builder/tree/mvs/mvs-builde
 import { MVSTreeSchema } from '@molstar/mvs-builder/tree/mvs/mvs-tree';
 import type { MVSTree } from '@molstar/mvs-builder/tree/mvs/mvs-tree';
 import { molQLValidationIssues } from './molql-validation.js';
-import type { ExpressionValidationOptions } from '@molstar/query-language/language/validation';
+import type { ExpressionValidationOptions } from '@molstar/struct-query-language/language/validation';
 
 export interface MVSValidationOptions {
   /** Treat extra node parameters as validation issues. */

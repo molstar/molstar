@@ -36,7 +36,7 @@
     "@molstar/mvs-builder": "workspace:^",
     "@molstar/engine": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@molstar/screen-effects-extension": "workspace:^",
     "@molstar/video-export-extension": "workspace:^",
     "mediabunny": "catalog:",

@@ -9,8 +9,8 @@
 // unless `label:` or `numbering: 'label'`. Compiled to a MolScript expression; a selection printed back in the same
 // numbering.
 
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import type { Expression } from '@molstar/query-language/language/expression';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { StructureProperties as P } from '@molstar/model/model/structure/structure/properties';
 import { Unit } from '@molstar/model/model/structure/structure/unit';

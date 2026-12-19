@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Script as ScriptLanguage } from '@molstar/query-language/script';
-import type { Expression } from '@molstar/query-language/language/expression';
+import { Script as ScriptLanguage } from '@molstar/struct-query-language/script';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import {
   type StructureElement,
   QueryContext,
@@ -15,7 +16,7 @@ import {
   type QueryContextOptions,
 } from '@molstar/model/model/structure';
 import { compile } from './runtime/query/compiler.js';
-import { MolScriptBuilder } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import type { Script } from '@molstar/core/util/script';
 
 export { ScriptImpl as Script };

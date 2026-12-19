@@ -7,7 +7,7 @@
 import { until } from '@molstar/test-harness/wait';
 import { describe, expect, it, vi } from 'vitest';
 import { StateSelection } from '@molstar/core/state';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { Structure } from '@molstar/model/model/structure';
 import { PluginBehaviors } from '@molstar/engine/behavior';
 import {

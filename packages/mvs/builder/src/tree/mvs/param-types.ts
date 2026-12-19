@@ -6,8 +6,8 @@
  */
 
 import * as iots from 'io-ts';
-import { Expression } from '@molstar/query-language/language/expression';
-import { expressionValidationIssues } from '@molstar/query-language/language/validation';
+import { Expression } from '@molstar/struct-query-language/language/expression';
+import { expressionValidationIssues } from '@molstar/struct-query-language/language/validation';
 import { ColorNames } from '@molstar/mvs-builder/color-names';
 import {
   bool,

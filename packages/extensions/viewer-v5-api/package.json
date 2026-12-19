@@ -46,7 +46,7 @@
     "@molstar/mvs-builder": "workspace:^",
     "@molstar/engine": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
@@ -59,7 +59,7 @@
     "@molstar/mvs-builder": "workspace:^",
     "@molstar/engine": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "react": ">=16.14.0"
   },
   "peerDependenciesMeta": {},

@@ -1,5 +1,5 @@
 {
-  "name": "@molstar/query-language",
+  "name": "@molstar/struct-query-language",
   "version": "6.0.0-dev.1",
   "type": "module",
   "description": "MolScript for Mol*: expression builders, parsers, validation, and PyMOL, VMD and Jmol transpilers",
@@ -7,7 +7,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/molstar/molstar.git",
-    "directory": "packages/query-language"
+    "directory": "packages/struct/query-language"
   },
   "engines": {
     "node": ">=22.13.0"

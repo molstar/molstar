@@ -8,7 +8,7 @@
 import { StructureElement } from '@molstar/model/model/structure';
 import { createStructureComponent } from '@molstar/engine/state/helpers/structure-component';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
-import { MolScriptBuilder } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 
 export const StructureSurroundingsParams = {

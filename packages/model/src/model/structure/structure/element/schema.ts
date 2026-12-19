@@ -5,8 +5,8 @@
  * @author Adam Midlik <midlik@gmail.com>
  */
 
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import { Expression } from '@molstar/query-language/language/expression';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import { Expression } from '@molstar/struct-query-language/language/expression';
 import type { Structure } from '../structure.js';
 import { Bundle } from './bundle.js';
 import { Loci } from './loci.js';

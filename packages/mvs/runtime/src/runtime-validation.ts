@@ -1,7 +1,7 @@
-import { Expression } from '@molstar/query-language/language/expression';
+import { Expression } from '@molstar/struct-query-language/language/expression';
 import { compile } from '@molstar/model/script/runtime/query/base';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/base';
-import { SymbolMap } from '@molstar/query-language/language/symbol-table';
+import { SymbolMap } from '@molstar/struct-query-language/language/symbol-table';
 import {
   molQLValidationIssues as syntaxValidationIssues,
   visitMolQLExpressions,

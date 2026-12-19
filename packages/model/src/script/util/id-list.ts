@@ -1,13 +1,13 @@
 /**
- * Copyright (c) 2021-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Ludovic Autin <ludovic.autin@gmail.com>
  */
 
 import type { StructureQuery } from '@molstar/model/model/structure/query';
-import type { Expression } from '@molstar/query-language/language/expression';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { compile } from '../runtime/query/base.js';
 import { UniqueArray } from '@molstar/core/data/generic';
 

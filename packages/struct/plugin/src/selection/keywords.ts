@@ -8,7 +8,7 @@
 // the engine's queries where it has them. A feature adds its own (`StructFeature.targets.keywords`). Read in any case
 // and number (`Ligands`, `ions`).
 
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { all } from '@molstar/engine/state/queries/structure/basic';
 import { disulfideBridges, nosBridges } from '@molstar/engine/state/queries/structure/bond';
 import {

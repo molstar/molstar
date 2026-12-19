@@ -8,7 +8,7 @@ Holds the loaders (model and coordinate URLs and similar), interactivity helpers
 ## Install
 
 ```sh
-npm install @molstar/viewer-v5-api@dev @molstar/core@dev @molstar/model@dev @molstar/mvs@dev @molstar/mvs-builder@dev @molstar/engine@dev @molstar/plugin-ui-v5@dev @molstar/query-language@dev
+npm install @molstar/viewer-v5-api@dev @molstar/core@dev @molstar/model@dev @molstar/mvs@dev @molstar/mvs-builder@dev @molstar/engine@dev @molstar/plugin-ui-v5@dev @molstar/struct-query-language@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

@@ -46,7 +46,7 @@
     },
     {
       "name": "Script transpilers",
-      "paths": ["packages/query-language/src/transpilers/**"]
+      "paths": ["packages/struct/query-language/src/transpilers/**"]
     },
     {
       "name": "GPU surface kernels",

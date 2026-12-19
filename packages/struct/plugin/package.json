@@ -82,7 +82,7 @@
     "@molstar/mvs": "workspace:^",
     "@molstar/engine": "workspace:^",
     "@molstar/engine-headless": "workspace:^",
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@molstar/seq-viewer": "workspace:^",
     "@molstar/ui": "workspace:^",
     "rxjs": "catalog:",

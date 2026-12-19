@@ -16,11 +16,11 @@ import {
 } from '@molstar/mvs-builder/tree/mvs/param-types';
 import { molQLValidationIssues } from '@molstar/mvs/runtime-validation';
 import { compile, DefaultQueryRuntimeTable, QuerySymbolRuntime } from '@molstar/model/script/runtime/query/base';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
-import { Type } from '@molstar/query-language/language/type';
-import { parse } from '@molstar/query-language/transpile';
-import '@molstar/query-language/transpilers/pymol';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
+import { Type } from '@molstar/struct-query-language/language/type';
+import { parse } from '@molstar/struct-query-language/transpile';
+import '@molstar/struct-query-language/transpilers/pymol';
 
 describe('MVS MolQL selectors', () => {
   const molql = MS.struct.generator.atomGroups({});

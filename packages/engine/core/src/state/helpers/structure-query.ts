@@ -1,10 +1,10 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Expression } from '@molstar/query-language/language/expression';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import { type QueryFn, Structure, StructureSelection as Sel, QueryContext } from '@molstar/model/model/structure';
 import { Script } from '@molstar/model/script/script';
 import { compile } from '@molstar/model/script/runtime/query/compiler';

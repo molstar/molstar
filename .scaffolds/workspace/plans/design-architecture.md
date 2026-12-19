@@ -78,7 +78,7 @@ Keep recognizable subpaths, removing the `mol-` prefix. The table is the target 
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `@molstar/core`             | `util/`, `task/`, `data/`, `math/`, `state/`; no molecular or rendering dependencies                         |
 | `@molstar/io`               | Readers and writers; depends on core                                                                         |
-| `@molstar/query-language`   | MolQL expressions, builders, symbol tables, validation, and MolScript/PyMOL/VMD/Jmol text translation        |
+| `@molstar/struct-query-language`   | MolQL expressions, builders, symbol tables, validation, and MolScript/PyMOL/VMD/Jmol text translation        |
 | `@molstar/model`            | Structures, volumes, particles, domain formats, properties, and executable molecular queries                 |
 | `@molstar/graphics`         | `gl/`, `geo/`, `theme/`, `repr/`, `canvas3d/`, plus rendering code relocated from model/math                 |
 | `@molstar/engine`           | Plugin and plugin-state together: runtime, spec helpers, and explicit default-spec/catalog entry points      |
@@ -104,7 +104,7 @@ extensions, apps, CLIs, and servers sit above the layers they use. `DefaultPlugi
 `DefaultPluginSpec` in plugin; plugin never depends on UI or headless support. Default compositions live behind explicit
 subpath entry points in those packages, keeping React out of the non-UI default.
 
-`mvs-builder` depends on the standalone `@molstar/query-language` language package, which depends only on core. Its
+`mvs-builder` depends on the standalone `@molstar/struct-query-language` language package, which depends only on core. Its
 validation and authoring entry points do not load the molecular query runtime, plugin, or rendering code. `mvs` depends
 on the builder and the runtime layers it imports. Servers that only need IO and model should not acquire plugin or
 graphics through those packages.
@@ -557,15 +557,15 @@ checking remain outside this pass.
 
 #### Package boundary
 
-`@molstar/query-language` owns the expression language, builder, symbol/argument definitions, text parsers/transpilers
+`@molstar/struct-query-language` owns the expression language, builder, symbol/argument definitions, text parsers/transpilers
 for MolScript, PyMOL, VMD, and Jmol, and standalone validation. Structure-dependent compilation and evaluation stay in
 `@molstar/model`. The builder's duplicate expression representation has been removed in favor of the language package's
 canonical type. Moved source paths and split symbols are recorded in the migration inventories.
 
 ```text
-@molstar/mvs-builder → @molstar/query-language
-@molstar/model       → @molstar/query-language
-@molstar/query-language  → @molstar/core
+@molstar/mvs-builder → @molstar/struct-query-language
+@molstar/model       → @molstar/struct-query-language
+@molstar/struct-query-language  → @molstar/core
 @molstar/mvs         → @molstar/mvs-builder + @molstar/model + its existing runtime dependencies
 ```
 
@@ -581,7 +581,7 @@ executable compiler and custom-property runtime registration remain model-owned.
 
 #### Text expressions to MolQL
 
-`compileScript(language, source)` in `@molstar/query-language/compile` returns a serializable MolQL `Expression` for any
+`compileScript(language, source)` in `@molstar/struct-query-language/compile` returns a serializable MolQL `Expression` for any
 of the four supported languages. It parses/translates text, then validates callable and argument names. It does not
 compile executable queries or evaluate constants. Existing supported syntax and unsupported-feature errors are
 preserved; this does not promise full parity with the original PyMOL, VMD, or Jmol engines.
@@ -591,15 +591,15 @@ macro tables before expansion, so unused macro arguments cannot hide invalid syn
 parser rejects repeated argument keys, including collisions between positional values and numeric named arguments,
 before any values can be overwritten.
 
-The text-only `Script` API lives at `@molstar/query-language/script`. Its `toExpression` dispatch preserves explicit
-registration: import `@molstar/query-language/transpilers/<lang>` or `transpilers/all` to enable non-MolScript languages
+The text-only `Script` API lives at `@molstar/struct-query-language/script`. Its `toExpression` dispatch preserves explicit
+registration: import `@molstar/struct-query-language/transpilers/<lang>` or `transpilers/all` to enable non-MolScript languages
 for plugin use. Direct `transpilers/<lang>/parser` imports work without registration. `compileScript` imports all four
 translators directly, so MVS authoring never depends on prior plugin initialization and does not modify the language
 registry. Model's `Script.toQuery`, `toLoci`, and `getStructureSelection` keep their molecular behavior.
 
 #### Validation pass
 
-`expressionValidationIssues(expression, options?)` in `@molstar/query-language/language/validation` returns
+`expressionValidationIssues(expression, options?)` in `@molstar/struct-query-language/language/validation` returns
 path-qualified issues or `undefined`. It walks expressions without creating a structure context or executing operations.
 
 - Accept finite JSON literals, symbol objects, and applications with positional arrays or argument maps.
@@ -728,7 +728,7 @@ export-map entries as well as prefix rewrites.
 | `molstar/lib/mol-model`                                                  | `@molstar/model`                                                                           |
 | `molstar/lib/mol-model-formats`                                          | `@molstar/model/formats`                                                                   |
 | `molstar/lib/mol-model-props`                                            | `@molstar/model/props`                                                                     |
-| `molstar/lib/mol-script`                                                 | `@molstar/query-language` for language/text; `@molstar/model/script` for molecular runtime |
+| `molstar/lib/mol-script`                                                 | `@molstar/struct-query-language` for language/text; `@molstar/model/script` for molecular runtime |
 | `molstar/lib/mol-gl`, `mol-geo`, `mol-theme`, `mol-repr`, `mol-canvas3d` | Corresponding `@molstar/graphics/gl`, `geo`, `theme`, `repr`, `canvas3d`                   |
 | `molstar/lib/mol-plugin`                                                 | `@molstar/engine`                                                                          |
 | `molstar/lib/mol-plugin/headless-plugin-context`                         | `@molstar/engine-headless/headless-plugin-context`                                         |

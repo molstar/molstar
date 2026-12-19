@@ -79,7 +79,7 @@ const files = globSync(include, {
 // which need a registry of their own (shuffled runs find more: `vitest run --sequence.shuffle.files --maxWorkers=3`).
 const Isolated = new Set([
   // asserts which languages are registered: another file's import registers them too
-  'packages/query-language/src/_test/compile.test.ts',
+  'packages/struct/query-language/src/_test/compile.test.ts',
   // lists every registered provider: another file's registrations are listed too
   'cli/state-docs/src/_test/state-docs.test.ts',
   // spies on `Vec3.orthogonalize` before `curve-segment.ts` loads and keeps it in a constant

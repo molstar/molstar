@@ -6,8 +6,8 @@
 
 import { Structure, StructureElement } from '@molstar/model/model/structure';
 import { PluginStateObject } from '@molstar/engine/state/objects';
-import { MolScriptBuilder } from '@molstar/query-language/language/builder';
-import { Expression } from '@molstar/query-language/language/expression';
+import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
+import { Expression } from '@molstar/struct-query-language/language/expression';
 import type { CameraFocusLociOptions } from '@molstar/engine/state/manager/camera';
 import { PluginContext } from '@molstar/engine/context';
 

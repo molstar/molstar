@@ -438,8 +438,8 @@
                       "@molstar/*/**",
                       "!@molstar/core",
                       "!@molstar/core/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**"
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**"
                     ],
                     "message": "The command language is plugin- and UI-free: core and query-language only; the host is in struct/ (command-language _spec §2)."
                   },
@@ -828,8 +828,8 @@
                       "!@molstar/model/**",
                       "!@molstar/graphics",
                       "!@molstar/graphics/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**",
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**",
                       "!@molstar/struct-plugin",
                       "!@molstar/struct-plugin/**",
                       "!@molstar/struct-viewer",
@@ -871,8 +871,8 @@
                       "!@molstar/model/**",
                       "!@molstar/graphics",
                       "!@molstar/graphics/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**",
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**",
                       "!@molstar/struct-plugin",
                       "!@molstar/struct-plugin/**",
                       "!@molstar/struct-viewer",
@@ -1172,8 +1172,8 @@
                       "!@molstar/core/**",
                       "!@molstar/model",
                       "!@molstar/model/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**",
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**",
                       "!@molstar/struct-plugin",
                       "!@molstar/struct-plugin/**"
                     ],

@@ -27,7 +27,7 @@
       "path": "../../packages/extensions/pdbe"
     },
     {
-      "path": "../../packages/query-language"
+      "path": "../../packages/struct/query-language"
     }
   ]
 }

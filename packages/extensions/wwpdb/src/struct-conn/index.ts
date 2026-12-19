@@ -13,7 +13,7 @@ import { StructureComponent } from '@molstar/engine/state/transforms/structure/s
 import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
 import { PluginContext } from '@molstar/engine/context';
-import { MolScriptBuilder } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { ColorNames } from '@molstar/core/util/color/names';
 
 /** Amount by which to expand the camera radius when zooming to atoms involved in struct_conn (angstroms) */

@@ -39,7 +39,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@types/argparse": "catalog:",
     "argparse": "catalog:",
     "fflate": "catalog:",

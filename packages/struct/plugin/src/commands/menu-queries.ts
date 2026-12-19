@@ -10,7 +10,7 @@
 // lists, greyed with why where no current structure has them), the elements the current structures hold, and each
 // part's keywords under its own title. Each says on its highlighted row what it selects (By chain's count).
 
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { ElementNames } from '@molstar/model/model/structure/model/properties/atomic/types';
 import type { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';

@@ -24,7 +24,7 @@
       "path": "../../packages/graphics"
     },
     {
-      "path": "../../packages/query-language"
+      "path": "../../packages/struct/query-language"
     }
   ]
 }
