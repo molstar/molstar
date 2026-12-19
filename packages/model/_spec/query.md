@@ -23,11 +23,12 @@
 
 ## 2. MolScript and languages
 
-- Expressions are `@molstar/struct-query-language`'s MolScript. `script/runtime/query/base.ts` compiles one to a `QueryFn`:
-  literals and all-constant applications of constant symbols are evaluated at compile time; an unknown head throws.
+- Expressions are `@molstar/struct-query-language`'s MolScript. `script/runtime/query/base.ts` compiles one to a
+  `QueryFn`: literals and all-constant applications of constant symbols are evaluated at compile time; an unknown head
+  throws.
 - Symbol implementations register in `QueryRuntimeTable` as an import side effect of `table.ts`
   (`runtime/query/compiler.ts` imports it); registrations are counted, so the shared `DefaultQueryRuntimeTable` stays
   valid across plugins. Code that imports `compile` from `base` relies on someone having imported the table.
 - `Script` (`script/script.ts`): `{ expression, language }` for `mol-script`, `pymol`, `vmd`, `jmol` (transpiled by
-  `@molstar/struct-query-language`); `toQuery`, `toLoci`, `getStructureSelection`. `script/util/id-list.ts` compiles id lists
-  (auth, label, atom id, element symbol).
+  `@molstar/struct-query-language`); `toQuery`, `toLoci`, `getStructureSelection`. `script/util/id-list.ts` compiles id
+  lists (auth, label, atom id, element symbol).

@@ -4,9 +4,9 @@ Mol* model: structures, volumes, shapes, formats, properties and queries, withou
 
 Molecular data without graphics: files become models (atoms, coarse elements, coordinates), models become structures
 (units, operators, assemblies, bonds), and loci and queries select their parts. It also holds volumes, particle lists,
-sequences and the custom-property framework. It depends on `@molstar/core`, `@molstar/io` and `@molstar/struct-query-language`,
-never on graphics or the plugin; import from subpaths such as `@molstar/model/model/...` and
-`@molstar/model/formats/...`.
+sequences and the custom-property framework. It depends on `@molstar/core`, `@molstar/io` and
+`@molstar/struct-query-language`, never on graphics or the plugin; import from subpaths such as
+`@molstar/model/model/...` and `@molstar/model/formats/...`.
 
 ## Install
 

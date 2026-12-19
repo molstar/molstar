@@ -175,13 +175,14 @@ only want the default UI parts import `DefaultPluginUIComponents()` and `Default
 
 #### Script languages
 
-PyMOL, VMD, and Jmol are no longer enabled implicitly. Import `@molstar/struct-query-language/transpilers/pymol`, `.../vmd`,
-`.../jmol`, or `@molstar/struct-query-language/transpilers/all` to enable a language; the default plugin spec and the Viewer
-import `all`. Using a language that was not imported throws `Script language '<x>' is not available in this build`.
-`mol-script` is always available. `Script.getAvailableLanguages()` returns `mol-script` plus the registered languages,
-and the script-language select in the plugin UI lists only those. The `_transpiler` object exported by `transpilers/all`
-is removed; after enabling the language, call `parse(language, text)` from `@molstar/struct-query-language/transpile` (or
-`Script.toExpression`), or import `transpiler` from `.../transpilers/<lang>/parser` directly.
+PyMOL, VMD, and Jmol are no longer enabled implicitly. Import `@molstar/struct-query-language/transpilers/pymol`,
+`.../vmd`, `.../jmol`, or `@molstar/struct-query-language/transpilers/all` to enable a language; the default plugin spec
+and the Viewer import `all`. Using a language that was not imported throws
+`Script language '<x>' is not available in this build`. `mol-script` is always available.
+`Script.getAvailableLanguages()` returns `mol-script` plus the registered languages, and the script-language select in
+the plugin UI lists only those. The `_transpiler` object exported by `transpilers/all` is removed; after enabling the
+language, call `parse(language, text)` from `@molstar/struct-query-language/transpile` (or `Script.toExpression`), or
+import `transpiler` from `.../transpilers/<lang>/parser` directly.
 
 #### Data format providers
 
@@ -1638,9 +1639,9 @@ ID; the loader checks that stable ID without importing the behavior module. Seri
 ### Standalone query language and MVS MolQL validation
 
 Language modules (`language/*`, `script/*`, `transpile`, and `transpilers/*`) move from `@molstar/model/script` to the
-corresponding `@molstar/struct-query-language` subpaths. Molecular `Script` operations and `runtime/query/*` remain in model.
-The text-only `@molstar/struct-query-language/script` API provides `toExpression` and explicit language registration without
-molecular imports. Existing serialized symbol IDs are unchanged.
+corresponding `@molstar/struct-query-language` subpaths. Molecular `Script` operations and `runtime/query/*` remain in
+model. The text-only `@molstar/struct-query-language/script` API provides `toExpression` and explicit language
+registration without molecular imports. Existing serialized symbol IDs are unchanged.
 
 The duplicated `@molstar/mvs-builder/expression` module is removed. Import the canonical `Expression` from
 `@molstar/struct-query-language/language/expression`. MVS authoring gains `@molstar/mvs-builder/molql`, exporting

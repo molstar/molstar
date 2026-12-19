@@ -10,9 +10,9 @@ Open items: [../TODO.md](../TODO.md).
 1. **An opt-in extension**, as Mol\*'s others: `apps/struct-viewer` composes it; `DefaultStructPluginSpec()` does not,
    and a plugin without it carries none of its code. Why: a way in some people want, not one every viewer needs.
 2. **Two layers, one rule**: `src/language/` (tokenizers, command tables, the IR, diagnostics, completion, help) imports
-   only `@molstar/core` and `@molstar/struct-query-language`, enforced by Biome (`biome.json`); `src/struct/` runs it on the
-   plugin. Why: the language is tested without a viewer, and can become a package of its own if a second host is ever
-   wanted.
+   only `@molstar/core` and `@molstar/struct-query-language`, enforced by Biome (`biome.json`); `src/struct/` runs it on
+   the plugin. Why: the language is tested without a viewer, and can become a package of its own if a second host is
+   ever wanted.
 3. **The host is the plugin's commands, not the engine**: every command runs through Struct\*'s commands, inside one
    `script.run` (its runs join its step, §11.1). Why: through them a script gets Undo, the log, the read policy and
    targets; an engine change outside them would break Undo.
