@@ -2,7 +2,7 @@ packages:
   - 'packages/*'
   - 'packages/engine/*'
   - 'packages/plugin-v5/*'
-  - 'packages/mvs/*'
+  - 'packages/struct/mvs/*'
   - 'packages/seq/*'
   - 'packages/struct/*'
   - 'packages/extensions/*'

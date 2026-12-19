@@ -18,9 +18,9 @@ import { builtInTransformers } from '../transformers.js';
 const repo = new URL('../../../../../../', import.meta.url);
 const Fixtures = [
   'data/examples/mvs/kinase-story.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/exosome.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/features.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/motm1.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/exosome.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/features.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/motm1.mvsj',
 ];
 const V5 = 'packages/engine/core/src/state/transforms/data/_test/v5-session.molx';
 

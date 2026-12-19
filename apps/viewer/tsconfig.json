@@ -12,7 +12,7 @@
       "path": "../../packages/struct/query-language"
     },
     {
-      "path": "../../packages/mvs/runtime"
+      "path": "../../packages/struct/mvs/runtime"
     },
     {
       "path": "../../packages/extensions/viewer-v5-api"
@@ -84,7 +84,7 @@
       "path": "../../packages/extensions/zenodo"
     },
     {
-      "path": "../../packages/mvs/builder"
+      "path": "../../packages/struct/mvs/builder"
     },
     {
       "path": "../../packages/extensions/kinemage"

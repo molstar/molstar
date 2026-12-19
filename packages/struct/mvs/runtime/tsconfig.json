@@ -1,5 +1,5 @@
 {
-  "extends": "../../../tsconfig.base.json",
+  "extends": "../../../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "lib",
@@ -9,25 +9,25 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     {
-      "path": "../../model"
+      "path": "../../../model"
     },
     {
-      "path": "../../engine/core"
+      "path": "../../../engine/core"
     },
     {
-      "path": "../../core"
+      "path": "../../../core"
     },
     {
-      "path": "../../graphics"
+      "path": "../../../graphics"
     },
     {
       "path": "../builder"
     },
     {
-      "path": "../../io"
+      "path": "../../../io"
     },
     {
-      "path": "../../struct/query-language"
+      "path": "../../query-language"
     }
   ]
 }

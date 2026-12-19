@@ -37,7 +37,7 @@ The v6 prototype separates code into pnpm workspace packages:
 
 - `packages/{core,io,model,graphics}` own the shared library layers.
 - `packages/engine/{core,headless}`, `packages/plugin-v5/ui` own plugin runtime, React UI and Node capture.
-- `packages/mvs/{builder,runtime}` separate standalone MVS construction from plugin loading.
+- `packages/struct/mvs/{builder,runtime}` separate standalone MVS construction from plugin loading.
 - `packages/extensions/`, `apps/`, `examples/`, `servers/` and `cli/` own their dependencies and builds.
 - `distributions/molstar/` assembles the classic and browser ESM distribution.
 - `smoke/` checks isolated package consumers and browser rendering.

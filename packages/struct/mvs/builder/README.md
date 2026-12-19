@@ -20,5 +20,5 @@ Part of [Mol\*](https://molstar.org) v6, published as `@molstar/*` packages at o
 `dev` release may change its APIs before 6.0.0.
 
 - Documentation: <https://molstar.org/docs/v6/>
-- Source: <https://github.com/molstar/molstar/tree/master/packages/mvs/builder>
+- Source: <https://github.com/molstar/molstar/tree/master/packages/struct/mvs/builder>
 - Licence: MIT

@@ -24,7 +24,7 @@
       "!**/npm-shrinkwrap.json",
       "!**/_generated/**",
       "!packages/seq/examples/fixtures/**/*.json",
-      "!packages/mvs/runtime/src/_test/fixtures/**"
+      "!packages/struct/mvs/runtime/src/_test/fixtures/**"
     ]
   },
   "formatter": {

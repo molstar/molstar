@@ -28,7 +28,7 @@ async function graph(entry) {
 for (const entry of [
   'packages/struct/query-language/src/language/builder.ts',
   'packages/struct/query-language/src/language/validation.ts',
-  'packages/mvs/builder/src/mvs-data.ts',
+  'packages/struct/mvs/builder/src/mvs-data.ts',
 ]) {
   const inputs = await graph(entry);
   assert.deepEqual(
@@ -48,7 +48,7 @@ for (const language of ['pymol', 'vmd', 'jmol']) {
   );
   assert.deepEqual(unrelated, [], `${language} loads another text language`);
 }
-const authoring = await graph('packages/mvs/builder/src/molql.ts');
+const authoring = await graph('packages/struct/mvs/builder/src/molql.ts');
 for (const language of ['pymol', 'vmd', 'jmol']) {
   assert(
     authoring.some((path) => path.endsWith(`/transpilers/${language}/parser.ts`)),

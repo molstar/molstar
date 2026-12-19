@@ -13,7 +13,7 @@
  * the last bit between platforms. Versions, hashes of exact numbers, are replaced by their equality pattern (the n-th
  * distinct version of the snapshot). `Math.random` (noise) is seeded. Regenerate after an intended change of the output:
  *
- *   MVS_UPDATE_GOLDENS=1 pnpm test:unit --mode pr packages/mvs/runtime/src/_test/load-animation.golden.test.ts
+ *   MVS_UPDATE_GOLDENS=1 pnpm test:unit --mode pr packages/struct/mvs/runtime/src/_test/load-animation.golden.test.ts
  *
  * `exosome`, the largest, is medium (AGENTS.md, Tests): the quick lane's representatives are the other two.
  */

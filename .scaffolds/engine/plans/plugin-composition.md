@@ -122,7 +122,7 @@ extension), and the UI parameter controls. After the script split (step 1) none 
 
 Direct `parse` users of `@molstar/struct-query-language/transpile`, which reaches `transpilers/all.ts` today:
 `packages/model/src/script/script.ts`, `examples/mvs-stories/src/stories/molql.ts` (`parse('pymol', ...)` at module
-level), and `packages/mvs/runtime/src/_test/molql.test.ts` (`parse('pymol', ...)`). After the split the last two import
+level), and `packages/struct/mvs/runtime/src/_test/molql.test.ts` (`parse('pymol', ...)`). After the split the last two import
 `@molstar/struct-query-language/transpilers/pymol` (or `all`) themselves.
 
 ### 1.6 Hard-coded policy and provider names
@@ -160,11 +160,11 @@ Sites that name a specific preset or provider and change in step 3 (spec §5.2):
   modules for representations and themes, namespace type imports.
 - `packages/model/src/script`: `script.ts` split, transpiler table in `transpile.ts`,
   `transpilers/{pymol,vmd,jmol,all}.ts`; MolScript runtime-table counting.
-- Direct `parse` users: `examples/mvs-stories/src/stories/molql.ts`, `packages/mvs/runtime/src/_test/molql.test.ts`.
+- Direct `parse` users: `examples/mvs-stories/src/stories/molql.ts`, `packages/struct/mvs/runtime/src/_test/molql.test.ts`.
 - `docs/docs/plugin/**`: the preset short keys in §1.3.
 - `packages/plugin-v5/ui/src`: `spec.ts`, new `default-spec.tsx`, `index.ts`, `plugin.tsx`/`ControlsWrapper`, minimal
   structure tools, quick styles, volume controls, script-param control, snapshot controls.
-- `packages/mvs/runtime/src`: `behavior.ts`, `MVSRuntimeRegistry` catalog module, MVSJ/MVSX providers.
+- `packages/struct/mvs/runtime/src`: `behavior.ts`, `MVSRuntimeRegistry` catalog module, MVSJ/MVSX providers.
 - `packages/extensions/*`: behaviors listed in §1.3, §3.8; `packages/extensions/viewer-v5-api` loaders and view models; g3d provider.
 - `apps/*`, `examples/*`, `cli/*`, `smoke/*`: §3.
 - `scripts/workspace/`: `registry-dump.mjs`, `import-graph.mjs`, `catalogs.json`; `scripts/workspace/data/baselines/*.json`.
@@ -518,7 +518,7 @@ Each step keeps the build, in-repo apps, and the full default Viewer working. St
 - [x] Jest loads `.tsx` modules (`tsx` module extension, the `react-jsx` transform, an image stub) and maps
       `@molstar/volseg-api-extension`, so a test can load the extension behaviors that import their UI.
 
-### 3.9 MVS (`packages/mvs/runtime`)
+### 3.9 MVS (`packages/struct/mvs/runtime`)
 
 - [x] `MolViewSpec.register()` builds one entry from the provider part of `Registrables` (`mvs/runtime/src/behavior.ts`,
       `createMVSRegistryEntry`): representations, color themes (including the multilayer theme that
@@ -527,7 +527,7 @@ Each step keeps the build, in-repo apps, and the full default Viewer working. St
       the entry to `plugin.register` and calls the undo in `unregister()`; the generic per-category loops are gone.
 - [x] Custom model and structure properties (registered with the `autoAttach` param and retuned in `update()`) and the
       state and markdown ref/URI resolvers stay imperative.
-- [x] Add `MVSRuntimeRegistry` in a catalog module listed in the manifest (`packages/mvs/runtime/src/registry.ts`): the
+- [x] Add `MVSRuntimeRegistry` in a catalog module listed in the manifest (`packages/struct/mvs/runtime/src/registry.ts`): the
       nine structure representations of the `representation` node plus `interactions`, the volume `isosurface` and
       `slice`, and the color/size themes MVS names (`load-helpers.ts`, `load-extensions/non-covalent-interactions.ts`).
       `interactions` and `interaction-type` come from `@molstar/graphics/props/computed/*` (the extension only names

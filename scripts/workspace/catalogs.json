@@ -15,7 +15,7 @@
     "packages/graphics/src/theme/color/catalog.ts",
     "packages/graphics/src/theme/size/catalog.ts",
     "packages/struct/query-language/src/transpilers/all.ts",
-    "packages/mvs/runtime/src/registry.ts",
+    "packages/struct/mvs/runtime/src/registry.ts",
     "packages/engine/core/src/behavior.ts",
     "packages/engine/core/src/behavior/dynamic/custom-props.ts",
     "packages/engine/core/src/state/actions.ts",

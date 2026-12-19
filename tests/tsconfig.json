@@ -39,10 +39,10 @@
       "path": "../packages/extensions/screen-effects"
     },
     {
-      "path": "../packages/mvs/runtime"
+      "path": "../packages/struct/mvs/runtime"
     },
     {
-      "path": "../packages/mvs/builder"
+      "path": "../packages/struct/mvs/builder"
     }
   ]
 }

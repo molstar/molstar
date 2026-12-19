@@ -26,7 +26,7 @@ Open items: [../TODO.md](../TODO.md).
    §5.3), so a script written for those programs ends in the scene its author expects.
 8. **Synchronous rows**: the menu's rows parse each keystroke (`CommandMenuPrefix.items`) once the chunk is in; the
    stub's prefixes load it (§11.1). The language is small (tables and a color list).
-9. **No MolViewSpec export here**: a separate piece of work, in `packages/mvs`.
+9. **No MolViewSpec export here**: a separate piece of work, in `packages/struct/mvs`.
 
 ## 2. Layout
 

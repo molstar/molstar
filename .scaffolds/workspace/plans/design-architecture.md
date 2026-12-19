@@ -210,7 +210,7 @@ rendering stack lives in a separate `cli/mvs-render/` package. See §7.1 for the
 packages:
   - 'packages/*'
   - 'packages/plugin/*'
-  - 'packages/mvs/*'
+  - 'packages/struct/mvs/*'
   - 'packages/extensions/*'
   - 'apps/*'
   - 'examples/*'
@@ -516,7 +516,7 @@ app declares and imports only its selected extensions.
 `@molstar/viewer-v5` is published. Docking viewer, mesoscale explorer, MVS Stories, and examples remain private workspace
 app packages; the built MVS Stories app is nevertheless distributed through the root `molstar` package. Preserve that
 app's existing browser API. Moving parts of [MolViewStories](https://github.com/molstar/mol-view-stories) into a future
-`packages/mvs/stories` library needs a separate plan.
+`packages/struct/mvs/stories` library needs a separate plan.
 
 ### 7.1 CLI packages and executable names
 
@@ -530,7 +530,7 @@ a separate package for every executable or one umbrella CLI that installs all to
 | `@molstar/cif2bcif-cli`   | `cli/cif2bcif/`         | `cif2bcif`                                                      |
 | `@molstar/cifschema-cli`  | `cli/cifschema/`        | `cifschema`                                                     |
 | `@molstar/migrate-6-cli`  | `cli/migrate-6/`        | `molstar-migrate-6` (new)                                       |
-| `@molstar/mvs-builder`    | `packages/mvs/builder/` | `mvs-validate`, `mvs-print-schema`                              |
+| `@molstar/mvs-builder`    | `packages/struct/mvs/builder/` | `mvs-validate`, `mvs-print-schema`                              |
 | `@molstar/model-server`   | `servers/model/`        | `model-server`, `model-server-query`, `model-server-preprocess` |
 | `@molstar/volume-server`  | `servers/volume/`       | `volume-server`, `volume-server-query`, `volume-server-pack`    |
 

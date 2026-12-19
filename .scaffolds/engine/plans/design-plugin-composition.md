@@ -720,7 +720,7 @@ import type { BuiltInTrajectoryFormat } from '@molstar/engine/state/formats/traj
   plugin catalog. Declarations reference catalog declarations, so type-checking loads them; bundles do not.
 - **Classification.** Catalog names are not uniform, so the check reads a checked-in manifest of catalog and
   default-composition modules. Apps are everything under `apps/*`, `examples/*`, `cli/*`, `servers/*`, and `smoke/*`;
-  any other module is a base module. `MVSRuntimeRegistry` (§11) lives in a catalog module of `packages/mvs/runtime`
+  any other module is a base module. `MVSRuntimeRegistry` (§11) lives in a catalog module of `packages/struct/mvs/runtime`
   listed in the manifest, which is how MVS consumes catalogs as a library package.
 - **Typed names do not prove registration.** Lookup reports a provider missing from the plugin (§4.3). If fast types are
   adopted in v7, the derived types become explicit unions checked against the catalogs.

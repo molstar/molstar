@@ -103,7 +103,7 @@ Each TypeScript library owns `src/`, generated `lib/`, `package.json`, and a com
 additionally own HTML, themes, assets, and build configuration. Generated build output is disposable; manifests and
 build/staging scripts are checked in. Reserve `dist/`, if used, for generated output.
 
-`packages/plugin/` and `packages/mvs/` are grouping directories without their own package manifests. Plugin core, UI,
+`packages/plugin/` and `packages/struct/mvs/` are grouping directories without their own package manifests. Plugin core, UI,
 and headless support remain separate packages at `packages/engine/{core,headless}`, `packages/plugin-v5/ui/`, with the npm names shown above.
 Plugin core is the plugin runtime; `packages/core/` owns general utilities and primitives. Grouping does not change
 dependency direction: UI and headless depend on plugin core, and plugin core depends on neither.
@@ -114,7 +114,7 @@ Workspace globs:
 packages:
   - 'packages/*'
   - 'packages/plugin/*'
-  - 'packages/mvs/*'
+  - 'packages/struct/mvs/*'
   - 'extensions/*'
   - 'apps/*'
   - 'examples/*'

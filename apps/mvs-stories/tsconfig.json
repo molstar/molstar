@@ -9,7 +9,7 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     {
-      "path": "../../packages/mvs/builder"
+      "path": "../../packages/struct/mvs/builder"
     },
     {
       "path": "../../packages/engine/core"
@@ -18,7 +18,7 @@
       "path": "../../packages/plugin-v5/ui"
     },
     {
-      "path": "../../packages/mvs/runtime"
+      "path": "../../packages/struct/mvs/runtime"
     },
     {
       "path": "../../packages/core"

@@ -139,7 +139,7 @@ export function buildImportGraph({ root, packages }) {
   const types = [];
   for (const pkg of scanned)
     for (const file of walk(path.join(root, pkg.path))) {
-      // Nested packages (e.g. packages/mvs/runtime inside packages/mvs) own their own files.
+      // Nested packages (e.g. packages/struct/mvs/runtime inside packages/struct/mvs) own their own files.
       if (ownerOf(file)?.name === pkg.name) files.add(file);
     }
   for (const file of files) {

@@ -8,7 +8,7 @@
  * Benchmark for `MVSAnnotation.getRowForEachAtom` (rows -> per-atom row index) and `getAtomRangesForRows` (union of
  * rows) on a synthetic multi-chain structure. Skipped unless `MVS_BENCH=1`:
  *
- *   MVS_BENCH=1 pnpm test:unit packages/mvs/runtime/src/helpers/_test/annotation-rows.bench.test.ts
+ *   MVS_BENCH=1 pnpm test:unit packages/struct/mvs/runtime/src/helpers/_test/annotation-rows.bench.test.ts
  *
  * Size knobs: `MVS_BENCH_CHAINS` (default 300), `MVS_BENCH_RESIDUES` (default 400), `MVS_BENCH_ROWS` (default 1000).
  * Each case prints best-of-N time, bytes allocated by one run (`v8` `total_allocated_bytes`), the number of atoms

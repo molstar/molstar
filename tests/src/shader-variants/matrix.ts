@@ -117,9 +117,9 @@ export const MVSDocuments = [
   'data/examples/mvs/1h9t_domain_colors.mvsj',
   'data/examples/mvs/1h9t_domain_labels.mvsj',
   'data/examples/mvs/kinase-story.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/exosome.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/features.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/motm1.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/exosome.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/features.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/motm1.mvsj',
 ] as const;
 
 /**

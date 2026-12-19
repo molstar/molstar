@@ -80,7 +80,7 @@
     },
     {
       "name": "@molstar/mvs-builder",
-      "path": "packages/mvs/builder",
+      "path": "packages/struct/mvs/builder",
       "kind": "library",
       "private": false
     },
@@ -314,7 +314,7 @@
     },
     {
       "name": "@molstar/mvs",
-      "path": "packages/mvs/runtime",
+      "path": "packages/struct/mvs/runtime",
       "kind": "library",
       "private": false
     },

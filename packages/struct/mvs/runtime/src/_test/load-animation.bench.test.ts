@@ -9,7 +9,7 @@
  * snapshot, so nothing is downloaded). Fixtures are the `index.mvsj` of real MVSX files (`_test/fixtures`). Skipped
  * unless `MVS_BENCH=1`:
  *
- *   MVS_BENCH=1 pnpm test:unit packages/mvs/runtime/src/_test/load-animation.bench.test.ts
+ *   MVS_BENCH=1 pnpm test:unit packages/struct/mvs/runtime/src/_test/load-animation.bench.test.ts
  *
  * `MVS_BENCH_FIXTURES=motm1,exosome` picks fixtures (or `.mvsj` paths), `MVS_BENCH_LOAD_ONLY=1` measures `loadMVS` only
  * (the separate steps keep every frame's tree); `MVS_BENCH_PROFILE=<dir>` also writes a `.cpuprofile` of one

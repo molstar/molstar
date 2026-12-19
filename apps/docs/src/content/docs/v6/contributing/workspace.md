@@ -23,7 +23,7 @@ pnpm build           # libraries, apps and the distribution
 | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/core`, `io`, `model`, `graphics`                 | the library layers                                                       |
 | `packages/engine/{core,headless}`, `packages/plugin-v5/ui` | `@molstar/engine`, `@molstar/plugin-ui-v5`, `@molstar/engine-headless`   |
-| `packages/mvs/{builder,runtime}`                           | `@molstar/mvs-builder`, `@molstar/mvs`                                   |
+| `packages/struct/mvs/{builder,runtime}`                    | `@molstar/mvs-builder`, `@molstar/mvs`                                   |
 | `packages/struct/query-language`, `packages/ui`            | the query languages; the shared UI of Struct\* and Seq\*                 |
 | `packages/struct/*`, `packages/seq/*`                      | Struct\* and Seq\*                                                       |
 | `packages/extensions/*`                                    | the extensions                                                           |

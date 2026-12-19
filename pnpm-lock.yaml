@@ -674,10 +674,10 @@ importers:
         version: link:../../packages/engine/core
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../packages/mvs/builder
+        version: link:../../packages/struct/mvs/builder
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
@@ -862,10 +862,10 @@ importers:
         version: link:../../packages/extensions/model-export
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../packages/mvs/builder
+        version: link:../../packages/struct/mvs/builder
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/pdbe
@@ -1038,10 +1038,10 @@ importers:
         version: link:../../packages/graphics
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../packages/mvs/builder
+        version: link:../../packages/struct/mvs/builder
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
@@ -1512,10 +1512,10 @@ importers:
         version: link:../../packages/model
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../packages/mvs/builder
+        version: link:../../packages/struct/mvs/builder
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
@@ -1592,7 +1592,7 @@ importers:
         version: link:../../packages/model
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
@@ -1641,7 +1641,7 @@ importers:
         version: link:../../packages/model
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
@@ -1709,10 +1709,10 @@ importers:
         version: link:../../packages/core
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../packages/mvs/builder
+        version: link:../../packages/struct/mvs/builder
       '@molstar/mvs-stories':
         specifier: workspace:^
         version: link:../../apps/mvs-stories
@@ -1804,10 +1804,10 @@ importers:
         version: link:../../packages/model
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../packages/mvs/runtime
+        version: link:../../packages/struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../packages/mvs/builder
+        version: link:../../packages/struct/mvs/builder
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../packages/plugin-v5/ui
@@ -2887,10 +2887,10 @@ importers:
         version: link:../../model
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../mvs/runtime
+        version: link:../../struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../mvs/builder
+        version: link:../../struct/mvs/builder
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../plugin-v5/ui
@@ -3152,83 +3152,6 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  packages/mvs/builder:
-    dependencies:
-      '@molstar/struct-query-language':
-        specifier: workspace:^
-        version: link:../../struct/query-language
-      '@types/argparse':
-        specifier: 'catalog:'
-        version: 2.0.17
-      argparse:
-        specifier: 'catalog:'
-        version: 2.0.1
-      fflate:
-        specifier: 'catalog:'
-        version: 0.8.3
-      fp-ts:
-        specifier: 'catalog:'
-        version: 2.16.11
-      io-ts:
-        specifier: 'catalog:'
-        version: 2.2.22(fp-ts@2.16.11)
-      tslib:
-        specifier: 'catalog:'
-        version: 2.8.1
-    devDependencies:
-      '@types/node':
-        specifier: 22.20.1
-        version: 22.20.1
-      '@types/webxr':
-        specifier: 'catalog:'
-        version: 0.5.24
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
-  packages/mvs/runtime:
-    dependencies:
-      '@molstar/core':
-        specifier: workspace:^
-        version: link:../../core
-      '@molstar/engine':
-        specifier: workspace:^
-        version: link:../../engine/core
-      '@molstar/graphics':
-        specifier: workspace:^
-        version: link:../../graphics
-      '@molstar/io':
-        specifier: workspace:^
-        version: link:../../io
-      '@molstar/model':
-        specifier: workspace:^
-        version: link:../../model
-      '@molstar/mvs-builder':
-        specifier: workspace:^
-        version: link:../builder
-      '@molstar/struct-query-language':
-        specifier: workspace:^
-        version: link:../../struct/query-language
-      fp-ts:
-        specifier: 'catalog:'
-        version: 2.16.11
-      io-ts:
-        specifier: 'catalog:'
-        version: 2.2.22(fp-ts@2.16.11)
-      tslib:
-        specifier: 'catalog:'
-        version: 2.8.1
-    devDependencies:
-      '@types/node':
-        specifier: 22.20.1
-        version: 22.20.1
-      '@types/webxr':
-        specifier: 'catalog:'
-        version: 0.5.24
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
   packages/plugin-v5/ui:
     dependencies:
       '@molstar/core':
@@ -3385,7 +3308,7 @@ importers:
     devDependencies:
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../../mvs/builder
+        version: link:../../struct/mvs/builder
       '@molstar/test-harness':
         specifier: workspace:^
         version: link:../../../test-harness
@@ -3442,6 +3365,83 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.1)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.1.3)(vite@8.3.5(@types/node@22.20.1)(esbuild@0.28.1)(sass-embedded@1.105.1)(sass@1.105.1)(yaml@2.9.1))
 
+  packages/struct/mvs/builder:
+    dependencies:
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../query-language
+      '@types/argparse':
+        specifier: 'catalog:'
+        version: 2.0.17
+      argparse:
+        specifier: 'catalog:'
+        version: 2.0.1
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
+      fp-ts:
+        specifier: 'catalog:'
+        version: 2.16.11
+      io-ts:
+        specifier: 'catalog:'
+        version: 2.2.22(fp-ts@2.16.11)
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/struct/mvs/runtime:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../../engine/core
+      '@molstar/graphics':
+        specifier: workspace:^
+        version: link:../../../graphics
+      '@molstar/io':
+        specifier: workspace:^
+        version: link:../../../io
+      '@molstar/model':
+        specifier: workspace:^
+        version: link:../../../model
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../builder
+      '@molstar/struct-query-language':
+        specifier: workspace:^
+        version: link:../../query-language
+      fp-ts:
+        specifier: 'catalog:'
+        version: 2.16.11
+      io-ts:
+        specifier: 'catalog:'
+        version: 2.2.22(fp-ts@2.16.11)
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   packages/struct/plugin:
     dependencies:
       '@molstar/core':
@@ -3464,7 +3464,7 @@ importers:
         version: link:../../model
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../../mvs/runtime
+        version: link:../mvs/runtime
       '@molstar/seq-viewer':
         specifier: workspace:^
         version: link:../../seq/viewer
@@ -4103,10 +4103,10 @@ importers:
         version: link:../packages/model
       '@molstar/mvs':
         specifier: workspace:^
-        version: link:../packages/mvs/runtime
+        version: link:../packages/struct/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
-        version: link:../packages/mvs/builder
+        version: link:../packages/struct/mvs/builder
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../packages/plugin-v5/ui

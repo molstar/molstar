@@ -1729,7 +1729,7 @@ through the indices of the model instead of a MolScript query on every atom for 
 `@molstar/mvs/load-generic`: `UpdateTarget` no longer wraps a `StateBuilder`. Its `update` field and
 `UpdateTarget.commit` are removed; it has `builder: VirtualStateBuilder`, which builds the serialized state tree
 directly (the same output as `StateTree.toJSON(update.getTree({ useHashVersion: true }))`,
-`packages/mvs/runtime/_spec/load.md`). A loading extension that used
+`packages/struct/mvs/runtime/_spec/load.md`). A loading extension that used
 `updateTarget.update.to(updateTarget.selector).updateState(state)` calls
 `UpdateTarget.updateState(updateTarget, state)`; `UpdateTarget.apply`, `tag`, `dependsOn`, `setMvsDependencies` and
 `deleteChildren` are unchanged. `UpdateTarget.create` takes an optional ref-hash cache, `loadTreeVirtual` options gain
@@ -1740,7 +1740,8 @@ whose cell does not exist (as before: nothing is committed).
 characters and unique, but consecutive ids share their first 14 characters and are not random per call.
 
 `MolstarLoadingContext.nearestReprMap` (`@molstar/mvs/load`) is `{ get(node) }`, computed on its first `get`, instead of
-a `Map`; `MolstarLoadingContext.units` and `LoadingExtension.local` are new (`packages/mvs/runtime/_spec/load.md` §4–5).
+a `Map`; `MolstarLoadingContext.units` and `LoadingExtension.local` are new (`packages/struct/mvs/runtime/_spec/load.md`
+§4–5).
 
 MVS-loaded transform versions (`VirtualStateBuilder`) are `jsonHash` of the params: `hashMurmur128o` for small params
 (up to 256 JSON entries), a hash of the parts' hashes for larger ones; equal params still have equal versions.

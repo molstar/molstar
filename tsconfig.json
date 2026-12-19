@@ -35,7 +35,7 @@
       "path": "./cli/seq-render"
     },
     {
-      "path": "./packages/mvs/builder"
+      "path": "./packages/struct/mvs/builder"
     },
     {
       "path": "./cli/state-docs"
@@ -152,7 +152,7 @@
       "path": "./packages/extensions/video-export"
     },
     {
-      "path": "./packages/mvs/runtime"
+      "path": "./packages/struct/mvs/runtime"
     },
     {
       "path": "./packages/extensions/pdbe"

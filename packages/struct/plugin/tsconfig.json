@@ -21,7 +21,7 @@
       "path": "../../model"
     },
     {
-      "path": "../../mvs/runtime"
+      "path": "../mvs/runtime"
     },
     {
       "path": "../../engine/core"

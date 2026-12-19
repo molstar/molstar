@@ -1,8 +1,8 @@
 # MolViewSpec runtime: the specification
 
-`@molstar/mvs` (`packages/mvs/runtime/`) loads MolViewSpec documents (MVSJ, MVSX) into a Mol\* plugin as plugin state
-snapshots. The format, its trees and the builder are `@molstar/mvs-builder` (`packages/mvs/builder/`). Code comments
-cite sections of these files (`load.md §4`). The code is the truth for how.
+`@molstar/mvs` (`packages/struct/mvs/runtime/`) loads MolViewSpec documents (MVSJ, MVSX) into a Mol\* plugin as plugin
+state snapshots. The format, its trees and the builder are `@molstar/mvs-builder` (`packages/struct/mvs/builder/`). Code
+comments cite sections of these files (`load.md §4`). The code is the truth for how.
 
 | File                         | What it covers                                                                   |
 | ---------------------------- | -------------------------------------------------------------------------------- |

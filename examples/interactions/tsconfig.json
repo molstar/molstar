@@ -12,7 +12,7 @@
       "path": "../../packages/extensions/interactions"
     },
     {
-      "path": "../../packages/mvs/runtime"
+      "path": "../../packages/struct/mvs/runtime"
     },
     {
       "path": "../../packages/model"
