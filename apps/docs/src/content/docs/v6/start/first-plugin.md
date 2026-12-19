@@ -1,0 +1,84 @@
+---
+title: A first plugin
+description: 'Put a Mol* plugin in a page: with a bundler, or from the molstar browser distribution without one; and where the examples are.'
+---
+
+## A first plugin with a bundler
+
+The plugin with the default UI, as in v5, from the default spec:
+
+```ts
+import { createPluginUI } from '@molstar/plugin-ui';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
+import { renderReact18 } from '@molstar/plugin-ui/react18';
+import '@molstar/plugin-ui/skin/light.css';
+
+const plugin = await createPluginUI({
+  target: document.getElementById('app')!,
+  spec: DefaultPluginUISpec(),
+  render: renderReact18,
+});
+
+const data = await plugin.builders.data.download({ url: 'https://files.rcsb.org/download/1cbs.pdb' });
+const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
+```
+
+`spec` is required: `createPluginUI` no longer falls back to the default spec. The skins are compiled CSS (`light.css`,
+`dark.css`, `blue.css`); the `.scss` sources are published too, for a build that runs Sass.
+
+`DefaultPluginUISpec()` brings every built-in format, representation and theme. To list only what your app uses, see
+[Plugin composition](/docs/v6/library/plugin-composition/).
+
+The Viewer app is also a package, `@molstar/viewer`, with the same `Viewer.create` API as in v5. Install
+`@molstar/plugin-ui` next to it for the skin:
+
+```ts
+import { Viewer } from '@molstar/viewer';
+import '@molstar/plugin-ui/skin/light.css';
+
+const viewer = await Viewer.create('app', { layoutIsExpanded: false });
+await viewer.loadPdb('1cbs');
+```
+
+## Without a bundler
+
+The `molstar` package carries ready-built browser files in `build/`, which a CDN serves as they are.
+
+A script tag, with the `molstar` global as in v5:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/viewer/molstar.css" />
+<div id="app" style="width: 800px; height: 600px"></div>
+<script src="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/viewer/molstar.js"></script>
+<script>
+  molstar.Viewer.create('app', { layoutIsExpanded: false }).then((viewer) => viewer.loadPdb('1cbs'));
+</script>
+```
+
+The classic global keeps v5's names: `molstar.Viewer`, `molstar.lib.plugin`, `molstar.lib.structure` and the rest.
+
+Native ES modules, from `build/esm/`:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/esm/viewer.css" />
+<div id="app" style="width: 800px; height: 600px"></div>
+<script type="module">
+  import { Viewer } from 'https://cdn.jsdelivr.net/npm/molstar@6.0.0-dev.1/build/esm/viewer.js';
+  const viewer = await Viewer.create('app', { layoutIsExpanded: false });
+  await viewer.loadPdb('1cbs');
+</script>
+```
+
+`build/esm/` also has a set of library entry points (`core/`, `io/`, `model/`, `plugin/`, `plugin-ui/`) that share
+chunks with the Viewer, and an `import-map.json` that maps their package names. Its paths assume the folder is served at
+`/build/esm/`; serve it there, or adapt the map, and put the map in the page before any module script.
+
+`build/mvs-stories/` holds the MVS Stories script and styles.
+
+## Examples
+
+The repository's [`examples/`](https://github.com/molstar/molstar/tree/master/examples) folder has small apps on the v6
+packages, among them `slim-plugin` (a plugin with only what an SDF ligand needs), `basic-wrapper` (a plugin wrapped in
+an API of its own), `react` (the plugin and its UI in a React app), `canvas-host` (Mol\* next to another renderer) and
+`image-renderer` (screenshots in Node).

@@ -17,7 +17,7 @@ author's adopting questions).
 
 The app manifest (`package.json` › `molstar`) gains `copy` and the object form of a `workers` entry; a production
 build gains `THIRD-PARTY-LICENSES.txt`. Nothing changes for an app that uses neither: its outputs are the same, the
-licences file added. Documented in `apps/docs/src/content/docs/v6/contributing.md` (Building an app) and `.scaffolds/workspace/plans/workers.md`.
+licences file added. Documented in `apps/docs/src/content/docs/v6/contributing/workspace.md` (Building an app) and `.scaffolds/workspace/plans/workers.md`.
 
 ## Done when
 

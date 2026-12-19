@@ -4,7 +4,7 @@ Status: implemented and locally verified structural prototype (2026-10-01). Host
 headless capture have passed. Consumer smoke checks run locally for now; CI retains unit tests, builds, and package
 checks.
 
-See [workspace-usage.md](../../../apps/docs/src/content/docs/v6/contributing.md) for commands and consumer examples, and
+See [workspace-usage.md](../../../apps/docs/src/content/docs/v6/contributing/workspace.md) for commands and consumer examples, and
 [migration-map.json](../../../scripts/workspace/data/migration-map.json) and [migration-symbols.json](../../../scripts/workspace/data/migration-symbols.json) for source ownership
 changes.
 
@@ -461,7 +461,7 @@ bulk commit is recorded in `.git-blame-ignore-revs`.
       repository conventions and keep any broad formatting changes separate from the tooling migration. Remove the
       superseded ESLint configuration and dependencies. Biome 2.5.15 now runs through `pnpm lint` and existing CI;
       optional formatting and rule differences are documented in
-      [workspace usage](../../../apps/docs/src/content/docs/v6/contributing.md).
+      [workspace usage](../../../apps/docs/src/content/docs/v6/contributing/workspace.md).
 - [x] After migrating the compiler, reformat the repository as the last step and enable formatting checks in CI. Choose
       companion tooling for formats Biome does not support (Markdown, YAML, and Sass/SCSS).
 - [x] Verify a clean install, lint, unit tests, library/app/distribution builds, workspace/version checks, all public

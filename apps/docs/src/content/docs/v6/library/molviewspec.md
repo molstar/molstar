@@ -1,9 +1,7 @@
 ---
-title: MolViewSpec and the query language
-description: 'Writing and validating MolViewSpec with @molstar/mvs-builder, loading it into a plugin with @molstar/mvs, and selecting with @molstar/query-language.'
+title: MolViewSpec
+description: 'Write and validate MolViewSpec with @molstar/mvs-builder, and load it into a plugin with @molstar/mvs.'
 ---
-
-## MolViewSpec
 
 [MolViewSpec](https://molstar.org/mol-view-spec-docs/) (MVS) describes a molecular scene as data: what to load, which
 components, how to show them. In v6 it is two packages:
@@ -13,7 +11,7 @@ components, how to show them. In v6 it is two packages:
 | `@molstar/mvs-builder` | the schema, the builder, MVSJ and MVSX reading and writing, validation; no Mol\* runtime needed |
 | `@molstar/mvs`         | loads MVS into a Mol\* plugin                                                                   |
 
-### Writing MVS
+## Writing MVS
 
 `@molstar/mvs-builder` runs anywhere, in Node or a browser, without the plugin:
 
@@ -53,7 +51,7 @@ npx mvs-validate scene.mvsj         # exits with status 1 when a file has issues
 npx mvs-print-schema --markdown     # the MVS tree schema
 ```
 
-### Loading MVS into a plugin
+## Loading MVS into a plugin
 
 `@molstar/mvs` loads MVS into a plugin that has the MolViewSpec behavior:
 
@@ -80,46 +78,5 @@ await loadMVS(plugin, MVSData.fromMVSJ(await response.text()), { sourceUrl: resp
 `@molstar/mvs` re-exports `MVSData` and the rest of the builder's root module, so one import serves both. The Viewer has
 the behavior already: `viewer.loadMvsFromUrl(url, 'mvsj')` and `viewer.loadMvsData(data, 'mvsx')`.
 
-To render MVS files to images in Node, see [`mvs-render`](/docs/v6/headless/#mvs-render). The
+To render MVS files to images in Node, see [`mvs-render`](/docs/v6/tools/command-line/#mvs-render). The
 [v5 MolViewSpec page](/docs/v5/extensions/mvs/) covers the format itself.
-
-## The query language
-
-`@molstar/query-language` holds MolQL, Mol\*'s query language as data: the builder, the symbol tables, the MolScript
-parser, and the PyMOL, VMD and Jmol transpilers. It does not depend on the molecular model, so it can check and
-translate queries on its own.
-
-| Module                                                  | What                                                             |
-| ------------------------------------------------------- | ---------------------------------------------------------------- |
-| `@molstar/query-language/language/builder`              | `MolScriptBuilder`, for writing expressions in code              |
-| `@molstar/query-language/compile`                       | `compileScript(language, text)`: text to a checked expression    |
-| `@molstar/query-language/language/validation`           | `expressionValidationIssues`, checking an expression's names     |
-| `@molstar/query-language/transpilers/<lang>/parser`     | one language's transpiler, without the others                    |
-| `@molstar/query-language/transpilers/<lang>`, `.../all` | enables a language in the plugin (an import for its side effect) |
-
-```ts
-import { compileScript } from '@molstar/query-language/compile';
-
-const expression = compileScript('vmd', 'within 5 of name FE');
-```
-
-Running a query against a structure is the model's job. `Script` from `@molstar/model/script/script` turns a script into
-a query, and `Script.getStructureSelection` evaluates an expression on a structure:
-
-```ts
-import '@molstar/query-language/transpilers/pymol';
-import { Script } from '@molstar/model/script/script';
-import { StructureSelection } from '@molstar/model/model/structure';
-
-const selection = Script.getStructureSelection(
-  (Q) => Q.struct.generator.atomGroups({ 'chain-test': Q.core.rel.eq([Q.ammp('label_asym_id'), 'A']) }),
-  structure,
-);
-const loci = StructureSelection.toLociWithSourceUnits(selection);
-
-const pymolLoci = Script.toLoci(Script('chain A and resn HEM', 'pymol'), structure);
-```
-
-In a plugin, MolScript is always available, and the other languages are available after their transpiler module is
-imported. The default specs and the Viewer import `@molstar/query-language/transpilers/all`; a custom spec imports the
-languages it wants, and `Script.getAvailableLanguages()` lists them.

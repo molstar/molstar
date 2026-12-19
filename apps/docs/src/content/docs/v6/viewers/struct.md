@@ -1,18 +1,16 @@
 ---
-title: Struct* and Seq*
-description: 'Struct*, the new structure viewer on a headless plugin, and Seq*, the sequence viewer: what they are, installing and embedding them, and where their documentation is.'
+title: Struct*
+description: 'Struct*, the new structure viewer on a headless plugin: its packages, installing and embedding it, and where its documentation is.'
 ---
 
-Struct\* and Seq\* are new in v6. Both are built on `@molstar/ui`, a shared UI package with a small DOM runtime on
-`@molstar/core`'s reactive states, and both keep their state in models that work without a DOM.
+Built on `@molstar/ui`, the shared UI package (a small DOM runtime on `@molstar/core`'s reactive states), it keeps its
+state in models that work without a DOM.
 
 <!-- prettier-ignore-start -->
 :::caution[Beta]
-Struct\* is in beta and Seq\* is under way. 6.0.0-dev.1 is their first publish, and their APIs will change.
+Struct\* is in beta. 6.0.0-dev.1 is its first publish, and its API will change.
 :::
 <!-- prettier-ignore-end -->
-
-## Struct\*
 
 Struct\* is the structure module: a headless plugin over the Mol\* engine, its default UI, and an app that composes
 them.
@@ -25,7 +23,7 @@ them.
 Try the [Struct\* viewer](/struct-viewer/beta/). It reads the v5 Viewer's URL parameters (`?pdb=1cbs`,
 `?snapshot-url=...`), so a v5 link opens in it.
 
-### Embedding Struct\*
+## Embedding Struct\*
 
 ```sh
 npm install @molstar/struct-viewer@dev
@@ -66,22 +64,3 @@ skip the viewer and draw its own UI over the plugin (`createStructPlugin` from `
 
 The full documentation (concepts, features, extending, embedding, performance) is in the [UI Storybook](/ui-storybook/),
 under **Struct\* › Viewer › Docs**.
-
-## Seq\*
-
-Seq\* is SeqViewSpec, a language for sequence views, and a viewer for it. A spec is a tree, JSON by default, that says
-what data there is (sequences, alignments, annotations, the maps between them) and how to show it (sections of tracks of
-layers). Every position lives in a coordinate system and maps connect the systems, so data placed on one system shows on
-every system it maps to.
-
-| Package               | What                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| `@molstar/seq-core`   | the language, the coordinate model, sources and the data store, queries, the SVG backend |
-| `@molstar/seq-viewer` | DOM-free models, the Canvas2D backend and the default UI (`createSeqViewer`)             |
-
-```sh
-npm install @molstar/seq-viewer@dev
-```
-
-Seq\*'s documentation (the language, its building blocks, sources, rendering, syncing with a structure viewer) and live
-examples are in the [UI Storybook](/ui-storybook/), under **Seq\***.

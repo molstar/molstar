@@ -1,6 +1,6 @@
 ---
-title: Contributing
-description: 'Working in the Mol* v6 repository: the pnpm workspace, building and running apps, tests and their lanes, and releases.'
+title: The workspace
+description: 'Working in the Mol* v6 repository: setting up, the pnpm workspace and its rules, everyday commands.'
 ---
 
 The v6 repository is a [pnpm](https://pnpm.io) workspace. Each package, app, example, extension, CLI and server is a
@@ -57,58 +57,3 @@ the output of removed sources, so clean before packing.
 
 Every source file starts with the Mol\* copyright header and its authors. A change to a file extends the copyright years
 to the current year and adds its author's `@author` line.
-
-## Tests
-
-Tests are run by [Vitest](https://vitest.dev) and live in `_test/` folders next to the code. They never reach the
-network. A test is in one of three lanes:
-
-| Lane   | What                                                                                 | Command            |
-| ------ | ------------------------------------------------------------------------------------ | ------------------ |
-| quick  | deterministic, small fixtures, well under a second a test                            | `pnpm test:unit`   |
-| medium | tagged `medium`: a second or more, large fixtures, whole sweeps, the native GL suite | `pnpm test:medium` |
-| heavy  | tagged `heavy`: wall-clock bounds, scaling, full-size fuzzing, CLIs, Chrome          | `pnpm test:heavy`  |
-
-CI runs the quick and medium lanes on every push; the heavy lane runs nightly. `pnpm test:unit packages/ui` runs one
-folder; `pnpm test:watch` runs in watch mode.
-
-The native backends (`gl`, `canvas`, `webgpu`) are not installed by `pnpm install`. Install them into an ignored cache
-when you need them:
-
-```sh
-pnpm native:install                # gl
-pnpm native:install -- --canvas    # gl and canvas, for mvs-render
-pnpm native:install -- --webgpu    # gl and webgpu
-pnpm test:native                   # the quick and medium lanes with the native backend
-pnpm native:run -- node cli/mvs-render/lib/mvs-render.js --help
-```
-
-## Building and deploying apps
-
-Apps and browser examples are built by one esbuild script (`scripts/esbuild/app.mjs`) from what the `molstar` field of
-their `package.json` says: the entry, the output, ES module or a single script with a global, themes, workers and files
-to copy. `pnpm build:apps` builds them all; each also has its own `build` and `dev` scripts.
-
-`pnpm build:distribution` assembles the `molstar` package: the Viewer and MVS Stories script-tag builds, and the browser
-ES modules with their import map.
-
-`pnpm deploy:local` builds everything and prepares the GitHub Pages folder in `deploy/data`, with the Viewer, the
-Struct\* viewer (`struct-viewer/beta/`), the demos and the UI Storybook (`ui-storybook/`). A static server checks it:
-`npx http-server deploy/data`.
-
-## Releases
-
-Every public package has the same version, set in the root `version.json`. `pnpm version:sync` writes it into the
-packages, and `pnpm version:check` finds drift. Workspace dependencies are `workspace:*` and become the exact release
-version when packed.
-
-Before a release:
-
-```sh
-pnpm check:publish     # format, lint, quick and medium tests, a clean build, full type check, workspace checks,
-                       # packing, and the Node, types, source and CLI consumer checks
-pnpm --dir smoke smoke # the consumer checks, browsers included, on freshly packed packages
-```
-
-`pnpm pack:workspace` packs every public package into `build/packages` and checks their versions and entry points. v6
-pre-releases are published to npm with the `dev` tag.

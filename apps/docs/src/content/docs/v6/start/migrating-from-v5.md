@@ -15,7 +15,7 @@ imports the library.
 - **ESM only.** The packages are ES modules; there is no CommonJS build and no `require` export condition.
 - **Node 22.13** or later.
 - **`molstar` is the browser distribution only.** Library, server and CLI code installs the `@molstar/*` packages that
-  own what it uses ([the packages](/docs/v6/getting-started/#the-packages)). `molstar/lib/...` paths are gone.
+  own what it uses ([the packages](/docs/v6/start/installation/#the-packages)). `molstar/lib/...` paths are gone.
 
 ## Imports
 
@@ -63,7 +63,7 @@ and symbol to its v6 home.
   `@molstar/graphics/theme/color/catalog`, and the representation catalogs are in
   `@molstar/graphics/repr/{structure,volume,particles}/catalog`.
 
-[Plugin composition](/docs/v6/plugin-composition/) explains the registries and entries.
+[Plugin composition](/docs/v6/library/plugin-composition/) explains the registries and entries.
 
 ## `StateTransforms`
 
@@ -97,8 +97,7 @@ throws.
 
 PyMOL, VMD and Jmol are no longer enabled by default in a custom spec. Import
 `@molstar/query-language/transpilers/pymol`, `.../vmd`, `.../jmol` or `.../all` to enable them; the default specs and
-the Viewer import `all`. MolScript is always there. See
-[the query language](/docs/v6/mvs-and-query-language/#the-query-language).
+the Viewer import `all`. MolScript is always there. See [the query language](/docs/v6/library/query-language/).
 
 ## Other moves
 

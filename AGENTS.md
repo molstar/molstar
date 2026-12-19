@@ -3,7 +3,7 @@
 Mol\* is a library and set of apps for viewing and analyzing molecular structures and volumes. This branch line is
 **v6**: a pnpm workspace of ESM packages, explicit plugin composition, per-app builds, and a new viewer (Struct\*): a
 headless plugin and its default UI. Start with the [v6 docs](apps/docs/src/content/docs/v6/index.md), the
-[contributing guide](apps/docs/src/content/docs/v6/contributing.md) and the
+[contributing guide](apps/docs/src/content/docs/v6/contributing/workspace.md) and the
 [checklist](.scaffolds/workspace/plans/checklist.md) (what is done and what is not).
 
 ## Where things are

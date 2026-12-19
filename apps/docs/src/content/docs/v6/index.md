@@ -26,25 +26,29 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
   package keeps a browser build you can use without a build step. There is no CommonJS build. Node 22.13 or later.
 - **Explicit plugin composition.** A plugin starts with empty registries and holds the formats, representations, themes,
   presets and actions that its spec lists. Full defaults are one import away; a slim plugin leaves out what it does not
-  use, and so does its bundle. See [Plugin composition](/docs/v6/plugin-composition/).
+  use, and so does its bundle. See [Plugin composition](/docs/v6/library/plugin-composition/).
 - **A rendering-backend boundary.** GPU resources, scenes, passes and readback sit behind a boundary in
   `@molstar/graphics`. WebGL stays, and a WebGPU backend runs next to it.
 - **Per-app builds.** The Viewer, the Mesoscale Explorer, MVS Stories and the other apps and examples each own their
   dependencies and build.
 - **Struct\* and Seq\*.** New viewers built on the shared `@molstar/ui` package. See
-  [Struct\* and Seq\*](/docs/v6/struct-and-seq/).
+  [Struct\* and Seq\*](/docs/v6/viewers/struct/).
 - **MolViewSpec and the query languages stand alone.** `@molstar/mvs-builder` writes and validates MolViewSpec files
   without the Mol\* runtime, and `@molstar/query-language` holds MolScript and the PyMOL, VMD and Jmol transpilers. See
-  [MolViewSpec and the query language](/docs/v6/mvs-and-query-language/).
+  [MolViewSpec and the query language](/docs/v6/library/molviewspec/).
 
 ## Where to start
 
-- [Getting started](/docs/v6/getting-started/): install the packages and put a first plugin in a page.
-- [Migrating from v5](/docs/v6/migrating-from-v5/): the moves that affect most v5 code.
-- [Headless rendering and command-line tools](/docs/v6/headless/) and [servers](/docs/v6/servers/).
-- [Contributing](/docs/v6/contributing/): working in the repository.
-- The graphics pages cover code that draws next to Mol\* or into its frames:
-  [driving the canvas](/docs/v6/graphics/host-sync/) from a host's loop, and
-  [composition](/docs/v6/graphics/composition/) with a renderer of the host's own.
-- [Representations](/docs/v6/representations/blob-surface/): so far the blob surface.
+- **Start here**: [installation](/docs/v6/start/installation/) (the packages and how they fit),
+  [a first plugin](/docs/v6/start/first-plugin/) in a page, and [migrating from v5](/docs/v6/start/migrating-from-v5/).
+- **Viewers**: [Struct\*](/docs/v6/viewers/struct/), the new structure viewer, and [Seq\*](/docs/v6/viewers/seq/), the
+  sequence viewer.
+- **Library**: [plugin composition](/docs/v6/library/plugin-composition/), [MolViewSpec](/docs/v6/library/molviewspec/),
+  the [query language](/docs/v6/library/query-language/) and [headless rendering](/docs/v6/library/headless/).
+- **Graphics**: code that draws next to Mol\* or into its frames, [driving the canvas](/docs/v6/graphics/host-sync/)
+  from a host's loop and [composition](/docs/v6/graphics/composition/) with a renderer of the host's own; screen
+  effects, colour and light, video export, and the [representations](/docs/v6/representations/blob-surface/).
+- **Tools and servers**: the [command-line tools](/docs/v6/tools/command-line/) and the
+  [servers](/docs/v6/tools/servers/).
+- **Contributing**: [the workspace](/docs/v6/contributing/workspace/), tests, apps and releases.
 - The [v5 documentation](/docs/v5/) describes the current release; [all documentation versions](/docs/versions/).
