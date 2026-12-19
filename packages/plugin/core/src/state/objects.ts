@@ -99,7 +99,7 @@ export namespace PluginStateObject {
      * The body of a `Download`, a `ReadFile` or a `DownloadBlob` entry: read eagerly, the form chosen by the reader,
      * like a `fetch` `Response`. Unlike one, it reads any number of times, in any form.
      *
-     * One form at a time (`.v6/data-response`): the bytes as read (shared with the asset manager), or the text once a
+     * One form at a time (`_spec/README.md` §2): the bytes as read (shared with the asset manager), or the text once a
      * reader asks for it. `text` decodes once, keeps the string and lets go of the bytes (the asset manager too, through
      * `onText`), so a text format holds one copy; `bytes` after that encodes the text again (a copy; the body holds
      * bytes again). The `header` (the first 64 KiB) and the sniffs work on either form and change neither.
@@ -176,7 +176,7 @@ export namespace PluginStateObject {
 
     /**
      * The text of String Data, of Binary Data or of a response (UTF-8; a response decodes once and then holds the text):
-     * what a text parser reads, whichever of the three it is given (`.v6/data-response`).
+     * what a text parser reads, whichever of the three it is given (`_spec/README.md` §2).
      */
     export async function readText(ctx: RuntimeContext, o: String | Binary | Response): Promise<StringLike> {
       if (o instanceof Response) return o.data.text(ctx);

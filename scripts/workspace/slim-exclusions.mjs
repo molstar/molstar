@@ -1,5 +1,11 @@
 /**
- * The excluded-module list of the slim-plugin acceptance target (.v6/designs/plugin-composition.md §12), shared by the
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/**
+ * The excluded-module list of the slim-plugin acceptance target (`packages/plugin/core/_spec/README.md` §1.5), shared by the
  * import-graph check (`import-graph.mjs`) and the bundle check (`slim-bundle.mjs`).
  *
  * `slim-exclusions.json` pins the list as source-path globs relative to the repository root:

@@ -34,7 +34,7 @@ ${common_clip}
 varying vec2 vTexCoord;
 
 void main(){
-    // anti-aliased SDF text (.v6/designs/labels.md §5)
+    // anti-aliased SDF text (_spec/text.md §5)
     // sampled and differentiated before anything can discard: derivatives need every fragment of the 2x2 block
     float rawSdf = texture2D(tFont, vTexCoord).r;
     // how much the distance field changes across one pixel, at any label size

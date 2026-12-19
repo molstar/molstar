@@ -31,8 +31,8 @@ import { Column } from '@molstar/core/data/db';
 import { computeInterUnitBonds } from '../unit/bonds/inter-compute.js';
 
 // Pins what building structures and child structures gives today: bonds (pairs, orders, flags, keys), unit groupings,
-// element sets and boundaries. The values were recorded before the 05-model-structure P4/P3/P5/P2 changes
-// (.v6/perf-audit/05-model-structure.md), which must keep them.
+// element sets and boundaries. The values were recorded before the performance changes of structure building,
+// which must keep them.
 
 const examples = path.resolve(import.meta.dirname, '../../../../../../../data/examples');
 

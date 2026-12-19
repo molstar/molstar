@@ -48,7 +48,7 @@ async function createPlugin() {
 
 const cifFile = (name = 'x.cif') => Asset.File(new File([Cif], name));
 
-describe('Data.Response (.v6/data-response)', () => {
+describe('Data.Response (_spec/README.md §2)', () => {
   it('ReadFile with asResponse holds the bytes, shared with the asset manager', async () => {
     const plugin = await createPlugin();
     const file = cifFile();

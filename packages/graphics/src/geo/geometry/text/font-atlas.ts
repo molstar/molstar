@@ -19,7 +19,7 @@ import { TextMeasure } from '@molstar/core/util/text-measure';
  * Atlases are tens of MB each (43 MB at the default quality), so the cache is keyed by the font (its CSS string) only
  * and keeps the few most recently used. An evicted atlas lives on in the texts built with it; texts built later get a
  * new one. With more fonts than that in use at once, rebuilding all their texts rebuilds atlases too (time, not memory;
- * .v6/designs/labels.md §1).
+ * `_spec/text.md` §3.1).
  */
 const FontAtlasCacheCapacity = 4;
 const FontAtlasCache = LRUCache.create<FontAtlas>(FontAtlasCacheCapacity);

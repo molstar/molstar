@@ -6,7 +6,7 @@
 
 // Headless pipeline bench in Node (no browser, no GPU): bundles tests/src/pipeline into tests/build/pipeline (sources
 // through the `molstar-src` condition, no package build needed) and runs it. Timings depend on the machine and its
-// load: run on demand on an otherwise idle machine. See .v6/perf-audit/00-profile.md and 13-large-scale.md.
+// load: run on demand on an otherwise idle machine.
 //
 // usage: node scripts/pipeline-bench.mjs fixtures [--sizes 4x4x3,6x6x6] [--text]   # large fixtures, once
 //        node scripts/pipeline-bench.mjs run --fixture <name> [bench options]       # stage table (bench.ts)

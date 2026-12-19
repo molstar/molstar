@@ -23,8 +23,8 @@ import { structureUnion } from '../structure-set.js';
 
 // Pins what `structureUnion` gives: the units (ids, invariant and chain-group ids, operators, element sets, whether a
 // unit is the source's own), the symmetry groups and the root, for singletons, residues, overlapping and disjoint
-// inputs, multi-unit and symmetry structures. The values were recorded before the 05-model-structure P1 change
-// (.v6/perf-audit/05-model-structure.md), which must keep them; `foldUnion` is the implementation it replaced.
+// inputs, multi-unit and symmetry structures. The values were recorded before a performance change of the structure sets,
+// which must keep them; `foldUnion` is the implementation it replaced.
 
 const examples = path.resolve(import.meta.dirname, '../../../../../../../../data/examples');
 

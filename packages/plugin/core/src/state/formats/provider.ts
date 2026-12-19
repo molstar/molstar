@@ -75,7 +75,7 @@ export namespace DataFormatProvider {
   /**
    * Whether a provider takes `o` by its `isApplicable` (one without takes everything). A response is sniffed as itself
    * by a provider that `sniffsResponse`, as its bytes by one that reads `info.ext` as binary, as its text by the others
-   * (the body turns to text, `.v6/data-response`).
+   * (the body turns to text, `_spec/README.md` §2).
    */
   export function applicable(
     info: FileNameInfo,
