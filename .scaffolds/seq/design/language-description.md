@@ -169,7 +169,7 @@ Handles are addresses (`p53` is `/data/p53`), so a builder value can stand where
 | The kinds built and their params | core/language › Kinds |
 | The 0.5.0 additions; versions moved with no migration | core/language › Versions |
 | The builder; handles are addresses | core/language › Language builder |
-| Issue namespaces | core › @molstar/seqx-core › Issues |
+| Issue namespaces | core/themes-and-queries › @molstar/seq-core: themes, queries, addressing › Issues |
 | `seq.resolve.system.unnamed`, `seq.resolve.ref.system`, `length.unknown` transient | core/resolve › Systems, sources, annotations |
 | Letters checked against the alphabet | core/language › What the checks cover |
 | `layer.color` and `layer.data` until the sublanguages | core/language › The theme slots |

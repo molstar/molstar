@@ -531,8 +531,8 @@ Cells this design fills; the others stand as layouts, GA, RR and LX give them.
 | Decision | Where |
 |---|---|
 | Whose each choice is: spec params, extension config, core's look | ext-rondo › Configuration |
-| The package: two entries, imports the extension entry alone, `version` and `requires` | ext-rondo › @molstar/seqx-ext-rondo |
-| The package the opt-in; the viewer entry lazy-loads the menu and the card | ext-rondo › @molstar/seqx-ext-rondo |
+| The package: two entries, imports the extension entry alone, `version` and `requires` | ext-rondo › `@molstar/seq-ext-rondo` |
+| The package the opt-in; the viewer entry lazy-loads the menu and the card | ext-rondo › `@molstar/seq-ext-rondo` |
 | What it ships (layer types, scheme, commands, binding, picture) and what each reads | ext-rondo › What it ships |
 | Its size row and what the feature cost the core | design-only: sizes are the measure file's and the plan's, per row |
 | Two reads with the gate `rondo.maxRibbons`, bins until items; pending, failed, "no links" | ext-rondo › Ribbons |

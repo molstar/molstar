@@ -27,7 +27,8 @@
     "repr-patches": "packages/core/src/repr/_spec/patches.md",
     "repr-merge": "packages/core/src/repr/_spec/merge.md",
     "immutable": "packages/core/src/data/immutable/_spec/README.md",
-    "examples": "packages/seq/examples/_spec/README.md"
+    "examples": "packages/seq/examples/_spec/README.md",
+    "core-assets": "packages/core/src/util/_spec/assets.md"
   },
   "pending": []
 }

@@ -414,14 +414,14 @@ A validator's own issue is carried as is: one carrier, no duplicate.
 | `requireBase` for agent and remote channels | viewer/models › SpecModel |
 | The patch as a tree, `patchLanguage`, `AnyPatchLanguage` | repr-patches › The patch as a tree |
 | A stored patch: what is a ref (by the language), what it resolves against (its dry run), `place.after` not rewritten | repr-patches › A stored patch |
-| The six ops, on the root, siblings without ids | repr › Six ops |
+| The six ops, on the root, siblings without ids | repr-patches › Eight ops |
 | `applyPatch` owns the columns it is given | repr › The tree owns a column it is given |
 | The inverse | repr-patches › The inverse |
 | All or nothing; the bounds (`maxOps`, `MaxDepth`) | repr-patches › All or nothing |
 | The Seq spec's tighter depth (256) | core/language › Language › Bounds |
 | Normalization of what the patch made | repr-patches › Patches › Normalization |
 | Refs follow a move or a rename; what is walked, what is not | repr-patches › Refs follow a move or a rename |
-| The ref index, derived lazily, measured | repr-patches › The ref index |
+| The ref index, derived lazily, measured | design-only: `repr`'s ref index is an internal seam behind `RefIndex`, no contract a caller reads |
 | Validation of what the patch introduced; `validateChanges` | repr-patches › Patches › Validation |
 | Link integrity: dangling, "written by this patch", rebound, identity by lineage | repr-patches › Link integrity |
 | The language's validators; Seq's incremental checks | core/language › Checks of a change |

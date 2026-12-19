@@ -80,10 +80,10 @@ bounded before it starts (§bounded-work).
 | A policy wraps the asset manager (`policyAssets`); a refusal an issue on its source | core/context › The asset policy |
 | Locations, sizes, credentials, redirects, time: decided on the resolved URL | core/context › The asset policy |
 | The bound on the bytes of all reads in flight (the store caps their count, `maxInFlight`) | design-only: not built |
-| The interface carries `credentials`, `redirect`, `signal`, `maxBytes`; each app composes its manager; the suite | core › What a read passes to the manager |
+| The interface carries `credentials`, `redirect`, `signal`, `maxBytes`; each app composes its manager; the suite | core-assets › 8. Network options of a read |
 | A manager that downloads by other means than `fetch`; `maxBytes` on `file://` in Node | design-only: not built (TODO) |
 | Defaults in a browser: `https:` and relative, no credentials, 256 MB | core/context › The asset policy |
-| Headless: files under a root and listed hosts, no network by default (EC-126) | core › The headless policy |
+| Headless: files under a root and listed hosts, no network by default (EC-126) | core-assets › 11. The asset policy |
 | Tests read no network (the test adapter) | core/context › Ports |
 | Bounds on what a spec sizes: size, depth, query depth, a column's length, the issues kept | core/language › Language › Bounds |
 | Nested sources (depth 4) | core/resolve › Nested sources |
