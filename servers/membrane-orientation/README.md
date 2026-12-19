@@ -12,6 +12,8 @@ server-side.
 npm install @molstar/membrane-orientation-server@dev
 ```
 
+Command: `membrane-orientation-server` (`npx membrane-orientation-server --help` once installed).
+
 ## About
 
 Part of [Mol\*](https://molstar.org) v6, published as `@molstar/*` packages at one version. v6 is in development: a

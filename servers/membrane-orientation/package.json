@@ -12,6 +12,9 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "bin": {
+    "membrane-orientation-server": "./bin/membrane-orientation-server.mjs"
+  },
   "exports": {
     "./*": {
       "molstar-src": "./src/*.ts",
@@ -20,6 +23,7 @@
     }
   },
   "files": [
+    "bin",
     "lib",
     "src",
     "!**/_test/**",

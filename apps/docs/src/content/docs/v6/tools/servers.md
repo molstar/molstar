@@ -37,6 +37,13 @@ query from the command line without a server.
 `volume-server-pack` packs density data (X-ray `2fofc` and `fofc` maps, or an EM map) into the server's format,
 `volume-server` serves it, and `volume-server-query` queries packed files locally.
 
+```sh
+npx volume-server-pack --help
+npx volume-server --idMap em './em/${id}.mdb' --idMap x-ray './xray/${id}.mdb'   # where packed files are, by type
+```
+
+The server needs at least one `--idMap`.
+
 ## Plugin state server
 
 Stores and serves plugin states for the Viewer's state sharing:
@@ -47,12 +54,11 @@ npx plugin-state --working-folder ./states --port 1339
 
 ## Membrane orientation server
 
-Computes membrane orientations with the ANVIL algorithm (`@molstar/anvil-extension`) over HTTP. The package has no
-command; run its server module with Node:
+Computes membrane orientations with the ANVIL algorithm (`@molstar/anvil-extension`) over HTTP:
 
 ```sh
 npm install @molstar/membrane-orientation-server@dev
-node node_modules/@molstar/membrane-orientation-server/lib/server.js --help
+npx membrane-orientation-server --help
 ```
 
 Its options include `--defaultPort`, `--apiPrefix` and `--bcifSource`, where it loads structures from.
