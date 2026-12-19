@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PluginConfigItem } from '@molstar/plugin/config';
-import { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry, PluginSpec } from '@molstar/plugin/spec';
+import type { PluginConfigItem } from '@molstar/engine/config';
+import { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry, PluginSpec } from '@molstar/engine/spec';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
 
 /**

@@ -11,8 +11,8 @@
 
 import { MolViewSpec } from '@molstar/mvs/behavior';
 import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec } from '@molstar/plugin/spec';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginSpec } from '@molstar/engine/spec';
 
 /** The part for `engine`: a host's own composition may list the behavior already, then it is that one. */
 export function mvsRuntimePart(engine: PluginContext) {

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Ludovic Autin <autin@scripps.edu>
@@ -12,8 +12,8 @@ import { createMVSBuilder, Structure as MVSStructure, Root } from '@molstar/mvs-
 import type { MVSNodeParams } from '@molstar/mvs-builder/tree/mvs/mvs-tree';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import { formatMolScript } from '@molstar/query-language/language/expression-formatter';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import { formatMolScript } from '@molstar/struct-query-language/language/expression-formatter';
 
 // 1pmb->1mbn
 const align = Mat4.fromArray(

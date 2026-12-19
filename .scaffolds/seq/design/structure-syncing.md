@@ -47,7 +47,7 @@ Reading units from a host's structure is the seq data ports design's.
   sequence attribute. Taken: association as a map. Not taken: attribute assignment (the seq data ports').
 - **RCSB's 1D feature viewer and PDBe's ProtVista with Mol\*.** Hover a feature, its residues light in 3D; click selects
   and focuses. Taken: a feature's extent crossing as residues. Not taken: click focusing (focus is the double-click).
-- **MolViewSpec** (`packages/mvs/builder`). Component expressions (`label_asym_id`, `instance_id`, `label_seq_id`,
+- **MolViewSpec** (`packages/struct/mvs/builder`). Component expressions (`label_asym_id`, `instance_id`, `label_seq_id`,
   `auth_seq_id` with `pdbx_PDB_ins_code`, `label_atom_id`), `color` and `focus` nodes; state only, no hover or
   selection. Taken: by the fake host's adapter, as its viewer's vocabulary, and as the check that the unit facts Seq\*
   gives are enough to write it. Not taken: any MolViewSpec type in Seq\* (decided).

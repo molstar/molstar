@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { compileScript } from '@molstar/query-language/compile';
-import { MolScriptBuilder as B } from '@molstar/query-language/language/builder';
-import type { Expression } from '@molstar/query-language/language/expression';
+import { compileScript } from '@molstar/struct-query-language/compile';
+import { MolScriptBuilder as B } from '@molstar/struct-query-language/language/builder';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import { fail, type Span } from './diagnostics.js';
 import type { CompileState } from './env.js';
 import type { Sel, SelPart } from './ir.js';

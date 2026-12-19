@@ -3,9 +3,10 @@
 `@molstar/model` (`packages/model/`): molecular data without graphics. It reads files into models (atoms, coarse
 elements, coordinates), builds structures from them (units, operators, assemblies, bonds), selects their parts (loci,
 queries, MolScript), and holds volumes, particle lists, sequences and the custom-property framework. It depends on
-`@molstar/core`, `@molstar/io` and `@molstar/query-language`, never on graphics or the plugin. This spec is for working
-on the code without reading all of it: the model, the invariants the code relies on, and the decisions (the rule, then
-why). Code comments cite sections (`unit.md §2`). The code is the truth for how. Open items: [../TODO.md](../TODO.md).
+`@molstar/core`, `@molstar/io` and `@molstar/struct-query-language`, never on graphics or the plugin. This spec is for
+working on the code without reading all of it: the model, the invariants the code relies on, and the decisions (the
+rule, then why). Code comments cite sections (`unit.md §2`). The code is the truth for how. Open items:
+[../TODO.md](../TODO.md).
 
 | File                           | What it covers                                                                          |
 | ------------------------------ | --------------------------------------------------------------------------------------- |

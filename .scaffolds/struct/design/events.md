@@ -186,8 +186,8 @@ are deleted, in a lane of its own**. Until then:
 - `plugin.events` and the models are `@molstar/core/reactive` from the start, so the move changes the bridge, not the
   public API.
 
-**The move's facts** (review 1's reading of the code): files importing rxjs in their sources: `packages/plugin/core`
-11, `packages/plugin/headless` 2, `packages/graphics` 20, `packages/plugin/ui` 12, the extensions 11,
+**The move's facts** (review 1's reading of the code): files importing rxjs in their sources: `packages/engine/core`
+11, `packages/engine/headless` 2, `packages/graphics` 20, `packages/ui/v5` 12, the extensions 11,
 `packages/core/src` 5 (among them the helper that builds the engine's event subjects and the input observer, the
 pointer source). The engine's consumers, the React plugin UI and the viewer being replaced, are typed to rxjs's
 `Observable` class, which `@molstar/core/reactive`'s is not assignable to (reactive section 3.1): a move before they are gone
@@ -195,7 +195,7 @@ means adapting them too, which is the reason for the order. The operators the en
 `@molstar/core/reactive`; the one gap is a scheduler (`asyncScheduler`), added with the move; no operator is added
 before a consumer needs it.
 
-**When it runs**: `@molstar/core`'s two helpers, `@molstar/plugin` (core, headless), `@molstar/graphics` (the hover
+**When it runs**: `@molstar/core`'s two helpers, `@molstar/engine` (core, headless), `@molstar/graphics` (the hover
 source, made allocation-free on the hover path in the same lane) and the extensions as each gets its Struct\* entry;
 the breaking type changes recorded in the migration notes (`.changelogs/`); the bridge file removed.
 

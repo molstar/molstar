@@ -108,7 +108,7 @@ shows Lucide's icons where it showed a molecular glyph, and the stand-in's hover
 - Claim: after W1–W5, `@molstar/ui` carries no app's word. Negated: an app's word is still needed by the package
   itself (a default it shows unasked). Searched: the rail's default icon is the library's mark (kept, W1); no default
   label names a domain after W3. Built when MOVES lands; the search (`rg -i 'residue|atom|chain|ligand|pdb|snfg'
-  packages/ui/src`, less the fixtures W5 leaves) its proof.
+  packages/ui/core/src`, less the fixtures W5 leaves) its proof.
 
 ## In the specs
 

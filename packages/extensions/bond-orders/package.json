@@ -1,9 +1,14 @@
 {
   "name": "@molstar/bond-orders-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* bond-orders-extension: bond-order perception from 3D coordinates, as a bond provider",
+  "description": "Mol* extension that perceives bond orders from 3D coordinates, as a bond provider",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/bond-orders"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -31,14 +36,27 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
-    "@molstar/io": "workspace:*",
-    "@types/node": "catalog:"
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

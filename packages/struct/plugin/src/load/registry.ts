@@ -13,7 +13,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { getFileNameInfo } from '@molstar/core/util/file-info';
-import type { DataFormatRegistry } from '@molstar/plugin/state/formats/registry';
+import type { DataFormatRegistry } from '@molstar/engine/state/formats/registry';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
 import type { FormatCategory, RegisteredFormat, StructFormat } from './types.js';

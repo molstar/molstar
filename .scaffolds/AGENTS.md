@@ -19,10 +19,10 @@ speak about the same thing (package rules, tests, headers, the changelog) the ro
 | [graphics/](graphics/AGENTS.md) | `@molstar/graphics`' scaffold (`packages/graphics`), partial: the areas its works touch (the particle page store, the sphere raster, marking, text, the trackball, interaction picks); its manifest, sources, designs and work folders, and the graphics v6 plans (`plans/gl/`: the backend split and WebGPU) |
 | [io/](io/AGENTS.md) | `@molstar/io`'s scaffold (`packages/io`), partial: the CCP4/MRC and CryoET Data Portal NDJSON readers so far; its manifest, sources, designs and work folders |
 | [model/](model/AGENTS.md) | `@molstar/model`'s scaffold (`packages/model`), partial: the particle slot lists so far, and the model's v6 plans (particles, mesoscale, bond providers); its manifest, sources, designs, records and work folders |
-| [plugin/](plugin/AGENTS.md) | `@molstar/plugin`'s scaffold (`packages/plugin`), partial: the v6 plans and designs of plugin composition and Response Data |
+| [engine/](engine/AGENTS.md) | `@molstar/engine`'s scaffold (`packages/engine`, with `packages/ui/v5`), partial: the v6 plans and designs of plugin composition and Response Data |
 | [seq/](seq/AGENTS.md) | Seq\*'s scaffold (`packages/seq`): its manifest and own modules, sources, designs, records, work folders and its own check |
 | [struct/](struct/AGENTS.md) | Struct\*'s scaffold (`packages/struct`, `apps/struct-viewer`): its manifest, sources, designs, records and work folders |
-| [ui/](ui/AGENTS.md) | `@molstar/ui`'s scaffold (`packages/ui`): its manifest, sources, designs, records and work folders |
+| [ui/](ui/AGENTS.md) | `@molstar/ui`'s scaffold (`packages/ui/core`): its manifest, sources, designs, records and work folders |
 
 One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README says: `AGENTS.md`, `status.md`,
 `principles/README.md` (the manifest), `_skills/<name>/`, `sources/`, `design/`, `records/`, `execution/`, `_checks/`;

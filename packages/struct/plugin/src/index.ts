@@ -9,7 +9,7 @@
 // spec and its features, `createStructPlugin` and the stock values a host writes. The default spec and the optional
 // features are `@molstar/struct-plugin/default`, apart so a minimal bundle never reaches them; `toLoci` is
 // `@molstar/struct-plugin/loci`; the testing entry `@molstar/struct-plugin/testing`. The Node renderer's canvas host is
-// `@molstar/plugin-headless`'s (`/headless-canvas-host`), apart so a browser bundle never resolves the native modules.
+// `@molstar/engine-headless`'s (`/headless-canvas-host`), apart so a browser bundle never resolves the native modules.
 
 export { defineCommands } from './commands/types.js';
 export type {
@@ -50,8 +50,8 @@ export {
   type StructPluginConfig,
   type StructPluginConfigPatch,
 } from './config.js';
-// the port `attachCanvas` takes, `@molstar/plugin-headless`'s (a viewer reaches it through this package)
-export type { CanvasHost, CanvasHostCreateOptions } from '@molstar/plugin-headless/canvas-host';
+// the port `attachCanvas` takes, `@molstar/engine-headless`'s (a viewer reaches it through this package)
+export type { CanvasHost, CanvasHostCreateOptions } from '@molstar/engine-headless/canvas-host';
 export type {
   StructMediaPlayer,
   StructMediaPort,
@@ -146,11 +146,11 @@ export type { StructurePropertyRow } from './features/structure/index.js';
 export { Session } from './session/index.js';
 
 // the stock values: the engine's entries `Data.with` and `Representation.with` take, the pure presets
-export type { PluginRegistryEntry } from '@molstar/plugin/spec';
-export { Mmcif as MmcifFormat } from '@molstar/plugin/state/formats/trajectory/mmcif';
-export { BallAndStick as BallAndStickRepr } from '@molstar/plugin/registry/structure/ball-and-stick';
-export { Cartoon as CartoonRepr } from '@molstar/plugin/registry/structure/cartoon';
-export { Spacefill as SpacefillRepr } from '@molstar/plugin/registry/structure/spacefill';
+export type { PluginRegistryEntry } from '@molstar/engine/spec';
+export { Mmcif as MmcifFormat } from '@molstar/engine/state/formats/trajectory/mmcif';
+export { BallAndStick as BallAndStickRepr } from '@molstar/engine/registry/structure/ball-and-stick';
+export { Cartoon as CartoonRepr } from '@molstar/engine/registry/structure/cartoon';
+export { Spacefill as SpacefillRepr } from '@molstar/engine/registry/structure/spacefill';
 export {
   AtomicDetailPreset,
   type AutoRule,

@@ -13,20 +13,20 @@ What the spec imports is what the bundle contains, so a plugin that lists only w
 
 For the full built-in set, as a v5 plugin had, start from a default spec:
 
-| Spec                    | Module                            | For                     |
-| ----------------------- | --------------------------------- | ----------------------- |
-| `DefaultPluginSpec()`   | `@molstar/plugin/default-spec`    | a plugin without the UI |
-| `DefaultPluginUISpec()` | `@molstar/plugin-ui/default-spec` | the plugin with the UI  |
+| Spec                    | Module                               | For                     |
+| ----------------------- | ------------------------------------ | ----------------------- |
+| `DefaultPluginSpec()`   | `@molstar/engine/default-spec`       | a plugin without the UI |
+| `DefaultPluginUISpec()` | `@molstar/plugin-ui-v5/default-spec` | the plugin with the UI  |
 
 Both list `DefaultRegistry` and the default behaviors. Both modules also import every built-in transformer and the
-PyMOL, VMD and Jmol transpilers. `@molstar/plugin/spec` and `@molstar/plugin-ui/spec` hold only the types (`PluginSpec`,
-`PluginUISpec`) and the `PluginSpec.Behavior` and `PluginSpec.Action` helpers.
+PyMOL, VMD and Jmol transpilers. `@molstar/engine/spec` and `@molstar/plugin-ui-v5/spec` hold only the types
+(`PluginSpec`, `PluginUISpec`) and the `PluginSpec.Behavior` and `PluginSpec.Action` helpers.
 
 To change a default spec, spread it:
 
 ```ts
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
 
 const base = DefaultPluginUISpec();
 const spec: PluginUISpec = {
@@ -50,7 +50,7 @@ registers them in order when it initializes:
 | `canvas3d`                                        | `effects` (post-processing effects), `passes` (optional render passes)                                                        |
 | `kinds`                                           | providers of kinds that extensions define, by the kind's id                                                                   |
 
-The full type is in `@molstar/plugin/spec`. An entry holds providers only: no behaviors, no config and no code that runs
+The full type is in `@molstar/engine/spec`. An entry holds providers only: no behaviors, no config and no code that runs
 when it is registered. Entries do not depend on each other and nothing is resolved for you: each entry lists what it
 needs directly. A representation's entry carries its default themes, and a preset's entry the representations it
 creates.
@@ -59,20 +59,20 @@ The library exports an entry next to each provider:
 
 | Entry                                                       | Module                                                                  |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `Cartoon`, `BallAndStick`, `Spacefill`, ...                 | `@molstar/plugin/registry/structure/<name>`                             |
-| `Isosurface`, `DirectVolume`, `Slice`, ...                  | `@molstar/plugin/registry/volume/<name>`                                |
-| `Mmcif`, `Pdb`, `Sdf`, ...                                  | `@molstar/plugin/state/formats/trajectory/<name>`                       |
-| `DefaultHierarchyPresetEntry`, ...                          | `@molstar/plugin/state/builder/structure/hierarchy-presets/<name>`      |
-| `PolymerCartoonPresetEntry`, `BallAndStickPresetEntry`, ... | `@molstar/plugin/state/builder/structure/representation-presets/<name>` |
+| `Cartoon`, `BallAndStick`, `Spacefill`, ...                 | `@molstar/engine/registry/structure/<name>`                             |
+| `Isosurface`, `DirectVolume`, `Slice`, ...                  | `@molstar/engine/registry/volume/<name>`                                |
+| `Mmcif`, `Pdb`, `Sdf`, ...                                  | `@molstar/engine/state/formats/trajectory/<name>`                       |
+| `DefaultHierarchyPresetEntry`, ...                          | `@molstar/engine/state/builder/structure/hierarchy-presets/<name>`      |
+| `PolymerCartoonPresetEntry`, `BallAndStickPresetEntry`, ... | `@molstar/engine/state/builder/structure/representation-presets/<name>` |
 
-`@molstar/plugin/default-registry` exports `DefaultRegistry` and the entries it is made of: `DefaultThemes`,
+`@molstar/engine/default-registry` exports `DefaultRegistry` and the entries it is made of: `DefaultThemes`,
 `DefaultStructureRepresentations`, `DefaultVolumeRepresentations`, `DefaultActions`, `DefaultFormats`, `DefaultBonds`,
 `DefaultPresets`, `DefaultSelectionQueries`, `DefaultMarkdownExtensions`, `DefaultDragAndDrop`, `DefaultAnimations`,
 `DefaultEffects` and `DefaultPasses`. To replace one part of the defaults, filter it out and add your own:
 
 ```ts
-import { DefaultAnimations, DefaultRegistry } from '@molstar/plugin/default-registry';
-import { AnimateModelIndex } from '@molstar/plugin/state/animation/built-in/model-index';
+import { DefaultAnimations, DefaultRegistry } from '@molstar/engine/default-registry';
+import { AnimateModelIndex } from '@molstar/engine/state/animation/built-in/model-index';
 
 const registry = [...DefaultRegistry.filter((e) => e !== DefaultAnimations), { animations: [AnimateModelIndex] }];
 ```
@@ -86,16 +86,16 @@ The `slim-plugin` example renders an SDF ligand as ball-and-stick and lists only
 volume formats, cartoon, the other presets, the query catalog and the script transpilers:
 
 ```ts
-import { FocusLoci as CameraFocusLoci } from '@molstar/plugin/behavior/dynamic/camera';
-import { HighlightLoci, SelectLoci } from '@molstar/plugin/behavior/dynamic/representation';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { DefaultHierarchyPresetEntry } from '@molstar/plugin/state/builder/structure/hierarchy-presets/default';
-import { BallAndStickPresetEntry } from '@molstar/plugin/state/builder/structure/representation-presets/ball-and-stick';
-import { Sdf } from '@molstar/plugin/state/formats/trajectory/sdf';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
+import { FocusLoci as CameraFocusLoci } from '@molstar/engine/behavior/dynamic/camera';
+import { HighlightLoci, SelectLoci } from '@molstar/engine/behavior/dynamic/representation';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginSpec } from '@molstar/engine/spec';
+import { DefaultHierarchyPresetEntry } from '@molstar/engine/state/builder/structure/hierarchy-presets/default';
+import { BallAndStickPresetEntry } from '@molstar/engine/state/builder/structure/representation-presets/ball-and-stick';
+import { Sdf } from '@molstar/engine/state/formats/trajectory/sdf';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
 
 const spec: PluginUISpec = {
   registry: [Sdf, DefaultHierarchyPresetEntry, BallAndStickPresetEntry],
@@ -113,8 +113,8 @@ const trajectory = await plugin.builders.structure.parseTrajectory(data, 'sdf');
 await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'preset-trajectory-default');
 ```
 
-For a slim plugin with the default UI parts, take them from `@molstar/plugin-ui/default-ui`
-(`DefaultPluginUIComponents()`, `DefaultPluginUICustomParamEditors()`): importing `@molstar/plugin-ui/default-spec`
+For a slim plugin with the default UI parts, take them from `@molstar/plugin-ui-v5/default-ui`
+(`DefaultPluginUIComponents()`, `DefaultPluginUICustomParamEditors()`): importing `@molstar/plugin-ui-v5/default-spec`
 would bring the whole default registry with it.
 
 ## Presets and config
@@ -131,9 +131,9 @@ throws. Choices such as the representation preset a format applies after loading
 - **Formats**: `parseTrajectory(data, 'mmcif')` in a plugin without the mmCIF format throws.
 - **Transformers** are not entries: they register when their module is imported. Restoring a snapshot checks all of its
   transformer ids first and throws, listing the missing ones, before it changes anything. A custom spec that restores
-  snapshots imports the modules it needs, or `@molstar/plugin/state/transforms/catalog` for all of them.
+  snapshots imports the modules it needs, or `@molstar/engine/state/transforms/catalog` for all of them.
 - **Script languages**: MolScript is always there; PyMOL, VMD and Jmol work after an import of
-  `@molstar/query-language/transpilers/pymol` (or `vmd`, `jmol`, `all`). Using one that was not imported throws.
+  `@molstar/struct-query-language/transpilers/pymol` (or `vmd`, `jmol`, `all`). Using one that was not imported throws.
 
 ## Registering at run time
 
@@ -141,7 +141,7 @@ throws. Choices such as the representation preset a format applies after loading
 removes exactly what it registered:
 
 ```ts
-import { Pdb } from '@molstar/plugin/state/formats/trajectory/pdb';
+import { Pdb } from '@molstar/engine/state/formats/trajectory/pdb';
 
 const unregister = plugin.register(Pdb);
 // ...
@@ -156,7 +156,7 @@ MolScript symbols and transformers are not entries and stay as they were in v5.
 A data format provider needs a `name` in v6. Wrap one in the `DataFormatProvider` helper and list it in an entry:
 
 ```ts
-import { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
+import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 
 export const MyFormatProvider = DataFormatProvider({
   name: 'my-format',

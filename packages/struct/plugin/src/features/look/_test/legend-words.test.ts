@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { StructureFromTrajectory } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import { StructureFromTrajectory } from '@molstar/engine/state/transforms/structure/hierarchy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   exampleCif,

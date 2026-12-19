@@ -30,13 +30,13 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@types/argparse": "catalog:",
     "argparse": "catalog:",
-    "tslib": "catalog:",
-    "@types/argparse": "catalog:"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   }
 }

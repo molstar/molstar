@@ -30,20 +30,22 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "argparse": "catalog:",
-    "@types/node": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/geo-export-extension": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "@types/argparse": "catalog:",
-    "@molstar/plugin-headless": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/geo-export-extension": "workspace:*"
+    "@types/node": "catalog:",
+    "argparse": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "molstar": {
     "entry": "src/index.ts",

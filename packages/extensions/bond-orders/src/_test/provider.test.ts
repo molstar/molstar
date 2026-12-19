@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Paul Pillot <paul.pillot@tandemai.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import { SymmetryOperator } from '@molstar/core/math/geometry/symmetry-operator'
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import type { Model } from '@molstar/model/model/structure/model';
 import { BondType } from '@molstar/model/model/structure/model/types';
-import { BondProviderRegistry } from '@molstar/plugin/state/bonds/registry';
+import { BondProviderRegistry } from '@molstar/engine/state/bonds/registry';
 import { BondOrderPerceptionProvider, BondOrders } from '../index.js';
 import { bondRows, modelFromPdb, perceived, readFixture, unitOf } from './util.js';
 

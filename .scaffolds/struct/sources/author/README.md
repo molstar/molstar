@@ -6,12 +6,12 @@ David Sehnal, 2026-11-24, starting the work (lightly condensed; the decisions ar
 
 A new module, Struct\*, under `packages/struct/` (package names `@molstar/struct-*`), next to Seq\* (`packages/seq`);
 more submodules will follow. Its first is the viewer, a new implementation built from scratch on `@molstar/core`,
-`@molstar/ui` and Seq\*, with some parts of `@molstar/plugin`.
+`@molstar/ui` and Seq\*, with some parts of `@molstar/engine`.
 
 - "I would like to build new "plugin context" and rebuild most of the managers from molstar/plugin."
 - "We should be able to load MolViewSpec and SeqViewSpec files (using the newer packages/seq)."
 - "For the splash, use only the "glass" version present in package/ui."
-- "For state management, use the commands and reactive models from packages/ui."
+- "For state management, use the commands and reactive models from packages/ui/core."
 - "For now, no "agentic assistant support". We will still make everything "command-driven" though."
 - "We should add apps/struct-viewer which will be the "Default composition" of the viewer."
 - "We should still use the "spec composition", be able to compose a minimal plugin for users that want it."
@@ -30,8 +30,8 @@ more submodules will follow. Its first is the viewer, a new implementation built
   nicely."
 - "After we agree on the design, ux principles, etc, we should figure out how to split the implementation into multiple
   slices."
-- "Given a lot of code is already in packages/ui, i think the viewer should be relatively lean in general. We should
-  also figure out if we should extend packages/ui with some new modules that will be useful for the struct viewer."
+- "Given a lot of code is already in packages/ui/core, i think the viewer should be relatively lean in general. We should
+  also figure out if we should extend packages/ui/core with some new modules that will be useful for the struct viewer."
 
 ## Decisions
 
@@ -158,7 +158,7 @@ more submodules will follow. Its first is the viewer, a new implementation built
   - On the snapshot editor (the Description field in the value column, three lines tall): "the description for the
     snapshot should be full width and taller by default?"
   - On the snapshot list: "we should be able to reorder the snapshots by dragging. there is a component for this in
-    packages/ui"; "also the screenshot is optional for a snapshot".
+    packages/ui/core"; "also the screenshot is optional for a snapshot".
   - "drop Recent from Home"; on the Settings and Export section headers: "the font sizing is off, should use smaller
     font".
   - On Home's MolViewSpec and SeqViewSpec wells: "mol/seqviewspec should be registered for "open file", maybe download
@@ -174,7 +174,7 @@ more submodules will follow. Its first is the viewer, a new implementation built
     section in scene instead for these controls to keep the view as clean as possible?"
   - On the tree: "the tree component is missing animations (both on the chevrons and rows)"; then "the current animation
     looks really bad, with skeletons blinking in weirdly etc... should be a lot better. but i think we talked about
-    adding a tree component to packages/ui?"; on the Volume: "i am again missing the full params. and different volume
+    adding a tree component to packages/ui/core?"; on the Volume: "i am again missing the full params. and different volume
     should just be different nodes in the scene tree. basically it should behave similarly to how it does in prism
     already."
   - "snapshots should get controls only on hover. in general, controls should appear only on hover, except when they
@@ -202,7 +202,7 @@ more submodules will follow. Its first is the viewer, a new implementation built
     at 16 px the thumbnails are too small to read: "maybe we have two views of the snapshots? "compact" and "expanded"
     that show bigger thumbnail where available?"
   - On the file-size notes for two mock files over 800 lines: "we don't need to split mocks."
-  - On the panels docked on the left in many mocks: "they should be on the right as prescribed by the packages/ui
+  - On the panels docked on the left in many mocks: "they should be on the right as prescribed by the packages/ui/core
     shell"; on the Scene and Volume panels drawing no edge: "this is because these panels would be nested in the shell,
     no?"
   - "i suggest we add mocks for two extensions... say modelarchive and alphafolddb's PAE plots and the command-language

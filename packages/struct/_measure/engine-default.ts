@@ -6,8 +6,8 @@
 
 // The engine with its default spec (every registry entry and the default behaviors).
 
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 
 export async function createEngine() {
   const plugin = new PluginContext(DefaultPluginSpec());

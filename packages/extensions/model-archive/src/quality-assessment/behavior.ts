@@ -6,22 +6,22 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { Loci } from '@molstar/model/model/loci';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { PLDDTConfidenceColorThemeProvider } from './color/plddt.js';
 import { QualityAssessment, QualityAssessmentProvider } from './prop.js';
-import { StructureSelectionCategory, StructureSelectionQuery } from '@molstar/plugin/state/queries/structure/query';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { StructureSelectionCategory, StructureSelectionQuery } from '@molstar/engine/state/queries/structure/query';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { OrderedSet } from '@molstar/core/data/int';
 import { cantorPairing } from '@molstar/core/data/util';
 import { QmeanScoreColorThemeProvider } from './color/qmean.js';
-import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
+import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
 import { StateObjectRef } from '@molstar/core/state';
 import { MAPairwiseScorePlotPanel } from './pairwise/ui.js';
-import { PluginConfigItem } from '@molstar/plugin/config';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginConfigItem } from '@molstar/engine/config';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 export const MAQualityAssessmentConfig = {
   EnablePairwiseScorePlot: new PluginConfigItem('ma-quality-assessment-prop.enable-pairwise-score-plot', true),

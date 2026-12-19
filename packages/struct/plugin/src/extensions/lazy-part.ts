@@ -8,7 +8,7 @@
 // some runs, registered through a registrar at the first `ensure`, undone at the feature's disposal. A module of its
 // own, so it goes with the chunk that uses it (MolViewSpec's), not the feature's stub.
 
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { EnginePartEngine } from '../engine/spec.js';
 import { type EngineRegistration, engineRegistration, registerEngine } from './registrar.js';
 

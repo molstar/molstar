@@ -13,7 +13,7 @@ menu's model, apart so a host without a menu loads none) only (plugin › Names)
 like any other; what it needs that the root lacks is the plugin's to add.
 
 - **Imports**: `@molstar/struct-plugin` (root, `/default`), `@molstar/ui` (any module), `@molstar/core`;
-  `@molstar/graphics` only for the canvas host (Ports › Canvas host); never `@molstar/plugin` (lint). Why: the engine is
+  `@molstar/graphics` only for the canvas host (Ports › Canvas host); never `@molstar/engine` (lint). Why: the engine is
   the plugin's; the page's canvas is the one thing the viewer makes of it.
 
 ## Composition

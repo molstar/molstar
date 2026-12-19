@@ -10,7 +10,7 @@
 // by the plugin only when its composition has extensions, or at the first `mount`.
 
 import { State } from '@molstar/core/reactive';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { CommandDefinition, RunOutcome } from '@molstar/ui/commands/types';
 import type { BehaviorRegistry } from '../behaviors/registry.js';
 import type { MenuHost } from '../commands/menu-host.js';

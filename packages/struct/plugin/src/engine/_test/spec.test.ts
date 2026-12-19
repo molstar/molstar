@@ -5,10 +5,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { PluginBehaviors } from '@molstar/plugin/behavior';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
+import { PluginBehaviors } from '@molstar/engine/behavior';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginSpec } from '@molstar/engine/spec';
+import { Mmcif } from '@molstar/engine/state/formats/trajectory/mmcif';
 import { composeEngineSpec, createEngine } from '../spec.js';
 import { load1cbs, MinimalParts } from './fixture.js';
 

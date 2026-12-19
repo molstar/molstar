@@ -19,21 +19,23 @@ pnpm build           # libraries, apps and the distribution
 
 ## The workspace
 
-| Folder                                     | What                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| `packages/core`, `io`, `model`, `graphics` | the library layers                                                       |
-| `packages/plugin/{core,ui,headless}`       | `@molstar/plugin`, `@molstar/plugin-ui`, `@molstar/plugin-headless`      |
-| `packages/mvs/{builder,runtime}`           | `@molstar/mvs-builder`, `@molstar/mvs`                                   |
-| `packages/query-language`, `packages/ui`   | the query languages; the shared UI of Struct\* and Seq\*                 |
-| `packages/struct/*`, `packages/seq/*`      | Struct\* and Seq\*                                                       |
-| `packages/extensions/*`                    | the extensions                                                           |
-| `apps/`, `examples/`                       | the apps (Viewer, Struct\* viewer, Mesoscale Explorer, ...) and examples |
-| `cli/`, `servers/`                         | command-line packages and servers                                        |
-| `distributions/molstar`                    | the `molstar` browser distribution                                       |
-| `smoke/`                                   | checks of the packed packages as an outside consumer would use them      |
-| `apps/docs`, `storybook/`                  | this site, and the UI Storybook                                          |
+| Folder                                     | What                                                                                                                                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`, `io`, `model`, `graphics` | the library layers                                                                                                                                                                     |
+| `packages/engine/{core,headless}`          | `@molstar/engine`, `@molstar/engine-headless`: the plugin engine and Node capture                                                                                                      |
+| `packages/ui/{core,v5}`                    | `@molstar/ui`, the shared UI of Struct\* and Seq\*; `@molstar/plugin-ui-v5`, the classic React UI                                                                                      |
+| `packages/struct/*`, `packages/seq/*`      | Struct\* and Seq\*; with Struct\*, the structure query languages (`query-language`) and MolViewSpec (`mvs/{builder,runtime}`), libraries that the layers and the classic stack use too |
+| `packages/extensions/*`                    | the extensions                                                                                                                                                                         |
+| `apps/`, `examples/`                       | the apps (Viewer, Struct\* viewer, Mesoscale Explorer, ...) and examples                                                                                                               |
+| `cli/`, `servers/`                         | command-line packages and servers                                                                                                                                                      |
+| `distributions/molstar`                    | the `molstar` browser distribution                                                                                                                                                     |
+| `smoke/`                                   | checks of the packed packages as an outside consumer would use them                                                                                                                    |
+| `apps/docs`, `storybook/`                  | this site, and the UI Storybook                                                                                                                                                        |
 
-Imports go one way, `plugin → graphics → model → io → core`. A package imports only what its `package.json` declares,
+An area gets a folder once it has more than one package (`packages/<area>/<package>`, `core` for its base package); the
+layers stay flat until one grows a second. Folders can move in any release; package names are published.
+
+Imports go one way, `engine → graphics → model → io → core`. A package imports only what its `package.json` declares,
 through the other package's exports, never by a path into its `src/`. Inside the workspace, the `molstar-src` export
 condition resolves packages to their TypeScript sources, so tests and app builds need no library build first. A new
 package goes into `scripts/workspace/inventory.json` and the root `tsconfig.json` references; `pnpm check:workspace`

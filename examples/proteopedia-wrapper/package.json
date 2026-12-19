@@ -36,21 +36,21 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/proteopedia-wrapper --dev"
   },
   "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/query-language": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react-dom": ">=16.14.0"

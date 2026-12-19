@@ -7,10 +7,10 @@
 import { writeFile } from 'node:fs/promises';
 import type { VideoRendererBackend } from './backend.js';
 import { VideoExport } from './index.js';
-import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
+import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { encodeVideoAnimation } from '@molstar/video-export-extension/encoder';
 import type { PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
-import { AnimateStateSnapshots } from '@molstar/plugin/state/animation/built-in/state-snapshots';
+import { AnimateStateSnapshots } from '@molstar/engine/state/animation/built-in/state-snapshots';
 import { RuntimeContext, Task } from '@molstar/core/task';
 
 export interface VideoAnimationOptions {

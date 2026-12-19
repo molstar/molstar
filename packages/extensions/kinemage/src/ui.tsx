@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Russ Taylor <russ@reliasolve.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 /**
@@ -12,7 +13,7 @@
  */
 
 import * as React from 'react';
-import { type CollapsableState, CollapsableControls } from '@molstar/plugin-ui/controls/collapsable';
+import { type CollapsableState, CollapsableControls } from '@molstar/plugin-ui-v5/controls/collapsable';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import type { Kinemage } from '@molstar/kinemage-extension/reader/schema';
 import {

@@ -2,14 +2,15 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // The presets a plugin's shader background offers, from its registry entries (`ShaderBackgroundPresets`): an extension
 // kind (`definePluginExtensionKind`) whose providers plugin core counts per plugin, the effect derived of them (an
 // entry listing it) registered in place of the last one, so that several entries add theirs
 
-import { definePluginExtensionKind } from '@molstar/plugin/extension-kinds';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { definePluginExtensionKind } from '@molstar/engine/extension-kinds';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { createShaderBackgroundEffect } from './effect.js';
 import { checkBackgroundParams } from './params.js';
 import type { ShaderBackgroundPreset } from './presets.js';

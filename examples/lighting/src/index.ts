@@ -2,19 +2,20 @@
  * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
-import type { BuiltInTrajectoryFormat } from '@molstar/plugin/state/formats/trajectory/catalog';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { PluginCommands } from '@molstar/plugin/commands';
+import type { BuiltInTrajectoryFormat } from '@molstar/engine/state/formats/trajectory/catalog';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { PluginCommands } from '@molstar/engine/commands';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
 import './index.html';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 
 type LoadParams = { url: string; format?: BuiltInTrajectoryFormat; isBinary?: boolean; assemblyId?: string };
 

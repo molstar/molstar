@@ -6,7 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { EmptyLoci } from '@molstar/model/model/loci';
-import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
+import type { InteractivityManager } from '@molstar/engine/state/manager/interactivity';
 import type { GestureLink } from '../../../behaviors/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { DefaultStructPluginSpec } from '../../../spec-default.js';

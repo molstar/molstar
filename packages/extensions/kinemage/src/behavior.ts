@@ -9,8 +9,8 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { KinemageDataProvider, KinemageData } from '@molstar/kinemage-extension/prop';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { KINFormatProvider, KinemageDragAndDropHandler } from '@molstar/kinemage-extension/model';
 import { KinemageControls } from '@molstar/kinemage-extension/ui';

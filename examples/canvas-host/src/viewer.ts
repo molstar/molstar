@@ -2,12 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Asset } from '@molstar/core/util/assets';
 import type { Structure } from '@molstar/model/model/structure';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 
 /** A plugin without a UI on a canvas in `container`, with `id` loaded from the PDB as its default representation */
 export async function createViewer(container: HTMLDivElement, id: string) {

@@ -2,10 +2,11 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Task } from '@molstar/core/task';
 import { Color } from '@molstar/core/util/color';
@@ -19,8 +20,8 @@ import { EntityNode } from '@molstar/mesoscale-explorer/ui/entities';
 import { getDistinctBaseColors, getDistinctGroupColors } from '@molstar/core/util/color/distinct';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { StateObjectCell, StateObjectRef, StateSelection } from '@molstar/core/state';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import type { MesoscaleExplorerState } from '@molstar/mesoscale-explorer/app';
 import { Material } from '@molstar/core/util/material';
 

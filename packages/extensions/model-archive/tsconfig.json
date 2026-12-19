@@ -12,19 +12,19 @@
       "path": "../../../packages/core"
     },
     {
-      "path": "../../../packages/plugin/core"
+      "path": "../../../packages/engine/core"
     },
     {
       "path": "../../../packages/model"
     },
     {
-      "path": "../../../packages/query-language"
+      "path": "../../../packages/struct/query-language"
     },
     {
       "path": "../../../packages/graphics"
     },
     {
-      "path": "../../../packages/plugin/ui"
+      "path": "../../../packages/ui/v5"
     },
     {
       "path": "../../../packages/io"
@@ -36,7 +36,7 @@
       "path": "../../../packages/struct/viewer"
     },
     {
-      "path": "../../../packages/ui"
+      "path": "../../../packages/ui/core"
     }
   ]
 }

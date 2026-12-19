@@ -1,9 +1,14 @@
 {
   "name": "@molstar/json-cif-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* json-cif-extension",
+  "description": "Mol* extension for a JSON encoding of CIF, for editing molecule graphs",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/json-cif"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -26,15 +31,29 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

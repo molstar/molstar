@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -10,7 +10,7 @@ import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { download } from '@molstar/core/util/download';
 
 import './favicon.ico';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 import './styles.scss';
 import './index.html';
 

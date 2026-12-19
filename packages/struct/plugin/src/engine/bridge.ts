@@ -10,10 +10,10 @@
 
 import { type Observable, type ReadonlyState, State, Subject } from '@molstar/core/reactive';
 import type { KeyInput } from '@molstar/core/util/input/input-observer';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PluginState } from '@molstar/plugin/state';
-import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PluginState } from '@molstar/engine/state';
+import type { InteractivityManager } from '@molstar/engine/state/manager/interactivity';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { from, skip, type Subscription } from 'rxjs';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
 

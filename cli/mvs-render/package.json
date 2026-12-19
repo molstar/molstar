@@ -1,9 +1,14 @@
 {
   "name": "@molstar/mvs-render-cli",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* mvs-render-cli",
+  "description": "Command-line tool that renders images from MolViewSpec files (`mvs-render`)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "cli/mvs-render"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -26,31 +31,32 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/mvs": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/video-export-extension": "workspace:^",
+    "@types/argparse": "catalog:",
+    "@types/pngjs": "catalog:",
     "argparse": "catalog:",
     "jpeg-js": "catalog:",
     "pngjs": "catalog:",
-    "tslib": "catalog:",
-    "@types/argparse": "catalog:",
-    "@types/pngjs": "catalog:",
-    "@molstar/mvs-builder": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin-headless": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/video-export-extension": "workspace:*",
-    "@molstar/mvs": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "mvs-render": "./bin/mvs-render.mjs"
   },
   "peerDependencies": {
-    "gl": ">=6 <9",
-    "canvas": "^2.11.2"
+    "canvas": "^2.11.2",
+    "gl": ">=6 <9"
   },
   "peerDependenciesMeta": {
     "gl": {
@@ -59,5 +65,13 @@
     "canvas": {
       "optional": true
     }
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

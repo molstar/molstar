@@ -255,7 +255,7 @@ describe('the wells' + ' look', () => {
     // the rule: the description gives way first (a zero basis), ending in an ellipsis; the title only where the header
     // is narrower than it, with an ellipsis too
     const css = readFileSync(
-      resolve(import.meta.dirname, '../../../../ui/src/components/expandable/expandable.module.css'),
+      resolve(import.meta.dirname, '../../../../ui/core/src/components/expandable/expandable.module.css'),
       'utf8',
     );
     expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: 0 1 auto;[^}]*text-overflow: ellipsis/);

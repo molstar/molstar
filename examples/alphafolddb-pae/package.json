@@ -31,19 +31,24 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/alphafolddb-pae --dev"
   },
   "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/model-archive-extension": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/viewer-v5": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/viewer": "workspace:*",
-    "@molstar/model-archive-extension": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react-dom": ">=16.14.0"

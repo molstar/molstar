@@ -8,9 +8,9 @@
 // structure and Animate time, for an extension's engine hook to register (video export's Other) until animation
 // providers exist (F-ANIM-3). A module of its own: no bundle carries it but the chunk that imports it.
 
-import { AnimateAssemblyUnwind } from '@molstar/plugin/state/animation/built-in/assembly-unwind';
-import { AnimateStructureSpin } from '@molstar/plugin/state/animation/built-in/spin-structure';
-import { AnimateTime } from '@molstar/plugin/state/animation/built-in/time';
+import { AnimateAssemblyUnwind } from '@molstar/engine/state/animation/built-in/assembly-unwind';
+import { AnimateStructureSpin } from '@molstar/engine/state/animation/built-in/spin-structure';
+import { AnimateTime } from '@molstar/engine/state/animation/built-in/time';
 
 /** v5's exportable animations besides the camera's and the snapshots' (registered as a registry entry's `animations`). */
 export const ExportableEngineAnimations = [AnimateAssemblyUnwind, AnimateStructureSpin, AnimateTime] as const;

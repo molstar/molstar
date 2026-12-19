@@ -7,8 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StateTree } from '@molstar/core/state';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import type { StructPlugin, StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
 

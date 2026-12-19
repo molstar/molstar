@@ -7,7 +7,7 @@ scene, the selection, the camera, the snapshots and the session, and does everyt
 in Node, with or without a canvas. The default UI (`@molstar/struct-viewer`) and any custom UI are views over its models
 and commands, nothing more.
 
-For now the plugin wraps the Mol\* plugin engine (`PluginContext` of `@molstar/plugin`) whole: its state tree,
+For now the plugin wraps the Mol\* plugin engine (`PluginContext` of `@molstar/engine`) whole: its state tree,
 transforms, builders, presets, format registry, Canvas3D wiring and the MolViewSpec runtime work as they are, which is
 most of what parity takes and none of it UX (the author, 2026-11-24: "for now, we wrap the basic plugincontext as a
 whole, but ignore most of its functinality"). The plugin's own work is what is new: reactive models, commands, the
@@ -506,7 +506,7 @@ viewer spec), `options.<port>` (ports, per instance).
 
 ## Consequences
 
-- `@molstar/struct-plugin` depends on `@molstar/plugin` (core, not its UI), `@molstar/mvs` and `@molstar/seqx-core`
+- `@molstar/struct-plugin` depends on `@molstar/engine` (core, not its UI), `@molstar/mvs` and `@molstar/seqx-core`
   (`packages.md`).
 - Every feature row in `features.md` names a model or a command here; a row whose plugin part is "engine, used
   directly" still has a command.

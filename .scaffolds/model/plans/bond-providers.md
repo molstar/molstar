@@ -5,7 +5,7 @@ POC) and the review there: a provider is a static parameter of a `Unit`, never l
 registry is on `PluginContext`; a transform resolves a provider by name and passes the instance to the `Structure`,
 which passes it to its units. This plan covers the interface only. Bond-order perception itself stays in an extension.
 
-Paths: `model/` is `packages/model/src/model/structure/structure/`, `plugin/` is `packages/plugin/core/src/`.
+Paths: `model/` is `packages/model/src/model/structure/structure/`, `plugin/` is `packages/engine/core/src/`.
 
 ## 1. Goals and non-goals
 

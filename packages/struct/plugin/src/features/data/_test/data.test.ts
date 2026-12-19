@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
+import { Mmcif } from '@molstar/engine/state/formats/trajectory/mmcif';
 import { composeEngineSpec } from '../../../engine/spec.js';
 import { sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { Data } from '../index.js';

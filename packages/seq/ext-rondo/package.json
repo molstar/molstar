@@ -34,12 +34,12 @@
     "typecheck:test": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "@molstar/seq-core": "workspace:*",
-    "@molstar/seq-viewer": "workspace:*",
+    "@molstar/seq-core": "workspace:^",
+    "@molstar/seq-viewer": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

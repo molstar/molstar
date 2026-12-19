@@ -9,8 +9,8 @@
 // text back, and resolution per current structure, cached by (key, structure version) (plugin › Targets › Resolution).
 // The core's: every composition has it; features add keywords and languages (`StructFeature.targets`).
 
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import type { PluginContext } from '@molstar/plugin/context';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import type { PluginContext } from '@molstar/engine/context';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { StructureSelection } from '@molstar/model/model/structure/query';

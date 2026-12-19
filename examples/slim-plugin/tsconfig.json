@@ -9,13 +9,13 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     {
-      "path": "../../packages/plugin/core"
+      "path": "../../packages/engine/core"
     },
     {
       "path": "../../packages/core"
     },
     {
-      "path": "../../packages/plugin/ui"
+      "path": "../../packages/ui/v5"
     }
   ]
 }

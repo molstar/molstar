@@ -22,8 +22,8 @@ import { type CanvasLook, type CanvasLookPatch, engineLook } from '../canvas/loo
 import { structuresFor } from './apply.js';
 import { ensureLookNames } from './index.js';
 import { type LookKey, LookOptionNames, type LookValues } from './look-defaults.js';
-import { StructureComponentManager } from '@molstar/plugin/state/manager/structure/component';
-import type { PluginContext } from '@molstar/plugin/context';
+import { StructureComponentManager } from '@molstar/engine/state/manager/structure/component';
+import type { PluginContext } from '@molstar/engine/context';
 import type { PaintedLook } from './thumbnails.js';
 import { uncertaintyRange } from './wiggle.js';
 

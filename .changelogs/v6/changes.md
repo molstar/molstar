@@ -10,7 +10,7 @@ summarized under [New packages](#new-packages), not listed change by change.
 ### Packages, builds and docs
 
 - [Breaking] Mol\* is published as versioned ESM workspace packages (`@molstar/core`, `@molstar/model`,
-  `@molstar/plugin`, ...) instead of `molstar/lib/...`; there is no CommonJS build (#1951)
+  `@molstar/engine`, ...) instead of `molstar/lib/...`; there is no CommonJS build (#1951)
 - TypeScript 7 builds, Biome lint and formatting (#1958)
 - Node 22.13 or later
 - The documentation is an Astro Starlight site (`apps/docs`) that keeps the v5 docs (`/docs/v5/`) next to the v6 docs
@@ -534,7 +534,7 @@ summarized under [New packages](#new-packages), not listed change by change.
 
 ### Particles
 
-- [Breaking] Particles are opt-in: `ParticlesRegistry` (`@molstar/plugin/particles-registry`) holds the particle
+- [Breaking] Particles are opt-in: `ParticlesRegistry` (`@molstar/engine/particles-registry`) holds the particle
   formats, transformers, representations, themes and animation, and `DefaultRegistry` none of them; the classic viewer
   composes it and reads particle files as before.
 - Small real particle files for tests and stories in `data/examples/particles/` (CryoET Data Portal, RELION, Dynamo,
@@ -1262,7 +1262,7 @@ Measured on 1tup copied into one model (`tests/src/pipeline`, PR #1997): 1.1M at
   its values. An app's preset declares its params (numbers, colours, switches) and reads them as `i.params.<name>`.
 - Presets from registry entries: `ShaderBackgroundPresets(presets)` adds an app's presets to the default ones (or
   others' entries), counted and undone with the entry, a different preset of a listed id a conflict.
-- Extension kinds (`definePluginExtensionKind`, `@molstar/plugin/extension-kinds`): an extension's own kind of provider
+- Extension kinds (`definePluginExtensionKind`, `@molstar/engine/extension-kinds`): an extension's own kind of provider
   in registry entries (`PluginRegistryEntry.kinds`), counted per plugin (`PluginContext.extensionProviders`), checked
   for conflicts with the rest of a registration and undone with it; a kind may derive an entry of its providers (e.g. an
   effect of presets), registered in the same transaction.
@@ -1984,23 +1984,24 @@ Measured on 1tup copied into one model (`tests/src/pipeline`, PR #1997): 1.1M at
 ### Plugin composition (#1961)
 
 - [Breaking] Plugin registries start empty and a plugin registers only what `PluginSpec.registry` lists.
-  `DefaultRegistry` (`@molstar/plugin/default-registry`), `DefaultPluginSpec()` and `DefaultPluginUISpec()` provide the
+  `DefaultRegistry` (`@molstar/engine/default-registry`), `DefaultPluginSpec()` and `DefaultPluginUISpec()` provide the
   full built-in set; `Viewer.create` and its options are unchanged
 - [Breaking] `PluginSpec.actions`, `animations` and `customFormats` are removed; they are registry entries now
 - [Breaking] `StateTransforms` is removed from the library; transformers, formats, presets and selection queries are
   split into modules by functionality. The classic Viewer global keeps `molstar.lib.plugin.StateTransforms`
-- [Breaking] `DefaultPluginSpec` and `DefaultPluginUISpec` move to `@molstar/plugin/default-spec` and
-  `@molstar/plugin-ui/default-spec`; `createPluginUI` and the view models require a spec
+- [Breaking] `DefaultPluginSpec` and `DefaultPluginUISpec` move to `@molstar/engine/default-spec` and
+  `@molstar/plugin-ui-v5/default-spec`; `createPluginUI` and the view models require a spec
 - `plugin.register(entry)` registers an entry at run time and returns an undo; registries count registrations by
   provider and reject a different provider under a registered name
 - Presets resolve by id or an optional `alias`; the built-in short names (`'default'`, `'auto'`, ...) are aliases
-- Script languages other than MolScript are enabled by importing `@molstar/query-language/transpilers/<lang>` (or `all`)
+- Script languages other than MolScript are enabled by importing `@molstar/struct-query-language/transpilers/<lang>` (or
+  `all`)
 - Snapshot loading checks all transformer ids before changing state; unregistered representation and theme names fall
   back to the registry default with a warning
-- `@molstar/plugin-ui/default-ui` has the registry-free UI defaults that `DefaultPluginUISpec()` is composed from
+- `@molstar/plugin-ui-v5/default-ui` has the registry-free UI defaults that `DefaultPluginUISpec()` is composed from
 - An empty theme or format registry points to the catalog or `DefaultRegistry` in its warning or error
 - The `external-structure` and `external-volume` color themes are registered again, as the `ExternalColorThemes` entry
-  (`@molstar/plugin/themes/external`)
+  (`@molstar/engine/themes/external`)
 - Mesoscale-explorer no longer bundles the full built-in registry (4.88 MB to 4.21 MB)
 - New `examples/slim-plugin` (SDF and ball-and-stick only)
 - Example data files move from `examples/` to `data/examples/`
@@ -2138,7 +2139,7 @@ allocating 72 → 4.2 GB.
 - `PluginContext.pendingWork`: what the engine started and has not finished (tasks, commands by id, focus
   representation, volume streaming, scheduled immediates and timers); `TaskManager.runningCount`,
   `PluginCommandManager.inFlight`.
-- `@molstar/plugin-headless`: the canvas host a plugin's `attachCanvas` takes, `CanvasHost` (`/canvas-host`, types
+- `@molstar/engine-headless`: the canvas host a plugin's `attachCanvas` takes, `CanvasHost` (`/canvas-host`, types
   only), and the headless renderer as one, `headlessCanvasHost` (`/headless-canvas-host`, Node), so any viewer on the
   engine shares it.
 - `HeadlessScreenshotHelperOptions.graphics`: a headless plugin or screenshot helper draws with an existing WebGPU
@@ -2260,7 +2261,7 @@ allocating 72 → 4.2 GB.
 
 ### Standalone MolQL and MVS authoring
 
-- [Breaking] Language builders, symbol tables, text parsers, and transpilers move to `@molstar/query-language`;
+- [Breaking] Language builders, symbol tables, text parsers, and transpilers move to `@molstar/struct-query-language`;
   executable query compilation and molecular `Script` operations stay in model
 - `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and `compileScript` for MolScript, PyMOL, VMD, and Jmol,
   without loading the molecular query runtime or requiring plugin language registration
@@ -2268,7 +2269,7 @@ allocating 72 → 4.2 GB.
   names using symbol-definition tables; custom vocabularies use an explicit lookup
 - `mvs-validate` reports file/expression paths and continues checking later inputs after malformed JSON or file errors
 - [Breaking] Remove the duplicate `@molstar/mvs-builder/expression` module; use
-  `@molstar/query-language/language/expression`
+  `@molstar/struct-query-language/language/expression`
 
 ### Fixes
 

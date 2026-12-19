@@ -1,20 +1,21 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 /** Testing examples for using mesh-extension.ts. */
 
 import { CIF } from '@molstar/io/reader/cif';
 import { Volume } from '@molstar/model/model/volume';
-import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { ModelFromTrajectory, StructureFromModel } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
-import { PluginContext } from '@molstar/plugin/context';
+import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { ModelFromTrajectory, StructureFromModel } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { PluginContext } from '@molstar/engine/context';
 import { StateObjectSelector } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';

@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alex Chan <smalldirkalex@gmail.com>
  *
  * Thanks to @author Adam Midlik <midlik@gmail.com> for the example code ../image-renderer and https://github.com/midlik/surface-calculator i can make reference to,
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Example command-line application generating and exporting PubChem SDF structures
  * Build: pnpm build:lib
@@ -14,19 +15,19 @@
 import { ArgumentParser } from 'argparse';
 import fs from 'fs';
 import path from 'path';
-import { loadNativeModule } from '@molstar/plugin-headless/native';
+import { loadNativeModule } from '@molstar/engine-headless/native';
 
 import { Task } from '@molstar/core/task';
-import { Download } from '@molstar/plugin/state/transforms/data/fetch';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { GlbExporter } from '@molstar/geo-export-extension/glb-exporter';
 import { Box3D } from '@molstar/core/math/geometry';
-import { ModelFromTrajectory, StructureFromModel } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { TrajectoryFromSDF } from '@molstar/plugin/state/formats/trajectory/sdf';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import type { ExternalModules } from '@molstar/plugin-headless/screenshot';
+import { ModelFromTrajectory, StructureFromModel } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { TrajectoryFromSDF } from '@molstar/engine/state/formats/trajectory/sdf';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import type { ExternalModules } from '@molstar/engine-headless/screenshot';
 import { setFSModule } from '@molstar/core/util/data-source';
 
 setFSModule(fs);

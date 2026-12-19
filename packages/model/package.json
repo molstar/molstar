@@ -1,9 +1,14 @@
 {
   "name": "@molstar/model",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* model",
+  "description": "Mol* model: structures, volumes, shapes, formats, properties and queries, without graphics",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/model"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -57,15 +62,23 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
     "immutable": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/query-language": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

@@ -12,9 +12,9 @@ import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { Loci } from '@molstar/model/model/loci';
-import type { PluginContext } from '@molstar/plugin/context';
-import { DefaultCameraFocusOptions } from '@molstar/plugin/state/manager/camera';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import type { PluginContext } from '@molstar/engine/context';
+import { DefaultCameraFocusOptions } from '@molstar/engine/state/manager/camera';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 
 /** The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it). */
 export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | undefined): Sphere3D[] {

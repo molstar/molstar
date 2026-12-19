@@ -5,7 +5,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { DefaultSceneConfig } from '../../../models/scene-config.js';
 

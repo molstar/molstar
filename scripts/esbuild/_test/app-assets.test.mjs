@@ -98,7 +98,7 @@ describe('the licences of a build', () => {
     expect(packageDirOfInput(root, 'node_modules/@x/wasm/a/b.js')).toBe(path.join(root, 'node_modules/@x/wasm'));
     for (const input of [
       'packages/core/src/a.ts',
-      'sass-plugin-0:packages/ui/a.scss',
+      'sass-plugin-0:packages/ui/core/a.scss',
       'node_modules/.pnpm/x',
       '(disabled):node_modules/.pnpm/ws@8.0.0/node_modules/ws/browser.js',
     ]) {

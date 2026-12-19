@@ -13,7 +13,7 @@ consistent and nice visual language", "unstyled textbox ... should be careful ab
 "careful about the "rounded border with things"", "i wonder if we need a "label" everywhere for example. and missing
 spacing etc."
 
-The rules sit on `@molstar/ui`'s foundations (`packages/ui/src/styles/_spec/README.md`, cited "foundations section n" below)
+The rules sit on `@molstar/ui`'s foundations (`packages/ui/core/src/styles/_spec/README.md`, cited "foundations section n" below)
 and never contradict them; what the viewer needs and the foundations lack is proposed as a foundations addition (the
 last section), built there, never as a local style. They are the default UI's (`@molstar/struct-viewer`); a host's own
 UI may look as it likes and still gets the behavior (Part A).

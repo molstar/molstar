@@ -26,27 +26,29 @@ async function graph(entry) {
 }
 
 for (const entry of [
-  'packages/query-language/src/language/builder.ts',
-  'packages/query-language/src/language/validation.ts',
-  'packages/mvs/builder/src/mvs-data.ts',
+  'packages/struct/query-language/src/language/builder.ts',
+  'packages/struct/query-language/src/language/validation.ts',
+  'packages/struct/mvs/builder/src/mvs-data.ts',
 ]) {
   const inputs = await graph(entry);
   assert.deepEqual(
     inputs.filter((path) =>
-      /^packages\/query-language\/src\/(transpilers|script\/|script\.ts|compile\.ts|language\/parser\.ts)/.test(path),
+      /^packages\/struct\/query-language\/src\/(transpilers|script\/|script\.ts|compile\.ts|language\/parser\.ts)/.test(
+        path,
+      ),
     ),
     [],
     `${entry} loads text parsers/transpilers`,
   );
 }
 for (const language of ['pymol', 'vmd', 'jmol']) {
-  const inputs = await graph(`packages/query-language/src/transpilers/${language}/parser.ts`);
+  const inputs = await graph(`packages/struct/query-language/src/transpilers/${language}/parser.ts`);
   const unrelated = inputs.filter((path) =>
     ['pymol', 'vmd', 'jmol'].some((other) => other !== language && path.includes(`/transpilers/${other}/`)),
   );
   assert.deepEqual(unrelated, [], `${language} loads another text language`);
 }
-const authoring = await graph('packages/mvs/builder/src/molql.ts');
+const authoring = await graph('packages/struct/mvs/builder/src/molql.ts');
 for (const language of ['pymol', 'vmd', 'jmol']) {
   assert(
     authoring.some((path) => path.endsWith(`/transpilers/${language}/parser.ts`)),

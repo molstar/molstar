@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { IllustrativeColorThemeProvider } from '@molstar/graphics/theme/color/illustrative';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import type { StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
 import { lazyEnginePart } from '../lazy-part.js';

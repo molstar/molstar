@@ -17,7 +17,7 @@ then). The spec: [\_spec](_spec/README.md).
 
 ## Later
 
-- **MolViewSpec export** of a script's result: in `packages/mvs`, separately.
+- **MolViewSpec export** of a script's result: in `packages/struct/mvs`, separately.
 - **Per-representation colors, sizes and transparency in PyMOL** (`cartoon_color`, `stick_radius`, `sphere_scale`,
   `cartoon_transparency` on one type only): the style layers are per atom over every type (a warning says so).
 - **A theme on part of a component** (`spectrum b, …, chain A` where the component holds more): Mol* themes whole

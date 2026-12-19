@@ -20,7 +20,7 @@
       "path": "../../packages/struct/viewer"
     },
     {
-      "path": "../../packages/ui"
+      "path": "../../packages/ui/core"
     },
     {
       "path": "../../packages/extensions/geo-export"

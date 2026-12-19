@@ -16,7 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ColorTheme } from '@molstar/graphics/theme/color';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { CheckpointLevel, CheckpointSession } from '../../commands/checkpoint.js';
 import type { PaletteValue } from '../../models/look-config.js';
 import type { StructPluginConfig } from '../../config.js';

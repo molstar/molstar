@@ -45,7 +45,7 @@ Source: [PR #1951 review](https://github.com/molstar/molstar/pull/1951#pullreque
       with the depth kept and lost instead of an exact count (the passes drawing the spheres, flaky before).
 
 - [x] Bring back `external-structure` and `external-volume` color themes during registry composition work. Done in
-      plugin composition: the `ExternalColorThemes` entry (`@molstar/plugin/themes/external`) is part of
+      plugin composition: the `ExternalColorThemes` entry (`@molstar/engine/themes/external`) is part of
       `DefaultRegistry`; `PluginContext` has no special registration logic.
 
 - [x] Add MolQL syntax and field-name validation to `mvs-validate` and the builder, against symbol and
@@ -54,7 +54,7 @@ Source: [PR #1951 review](https://github.com/molstar/molstar/pull/1951#pullreque
       definition lookup. Argument type, required-argument, and selection-result checks are outside this pass. See the
       [MolQL design](design-architecture.md#72-molql-builder-and-validation-design).
 - [x] Expose `MolScriptBuilder` and `compileScript` through `@molstar/mvs-builder/molql`, backed by the standalone
-      `@molstar/query-language` package. Keep executable molecular compilation/evaluation in model.
+      `@molstar/struct-query-language` package. Keep executable molecular compilation/evaluation in model.
 - [x] Provide text-to-MolQL translation for MolScript, PyMOL, VMD, and Jmol. Preserve explicit per-language and
       all-languages registration for plugin use; keep text parsers out of JSON builder/validation imports. Verify the
       standalone dependency boundary and packed authoring/CLI consumers.
@@ -114,7 +114,7 @@ allow the caller to choose timestamps that are reproducible across time zones.
 - [x] Prism, its AI assistant (`packages/ai`) and the first Seq\* (`packages/sequences`) removed (slice-7): the Struct\*
   viewer (`packages/struct`, `apps/struct-viewer`) replaces Prism.
 - [ ] Rendering-backend extraction and GL resource/pass/readback redesign (owner: Alex; separate workstream).
-- [x] Plugin composition per the [design](../../plugin/plans/design-plugin-composition.md) and [plan](../../plugin/plans/plugin-composition.md): empty
+- [x] Plugin composition per the [design](../../engine/plans/design-plugin-composition.md) and [plan](../../engine/plans/plugin-composition.md): empty
       registries, `spec.registry` entries, explicit base specs, presets that import what they run, transformer/catalog
       splitting, snapshot pre-validation, and slim-plugin guarantees.
 - [ ] Remaining convenience-barrel cleanup. The `StateTransforms` facade was removed in plugin composition step 1 (the
@@ -125,9 +125,9 @@ allow the caller to choose timestamps that are reproducible across time zones.
 - [ ] In the documentation rewrite, cover plugin composition. `docs/` is deployed from `master` and still describes the
       published 5.x `molstar/lib/...` paths, so these pages keep their 5.x imports until then:
       `docs/docs/plugin/custom-library.md` and `instance.md` (`DefaultPluginSpec`/`DefaultPluginUISpec` now come from
-      `@molstar/plugin/default-spec` and `@molstar/plugin-ui/default-spec`; literal specs add `DefaultRegistry`),
+      `@molstar/engine/default-spec` and `@molstar/plugin-ui-v5/default-spec`; literal specs add `DefaultRegistry`),
       `docs/docs/extensions/tunnels.md` (`StateTransforms` is gone; import `ShapeRepresentation3D` directly), and
-      `docs/docs/plugin/selections.md` (selection queries are split under `@molstar/plugin/state/queries/structure/*`).
+      `docs/docs/plugin/selections.md` (selection queries are split under `@molstar/engine/state/queries/structure/*`).
 - [ ] JSR publication, migration CLI, and downstream migration validation.
 - [ ] Publishing automation, release coordination, and stable-release readiness.
 - [ ] Write the v6 `CHANGELOG.md` section from the [changelog draft](../../../.changelogs/v6/changes.md).
@@ -137,7 +137,7 @@ allow the caller to choose timestamps that are reproducible across time zones.
 - [ ] Capture a representative pre-migration Viewer render comparison baseline.
 - [ ] Bring the insertion codes of ranges to MolViewSpec selectors: `beg_auth_ins_code` and `end_auth_ins_code` are in
       `StructureElement.SchemaItem` (molstar/molstar#1972) but not in the MVS selector and annotation schemas
-      (`packages/mvs/runtime/src/helpers/schemas.ts`, `MVSAnnotationRow`, the `auth_residue_range` annotation schema, the
+      (`packages/struct/mvs/runtime/src/helpers/schemas.ts`, `MVSAnnotationRow`, the `auth_residue_range` annotation schema, the
       builder and the JSON schema). Settle the semantics in the MolViewSpec spec first: with a code on a bound, a range
       is a range of residues in the order of the input file, in each auth chain, not of `auth_seq_id` values (see
       [the ledger](../../../.changelogs/v6/migration.md#mvs-selectors-through-model-indices-the-molql-generator-element-schema)).

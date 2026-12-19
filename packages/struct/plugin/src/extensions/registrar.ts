@@ -8,10 +8,10 @@
 // Registry entries through the engine's `register` (checked, undone exactly), dynamic behaviors as cells of the
 // behavior tree, config items with their earlier values; each undone in reverse when the extension goes.
 
-import type { PluginConfigItem } from '@molstar/plugin/config';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry, PluginSpec } from '@molstar/plugin/spec';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import type { PluginConfigItem } from '@molstar/engine/config';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry, PluginSpec } from '@molstar/engine/spec';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import type { EnginePartEngine } from '../engine/spec.js';
 import type { EngineRegistrar } from './types.js';
 

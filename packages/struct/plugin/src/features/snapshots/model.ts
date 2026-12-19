@@ -13,12 +13,12 @@
 
 import { transientCells } from '../../engine/transient-cells.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginState } from '@molstar/plugin/state';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginState } from '@molstar/engine/state';
 import type { Asset } from '@molstar/core/util/assets';
 import { UUID } from '@molstar/core/util/uuid';
 import type { EasingKind } from '@molstar/core/math/easing';
-import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
+import type { PluginStateSnapshotManager } from '@molstar/engine/state/manager/snapshots';
 import type { StructClock } from '../../engine/ports.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';

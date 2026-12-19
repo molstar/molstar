@@ -31,19 +31,19 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/ihm-restraints --dev"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/mvs": "workspace:*",
-    "@molstar/mvs-builder": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/plugin": "workspace:*"
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/mvs": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "molstar": {
     "entry": "src/index.tsx",

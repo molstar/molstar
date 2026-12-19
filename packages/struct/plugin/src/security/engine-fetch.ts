@@ -12,7 +12,7 @@
 import { Task } from '@molstar/core/task';
 import { Asset } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 
 type FetchParams = {
   url: string;

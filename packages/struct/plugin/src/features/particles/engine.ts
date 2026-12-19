@@ -9,4 +9,4 @@
 // Importing it registers the particle transformers, which a session holding particles needs. A composition without
 // the feature (the minimal one) carries none of it.
 
-export { ParticlesRegistry as ParticlesEngineEntries } from '@molstar/plugin/particles-registry';
+export { ParticlesRegistry as ParticlesEngineEntries } from '@molstar/engine/particles-registry';

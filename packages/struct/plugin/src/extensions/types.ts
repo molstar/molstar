@@ -8,9 +8,9 @@
 // an extension's state as the host lists it, a load's outcome, `plugin.extensions` and the built-in features' port.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { PluginConfigItem } from '@molstar/plugin/config';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry, PluginSpec } from '@molstar/plugin/spec';
+import type { PluginConfigItem } from '@molstar/engine/config';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry, PluginSpec } from '@molstar/engine/spec';
 import type { StructModels } from '../commands/types.js';
 import type { StructCatalogCode } from '../reporting/codes.js';
 import type { LazyStructExtension, StructExtension } from '../spec.js';

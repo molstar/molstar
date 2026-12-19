@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoadResult } from '../load/types.js';
 import { entitiesCif, framesSimularium, picksStar, recordingAssets, testStructPlugin } from '../testing.js';
-import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/plugin/state/transforms/particles/tiles';
+import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
 import type { StructPlugin, StructPluginInternals } from '../plugin.js';
 import { Particles } from '../features/particles/index.js';
 import { pdbOfUrl, pdbTemplate } from '../features/particles/model.js';

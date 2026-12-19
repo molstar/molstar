@@ -6,8 +6,8 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
-import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+import { BoxShape3D } from '@molstar/engine/state/transforms/shape/box';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
 import { checkConformance } from '../../../commands/conformance.js';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { sceneFeatures } from '../../../models/_test/scene-fixture.js';

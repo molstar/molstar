@@ -18,8 +18,8 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
 import { Grid } from '@molstar/model/model/volume/grid';
 import type { Volume } from '@molstar/model/model/volume/volume';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
+import type { PluginContext } from '@molstar/engine/context';
+import type { InteractivityManager } from '@molstar/engine/state/manager/interactivity';
 import type { ModifierKeys } from '../behaviors/types.js';
 import type { HoverEvent, InteractionSurface } from '../events/types.js';
 import {

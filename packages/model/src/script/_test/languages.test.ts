@@ -25,7 +25,7 @@ describe('script languages', () => {
   it('importing a transpiler module enables its language only', async () => {
     vi.resetModules();
     const { Script } = await import('@molstar/model/script/script');
-    await import('@molstar/query-language/transpilers/pymol');
+    await import('@molstar/struct-query-language/transpilers/pymol');
     expect(Script.getAvailableLanguages()).toEqual(['mol-script', 'pymol']);
     expect(() => Script.toExpression({ language: 'pymol', expression: 'resn ALA' })).not.toThrow();
     expect(() => Script.toExpression({ language: 'vmd', expression: 'resname ALA' })).toThrow(/not available/);
@@ -34,7 +34,7 @@ describe('script languages', () => {
   it('transpilers/all enables every language', async () => {
     vi.resetModules();
     const { Script } = await import('@molstar/model/script/script');
-    await import('@molstar/query-language/transpilers/all');
+    await import('@molstar/struct-query-language/transpilers/all');
     expect(Script.getAvailableLanguages().sort()).toEqual(['jmol', 'mol-script', 'pymol', 'vmd']);
   });
 });

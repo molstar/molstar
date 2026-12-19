@@ -10,10 +10,10 @@
 
 import { State } from '@molstar/core/reactive';
 import { StateTransformer } from '@molstar/core/state';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginConfig } from '@molstar/plugin/config';
-import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
+import { PluginConfig } from '@molstar/engine/config';
+import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import type { StructBehavior } from '../../behaviors/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructFormat } from '../../load/types.js';

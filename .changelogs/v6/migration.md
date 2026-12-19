@@ -33,7 +33,7 @@ packages instead of importing `molstar/lib/...` or `molstar/lib/commonjs/...`. T
 export condition. Published library modules and the browser ESM distribution target ES2022. All 44 public packages share
 one release version.
 
-Native `gl`/`canvas` remain injected by headless callers and are optional peers. `@molstar/plugin-headless/native` adds
+Native `gl`/`canvas` remain injected by headless callers and are optional peers. `@molstar/engine-headless/native` adds
 lazy `loadNativeModule` resolution for the MVS rendering CLI; importing it or requesting `--help` no longer eagerly
 loads native modules. A rendering command still needs the caller to install them explicitly.
 
@@ -129,24 +129,24 @@ exported symbol of an affected v5 module to its current defining module (`null` 
 
 #### `StateTransforms` removed
 
-`StateTransforms` and `@molstar/plugin/state/transforms` no longer exist. Import each transformer from its defining
+`StateTransforms` and `@molstar/engine/state/transforms` no longer exist. Import each transformer from its defining
 module; the `StateTransforms.<Namespace>.<Name>` keys in `migration-symbols.json` list all 120 members.
 
 | v5                                                         | v6 import                                                   |
 | ---------------------------------------------------------- | ----------------------------------------------------------- |
-| `StateTransforms.Data.Download`                            | `@molstar/plugin/state/transforms/data/fetch`               |
-| `StateTransforms.Data.ParseCif`                            | `@molstar/plugin/state/formats/cif`                         |
-| `StateTransforms.Model.TrajectoryFromMmCif`                | `@molstar/plugin/state/formats/trajectory/mmcif`            |
-| `StateTransforms.Model.StructureFromModel`                 | `@molstar/plugin/state/transforms/structure/hierarchy`      |
-| `StateTransforms.Model.StructureComponent`                 | `@molstar/plugin/state/transforms/structure/selection`      |
-| `StateTransforms.Representation.StructureRepresentation3D` | `@molstar/plugin/state/transforms/structure/representation` |
-| `StateTransforms.Volume.VolumeFromCcp4`                    | `@molstar/plugin/state/formats/volume/ccp4`                 |
+| `StateTransforms.Data.Download`                            | `@molstar/engine/state/transforms/data/fetch`               |
+| `StateTransforms.Data.ParseCif`                            | `@molstar/engine/state/formats/cif`                         |
+| `StateTransforms.Model.TrajectoryFromMmCif`                | `@molstar/engine/state/formats/trajectory/mmcif`            |
+| `StateTransforms.Model.StructureFromModel`                 | `@molstar/engine/state/transforms/structure/hierarchy`      |
+| `StateTransforms.Model.StructureComponent`                 | `@molstar/engine/state/transforms/structure/selection`      |
+| `StateTransforms.Representation.StructureRepresentation3D` | `@molstar/engine/state/transforms/structure/representation` |
+| `StateTransforms.Volume.VolumeFromCcp4`                    | `@molstar/engine/state/formats/volume/ccp4`                 |
 
 The classic Viewer global `molstar.lib.plugin.StateTransforms` keeps its shape (the same seven namespaces and 120
-members). It is now an app-level object in `@molstar/viewer/state-transforms` for classic-script pages that cannot
+members). It is now an app-level object in `@molstar/viewer-v5/state-transforms` for classic-script pages that cannot
 import leaf modules. The `StateTransforms` type alias (`typeof` the facade) is gone with the facade. Neither
-`@molstar/viewer/lib` nor `@molstar/viewer/state-transforms` exports a `StateTransforms` type by name; where the type is
-needed, use `typeof StateTransforms` imported from `@molstar/viewer/state-transforms`.
+`@molstar/viewer-v5/lib` nor `@molstar/viewer-v5/state-transforms` exports a `StateTransforms` type by name; where the
+type is needed, use `typeof StateTransforms` imported from `@molstar/viewer-v5/state-transforms`.
 
 #### Transform and format modules split
 
@@ -157,31 +157,32 @@ and `state/formats/{trajectory,coordinates,topology,volume,shape,particles}/<for
 family also has `provider.ts`, `category.ts`, and `catalog.ts` modules for shared helpers, the category, and the
 built-in provider list.
 
-`@molstar/plugin/state/transforms/catalog` imports every built-in transform and format module for its registration side
+`@molstar/engine/state/transforms/catalog` imports every built-in transform and format module for its registration side
 effects and exports nothing. The default spec imports it, so a plugin built from `DefaultPluginSpec` registers all
 built-in transformer ids. A custom spec must import the modules it uses, or the catalog, before it restores snapshots
 (see _Snapshot loading_).
 
 #### Default specs
 
-`DefaultPluginSpec` moved to `@molstar/plugin/default-spec` and `DefaultPluginUISpec` to
-`@molstar/plugin-ui/default-spec`. `@molstar/plugin/spec` and `@molstar/plugin-ui/spec` keep only types and helpers
-(`PluginSpec`, `PluginUISpec`). The classic Viewer globals `molstar.lib.plugin.DefaultPluginSpec` and
+`DefaultPluginSpec` moved to `@molstar/engine/default-spec` and `DefaultPluginUISpec` to
+`@molstar/plugin-ui-v5/default-spec`. `@molstar/engine/spec` and `@molstar/plugin-ui-v5/spec` keep only types and
+helpers (`PluginSpec`, `PluginUISpec`). The classic Viewer globals `molstar.lib.plugin.DefaultPluginSpec` and
 `DefaultPluginUISpec` are unchanged.
 
 Both default-spec modules load `DefaultRegistry` and every built-in catalog. Apps that compose their own registry and
 only want the default UI parts import `DefaultPluginUIComponents()` and `DefaultPluginUICustomParamEditors()` from
-`@molstar/plugin-ui/default-ui` instead; `DefaultPluginUISpec()` is composed from them.
+`@molstar/plugin-ui-v5/default-ui` instead; `DefaultPluginUISpec()` is composed from them.
 
 #### Script languages
 
-PyMOL, VMD, and Jmol are no longer enabled implicitly. Import `@molstar/query-language/transpilers/pymol`, `.../vmd`,
-`.../jmol`, or `@molstar/query-language/transpilers/all` to enable a language; the default plugin spec and the Viewer
-import `all`. Using a language that was not imported throws `Script language '<x>' is not available in this build`.
-`mol-script` is always available. `Script.getAvailableLanguages()` returns `mol-script` plus the registered languages,
-and the script-language select in the plugin UI lists only those. The `_transpiler` object exported by `transpilers/all`
-is removed; after enabling the language, call `parse(language, text)` from `@molstar/query-language/transpile` (or
-`Script.toExpression`), or import `transpiler` from `.../transpilers/<lang>/parser` directly.
+PyMOL, VMD, and Jmol are no longer enabled implicitly. Import `@molstar/struct-query-language/transpilers/pymol`,
+`.../vmd`, `.../jmol`, or `@molstar/struct-query-language/transpilers/all` to enable a language; the default plugin spec
+and the Viewer import `all`. Using a language that was not imported throws
+`Script language '<x>' is not available in this build`. `mol-script` is always available.
+`Script.getAvailableLanguages()` returns `mol-script` plus the registered languages, and the script-language select in
+the plugin UI lists only those. The `_transpiler` object exported by `transpilers/all` is removed; after enabling the
+language, call `parse(language, text)` from `@molstar/struct-query-language/transpile` (or `Script.toExpression`), or
+import `transpiler` from `.../transpilers/<lang>/parser` directly.
 
 #### Data format providers
 
@@ -193,10 +194,10 @@ type; the `DataFormatProvider(...)` helper takes a `const` type parameter for th
 `DataFormatRegistry.add(name, provider)` keep their `[name, provider]` shape in this step.
 
 The format name types (`BuiltInTrajectoryFormat`, `BuiltInVolumeFormat`, ...) are derived from the catalogs and live in
-`@molstar/plugin/state/formats/<family>/catalog`. `BuiltInVolumeFormat` and `BuiltInShapeFormat` are new; the misspelled
+`@molstar/engine/state/formats/<family>/catalog`. `BuiltInVolumeFormat` and `BuiltInShapeFormat` are new; the misspelled
 `BuildInVolumeFormat` and `BuildInShapeFormat` remain as deprecated aliases. `MmcifProvider.parse` and
 `CifCoreProvider.parse` take an optional `params` argument. The volume formats' parameter type, formerly an unexported
-`Params`, is exported as `VolumeFormatParams` from `@molstar/plugin/state/formats/volume/provider`.
+`Params`, is exported as `VolumeFormatParams` from `@molstar/engine/state/formats/volume/provider`.
 
 #### Graphics catalogs
 
@@ -219,7 +220,7 @@ time that each key equals its provider's `name`; the runtime key/name check in t
 
 #### Selection queries
 
-`@molstar/plugin/state/helpers/structure-selection-query` is split into `@molstar/plugin/state/queries/structure/*`:
+`@molstar/engine/state/helpers/structure-selection-query` is split into `@molstar/engine/state/queries/structure/*`:
 `catalog` (`StructureSelectionQueries`), `registry` (`StructureSelectionQueryRegistry`), `query`
 (`StructureSelectionQuery`, `StructureSelectionCategory`), `dynamic` (`ResidueQuery`, `ElementSymbolQuery`,
 `EntityDescriptionQuery`, and the `get*Queries` helpers), and the category modules `basic`, `bond`, `common`,
@@ -240,10 +241,10 @@ The catalogs export the name types `BuiltInStructureRepresentationPresetId`,
 
 #### Behaviors and markdown extensions
 
-`BuiltInPluginBehaviors` moved to `@molstar/plugin/behavior/built-in`; `PluginBehaviors` stays in
-`@molstar/plugin/behavior`. `@molstar/plugin/behavior` no longer re-exports `PluginBehavior`; import it from
-`@molstar/plugin/behavior/behavior`. The built-in markdown extensions moved out of
-`@molstar/plugin/state/manager/markdown-extensions` into `@molstar/plugin/state/markdown/*`: `BuiltInMarkdownExtension`
+`BuiltInPluginBehaviors` moved to `@molstar/engine/behavior/built-in`; `PluginBehaviors` stays in
+`@molstar/engine/behavior`. `@molstar/engine/behavior` no longer re-exports `PluginBehavior`; import it from
+`@molstar/engine/behavior/behavior`. The built-in markdown extensions moved out of
+`@molstar/engine/state/manager/markdown-extensions` into `@molstar/engine/state/markdown/*`: `BuiltInMarkdownExtension`
 is exported from `.../markdown/catalog`, and the individual extensions are in the sibling modules (`audio`, `camera`,
 `highlight`, `query`, `snapshots`). `MarkdownExtension`, `MarkdownExtensionManager`, and
 `defaultParseMarkdownCommandArgs` stay in the manager module.
@@ -320,7 +321,7 @@ spec that relied on the implicit catalog adds `DefaultRegistry` (or its own entr
 // 5.x: a literal spec received every built-in provider
 const spec = { behaviors: [...] };
 // 6.0
-import { DefaultRegistry } from '@molstar/plugin/default-registry';
+import { DefaultRegistry } from '@molstar/engine/default-registry';
 const spec = { registry: DefaultRegistry, behaviors: [...] };
 ```
 
@@ -342,8 +343,8 @@ Specs built from `DefaultPluginSpec()` or `DefaultPluginUISpec()` list `DefaultR
   format name in any other spec is an error, as for every registry.
 - mesoscale-explorer no longer clears registries after `init()`; it lists spacefill with its themes, the `uniform` and
   `illustrative` color themes, the mmCIF format, its three animations, and its custom formats.
-- The import-graph check requires `@molstar/plugin/context`, `@molstar/plugin/spec`, `@molstar/plugin-ui`, and the base
-  UI entry points to reach no catalog module by value.
+- The import-graph check requires `@molstar/engine/context`, `@molstar/engine/spec`, `@molstar/plugin-ui-v5`, and the
+  base UI entry points to reach no catalog module by value.
 
 ### Implicit defaults removed
 
@@ -351,7 +352,7 @@ The plugin context has no implicit defaults.
 
 #### View models and hooks require a spec
 
-`PluginViewModel` and `PluginUIViewModel` (`@molstar/plugin-extension`) take `{ spec }` as a required constructor option
+`PluginViewModel` and `PluginUIViewModel` (`@molstar/viewer-v5-api`) take `{ spec }` as a required constructor option
 and no longer fall back to `DefaultPluginSpec()` / `DefaultPluginUISpec()`. `useCreatePluginViewModel` and
 `useCreatePluginUIViewModel` require `options.spec` (a spec object) and no longer accept the
 `spec: (defaultSpec) => spec` callback form. Callers import the default spec themselves. The classic Viewer global
@@ -385,16 +386,22 @@ registered in the matching scope; the registry default replaces it when the data
 #### `createPluginUI` requires a spec
 
 `createPluginUI({ target, render, spec })` no longer falls back to `DefaultPluginUISpec()`; `spec` is a required option
-and `@molstar/plugin-ui` (`index.ts`) no longer imports `@molstar/plugin-ui/default-spec`. Pass
-`spec: DefaultPluginUISpec()` (import it from `@molstar/plugin-ui/default-spec`) for the previous behavior.
+and `@molstar/plugin-ui-v5` (`index.ts`) no longer imports `@molstar/plugin-ui-v5/default-spec`. Pass
+`spec: DefaultPluginUISpec()` (import it from `@molstar/plugin-ui-v5/default-spec`) for the previous behavior.
+
+#### `checkeredCanvasBackground` removed
+
+The `checkeredCanvasBackground` option of `PluginContainer`, `PluginContext.mountAsync` and `initContainerAsync` is
+gone. Set the canvas's `checkeredTransparentBackground` (with `transparentBackground`) instead, e.g.
+`plugin.setCanvas3DProps({ checkeredTransparentBackground: true })` after mounting; the classic UI does this itself.
 
 #### Base UI renders minimal structure tools
 
 The base `Plugin` layout (`ControlsWrapper`) no longer falls back to `DefaultStructureTools`. Without
 `spec.components.structureTools` it renders `MinimalStructureTools`: structure source, measurements, components, and the
 behavior-registered custom structure controls. The full tools component (also adding superposition, quick styles,
-procedural animation, volume streaming, volume source, and particle source) moved from `@molstar/plugin-ui/controls` to
-`@molstar/plugin-ui/default-structure-tools` and is set as `DefaultPluginUISpec().components.structureTools`.
+procedural animation, volume streaming, volume source, and particle source) moved from `@molstar/plugin-ui-v5/controls`
+to `@molstar/plugin-ui-v5/default-structure-tools` and is set as `DefaultPluginUISpec().components.structureTools`.
 
 A spec that spreads `DefaultPluginUISpec()` but replaces `components` wholesale must spread the default components to
 keep the full tools, or it silently gets the minimal list:
@@ -440,7 +447,7 @@ providers) it builds; `AutoPresetEntry` also includes the entries of the presets
 presets export `DefaultHierarchyPresetEntry`, `AllModelsHierarchyPresetEntry`, `UnitcellHierarchyPresetEntry`,
 `SupercellHierarchyPresetEntry`, and `CrystalContactsHierarchyPresetEntry` with the color themes they apply (and, for
 all-models, the default preset it delegates to). Hierarchy preset entries do not include a representation preset; that
-is the configured one. `@molstar/plugin/registry/merge` exports `mergeRegistryEntries(...entries)` for building such
+is the configured one. `@molstar/engine/registry/merge` exports `mergeRegistryEntries(...entries)` for building such
 entries. `DefaultPresets` is built from these entries and lists the same 5 hierarchy and 11 representation presets in
 the same order. The preset providers keep their names.
 
@@ -457,7 +464,7 @@ config that names another preset now get the configured preset.
 
 `presetSelectionComponent(plugin, structure, query, tag, params?)` takes a `StructureSelectionQuery` object and a tag
 instead of a `StructureSelectionQueries` key; the component key stays `selection-<tag>`. Import the query from its
-module (for example `protein` and `nucleic` from `@molstar/plugin/state/queries/structure/type`). The module no longer
+module (for example `protein` and `nucleic` from `@molstar/engine/state/queries/structure/type`). The module no longer
 imports the query catalog. Replace `presetSelectionComponent(plugin, s, 'protein')` with
 `presetSelectionComponent(plugin, s, protein, 'protein')`.
 
@@ -511,23 +518,23 @@ usable source the action's source select has a single empty option.
 The blob overload no longer imports the mmCIF transformers. It calls `parseBlob` of the registered `mmcif` format and
 fails with `parseTrajectory(blob) requires the 'mmcif' data format to be registered in this plugin.` when mmCIF is not
 registered. `parseBlob` is a new optional method of `TrajectoryFormatProvider` implemented by `MmcifProvider`, and
-`parseMmcifBlob(plugin, blob, params)` in `@molstar/plugin/state/formats/trajectory/mmcif` is the same function.
+`parseMmcifBlob(plugin, blob, params)` in `@molstar/engine/state/formats/trajectory/mmcif` is the same function.
 
 ### External color themes
 
 `ColorTheme.createRegistry()` in graphics no longer includes `external-structure` or `external-volume`, and the special
-registration helper in `PluginContext` is gone. The implementations live at `@molstar/plugin/themes/external-structure`
-and `@molstar/plugin/themes/external-volume` because they depend on plugin state objects and selection queries. Plugin
-composition registers them again through the `ExternalColorThemes` entry (`@molstar/plugin/themes/external`), which
+registration helper in `PluginContext` is gone. The implementations live at `@molstar/engine/themes/external-structure`
+and `@molstar/engine/themes/external-volume` because they depend on plugin state objects and selection queries. Plugin
+composition registers them again through the `ExternalColorThemes` entry (`@molstar/engine/themes/external`), which
 `DefaultRegistry` includes; specs with their own registry add the entry to use them.
 
 ### Particles are opt-in: `ParticlesRegistry`
 
-`DefaultRegistry` (`@molstar/plugin/default-registry`) no longer holds particles: no particle formats, transformers,
+`DefaultRegistry` (`@molstar/engine/default-registry`) no longer holds particles: no particle formats, transformers,
 representations, `particles` theme scope or particle trajectory animation, and its structure and volume scopes no longer
 list the `particle-*` color and size themes. `DefaultParticleRepresentations` is gone (now `ParticleRepresentations`).
-`@molstar/plugin/state/transforms/catalog` no longer imports the particle transformers. An application that reads
-particles composes `[...DefaultRegistry, ...ParticlesRegistry]` (`@molstar/plugin/particles-registry`), whose import
+`@molstar/engine/state/transforms/catalog` no longer imports the particle transformers. An application that reads
+particles composes `[...DefaultRegistry, ...ParticlesRegistry]` (`@molstar/engine/particles-registry`), whose import
 also registers the particle transformers a session needs. The classic viewer (`apps/viewer`) composes it, so it reads
 particles as 5.12 did. `looksLikeMmcifParticles` moved to `@molstar/model/formats/particles/mmcif-sniff` (still
 re-exported by `.../mmcif`).
@@ -539,7 +546,7 @@ extensions. They land when the classic UI is retired, each with a migration note
 
 - **Dead interactivity commands.** `PluginCommands.Interactivity.Structure.Highlight` and `.Select` are removed (nothing
   subscribes to them; `Interactivity.Object.Highlight` and `ClearHighlights` stay), and so is `customControl` on
-  `PluginSpec.Action` (`packages/plugin/core/src/spec.ts`), a React component slot that nothing reads.
+  `PluginSpec.Action` (`packages/engine/core/src/spec.ts`), a React component slot that nothing reads.
 - **UI-only maps leave core `PluginContext`.** `customStructureControls`, `customImportControls` and
   `genericRepresentationControls` (React component classes and UI callbacks in a non-UI package) move to the classic
   UI's context, or go with it. Extensions that fill them register with the UI they target instead.
@@ -1326,11 +1333,11 @@ these imports. Symbol moves from the plugin composition split are recorded in `m
 
 | Public API                                                                                                                          | v5 module                            | v6 import                                              |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------ |
-| `CollapsableControls`, `CollapsableProps`, `CollapsableState`                                                                       | `mol-plugin-ui/base`                 | `@molstar/plugin-ui/controls/collapsable`              |
+| `CollapsableControls`, `CollapsableProps`, `CollapsableState`                                                                       | `mol-plugin-ui/base`                 | `@molstar/plugin-ui-v5/controls/collapsable`           |
 | `GaussianDensityTextureData`, `computeGaussianDensityTexture`, `computeGaussianDensityTexture2d`, `computeGaussianDensityTexture3d` | `mol-math/geometry/gaussian-density` | `@molstar/graphics/geo/gaussian-density`               |
 | `fillIdentityTransform`                                                                                                             | `mol-geo/geometry/transform-data`    | `@molstar/core/math/linear-algebra/3d/transform-array` |
 
-Collapsible controls are no longer exported from `@molstar/plugin-ui/base`. Gaussian-density CPU APIs remain in
+Collapsible controls are no longer exported from `@molstar/plugin-ui-v5/base`. Gaussian-density CPU APIs remain in
 `@molstar/core/math/geometry/gaussian-density`; their GPU functions/data types moved to graphics with the existing
 signatures. The GPU helper behavior is carried over from v5; this audit does not redesign it. `fillIdentityTransform` is
 no longer exported by the graphics transform-data module.
@@ -1432,7 +1439,7 @@ as the plugin's registries do.
 
 The plugin's canvas draws the effects its registry entries list (`PluginRegistryEntry.canvas3d.effects`,
 `PluginContext.canvas3dEffects`), none where no entry lists any: `DefaultRegistry` has `DefaultEffects`
-(`@molstar/plugin/registry/effects`, the built-in effects); a spec composing its own registry adds it to keep SSAO,
+(`@molstar/engine/registry/effects`, the built-in effects); a spec composing its own registry adds it to keep SSAO,
 shadows, outlines, bloom, DOF, antialiasing and sharpening. The settings of an effect not listed are kept and applied
 once it is. Snapshots are normalized by `normalizeCanvas3DProps` (the values of effects not listed kept), the full
 settings panel shows the listed effects (`getCanvas3DParams`) and the simple settings hide those not listed.
@@ -1449,7 +1456,7 @@ pass (were fields); `DrawPass.getColorTarget` takes the render context (its scen
 depth, `readsProduct`), as `PostprocessingPass.isTransparentDepthRequired` takes the chain's effects; the multi-sample
 helper is the pass's (`MultiSamplePass.createHelper`), not of the context parts. The plugin's context draws the passes
 its registry entries list (`PluginRegistryEntry.canvas3d.passes`, `PluginContext.canvas3dPasses`), none where no entry
-lists any: `DefaultRegistry` has `DefaultPasses` (`@molstar/plugin/registry/passes`); a spec composing its own registry
+lists any: `DefaultRegistry` has `DefaultPasses` (`@molstar/engine/registry/passes`); a spec composing its own registry
 adds it to keep them. The headless plugin's canvas draws the plugin's effects and passes
 (`HeadlessScreenshotHelperOptions.effects` and `passes`).
 
@@ -1557,7 +1564,7 @@ attribute of `getGLContext` and the `preferWebGl1` option of the backend sets' `
 
 ### `Download`, `ReadFile` and `DownloadBlob` give Response Data
 
-`Download`, `ReadFile` and `DownloadBlob` (`@molstar/plugin/state/transforms/data/fetch`) give
+`Download`, `ReadFile` and `DownloadBlob` (`@molstar/engine/state/transforms/data/fetch`) give
 `PluginStateObject.Data.Response` (`DownloadBlob`: `Data.ResponseBlob`) unless their `asResponse` param is `false`: the
 bytes, held once, and the reader chooses the form (`data.bytes`, `data.text(ctx)`, `data.json(ctx)`,
 `data.read(ctx, type)`). `asResponse` unset is `true`, so a snapshot saved before, and code that does not set it, now
@@ -1605,7 +1612,7 @@ frame rate.
 `StructureComponentManager` options' `clipObjects` are the clip objects the manager puts on every structure
 representation: an options change replaces the objects it put there before with the new ones and keeps the others (a
 representation's own, from a clipping editor or code; `RepresentationClip.replaceOwned`,
-`@molstar/plugin/state/helpers/representation-clip`). It used to overwrite `type.params.clip` whole, `variant` included;
+`@molstar/engine/state/helpers/representation-clip`). It used to overwrite `type.params.clip` whole, `variant` included;
 a representation with objects of its own now keeps its `variant`.
 
 ### The component manager's options keep a representation's own values
@@ -1624,12 +1631,12 @@ applied after an options change follows the options.
 ### Standalone MolQL validation
 
 The standalone builder and `mvs-validate` validate MolQL syntax, callable names, and argument names against
-`@molstar/query-language` symbol tables without loading the molecular query runtime. Unknown callable names fail
+`@molstar/struct-query-language` symbol tables without loading the molecular query runtime. Unknown callable names fail
 standalone validation by default; custom definitions can be supplied to `MVSData.validationIssues`/`isValid` through
 `getMolQLSymbol`. Runtime validation also checks executable compilation.
 
 `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and `compileScript` for MolScript, PyMOL, VMD, and Jmol text.
-Language-only imports moved to `@molstar/query-language`; executable compiler/runtime functionality remains under
+Language-only imports moved to `@molstar/struct-query-language`; executable compiler/runtime functionality remains under
 `@molstar/model/script/...`. See [the detailed migration notes](#standalone-query-language-and-mvs-molql-validation).
 
 The `@molstar/mvs/behavior-id` constants keep the existing `molviewspec` name and `ms-plugin.molviewspec` transformer
@@ -1638,12 +1645,12 @@ ID; the loader checks that stable ID without importing the behavior module. Seri
 ### Standalone query language and MVS MolQL validation
 
 Language modules (`language/*`, `script/*`, `transpile`, and `transpilers/*`) move from `@molstar/model/script` to the
-corresponding `@molstar/query-language` subpaths. Molecular `Script` operations and `runtime/query/*` remain in model.
-The text-only `@molstar/query-language/script` API provides `toExpression` and explicit language registration without
-molecular imports. Existing serialized symbol IDs are unchanged.
+corresponding `@molstar/struct-query-language` subpaths. Molecular `Script` operations and `runtime/query/*` remain in
+model. The text-only `@molstar/struct-query-language/script` API provides `toExpression` and explicit language
+registration without molecular imports. Existing serialized symbol IDs are unchanged.
 
 The duplicated `@molstar/mvs-builder/expression` module is removed. Import the canonical `Expression` from
-`@molstar/query-language/language/expression`. MVS authoring gains `@molstar/mvs-builder/molql`, exporting
+`@molstar/struct-query-language/language/expression`. MVS authoring gains `@molstar/mvs-builder/molql`, exporting
 `MolScriptBuilder` and `compileScript(language, source)` for MolScript, PyMOL, VMD, and Jmol. This facade requires no
 registration imports and does not modify the plugin's language registry.
 
@@ -1728,7 +1735,7 @@ through the indices of the model instead of a MolScript query on every atom for 
 `@molstar/mvs/load-generic`: `UpdateTarget` no longer wraps a `StateBuilder`. Its `update` field and
 `UpdateTarget.commit` are removed; it has `builder: VirtualStateBuilder`, which builds the serialized state tree
 directly (the same output as `StateTree.toJSON(update.getTree({ useHashVersion: true }))`,
-`packages/mvs/runtime/_spec/load.md`). A loading extension that used
+`packages/struct/mvs/runtime/_spec/load.md`). A loading extension that used
 `updateTarget.update.to(updateTarget.selector).updateState(state)` calls
 `UpdateTarget.updateState(updateTarget, state)`; `UpdateTarget.apply`, `tag`, `dependsOn`, `setMvsDependencies` and
 `deleteChildren` are unchanged. `UpdateTarget.create` takes an optional ref-hash cache, `loadTreeVirtual` options gain
@@ -1739,7 +1746,8 @@ whose cell does not exist (as before: nothing is committed).
 characters and unique, but consecutive ids share their first 14 characters and are not random per call.
 
 `MolstarLoadingContext.nearestReprMap` (`@molstar/mvs/load`) is `{ get(node) }`, computed on its first `get`, instead of
-a `Map`; `MolstarLoadingContext.units` and `LoadingExtension.local` are new (`packages/mvs/runtime/_spec/load.md` §4–5).
+a `Map`; `MolstarLoadingContext.units` and `LoadingExtension.local` are new (`packages/struct/mvs/runtime/_spec/load.md`
+§4–5).
 
 MVS-loaded transform versions (`VirtualStateBuilder`) are `jsonHash` of the params: `hashMurmur128o` for small params
 (up to 256 JSON entries), a hash of the parts' hashes for larger ones; equal params still have equal versions.

@@ -15,7 +15,7 @@ import { type Node, visitTree } from '@molstar/core/repr/tree';
 import type { RunScope } from '../commands/types.js';
 import { Task } from '@molstar/core/task';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructPluginConfig } from '../config.js';
 import { securityPartOf } from '../features/security/index.js';
 import { codedError } from '../reporting/errors.js';

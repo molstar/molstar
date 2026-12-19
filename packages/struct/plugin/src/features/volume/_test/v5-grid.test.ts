@@ -5,8 +5,8 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DownloadDensity } from '@molstar/plugin/state/actions/volume';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { DownloadDensity } from '@molstar/engine/state/actions/volume';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { DefaultStructPluginSpec } from '../../../spec-default.js';
 import { ccp4Map, recordingAssets, testStructPlugin } from '../../../testing.js';

@@ -10,7 +10,7 @@
 import type { AssetManager } from '@molstar/core/util/assets';
 import { derive, KeyedState, type ReadonlyState } from '@molstar/core/reactive';
 import { Task } from '@molstar/core/task';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructSceneModel } from './scene.js';
 import type { PropertiesModel, PropertyStatus, Ref, SceneIssue } from './scene-types.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';

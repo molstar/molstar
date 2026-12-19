@@ -421,7 +421,7 @@ A layout a person has arranged is work; putting it back is three operations, eac
 - Empty: a shell with no views is the main area alone (as now). Crowded: three columns and a bottom group leave the
   main area at least `MinMainSize` (shell › 3.3), the toolbar line then at `one-menu`.
 
-**Mock**: `Design/Mocks/Shell` in `packages/ui`'s Storybook, one story a gesture, on the package's public parts with a
+**Mock**: `Design/Mocks/Shell` in `packages/ui/core`'s Storybook, one story a gesture, on the package's public parts with a
 stand-in canvas: `Docking` (the same layout `beside` and `over`, a part folded and unfolded, the free rectangle drawn
 as an outline, the content's centre sliding), `Folds` (fold by hand, rest and wake, reveal, Remove and Put back, the
 edge and the header), `ToolbarLine` (the three fits as the width changes), `Placements` (replace, beside on each side,

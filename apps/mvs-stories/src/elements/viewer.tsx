@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -8,14 +8,14 @@ import { MolViewSpec } from '@molstar/mvs/behavior';
 import { loadMVSData } from '@molstar/mvs/components/formats';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { StringLike } from '@molstar/core/util/string-like';
-import { PluginComponent } from '@molstar/plugin/state/component';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec } from '@molstar/plugin/spec';
+import { PluginComponent } from '@molstar/engine/state/component';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginSpec } from '@molstar/engine/spec';
 import { getMVSStoriesContext, MVSStoriesContext } from '@molstar/mvs-stories/context';
 
 export class MVSStoriesViewerModel extends PluginComponent {

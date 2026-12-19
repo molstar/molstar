@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Bundle check of the slim-plugin acceptance target (`packages/plugin/core/_spec/README.md` §1.5).
+ * Bundle check of the slim-plugin acceptance target (`packages/engine/core/_spec/README.md` §1.5).
  *
  * Builds the example entry of `slim-exclusions.json` twice with esbuild, the way `scripts/esbuild/app.mjs` builds
  * examples (same `molstar-src` condition, production minification, source `.js` extension mapping):
@@ -144,9 +144,9 @@ const format = (n) => `${n.toLocaleString('en-US')} bytes`;
 
 const ReducedRegistryApps = ['apps/mesoscale-explorer/src/index.ts'];
 const FullRegistryModules = [
-  'packages/plugin/core/src/default-registry.ts',
-  'packages/plugin/core/src/default-spec.ts',
-  'packages/plugin/ui/src/default-spec.ts',
+  'packages/engine/core/src/default-registry.ts',
+  'packages/engine/core/src/default-spec.ts',
+  'packages/ui/v5/src/default-spec.ts',
 ];
 
 async function main() {

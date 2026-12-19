@@ -14,8 +14,8 @@ import { applyPatch, diff, patchFromNode, patchToNode } from '@molstar/core/repr
 import { type Node, type Value, visitTree } from '@molstar/core/repr/tree';
 import type { StateTransform } from '@molstar/core/state';
 import { UUID } from '@molstar/core/util/uuid';
-import type { PluginState } from '@molstar/plugin/state';
-import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
+import type { PluginState } from '@molstar/engine/state';
+import type { PluginStateSnapshotManager } from '@molstar/engine/state/manager/snapshots';
 import type { SessionLanguage } from './language.js';
 import { readCells, type SessionReader } from './read.js';
 import { refToId } from './ref-id.js';

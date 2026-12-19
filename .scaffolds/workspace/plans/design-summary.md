@@ -15,12 +15,12 @@ Use a pnpm workspace with one release version across public packages.
 | `@molstar/io`                           | Readers and writers                                                              |
 | `@molstar/model`                        | Domain models, formats, properties, and queries                                  |
 | `@molstar/graphics`                     | GL, geometry, themes, representations, and canvas                                |
-| `@molstar/plugin`                       | Plugin and plugin-state runtime, with explicit default-spec/catalog entry points |
-| `@molstar/plugin-ui`                    | React UI and an explicit default UI-spec entry point                             |
-| `@molstar/plugin-headless`              | Reusable Node headless context, screenshots, and output handling                 |
+| `@molstar/engine`                       | Plugin and plugin-state runtime, with explicit default-spec/catalog entry points |
+| `@molstar/plugin-ui-v5`                    | React UI and an explicit default UI-spec entry point                             |
+| `@molstar/engine-headless`              | Reusable Node headless context, screenshots, and output handling                 |
 | `@molstar/mvs-builder` / `@molstar/mvs` | Standalone MVS builder / Mol* runtime                                            |
 | `@molstar/<name>-extension`             | Extensions and their dependencies                                                |
-| `@molstar/viewer`                       | Published Viewer API and app                                                     |
+| `@molstar/viewer-v5`                       | Published Viewer API and app                                                     |
 | `@molstar/<name>-cli`                   | Command-focused packages, including `mvs-render-cli` and `migrate-6-cli`         |
 | `@molstar/<name>-server`                | Server packages and their related commands                                       |
 | `molstar`                               | Viewer and MVS Stories CDN apps, retaining paths and browser APIs                |
@@ -43,8 +43,8 @@ Libraries with ancillary bins and server packages retain their domain names. See
 
 ## Plugin composition
 
-See the [plugin-composition design](../../plugin/plans/design-plugin-composition.md) and its
-[implementation plan](../../plugin/plans/plugin-composition.md).
+See the [plugin-composition design](../../engine/plans/design-plugin-composition.md) and its
+[implementation plan](../../engine/plans/plugin-composition.md).
 
 Registries start empty. `PluginSpec.registry` lists declarative entries (formats, representations, themes, presets,
 selection queries, and similar providers) that `PluginContext` registers in order, without dependency resolution.
@@ -64,8 +64,8 @@ and can reuse the entry format through `plugin.register(entry)`. Presets import 
 by id or alias; choices such as a format's default preset go through config. Unregistered representation and theme names
 fall back to the registry default, with a warning from the builders, param helpers, and snapshot restore. PyMOL, VMD,
 and Jmol scripts work when the app imports their transpiler modules. Base entry points, including `createPluginUI`, take
-an explicit spec. Full defaults come from `DefaultPluginSpec` in `@molstar/plugin/default-spec` or `DefaultPluginUISpec`
-in `@molstar/plugin-ui/default-spec`. Viewer extensions remain app choices.
+an explicit spec. Full defaults come from `DefaultPluginSpec` in `@molstar/engine/default-spec` or `DefaultPluginUISpec`
+in `@molstar/plugin-ui-v5/default-spec`. Viewer extensions remain app choices.
 
 The `StateTransforms` facade is removed and transform modules are split by functionality, with format-specific
 transformers next to their providers. Transformers stay globally registered on import; snapshot loading checks their ids
@@ -117,7 +117,7 @@ scripts, with compiled-JS smoke tests.
 ## MolViewSpec
 
 `@molstar/mvs-builder` owns the schema, builder, MVSJ/MVSX serialization/validation, and validation/schema CLIs. It
-depends on the standalone `@molstar/query-language` package. `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and
+depends on the standalone `@molstar/struct-query-language` package. `@molstar/mvs-builder/molql` exposes `MolScriptBuilder` and
 `compileScript` for MolScript, PyMOL, VMD, and Jmol. Validation checks syntax and callable/argument names against symbol
 tables without the molecular query runtime; custom vocabularies use an explicit lookup. See the
 [MolQL design](design-architecture.md#72-molql-builder-and-validation-design). Replacing molviewspec-ts / JSR

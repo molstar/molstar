@@ -9,10 +9,10 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     {
-      "path": "../../../packages/plugin/core"
+      "path": "../../../packages/engine/core"
     },
     {
-      "path": "../../../packages/plugin/ui"
+      "path": "../../../packages/ui/v5"
     },
     {
       "path": "../../../packages/core"
@@ -24,7 +24,7 @@
       "path": "../../../packages/struct/viewer"
     },
     {
-      "path": "../../../packages/ui"
+      "path": "../../../packages/ui/core"
     }
   ]
 }

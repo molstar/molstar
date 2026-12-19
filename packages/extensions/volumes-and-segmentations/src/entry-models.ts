@@ -1,14 +1,15 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Download } from '@molstar/plugin/state/transforms/data/fetch';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
-import { TrajectoryFromMmCif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { setSubtreeVisibility } from '@molstar/plugin/behavior/static/state';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
+import { TrajectoryFromMmCif } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
 import { StateObjectRef, StateObjectSelector } from '@molstar/core/state';
 
 import { VolsegEntryData } from '@molstar/volumes-and-segmentations-extension/entry-root';

@@ -7,9 +7,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { BoxShape3D } from '@molstar/engine/state/transforms/shape/box';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
 import { checkConformance } from '../../../commands/conformance.js';
 import {
   clearScene,

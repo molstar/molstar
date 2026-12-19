@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { BehaviorSubject, distinctUntilChanged, Subject, throttleTime } from 'rxjs';
@@ -10,11 +11,11 @@ import { Loci } from '@molstar/model/model/loci';
 
 import { ShapeGroup } from '@molstar/model/model/shape';
 import { Volume } from '@molstar/model/model/volume';
-import type { LociLabelProvider } from '@molstar/plugin/state/manager/loci-label';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginContext } from '@molstar/plugin/context';
+import type { LociLabelProvider } from '@molstar/engine/state/manager/loci-label';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginContext } from '@molstar/engine/context';
 import { StateObjectCell, StateSelection, StateTransform } from '@molstar/core/state';
 import { shallowEqualObjects } from '@molstar/core/util';
 import { Choice } from '@molstar/core/util/param-choice';
@@ -46,7 +47,7 @@ import {
   splitEntryId,
 } from '@molstar/volumes-and-segmentations-extension/helpers';
 import type { VolsegStateFromEntry } from '@molstar/volumes-and-segmentations-extension/transformers';
-import type { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
+import type { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
 import { OrderedSet } from '@molstar/core/data/int';
 
 export const MAX_VOXELS = 10 ** 7;

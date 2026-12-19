@@ -1,12 +1,13 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Volume } from '@molstar/model/model/volume';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { setSubtreeVisibility } from '@molstar/plugin/behavior/static/state';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
 import { StateBuilder, StateObjectSelector, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition } from '@molstar/core/util/param-definition';
 import type { Source } from '@molstar/volumes-and-segmentations-extension/entry-root';

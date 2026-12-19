@@ -24,7 +24,7 @@
       "!**/npm-shrinkwrap.json",
       "!**/_generated/**",
       "!packages/seq/examples/fixtures/**/*.json",
-      "!packages/mvs/runtime/src/_test/fixtures/**"
+      "!packages/struct/mvs/runtime/src/_test/fixtures/**"
     ]
   },
   "formatter": {
@@ -82,7 +82,7 @@
         "vitest.config.ts",
         "packages/seq/**/vitest*.config.ts",
         "packages/graphics/vitest*.config.ts",
-        "packages/ui/vitest*.config.ts",
+        "packages/ui/core/vitest*.config.ts",
         "packages/struct/plugin/vitest*.config.ts",
         "apps/docs/astro.config.ts",
         "examples/canvas-host/vite.config.ts"
@@ -438,8 +438,8 @@
                       "@molstar/*/**",
                       "!@molstar/core",
                       "!@molstar/core/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**"
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**"
                     ],
                     "message": "The command language is plugin- and UI-free: core and query-language only; the host is in struct/ (command-language _spec §2)."
                   },
@@ -488,7 +488,12 @@
                     "message": "No rxjs in the viewer or its app (the viewer reads the plugin's models; viewer › Names, Imports)."
                   },
                   {
-                    "group": ["@molstar/plugin", "@molstar/plugin/**", "@molstar/plugin-ui", "@molstar/plugin-ui/**"],
+                    "group": [
+                      "@molstar/engine",
+                      "@molstar/engine/**",
+                      "@molstar/plugin-ui-v5",
+                      "@molstar/plugin-ui-v5/**"
+                    ],
                     "message": "The viewer reaches the engine only through @molstar/struct-plugin (viewer › Names, Imports)."
                   }
                 ]
@@ -524,8 +529,8 @@
                       "@molstar/ui/react/**",
                       "@molstar/ui/elements/**",
                       "**/*.tsx",
-                      "@molstar/plugin-ui",
-                      "@molstar/plugin-ui/**",
+                      "@molstar/plugin-ui-v5",
+                      "@molstar/plugin-ui-v5/**",
                       "@molstar/struct-viewer",
                       "@molstar/struct-viewer/**"
                     ],
@@ -564,8 +569,8 @@
                       "@molstar/ui/react/**",
                       "@molstar/ui/elements/**",
                       "**/*.tsx",
-                      "@molstar/plugin-ui",
-                      "@molstar/plugin-ui/**",
+                      "@molstar/plugin-ui-v5",
+                      "@molstar/plugin-ui-v5/**",
                       "@molstar/struct-viewer",
                       "@molstar/struct-viewer/**"
                     ],
@@ -823,8 +828,8 @@
                       "!@molstar/model/**",
                       "!@molstar/graphics",
                       "!@molstar/graphics/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**",
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**",
                       "!@molstar/struct-plugin",
                       "!@molstar/struct-plugin/**",
                       "!@molstar/struct-viewer",
@@ -866,8 +871,8 @@
                       "!@molstar/model/**",
                       "!@molstar/graphics",
                       "!@molstar/graphics/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**",
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**",
                       "!@molstar/struct-plugin",
                       "!@molstar/struct-plugin/**",
                       "!@molstar/struct-viewer",
@@ -1167,8 +1172,8 @@
                       "!@molstar/core/**",
                       "!@molstar/model",
                       "!@molstar/model/**",
-                      "!@molstar/query-language",
-                      "!@molstar/query-language/**",
+                      "!@molstar/struct-query-language",
+                      "!@molstar/struct-query-language/**",
                       "!@molstar/struct-plugin",
                       "!@molstar/struct-plugin/**"
                     ],

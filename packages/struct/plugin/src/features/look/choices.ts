@@ -18,7 +18,7 @@ import { AtomPartialCharge } from '@molstar/model/formats/structure/property/par
 import { AtomSiteAnisotrop } from '@molstar/model/formats/structure/property/anisotropic';
 import { Model } from '@molstar/model/model/structure/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { LazyRepresentations, LazyThemes, type LookRegistry } from './lazy.js';
 
 /** A choice of the catalog not registered yet. */

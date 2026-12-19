@@ -1,16 +1,16 @@
-# .scaffolds/ui: the development scaffold of @molstar/ui (packages/ui)
+# .scaffolds/ui: the development scaffold of @molstar/ui (packages/ui/core)
 
-`@molstar/ui` (`packages/ui`) is Mol\*'s shared UI runtime and shell: a JSX DOM runtime on `@molstar/core`'s reactive
+`@molstar/ui` (`packages/ui/core`) is Mol\*'s shared UI runtime and shell: a JSX DOM runtime on `@molstar/core`'s reactive
 states, the shell that docks an app's views around its main area, the stage that lays chrome over a canvas, the command
 layer and its menu, the status line, and the components an app composes (rows, trees, lists, forms, menus, legends,
 toolbars, playback). Every app of the v6 line composes it: Struct\*'s viewer, Seq\*'s, and apps not yet written. This
 folder is its agent context while it is improved: the principles it follows, the sources, the designs, the work
 folders and the records.
 
-**It is kept, and never cited by code.** What the code follows is in `packages/ui`'s `_spec/` folders (each design's
+**It is kept, and never cited by code.** What the code follows is in `packages/ui/core`'s `_spec/` folders (each design's
 `## In the specs` table says where). So:
 
-- nothing outside `.scaffolds/` links into it except the pointer in `packages/ui/AGENTS.md` and the root `AGENTS.md`'s
+- nothing outside `.scaffolds/` links into it except the pointer in `packages/ui/core/AGENTS.md` and the root `AGENTS.md`'s
   table;
 - code, comments, tests, stories and specs never cite it (no `.scaffolds/ui/` path, no `§` id of the principles in
   code);
@@ -62,16 +62,16 @@ Everything in `.scaffolds/ui/` is agent context: never auto-formatted, and machi
 
 ## Checks
 
-They read the git index: stage first (`git add .scaffolds/ui packages/ui`). A merge's result is read before any check
+They read the git index: stage first (`git add .scaffolds/ui packages/ui/core`). A merge's result is read before any check
 runs on it (its exit, `git status` for unmerged paths); a test failing once is reproduced by a seeded shuffle before
 its fix ([loop](../_method/loop.md), Checks). A lane runs its own folders' tests (`--maxWorkers=2`); the full lanes
 run at a merge, one command at a time. A drawn lane's stories are looked at before its merge, at 800 and 1440, light
 and dark, one story composing the part as an app would. A size bound is raised only after its largest contributors
-(`pnpm -C packages/ui size`) are read.
+(`pnpm -C packages/ui/core size`) are read.
 
 ```sh
 node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/ui --allow '^(?!\.scaffolds/(principles|_method|ui)/)'
-node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/|packages/ui/)'
+node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/|packages/ui/core/)'
 node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/ui
 node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/ui
 node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/ui

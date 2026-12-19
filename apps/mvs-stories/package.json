@@ -57,22 +57,22 @@
     "dev": "node ../../scripts/esbuild/app.mjs apps/mvs-stories --dev"
   },
   "dependencies": {
-    "rxjs": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/mvs": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/mvs-builder": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/mvs": "workspace:*",
-    "@molstar/core": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=16.14.0",

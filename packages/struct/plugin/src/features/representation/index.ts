@@ -10,12 +10,12 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { deepEqual } from '@molstar/core/util/object';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { BallAndStick } from '@molstar/plugin/registry/structure/ball-and-stick';
-import { Cartoon } from '@molstar/plugin/registry/structure/cartoon';
-import { Spacefill } from '@molstar/plugin/registry/structure/spacefill';
-import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import { BallAndStick } from '@molstar/engine/registry/structure/ball-and-stick';
+import { Cartoon } from '@molstar/engine/registry/structure/cartoon';
+import { Spacefill } from '@molstar/engine/registry/structure/spacefill';
+import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { codedError } from '../../reporting/errors.js';
 import {
   Changed,

@@ -11,8 +11,8 @@
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import { StructureMeasurementParams } from '@molstar/plugin/state/manager/structure/measurement';
-import { MultiStructureSelectionFromBundle } from '@molstar/plugin/state/transforms/structure/selection';
+import { StructureMeasurementParams } from '@molstar/engine/state/manager/structure/measurement';
+import { MultiStructureSelectionFromBundle } from '@molstar/engine/state/transforms/structure/selection';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';

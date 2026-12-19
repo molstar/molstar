@@ -14,15 +14,15 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/bond-providers --dev"
   },
   "dependencies": {
-    "@molstar/bond-orders-extension": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/query-language": "workspace:*",
-    "@molstar/struct-plugin": "workspace:*",
-    "@molstar/struct-viewer": "workspace:*",
+    "@molstar/bond-orders-extension": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {

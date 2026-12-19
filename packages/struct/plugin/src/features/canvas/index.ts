@@ -13,8 +13,8 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
-import { DefaultEffects } from '@molstar/plugin/registry/effects';
-import { DefaultPasses } from '@molstar/plugin/registry/passes';
+import { DefaultEffects } from '@molstar/engine/registry/effects';
+import { DefaultPasses } from '@molstar/engine/registry/passes';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import { runOrigin } from '../../commands/runner.js';

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -7,7 +7,7 @@
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { InteractionsParams } from '@molstar/model/props/computed/interactions';
 import { Structure } from '@molstar/model/model/structure';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { StateTransformer } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

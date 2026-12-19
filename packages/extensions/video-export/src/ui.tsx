@@ -6,10 +6,10 @@
 
 import { merge } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
-import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui/controls/collapsable';
-import { Button } from '@molstar/plugin-ui/controls/common';
-import { CameraOutlinedSvg, GetAppSvg, Icon, SubscriptionsOutlinedSvg } from '@molstar/plugin-ui/controls/icons';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
+import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { Button } from '@molstar/plugin-ui-v5/controls/common';
+import { CameraOutlinedSvg, GetAppSvg, Icon, SubscriptionsOutlinedSvg } from '@molstar/plugin-ui-v5/controls/icons';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
 import { download } from '@molstar/core/util/download';
 import { VideoControls } from '@molstar/video-export-extension/controls';
 

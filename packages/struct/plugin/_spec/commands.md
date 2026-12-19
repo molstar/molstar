@@ -12,7 +12,7 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 | `storage` | `memoryStorage()`: in memory for the run (`keepsBetweenVisits: false`), values copied in and out as JSON                                                                                                                 |
 | `clock`   | `manualClock()`: `now` is `performance.now()` (`{ now: 'frame' }`: the frame time); frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                            |
 | `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                                     |
-| `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                              |
+| `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/engine-headless` and the native `gl` only when a view attaches                                                                                              |
 | `media`   | none: `audio.*` is blocked, `struct.audio.unsupported` (EC-366); the DOM host's plays through an `HTMLAudioElement` (plugin › Models › Audio)                                                                            |
 
 - **The clock drives the engine's loop** (`EngineLoop`): a frame asked for runs the loop's `tick` at the clock's frame
@@ -515,9 +515,9 @@ default), `live` (`selection`, `focus`).
   does not move the structure's version). Why: a command's `check` resolves synchronously; attaching is an async
   computation (DSSP).
 - **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; `QueryLanguages` brings PyMOL,
-  VMD and Jmol from `@molstar/query-language`'s transpilers, a chunk of their own its `init` loads (at creation, not at
-  the first query: reading a target is synchronous, a command's `check` reads it), so a minimal plugin carries none and
-  MolScript (`src/selection/molscript.ts`) imports no transpiler. The default language
+  VMD and Jmol from `@molstar/struct-query-language`'s transpilers, a chunk of their own its `init` loads (at creation,
+  not at the first query: reading a target is synchronous, a command's `check` reads it), so a minimal plugin carries
+  none and MolScript (`src/selection/molscript.ts`) imports no transpiler. The default language
   (`config.targets.defaultLanguage`, `pymol`) falls back to MolScript where it is not composed. PyMOL text may name a
   named selection.
 - **Ambiguity**: a target meant for one structure (a focus, a measurement's point) that selects atoms in several is

@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Value-import graph check for the plugin composition work (`packages/plugin/core/_spec/README.md` §1.4, §1.5).
+ * Value-import graph check for the plugin composition work (`packages/engine/core/_spec/README.md` §1.4, §1.5).
  *
  * Classification comes from `catalogs.json` (catalog modules, default-composition modules, base entry points, the
  * package layer order, and an explicit allowlist of planned violations). Apps are everything under `apps/`,
@@ -139,7 +139,7 @@ export function buildImportGraph({ root, packages }) {
   const types = [];
   for (const pkg of scanned)
     for (const file of walk(path.join(root, pkg.path))) {
-      // Nested packages (e.g. packages/mvs/runtime inside packages/mvs) own their own files.
+      // Nested packages (e.g. packages/struct/mvs/runtime inside packages/struct/mvs) own their own files.
       if (ownerOf(file)?.name === pkg.name) files.add(file);
     }
   for (const file of files) {

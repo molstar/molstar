@@ -9,7 +9,7 @@
 // it never loads them. Loaded at creation, not at the first query: reading a target is synchronous (a command's
 // `check` reads it before the run).
 
-import type { TranspileOptions } from '@molstar/query-language/transpilers/transpiler';
+import type { TranspileOptions } from '@molstar/struct-query-language/transpilers/transpiler';
 import type { StructFeature } from '../spec.js';
 import { compiled } from './molscript.js';
 import type { QueryCompileOptions, QueryLanguageEntry } from './types.js';

@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject, PluginStateTransform } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject, PluginStateTransform } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
 import { StateTransformer } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 

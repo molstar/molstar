@@ -1,9 +1,14 @@
 {
   "name": "@molstar/volume-server",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* volume-server",
+  "description": "Mol* Volume Server: serves X-ray and EM density data over HTTP, with packing tools",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "servers/volume"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -27,27 +32,35 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "argparse": "catalog:",
-    "express": "catalog:",
-    "compression": "catalog:",
-    "@types/node": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/common-server": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
     "@types/argparse": "catalog:",
-    "@types/express": "catalog:",
     "@types/compression": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/common-server": "workspace:*",
-    "@molstar/model": "workspace:*"
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "argparse": "catalog:",
+    "compression": "catalog:",
+    "express": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "volume-server": "./bin/volume-server.mjs",
     "volume-server-query": "./bin/volume-server-query.mjs",
     "volume-server-pack": "./bin/volume-server-pack.mjs"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

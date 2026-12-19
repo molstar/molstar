@@ -6,7 +6,7 @@
  */
 
 import { afterAll, vi } from 'vitest';
-import { flattenSheet } from './packages/ui/src/testing/flatten.js';
+import { flattenSheet } from './packages/ui/core/src/testing/flatten.js';
 
 // The root scopes of the DOM runtime (`@molstar/ui/dom`) a file leaves are disposed when it
 // ends, and the document emptied: the worker's next files share the document, and a view left listening on it wakes up

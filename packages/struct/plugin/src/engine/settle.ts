@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PendingWorkEntry } from '@molstar/plugin/util/pending-work';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PendingWorkEntry } from '@molstar/engine/util/pending-work';
 import { type CoreConfig, CoreConfigDefaults } from '../config.js';
 import type { EngineBridge } from './bridge.js';
 import { abortedError, codedError } from './errors.js';

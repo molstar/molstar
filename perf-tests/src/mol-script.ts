@@ -1,13 +1,13 @@
-import { MolScriptBuilder } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { compile, QuerySymbolRuntime, DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { QueryContext, Structure, StructureQuery } from '@molstar/model/model/structure';
 import { readCifFile, getModelsAndStructure } from '@molstar/structure-info-cli/model';
-import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
-import { Type } from '@molstar/query-language/language/type';
-import { parseMolScript } from '@molstar/query-language/language/parser';
+import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
+import { Type } from '@molstar/struct-query-language/language/type';
+import { parseMolScript } from '@molstar/struct-query-language/language/parser';
 import * as util from 'util';
-import { transpileMolScript } from '@molstar/query-language/script/mol-script/symbols';
-import { formatMolScript } from '@molstar/query-language/language/expression-formatter';
+import { transpileMolScript } from '@molstar/struct-query-language/script/mol-script/symbols';
+import { formatMolScript } from '@molstar/struct-query-language/language/expression-formatter';
 import {
   StructureQualityReport,
   StructureQualityReportProvider,

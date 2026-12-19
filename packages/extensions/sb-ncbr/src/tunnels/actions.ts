@@ -1,12 +1,13 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Dušan Veľký <dvelky@mail.muni.cz>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { PluginContext } from '@molstar/engine/context';
 import { StateAction } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import { Asset } from '@molstar/core/util/assets';

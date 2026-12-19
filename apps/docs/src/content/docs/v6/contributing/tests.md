@@ -12,8 +12,8 @@ network. A test is in one of three lanes:
 | medium | tagged `medium`: a second or more, large fixtures, whole sweeps, the native GL suite | `pnpm test:medium` |
 | heavy  | tagged `heavy`: wall-clock bounds, scaling, full-size fuzzing, CLIs, Chrome          | `pnpm test:heavy`  |
 
-CI runs the quick and medium lanes on every push; the heavy lane runs nightly. `pnpm test:unit packages/ui` runs one
-folder; `pnpm test:watch` runs in watch mode.
+CI runs the quick and medium lanes on every push; the heavy lane runs nightly. `pnpm test:unit packages/ui/core` runs
+one folder; `pnpm test:watch` runs in watch mode.
 
 The native backends (`gl`, `canvas`, `webgpu`) are not installed by `pnpm install`. Install them into an ignored cache
 when you need them:

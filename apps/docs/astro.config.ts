@@ -63,7 +63,7 @@ export default defineConfig({
               label: 'Start here',
               items: [
                 { slug: 'v6/start/installation', label: 'Installation' },
-                { slug: 'v6/start/first-plugin', label: 'A first plugin' },
+                { slug: 'v6/start/first-plugin', label: 'A first viewer' },
                 { slug: 'v6/start/migrating-from-v5', label: 'Migrating from v5' },
               ],
             },
@@ -72,6 +72,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/viewers/struct', label: 'Struct*' },
                 { slug: 'v6/viewers/seq', label: 'Seq*' },
+                { label: 'UI Storybook', link: 'https://molstar.org/ui-storybook/', attrs: { target: '_blank' } },
               ],
             },
             {
@@ -79,7 +80,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/library/plugin-composition', label: 'Plugin composition' },
                 { slug: 'v6/library/molviewspec', label: 'MolViewSpec' },
-                { slug: 'v6/library/query-language', label: 'Query language' },
+                { slug: 'v6/library/query-language', label: 'Structure query languages' },
                 { slug: 'v6/library/headless', label: 'Headless rendering' },
               ],
             },

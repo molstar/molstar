@@ -1,19 +1,19 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { BehaviorSubject, distinctUntilChanged, map } from 'rxjs';
-import { PluginComponent } from '@molstar/plugin/state/component';
+import { PluginComponent } from '@molstar/engine/state/component';
 import { getMVSStoriesContext, MVSStoriesContext } from '@molstar/mvs-stories/context';
 import { MVSStoriesViewerModel } from './viewer.js';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
 import { createRoot } from 'react-dom/client';
-import { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
-import { PluginReactContext } from '@molstar/plugin-ui/base';
+import { PluginStateSnapshotManager } from '@molstar/engine/state/manager/snapshots';
+import { PluginReactContext } from '@molstar/plugin-ui-v5/base';
 import { type CSSProperties, useEffect, useState } from 'react';
-import { Markdown } from '@molstar/plugin-ui/controls/markdown';
+import { Markdown } from '@molstar/plugin-ui-v5/controls/markdown';
 
 export class MVSStoriesSnapshotMarkdownModel extends PluginComponent {
   readonly context: MVSStoriesContext;

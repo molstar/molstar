@@ -13,7 +13,7 @@ import type { StateObjectCell } from '@molstar/core/state';
 import { Clip } from '@molstar/core/util/clip';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
 import type { StructCommand } from '../../commands/types.js';
 import { Changed, optional, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';

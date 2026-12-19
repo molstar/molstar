@@ -3,7 +3,7 @@
 ## Intent
 
 The author, 2026-11-17: "i would like to have better visual fidelity and nicer UI in general. so we should write "ux
-foundations" at start too, similar to the ones the packages/ui has .. but target to showing the sequence data, when to
+foundations" at start too, similar to the ones the packages/ui/core has .. but target to showing the sequence data, when to
 squircles, etc. … basically i want this to also look really nice. and the default behavior should be good too ..
 consistent logic for selections, toggling, etc."
 

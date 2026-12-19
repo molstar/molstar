@@ -5,8 +5,8 @@
  */
 
 import { Mat4 } from '@molstar/core/math/linear-algebra';
-import type { PluginContext } from '@molstar/plugin/context';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import type { PluginContext } from '@molstar/engine/context';
+import { TransformStructureConformation } from '@molstar/engine/state/transforms/structure/hierarchy';
 import type { Ref } from '../models/scene-types.js';
 import { updateCellParams } from '../models/scene-edit.js';
 

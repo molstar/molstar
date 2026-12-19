@@ -6,7 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import { StructSceneModel } from '../scene.js';

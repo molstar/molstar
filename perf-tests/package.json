@@ -25,20 +25,22 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "benchmark": "catalog:",
-    "@types/node": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/pdbe-extension": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/structure-info-cli": "workspace:^",
     "@types/benchmark": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/query-language": "workspace:*",
-    "@molstar/structure-info-cli": "workspace:*",
-    "@molstar/pdbe-extension": "workspace:*"
+    "@types/node": "catalog:",
+    "benchmark": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   }
 }

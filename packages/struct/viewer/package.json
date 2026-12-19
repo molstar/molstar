@@ -1,10 +1,14 @@
 {
   "name": "@molstar/struct-viewer",
-  "version": "6.0.0-dev.0",
-  "private": true,
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Struct*: the default UI over the headless plugin.",
+  "description": "Struct*: the default UI over the headless structure plugin",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/struct/viewer"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -19,6 +23,60 @@
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
     },
+    "./hosts-prompt": null,
+    "./overlays": null,
+    "./pane-view": null,
+    "./playback": null,
+    "./stage": null,
+    "./viewer": null,
+    "./views": null,
+    "./views/animation/animation-view": null,
+    "./views/export/export-panel": null,
+    "./views/field-row": null,
+    "./views/help/help-view": null,
+    "./views/history/history-view": null,
+    "./views/home/home-view": null,
+    "./views/looks/canvas-card": null,
+    "./views/looks/effect-order-view": null,
+    "./views/looks/forms": null,
+    "./views/looks/stage-looks": null,
+    "./views/looks/theme-help": null,
+    "./views/menu/forms": null,
+    "./views/menu/menu-view": null,
+    "./views/particles/particle-frames": null,
+    "./views/particles/particle-section": null,
+    "./views/particles/particle-view": null,
+    "./views/scene/scene-density-view": null,
+    "./views/scene/scene-eye": null,
+    "./views/scene/scene-focus-view": null,
+    "./views/scene/scene-inspector-view": null,
+    "./views/scene/scene-other-rows": null,
+    "./views/scene/scene-places": null,
+    "./views/scene/scene-shared": null,
+    "./views/scene/scene-source-view": null,
+    "./views/scene/scene-unit-cell-view": null,
+    "./views/scene/scene-view": null,
+    "./views/selection/clip-draw-layer": null,
+    "./views/selection/clipping-view": null,
+    "./views/selection/measure-view": null,
+    "./views/selection/move-view": null,
+    "./views/selection/selection-bar-view": null,
+    "./views/selection/selection-queries": null,
+    "./views/selection/selection-view": null,
+    "./views/selection/superpose-view": null,
+    "./views/sequence/group-inspector": null,
+    "./views/sequence/sequence-inspector": null,
+    "./views/settings/settings-view": null,
+    "./views/snapshots/snapshots-view": null,
+    "./views/state-tree/state-tree-page": null,
+    "./views/status-badge": null,
+    "./views/story/story-card": null,
+    "./views/story/story-card-view": null,
+    "./views/trajectory/frame-row": null,
+    "./views/trajectory/frames-bar": null,
+    "./views/trajectory/frames-inspector": null,
+    "./views/trajectory/frames-views": null,
+    "./views/volume/volume-view": null,
     "./_test/*": null
   },
   "files": [
@@ -32,18 +90,26 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/seq-viewer": "workspace:*",
-    "@molstar/struct-plugin": "workspace:*",
-    "@molstar/ui": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/seq-viewer": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
-    "axe-core": "catalog:",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
+    "axe-core": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

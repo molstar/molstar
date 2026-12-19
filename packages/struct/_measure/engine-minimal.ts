@@ -6,7 +6,7 @@
 
 // The bundle entry with the engine and the minimal spec only (no canvas, no UI), measured by sizes.mjs, with the default spec in `engine-default.ts`.
 
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { MinimalEngineSpec } from './engine-spec.js';
 
 export async function createEngine() {

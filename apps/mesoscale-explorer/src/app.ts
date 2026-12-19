@@ -2,32 +2,33 @@
  * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { VideoExport } from '@molstar/video-export-extension';
-import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { Spacefill } from '@molstar/plugin/registry/structure/spacefill';
-import { DefaultEffects } from '@molstar/plugin/registry/effects';
-import { DefaultPasses } from '@molstar/plugin/registry/passes';
+import { Mmcif } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { Spacefill } from '@molstar/engine/registry/structure/spacefill';
+import { DefaultEffects } from '@molstar/engine/registry/effects';
+import { DefaultPasses } from '@molstar/engine/registry/passes';
 import { UniformColorThemeProvider } from '@molstar/graphics/theme/color/uniform';
 import { IllustrativeColorThemeProvider } from '@molstar/graphics/theme/color/illustrative';
-import { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import { DefaultPluginUIComponents, DefaultPluginUICustomParamEditors } from '@molstar/plugin-ui/default-ui';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
-import { PluginConfig } from '@molstar/plugin/config';
-import { type GraphicsBackendChoice, getGraphicsBackends } from '@molstar/plugin/util/graphics-backends';
-import type { PluginLayoutControlsDisplay } from '@molstar/plugin/layout';
-import { PluginSpec, type PluginRegistryEntry } from '@molstar/plugin/spec';
+import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { DefaultPluginUIComponents, DefaultPluginUICustomParamEditors } from '@molstar/plugin-ui-v5/default-ui';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
+import { PluginConfig } from '@molstar/engine/config';
+import { type GraphicsBackendChoice, getGraphicsBackends } from '@molstar/engine/util/graphics-backends';
+import type { PluginLayoutControlsDisplay } from '@molstar/engine/layout';
+import { PluginSpec, type PluginRegistryEntry } from '@molstar/engine/spec';
 import '@molstar/core/util/polyfill';
 import { ObjectKeys } from '@molstar/core/util/type-helpers';
 import type { SaccharideCompIdMapType } from '@molstar/model/model/structure/structure/carbohydrates/constants';
 import { Backgrounds } from '@molstar/backgrounds-extension';
 import { LeftPanel, RightPanel } from '@molstar/mesoscale-explorer/ui/panels';
 import { Color } from '@molstar/core/util/color';
-import { PluginBehaviors } from '@molstar/plugin/behavior';
+import { PluginBehaviors } from '@molstar/engine/behavior';
 import { MesoFocusLoci } from '@molstar/mesoscale-explorer/behavior/camera';
 import { type GraphicsMode, MesoscaleState } from '@molstar/mesoscale-explorer/data/state';
 import { MesoSelectLoci } from '@molstar/mesoscale-explorer/behavior/select';
@@ -41,12 +42,12 @@ import {
   openState,
 } from '@molstar/mesoscale-explorer/ui/states';
 import { Asset } from '@molstar/core/util/assets';
-import { AnimateCameraSpin } from '@molstar/plugin/state/animation/built-in/camera-spin';
-import { AnimateCameraRock } from '@molstar/plugin/state/animation/built-in/camera-rock';
-import { AnimateStateSnapshots } from '@molstar/plugin/state/animation/built-in/state-snapshots';
+import { AnimateCameraSpin } from '@molstar/engine/state/animation/built-in/camera-spin';
+import { AnimateCameraRock } from '@molstar/engine/state/animation/built-in/camera-rock';
+import { AnimateStateSnapshots } from '@molstar/engine/state/animation/built-in/state-snapshots';
 import { MesoViewportSnapshotDescription } from '@molstar/mesoscale-explorer/ui/entities';
 
-export { PLUGIN_VERSION as version } from '@molstar/plugin/version';
+export { PLUGIN_VERSION as version } from '@molstar/engine/version';
 export { setDebugMode, setProductionMode, setTimingMode, consoleStats } from '@molstar/core/util/debug';
 
 export type ExampleEntry = {

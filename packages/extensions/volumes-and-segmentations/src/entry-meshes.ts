@@ -1,14 +1,15 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { setSubtreeVisibility } from '@molstar/plugin/behavior/static/state';
-import { PluginCommands } from '@molstar/plugin/commands';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
+import { PluginCommands } from '@molstar/engine/commands';
 import { Color } from '@molstar/core/util/color';
 import { ColorNames } from '@molstar/core/util/color/names';
 

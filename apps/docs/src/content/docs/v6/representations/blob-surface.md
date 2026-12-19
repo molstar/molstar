@@ -11,7 +11,7 @@ The representation is `blob-surface`. It is part of `DefaultRegistry`; a plugin 
 `BlobSurface` entry, which brings its default color theme (`chain-id`) and size theme (`physical`):
 
 ```ts
-import { BlobSurface } from '@molstar/plugin/registry/structure/blob-surface';
+import { BlobSurface } from '@molstar/engine/registry/structure/blob-surface';
 
 const spec = { plugin: { registry: [/* ... */ BlobSurface] } };
 ```

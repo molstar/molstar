@@ -11,8 +11,8 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { StateObjectCell } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 import type { EngineDataChange } from '../../engine/bridge.js';
 
 export function followDrawnVisibility(engine: PluginContext, data: ReadonlyState<EngineDataChange>): () => void {

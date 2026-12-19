@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import spawn from 'cross-spawn';
@@ -30,10 +36,13 @@ function run(command, args, cwd) {
 }
 function checkInternalRanges(manifest, pkg) {
   const errors = [];
-  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies']) {
     for (const [name, range] of Object.entries(manifest[field] ?? {})) {
-      if (packageMap.has(name) && range !== version)
-        errors.push(`${pkg.name}: packed ${field}.${name} is ${range}, expected ${version}`);
+      // `workspace:^` packs as `^<version>` (release-rules.mjs, rule 2); no protocol survives packing
+      if (/^(workspace|catalog):/.test(range))
+        errors.push(`${pkg.name}: packed ${field}.${name} keeps the protocol range ${range}`);
+      else if (packageMap.has(name) && field !== 'devDependencies' && range !== `^${version}`)
+        errors.push(`${pkg.name}: packed ${field}.${name} is ${range}, expected ^${version}`);
     }
   }
   return errors;

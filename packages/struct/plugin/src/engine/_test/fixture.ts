@@ -5,13 +5,13 @@
  */
 
 import { readFileSync } from 'node:fs';
-import type { PluginContext } from '@molstar/plugin/context';
-import { BallAndStick } from '@molstar/plugin/registry/structure/ball-and-stick';
-import { Cartoon } from '@molstar/plugin/registry/structure/cartoon';
-import { DefaultHierarchyPresetEntry } from '@molstar/plugin/state/builder/structure/hierarchy-presets/default';
-import { AtomicDetailPresetEntry } from '@molstar/plugin/state/builder/structure/representation-presets/atomic-detail';
-import { PolymerCartoonPresetEntry } from '@molstar/plugin/state/builder/structure/representation-presets/polymer-cartoon';
-import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
+import type { PluginContext } from '@molstar/engine/context';
+import { BallAndStick } from '@molstar/engine/registry/structure/ball-and-stick';
+import { Cartoon } from '@molstar/engine/registry/structure/cartoon';
+import { DefaultHierarchyPresetEntry } from '@molstar/engine/state/builder/structure/hierarchy-presets/default';
+import { AtomicDetailPresetEntry } from '@molstar/engine/state/builder/structure/representation-presets/atomic-detail';
+import { PolymerCartoonPresetEntry } from '@molstar/engine/state/builder/structure/representation-presets/polymer-cartoon';
+import { Mmcif } from '@molstar/engine/state/formats/trajectory/mmcif';
 import type { EnginePart } from '../spec.js';
 
 /** What the engine tests compose: mmCIF, the cartoon and ball-and-stick, the default presets; no dynamic behaviors. */

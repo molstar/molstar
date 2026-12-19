@@ -11,12 +11,12 @@
 // (`formats`, `session`, `targets`, …) to `StructFeature`.
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginSpec } from '@molstar/plugin/spec';
+import type { PluginSpec } from '@molstar/engine/spec';
 import type { CommandGroup, CommandMenuPrefix } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import type { AssetManager } from '@molstar/core/util/assets';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PluginState } from '@molstar/plugin/state';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PluginState } from '@molstar/engine/state';
 import type { Observable, ReadonlyState } from '@molstar/core/reactive';
 import type { EngineCanvasEvent, EngineDataChange } from './engine/bridge.js';
 import type { EngineView } from './engine/views.js';

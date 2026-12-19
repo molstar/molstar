@@ -10,10 +10,11 @@ here.
 
 ## [Unreleased]
 
-## [6.0.0-dev.1] - TBD
+## [6.0.0-dev.1] - not released yet
 
-The first publish of Mol\* v6: the `@molstar/*` packages and the `molstar` browser distribution, at one version. A
-development release: v6 APIs may still change before 6.0.0. The full notes are in
+In preparation: the packages are versioned and checked for publishing, but nothing is on npm yet. It will be the first
+publish of Mol\* v6: the `@molstar/*` packages and the `molstar` browser distribution, at one version. A development
+release: v6 APIs may still change before 6.0.0. The full notes are in
 [.changelogs/releases/6.0.0-dev.1.md](.changelogs/releases/6.0.0-dev.1.md); everything that changed from 5.x is in
 [.changelogs/v6/changes.md](.changelogs/v6/changes.md), the migration notes in
 [.changelogs/v6/migration.md](.changelogs/v6/migration.md), the 5.x history in [.changelogs/v5.md](.changelogs/v5.md).
@@ -22,10 +23,14 @@ development release: v6 APIs may still change before 6.0.0. The full notes are i
 
 - ESM packages instead of `molstar/lib/...`, no CommonJS build, Node 22.13 or later: `@molstar/core` (`mol-util`,
   `mol-math`, `mol-data`, `mol-task`, `mol-state`), `@molstar/io`, `@molstar/model` (`mol-model*`), `@molstar/graphics`
-  (`mol-gl`, `mol-geo`, `mol-repr`, `mol-theme`, `mol-canvas3d`), `@molstar/query-language` (`mol-script`'s languages),
-  `@molstar/plugin`, `@molstar/plugin-ui`, `@molstar/plugin-headless`, `@molstar/mvs`, `@molstar/mvs-builder`,
-  `@molstar/<name>-extension`, `@molstar/viewer`, the servers and CLIs
+  (`mol-gl`, `mol-geo`, `mol-repr`, `mol-theme`, `mol-canvas3d`), `@molstar/struct-query-language` (`mol-script`'s
+  languages), `@molstar/engine`, `@molstar/plugin-ui-v5`, `@molstar/engine-headless`, `@molstar/mvs`,
+  `@molstar/mvs-builder`, `@molstar/<name>-extension`, `@molstar/viewer-v5` (the classic Viewer), the servers (each
+  runnable with `npx`) and CLIs
 - `molstar` carries only the browser distributions
+- `@molstar/engine` is the plugin engine (v5's `mol-plugin`: `PluginContext`, the state tree, transforms), shared by
+  Struct\* and the classic UI; the classic UI and Viewer are `@molstar/plugin-ui-v5` and `@molstar/viewer-v5`. v7
+  reconciles which parts are engine and which the v5 plugin.
 - New: Struct\* (`@molstar/struct-plugin`, `@molstar/struct-viewer`; beta), Seq\* (`@molstar/seq-core`,
   `@molstar/seq-viewer`), `@molstar/ui`, and the bond orders, command language, screen effects and shader backgrounds
   extensions
@@ -39,7 +44,7 @@ development release: v6 APIs may still change before 6.0.0. The full notes are i
 - Core and IO: downloads by `fetch` with range reads and limits; parsing from bytes; hardened zip, gzip and MessagePack;
   the `repr` tree and reactive states
 - Model: pluggable bonds and bond-order perception; molecules whole across periodic boxes; particle packs and tiles
-- MVS: selectors through model indices; faster animated stories; standalone MolQL in `@molstar/query-language`
+- MVS: selectors through model indices; faster animated stories; standalone MolQL in `@molstar/struct-query-language`
 - Video export (was MP4 export) on Mediabunny; ModelServer memory leak fixed and request handling bounded
 
 ### Breaking

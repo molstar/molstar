@@ -8,8 +8,8 @@
 // v5's matrix (`move.set`), nudged, reset; each write the model's own transform command, one step; headless.
 
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
-import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+import { BoxShape3D } from '@molstar/engine/state/transforms/shape/box';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   clearScene,

@@ -1,9 +1,14 @@
 {
   "name": "@molstar/graphics",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* graphics",
+  "description": "Mol* graphics: WebGL and WebGPU rendering, geometry, themes, representations and the Canvas3D",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/graphics"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -62,19 +67,19 @@
     "test:perf": "vitest run --config vitest.perf.config.ts"
   },
   "dependencies": {
-    "rxjs": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/io": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
-    "typescript": "catalog:",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "gl": ">=6 <9"
@@ -83,5 +88,13 @@
     "gl": {
       "optional": true
     }
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

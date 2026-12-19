@@ -6,10 +6,10 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getFileNameInfo } from '@molstar/core/util/file-info';
-import { DefaultFormats } from '@molstar/plugin/default-registry';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { DataFormatRegistry } from '@molstar/plugin/state/formats/registry';
-import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
+import { DefaultFormats } from '@molstar/engine/default-registry';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { DataFormatRegistry } from '@molstar/engine/state/formats/registry';
+import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { formatsOf } from '../../features/data-loads/index.js';
 import type { LoadResult } from '../types.js';
 import type { StructPlugin } from '../../plugin.js';

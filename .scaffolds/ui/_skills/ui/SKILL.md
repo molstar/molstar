@@ -1,11 +1,11 @@
 ---
 name: ui
-description: "Load first in any session working on packages/ui (@molstar/ui, Mol*'s shared UI runtime, shell, stage and components): what it is, where its instance of the principles keeps things. Then read the principles and principles-router skills."
+description: "Load first in any session working on packages/ui/core (@molstar/ui, Mol*'s shared UI runtime, shell, stage and components): what it is, where its instance of the principles keeps things. Then read the principles and principles-router skills."
 ---
 
 # ui
 
-`@molstar/ui` (`packages/ui`) is Mol\*'s shared UI runtime and shell: the JSX DOM runtime, the shell, the stage, the
+`@molstar/ui` (`packages/ui/core`) is Mol\*'s shared UI runtime and shell: the JSX DOM runtime, the shell, the stage, the
 command layer, the status line and the components every v6 app composes.
 
 It is an instance of the principles package: the package is `.scaffolds/principles/` (shared with the other scaffolds);

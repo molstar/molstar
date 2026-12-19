@@ -12,7 +12,7 @@ import { ChainIdColorThemeProvider } from '@molstar/graphics/theme/color/chain-i
 import { ElementSymbolColorThemeProvider } from '@molstar/graphics/theme/color/element-symbol';
 import { EntityIdColorThemeProvider } from '@molstar/graphics/theme/color/entity-id';
 import { UniformColorThemeProvider } from '@molstar/graphics/theme/color/uniform';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';

@@ -1,0 +1,124 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The size of `@molstar/ui`'s headless models (what `@molstar/struct-plugin` imports of it), in the shape
+// of Seq*'s `packages/seq/_measure/sizes.mjs`: each entry of this folder bundled for the browser, minified, ESM, split,
+// from the sources (the `molstar-src` condition), and the table of its size, minified and gzipped, against its bound,
+// with the largest contributors (by folder, from esbuild's metafile).
+//
+//   node packages/ui/core/_measure/sizes.mjs [--top 8] [--only commands.ts]
+//
+// Bounds: each the size measured (minified) when its parts were last added, with room for what is planned. The shell
+// view's: its chunks loaded first (264.5 kB with the context menus by kind), about 10 % room; the drag's chunk is listed
+// apart. The models' counts include what they import from `@molstar/core` (reactive, param-definition): a host without
+// the plugin pays it.
+
+import { build } from 'esbuild';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '../../../..');
+const args = process.argv.slice(2);
+const top = Number(args[args.indexOf('--top') + 1]) || 8;
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
+
+/** Bound and entry of each case, bytes (minified). */
+const AllCases = [
+  { name: 'headless models', entry: 'models.ts', target: 220_000 },
+  { name: 'commands alone', entry: 'commands.ts', target: 193_000 },
+  // the shell view without its drag (its bound about 10 % over the view with placements, 240 kB): the drag's chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
+  { name: 'shell view', entry: 'shell-view.ts', target: 291_000, lazy: true },
+  // the stage and its chrome, its subject always loaded: 199.4 kB once the canvas ink read core's `Color` module, not the
+  // color barrel (its palettes and lists, 36.8 kB); its bound about 5 % over that
+  { name: 'stage view', entry: 'stage-view.ts', target: 210_000 },
+];
+
+const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;
+if (!Cases.length) throw new Error(`--only ${only}: no such entry (${AllCases.map((c) => c.entry).join(', ')})`);
+
+const kB = (n) => `${(n / 1000).toFixed(1)} kB`;
+const pad = (s, n) => String(s).padEnd(n);
+
+const bundle = (entry) =>
+  build({
+    entryPoints: [join(here, entry)],
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    platform: 'browser',
+    conditions: ['molstar-src'],
+    write: false,
+    metafile: true,
+    logLevel: 'error',
+    absWorkingDir: root,
+    splitting: true,
+    outdir: join(here, 'out'),
+  });
+
+/** The chunks a split build loads before any dynamic import: the entry and what it imports statically, transitively. */
+function loaded(meta) {
+  const entry = Object.keys(meta.outputs).find((k) => meta.outputs[k].entryPoint?.includes('_measure/'));
+  const out = new Set([entry]);
+  for (const k of out)
+    for (const i of meta.outputs[k].imports) if (i.kind === 'import-statement' && !i.external) out.add(i.path);
+  return [...out];
+}
+
+/** The bytes each input of the chunks loaded first contributes, grouped by its first `depth` path segments. */
+function contributors(meta, depth) {
+  const groups = new Map();
+  for (const k of loaded(meta))
+    for (const [file, v] of Object.entries(meta.outputs[k].inputs)) {
+      const key = file
+        .replace(/^packages\//, '')
+        .split('/')
+        .slice(0, depth)
+        .join('/');
+      groups.set(key, (groups.get(key) ?? 0) + v.bytesInOutput);
+    }
+  return [...groups].sort((a, b) => b[1] - a[1]);
+}
+
+const rows = [];
+for (const c of Cases) {
+  const r = await bundle(c.entry);
+  const chunks = loaded(r.metafile).map((k) => r.outputFiles.find((f) => f.path === join(root, k)).contents);
+  const code = Buffer.concat(chunks);
+  // the chunks only a dynamic import loads (a case with `lazy`), listed apart
+  const first = new Set(loaded(r.metafile));
+  const later = c.lazy
+    ? Object.keys(r.metafile.outputs)
+        .filter((k) => !first.has(k))
+        .map((k) => r.outputFiles.find((f) => f.path === join(root, k)).contents)
+    : [];
+  const lazy = Buffer.concat(later);
+  rows.push({
+    ...c,
+    min: code.length,
+    gzip: gzipSync(code, { level: 9 }).length,
+    lazyMin: lazy.length,
+    lazyGzip: gzipSync(lazy, { level: 9 }).length,
+    meta: r.metafile,
+  });
+}
+
+console.log(`${pad('entry', 22)}${pad('minified', 12)}${pad('gzip', 12)}${pad('bound', 12)}result`);
+for (const r of rows)
+  console.log(
+    `${pad(r.name, 22)}${pad(kB(r.min), 12)}${pad(kB(r.gzip), 12)}${pad(`< ${kB(r.target)}`, 12)}${r.min < r.target ? 'pass' : 'FAIL'}`,
+  );
+for (const r of rows.filter((r) => r.lazy))
+  console.log(
+    `${pad(`  ${r.name}: lazy`, 22)}${pad(kB(r.lazyMin), 12)}${pad(kB(r.lazyGzip), 12)}(loaded after, not counted)`,
+  );
+if (rows.some((r) => r.min >= r.target)) process.exitCode = 1;
+
+for (const r of rows) {
+  console.log(`\n${r.name}: largest contributors (minified bytes in the output)`);
+  for (const [k, v] of contributors(r.meta, 4).slice(0, top)) console.log(`  ${pad(kB(v), 10)}${k}`);
+}

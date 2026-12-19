@@ -13,7 +13,7 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { calculateHistogram } from '@molstar/core/math/histogram';
 import type { Grid } from '@molstar/model/model/volume/grid';
 import type { StateObjectCell } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import { EngineObjectTypes, EngineTransformers, isVolumeNodeCell } from '../../models/scene-kinds.js';
 import type { Ref } from '../../models/scene-types.js';

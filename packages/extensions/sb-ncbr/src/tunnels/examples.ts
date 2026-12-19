@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Dušan Veľký <dvelky@mail.muni.cz>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { PluginContext } from '@molstar/plugin/context';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { PluginContext } from '@molstar/engine/context';
 import type { ChannelsDBdata, Tunnel, TunnelDB } from './data-model.js';
 import { TunnelsFromRawData, SelectTunnel, TunnelShapeProvider, TunnelFromRawData } from './representation.js';
 

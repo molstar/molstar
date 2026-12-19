@@ -6,32 +6,32 @@
 
 import * as ReactDOM from 'react-dom';
 import { type Canvas3DProps, DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
-import { DefaultAnimations, DefaultRegistry } from '@molstar/plugin/default-registry';
-import { AnimateModelIndex } from '@molstar/plugin/state/animation/built-in/model-index';
-import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
-import { PluginStateObject, PluginStateObject as PSO } from '@molstar/plugin/state/objects';
-import { Download } from '@molstar/plugin/state/transforms/data/fetch';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
-import { TrajectoryFromMmCif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { TrajectoryFromPDB } from '@molstar/plugin/state/formats/trajectory/pdb';
-import { ModelFromTrajectory, StructureFromModel } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import { DefaultAnimations, DefaultRegistry } from '@molstar/engine/default-registry';
+import { AnimateModelIndex } from '@molstar/engine/state/animation/built-in/model-index';
+import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
+import { PluginStateObject, PluginStateObject as PSO } from '@molstar/engine/state/objects';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
+import { TrajectoryFromMmCif } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { TrajectoryFromPDB } from '@molstar/engine/state/formats/trajectory/pdb';
+import { ModelFromTrajectory, StructureFromModel } from '@molstar/engine/state/transforms/structure/hierarchy';
 import {
   StructureComplexElement,
   StructureSelectionFromExpression,
-} from '@molstar/plugin/state/transforms/structure/selection';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
+} from '@molstar/engine/state/transforms/structure/selection';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
 import {
   CreateVolumeStreamingInfo,
   InitVolumeStreaming,
-} from '@molstar/plugin/behavior/dynamic/volume-streaming/transformers';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginState } from '@molstar/plugin/state';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+} from '@molstar/engine/behavior/dynamic/volume-streaming/transformers';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginState } from '@molstar/engine/state';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { StateBuilder, StateObject, StateSelection } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
@@ -51,7 +51,7 @@ import {
 import './index.html';
 import { volumeStreamingControls } from '@molstar/proteopedia-wrapper-example/ui/controls';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 
 class MolStarProteopediaWrapper {
   static VERSION_MAJOR = 5;

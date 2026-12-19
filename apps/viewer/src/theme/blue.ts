@@ -1,7 +1,7 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import '@molstar/plugin-ui/skin/blue.scss';
+import '@molstar/plugin-ui-v5/skin/blue.scss';

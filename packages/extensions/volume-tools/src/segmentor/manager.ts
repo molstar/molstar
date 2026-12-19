@@ -2,14 +2,15 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Tadej Satler <tadej.satler@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Volume } from '@molstar/model/model/volume';
-import { StatefulPluginComponent } from '@molstar/plugin/state/component';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
-import { PluginContext } from '@molstar/plugin/context';
+import { StatefulPluginComponent } from '@molstar/engine/state/component';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { PluginContext } from '@molstar/engine/context';
 import { StateObjectCell, StateTransform } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import { Color } from '@molstar/core/util/color';

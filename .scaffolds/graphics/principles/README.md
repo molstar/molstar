@@ -57,7 +57,7 @@ them.
   history and no host. A figure a host measured stays in the sources and the commit message; the test holds its own.
 - **Drawing shown where it must be** (tightens §performance-tested's tiers): what is shown by a pixel or a GPU buffer
   is a WebGPU case on Dawn (skipped without it, required in its CI job; the cases live in
-  `packages/plugin/headless/src/_test/webgpu-*.test.ts`, the package that holds the `webgpu` peer) or a native GL
+  `packages/engine/headless/src/_test/webgpu-*.test.ts`, the package that holds the `webgpu` peer) or a native GL
   case, the fewest cases; the rest
   in the quick lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of
   a second for one, so a drawing case is medium unless one case is its quick representative.

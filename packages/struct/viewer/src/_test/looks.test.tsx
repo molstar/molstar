@@ -61,15 +61,12 @@ const C = Canvas3DParams as Record<string, PD.Any>;
 const group = (p: PD.Any) => (p as PD.Group<any>).params as Record<string, PD.Any>;
 
 /**
- * v5's canvas settings (`SimpleSettingsParams`, `packages/plugin/ui/src/viewport/simple-settings.tsx`) read from its
+ * v5's canvas settings (`SimpleSettingsParams`, `packages/ui/v5/src/viewport/simple-settings.tsx`) read from its
  * source item by item: a group's items one level down (a spread's keys too), each with its param where it is the
  * engine's. A new v5 item fails until it has a row below.
  */
 function v5Items(): { path: string; param?: PD.Any }[] {
-  const src = readFileSync(
-    resolve(import.meta.dirname, '../../../../plugin/ui/src/viewport/simple-settings.tsx'),
-    'utf8',
-  );
+  const src = readFileSync(resolve(import.meta.dirname, '../../../../ui/v5/src/viewport/simple-settings.tsx'), 'utf8');
   const body = src.slice(src.indexOf('const SimpleSettingsParams = {'));
   const lines = body.slice(0, body.indexOf('\n};')).split('\n').slice(1);
   const roots: Record<string, unknown> = { Canvas3DParams, Canvas3DContext };

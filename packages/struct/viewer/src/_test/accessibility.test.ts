@@ -36,7 +36,7 @@ const Off = [
   'bypass',
 ];
 
-// A copy of `@molstar/ui`'s views' axe helper (`axeViolations`, `packages/ui/src/testing/axe.ts`; its `testing/` is not
+// A copy of `@molstar/ui`'s views' axe helper (`axeViolations`, `packages/ui/core/src/testing/axe.ts`; its `testing/` is not
 // published): keep the two the same; its canary is below ('the canary: …'). A name holds the visible words (ui's styles
 // §10; WCAG 2.5.3, label in name): `label-content-name-mismatch` enabled by id with no exception (a control showing a
 // key is named by its action, the key drawn as a hint), a toggle's incomplete mismatch and a check that threw reported,

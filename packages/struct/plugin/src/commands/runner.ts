@@ -12,7 +12,7 @@
 // policy judges by (`scope()`), and guards (the link check) refuse a run before it starts.
 
 import type { AssetManager } from '@molstar/core/util/assets';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { CommandGroupHooks, CommandRefusal } from '@molstar/ui/commands/types';
 import {
   type HistoryContext,

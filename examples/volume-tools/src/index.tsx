@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Tadej Satler <tadej.satler@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Volume Tools — landing page (`index.html`) linking to one page per tool. Each tool runs in
  * its own document, so the two never share a plugin instance or a scene.
@@ -14,18 +15,18 @@
 
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec } from '@molstar/plugin/spec';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginSpec } from '@molstar/engine/spec';
 import { VolumeMaskBehavior } from '@molstar/volume-tools-extension/mask';
 import { VolumeSegmentorBehavior, VolumeSegmentorManager } from '@molstar/volume-tools-extension/segmentor';
 import { VolumeMaskController } from '@molstar/volume-tools-example/controller';
 import { BodiesPanel } from '@molstar/volume-tools-example/ui/bodies-panel';
 import { MaskCreatorPanel } from '@molstar/volume-tools-example/ui/mask-panel';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 import './index.html';
 import './tool.html';
 

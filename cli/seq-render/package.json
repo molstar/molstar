@@ -29,16 +29,16 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/seq-core": "workspace:^",
     "@resvg/resvg-js": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/seq-core": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
-    "vitest": "catalog:",
-    "@molstar/test-harness": "workspace:*"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "bin": {
     "seq-render": "./bin/seq-render.mjs"

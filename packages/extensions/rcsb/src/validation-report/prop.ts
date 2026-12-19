@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2020-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -18,8 +19,8 @@ import { arrayMax } from '@molstar/core/util/array';
 import { equalEps } from '@molstar/core/math/linear-algebra/3d/common';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { QuerySymbolRuntime } from '@molstar/model/script/runtime/query/compiler';
-import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
-import { Type } from '@molstar/query-language/language/type';
+import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
+import { Type } from '@molstar/struct-query-language/language/type';
 import { Asset } from '@molstar/core/util/assets';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 

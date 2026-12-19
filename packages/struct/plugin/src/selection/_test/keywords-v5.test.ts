@@ -12,8 +12,8 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { compile } from '@molstar/model/script/runtime/query/compiler';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
-import { StructureSelectionQueries as Q } from '@molstar/plugin/state/queries/structure/catalog';
-import type { StructureSelectionQuery } from '@molstar/plugin/state/queries/structure/query';
+import { StructureSelectionQueries as Q } from '@molstar/engine/state/queries/structure/catalog';
+import type { StructureSelectionQuery } from '@molstar/engine/state/queries/structure/query';
 import { Selection } from '../../features/selection/index.js';
 import {
   clearScene,

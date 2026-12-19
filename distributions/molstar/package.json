@@ -1,9 +1,14 @@
 {
   "name": "molstar",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "A comprehensive macromolecular library.",
+  "description": "Mol* browser distribution: the Viewer and MVS Stories as script-tag bundles and browser ES modules",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "distributions/molstar"
+  },
   "files": [
     "build/viewer",
     "build/mvs-stories",
@@ -12,5 +17,16 @@
   ],
   "scripts": {
     "build": "node ../../scripts/distribution.mjs"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

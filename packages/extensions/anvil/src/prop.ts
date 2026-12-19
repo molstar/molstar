@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2020-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -13,8 +14,8 @@ import { CustomStructureProperty } from '@molstar/model/props/common/custom-stru
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { QuerySymbolRuntime } from '@molstar/model/script/runtime/query/base';
-import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
-import { Type } from '@molstar/query-language/language/type';
+import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
+import { Type } from '@molstar/struct-query-language/language/type';
 
 export const MembraneOrientationParams = {
   ...ANVILParams,

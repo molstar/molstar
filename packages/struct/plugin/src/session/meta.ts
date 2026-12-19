@@ -7,7 +7,7 @@
 // What the story's list reads of a step without the session's codecs and patches (plugin › Session › Snapshots): the
 // levels it includes, and each entry's key.
 
-import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
+import type { PluginStateSnapshotManager } from '@molstar/engine/state/manager/snapshots';
 import type { SessionLevel } from './types.js';
 
 /** What the plugin keeps beside an engine entry (its `_transientData`): the levels it includes and its form. */

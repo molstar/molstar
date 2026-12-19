@@ -1,9 +1,14 @@
 {
   "name": "@molstar/cif2bcif-cli",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* cif2bcif-cli",
+  "description": "Command-line tool that converts CIF files to BinaryCIF (`cif2bcif`)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "cli/cif2bcif"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -31,19 +36,27 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "argparse": "catalog:",
-    "@types/node": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
     "@types/argparse": "catalog:",
-    "@molstar/io": "workspace:*",
-    "@molstar/core": "workspace:*"
+    "@types/node": "catalog:",
+    "argparse": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "cif2bcif": "./bin/cif2bcif.mjs"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

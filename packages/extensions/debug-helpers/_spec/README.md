@@ -13,7 +13,7 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
   stubs import `src/struct/ids.ts` only. Why: the helpers pull the graphics layer's scenes and meshes; none of it is in
   the app's start.
 - Biome holds both entries and `src/struct/` to core, graphics, the Struct\* plugin and viewer and ui (no
-  `@molstar/plugin`): the canvas is reached through the engine hook's `engine.behaviors.canvas3d.attached`.
+  `@molstar/engine`): the canvas is reached through the engine hook's `engine.behaviors.canvas3d.attached`.
 
 ## Plugin part
 

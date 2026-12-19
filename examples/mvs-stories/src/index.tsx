@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -7,13 +7,13 @@
 import { download } from '@molstar/core/util/download';
 import { BehaviorSubject } from 'rxjs';
 import { Stories } from '@molstar/mvs-stories-example/stories';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
 import { createRoot } from 'react-dom/client';
 import { getMVSStoriesContext } from '@molstar/mvs-stories/context';
 import '@molstar/mvs-stories/elements';
 
 import './favicon.ico';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 import '@molstar/mvs-stories/styles.scss';
 import './index.html';
 

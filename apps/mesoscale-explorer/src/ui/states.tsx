@@ -2,12 +2,13 @@
  * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
-import { MmcifProvider } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { Button, ExpandGroup, IconButton } from '@molstar/plugin-ui/controls/common';
+import { MmcifProvider } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { Button, ExpandGroup, IconButton } from '@molstar/plugin-ui-v5/controls/common';
 import {
   AnimationSvg,
   GetAppSvg,
@@ -16,17 +17,17 @@ import {
   TourSvg,
   Icon,
   OpenInBrowserSvg,
-} from '@molstar/plugin-ui/controls/icons';
-import { PluginUIComponent } from '@molstar/plugin-ui/base';
-import { CollapsableControls } from '@molstar/plugin-ui/controls/collapsable';
-import { ApplyActionControl } from '@molstar/plugin-ui/state/apply-action';
+} from '@molstar/plugin-ui-v5/controls/icons';
+import { PluginUIComponent } from '@molstar/plugin-ui-v5/base';
+import { CollapsableControls } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { ApplyActionControl } from '@molstar/plugin-ui-v5/state/apply-action';
 import {
   LocalStateSnapshotList,
   LocalStateSnapshotParams,
   LocalStateSnapshots,
-} from '@molstar/plugin-ui/state/snapshots';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginContext } from '@molstar/plugin/context';
+} from '@molstar/plugin-ui-v5/state/snapshots';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginContext } from '@molstar/engine/context';
 import { StateAction, StateObjectRef, StateTransform } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import { Color } from '@molstar/core/util/color/color';

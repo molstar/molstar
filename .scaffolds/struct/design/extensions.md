@@ -571,7 +571,7 @@ renderer); plugin › Canvas › Animation (providers, F-ANIM-3).
 
 #### Not extensions with a UI
 
-- `plugin` (embedding helpers for `@molstar/plugin`'s React UI) and `volseg-api` (types) have no Struct\* entry.
+- `plugin` (embedding helpers for `@molstar/engine`'s React UI) and `volseg-api` (types) have no Struct\* entry.
 - The Dynamic DB example is dropped (F-COMPOSE-8); it was a story, not an extension.
 
 ## Defaults

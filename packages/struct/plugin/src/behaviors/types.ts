@@ -134,7 +134,7 @@ export interface StructBehaviorContext {
 
 /** What a built-in's params function reads: the engine, up (plugin › Behaviors › Composed); never a host's. */
 export interface StructBehaviorParamsContext {
-  readonly engine: import('@molstar/plugin/context').PluginContext;
+  readonly engine: import('@molstar/engine/context').PluginContext;
 }
 
 /** What `register` returns. */

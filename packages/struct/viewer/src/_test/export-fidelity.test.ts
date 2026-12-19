@@ -40,7 +40,7 @@ afterAll(() => plugin.dispose());
 /** v5's `ViewportScreenshotHelper.createParams` keys, its resolution and format cases, from its source. */
 function v5Screenshot() {
   const src = readFileSync(
-    resolve(import.meta.dirname, '../../../../plugin/core/src/util/viewport-screenshot.ts'),
+    resolve(import.meta.dirname, '../../../../engine/core/src/util/viewport-screenshot.ts'),
     'utf8',
   );
   const body = src.slice(src.indexOf('private createParams()'), src.indexOf('private _params'));
@@ -124,7 +124,7 @@ const V5Screenshot: Record<string, () => void | Promise<void>> = {
   },
 };
 
-describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts) → the Export tab's Image", () => {
+describe("v5's screenshot (packages/engine/core/src/util/viewport-screenshot.ts) → the Export tab's Image", () => {
   it('every param of v5’s is a row here', () => {
     expect(v5Screenshot().keys.sort()).toEqual(Object.keys(V5Screenshot).sort());
   });

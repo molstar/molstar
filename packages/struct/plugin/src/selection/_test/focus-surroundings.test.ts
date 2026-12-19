@@ -13,9 +13,9 @@ import { sessionFeatures, sessionTestPlugin, treeOf } from '../../session/_test/
 import type { StructFeature } from '../../spec.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { StateSelection } from '@molstar/core/state';
-import { StructureFocusRepresentation } from '@molstar/plugin/behavior/dynamic/selection/structure-focus-representation';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { Interactions } from '@molstar/plugin/behavior/dynamic/custom-props/computed/interactions';
+import { StructureFocusRepresentation } from '@molstar/engine/behavior/dynamic/selection/structure-focus-representation';
+import { PluginSpec } from '@molstar/engine/spec';
+import { Interactions } from '@molstar/engine/behavior/dynamic/custom-props/computed/interactions';
 import { surroundingsChunk } from '../../features/focus/surroundings.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { checkArgs } from '@molstar/ui/commands/validate';

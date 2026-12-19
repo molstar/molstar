@@ -202,9 +202,9 @@
   (`plugin/headless/_test/webgpu-prepare.test.ts`, on Dawn): a prepared request's draw starts no work, an unprepared
   render state's draw starts one compile. Found on the way: the headless WebGPU tests skipped silently since the
   optional `webgpu` package was no longer installed; with it, the existing test failed on two upstream changes
-  (`DefaultPluginSpec` moved to `@molstar/plugin/default-spec`; the headless plugin has no `canvas3dContext`, the test
+  (`DefaultPluginSpec` moved to `@molstar/engine/default-spec`; the headless plugin has no `canvas3dContext`, the test
   waits for `Canvas3D.contextChanged` with `restore`), both fixed. `webgpu` is now an optional peer of
-  `@molstar/plugin-headless`, installed with `pnpm native:install -- --webgpu`; tests without it show as skipped
+  `@molstar/engine-headless`, installed with `pnpm native:install -- --webgpu`; tests without it show as skipped
   (`describe.skipIf`), as the WebGL context tests without `gl` now do. Clears on WebGPU draw with their own pipelines, created
   synchronously on first use per target and clear kind (`render-pass.ts`, logged in timing mode); not covered by
   requests, as measured not needed: only clears that are not load operations draw (a partial viewport's scissored

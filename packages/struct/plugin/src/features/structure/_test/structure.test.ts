@@ -5,9 +5,9 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ModelUnitcell3D } from '@molstar/plugin/state/transforms/structure/unitcell';
+import { ModelUnitcell3D } from '@molstar/engine/state/transforms/structure/unitcell';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
-import { StructureFromTrajectory } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import { StructureFromTrajectory } from '@molstar/engine/state/transforms/structure/hierarchy';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import {
   clearScene,

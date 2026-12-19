@@ -11,7 +11,7 @@ import type { StructPluginInternals } from '../../../plugin.js';
 import { type ManualClock, manualClock, testStructPlugin } from '../../../testing.js';
 import { Trajectory } from '../../trajectory/index.js';
 import { Particles } from '../index.js';
-import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/plugin/state/transforms/particles/tiles';
+import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/engine/state/transforms/particles/tiles';
 
 // Particle lists on the two smallest fixtures (5 spheres over 5 frames; 300 picks), one plugin for the file, reset by
 // `session.clear` (plugin › Testing). Run on its own (the particle suites' memory rule): by path, one worker.

@@ -12,7 +12,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import type { Cmd } from '../../commands/table.js';
 import { whileNothingLoaded } from '../../commands/adapter.js';
 import type { StructCommand } from '../../commands/types.js';

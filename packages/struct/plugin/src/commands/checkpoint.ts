@@ -10,7 +10,7 @@
 // rebuilds only the cells that differ, as the engine's own transaction does.
 
 import type { StateTree } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { HistoryPort } from '@molstar/ui/history/history-model';
 import type { SessionLevel } from '../session/types.js';
 import { transientCells } from '../engine/transient-cells.js';
