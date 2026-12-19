@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Value-import graph check for the plugin composition work (.v6/designs/plugin-composition.md §8, §9).
+ * Value-import graph check for the plugin composition work (`packages/plugin/core/_spec/README.md` §1.4, §1.5).
  *
  * Classification comes from `catalogs.json` (catalog modules, default-composition modules, base entry points, the
  * package layer order, and an explicit allowlist of planned violations). Apps are everything under `apps/`,

@@ -11,7 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ValuesLay } from '../values.js';
 import { settle } from './helpers.js';
 
-// Values over a genome's sequences (_spec/README.md "Resolve", Assemblies: data over an assembly; a target on one
+// Values over a genome's sequences (_spec/resolve.md "Resolve", Assemblies: data over an assembly; a target on one
 // derived sequence): inline values over an assembly naming each value's sequence (`name`), and a values node whose
 // target is one derived sequence, by its form or by the assembly's override, each drawn on its block.
 

@@ -12,7 +12,7 @@ import { renderSvg } from '../render-svg.js';
 import { settle } from './helpers.js';
 import { letters, pairRows } from './pairs-fixtures.js';
 
-// Pairs over a sequence whose letters arrive from a source (_spec/README.md "Render", Pairs): the resolved axis has no
+// Pairs over a sequence whose letters arrive from a source (_spec/render.md "Render", Pairs): the resolved axis has no
 // pieces until the source gave its length, the layout places it from the coverage, and the arcs' ends are read on that
 // axis, in the canvas's lists and in the export alike; the arcs' legend lists the pair kinds, titled by their track.
 

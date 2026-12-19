@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A grid's y in the viewer (_spec/README.md "ViewModel", Grids): with a window of its own (`follow_y: none`) the view
+// A grid's y in the viewer (_spec/models.md "ViewModel", Grids): with a window of its own (`follow_y: none`) the view
 // keeps it apart from x's, a vertical drag and a zoom move it, a fit shows all of it, and the frame draws it.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

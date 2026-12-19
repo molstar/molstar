@@ -28,7 +28,7 @@ import {
 import { fromRgb, resolveColor, type TokenTable, toRgb } from './colors.js';
 import { isThemeNode, type PaletteKind, param, type ScaleParams, type ThemeNode } from './forms.js';
 
-// Palettes (_spec/README.md "Themes", Palettes and scales): spelled in this language's words, evaluated by Mol*'s value
+// Palettes (_spec/themes-and-queries.md "Themes", Palettes and scales): spelled in this language's words, evaluated by Mol*'s value
 // palettes (`@molstar/core/util/color/value-palette-eval`, the evaluation without Mol*'s named lists), so a value has
 // one color in MolViewSpec and here. A continuous palette is interpolated in Oklab (fixed) into a lookup table of 256
 // colors, rebuilt only when the tokens' version or the domain changes; a categorical value's color is memoized per
@@ -239,7 +239,7 @@ export function compilePalette(node: ThemeNode, options: PaletteOptions): Palett
     const overC = over !== undefined ? color(over, tokens, report) : colors[colors.length - 1];
     const lo = edges[0];
     const hi = edges[edges.length - 1];
-    // closed above (_spec/README.md "Themes", Palettes): an inner edge's value in the bin below it, the first edge
+    // closed above (_spec/themes-and-queries.md "Themes", Palettes): an inner edge's value in the bin below it, the first edge
     // closed too; the bins' own colors, as Mol*'s discrete palette closed below
     const above = param(node, 'closed') === 'above';
     const bins = Math.min(edges.length - 1, colors.length);
@@ -412,7 +412,7 @@ function categorical(
     };
   }
   // over a domain known up front, one value function and memo per domain and spec: a layer compiles a channel per
-  // block's strip, and a copy and dedup of 3,000 contigs' names per compile was O(n²) (_spec/README.md "Themes")
+  // block's strip, and a copy and dedup of 3,000 contigs' names per compile was O(n²) (_spec/themes-and-queries.md "Themes")
   const shared = !listed && categories ? sharedOf(categories, JSON.stringify(spec)) : undefined;
   if (shared?.colorOf)
     return {

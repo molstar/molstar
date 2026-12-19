@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A nested value of a form (_spec/README.md "Queries", Forms): a form evaluated against the same prefix (its resolver,
+// A nested value of a form (_spec/themes-and-queries.md "Queries", Forms): a form evaluated against the same prefix (its resolver,
 // else child selection), an address from the root; its issues and pending regions carried into the outer form's.
 // Internal to the query entry.
 

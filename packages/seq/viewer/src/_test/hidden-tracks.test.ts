@@ -17,7 +17,7 @@ import { type UiHistory, uiHistory } from '../ui-history.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The hidden tracks the application lists (_spec/README.md "Hidden tracks"): `viewer.hiddenTracks` from the spec in its
+// The hidden tracks the application lists (_spec/commands.md "Hidden tracks"): `viewer.hiddenTracks` from the spec in its
 // order with its change event, `track.show` of one, several or all in one patch, and `mountHiddenTracks`'s button.
 
 const A = '/views/main/one/a';

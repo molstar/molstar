@@ -5,7 +5,7 @@
  */
 
 // A ranges layer over a source (its whole data's lanes not known) with more items than its band's lanes
-// (_spec/README.md "Render", Track heights): the lanes are centred by the most the layer has shown, the last lane the
+// (_spec/render-tracks.md "Render", Track heights): the lanes are centred by the most the layer has shown, the last lane the
 // density row, every lane inside the band (the lanes were centred by the one lane of the first frame, before any tile
 // arrived, and ran past the band's bottom).
 

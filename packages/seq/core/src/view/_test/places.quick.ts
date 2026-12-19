@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The places index's allocation (_spec/README.md "Resolved view", Places): a query into a caller's arrays (what a
+// The places index's allocation (_spec/resolve.md "Resolved view", Places): a query into a caller's arrays (what a
 // layer reads per arc or ribbon end) allocates nothing once warm. By hand: `pnpm -C packages/seq/core test:perf`.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

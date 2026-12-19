@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Codon maps (_spec/README.md "Resolve", Maps): a protein on its gene, from exons and a strand, as the runs of its
+// Codon maps (_spec/resolve.md "Resolve", Maps): a protein on its gene, from exons and a strand, as the runs of its
 // coding sequence: fine place `c` (residue `c / 3`) to a nucleotide. On the minus strand the coding sequence starts at
 // the highest exon's end and reads downward (EC-15), so an exon junction may split a codon. And the status of a
 // residue against the letters of both, through an NCBI genetic code (EC-16).
@@ -83,7 +83,7 @@ export interface GeneticCode {
 }
 
 /**
- * The NCBI genetic codes by id (_spec/README.md "Resolve", Genetic codes): every table NCBI's `gc.prt` lists, its amino
+ * The NCBI genetic codes by id (_spec/resolve.md "Resolve", Genetic codes): every table NCBI's `gc.prt` lists, its amino
  * acids (`ncbieaa`) and starts (`sncbieaa`: `M` a start, `*` a stop, `-` neither) as it writes them. Ids NCBI never
  * assigned (7, 8, 17–20) have none.
  */

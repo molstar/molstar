@@ -155,7 +155,7 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     var out: FragmentOutput;
     ${clip_flag_wgsl('in.vMarkerClipping.y')}
 
-    // anti-aliased SDF text (.v6/designs/labels.md §5)
+    // anti-aliased SDF text (_spec/text.md §5)
     // sampled and differentiated before anything can discard: derivatives need uniform control flow
     let rawSdf = sample_tFont(in.vTexCoord).r;
     // how much the distance field changes across one pixel, at any label size

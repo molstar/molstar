@@ -144,7 +144,7 @@ describe('the comparison', () => {
 
   it('a recorded difference is tolerated, a stale or partial record is not', () => {
     const actual = ['a > b', 'a > c'];
-    const spec = 'packages/struct/plugin/_spec/README.md';
+    const spec = 'packages/struct/plugin/_spec/loading.md';
     expect(unrecorded(v5, actual, { missing: ['a > c'], spec })).toEqual({ missing: [], extra: [] });
     expect(unrecorded(v5, actual)).toEqual({ missing: ['a > c'], extra: [] });
     expect(unrecorded(v5, v5, { missing: ['a > c'], spec })).toEqual({ missing: ['a > c'], extra: [] });

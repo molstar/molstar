@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Extensions (_spec/README.md "Context", Extensions; "Resolved view", Layer kinds): a namespaced layer type drawn by a
+// Extensions (_spec/context.md "Context", Extensions; "Resolved view", Layer kinds): a namespaced layer type drawn by a
 // composition that has it, its fallback by one without it (one draw list, so the canvas and the SVG alike), the issue
 // once a namespace, the shape it reads checked, a newer bare type drawn as its fallback, registration atomic over two
 // extensions, the version refused; and a spec with an extension reads, prints, patches and diffs the same with and

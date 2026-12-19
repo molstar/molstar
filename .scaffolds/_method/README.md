@@ -77,7 +77,9 @@ principles package's `lib.ts` (its arguments with `--instance` required, the ins
    Checks), `status.md`, `principles/README.md` (the manifest: provenance, folder map, modules, adaptations),
    `_skills/<name>/SKILL.md`, `sources/`, `design/`, `records/`, `execution/`, `_checks/` (the method's instance files,
    and its own checks). Add its pointer to the root `AGENTS.md`'s table and to the governed package's `AGENTS.md`;
-   nothing else outside `.scaffolds/` names it.
+   nothing else outside `.scaffolds/` names it. Plans and designs the area had before the method go in `plans/`, as
+   written, indexed by `plans/README.md` with each one's status: not work folders (no checklist, no loop), so the
+   checks of work and designs skip them; work that resumes one opens a work folder and carries its open items over.
 2. **Design**: drafts in `execution/<work-id>/drafts/`, agreed by the author into `design/<topic>.md` from
    [design.md](design.md), each with its mock when it adds something visible.
 3. **Run**: a work folder per slice, from [plan.md](plan.md), [checklist.md](checklist.md), [loop.md](loop.md),

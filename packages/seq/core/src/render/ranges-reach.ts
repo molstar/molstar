@@ -17,7 +17,7 @@ import type { LayoutContext, StoreReader } from './layer-type.js';
 import { itemHulls, packedLanes } from './ranges-content.js';
 import type { RangesPrep } from './ranges-lay.js';
 
-// The lanes of a source's layer over its reachable region (_spec/README.md "Render", Track heights): the items of the
+// The lanes of a source's layer over its reachable region (_spec/render-tracks.md "Render", Track heights): the items of the
 // section's whole extent, its tiles at the level that fits it, packed once they are all read; a track of a source is
 // as tall as they need from the first settle, and a pan or a zoom keeps it. The layer's own lanes in view are noted
 // beside (`ranges.ts`): a lane the packing here does not model (a label's room) still grows the track.

@@ -655,30 +655,30 @@ registry entry, an option of a call, or fixed with its reason).
 
 | Decision | Where |
 |---|---|
-| A navigator is a node of the view (`of`, `axes`, `content`, `tracks`, `bands`, `system`, `place`, `size`, `hidden`); the four forms are presets | core › Language › Navigators |
-| Navigators placed by the host; the default mount a `ui` entry, the gestures a behavior | viewer › Navigators |
-| `mountNavigator` and `viewer.navigator(def)` public; a host-drawn navigator's contract | viewer › NavigatorModel |
-| The rail's look (hairline, heavier segment, knobs) | core › The look |
-| The rail is every linear section's navigator; `navigator.positionsRail`, `navigator.railPlace` (a list, `pinned`); its grab zone (`grabShare`) | core › The ruler rail |
-| The rows rail beside a declared overview (`navigator.rowsRail`) | core › The rows rail |
-| A narrow frame narrows and hides the vertical overview | core › A narrow frame |
-| Grips, floor (centred on the truth, measured in the picture), hit, idle, grown | core › The windows |
-| A drag ends wherever the button is released | viewer › A drag ends wherever the button is released |
-| The cursor says the gesture | viewer › A window's part under the pointer |
-| Hidden or disabled: `navigator.form: none`, `hidden`, the rail toggle, a hidden ruler's slim rail | viewer › Navigators |
-| Other sections: a ring's own window, reversed, collapsed, follower, blocks, narrow data area | core › The windows |
-| The picture: the whole axis from summaries, the view's colors, pending drawn pending, rows, the ideogram, marks | core › The picture |
-| Navigator pictures as registry entries | core › Pictures |
-| Draw lists and the `window` pass; hits one `window` target with a `part` | core › Navigators › Draw lists |
-| A window per bound section, the reachable span, moving it leads, a cyclic window, display order | core › The windows |
-| The zoom strip; two rows by what the section reaches; one stroke, two inks; the funnel | core › The zoom strip |
-| Gestures: click centres, sweep from outside (`navigator.dragOutside`), double-click, wheel, a far drag a step | viewer › Behaviors |
-| Idle per axis, keys while focused, announcements on settle | viewer › NavigatorModel |
-| The readout: one line above the part, right-aligned, at rest the window's region | viewer › Navigators |
-| Over blocks and the square: switching blocks | viewer › NavigatorModel |
-| SVG export leaves navigators out unless `include` | core › Export › Navigators |
-| Tokens `seq-window`, `seq-grip`, `seq-wash`, `seq-centromere`; the `giemsa` scheme | core › Render › Navigators |
-| The configuration items | viewer › Configuration |
+| A navigator is a node of the view (`of`, `axes`, `content`, `tracks`, `bands`, `system`, `place`, `size`, `hidden`); the four forms are presets | core/language › Language › Navigators |
+| Navigators placed by the host; the default mount a `ui` entry, the gestures a behavior | viewer/composition › Navigators |
+| `mountNavigator` and `viewer.navigator(def)` public; a host-drawn navigator's contract | viewer/models › NavigatorModel |
+| The rail's look (hairline, heavier segment, knobs) | core/render-layout › The look |
+| The rail is every linear section's navigator; `navigator.positionsRail`, `navigator.railPlace` (a list, `pinned`); its grab zone (`grabShare`) | core/render-layout › The ruler rail |
+| The rows rail beside a declared overview (`navigator.rowsRail`) | core/render-layout › The rows rail |
+| A narrow frame narrows and hides the vertical overview | core/render-layout › A narrow frame |
+| Grips, floor (centred on the truth, measured in the picture), hit, idle, grown | core/render-layout › The windows |
+| A drag ends wherever the button is released | viewer/behaviors › A drag ends wherever the button is released |
+| The cursor says the gesture | viewer/behaviors › A window's part under the pointer |
+| Hidden or disabled: `navigator.form: none`, `hidden`, the rail toggle, a hidden ruler's slim rail | viewer/composition › Navigators |
+| Other sections: a ring's own window, reversed, collapsed, follower, blocks, narrow data area | core/render-layout › The windows |
+| The picture: the whole axis from summaries, the view's colors, pending drawn pending, rows, the ideogram, marks | core/render-layout › The picture |
+| Navigator pictures as registry entries | core/render-layout › Pictures |
+| Draw lists and the `window` pass; hits one `window` target with a `part` | core/render-layout › Navigators › Draw lists |
+| A window per bound section, the reachable span, moving it leads, a cyclic window, display order | core/render-layout › The windows |
+| The zoom strip; two rows by what the section reaches; one stroke, two inks; the funnel | core/render-layout › The zoom strip |
+| Gestures: click centres, sweep from outside (`navigator.dragOutside`), double-click, wheel, a far drag a step | viewer/behaviors › Behaviors |
+| Idle per axis, keys while focused, announcements on settle | viewer/models › NavigatorModel |
+| The readout: one line above the part, right-aligned, at rest the window's region | viewer/composition › Navigators |
+| Over blocks and the square: switching blocks | viewer/models › NavigatorModel |
+| SVG export leaves navigators out unless `include` | core/render-rows › Export › Navigators |
+| Tokens `seq-window`, `seq-grip`, `seq-wash`, `seq-centromere`; the `giemsa` scheme | core/render-layout › Navigators |
+| The configuration items | viewer/commands › Configuration |
 | The readout lagging a gesture | design-only: a bug handed to a fix lane, not a decision |
 | Removing `placeReadout`'s candidate search | design-only: done, history (the module is gone) |
 | A navigator for a grid's own y window | design-only: not built (Tensions) |

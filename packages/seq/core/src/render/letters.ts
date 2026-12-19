@@ -40,7 +40,7 @@ import { chipInk, LettersDraws } from './letters-draw.js';
 import type { MoleculeLabels, MoleculeLay, ModifiedStyle } from './letters-molecule.js';
 import { inkOn, type SeqTokens } from './tokens.js';
 
-// The `letters` layer type (_spec/README.md "Render", Layer types): a system's letters, a cell a position. By density
+// The `letters` layer type (_spec/render-layer-types.md "Render", Layer types): a system's letters, a cell a position. By density
 // step: letters on their colored cells, cells only, a tick a position, then one bar a piece in view (presence needs no
 // data). Letters are centered in their cells, one size a row, ink by the fill. Another system's letters are drawn
 // through a path that pairs positions one to one (a letter its image's cell; a position with no letter a gap mark, a
@@ -595,7 +595,7 @@ function caretsAt(src: LayerSource, axis: AxisTransform, regions: readonly numbe
 }
 
 /**
- * The letters a letters layer shows at section positions, in the order given (_spec/README.md "Render", Layer types:
+ * The letters a letters layer shows at section positions, in the order given (_spec/render-layer-types.md "Render", Layer types:
  * what the viewer's `selection.copyLetters` copies): complemented as drawn on an axis of direction `dir`, or with
  * `stored` the letters as stored. A position no letter lands on (a gap through a path) gives none; letters across a
  * codon step are not read (none). What is not held yet is in `wants`: the text is then empty (load it and ask again).

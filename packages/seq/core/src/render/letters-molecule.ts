@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The letters layer on what is not letters, and on letters whose component is not their standard one (_spec/README.md
+// The letters layer on what is not letters, and on letters whose component is not their standard one (_spec/render-layer-types.md
 // "Render", Layer types: letters, Molecules): a molecule's residues labeled by their component codes and its atoms by
 // their element symbols, a cell a position; a modified position's mark (`modified`: `mark`, a dot at the cell's top
 // right in its letter's ink, a bar over a component of several positions, a tick at the top of a strip below the
@@ -395,7 +395,7 @@ export function drawModified(
 }
 
 /**
- * The letters layer with molecules (_spec/README.md "Render", Layer types: letters, Molecules): the core letters, and
+ * The letters layer with molecules (_spec/render-layer-types.md "Render", Layer types: letters, Molecules): the core letters, and
  * on a molecule's residues or atoms its labels, on a modified position its mark. A composition registers it in the
  * letters' place (`letters` by name): the default viewer does, an export loads it when its model holds molecules or
  * modified residues (`renderSvg`); a minimal composition need not, and a view of plain letters never reads it.

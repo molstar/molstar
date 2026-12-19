@@ -11,7 +11,7 @@ import { keepHiddenLegends, layerName, viewLegends } from '../index.js';
 import { settle } from './helpers.js';
 import { moleculesSpec } from './molecules-fixtures.js';
 
-// A letters layer's legend row (_spec/README.md "Themes", Legends): titled by the layer ("Sequence letters", never its
+// A letters layer's legend row (_spec/themes-and-queries.md "Themes", Legends): titled by the layer ("Sequence letters", never its
 // track's name alone), and listing every category the layer draws in view over all its strips: a rule's, the scheme's
 // letters of the chains, and what no rule matched (`otherwise`: the chips drawn in the form's else), never the rule alone.
 

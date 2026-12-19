@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The headers' allocation target (_spec/README.md "Render", Track headers): a pointer moving down the label column of
+// The headers' allocation target (_spec/render-tracks.md "Render", Track headers): a pointer moving down the label column of
 // 200 tracks, each with two slots, the "⋯" and a state, hit-tested and its emphasis drawn (the actions of the track it
 // is over shown, an emphasis redraw), allocates nothing and lays nothing out. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.

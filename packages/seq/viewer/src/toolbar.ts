@@ -10,7 +10,7 @@ import { formatChord } from '@molstar/ui/commands/keys';
 import { parseChord } from './bindings.js';
 import type { SeqViewer } from './viewer.js';
 
-// The default toolbar's buttons (_spec/README.md "Input", Toolbar): DOM-free, so the headless twin reads what the
+// The default toolbar's buttons (_spec/behaviors.md "Input", Toolbar): DOM-free, so the headless twin reads what the
 // mounted bar shows. A button runs a command of the viewer by id; its title says what it does with its key
 // (`view.keys`, the first chord); it is disabled, with the reason, while its command cannot run. Whether a command can
 // run is read from the models the command reads and is reactive for the view's history (`view.history`): the one pair

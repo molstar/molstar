@@ -20,7 +20,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadGenome } from '../genome.js';
 import { resolveSpec, sourceLengths } from '../model.js';
 
-// Data over an assembly read by sequence (_spec/README.md "Resolve", Assemblies: data over an assembly): a property
+// Data over an assembly read by sequence (_spec/resolve.md "Resolve", Assemblies: data over an assembly): a property
 // over generated assemblies (names with and without `chr`, aliases, `include`, `order`): each derived sequence's plan
 // reads exactly the rows naming it by the names rule, so a region read over the assembly is the per-sequence reads
 // joined; a source's plans name each sequence as the source lists it (EC-187, EC-189).

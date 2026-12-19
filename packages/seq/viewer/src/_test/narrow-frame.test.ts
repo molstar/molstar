@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A narrow frame (core's _spec "Render", A narrow frame; _spec/README.md "Composition", Navigators): the vertical
+// A narrow frame (core's _spec "Render", A narrow frame; _spec/composition.md "Composition", Navigators): the vertical
 // overview beside the canvas, given the row's width as the default `ui.navigators` gives it (`setRoom`), keeps its 96 px
 // in a wide frame, narrows toward 48 px to keep the plot 160 px wide, and hides below that, the rows rail kept; headless
 // on a fake clock, the canvas resized to what the overview leaves as the mount's row does.

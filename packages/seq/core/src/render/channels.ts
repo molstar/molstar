@@ -24,7 +24,7 @@ import {
 import { RenderIssues } from './issues.js';
 import type { LayoutContext } from './layer-type.js';
 
-// The channels a layer type reads (_spec/README.md "Render", Layer types; "Themes"): each compiled from its slot's body
+// The channels a layer type reads (_spec/render-layer-types.md "Render", Layer types; "Themes"): each compiled from its slot's body
 // once per token table, held domains and the reader's substitution, and kept in the layer's prepared form; a layer
 // reads a uniform channel once and an evaluated one per mark through a datum it keeps.
 
@@ -81,7 +81,7 @@ function blockOf(ctx: ChannelContext): Block | undefined {
 }
 
 /**
- * The built-in fields of a block's marks (_spec/README.md "Themes", Built-in fields; EC-218): `block` its label, `system`
+ * The built-in fields of a block's marks (_spec/themes-and-queries.md "Themes", Built-in fields; EC-218): `block` its label, `system`
  * its system's name, each a categorical domain known up front (the section's blocks in order; over an assembly its
  * names in its order before `include`), never by first occurrence.
  */

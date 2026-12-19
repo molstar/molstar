@@ -9,7 +9,7 @@ import type { SeqRegistryEntry } from './context.js';
 
 type FormatRuntimeEntry = Extract<SeqRegistryEntry, { readonly kind: 'format-runtime' }>;
 
-// Data adapters (_spec/README.md "Context", Registry entries): a format runtime is the default adapter of the formats
+// Data adapters (_spec/context.md "Context", Registry entries): a format runtime is the default adapter of the formats
 // it reads; a host replaces it for its formats. One adapter a format, so which one reads a source never depends on
 // the order the registry lists them in.
 

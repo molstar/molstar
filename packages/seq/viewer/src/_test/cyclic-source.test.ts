@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A cyclic sequence whose letters come from a source, in the viewer (_spec/README.md "SpecModel"): once the source is
+// A cyclic sequence whose letters come from a source, in the viewer (_spec/models.md "SpecModel"): once the source is
 // open the model is resolved again with the length its coverage gave, so a row wrapping the origin is an item and the
 // ring is placed; a focus on an item across the origin takes its shortest arc, never the hull of its runs (EC-12).
 

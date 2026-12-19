@@ -12,7 +12,7 @@ import type { BedLine, DeclaredType } from './bed-parse.js';
 import { type BedpeSource, dataCells, dataLines, type Opened, refuseField } from './bed-read.js';
 import { failure, refuse, wholeSource } from './internal/answers.js';
 
-// A BEDPE read whole and indexed by both ends (_spec/README.md "Data", BED family): served as the protocol's `pairs`
+// A BEDPE read whole and indexed by both ends (_spec/data-formats.md "Data", BED family): served as the protocol's `pairs`
 // shape by region, every pair with an end in it (EC-208), the items at any level when asked, and coarser levels as
 // bin pairs made per tile from the held rows (the pairs level). Loaded when the first BEDPE source opens, so a host
 // reading BED alone never loads the pairs index.

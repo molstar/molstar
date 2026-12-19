@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A pairs layer's data filter on bins (_spec/README.md "Render", The pairs layer, Themes and filter): bins read by region
+// A pairs layer's data filter on bins (_spec/render-bridges.md "Render", The pairs layer, Themes and filter): bins read by region
 // carry no fields, so the filter is not applied to them: said once, `seq.render.pairs.filter` (info). Zoomed in to the
 // items the filter applies and nothing is said; a layer with no filter says nothing either.
 

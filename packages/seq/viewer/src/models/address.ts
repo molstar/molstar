@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Addresses in the viewer (_spec/README.md "AddressModel"): what an address names in the spec shown and the store's
+// Addresses in the viewer (_spec/models.md "AddressModel"): what an address names in the spec shown and the store's
 // nodes, the actions on it (focus, reveal, select, highlight on a named channel, hover on the links' own channel), the
 // user-defined refs with what each names now (a ref to a node not held waits, and resolves when it arrives), adding one
 // as one patch, links in both directions, and the session (the selection, the focus) read and set as addresses. A
@@ -313,7 +313,7 @@ export class AddressModel extends ReactiveModel {
     });
   }
 
-  /** What an address names in the spec shown (_spec/README.md "AddressModel"; the core's `resolveAddressIn`). */
+  /** What an address names in the spec shown (_spec/models.md "AddressModel"; the core's `resolveAddressIn`). */
   resolve(address: string): AddressResolution {
     // no spec set yet: no address names anything, but one will (a link followed before the document arrives waits)
     if (!this.spec.loaded.value && parseAddress(address).pattern) {
@@ -394,7 +394,7 @@ export class AddressModel extends ReactiveModel {
   }
 
   /**
-   * Bookmarks the selection as one patch (_spec/README.md "AddressModel"): a ref to the selection's address, labeled by
+   * Bookmarks the selection as one patch (_spec/models.md "AddressModel"): a ref to the selection's address, labeled by
    * it (what a link would say) unless a label is given, under the id given or the next free `bookmark-<n>` of the root
    * the edit runs on. Undefined when nothing is selected, else as `addRef`.
    */
@@ -573,13 +573,13 @@ export class AddressModel extends ReactiveModel {
     return this._moveTo(loc, false);
   }
 
-  /** Brings a Location into view as `reveal` brings an address's (_spec/README.md "AddressModel", Actions). */
+  /** Brings a Location into view as `reveal` brings an address's (_spec/models.md "AddressModel", Actions). */
   revealLocation(loc: Location): 'moved' | 'pending' | 'none' {
     return this._moveTo(loc, true);
   }
 
   /**
-   * A focus or a reveal is a jump (_spec/README.md "ViewModel", History): the viewports it leaves are a step of the
+   * A focus or a reveal is a jump (_spec/models.md "ViewModel", History): the viewports it leaves are a step of the
    * view's history.
    */
   private _moveTo(
@@ -652,7 +652,7 @@ export class AddressModel extends ReactiveModel {
         part = projected;
       }
       if (!part?.ranges.length) continue;
-      // the hull in display offsets (_spec/README.md "AddressModel", Focus): hidden stretches take no width, so what
+      // the hull in display offsets (_spec/models.md "AddressModel", Focus): hidden stretches take no width, so what
       // lies wholly in one is its break, zero wide; an axis waiting for its length reads offsets as positions from 0
       // (the intent is kept, EC-112)
       let a = Infinity;

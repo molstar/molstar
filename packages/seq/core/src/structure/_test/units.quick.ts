@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A hover carried onto a structure's units (_spec/README.md "Structures", Performance): bytes a 2OCJ hover once its
+// A hover carried onto a structure's units (_spec/store.md "Structures", Performance): bytes a 2OCJ hover once its
 // paths are kept, on one copy and on four, so the cost a lit unit reads as their difference. Not zero: the target is a
 // new Location a hover (a host keeps it); bounded here so it does not grow. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.

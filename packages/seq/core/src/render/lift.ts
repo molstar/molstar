@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A liftover (_spec/README.md "Render", A liftover; EC-212): data over one assembly drawn on a sequence of another
+// A liftover (_spec/render-bridges.md "Render", A liftover; EC-212): data over one assembly drawn on a sequence of another
 // through a map read by region (`map.source`). The map's runs are read on the section's sequence by the end there
 // (`RegionRequest.side`: `b`, the map's `to`), the section's window carried back along them onto each far sequence,
 // the data read there, and each row carried forward along the runs: a part that maps nowhere is not drawn (EC-21), a
@@ -110,7 +110,7 @@ const ThickEnd = 'thick_end';
 const Strand = 'strand';
 
 /**
- * What a lifted layer keeps between layouts (_spec/README.md "Render", A liftover: kept): the runs' tiles and the runs
+ * What a lifted layer keeps between layouts (_spec/render-bridges.md "Render", A liftover: kept): the runs' tiles and the runs
  * built from them, each far system's tiles, and the rows carried from them, so a layout whose reads hold rebuilds
  * nothing (a pan within the tiles copies the rows).
  */
@@ -728,7 +728,7 @@ const planOf = (p: AccessPlan) =>
     : { source: p.source, system: p.system, shape: p.shape, ...(p.side ? { side: p.side } : {}) };
 
 /**
- * A lifted layer's source (_spec/README.md "Render", A liftover): its rows on the section's system, read as the map's
+ * A lifted layer's source (_spec/render-bridges.md "Render", A liftover): its rows on the section's system, read as the map's
  * runs there and the data along them on each far system the map's source names and the data's annotation reads.
  */
 export function liftSource(model: StaticModel, data: NonNullable<ResolvedLayer['data']>): LayerSource | undefined {

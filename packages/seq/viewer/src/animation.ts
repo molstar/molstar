@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The animation port's adapters (_spec/README.md "Ports", Animation), an entry of its own
+// The animation port's adapters (_spec/composition.md "Ports", Animation), an entry of its own
 // (`@molstar/seq-viewer/animation`) for the composition roots: the page's frames (`frameAnimation`, the default: a
 // plain viewer animates with no host code) and a fake clock stepped by hand (`headlessAnimation`: tests and export).
 

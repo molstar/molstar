@@ -10,7 +10,7 @@ import type { SchemeRegistry } from '@molstar/seq-core/theme';
 import type { LayerKinds } from '@molstar/seq-core/view';
 import type { SeqConfigItem, SeqRegistryEntry } from './context.js';
 
-// Extensions (_spec/README.md "Context", Extensions): a descriptor, data plus providers, given at composition beside
+// Extensions (_spec/context.md "Context", Extensions): a descriptor, data plus providers, given at composition beside
 // the registry. Its id is its namespace: every entry it ships is named `<id>:<name>`; its `requires` covers the
 // language's version; registration is the registry's, the descriptors whole. Its checks are `defineExtension`'s (an extension's entry); every composition bundles this module.
 
@@ -52,7 +52,7 @@ export interface SeqExtension {
 }
 
 /**
- * The extensions checked at composition (_spec/README.md "Context", Extensions): each made by `defineExtension` (which
+ * The extensions checked at composition (_spec/context.md "Context", Extensions): each made by `defineExtension` (which
  * checked its namespace and its `requires`), the same descriptor twice one, another under one id an error. Small: every
  * composition bundles it; the checks of a descriptor are its maker's.
  */

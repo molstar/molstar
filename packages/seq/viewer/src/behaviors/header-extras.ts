@@ -49,7 +49,7 @@ import type { HeaderShared } from './headers.js';
 import type { HoverCardBehavior } from './hover-card.js';
 import type { ThemingBehavior } from './theming.js';
 
-// The `headers` behavior's late parts (_spec/README.md "Behaviors", Headers; "Composition", Injected, opt in: a listed
+// The `headers` behavior's late parts (_spec/behaviors.md "Behaviors", Headers; "Composition", Injected, opt in: a listed
 // part used late loads on first use): a lazy chunk the behavior asks for once composed. The menu's data, its opening and
 // a run, the headers' geometry and a host's DOM parts' state, what a click and a secondary click do, the words of a
 // header's parts and the cursor on headers. Until it lands the slots and chips draw (the layout's parts are the
@@ -711,7 +711,7 @@ function filterWords(data: string | undefined, columns: unknown): string {
 }
 
 /**
- * The words of a header's part (_spec/README.md "Behaviors", Headers: Words): a slot its entry's label and key, and why
+ * The words of a header's part (_spec/behaviors.md "Behaviors", Headers: Words): a slot its entry's label and key, and why
  * not; a chip its text and what a click does; a label its track's label, its states, and its layers (the card) or the
  * key that opens its actions (the cursor, `state: 'cursor'`).
  */

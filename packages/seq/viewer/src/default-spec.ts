@@ -39,7 +39,7 @@ import { StoryPart } from './story.js';
 import { uiHistory } from './ui-history.js';
 import type { SeqViewerSpec } from './viewer-spec.js';
 
-// The default spec (_spec/README.md "Composition"): the built-in entries, behaviors, ports and UI, as data. An
+// The default spec (_spec/composition.md "Composition"): the built-in entries, behaviors, ports and UI, as data. An
 // application spreads it and changes what it needs, or writes a smaller spec; what is not listed is not in its bundle.
 // Each call makes a spec of its own (its ports are factories called once per viewer). The history is the UI's: a
 // mounted viewer gets a `@molstar/ui/history` stack of its own (`ui.history`), a host gives its stack (`history`,

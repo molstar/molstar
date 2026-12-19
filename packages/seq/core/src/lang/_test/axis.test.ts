@@ -11,7 +11,7 @@ import { checkSeqChanges } from '../check-changes.js';
 import { checkSeqSpec } from '../check.js';
 import { SeqLanguage, SeqValidateOptions } from '../language.js';
 
-// The axis's params (_spec/README.md, Language): a section's direction, pieces, collapsed and pad; a letters layer's
+// The axis's params (_spec/language.md, Language): a section's direction, pieces, collapsed and pad; a letters layer's
 // complement and code; the references inside them checked by kind.
 
 function spec(section: Record<string, unknown>, layer: Record<string, unknown> = {}) {

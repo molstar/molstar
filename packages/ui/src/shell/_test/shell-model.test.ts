@@ -1022,7 +1022,7 @@ describe('ShellModel: a view the person cannot remove (docking L2)', () => {
 
 describe('the spec’s label list (shell §6)', () => {
   it('names every key of DefaultShellLabels', () => {
-    const spec = readFileSync(new URL('../_spec/README.md', import.meta.url), 'utf8');
+    const spec = readFileSync(new URL('../_spec/keyboard-and-labels.md', import.meta.url), 'utf8');
     const labels = spec.slice(spec.indexOf('## 6. Labels'), spec.indexOf('## 7. Configuration'));
     const missing = Object.keys(DefaultShellLabels).filter((k) => !new RegExp(`\\b${k}\\b`).test(labels));
     expect(missing).toEqual([]);

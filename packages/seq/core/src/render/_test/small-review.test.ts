@@ -6,7 +6,7 @@
 
 // The small layers' review: an arrowhead only where the item's whole extent is known, items inside a hidden stretch
 // kept as the break's tick, the secondary classes by whole codes, a variant's stem hit, a ruler's names, a start
-// triangle not under the dash, a line's label legible (_spec/README.md "Render", Layer types).
+// triangle not under the dash, a line's label legible (_spec/render-layer-types.md "Render", Layer types).
 
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seq-core/lang';

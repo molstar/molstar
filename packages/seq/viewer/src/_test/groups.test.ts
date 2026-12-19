@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section's track groups in the viewer (_spec/README.md "Behaviors", Groups), headless on a fake clock: folds are
+// A section's track groups in the viewer (_spec/behaviors.md "Behaviors", Groups), headless on a fake clock: folds are
 // session state in the section's viewport, the groups' `collapsed` the opening set; a toggle is no step of the history,
 // collapse all and expand all are jumps that back restores; `groups.keep` writes the folds into `collapsed` and an
 // edit of `collapsed` resets the session's set; a fold keeps the selection.

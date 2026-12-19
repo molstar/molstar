@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `cursor` behavior's moves (_spec/README.md "Behaviors", Cursor): internal, not in the behaviors' entry; the
+// The `cursor` behavior's moves (_spec/behaviors.md "Behaviors", Cursor): internal, not in the behaviors' entry; the
 // provider gives them the last frame's layout (`cursorBehavior` in `cursor.ts` is the public face, without rows).
 //
 // The keyboard cursor: the step keys (`cursor.keys`) move it a position along its section's axis in display order, or
@@ -200,7 +200,7 @@ export function createCursor(
     if (i < 0) return;
     const next = revealedTop(r.lay, top ?? topOf(r), i);
     if (next !== topOf(r)) view.setBand(r.track, { bandTop: next });
-    // a band in a section past its cap: the section scrolls the least to show the row (_spec/README.md "Input")
+    // a band in a section past its cap: the section scrolls the least to show the row (_spec/behaviors.md "Input")
     const l = r.lay;
     const P = l.display.pinned;
     const y0 = l.box.y + (i < P ? i * l.rowScale : l.pinnedHeight + (i - P - next) * l.rowScale);
@@ -300,7 +300,7 @@ export function createCursor(
 
   /**
    * The cursor a step along its axis, in display order (whatever the direction), clamped to the axis; a step from one
-   * piece to the next goes over the break between them (_spec/README.md "Behaviors", Cursor).
+   * piece to the next goes over the break between them (_spec/behaviors.md "Behaviors", Cursor).
    */
   const stepped = (c: Cursor, delta: number): Cursor | undefined => {
     const section = sectionOf(c.section);
@@ -424,7 +424,7 @@ export function createCursor(
     if (i < 0 || !to) return undefined;
     // onto its rows (or a grid's y) from the side it came in by: the first row shown going down, the last going up
     const which = delta > 0 ? 'first' : 'last';
-    // across a bridge's band: through the topmost ribbon covering the position (_spec/README.md "Bridges")
+    // across a bridge's band: through the topmost ribbon covering the position (_spec/commands.md "Bridges")
     const r = BridgeView.parts?.cross(view, layout(), c, to.address);
     if (r) return enter(plain(to.address, r.system, r.position), which);
     if (to.axis.system === c.system) return enter(plain(to.address, c.system, c.position), which);
@@ -580,7 +580,7 @@ export function createCursor(
     return undefined;
   };
   /**
-   * The scroller under the pointer that can move (_spec/README.md "Input", The one rail): an overflowing lanes band, a
+   * The scroller under the pointer that can move (_spec/behaviors.md "Input", The one rail): an overflowing lanes band, a
    * rows band, else the section past its cap; with none, the first rows band (the rows' `rows.page-*`).
    */
   const scrollersAt = (ctx: CursorContext, fallback = true): Scroller[] => {
@@ -708,7 +708,7 @@ export function createCursor(
   };
 
   /**
-   * The next (or previous) feature on the focused track (`.` and `,`; _spec/README.md "Bindings"): the track whose header
+   * The next (or previous) feature on the focused track (`.` and `,`; _spec/behaviors.md "Bindings"): the track whose header
    * holds the cursor, else the section's first track with items; its items by start, the first one starting after the
    * cursor (before it), so an empty stretch is stepped over. Only on a section of tracks (a ring's keys are its own: the
    * same keys walk a stem's partners, and a command that cannot run lets them through).

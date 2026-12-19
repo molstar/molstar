@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The hover card (_spec/README.md "Behaviors", hoverCard; "Ports", Hover card) and the keys panel: the card's content
+// The hover card (_spec/behaviors.md "Behaviors", hoverCard; "Ports", Hover card) and the keys panel: the card's content
 // is the announcer's description of the place (a letter in its numberings, an item, a value, a grid cell, a pair, a
 // row, a block's copy), headless on the HoverModel; its place is beside the pointer, never over the hovered box and
 // inside the view; it shows on rest and hides on a drag, on Esc and on leave; a rectangle dragged on a grid shows its
@@ -710,7 +710,7 @@ describe('the hover card’s place and its life', () => {
     v.input.down(...at(2, 2));
     v.input.move(...at(3, 3));
     v.input.move(...at(5, 4));
-    // a drag's moves land on the next frame (_spec/README.md "SelectionModel and HighlightModel", Drags)
+    // a drag's moves land on the next frame (_spec/models.md "SelectionModel and HighlightModel", Drags)
     frames.flush();
     frames.timers.fire();
     const shown = v.behavior(HoverCardProvider)!.shown.value;

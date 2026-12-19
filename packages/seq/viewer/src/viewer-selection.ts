@@ -8,13 +8,13 @@ import type { Location } from '@molstar/seq-core/query';
 import { nearestOffsetOf, type Projector } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
-// What a selection moves beyond its own pass (_spec/README.md "Composition"): the sections that show none of a
+// What a selection moves beyond its own pass (_spec/composition.md "Composition"): the sections that show none of a
 // selection made elsewhere scrolled to it (`reveal.linked`), and its dynamic nodes held in the store while it is
 // selected (`selection.holdNodes`).
 
 /**
  * A selection made elsewhere (another section, a link, a structure) scrolls each section that shows none of it to its
- * first part (_spec/README.md "Composition", `reveal.linked`): text sections by default, as a move by hand (no
+ * first part (_spec/composition.md "Composition", `reveal.linked`): text sections by default, as a move by hand (no
  * step of the history). Not the section the selection is being made in (a drag's, the cursor's): it shows it already.
  */
 export function revealLinked(viewer: SeqViewer, projector: Projector): void {

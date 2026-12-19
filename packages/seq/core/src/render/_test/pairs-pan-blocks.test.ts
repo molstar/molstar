@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Arcs on a row of blocks while the view moves (_spec/README.md "Render", The pairs layer, Arcs): four sequences as
+// Arcs on a row of blocks while the view moves (_spec/render-bridges.md "Render", The pairs layer, Arcs): four sequences as
 // blocks, the second scaled ×2, the third reversed, a gap between each two, pairs between every two of them (the last
 // block's wholly out of view at the start). (1) A partner off the window, on a block partly in view or on one out of
 // it, is an arc toward the edge it lies beyond, at most `reach` past it, never a caret; the line's strips share the

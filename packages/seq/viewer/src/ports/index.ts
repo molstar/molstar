@@ -28,7 +28,7 @@ export type {
   SpecCommit,
 } from './history.js';
 
-// The viewer's default ports (_spec/README.md "Ports"): each a factory with ownership, called once per viewer. Assets: a
+// The viewer's default ports (_spec/composition.md "Ports"): each a factory with ownership, called once per viewer. Assets: a
 // new `DefaultAssetManager` under the browser policy (https and relative locations under the page, no credentials,
 // 256 MB an asset); text metrics: a canvas in the browser, the core's bundled table elsewhere. Both are disposed with
 // the viewer; a host passes its own factories with `disposeWithViewer: false`.

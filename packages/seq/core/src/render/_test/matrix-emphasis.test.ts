@@ -10,7 +10,7 @@ import { type DrawLists, type Emphasis, type FrameInput, MatrixLay, recordDrawLi
 import { settle } from './helpers.js';
 import { matrixSpec, Positions, States } from './matrix-fixtures.js';
 
-// The matrix layer's emphasis (_spec/README.md "Render", The matrix layer, Emphasis): a member of its states system
+// The matrix layer's emphasis (_spec/render-bridges.md "Render", The matrix layer, Emphasis): a member of its states system
 // selected or hovered lights its row; contiguous rows are one band; a rect selected on its own cells lights no row.
 
 const Input: FrameInput = { size: { width: 800, height: 320 }, dpr: 1, settled: true };

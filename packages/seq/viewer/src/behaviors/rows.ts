@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `rows` behavior (_spec/README.md "Behaviors", Rows): an alignment's rows band as commands. Folds are session
+// The `rows` behavior (_spec/behaviors.md "Behaviors", Rows): an alignment's rows band as commands. Folds are session
 // state (the band's `folds` in the view model: no undo step); a toggle is a hand's move, the bulk folds and a reveal are
 // jumps (back restores the folds and the rows' window together); `clades.keep` writes the folds shown into the layer's
 // `collapsed` (one patch), and a patch or an undo that changes `collapsed` resets the session's folds to it. Pins,

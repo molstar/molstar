@@ -350,12 +350,12 @@ them, and fails honestly when the version is gone; carried as that limit.
 
 | Decision | Where |
 |---|---|
-| `Target`, its normal form, `Loci` from the `loci` entry | plugin › Targets |
-| Resolution, numbering, keywords, languages | plugin › Targets › Resolution |
-| The live selection as view state; additions | plugin › Selection |
-| Named selections replace groups | plugin › Selection › Named |
-| Focus is transient, with a short history | plugin › Focus |
-| Hover, highlight, selection, focus, marks | plugin › Selection › Channels |
-| Measurements by bundle and structure hash | plugin › Measurements |
-| Extend from the last pick; measure from the additions; ambiguity per structure | plugin › Selection |
+| `Target`, its normal form, `Loci` from the `loci` entry | plugin/commands › Targets |
+| Resolution, numbering, keywords, languages | plugin/commands › Targets › Resolution |
+| The live selection as view state; additions | plugin/scene › Selection |
+| Named selections replace groups | plugin/scene › Selection › Named |
+| Focus is transient, with a short history | plugin/scene › Focus |
+| Hover, highlight, selection, focus, marks | plugin/scene › Selection › Channels |
+| Measurements by bundle and structure hash | plugin/scene › Measurements |
+| Extend from the last pick; measure from the additions; ambiguity per structure | plugin/scene › Selection |
 | `queries` in the shared principles package | design-only: a principles change |

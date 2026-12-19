@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { FormatRuntime } from '../../data/protocol.js';
 import { resolveSpec } from '../index.js';
 
-// A source's params ride on the entry its runtime opens (_spec/README.md "Resolve", Systems, sources, annotations): a
+// A source's params ride on the entry its runtime opens (_spec/resolve.md "Resolve", Systems, sources, annotations): a
 // GFF's `features` reaches the runtime (it was dropped, so `features: genes` read as transcripts).
 
 describe('a source’s entry', () => {

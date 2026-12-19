@@ -141,27 +141,27 @@ the viewer's `_spec` (Configuration) lists every item with its default.
 
 | Decision | Where |
 |---|---|
-| `SpecModel`: the root, revisions, commits, previews, patches, story steps, the history port | viewer › SpecModel |
-| `ViewModel`, `HoverModel`, `SelectionModel`, `HighlightModel`, `StoreModel` | viewer › Models |
-| `ConfigModel` (built as a plain object read when the viewer is made) | viewer › Configuration |
-| The viewer's hit is the render hit with a `target` | viewer › A hit |
-| Session state in the models, never in the spec | viewer › Models |
+| `SpecModel`: the root, revisions, commits, previews, patches, story steps, the history port | viewer/models › SpecModel |
+| `ViewModel`, `HoverModel`, `SelectionModel`, `HighlightModel`, `StoreModel` | viewer/models › Models |
+| `ConfigModel` (built as a plain object read when the viewer is made) | viewer/commands › Configuration |
+| The viewer's hit is the render hit with a `target` | viewer/models › A hit |
+| Session state in the models, never in the spec | viewer/models › Models |
 | `viewer.session()` and `viewer.restore(session)` | design-only: not built (the spec says "to come") |
-| A viewport per section: offsets, its record, a saved session in positions | viewer › A viewport |
-| The view's history: whole records, restored by position when the axis changed | viewer › ViewModel › History |
-| Scroll groups on equal axes (`viewport.groupEqualAxes`) | viewer › Scroll groups |
-| A follow through a map; a follower leads; a cyclic follower wraps | viewer › Follow |
-| Viewports survive updates; a move before a width is an intent | viewer › Updates |
-| The clamp and resizes (`viewport.maxPxPerPosition`, `viewport.onResize`) | viewer › Resizes |
-| Hover is a method, one owner, a stale owner's clear does nothing | viewer › HoverModel |
-| Projection onto linked sections; a nucleotide lifts to its codon | viewer › Projection |
-| Selection: element keys and a Location, toggle and extend | viewer › SelectionModel and HighlightModel |
-| The first behaviors (`hover`, `select`, `navigate`, `cursor`, `hoverCard`, keys panel) | viewer › Behaviors |
-| Follow the `ViewModel`'s own rule (`follow.*` config items); focus and reveal commands | viewer › ViewModel |
-| `linkedPairs`: a behavior on by default, the highlight channel | viewer › Behaviors |
-| Pairs answer `items` a row per end (`QueryItem.system`) | core › Pairs answer |
-| A highlight channel carries element keys (`EmphasisHighlight.elements`) | viewer › Emphasis |
-| A gesture binding `{ gesture, modifiers, target, action }`; `'*'` modifiers; presets | viewer › Pointer gestures |
-| Commands' change kinds kept by command id | viewer › Commands |
-| An issue of a pending address is held; `viewer.modelIssues` a state | viewer › Issues of a pending address |
-| The configuration items and their defaults | viewer › Configuration |
+| A viewport per section: offsets, its record, a saved session in positions | viewer/models › A viewport |
+| The view's history: whole records, restored by position when the axis changed | viewer/models › ViewModel › History |
+| Scroll groups on equal axes (`viewport.groupEqualAxes`) | viewer/models › Scroll groups |
+| A follow through a map; a follower leads; a cyclic follower wraps | viewer/models › Follow |
+| Viewports survive updates; a move before a width is an intent | viewer/models › Updates |
+| The clamp and resizes (`viewport.maxPxPerPosition`, `viewport.onResize`) | viewer/models › Resizes |
+| Hover is a method, one owner, a stale owner's clear does nothing | viewer/models › HoverModel |
+| Projection onto linked sections; a nucleotide lifts to its codon | viewer/models › Projection |
+| Selection: element keys and a Location, toggle and extend | viewer/models › SelectionModel and HighlightModel |
+| The first behaviors (`hover`, `select`, `navigate`, `cursor`, `hoverCard`, keys panel) | viewer/behaviors › Behaviors |
+| Follow the `ViewModel`'s own rule (`follow.*` config items); focus and reveal commands | viewer/models › ViewModel |
+| `linkedPairs`: a behavior on by default, the highlight channel | viewer/behaviors › Behaviors |
+| Pairs answer `items` a row per end (`QueryItem.system`) | core/themes-and-queries › Pairs answer |
+| A highlight channel carries element keys (`EmphasisHighlight.elements`) | viewer/models › Emphasis |
+| A gesture binding `{ gesture, modifiers, target, action }`; `'*'` modifiers; presets | viewer/behaviors › Pointer gestures |
+| Commands' change kinds kept by command id | viewer/commands › Commands |
+| An issue of a pending address is held; `viewer.modelIssues` a state | viewer/models › Issues of a pending address |
+| The configuration items and their defaults | viewer/commands › Configuration |

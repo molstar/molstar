@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The first forms as `repr` form resolvers (_spec/README.md "Queries", Forms): each receives what its prefix names
+// The first forms as `repr` form resolvers (_spec/themes-and-queries.md "Queries", Forms): each receives what its prefix names
 // and returns one of the three result types, or issues. Location forms read systems (`range`, `at`, `all`, `rect`),
 // key forms annotations (`item`, `items`), `node` and `chain` the model's data-made nodes; `extent` and
 // `items :overlapping` convert between types explicitly; `merge`, `intersect`, `except` combine results of one type

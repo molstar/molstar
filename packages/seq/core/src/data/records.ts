@@ -40,7 +40,7 @@ import type { SeqData, SeqPair } from './seq-format.js';
 import { openSeq, SourceOpenError } from './seq-runtime.js';
 import { DefaultMaxBlockValues, DefaultMaxColumnLength } from './tables.js';
 
-// The records runtime (_spec/README.md "Data", Records): a file of records (TSV, CSV, JSON, MessagePack) or an inline
+// The records runtime (_spec/data.md "Data", Records): a file of records (TSV, CSV, JSON, MessagePack) or an inline
 // value, read whole at open, its conventions undone by the source's transform (`fields`, `records`, `letters`,
 // `system`, `base`, `ends`, `types`) into `seq` data: a pair a system over the whole system at level 1, answered by
 // region by the `seq` runtime's join. An entry of its own (`@molstar/seq-core/data/records`): a reader of a spec never
@@ -256,7 +256,7 @@ function gffDecode(v: string): string {
 /**
  * GFF3 as records: nine tab-separated columns, `#` lines and `##` directives read past, everything after `##FASTA`
  * ignored, `.` missing; the attributes (`key=value;…`) are columns by their key, `seqid` is the `target` and `ID` the
- * `id` (_spec/README.md "Data", Records).
+ * `id` (_spec/data.md "Data", Records).
  */
 function gff3Records(text: string, causes: Causes): Records {
   const rows: (string | null)[][] = [];
@@ -768,7 +768,7 @@ export function readRecords(
     if (roles.start && !roles.end && !roles.position) missingField('end', own(map, 'end') ?? 'end');
     if (roles.end && !roles.start && !roles.position) missingField('start', own(map, 'start') ?? 'start');
     // keyed records: an `id` and no position, each record one at its place in the file, only on an alignment's rows
-    // system (`…/(rows)`: its fields, joined by the row's key; _spec/README.md "Data", Records); elsewhere a record
+    // system (`…/(rows)`: its fields, joined by the row's key; _spec/data.md "Data", Records); elsewhere a record
     // needs a position, as before
     const keyed =
       !hasRanges &&

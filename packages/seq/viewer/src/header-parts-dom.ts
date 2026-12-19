@@ -16,7 +16,7 @@ import type {
   HeaderTarget,
 } from './header-entries.js';
 
-// The headers' reference DOM parts (_spec/README.md "Ports", Header parts): `@molstar/ui` buttons over the boxes the
+// The headers' reference DOM parts (_spec/composition.md "Ports", Header parts): `@molstar/ui` buttons over the boxes the
 // layout gives (`viewer.headers`), in the canvas's element: the action slots and the "⋯" of a header whose actions show
 // (a hover, the cursor; so a 200-track view holds a few buttons, not 600), and a button over each chip the canvas draws.
 // A press runs the slot's entry as the canvas's click does (`HeadersBehavior.run`); the "⋯" and a slot with a submenu

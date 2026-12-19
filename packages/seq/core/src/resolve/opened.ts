@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The opened model (_spec/README.md "Overlay", Opened sources): the static model with the molecules, complexes and
+// The opened model (_spec/resolve.md "Overlay", Opened sources): the static model with the molecules, complexes and
 // units its opened sources hold read as its own, so a section `of` a source's complex resolves (the static-model rule's
 // one exception). One a model and overlay (kept): an overlay is one a node version, so a source's update is one new
 // opened model, never one a frame or a hover. The static model itself while the overlay holds no node.

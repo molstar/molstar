@@ -28,7 +28,7 @@ import { transcriptTest } from '../gff-assemble.js';
 import { memoryAssets } from './bed-fixtures.js';
 import { EnsemblTp53, GencodeTp53, generateGff3, generateGtf, recordedSlice } from './gff-fixtures.js';
 
-// GFF3 and GTF (_spec/README.md "Data", GFF3 and GTF): the source suite on generated files and on the recorded real
+// GFF3 and GTF (_spec/data-formats.md "Data", GFF3 and GTF): the source suite on generated files and on the recorded real
 // slices (TP53 from Ensembl's GFF3 and GENCODE's GTF); `assembleTranscripts` alone (three levels, a shared exon,
 // CDS-only, GTF with and without transcript lines, a cycle, a chain past 16, a prokaryote's gene, a type outside the
 // list); the `features` modes; span rows; lengths; the name index; fuzzed and truncated files without a throw.

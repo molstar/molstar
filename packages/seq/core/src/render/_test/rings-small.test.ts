@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A small ring on its own (_spec/README.md "Render", Rings layout): a genome's rings section at a px `height` with no
+// A small ring on its own (_spec/render-layout.md "Render", Rings layout): a genome's rings section at a px `height` with no
 // labels and no title, the size an application gives a ring it lays beside another view, lies inside its box.
 
 import type { Node } from '@molstar/core/repr/tree';

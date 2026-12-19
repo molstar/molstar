@@ -7,7 +7,7 @@
 import { hashString } from '@molstar/core/data/util/hash-functions';
 import { contrastRgba, inkFor, parseColor } from '@molstar/seq-core/theme/index';
 
-// Colors without CSS (_spec/README.md "Render", Tokens): the token table resolves every data token (`seq-*`) and the
+// Colors without CSS (_spec/render.md "Render", Tokens): the token table resolves every data token (`seq-*`) and the
 // chrome tokens (`msui-*`) the draw lists use to 32-bit RGBA (`0xRRGGBBAA`). In the browser the viewer reads it once
 // from the computed style of its root; in Node it is a built-in table per theme. Its version is a hash of its
 // content, part of the draw lists' key: a theme switch redraws, an equal table does not.
@@ -131,7 +131,7 @@ export function createTokens(
 // derived chrome tokens are their mixes, computed once here. Residue classes are pastel fills that keep dark ink at
 // 4.5:1 or better in the light theme, and deep fills under light ink in the dark one. The categories are Okabe–Ito's
 // seven hues (mixed a tenth toward the surface) and a red, at least 0.06 apart in Oklab under normal vision and the
-// three simulated deficiencies in both tables (_spec/README.md "Render", Tokens); the ramp is monotone in lightness
+// three simulated deficiencies in both tables (_spec/render.md "Render", Tokens); the ramp is monotone in lightness
 // from near the track's color to strong; `seq-centromere` holds 3:1 against the surface. `seq-cell-edge` is a letter
 // cell's hairline in dark (3:1 against the page: the dark cells sit at 1.4–1.7:1 and cannot go lighter without their
 // ink failing 4.5:1), none (transparent) in light.
@@ -298,7 +298,7 @@ export function mixColors(a: number, b: number, t: number): number {
   return out >>> 0;
 }
 
-/** Muted text holds 4.5:1 against its well (_spec/README.md "Themes", Colors). */
+/** Muted text holds 4.5:1 against its well (_spec/themes-and-queries.md "Themes", Colors). */
 export const MutedTextContrast = 4.5;
 
 /**

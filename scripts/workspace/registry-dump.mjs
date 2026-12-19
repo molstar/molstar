@@ -128,7 +128,7 @@ if (arg('--target')) {
   process.exit(0);
 }
 
-const out = resolve(root, arg('--out') ?? '.v6/baselines');
+const out = resolve(root, arg('--out') ?? 'scripts/workspace/data/baselines');
 const commit = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim();
 const registry = { commit, targets: {} };
 const transformerIds = { commit, targets: {} };

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An alignment's rows in the viewer (_spec/README.md "Behaviors", Rows), headless on a fake clock: a tree node's click
+// An alignment's rows in the viewer (_spec/behaviors.md "Behaviors", Rows), headless on a fake clock: a tree node's click
 // folds its clade (session state, no undo step), the bulk folds are jumps that back restores, a reveal opens the clades
 // holding a row, `clades.keep` writes the folds into `collapsed` and an edit of `collapsed` resets the session's set,
 // the selection is by data rows and a fold keeps it, the wheel scrolls the rows, `]` and `[` zoom them, the export draws

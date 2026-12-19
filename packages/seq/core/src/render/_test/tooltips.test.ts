@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The spec's tooltips headless (_spec/README.md "Render", Tooltips and Tooltip tables): a `ranges` table an annotation
+// The spec's tooltips headless (_spec/render-rows.md "Render", Tooltips and Tooltip tables): a `ranges` table an annotation
 // at its tooltip's address, read through the store and wanted beside the sections it decorates (and not otherwise);
 // `tooltipsAt` by data and by range against a brute-force overlap; the cap and the count past it (EC-259); a table not
 // yet come (EC-257); values escaped, the parse cleaned, Seq*'s own links alone (EC-256); MVS's schemas as `elements`

@@ -302,12 +302,12 @@ pointers (two views in 7.0).
 
 | Decision | Where |
 |---|---|
-| One hover target for every surface; the pipeline | plugin › Interaction |
-| Granularity per gesture | plugin › Interaction › Granularity |
-| The label registry, plain text, shared with Seq\* | plugin › Interaction › Labels |
-| Highlight channels; marks with an owner and two tones | plugin › Interaction › Channels |
-| A plot's hover, marks and cell click | plugin › Interaction |
-| Hover allocates nothing; marking within a frame | plugin › Performance |
+| One hover target for every surface; the pipeline | plugin/tools › Interaction |
+| Granularity per gesture | plugin/tools › Interaction › Granularity |
+| The label registry, plain text, shared with Seq\* | plugin/tools › Interaction › Labels |
+| Highlight channels; marks with an owner and two tones | plugin/tools › Interaction › Channels |
+| A plot's hover, marks and cell click | plugin/tools › Interaction |
+| Hover allocates nothing; marking within a frame | plugin/reporting › Performance |
 
 ## Features
 

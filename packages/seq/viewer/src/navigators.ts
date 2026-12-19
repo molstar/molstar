@@ -12,7 +12,7 @@ import type { ResolvedNavigator, ResolvedView } from '@molstar/seq-core/view';
 import { loadSquare, type NavigatorDef, NavigatorModel, SquareDoor, squareLoaded } from './navigator.js';
 import type { SeqViewer } from './viewer.js';
 
-// The viewer's navigators part (_spec/README.md "Composition", Navigators): their models and their part of an SVG
+// The viewer's navigators part (_spec/composition.md "Composition", Navigators): their models and their part of an SVG
 // export, listed by the spec (`navigators`), so a viewer that lists none bundles none of them. Without it a declared
 // navigator is not drawn, the ruler rail it would replace stays, and one issue says so
 // (`seq.viewer.navigators.none`); the gestures are the `navigator` behavior's (without it, drawn with no targets).

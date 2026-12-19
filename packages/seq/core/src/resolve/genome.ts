@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The genome chunk's door (_spec/README.md "Resolve", Assemblies, Loaded when used): assembly resolve, the names rule,
+// The genome chunk's door (_spec/resolve.md "Resolve", Assemblies, Loaded when used): assembly resolve, the names rule,
 // derived sequences and the map between assemblies are one chunk, imported the first time a spec holds an assembly
 // (and the genome query forms with it). Until it lands an assembly is pending, never wrong. Why: a reader that never
 // opens a genome pays nothing for it.

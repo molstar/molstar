@@ -12,7 +12,7 @@ import { decodeText } from './internal/text.js';
 import type { VcfHeader } from './vcf-header.js';
 import type { VcfCauses } from './vcf-issues.js';
 
-// The VCF's one line parser (_spec/README.md "Data", VCF): a data line's eight fixed columns (the samples' never
+// The VCF's one line parser (_spec/data-formats.md "Data", VCF): a data line's eight fixed columns (the samples' never
 // decoded) into a row an ALT allele, each with the line's extent by the index's rule (`POS − 1` to `INFO/END` when INFO
 // has `END=` past `POS − 1`, else to `POS − 1 + len(REF)`; htslib's `tbx_parse1`, io's `readRegion`), the anchor base
 // kept; read whole or from a tabix region alike, so a region read equals the whole read clipped.

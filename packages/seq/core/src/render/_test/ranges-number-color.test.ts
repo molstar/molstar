@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { type RangesLay, viewLegends } from '../index.js';
 import { settle } from './helpers.js';
 
-// Ranges coloured by a number (_spec/README.md "Language", a `ranges` node's `rows`; "Themes", Forms): a column of the
+// Ranges coloured by a number (_spec/language.md "Language", a `ranges` node's `rows`; "Themes", Forms): a column of the
 // rows the language does not name rides along, and a `field` form over it with a `continuous` palette colours each item
 // by its number and keys a ramp, on a sequence and over an assembly.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The genome forms (_spec/README.md "Queries", Forms; "Addressing"): an assembly's derived sequence by name
+// The genome forms (_spec/themes-and-queries.md "Queries", Forms; "Addressing"): an assembly's derived sequence by name
 // (`(sequence :name chr17)`, any alias read, the assembly's name printed), a locus as readers type it
 // (`(locus :text "chr17:7,668,402-7,687,550")`: 1-based, inclusive, commas, the name longest first) and a derived
 // block of a section of assemblies by its sequence's name (`(block :name chrM)`). Names go through the assembly's
@@ -76,7 +76,7 @@ const sequence: Resolve = (ctx, form, prefix) => {
 };
 
 /**
- * A locus's text read (_spec/README.md "Addressing"): the whole text a name first, else a known name before the last
+ * A locus's text read (_spec/themes-and-queries.md "Addressing"): the whole text a name first, else a known name before the last
  * `:` and its positions (`7668402` or `7,668,402-7,687,550`, 1-based and inclusive) as `[start, end)`; undefined when the
  * positions do not parse.
  */

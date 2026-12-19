@@ -19,7 +19,7 @@
       "!!apps/docs/dist",
       "!!apps/docs/.astro",
       "!build.mjs",
-      "!.v6/baselines",
+      "!scripts/workspace/data/baselines",
       "!**/package-lock.json",
       "!**/npm-shrinkwrap.json",
       "!**/_generated/**",

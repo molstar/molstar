@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer } from '../viewer.js';
 
-// The headless viewer in Node (_spec/README.md "Configuration", `theme.source`): the config's theme, no DOM read.
+// The headless viewer in Node (_spec/commands.md "Configuration", `theme.source`): the config's theme, no DOM read.
 
 describe('the headless viewer', () => {
   it('uses the built-in table of the config’s theme, light by default', () => {

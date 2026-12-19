@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The genome chunk's `seq.resolve.assembly.*` codes (_spec/README.md "Resolve", Issues): a catalog of its own, so a
+// The genome chunk's `seq.resolve.assembly.*` codes (_spec/resolve.md "Resolve", Issues): a catalog of its own, so a
 // reader that never opens a genome loads none of it (the load's own code, `genome.load`, is `ResolveIssues`').
 
 import { defineIssues } from '@molstar/core/repr/tree';

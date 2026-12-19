@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Lanes and the hit index of marks in lanes (_spec/README.md "Render", Lanes and Hits).
+// Lanes and the hit index of marks in lanes (_spec/render-bridges.md "Render", Lanes and Hits).
 //
 // Sticky lanes: an item keeps its lane while it is in view, so items never jump when a neighboring region arrives; a
 // new item takes the first lane free over its extent; the lanes are repacked only when the view has settled and a

@@ -14,7 +14,7 @@ import { loadCodeCatalog, StructCodeCatalog } from '../codes.js';
 // The catalog (plugin › Codes): every code the sources raise is cataloged, every row is raised by a test, and the
 // spec lists every row.
 const src = fileURLToPath(new URL('../../', import.meta.url));
-const spec = readFileSync(fileURLToPath(new URL('../../../_spec/README.md', import.meta.url)), 'utf8');
+const spec = readFileSync(fileURLToPath(new URL('../../../_spec/reporting.md', import.meta.url)), 'utf8');
 
 function files(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

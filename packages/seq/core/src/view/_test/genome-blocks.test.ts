@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Blocks over genomes in the resolved view (_spec/README.md "Resolved view", Blocks and Places): a block's direction
+// Blocks over genomes in the resolved view (_spec/resolve.md "Resolved view", Blocks and Places): a block's direction
 // and scale, one system's blocks merged only on one direction, a section of several assemblies' groups, the closing
 // run's count, the built-in fields' domains, the places index (`placesOf`) and units as `{ system, position }`.
 

@@ -6,7 +6,7 @@
 
 import type { RangesDensity, RangesList, RegionRequest } from '../../data/protocol.js';
 
-// The levels of a tab-line source read by region (_spec/README.md "Data", Genome runtimes' internals: levels): listed
+// The levels of a tab-line source read by region (_spec/data.md "Data", Genome runtimes' internals: levels): listed
 // per source from its index's bytes (a level only when every tile of it on every system fits `maxRegionBytes`, the cost
 // read from the index, never the data), and above level 1 a density counted exactly from the tile's own records. Shared
 // by the BED, GFF and VCF runtimes, not published (`./runtimes/internal/*`).

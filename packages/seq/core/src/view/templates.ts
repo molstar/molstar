@@ -9,7 +9,7 @@ import { parseAddress, printAddress, type Value } from '@molstar/core/repr/tree'
 import type { Overlay, OverlayNode, StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedLayer, type ResolvedSection, type ResolvedTrack, type ResolvedView } from './view.js';
 
-// Track templates (_spec/README.md "Resolved view", Templates): the resolved view holds a template, never its expansion;
+// Track templates (_spec/resolve.md "Resolved view", Templates): the resolved view holds a template, never its expansion;
 // at layout a template is expanded over the overlay into a track per matching node, in order. An instance's layers
 // without data draw its node (its annotation on its target), carried to the section along the overlay's path. One
 // expansion per template per overlay: an arrival changes the overlay, and the next layout expands again.

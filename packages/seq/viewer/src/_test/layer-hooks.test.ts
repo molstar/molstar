@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer type's words (core's `LayerType.describe`, `summary`, `announce`; _spec/README.md "Hover card", Providers,
+// A layer type's words (core's `LayerType.describe`, `summary`, `announce`; _spec/composition.md "Hover card", Providers,
 // `seq:layer`): an extension's layer says what it draws: its lines head the hover card (the viewer's own text after),
 // its summary is its layer's ARIA group, and what it adds at the keyboard cursor's position is said by the live region.
 // A binding scoped to its type (`GestureBinding.layer`) wins over the grammar's click or double-click on its hits; the

@@ -33,7 +33,7 @@ import type { RowsLay } from './rows.js';
 import { type SectionLayout, type ViewLayout } from './tracks.js';
 import { NavWindowFlags, navigatorPart } from './window.js';
 
-// A navigator's parts (_spec/README.md "Render", Navigators): its picture made as a view of its own, its windows and
+// A navigator's parts (_spec/render-layout.md "Render", Navigators): its picture made as a view of its own, its windows and
 // their text (by block over a genome), and the helpers its renderer reads; split from `navigator.ts` by what changes
 // together.
 
@@ -73,7 +73,7 @@ export function nodeAt(root: Node, address: string): Node | undefined {
 }
 
 /**
- * The navigator's picture (_spec/README.md "Render", Navigators): a view of one section over its system whole, in the
+ * The navigator's picture (_spec/render-layout.md "Render", Navigators): a view of one section over its system whole, in the
  * bound section's display order, holding what its `content` draws; `left` the tracks it leaves out (what no summary
  * serves). Resolved like any view, so its layers are the spec's layers, read and colored as the view's.
  */
@@ -97,7 +97,7 @@ export function pictureOf(
   const params: Record<string, Value> = { of: nav.system, direction: dir === -1 ? 'reversed' : 'genomic' };
   let blocks = same ? (node?.children ?? []).filter((c) => c.kind === 'block') : [];
   if (nav.blocks) {
-    // a navigator over blocks (_spec/README.md "Render", Navigators): a section of the bound section's own blocks (its
+    // a navigator over blocks (_spec/render-layout.md "Render", Navigators): a section of the bound section's own blocks (its
     // `of`, `classes`, `include` and block children: the same block list, identity in units), or of the assemblies
     // `system` names, their lattice whole (a bound section of them lends its blocks' directions and scales, never its
     // `include`)
@@ -248,7 +248,7 @@ function windowSpan(model: StaticModel, nav: ResolvedNavigator, w: NavigatorWind
 const countText = (n: number) => Math.round(n).toLocaleString('en-US');
 
 /**
- * A window over blocks as text (_spec/README.md "Render", Navigators): on one block its name and positions and the
+ * A window over blocks as text (_spec/render-layout.md "Render", Navigators): on one block its name and positions and the
  * assembly (`chr17: 7,668,402–7,687,550 of GRCh38`), across blocks both ends (`chr16:90,100,000 – chr17:1,200,000`).
  */
 function blocksText(model: StaticModel, w: NavigatorWindow): string {
@@ -293,7 +293,7 @@ export function windowAtFit(w: NavigatorWindow): boolean {
 }
 
 /**
- * Whether a positions navigator has a zoom strip (_spec/README.md "Render", Navigators): over blocks by `mode`
+ * Whether a positions navigator has a zoom strip (_spec/render-layout.md "Render", Navigators): over blocks by `mode`
  * (`always`; `narrow`: the window's width `px` under `minPx`, held `hysteresis` px past it while `on`; `never`), else by
  * the one-system reachable span `span` px narrower than `min`.
  */

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `legend` behavior (_spec/README.md "Legends", "Commands"): editing a theme is one patch, previewed (a scheme
+// The `legend` behavior (_spec/commands.md "Legends", "Commands"): editing a theme is one patch, previewed (a scheme
 // hovered in a menu), and the legend's gestures as commands: a layer's channel (`layer.channel`, several layers in one
 // patch), a scale node's params (`scale.set`: every layer naming it follows), one value's color (`theme.value-color`),
 // a legend entry's items selected or highlighted (`legend.select`, `legend.hover`), and the reader's color-blind
@@ -13,7 +13,7 @@
 
 /**
  * A layer's data split: what the track is (the annotation and a leading run of item forms: its base) and the values of
- * `field` the user's filter, a trailing `(except …)`, leaves out (_spec/README.md "Themes", Filters; core's `splitDataForms`
+ * `field` the user's filter, a trailing `(except …)`, leaves out (packages/seq/core/_spec/themes-and-queries.md "Themes", Filters; core's `splitDataForms`
  * is the one parser, so what the viewer calls the base is what the layers read as it).
  */
 export function dataFilter(data: string, field: string): { readonly base: string; readonly hidden: readonly string[] } {
@@ -172,7 +172,7 @@ export function themingBehavior(
     return name === undefined ? undefined : ({ kind: 'scheme', params: { name } } as unknown as Value);
   };
   /**
-   * The value a layer's channel is set to (_spec/README.md "Legends", the legend behavior's commands): a scheme chosen
+   * The value a layer's channel is set to (_spec/commands.md "Legends", the legend behavior's commands): a scheme chosen
    * on a color that reads a field is that scheme over the layer's own field, never over the field a scheme names by
    * default (`category`: a layer reading another field went grey, and its first entry could not bring it back). A color
    * by a field with only a name and a palette is `(scheme :name .. :field ..)`; one with more (a scale, a domain, a
@@ -211,7 +211,7 @@ export function themingBehavior(
     })?.name;
   };
   /**
-   * `layer.channel`'s choices (_spec/README.md "Legends", the legend behavior's commands: the command owns them): on one
+   * `layer.channel`'s choices (_spec/commands.md "Legends", the legend behavior's commands: the command owns them): on one
    * layer's color, its fitting schemes as one select param, `scheme`, its default the scheme the layer has (none: no
    * default, optional). What a header's menu (a submenu), a palette and an agent read. A literal, not `PD.Select`: the
    * module stays out of the bundle.
@@ -241,7 +241,7 @@ export function themingBehavior(
   // an entry names items by its address; the legend's part reads it (its pointer only where an entry has an action)
   legends.addressable = (layer, value) => itemsOf(layer, value) !== undefined;
   /**
-   * An entry's items drawn in view, as an emphasis (_spec/README.md "Legends", both ways): where its address names none
+   * An entry's items drawn in view, as an emphasis (_spec/commands.md "Legends", both ways): where its address names none
    * the store holds (a source's rows, a derived table), the items the layout painted in its value.
    */
   const drawnItems = (layer: string, value: string) => {

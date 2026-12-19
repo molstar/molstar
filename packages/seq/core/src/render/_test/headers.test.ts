@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The headers' line (_spec/README.md "Render", Track headers): the slots in fixed columns, never over each other, a
+// The headers' line (_spec/render-tracks.md "Render", Track headers): the slots in fixed columns, never over each other, a
 // state or the "⋯", their x the column's whatever the label; the states beside the label, on a line of their own, or
 // marks; a section's line under `section.header` counting each hidden track once; the parts drawn alike in the draw
 // lists and their SVG, hit as laid out, the slots only while their track's actions show and never in an export.

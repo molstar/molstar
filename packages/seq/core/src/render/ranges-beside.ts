@@ -13,17 +13,17 @@ import { LabelLane } from './sizing.js';
 import { labelsInside } from './range-labels.js';
 import type { RangesLay } from './ranges-lay.js';
 
-// A ranges layer's labels beside its marks (_spec/README.md "Render", Labels): placed by priority in the track's label
+// A ranges layer's labels beside its marks (_spec/render-tracks.md "Render", Labels): placed by priority in the track's label
 // lane, a run labeled once, a leader where a label moved; or every shown item's label to a layout's sink (rings).
 
 /**
- * Labels inside if they fit, else beside (_spec/README.md "Render", Labels; range-labels.ts): in the label lane above
+ * Labels inside if they fit, else beside (_spec/render-tracks.md "Render", Labels; range-labels.ts): in the label lane above
  * the track, at its item's start, a leader when it had to move (`LabelGapPx` between two labels there).
  */
 const LabelGapPx = 6;
 
 /**
- * Every shown item's label to a layout's sink (_spec/README.md "Render", Layer types: `labels`), an item once: its
+ * Every shown item's label to a layout's sink (_spec/render-layer-types.md "Render", Layer types: `labels`), an item once: its
  * extent on the section's system (its image's first and last edge: past each other over a cyclic origin), its element
  * and its hit, ordered by its band's place (the layer's order).
  */

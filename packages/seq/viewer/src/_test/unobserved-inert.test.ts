@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A unit's unobserved positions kept inert (_spec/README.md "Configuration", `selection.unobserved`): `live` (the
+// A unit's unobserved positions kept inert (_spec/commands.md "Configuration", `selection.unobserved`): `live` (the
 // default) hovers them as any; `inert` hovers none of them (no box, no card) and a drag across them never selects them.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

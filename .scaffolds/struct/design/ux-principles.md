@@ -399,8 +399,8 @@ to fill per surface. Built: none; planned with the first slice that draws.
 
 | Decision                                         | Where                  |
 | ------------------------------------------------ | ---------------------- |
-| shared hover, selection, focus models            | plugin › Models        |
-| everything a command; results in words           | plugin › Commands      |
+| shared hover, selection, focus models            | plugin/commands › Models        |
+| everything a command; results in words           | plugin/commands › Commands      |
 | the interaction matrix                           | viewer › Interaction   |
 | custom command UI and row rules                  | viewer › Views         |
-| keyboard, compact, themes, accessibility targets | viewer › Accessibility |
+| keyboard, compact, themes, accessibility targets | viewer/panels › Accessibility |

@@ -33,7 +33,7 @@ import {
   plainRows,
 } from './bed-fixtures.js';
 
-// BED and bedGraph by region past level 1 (_spec/README.md "Data", BED family; Genome runtimes' internals, Levels): the
+// BED and bedGraph by region past level 1 (_spec/data-formats.md "Data", BED family; Genome runtimes' internals, Levels): the
 // levels the index's bytes allow, a tile's read cost the index's; at every level a region read equals the whole read
 // clipped: items tiles row for row, a BED's density counted from the tile's items (BED12's blocks one item), a
 // bedGraph's bins equal to the whole read's values binned (a later interval over an earlier).

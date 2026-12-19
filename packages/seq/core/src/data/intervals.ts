@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Intervals found by a region (_spec/README.md "Data", Intervals): an index by start of the short ones and a list of
+// Intervals found by a region (_spec/data.md "Data", Intervals): an index by start of the short ones and a list of
 // the long ones, so one chromosome-long feature never makes every read scan the sequence. Shared by the GFF and VCF
 // runtimes and the tooltips' tables (a store entry's rows looked up under a hover). Internal: not in the `data` entry.
 

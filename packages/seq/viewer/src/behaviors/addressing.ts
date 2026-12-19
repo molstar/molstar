@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `addressing` behavior (_spec/README.md "Behaviors"): the actions on addresses as commands (focus, reveal, select,
+// The `addressing` behavior (_spec/behaviors.md "Behaviors"): the actions on addresses as commands (focus, reveal, select,
 // highlight on a named channel and clear it, hover on the links' own channel, copy a link, add a ref, bookmark the
 // selection), so a link, a key, a menu, an
 // agent and a test drive the view the same way. A link runs its actions in order, each through the model method its

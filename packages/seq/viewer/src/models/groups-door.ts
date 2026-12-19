@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The viewer models' groups door (_spec/README.md "ViewModel", Groups): what a reveal reads of the folded groups
+// The viewer models' groups door (_spec/models.md "ViewModel", Groups): what a reveal reads of the folded groups
 // (`view-folds-reveal.ts`) loads the first time a spec holds a section with a group, as render's groups chunk (core's
 // `withViewKind`: the model waits for both). Why: groups are rare; a viewer that never shows one pays nothing here.
 

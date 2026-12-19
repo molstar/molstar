@@ -7,7 +7,7 @@
 import { defineIssues, issueOf } from '@molstar/core/repr/tree';
 import { Causes } from './internal/causes.js';
 
-// The BED family's codes (_spec/README.md "Data", BED family): one issue a cause, with its count and its first ten
+// The BED family's codes (_spec/data-formats.md "Data", BED family): one issue a cause, with its count and its first ten
 // places (EC-86), its severity the catalog's (EC-87).
 
 export const BedIssues = defineIssues('seq.source.bed', {

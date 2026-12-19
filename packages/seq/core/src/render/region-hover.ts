@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a hover over data read by region says (_spec/README.md "Render", Hover texts by region): a pairs bin as its two
+// What a hover over data read by region says (_spec/render-bridges.md "Render", Hover texts by region): a pairs bin as its two
 // bin ranges, its count and its level, never as a pair; a region grid's cell as its bin on each axis and its value (a
 // sparse tile's unlisted cell its `fill`, a NaN "no data", a tile not loaded "loading"); a matrix cell as its item, its
 // sample (the state's name) with its value or genotype, titled by its name or its kind at its extent, `Sample S11 · 0/1 (heterozygous)`, at a coarse level its bin

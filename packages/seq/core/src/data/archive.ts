@@ -24,7 +24,7 @@ import { normalize } from '@molstar/core/repr/schema';
 import { SeqLanguage, SeqValidateOptions } from '../lang/language.js';
 import { ArchiveIssues } from './issues.js';
 
-// Archives over the assets port (_spec/README.md "Data", Archives): a spec with its data files and an index as one zip,
+// Archives over the assets port (_spec/data-formats.md "Data", Archives): a spec with its data files and an index as one zip,
 // read and written with `@molstar/core/util/zip`. An opened archive is a spec and its files; `archiveReader` is the
 // assets port's reader over the files, so a source's `uri` names an entry and is read as any asset is. Bounded before
 // anything is inflated by core's archive bounds (`@molstar/core/data/archive`, `util/_spec/assets.md` §12); the index,

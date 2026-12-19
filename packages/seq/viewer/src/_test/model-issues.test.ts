@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The model's issues as the viewer says them (_spec/README.md "SpecModel", Issues of a pending address):
+// The model's issues as the viewer says them (_spec/models.md "SpecModel", Issues of a pending address):
 // `seq.resolve.length.unknown` of a row wrapping the origin of a cyclic sequence read from a source is held back while
 // the source opens, and gone once its length arrives; one whose source failed is said; `seq.resolve.system.unnamed`
 // (the source opened and names no system after the sequence) is said once it opened.

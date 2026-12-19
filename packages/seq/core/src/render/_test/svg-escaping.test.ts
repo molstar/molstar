@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The SVG backend's escaping (_spec/README.md, Render, Backends; the security bounds): labels, ids, titles, fonts and
+// The SVG backend's escaping (_spec/render-rows.md, Render, Backends; the security bounds): labels, ids, titles, fonts and
 // metadata from a spec or data, hostile as they can be, never become markup: the document parses as XML, holds only
 // the elements the backend writes, and no attribute or text is anything but what was given (a character XML forbids
 // replaced one for one).

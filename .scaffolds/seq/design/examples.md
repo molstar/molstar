@@ -603,7 +603,7 @@ list, `seqx-examples` having no `_spec`) or a fixed rule of the fixtures, checke
 | Decision | Where |
 |---|---|
 | The author's decisions on the data (licences of AlphaFill, the PAE, ANARCI, the variants' sources, the old cases' homes) | design-only: choices of what to record and why, kept in the fixtures' `sources.json` rows |
-| A source's attribution and licence as params of a source node | core › A source's transform |
+| A source's attribution and licence as params of a source node | core/language › A source's transform |
 | `@molstar/io` a devDependency for the record script | examples › Dependencies |
 | The datasets and their views, the showcases, the editing views | design-only: a catalog of what the examples show, plans per slice |
 | Every view runs three ways: Storybook, a quick test, an exported spec | examples › Tests |

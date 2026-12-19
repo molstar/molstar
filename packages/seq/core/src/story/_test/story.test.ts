@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Stories (_spec/README.md "Stories"): a step's state in both forms and as a delta; a plan's channels by kind; sampling
+// Stories (_spec/context.md "Stories"): a step's state in both forms and as a delta; a plan's channels by kind; sampling
 // as properties (the ends exact, monotone, deterministic, reduced motion a cut at the end); the frame's root; the
 // encoder's forms within the chain bound.
 

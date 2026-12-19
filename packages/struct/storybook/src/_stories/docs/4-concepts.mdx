@@ -40,8 +40,8 @@ await plugin.api.data.loadUrl({ url: 'https://files.rcsb.org/download/1cbs.cif' 
 plugin.models.scene.roots.subscribe((roots) => console.log(roots.map((r) => r.label)));
 ```
 
-Specs: `packages/struct/plugin/_spec/README.md › Composition › Built-in features`,
-`packages/struct/plugin/_spec/README.md › Lifecycle`, `packages/struct/plugin/_spec/README.md › Ports`.
+Specs: `packages/struct/plugin/_spec/architecture.md › Composition › Built-in features`,
+`packages/struct/plugin/_spec/architecture.md › Lifecycle`, `packages/struct/plugin/_spec/commands.md › Ports`.
 
 ## Commands and their results
 
@@ -71,8 +71,8 @@ judges and History shows.
 Targets are data too: `'ligand'`, `'A 10-17'`, `'resn REA'`, `'vmd: resname REA'`, `'selection'`, `'@<node>'`. One
 reader turns text into a target, the same for the command menu, a script and a host.
 
-Specs: `packages/struct/plugin/_spec/README.md › Commands`,
-`packages/struct/plugin/_spec/README.md › Commands › Results`, `packages/struct/plugin/_spec/README.md › Targets`.
+Specs: `packages/struct/plugin/_spec/commands.md › Commands`,
+`packages/struct/plugin/_spec/commands.md › Commands › Results`, `packages/struct/plugin/_spec/commands.md › Targets`.
 
 ## Transactions and the history
 
@@ -90,9 +90,9 @@ with Redo to on hover), the load below them.
 
 <Canvas of={Live.CommandsAndUndo} />
 
-Specs: `packages/struct/plugin/_spec/README.md › History`,
-`packages/struct/plugin/_spec/README.md › History › Checkpoint`,
-`packages/struct/plugin/_spec/README.md › History › Step labels`. The stories:
+Specs: `packages/struct/plugin/_spec/commands.md › History`,
+`packages/struct/plugin/_spec/commands.md › History › Checkpoint`,
+`packages/struct/plugin/_spec/commands.md › History › Step labels`. The stories:
 [History › After work and an undo](?path=/story/struct-viewer-history--after-work).
 
 ## The scene and its nodes
@@ -110,8 +110,8 @@ session keep, and the State tree shows them as v5 does.
 Computed properties (secondary structure, symmetry, validation) attach on demand, with a status per structure and a
 cancel.
 
-Specs: `packages/struct/plugin/_spec/README.md › Scene`, `packages/struct/plugin/_spec/README.md › Scene › Kinds`,
-`packages/struct/plugin/_spec/README.md › Loading`, `packages/struct/plugin/_spec/README.md › Properties`. The stories:
+Specs: `packages/struct/plugin/_spec/scene.md › Scene`, `packages/struct/plugin/_spec/scene.md › Scene › Kinds`,
+`packages/struct/plugin/_spec/loading.md › Loading`, `packages/struct/plugin/_spec/scene.md › Properties`. The stories:
 [Scene › One structure](?path=/story/struct-viewer-scene--one-structure),
 [State tree › The page](?path=/story/struct-viewer-statetree--the-page).
 
@@ -131,8 +131,8 @@ Three models, one each, shared by every surface:
 What a click does depends on the mode: in **Interact** a click focuses, in **Select** a click toggles; Cmd/Ctrl+click
 toggles and Shift+click extends in both. Marks (a pane's highlight of its own) are owned, so a pane clears only its own.
 
-Specs: `packages/struct/plugin/_spec/README.md › Selection`, `packages/struct/plugin/_spec/README.md › Focus`,
-`packages/struct/plugin/_spec/README.md › Interaction`. The stories:
+Specs: `packages/struct/plugin/_spec/scene.md › Selection`, `packages/struct/plugin/_spec/scene.md › Focus`,
+`packages/struct/plugin/_spec/tools.md › Interaction`. The stories:
 [Selection › Selected](?path=/story/struct-viewer-selection--selected),
 [Scene › Focused](?path=/story/struct-viewer-scene--focused).
 
@@ -145,8 +145,8 @@ predicted model by its confidence. **Themes** come from one catalog; those not l
 used. **Style layers** (a color, transparency, emissive, a wiggle over a part) sit on top in order, each one step. The
 canvas has a look of its own (lighting, outline, background), part of the scene.
 
-Specs: `packages/struct/plugin/_spec/README.md › Presets`, `packages/struct/plugin/_spec/README.md › Themes › Layers`,
-`packages/struct/plugin/_spec/README.md › Canvas › Look and device`. The stories:
+Specs: `packages/struct/plugin/_spec/session.md › Presets`, `packages/struct/plugin/_spec/session.md › Themes › Layers`,
+`packages/struct/plugin/_spec/events-and-canvas.md › Canvas › Look and device`. The stories:
 [Looks › Preset](?path=/story/struct-viewer-looks--preset),
 [Looks › Color by](?path=/story/struct-viewer-looks--color-by).
 
@@ -161,7 +161,8 @@ said once. Saving and opening load their code at the first save or open.
 Your preferences (the theme, the layout, the device settings, the keys) are not the session's: they are kept per browser
 in the storage port and never travel with a file.
 
-Specs: `packages/struct/plugin/_spec/README.md › Session`,
-`packages/struct/plugin/_spec/README.md › Session › Snapshots`, `packages/struct/plugin/_spec/README.md › Persistence`.
-The stories: [Snapshots › Eight snapshots](?path=/story/struct-viewer-snapshots--eight-snapshots),
+Specs: `packages/struct/plugin/_spec/session.md › Session`,
+`packages/struct/plugin/_spec/session.md › Session › Snapshots`,
+`packages/struct/plugin/_spec/security.md › Persistence`. The stories:
+[Snapshots › Eight snapshots](?path=/story/struct-viewer-snapshots--eight-snapshots),
 [Export › Files](?path=/story/struct-viewer-export--files).

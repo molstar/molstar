@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section of blocks on several systems in the viewer (_spec/README.md "ViewModel", Blocks): its axis is the
+// A section of blocks on several systems in the viewer (_spec/models.md "ViewModel", Blocks): its axis is the
 // section's own units on no system, so a drag-select across blocks selects each block's shown positions on its own
 // system (never the section's units as a system's), a double-click focuses the block under it (its offset in the
 // section), and the cursor crosses into the next block's first position (EC-154, amended).

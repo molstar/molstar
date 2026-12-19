@@ -10,7 +10,7 @@ import { viewLegends } from '../index.js';
 import { renderSvg } from '../render-svg.js';
 import { settle } from './helpers.js';
 
-// A layer's `legend` param (_spec/README.md "Themes", Legends): `none` keys nothing in the legends and the export's band,
+// A layer's `legend` param (_spec/themes-and-queries.md "Themes", Legends): `none` keys nothing in the legends and the export's band,
 // `auto` (and absent) as before; a legend two layers share stays while one of them keys it.
 
 function spec(legend: Record<string, string | undefined>, second: Record<string, string | undefined> = legend) {

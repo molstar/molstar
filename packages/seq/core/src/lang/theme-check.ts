@@ -9,7 +9,7 @@ import { CategoryColumn, isColumn, isNode, type Node, type Value } from '@molsta
 import { isColorSpelling } from '@molstar/seq-core/theme/spelling';
 import { ChannelWords, ClauseKinds, PaletteKinds, ThemeChannels, ThemeForms } from '@molstar/seq-core/theme/forms';
 
-// The checks of a layer's channel slots the description cannot make (_spec/README.md "Themes", Forms; the
+// The checks of a layer's channel slots the description cannot make (_spec/themes-and-queries.md "Themes", Forms; the
 // `seq.lang.theme.*` codes): a value of the channel's kind, colors that read, a scale that exists, edges and stops in
 // order, comparisons within a type (against the column's declared type), nesting within `themeDepth`.
 

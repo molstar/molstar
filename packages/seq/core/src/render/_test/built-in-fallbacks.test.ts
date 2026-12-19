@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Every built-in layer type declares its fallback (_spec/README.md "Resolved view", Layer kinds; extensibility, EC-235):
+// Every built-in layer type declares its fallback (_spec/resolve.md "Resolved view", Layer kinds; extensibility, EC-235):
 // the language's table names one for each (`none` ends the chain), the renderer's built-ins are the table's names, and a
 // view resolves each type's chain as declared.
 

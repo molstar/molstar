@@ -9,7 +9,7 @@ import { findNames, type SourceNameHit } from '@molstar/seq-core/data';
 import { rangesLocation } from '@molstar/seq-core/query';
 import type { SeqViewer } from './viewer.js';
 
-// The locus box's reading (_spec/README.md "Commands", A locus): a host's box calls `goToLocus` with what the reader
+// The locus box's reading (_spec/commands.md "Commands", A locus): a host's box calls `goToLocus` with what the reader
 // typed. The text is a locus first (`chr17:7,668,402-7,687,550`, `17:7668402`, a sequence's name or alias: the
 // `(locus :text …)` form under the section, through the assembly's names rule); a text no sequence is named falls back
 // to the sources' names (`findNames`: a GFF3's `Name`, `ID`, `Alias`, EC-228), its first hit a section shows focused
@@ -46,7 +46,7 @@ function assemblySection(viewer: SeqViewer): string | undefined {
 }
 
 /**
- * Goes to what a locus box's text names (_spec/README.md "Commands", A locus): a locus under `section` (the first
+ * Goes to what a locus box's text names (_spec/commands.md "Commands", A locus): a locus under `section` (the first
  * section of assemblies when absent), else the first item a source finds by that name, its whole extent focused (a
  * jump, a step of the history). `signal` aborts the name search.
  */

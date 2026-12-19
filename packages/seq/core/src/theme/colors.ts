@@ -6,7 +6,7 @@
 
 import { Color } from '@molstar/core/util/color/color';
 
-// A spec's colors (_spec/README.md "Themes", Colors): a hex literal, a token (`token:<name>`), or `light-dark(a, b)`.
+// A spec's colors (_spec/themes-and-queries.md "Themes", Colors): a hex literal, a token (`token:<name>`), or `light-dark(a, b)`.
 // Colors here are 32-bit RGBA (`0xRRGGBBAA`), as the draw lists hold them; Mol*'s are RGB (`0xRRGGBB`).
 
 export { isColorSpelling, parseColor, resolveColor, type TokenTable } from './spelling.js';
@@ -36,7 +36,7 @@ export const Black = 0x000000ff;
 export const White = 0xffffffff;
 
 /**
- * Ink on a fill (_spec/README.md "Themes", Colors: ink follows its fill, 4.5:1): the table's dark or light ink,
+ * Ink on a fill (_spec/themes-and-queries.md "Themes", Colors: ink follows its fill, 4.5:1): the table's dark or light ink,
  * whichever contrasts more; where neither reaches 4.5:1 (a mid-tone fill between inks that are not pure), pure black
  * or white, whichever is higher.
  */

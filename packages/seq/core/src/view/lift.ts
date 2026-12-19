@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's data carried through a map read by region (_spec/README.md "Resolved view", A liftover; EC-212): data over
+// A layer's data carried through a map read by region (_spec/resolve.md "Resolved view", A liftover; EC-212): data over
 // one assembly drawn on a block of another, through a `map` whose runs are a pairs source's rows (`map.source`). No
 // static path joins them (the runs arrive by region, EC-211): the layer is placed with the map and the end of its runs
 // on the block's system, and the render reads the runs by that end before the data along them. Loaded with the genome

@@ -8,7 +8,7 @@
 // Headless bench of one scene of N separate structures (many-fixtures.ts: 1.2k–11.5k atoms each, nothing shared),
 // through a real PluginContext with the default spec: the state tree, the default hierarchy and representation
 // presets, the structure hierarchy manager and the interactivity behaviors. Here the costs are fixed per object
-// (state cell, structure, component, representation, visual), not per atom. Results: .v6/perf-audit/14-many-structures.md.
+// (state cell, structure, component, representation, visual), not per atom.
 //
 // There is no WebGL in Node: `plugin.canvas3d` is a stub that does what Canvas3D does with representations (add,
 // remove, mark the representations of a loci's root, update) but has no scene; it counts the calls that reach the scene, whose cost

@@ -6,7 +6,7 @@
 
 import { abortError, type FindNamesOptions, isAbortError, type NameHit, type OpenedSource } from './protocol.js';
 
-// Finding items by name across the opened sources (_spec/README.md "Data", Names; EC-228): a function over the sources a
+// Finding items by name across the opened sources (_spec/data.md "Data", Names; EC-228): a function over the sources a
 // viewer's source sync holds, not the store's.
 
 /** An opened source and the address its spec gives it. */

@@ -8,7 +8,7 @@ import { IdPattern, type Issue, issueOf } from '@molstar/core/repr/tree';
 import { StructureIssues } from './issues.js';
 import type { EntityType, StructureDescription } from './structure-description.js';
 
-// A structure description checked (_spec/README.md "Seq io", Checked and bounded): every table and every cell read as
+// A structure description checked (_spec/store.md "Seq io", Checked and bounded): every table and every cell read as
 // its type, bounded before anything is sized by it, and what is left keyed by the data's identifiers and ordered by
 // them, so the nodes made from it depend on no row order. A host is code Seq* does not own: what does not read is said
 // (a coded issue at the source) and left out, never thrown.

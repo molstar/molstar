@@ -6,7 +6,7 @@
 
 import { defineIssues } from '@molstar/core/repr/tree';
 
-/** Seq io's codes: a structure description read into nodes (_spec/README.md "Seq io"). */
+/** Seq io's codes: a structure description read into nodes (_spec/store.md "Seq io"). */
 export const StructureIssues = defineIssues('seq.io', {
   'seq.io.structure.columns': {
     severity: 'error',

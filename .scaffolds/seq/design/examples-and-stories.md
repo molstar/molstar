@@ -60,4 +60,4 @@ columns. Each with its headless twin checking the result's location.
 | One story per view, canvas and SVG side by side | design-only: the Storybook's organization, no package spec |
 | Tests per view: built, validated, resolved, laid out, rendered | examples › Tests |
 | Exported JSON specs, not committed | design-only: a script's output, not a package rule |
-| The query language in Features | core › Examples |
+| The query language in Features | core/themes-and-queries › Examples |

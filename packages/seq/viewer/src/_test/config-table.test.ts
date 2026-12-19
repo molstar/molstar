@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The viewer's Configuration table (_spec/README.md "Configuration") against `DefaultViewerConfig`: every item has a
+// The viewer's Configuration table (_spec/commands.md "Configuration") against `DefaultViewerConfig`: every item has a
 // row and every row names an item (rows marked "in `SeqViewerSpec`" are the composition's parts, not config). Why a
 // test: the table was kept by hand and a slice's close found rows missing.
 
@@ -46,7 +46,7 @@ function configItems(config: object, prefix = ''): string[] {
 
 describe('the Configuration table of ViewerConfig', () => {
   it('has a row for every item of DefaultViewerConfig, and names none it lacks', () => {
-    const md = readFileSync(fileURLToPath(new URL('../../_spec/README.md', import.meta.url)), 'utf8');
+    const md = readFileSync(fileURLToPath(new URL('../../_spec/commands.md', import.meta.url)), 'utf8');
     const rows = tableItems(md, /^## Configuration$/);
     const items = configItems(DefaultViewerConfig);
     expect(rows.length).toBeGreaterThan(60);

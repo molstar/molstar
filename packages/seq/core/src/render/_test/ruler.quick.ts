@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ruler's label fit (_spec/README.md "Render", Layer types, `ruler`): majors, then the insertions by priority (the
+// The ruler's label fit (_spec/render-layer-types.md "Render", Layer types, `ruler`): majors, then the insertions by priority (the
 // nearest a drawn major first), each where it clears what is drawn; its scratch kept between layouts, so a fit allocates
 // nothing once warm. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 

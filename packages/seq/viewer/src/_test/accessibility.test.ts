@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Accessibility of the viewer (_spec/README.md "Input", Announcements and Forced colors): the live region says the
+// Accessibility of the viewer (_spec/behaviors.md "Input", Announcements and Forced colors): the live region says the
 // keyboard cursor's place, a hover that rests and a selection's change, one text at a time within a rate limit; forced
 // colors read the system colors into the tokens; the rows' order is reachable from the keyboard.
 

@@ -14,7 +14,7 @@ import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { proteinOnGene } from './fixture.js';
 import { type Frames, installFrames } from './frames.js';
 
-// A drag ends wherever the button is released (_spec/README.md "Input"): the mounts listen on their window while a
+// A drag ends wherever the button is released (_spec/behaviors.md "Input"): the mounts listen on their window while a
 // drag runs, so a release outside the element, a lost button, a blurred window or a hidden document end it, and
 // nothing is left listening afterwards.
 

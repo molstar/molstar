@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Track sizing (_spec/README.md "Render", Track heights): a track of lanes is as tall as its lanes as known (a source's
+// Track sizing (_spec/render-tracks.md "Render", Track heights): a track of lanes is as tall as its lanes as known (a source's
 // grown as they settle, one loading lane while pending) up to `track.maxPx`, past which its lanes scroll inside it
 // with the header and the tracks around in place; an export draws every lane; a ring compacts; a gene model's label
 // with no room floats at the data's left edge; a rows band with no height takes its rows up to `rows.maxPx`.

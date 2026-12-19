@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's color channel as its track compiles it (_spec/README.md "Themes"; "Render", Layer colors): the defaults the
+// A layer's color channel as its track compiles it (_spec/themes-and-queries.md "Themes"; "Render", Layer colors): the defaults the
 // letters, values and ranges types fall back to, a colourless ranges layer's categorical place in its view, the view's
 // theme context (its scales, held domains, the reader's substitution), and the one compile through the layer's kept
 // channels. The layer types and `layerColors` read these, so a structure colored by a track agrees with the track.
@@ -53,7 +53,7 @@ export function rangesColorFallback(colorIndex: number | undefined): ThemeBody {
 }
 
 /**
- * What a layer with no color is colored by (_spec/README.md "Themes", A layer with no color): its key, the data it
+ * What a layer with no color is colored by (_spec/themes-and-queries.md "Themes", A layer with no color): its key, the data it
  * shows (a ring and its detail showing one node: one color) or, for a template's layer, the template's (its instances:
  * one color); undefined for a layer the spec colors or a type that has its own default.
  */

@@ -27,7 +27,7 @@ import { VcfRuntime, vcfRuntime } from '../vcf.js';
 import { memoryAssets, plainRows } from './bed-fixtures.js';
 import { denseVcf, type GeneratedVcf, generateVcf, indexedVcf } from './vcf-fixtures.js';
 
-// VCF by region past level 1 (_spec/README.md "Data", VCF: levels, the matrix): levels listed from the index's bytes (a
+// VCF by region past level 1 (_spec/data-formats.md "Data", VCF: levels, the matrix): levels listed from the index's bytes (a
 // dense and a sparse generated file), each tile's read cost the index's; a region read equal to the whole read clipped
 // at every level (items tiles and densities counted exactly); the matrix's genotype classes and values against a
 // reference reading of the same text (EC-220: uncalled 255; EC-222: a long deletion one item across the SNVs it

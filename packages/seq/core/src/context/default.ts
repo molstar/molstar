@@ -11,7 +11,7 @@ import { BuiltInNavigatorPictures } from '@molstar/seq-core/render/navigator-pic
 import { BuiltInSearchRegistry } from '@molstar/seq-core/search/entries';
 import { composeSeqContext, type SeqContext, type SeqContextSpec, type SeqRegistryEntry } from './context.js';
 
-// The default headless composition (_spec/README.md "Context"): the core's layer types and layouts listed before the
+// The default headless composition (_spec/context.md "Context"): the core's layer types and layouts listed before the
 // spec's own registry, and its navigators in the SVG export. A smaller composition calls `composeSeqContext` with its
 // own list and bundles only that.
 
@@ -23,7 +23,7 @@ export const BuiltInRenderRegistry: readonly SeqRegistryEntry[] = [
     type,
   })),
   ...Object.values(BuiltInLayouts).map((layout) => ({ kind: 'layout' as const, layout })),
-  // the navigators' pictures (_spec/README.md "Render", Navigators): the axis, the tracks small, the bands, the rows
+  // the navigators' pictures (_spec/render-layout.md "Render", Navigators): the axis, the tracks small, the bands, the rows
   ...Object.values(BuiltInNavigatorPictures).map((picture) => ({ kind: 'navigator-picture' as const, picture })),
 ];
 

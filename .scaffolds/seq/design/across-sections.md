@@ -493,48 +493,48 @@ Built (the fifth slice): LA, LA2, LA3, LA4 (bridges, grids over two sections, ca
 
 | Decision | Where |
 |---|---|
-| Whose each choice is: which sections a spec param, drawing a preset, gestures the viewer's | core › Render |
-| A new kind `bridge` under `view`, layers only (Decided 1, 2) | core › Language › Assemblies › Bridges |
-| Sides neighbours in the stack, rows only; the errors | core › The pass is lazy and composed |
-| Its layers `pairs`; another type its fallback (`seq.view.bridge.layer`); `scope: 'bridge'` internal (Decided 16) | core › Layer types |
-| Its data: pairs, or a segments map read as pairs (Decided 6) | core › Language › Assemblies › Bridges |
-| Which systems: ends by the side showing them, `a` to `a`, `mirror`; no path (`seq.render.bridge.unplaced`) | core › Which side an end is on |
-| A reader without bridges leaves the bridge out, its sides stacked | core › The pass is lazy and composed |
-| Placed after its sides; its room; the key a pan of one side relays that side and the bridge | core › Laid out after its sides |
-| Lazy, all but the language and the resolved view | core › The bands' room |
+| Whose each choice is: which sections a spec param, drawing a preset, gestures the viewer's | core/render › Render |
+| A new kind `bridge` under `view`, layers only (Decided 1, 2) | core/language › Language › Assemblies › Bridges |
+| Sides neighbours in the stack, rows only; the errors | core/resolve › The pass is lazy and composed |
+| Its layers `pairs`; another type its fallback (`seq.view.bridge.layer`); `scope: 'bridge'` internal (Decided 16) | core/render-layer-types › Layer types |
+| Its data: pairs, or a segments map read as pairs (Decided 6) | core/language › Language › Assemblies › Bridges |
+| Which systems: ends by the side showing them, `a` to `a`, `mirror`; no path (`seq.render.bridge.unplaced`) | core/render-bridges › Which side an end is on |
+| A reader without bridges leaves the bridge out, its sides stacked | core/resolve › The pass is lazy and composed |
+| Placed after its sides; its room; the key a pan of one side relays that side and the bridge | core/render-bridges › Laid out after its sides |
+| Lazy, all but the language and the resolved view | core/render-bridges › The bands' room |
 | Height by drag (the resize grip) | design-only: not built (the design's Built note) |
-| A layer of scope `bridge` with its context | core › Laid out after its sides |
-| An end's x: off the window clamped, in a hidden stretch at the break, a stub with no place | core › An end's x |
-| A ribbon's shape, corresponding positions, the twist by geometry | core › A ribbon joins corresponding positions |
-| Width at least `ribbons.minPx`; `shape: line`; blocks merged under a pixel | core › An alignment's blocks merge under a pixel |
-| Fill, order, colour by the `a` side's block | core › A ribbon |
-| A ribbon's `orientation` field; a bridge's layers keyed in the view's legends | viewer › Its legend |
-| Each side reads its own view at its own level; drawn once by ownership (Decided 8, 17) | core › sided source |
+| A layer of scope `bridge` with its context | core/render-bridges › Laid out after its sides |
+| An end's x: off the window clamped, in a hidden stretch at the break, a stub with no place | core/render-bridges › An end's x |
+| A ribbon's shape, corresponding positions, the twist by geometry | core/render-bridges › A ribbon joins corresponding positions |
+| Width at least `ribbons.minPx`; `shape: line`; blocks merged under a pixel | core/render-bridges › An alignment's blocks merge under a pixel |
+| Fill, order, colour by the `a` side's block | core/render-bridges › A ribbon |
+| A ribbon's `orientation` field; a bridge's layers keyed in the view's legends | viewer/commands › Its legend |
+| Each side reads its own view at its own level; drawn once by ownership (Decided 8, 17) | core/render-bridges › sided source |
 | The items gate per side after ownership | design-only: not built (core spec, Bridges, "Not built") |
-| Bins in a bridge: opacity by weight; one cull past `pairs.maxArcs` | core › A ribbon |
-| Pending: the hatch along a side's edge | core › sided source |
-| The hit, closed form; the hit is the drawn run (Decided 18) | core › The hit, closed form |
-| Hover a ribbon; ribbons lit by a hovered or selected position; the card | viewer › A ribbon's card |
-| Select a ribbon (click, Shift, Cmd/Ctrl) | viewer › Input |
+| Bins in a bridge: opacity by weight; one cull past `pairs.maxArcs` | core/render-bridges › A ribbon |
+| Pending: the hatch along a side's edge | core/render-bridges › sided source |
+| The hit, closed form; the hit is the drawn run (Decided 18) | core/render-bridges › The hit, closed form |
+| Hover a ribbon; ribbons lit by a hovered or selected position; the card | viewer/commands › A ribbon's card |
+| Select a ribbon (click, Shift, Cmd/Ctrl) | viewer/behaviors › Input |
 | A ribbon's double-click focusing each side | design-only: not built (the design's Built note) |
-| `bridge.selectAcross` (Decided 10) | viewer › `bridge.selectAcross` |
+| `bridge.selectAcross` (Decided 10) | viewer/commands › `bridge.selectAcross` |
 | The bridge menus | design-only: not built (the design's Built note) |
-| The cursor across a bridge (Decided 9) | viewer › The cursor across a band |
-| ARIA words | viewer › ARIA words |
-| No follow across a bridge; `lock: px`; one closure moves each section once (Decided 7, 19) | viewer › One move a section a gesture |
-| A drag or wheel over the band moves both | viewer › The band's pointer |
+| The cursor across a bridge (Decided 9) | viewer/commands › The cursor across a band |
+| ARIA words | viewer/commands › ARIA words |
+| No follow across a bridge; `lock: px`; one closure moves each section once (Decided 7, 19) | viewer/commands › One move a section a gesture |
+| A drag or wheel over the band moves both | viewer/commands › The band's pointer |
 | `bridge.pointer` (`none`) | design-only: not built (the design's Built note) |
-| `bridge.align` | viewer › `bridge.align` |
-| A liftover from the nodes; runs read by either side; many to one | core › A liftover |
+| `bridge.align` | viewer/commands › `bridge.align` |
+| A liftover from the nodes; runs read by either side; many to one | core/render-bridges › A liftover |
 | `mapSummary` and the `liftover()` builder deferred (Decided 15) | design-only: deferred |
-| A grid over two sections of blocks; a block pair at the coarser axis' level | core › Over two sections of blocks |
-| A dot plot of two genomes | core › The pairs layer |
-| Categorical grid axes: rows systems, `member_order`, chrome, mixed and moved (Decided 14) | core › Resolved view › Categorical axes |
-| Ribbons in a bridge only; ribbons on a ring RN's; inside one row an extension's | core › A ribbon |
+| A grid over two sections of blocks; a block pair at the coarser axis' level | core/resolve › Over two sections of blocks |
+| A dot plot of two genomes | core/render-bridges › The pairs layer |
+| Categorical grid axes: rows systems, `member_order`, chrome, mixed and moved (Decided 14) | core/resolve › Resolved view › Categorical axes |
+| Ribbons in a bridge only; ribbons on a ring RN's; inside one row an extension's | core/render-bridges › A ribbon |
 | Tracks beside a grid (Decided 13) | design-only: deferred (sections side by side) |
-| Export: a bridge a group, its ribbons paths | core › Bridges › Export |
-| The language (`bridge`, `pairs.shape`, a map as data, `follow_y`, rows axes; Decided 12) | core › Language › Assemblies › Bridges |
-| The configuration items | core › Render |
+| Export: a bridge a group, its ribbons paths | core/render-bridges › Bridges › Export |
+| The language (`bridge`, `pairs.shape`, a map as data, `follow_y`, rows axes; Decided 12) | core/language › Language › Assemblies › Bridges |
+| The configuration items | core/render › Render |
 | Precedents, the interaction cells, the defaults' pictures | design-only: intent |
 
 ## Tensions

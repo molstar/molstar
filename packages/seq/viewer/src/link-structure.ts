@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seq-viewer/link-structure (_spec/README.md "Structure link"): the wiring between a viewer and a structure
+// @molstar/seq-viewer/link-structure (_spec/commands.md "Structure link"): the wiring between a viewer and a structure
 // viewer a host translates for (its `side`, plain data): the host link (`linkHost`, "Host link") over one map, a
 // Location to targets on units and back, through `@molstar/seq-core/structure`. No behavior, no port: a host that never
 // calls it carries none of it.
@@ -44,7 +44,7 @@ export interface LinkStructureOptions extends LinkHostOptions {
 }
 
 /**
- * The structure link's map (_spec/README.md "Structure link"): a Location onto units through `toUnits` (the link's
+ * The structure link's map (_spec/commands.md "Structure link"): a Location onto units through `toUnits` (the link's
  * `complexes` and `ligand`, the direction's limits), units onto Seq*'s systems through `fromUnits` (a unit's atoms
  * kept where its atoms form is shown), the echo test by `locationsEqual`.
  */
@@ -88,7 +88,7 @@ export function structureMap(
 }
 
 /**
- * Links a viewer to a structure viewer's side both ways (_spec/README.md "Structure link"): `linkHost` over
+ * Links a viewer to a structure viewer's side both ways (_spec/commands.md "Structure link"): `linkHost` over
  * `structureMap`; returns the disposer. The disposer, the side's `signal` or the viewer retiring clears both ends once
  * (`highlight(null)`, `select(null)` for the directions sent, the link's hover dropped) and ends the link.
  */

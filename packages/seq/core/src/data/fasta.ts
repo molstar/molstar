@@ -18,7 +18,7 @@ import {
 } from './protocol.js';
 import { SourceOpenError } from './seq-runtime.js';
 
-// FASTA with its index (_spec/README.md "Data", FASTA): a runtime of the protocol. The file is read whole (range reads
+// FASTA with its index (_spec/data.md "Data", FASTA): a runtime of the protocol. The file is read whole (range reads
 // wait for the formats that need them); with an index (`.fai`: name, length, offset, bases a line, bytes a line) the
 // records are found by it, after it is checked against the file, so a stale or malformed index is refused, never read
 // past. Without one, the index is built from the file. Offsets count bytes: a file that is not ASCII is refused.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The values layer's reference lines (_spec/README.md "Render", Layer types, `values`; EC-217): a hairline at a value
+// The values layer's reference lines (_spec/render-layer-types.md "Render", Layer types, `values`; EC-217): a hairline at a value
 // through the layer's own scale, over the data and under the hover, never hit; outside a closed domain not drawn and
 // said once, inside an open one part of it; its label at the well's right end; the accessible words.
 

@@ -9,7 +9,7 @@ import { FormatTemplate } from '@molstar/core/util/string-format';
 import { followRef, refText, TooltipDefaults, type TooltipSchema } from '@molstar/seq-core/lang';
 import { tooltipNodes } from '@molstar/seq-core/resolve/tooltip-tables';
 
-// A view's tooltips resolved (_spec/README.md "Resolved view", Tooltips): tier 1, references and the parsed template,
+// A view's tooltips resolved (_spec/resolve.md "Resolved view", Tooltips): tier 1, references and the parsed template,
 // never rows. `views`' tooltips before the view's own, each in spec order. By data: the data node or the layer `on`
 // names (a ref standing for one followed); by range: the addresses `on` names, or a table at the tooltip's address
 // (a `ranges` table the store's, an `address` or MVS table read whole by the reader that shows it).

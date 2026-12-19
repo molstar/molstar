@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ruler layer (_spec/README.md "Render", Layer types): labels at steps of 1, 2, 5 × 10ⁿ that never overlap and are
+// The ruler layer (_spec/render-layer-types.md "Render", Layer types): labels at steps of 1, 2, 5 × 10ⁿ that never overlap and are
 // each a position of the numbering, insertion labels as minor ticks with room only, a reversed axis counting down, the
 // numbering a spec param, the unknown one reported and the ordinal one used; `units: bases` in bp, kb or Mb by the step,
 // the canvas's labels the export's.

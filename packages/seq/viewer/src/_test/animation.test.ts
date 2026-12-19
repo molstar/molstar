@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The animation port's default adapter (_spec/README.md "Ports", Animation): one frame callback at a time, however
+// The animation port's default adapter (_spec/composition.md "Ports", Animation): one frame callback at a time, however
 // requests are made from inside its tick (a plan's `done` starting the next, a `progress` requesting another).
 
 import { State } from '@molstar/core/reactive';

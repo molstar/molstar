@@ -565,6 +565,6 @@ foundations additions marked built above; the mocks are built from the patterns.
 
 | Decision                                                              | Where                                                                    |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words | viewer › Visual language                                                 |
-| The lint-able subset                                                  | viewer › Visual language › Lint                                          |
+| Labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words | viewer/panels › Visual language                                                 |
+| The lint-able subset                                                  | viewer/panels › Visual language › Lint                                          |
 | Foundations additions                                                 | design-only: `@molstar/ui`'s foundations spec, decided there          |

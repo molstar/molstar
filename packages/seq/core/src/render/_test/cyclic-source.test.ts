@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A cyclic sequence whose letters come from a source (_spec/README.md "Resolve", Systems): once the source is open its
+// A cyclic sequence whose letters come from a source (_spec/resolve.md "Resolve", Systems): once the source is open its
 // coverage's length is the model's, so a ring and the linear detail following it across the origin, inline rows that
 // wrap the origin and a GFF3 row that ends past the length are drawn as they are over the same letters inline.
 

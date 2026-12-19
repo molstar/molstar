@@ -3,7 +3,7 @@
 `@molstar/core` (`packages/core`) is Mol\*'s base layer, under every other package; its `repr` folder is the tree core
 every language on it is spelled in. `.scaffolds/core/` is its instance of the principles package, and this README is
 the manifest the `principles-router` skill reads. It governs `packages/core/` (its code, `_spec/` folders and tests)
-and `.scaffolds/core/`; the rest of the repository follows its root `AGENTS.md` and `.v6/`, which win where both speak
+and `.scaffolds/core/`; the rest of the repository follows its root `AGENTS.md`, which wins where both speak
 about the same thing. The changes it makes to `repr`'s composers (Seq\*, Struct\*'s plugin, `@molstar/io`) follow
 those packages' own scaffolds and specs.
 
@@ -83,9 +83,9 @@ them.
   (`itWithin`), the shared harness's guards by hand at checkpoints; a path a design names has its row in the plan's
   Measurements before the lane that changes it.
 - **New in v6, never released** {#repr-unreleased}: `@molstar/core/repr` has no v5 counterpart, so a change to it is
-  no break: nothing goes into `.v6/plans/breaking-v6-changes.md`, no shim or deprecated alias is kept, and its composers
+  no break: nothing goes into the migration notes (`.changelogs/`), no shim or deprecated alias is kept, and its composers
   (Seq\*, Struct\*'s plugin, `@molstar/io`, `cli/seq-render`) move in the same change. An API change is still a design
-  decision, agreed in its design; a user-facing addition gets its `.v6/changelogs/` entry. Why: the authors,
+  decision, agreed in its design; a user-facing addition gets its `.changelogs/unreleased/` entry. Why: the authors,
   2026-12-08, slice-1's Gate 0: "agree the rest as recommended".
 - **No mocks, no novice pass**: core draws nothing; a design's examples are compiled types and conformance cases, and
   `## Defaults` is cut where nothing is drawn (the defaults-designed check reads Consequences for drawn words).

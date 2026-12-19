@@ -11,7 +11,7 @@ import type {
   HeaderPartsPortFactory,
 } from './header-entries.js';
 
-// The headers' DOM adapters (_spec/README.md "Ports", Header menu and Header parts): what the default spec names is a
+// The headers' DOM adapters (_spec/composition.md "Ports", Header menu and Header parts): what the default spec names is a
 // thin port; its DOM (`@molstar/ui`'s context menu, buttons and icons: `header-menu-dom.ts`, `header-parts-dom.ts`) is
 // a lazy chunk loaded at the menu's first open and at a host's first parts, as the mmCIF runtime is. Why: the hover
 // path's slots and chips are drawn on the canvas; the menu's DOM is needed only once someone asks for it.

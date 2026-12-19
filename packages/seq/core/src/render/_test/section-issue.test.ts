@@ -5,7 +5,7 @@
  */
 
 // A section placed nowhere that says why (an issue at its address: its `of` names no system) is one row naming its
-// issue, never a blank well per track (_spec/README.md "Render", Tracks layout, Empty tracks; the empty-well rule); a
+// issue, never a blank well per track (_spec/render-tracks.md "Render", Tracks layout, Empty tracks; the empty-well rule); a
 // section still waiting for its source says nothing (pending). The canvas's draw lists and the SVG say the same.
 
 import type { Node } from '@molstar/core/repr/tree';

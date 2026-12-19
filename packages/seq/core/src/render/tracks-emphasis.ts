@@ -15,7 +15,7 @@ import { partOn, rectOver } from './marks.js';
 import type { SeqTokens } from './tokens.js';
 import type { SectionLayout, ViewLayout } from './tracks-types.js';
 
-// The view's emphasis marks (_spec/README.md "Render", Emphasis): the highlights' tints, bands and outlines in
+// The view's emphasis marks (_spec/render.md "Render", Emphasis): the highlights' tints, bands and outlines in
 // stripes, the selection's tint and outline, the hover carried from a linked section and the keyboard cursor, a box at
 // a time on a strip's axis.
 
@@ -98,7 +98,7 @@ export function drawSectionEmphasis(
 }
 
 /**
- * The hover on its own section where its layer drew no mark of its own (_spec/README.md "Render", Emphasis, The hover
+ * The hover on its own section where its layer drew no mark of its own (_spec/render.md "Render", Emphasis, The hover
  * contract): a ruler, a density strip's bin, a matrix's or a pairs layer's cell, an empty band's position. The view
  * draws what the hover covers as it draws one carried from a linked section (the ring's and the row's position box
  * alike), so every hover answers with a mark wherever its layer drew none.
@@ -200,7 +200,7 @@ function paintRanges(out: PassWriter, axis: AxisTransform, box: Box, part: Locat
       // a run's ends that are no real end are cut (on the screen's sides: a reversed axis's start on the right)
       const open = Paint[5];
       // a narrow piece widened about its middle to the least width, inside the axis's span; a run cut by the stripes
-      // keeps its extent (_spec/README.md "Render", Emphasis, A band's least width)
+      // keeps its extent (_spec/render.md "Render", Emphasis, A band's least width)
       const min = Paint[6];
       if (min > 0 && open === 0 && x1 - x0 < min) {
         const lo = axis.x0;
@@ -350,7 +350,7 @@ function drawProjectedHover(
   Paint[0] = NoColor;
   Paint[1] = ((hover & 0xffffff00) | Math.round(Math.max(0, Math.min(1, a)) * 255)) >>> 0;
   Paint[2] = config.outline.hover;
-  // every emphasis a squircle (_spec/README.md "Render", Shapes): round where it really ends
+  // every emphasis a squircle (_spec/render.md "Render", Shapes): round where it really ends
   Paint[3] = 1;
   Paint[4] = config.emphasis.hoverOffset;
   Paint[5] = 0;
@@ -373,7 +373,7 @@ class MarkBox implements HitMark {
 const HoverMark: HitMark = new MarkBox();
 
 /**
- * The hover of an item of an extension's layer type (_spec/README.md "Render", Emphasis): the outline around the mark
+ * The hover of an item of an extension's layer type (_spec/render.md "Render", Emphasis): the outline around the mark
  * the type reports (`LayerType.mark`), `emphasis.hoverOffset` outside it and concentric (its radius plus the offset),
  * in the hover ink, as a built-in's hover looks. Round on the sides the view does not cut, square where the mark meets
  * the strip's edge. Nothing allocated: the mark is written into one reused box.
@@ -454,7 +454,7 @@ let HList!: readonly EmphasisHighlight[];
 let HConfig!: RenderConfig;
 
 /**
- * The highlight channels on a box, in order (_spec/README.md "Render", Emphasis): where one channel alone lights a
+ * The highlight channels on a box, in order (_spec/render.md "Render", Emphasis): where one channel alone lights a
  * position it takes the whole band; where several do, the band is split into equal stripes, one a channel present, in
  * channel order, at most `emphasis.highlightStripes` (the rest share the last one). A channel's `style` is drawn in its
  * stripe: `tint` (its color at `emphasis.highlightTint`) or `band` (a bar along the stripe's foot); an `outline` takes

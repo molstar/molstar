@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A regular expression's search (_spec/README.md "Search", Regular expressions): a subset of POSIX ERE read here (letters,
+// A regular expression's search (_spec/context.md "Search", Regular expressions): a subset of POSIX ERE read here (letters,
 // `.`, classes, groups, alternation, `?`, `*`, `+`, counted repeats, `^` and `$` at the ends, `\` to take a character
 // literally), compiled to a Glushkov automaton (one state a letter position, no ε-moves) and simulated bit-parallel
 // (Navarro and Raffinot's tables: a table a byte of the state). Never backtracking: a pattern is untrusted, and the cost

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The matrix layer (_spec/README.md "Render", The matrix layer): states as rows in the band, items at their own
+// The matrix layer (_spec/render-bridges.md "Render", The matrix layer): states as rows in the band, items at their own
 // extents (a long deletion solid, drawn under the short items, EC-222), missing values transparent (EC-220), coarse bins
 // as image tiles, pending across the band before its tiles land (EC-169), a cell hit as its item and state.
 

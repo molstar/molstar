@@ -12,7 +12,7 @@ import { narrowColumns, overviewWidth } from '../narrow.js';
 import type { RowsLay } from '../rows.js';
 import { settle } from './helpers.js';
 
-// A narrow frame (_spec/README.md "Render", A narrow frame): the vertical overview narrows 96 → 48 px and hides below
+// A narrow frame (_spec/render-layout.md "Render", A narrow frame): the vertical overview narrows 96 → 48 px and hides below
 // a 160 px plot, then the label column shrinks to its floor and the tree collapses, then the plot keeps its floor and
 // the frame scrolls (`minWidth`); a wide frame keeps every column.
 

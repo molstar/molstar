@@ -16,7 +16,7 @@ import type { SeqData } from './seq-format.js';
 import { openSeq } from './seq-runtime.js';
 import { RealClock, type StoreClock } from './store.js';
 
-// Asynchronous sources (_spec/README.md "Data", Asynchronous sources): a source whose every answer comes after a delay
+// Asynchronous sources (_spec/data.md "Data", Asynchronous sources): a source whose every answer comes after a delay
 // on a clock, the store's `StoreClock` (real timers by default, a fake one in tests, so a test never waits). It is the
 // synthetic by-region source of tests and stories: `seq` data answered as a remote source would answer it.
 

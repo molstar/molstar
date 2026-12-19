@@ -270,7 +270,7 @@ function overlaps(cells: Float64Array, i: number, boxes: Float64Array, o: number
 const MaxReachedTests = 256;
 
 /**
- * The instances to splat (perf-audit 13/P1, `.v6/perf-audit/13-large-scale.md`): an instance whose layer is non-zero
+ * The instances to splat (a large-scale performance fix): an instance whose layer is non-zero
  * ("reached", `isReached`), and an instance whose cells overlap the cells of a reached one. The region, where the
  * accumulators are, is the box of the reached instances' cells, clamped to the grid. `vertexBox` holds the untransformed
  * vertices; the grid is at `min`, `scaleFactor` cells per unit, `gridDim` cells.

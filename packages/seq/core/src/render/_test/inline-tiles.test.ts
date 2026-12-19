@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Inline data over a long system (_spec/README.md "Data", The seq format; "Render", Data): an inline ranges node is
+// Inline data over a long system (_spec/data.md "Data", The seq format; "Render", Data): an inline ranges node is
 // served at the level whose one tile covers its system too, so a frame at the fit of 83 Mb reads a tile of it, not
 // 81,307 at level 1; a reader past the store's bound on a want's tiles builds no key a tile and is pending, never empty.
 

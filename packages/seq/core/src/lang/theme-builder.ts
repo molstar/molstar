@@ -6,7 +6,7 @@
 
 import { isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 
-// The builder's theme forms (_spec/README.md, Language builder): `theme.field('label')`, `theme.scheme('zappo')`,
+// The builder's theme forms (_spec/language.md, Language builder): `theme.field('label')`, `theme.scheme('zappo')`,
 // rules and palettes as nodes of `seq.theme`, written into a layer's channel slots. A `field` form over inline data
 // lists the column's values (`list`, true by default) when the layer is added: the order is written, not inferred.
 

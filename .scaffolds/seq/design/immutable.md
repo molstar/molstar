@@ -280,9 +280,9 @@ of the four the check reads), so their rows say where there.
 
 | Decision | Where |
 |---|---|
-| `repr` uses the collections only behind an interface, once measured; nodes keep their plain shape | repr-patches › The ref index |
-| The ref index on plain `Map`s, derived by node identity; the trie not needed at 10,000 refs | repr-patches › The ref index |
-| The child index: a native `Map` cached per children array past 8 children | repr › The child index |
+| `repr` uses the collections only behind an interface, once measured; nodes keep their plain shape | design-only: `repr`'s ref index is an internal seam behind `RefIndex`, no contract a caller reads |
+| The ref index on plain `Map`s, derived by node identity; the trie not needed at 10,000 refs | design-only: `repr`'s ref index is an internal seam behind `RefIndex`, no contract a caller reads |
+| The child index: a native `Map` cached per children array past 8 children | repr › A lookup by id |
 | The address index and `ValueKeys` dropped; `diff`'s and `merge3`'s maps native | design-only: what was not built |
 | CHAMP maps and sets, the flat threshold (16), collision nodes | immutable › 2. The collections |
 | Ordered maps and sets, the vector | immutable › 2. The collections |

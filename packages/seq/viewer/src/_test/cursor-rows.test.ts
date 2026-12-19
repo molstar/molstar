@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The keyboard cursor's rows (_spec/README.md "Behaviors", Cursor), headless on a fake clock: ↑ ↓ step display rows
+// The keyboard cursor's rows (_spec/behaviors.md "Behaviors", Cursor), headless on a fake clock: ↑ ↓ step display rows
 // (the pinned band to the scrolled rows shown, a summary row one stop; from a section's other tracks or the section
 // above onto its rows), Page Up and Page Down a page of rows with the band, Cmd/Ctrl+↑ ↓ the first and the last row,
 // ← from the first column onto the header and → back, Shift+arrows the block and Cmd/Ctrl+Shift a new one, Space a

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Declared numberings in the viewer (core _spec/README.md, Language, Numberings; _spec/README.md "Input",
+// Declared numberings in the viewer (core _spec/language.md, Language, Numberings; _spec/behaviors.md "Input",
 // Announcements; "AddressModel"): a hover that rests says the position's label in the numbering the section's ruler
 // shows, an address in a numbering is followed, a copied address is printed in the numbering asked; and the ruler's
 // labels drawn on the canvas are the SVG's.

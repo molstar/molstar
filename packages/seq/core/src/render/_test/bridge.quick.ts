@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge's allocation targets (_spec/README.md "Render", Bridges): a warm draw of 4,096 ribbons and a warm hover (the
+// A bridge's allocation targets (_spec/render-bridges.md "Render", Bridges): a warm draw of 4,096 ribbons and a warm hover (the
 // hovered ribbon at full opacity, the ribbons at a hovered position lit) allocate nothing; a ribbon's hit allocates no
 // hit object. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 

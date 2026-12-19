@@ -6,7 +6,7 @@
 
 import type { GridDense, GridTable } from './protocol.js';
 
-// Grid levels (_spec/README.md "Data", Summaries): a grid read whole once, summarized at factor 2 a side (square
+// Grid levels (_spec/data.md "Data", Summaries): a grid read whole once, summarized at factor 2 a side (square
 // levels), `sum` or `mean` as its coverage's `aggregate` (NaN not counted: a cell with no value below is NaN); a tile
 // cut from a level; a served tile transposed for its mirror; the whole-assembly level assembled from the blocks'.
 

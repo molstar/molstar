@@ -192,10 +192,10 @@ with links, unsafe and unknown links; the mock retired). **Precedent**: a story 
 
 | Decision                                | Where                     |
 | --------------------------------------- | ------------------------- |
-| The dialect, `readLink`, the link table | plugin › Markdown         |
-| Links run commands with origin `link`   | plugin › Commands › Links |
-| Audio                                   | plugin › Models › Audio   |
-| The host, renderers, typesetting        | viewer › Markdown         |
+| The dialect, `readLink`, the link table | plugin/session › Markdown         |
+| Links run commands with origin `link`   | plugin/commands › Commands › Links |
+| Audio                                   | plugin/commands › Models › Audio   |
+| The host, renderers, typesetting        | viewer/selection › Markdown         |
 
 ## Features
 

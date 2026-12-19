@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Sampling a plan (_spec/README.md "Stories", Sampling): pure, deterministic, allocation-free once warm (a plan's frame
+// Sampling a plan (_spec/context.md "Stories", Sampling): pure, deterministic, allocation-free once warm (a plan's frame
 // is kept and written again), the same function for the viewer's port, scrubbing and the headless export. What a frame
 // shows over the shown state (`frameRoot`, `frameView`) is made from it, never committed.
 

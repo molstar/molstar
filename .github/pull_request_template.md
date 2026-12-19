@@ -4,7 +4,7 @@
 
 ## Actions
 
-- [ ] Added description of changes to the `[Unreleased]` section of `CHANGELOG.md`
+- [ ] Added an entry file to `.changelogs/unreleased/` (see `.changelogs/AGENTS.md`)
 - [ ] Updated headers of modified files
 - [ ] Added my name to `package.json`'s `contributors`
 - [ ] (Optional but encouraged) Improved documentation in `docs`

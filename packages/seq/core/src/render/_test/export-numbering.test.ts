@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A headless export of a ruler in a numbering read from a file, on letters read from a file (_spec/README.md "Render",
+// A headless export of a ruler in a numbering read from a file, on letters read from a file (_spec/render-rows.md "Render",
 // Export; Numberings from a source): the export opens the numbering's source although no layer's data names it, so the
 // ruler draws its labels. Before, the source was never opened (the ruler's want waits for an open source) and the
 // export said it settled with no tick drawn.

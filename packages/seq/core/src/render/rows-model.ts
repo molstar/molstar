@@ -7,7 +7,7 @@
 import type { TreeRead } from '@molstar/seq-core/data/alignment-readers';
 import type { MeasureEntry, ThemeDatum } from '@molstar/seq-core/theme/index';
 
-// The rows' model (_spec/README.md "Render", The rows layer): what the rows layer and its readers (the viewer's
+// The rows' model (_spec/render-rows.md "Render", The rows layer): what the rows layer and its readers (the viewer's
 // commands, a navigator) compute from an alignment without drawing: its clades (a tree's nodes over its rows), the
 // display rows (an order over the rows, folded clades as one row, pinned rows in a band at the top, hidden rows out),
 // the column measures registered for themes, a clade's summary and the profile. Pure; arrays sized by the row count are
@@ -112,7 +112,7 @@ export function buildClades(tree: TreeRead, leafRow: Int32Array, rows: number): 
   for (let r = 0; r < rows; r++) if (rowLeaf[r] < 0) order[at++] = r;
   const leafLabel = (k: number) => tree.label[tree.leaves[k]] ?? '';
   // a node's id names its clade where it is unique in the tree and not a number (a support value, `((A,B)95,(C,D)95)`,
-  // names no clade): else its first and last leaves (_spec/README.md "Render", The rows layer, Clades)
+  // names no clade): else its first and last leaves (_spec/render-rows.md "Render", The rows layer, Clades)
   const uses = new Map<string, number>();
   for (let n = 0; n < nodes; n++) {
     const l = tree.label[n];
@@ -410,7 +410,7 @@ export function consensus(held: HeldCells, rows: ArrayLike<number>, out: Uint8Ar
   return out;
 }
 
-/** The column measures of a held alignment (_spec/README.md "Render", Column measures), computed once, kept by version. */
+/** The column measures of a held alignment (_spec/render-rows.md "Render", Column measures), computed once, kept by version. */
 export interface ColumnMeasures {
   /** The most frequent letter's share a column (gaps left out of both counts with `gaps: ignore`). */
   readonly share: Float32Array;
@@ -419,7 +419,7 @@ export interface ColumnMeasures {
   /** One value a row: identity to the reference row, else its non-gap share (what a navigator draws, `rowsValue`). */
   readonly rowsValue: Float32Array;
   /**
-   * The per-row measures a row column reads (_spec/README.md "Render", Row columns): each row's residues (`length`,
+   * The per-row measures a row column reads (_spec/render-rows.md "Render", Row columns): each row's residues (`length`,
    * inserts counted), gaps (`gaps`: its `-`, an insert column's `.` none), and identity to the reference row
    * (`identity`: the same residues over the columns where either has one, a gap against a residue a mismatch, gap
    * against gap and an insert on either side left out; NaN without a reference or with no such column).
@@ -623,7 +623,7 @@ export function logoHeights(
   return out;
 }
 
-// ---- row columns (_spec/README.md "Render", The rows layer, Row columns) ----
+// ---- row columns (_spec/render-rows.md "Render", The rows layer, Row columns) ----
 
 /** How a row column draws its value. */
 export type RowColumnAs = 'text' | 'number' | 'bar' | 'chip';

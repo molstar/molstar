@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A ring and its linear detail through the ViewModel (_spec/README.md "ViewModel", Viewports: a cyclic viewport wraps):
+// A ring and its linear detail through the ViewModel (_spec/models.md "ViewModel", Viewports: a cyclic viewport wraps):
 // the ring's window round the origin, never clamped at the total; the detail following it over the origin in two
 // pieces; a pan or a zoom asked of the detail moving the ring's window (`follow.followerMoves: lead`, EC-114); a ring
 // following a detail; a rotated linear view panned across its origin.

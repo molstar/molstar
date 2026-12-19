@@ -12,7 +12,7 @@ import { LightTokens } from '../tokens.js';
 import { drawMarkOutline } from '../tracks-emphasis.js';
 import { DefaultRenderConfig } from '../config.js';
 
-// The outline of an extension's hovered mark (_spec/README.md "Render", Emphasis): outside the mark by the hover's
+// The outline of an extension's hovered mark (_spec/render.md "Render", Emphasis): outside the mark by the hover's
 // offset and concentric, round on the sides the strip does not cut, square where the mark meets its edge.
 
 const axis = { x0: 10, width: 100 } as AxisTransform;

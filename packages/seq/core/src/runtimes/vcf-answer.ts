@@ -19,7 +19,7 @@ import type { matrixAnswer } from './vcf-genotypes.js';
 import { column, FixedFields, rowsIn, type VcfRows, type VcfSchema } from './vcf-parse.js';
 import type { GenotypeSchema, MatrixBounds } from './vcf-samples.js';
 
-// A VCF's answer of a region (_spec/README.md "Data", VCF), whole and region reads alike: its sites as ranges (a
+// A VCF's answer of a region (_spec/data-formats.md "Data", VCF), whole and region reads alike: its sites as ranges (a
 // density above level 1 by region), its genotypes as a matrix.
 
 /** What a VCF answers besides its sites: its matrix's samples, its bounds, and whether coarse levels are densities. */

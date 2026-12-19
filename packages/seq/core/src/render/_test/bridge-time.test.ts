@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge's time targets (_spec/README.md "Render", Bridges): a frame of 4,096 ribbons under 8 ms (a pan of one side:
+// A bridge's time targets (_spec/render-bridges.md "Render", Bridges): a frame of 4,096 ribbons under 8 ms (a pan of one side:
 // that side and the bridge laid out again), a hover over them under 2 ms. The bounds are the heavy lane's (`itWithin`,
 // best of three); the quick lane runs each unbounded. A pan of one side lays out that side and the bridge only
 // (counted, quick).

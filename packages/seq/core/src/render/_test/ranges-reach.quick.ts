@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A source's reachable read (`noteReachable`, _spec/README.md "Render", Track heights) over a genome (83 Mb): where the
+// A source's reachable read (`noteReachable`, _spec/render-tracks.md "Render", Track heights) over a genome (83 Mb): where the
 // fit level holds no items, or the read is past the layer's bounds (said), the verdict is kept for its fit and a warm
 // layout allocates nothing. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 

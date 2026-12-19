@@ -20,7 +20,7 @@ import {
 import { compilePalette, defaultPalette, normalize, type Palette } from './palettes.js';
 import { darkVariant, type SchemeEntry, type SchemeRegistry, type SchemeSubject } from './schemes.js';
 
-// Compiling a form (_spec/README.md "Themes", Performance): once per form, token table and resolved domains, to a
+// Compiling a form (_spec/themes-and-queries.md "Themes", Performance): once per form, token table and resolved domains, to a
 // channel whose `at` reads a datum and returns the mark's value; a uniform form is a constant a layer reads once.
 
 /** What a channel reads of one mark. A layer keeps one and sets its fields per mark (nothing allocated). */
@@ -64,7 +64,7 @@ export interface ThemeEnv {
   numeric?(field: string): boolean | undefined;
   /**
    * A built-in field's value for every mark of the layer (`block`, `system`: its block's label, its system's name;
-   * _spec/README.md "Themes", Built-in fields): a datum's own field of the name wins.
+   * _spec/themes-and-queries.md "Themes", Built-in fields): a datum's own field of the name wins.
    */
   builtIn?(field: string): string | undefined;
   /** A field's categorical domain known up front (`block`, `system`: the section's blocks in order), else undefined. */
@@ -579,7 +579,7 @@ function darkForm<T>(v: T): T {
 }
 
 /**
- * An `ink` channel's color held at 3:1 against its fill (_spec/README.md "Themes", Colors): moved in Oklab lightness,
+ * An `ink` channel's color held at 3:1 against its fill (_spec/themes-and-queries.md "Themes", Colors): moved in Oklab lightness,
  * away from the fill's, until it reaches 3:1 (pure black or white at the end).
  */
 export function inkAgainst(ink: number, fill: number): number {
@@ -600,7 +600,7 @@ export function inkAgainst(ink: number, fill: number): number {
 export const GreyChroma = 0.02;
 
 /**
- * A color made to read as a glyph on a surface (_spec/README.md "Render", The logo): its Oklab chroma raised to
+ * A color made to read as a glyph on a surface (_spec/render-rows.md "Render", The logo): its Oklab chroma raised to
  * `chroma`, hue kept, clipped to the sRGB gamut at its lightness, then its lightness moved away from the fill's until
  * 3:1 (`inkAgainst`'s rule; pure black or white at the end). A color above the floor keeps its chroma; a grey
  * (chroma below `GreyChroma`) stays grey, so only its lightness moves.

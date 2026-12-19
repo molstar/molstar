@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What every query form shares (_spec/README.md "Queries", Forms; Staged and bounded): a failure thrown inside a
+// What every query form shares (_spec/themes-and-queries.md "Queries", Forms; Staged and bounded): a failure thrown inside a
 // resolver and caught at its edge, the shared visit counter read against the signal and the deadline, the caller's
 // limit, what is pending, a form's params, and what its prefix names. Internal to the query entry.
 

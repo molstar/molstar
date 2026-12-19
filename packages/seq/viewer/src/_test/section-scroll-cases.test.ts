@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section past its cap, its edges (core's _spec/README.md "Render", Section scroll; the viewer's "Input", The one
+// A section past its cap, its edges (core's _spec/render-layout.md "Render", Section scroll; the viewer's "Input", The one
 // rail): a minimal composition (no rows behavior) scrolls it by wheel and rail; the section rail in the right gutter's
 // slot, a band's rail left of it, the data's right edge hit as data; a header under the ruler or past the box neither
 // hit nor listed (two stacked sections); Esc after a follower's rail drag; the stored top within its content when its

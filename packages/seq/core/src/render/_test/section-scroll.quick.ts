@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A tracks section past its cap (_spec/README.md "Render", Section scroll): a warm frame of the scrolled section (no
+// A tracks section past its cap (_spec/render-layout.md "Render", Section scroll): a warm frame of the scrolled section (no
 // layout: its draw and its emphasis redraw) allocates nothing. By hand, never in CI: `pnpm -C packages/seq/core
 // test:perf`.
 

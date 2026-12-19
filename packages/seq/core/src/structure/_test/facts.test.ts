@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A complex's unit facts (_spec/README.md "Structures", Facts): the author numbering both ways (EC-1 to EC-8), copies
+// A complex's unit facts (_spec/store.md "Structures", Facts): the author numbering both ways (EC-1 to EC-8), copies
 // (EC-65), observed runs (EC-118), residue rows; and the round trip a description makes through `structureNodes` and
 // `structureFacts`: every chain's ids, its molecule and kind, each residue's author number, insertion code and observed
 // flag as described, on the zinc finger and 1EHZ (quick) through the mmCIF runtime's own reading of the file.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The rings layout (_spec/README.md "Render", Rings layout): a section's tracks as concentric rings, the first the
+// The rings layout (_spec/render-layout.md "Render", Rings layout): a section's tracks as concentric rings, the first the
 // outermost, round its whole axis; a strip a block, unrolled along the outer ring (the frame the outer circumference
 // wide, so a layer reduces per angular column there) and bent onto the page by one polar warp (x to an angle clockwise
 // from `rotation`, y to a radius inward). Blocks are arcs with `rings.blockGap` between them (a whole cyclic block the
@@ -41,7 +41,7 @@ import { clampWindow, TracksNav } from './tracks.js';
 import type { NavContext, Placement, PlaceContext, SectionLayoutType, SectionNav } from './types.js';
 import { PolarWarp } from './warp.js';
 
-// anchors read once: a draw reads no property of an imported object (_spec/README.md "Render", Draw lists)
+// anchors read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 const AnchorEnd: number = Anchor.end;
 const AnchorMiddle: number = Anchor.middle;
@@ -55,7 +55,7 @@ const TwoPi = 2 * Math.PI;
  */
 export const RingMetrics = { labelRoom: 96, rim: 12, margin: 4, groupBand: 16 } as const;
 
-/** A rings section's params as the spec writes them (_spec/README.md "Resolved view"), with their defaults. */
+/** A rings section's params as the spec writes them (_spec/resolve.md "Resolved view"), with their defaults. */
 export interface RingParams {
   /** Where the origin is, radians clockwise from the top. */
   readonly rotation: number;
@@ -439,7 +439,7 @@ function ringTitle(section: ResolvedSection, ctx: PlaceContext, total: number): 
 
 /**
  * A ring's runs at the outer radius's zoom (px a unit): two or more consecutive blocks of one group, no chips, each
- * under `blocks.runPx` (_spec/README.md "Render", Rings layout); each block's run start or −1, undefined with none.
+ * under `blocks.runPx` (_spec/render-layout.md "Render", Rings layout); each block's run start or −1, undefined with none.
  */
 function ringRuns(
   p: RingPlacement,
@@ -605,7 +605,7 @@ export const RingsLayout: SectionLayoutType<RingPlacement> = {
     p.labelSize = size;
     p.titleSize = fontSize(config.labelFont);
     // the diameter fits the box's width (its labels' room aside), capped
-    // the window's rim outside the outer ring, only where a window can show (_spec/README.md "Render", Rings layout)
+    // the window's rim outside the outer ring, only where a window can show (_spec/render-layout.md "Render", Rings layout)
     const rim = ctx.windowless ? 0 : RingMetrics.rim;
     const side = outside
       ? rc.labelGap + p.groupBand + rc.leaderBend + RingMetrics.labelRoom + names
@@ -641,7 +641,7 @@ export const RingsLayout: SectionLayoutType<RingPlacement> = {
     if (blocks) for (const b of blocks) total += blockLength(b);
     else total = axis.total;
     p.total = total;
-    // the gaps by one rule with rows (_spec/README.md "Render", Rings layout): a gap after each block (none inside a run
+    // the gaps by one rule with rows (_spec/render-layout.md "Render", Rings layout): a gap after each block (none inside a run
     // of small blocks at the outer radius, none for a whole cyclic block), a group's boundary `groupGap` degrees taken
     // first, the rest sharing at most `gapShare` of the circle, each at most `blockGap`
     if (blocks) {
@@ -855,7 +855,7 @@ export const RingsLayout: SectionLayoutType<RingPlacement> = {
 
 /**
  * A ring's runs (a band in `seq-wash` over each run's arc through the rings, a hairline at each end) and its groups'
- * arcs (a hairline just outside the outer ring), through the warp in the data pass (_spec/README.md "Render", Rings
+ * arcs (a hairline just outside the outer ring), through the warp in the data pass (_spec/render-layout.md "Render", Rings
  * layout); through `args`, nothing boxed.
  */
 function drawRingRuns(p: RingPlacement, page: PassWriter, tokens: SeqTokens): void {

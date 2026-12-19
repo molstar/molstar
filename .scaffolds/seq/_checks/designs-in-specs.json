@@ -2,7 +2,24 @@
   "why": "The packages' specs a design's In the specs rows name by key; pending: the designs not reconciled (empty since the sixth slice's stage 1, 2026-11-23; only shrinks).",
   "specs": {
     "core": "packages/seq/core/_spec/README.md",
+    "core/context": "packages/seq/core/_spec/context.md",
+    "core/data-formats": "packages/seq/core/_spec/data-formats.md",
+    "core/data": "packages/seq/core/_spec/data.md",
+    "core/language": "packages/seq/core/_spec/language.md",
+    "core/render-bridges": "packages/seq/core/_spec/render-bridges.md",
+    "core/render-layer-types": "packages/seq/core/_spec/render-layer-types.md",
+    "core/render-layout": "packages/seq/core/_spec/render-layout.md",
+    "core/render-rows": "packages/seq/core/_spec/render-rows.md",
+    "core/render-tracks": "packages/seq/core/_spec/render-tracks.md",
+    "core/render": "packages/seq/core/_spec/render.md",
+    "core/resolve": "packages/seq/core/_spec/resolve.md",
+    "core/store": "packages/seq/core/_spec/store.md",
+    "core/themes-and-queries": "packages/seq/core/_spec/themes-and-queries.md",
     "viewer": "packages/seq/viewer/_spec/README.md",
+    "viewer/behaviors": "packages/seq/viewer/_spec/behaviors.md",
+    "viewer/commands": "packages/seq/viewer/_spec/commands.md",
+    "viewer/composition": "packages/seq/viewer/_spec/composition.md",
+    "viewer/models": "packages/seq/viewer/_spec/models.md",
     "ext-rondo": "packages/seq/ext-rondo/_spec/README.md",
     "repr": "packages/core/src/repr/_spec/README.md",
     "repr-codecs": "packages/core/src/repr/_spec/codecs.md",
@@ -10,7 +27,8 @@
     "repr-patches": "packages/core/src/repr/_spec/patches.md",
     "repr-merge": "packages/core/src/repr/_spec/merge.md",
     "immutable": "packages/core/src/data/immutable/_spec/README.md",
-    "examples": "packages/seq/examples/_spec/README.md"
+    "examples": "packages/seq/examples/_spec/README.md",
+    "core-assets": "packages/core/src/util/_spec/assets.md"
   },
   "pending": []
 }

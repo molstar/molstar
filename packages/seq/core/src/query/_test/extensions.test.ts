@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Extensions of the query language (_spec/README.md "Queries", Extensions; _spec/README.md "Queries", Properties): a
+// Extensions of the query language (_spec/themes-and-queries.md "Queries", Extensions; _spec/themes-and-queries.md "Queries", Properties): a
 // property by a function and by a values annotation's field, a form of a role, registered through the registry and
 // composed by the context; one missing, one not namespaced, two under one name; a filter giving what its prefix does
 // not hold refused by its role; a values channel pending while its tiles have not arrived, staging its system.

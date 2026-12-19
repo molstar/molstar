@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Legends state their domain (_spec/README.md "Legends"): a continuous legend over an open domain says so ("in view")
+// Legends state their domain (_spec/commands.md "Legends"): a continuous legend over an open domain says so ("in view")
 // and its ends are the values the view settled on, derived again when a pan settles; a closed one says its own ends; a
 // palette's domain is its own, never the y domain beside it (EC-205); a categorical legend says which values it lists:
 // every listed one (the vocabulary), or the painted ones with "values in view" (EC-204), a value no palette lists one

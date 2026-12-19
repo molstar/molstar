@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The structure link (_spec/README.md "Structure link") on a recording side, headless on a fake clock: hover,
+// The structure link (_spec/commands.md "Structure link") on a recording side, headless on a fake clock: hover,
 // selection and focus each way, echoes never sent back, a stale null, one selection message a frame, focus with the
 // jump's duration, the clearing at each of the three ends, a binding's `via`, the gate, the directions; Seq*'s frame
 // and the side as two consumers of one link.

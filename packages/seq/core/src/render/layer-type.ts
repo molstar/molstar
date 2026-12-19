@@ -21,7 +21,7 @@ import type { RowsZoom } from './rail.js';
 import type { TextMetrics } from './text.js';
 import type { SeqTokens } from './tokens.js';
 
-// The layer-type contract (_spec/README.md "Render", Layer types): a handful of members; built-ins are written to it
+// The layer-type contract (_spec/render-layer-types.md "Render", Layer types): a handful of members; built-ins are written to it
 // as extensions will be.
 
 /** What a layout reads of the data store: `DataStore` is one. */
@@ -89,7 +89,7 @@ export interface LayoutContext {
   want(w: Want): void;
   /** Says what went wrong drawing the layer (a color it cannot read, data it cannot place). */
   report(issue: Issue): void;
-  /** The strip laid out (_spec/README.md "Render", Section layouts): `box` and `axis` are in its frame. */
+  /** The strip laid out (_spec/render-layout.md "Render", Section layouts): `box` and `axis` are in its frame. */
   readonly strip?: number;
   /**
    * The view's width, CSS px, in the page's frame (a strip's `box` is in the strip's own, translated by its `dx`: read
@@ -102,27 +102,27 @@ export interface LayoutContext {
   /** The section's placement, for a `section` layer (it draws in page coordinates). */
   readonly place?: Placement;
   /**
-   * A layer with no color (_spec/README.md "Themes", A layer with no color): its place in the theme's categorical
+   * A layer with no color (_spec/themes-and-queries.md "Themes", A layer with no color): its place in the theme's categorical
    * palette (`seq-cat-<n>`), by its order in the view; absent for a layer the spec colors.
    * @internal
    */
   readonly colorIndex?: number;
   /**
-   * What the track's content-sized layers need over the whole data, together (_spec/README.md "Render", Track
+   * What the track's content-sized layers need over the whole data, together (_spec/render-tracks.md "Render", Track
    * heights): one lane block a track, its marks' lanes centred in the band by it, one label lane above them when it says
    * so.
    * @internal
    */
   readonly content?: LayerContent;
   /**
-   * The track's label lane its layers' labels beside share, in their order (_spec/README.md "Render", Labels inside if
+   * The track's label lane its layers' labels beside share, in their order (_spec/render-tracks.md "Render", Labels inside if
    * they fit, else beside).
    * @internal
    */
   readonly labelLane?: LabelLane;
   /**
    * The labels the section's layers placed at points before this one (a ring's stub labels), in their order: a layer's
-   * labels keep clear of them and add their own (_spec/README.md "Render", Section layouts). Absent where a layer is
+   * labels keep clear of them and add their own (_spec/render-layout.md "Render", Section layouts). Absent where a layer is
    * laid out alone: it keeps its own.
    * @internal
    */
@@ -146,19 +146,19 @@ export interface LayoutContext {
   /** The shared image cache a layer keeps its image tiles in (the renderer's). */
   readonly images?: ImageCache;
   /**
-   * A rows layer's row columns as the view grants them (_spec/README.md "Render", Row columns): each column's width
+   * A rows layer's row columns as the view grants them (_spec/render-rows.md "Render", Row columns): each column's width
    * after its yielding to a narrow view (0: hidden), in the order written, and the x its right columns start at.
    */
   readonly rowColumns?: { readonly widths: readonly number[]; readonly rightX: number };
   /**
    * The strip's second transform (`strip.y`: a grid's y, down the strip's frame), on a strip that has one
-   * (_spec/README.md "Render", The grid layout).
+   * (_spec/render-tracks.md "Render", The grid layout).
    */
   readonly axisY?: AxisTransform;
   /** A `section` layer's band: its track's index in the section's bands (where its arcs stand). */
   readonly band?: number;
   /**
-   * The strip is a chip (a one-position block, _spec/README.md "Render", Blocks): its label, which a letters layer draws
+   * The strip is a chip (a one-position block, _spec/render-tracks.md "Render", Blocks): its label, which a letters layer draws
    * as a pill over its one position.
    */
   readonly chip?: string;
@@ -214,7 +214,7 @@ export interface Hit {
   readonly position?: number;
   readonly system: string;
   /**
-   * A position on the second axis (_spec/README.md "Render", Lanes and Hits): a row of the rows system, a grid's y.
+   * A position on the second axis (_spec/render-bridges.md "Render", Lanes and Hits): a row of the rows system, a grid's y.
    * Flat, beside `position`, so a hit of two axes allocates nothing.
    */
   readonly ySystem?: string;
@@ -235,7 +235,7 @@ export interface Hit {
   /** A `window` hit's part: its body (dragged: pans) or an end (dragged: resizes about the other end). */
   readonly part?: WindowPart;
   /**
-   * A navigator's `window` hit: the navigator's id, `rail` for a section's ruler rail (_spec/README.md "Render",
+   * A navigator's `window` hit: the navigator's id, `rail` for a section's ruler rail (_spec/render-layout.md "Render",
    * Navigators); `position` is then the position under the point at the navigator's scale.
    */
   readonly navigator?: string;
@@ -256,14 +256,14 @@ export interface Hit {
   /** A `group` hit's members: the hits of the items it stands for. */
   readonly members?: readonly Hit[];
   /**
-   * A bridge's hit (_spec/README.md "Render", Bridges): its index in `ResolvedView.bridges` (absent off a bridge); its
+   * A bridge's hit (_spec/render-bridges.md "Render", Bridges): its index in `ResolvedView.bridges` (absent off a bridge); its
    * `section` is the bridge's id, its element the ribbon's drawn run.
    */
   readonly bridge?: number;
 }
 
 /**
- * What a hit is, when it is more than an element or a position (_spec/README.md "Render", Lanes and Hits): `break`,
+ * What a hit is, when it is more than an element or a position (_spec/render-bridges.md "Render", Lanes and Hits): `break`,
  * `header-slot` (a header's action slot or its "⋯": `state` the entry's name), `header-state` (a header's state chip
  * or mark: `state` the entry's name, `count` its count), `header-label` (a track's label line outside its slots and
  * states), `section-header` (a section's header line; a header's hits name its track's address, or its section's, in
@@ -317,7 +317,7 @@ export function sectionId(section: { readonly address: string }): string {
 export interface EmphasisHighlight {
   readonly location: Location;
   /**
-   * The channel's element keys (_spec/README.md "Render", Emphasis): a layer whose items are keyed draws those it holds
+   * The channel's element keys (_spec/render.md "Render", Emphasis): a layer whose items are keyed draws those it holds
    * in the channel's color (the pairs layer: its arcs, chords and dots), whatever the Location covers.
    */
   readonly elements?: Keys;
@@ -327,12 +327,12 @@ export interface EmphasisHighlight {
   readonly style?: HighlightStyle;
 }
 
-/** A highlight channel's look (_spec/README.md "Render", Emphasis). */
+/** A highlight channel's look (_spec/render.md "Render", Emphasis). */
 export const HighlightStyles = ['tint', 'band', 'outline'] as const;
 export type HighlightStyle = (typeof HighlightStyles)[number];
 
 /**
- * What the emphasis passes draw (_spec/README.md "Render", Emphasis): the hover, the selection (a Location), the
+ * What the emphasis passes draw (_spec/render.md "Render", Emphasis): the hover, the selection (a Location), the
  * keyboard cursor, the highlight channels, and the hover and the selection carried onto linked sections.
  */
 export interface Emphasis {
@@ -359,7 +359,7 @@ export interface Emphasis {
   };
   /**
    * The address of the header (a track's, a section's) whose menu is open: its actions stay shown while the menu or its
-   * submenu is open, wherever the pointer is (_spec/README.md "Behaviors", Headers).
+   * submenu is open, wherever the pointer is (packages/seq/viewer/_spec/behaviors.md "Behaviors", Headers).
    */
   readonly menu?: string;
   /** The highlight channels in the order they were set: each a tint of its color (the `highlight` pass). */
@@ -410,7 +410,7 @@ export interface ItemDescription {
 export interface LayerType<Prep = unknown, Lay = unknown> {
   readonly name: string;
   /**
-   * Its form in a folded group's summary (_spec/README.md "Render", Track groups): `lane` (every item in one shared
+   * Its form in a folded group's summary (_spec/render-tracks.md "Render", Track groups): `lane` (every item in one shared
    * lane, no labels), `strip` (a thin strip a member) or `row` (one row); absent, the built-ins' (`groups.ts`), else
    * left out of the summary.
    */
@@ -425,19 +425,19 @@ export interface LayerType<Prep = unknown, Lay = unknown> {
   readonly shape?: LayerShape;
   /**
    * The type draws its own hover (in its `draw`'s `hover` pass): the view then draws none. Absent, an extension's type
-   * (`<id>:<name>`) is given the hover's outline around its hit's `mark` (_spec/README.md "Render", Emphasis); a
+   * (`<id>:<name>`) is given the hover's outline around its hit's `mark` (_spec/render.md "Render", Emphasis); a
    * built-in draws its own.
    */
   readonly ownHover?: true;
   /**
    * The bounds of an item's mark (the hovered element's key), written into `out` (the view's box, reused: nothing
    * allocated) in the strip's frame; false when the item has none in view. What the view outlines for the hover of an
-   * extension's type that has no `ownHover` (_spec/README.md "Render", Emphasis).
+   * extension's type that has no `ownHover` (_spec/render.md "Render", Emphasis).
    */
   mark?(lay: Lay, key: Key, out: HitMark): boolean;
   prepare(layer: ResolvedLayer, model: StaticModel): Prep;
   /**
-   * What its items need over the whole data, never the view (_spec/README.md "Render", Track heights): their lanes and
+   * What its items need over the whole data, never the view (_spec/render-tracks.md "Render", Track heights): their lanes and
    * whether a label goes beside its mark; undefined when the whole data is not known (a tiled source's: the type's
    * fixed height stands). Kept by the layer type: called again with the same prep and context, it answers at once.
    */
@@ -465,7 +465,7 @@ export interface LayerType<Prep = unknown, Lay = unknown> {
    * page; asked before the bands' layers, so it is quick to refuse a point not on it.
    */
   hitOutside?(lay: Lay, at: Float64Array): Hit | undefined;
-  /** The legends of its themed channels as last laid out (_spec/README.md "Themes", Legends), titled by its track. */
+  /** The legends of its themed channels as last laid out (_spec/themes-and-queries.md "Themes", Legends), titled by its track. */
   legend?(lay: Lay, options: { readonly title: string; readonly maxItems?: number }): readonly Legend[];
   /** The y domain it drew (a values layer's), recorded by an export. */
   domain?(lay: Lay): readonly [number, number] | undefined;
@@ -475,7 +475,7 @@ export interface LayerType<Prep = unknown, Lay = unknown> {
    */
   items?(lay: Lay): readonly ItemDescription[];
   /**
-   * The hover card's lines for a hit of its layer (_spec/README.md "Render", Layer types, Words): the first the card's
+   * The hover card's lines for a hit of its layer (_spec/render-layer-types.md "Render", Layer types, Words): the first the card's
    * title, the rest its rows (`label: value`); the viewer's own text after. Absent: the viewer's words alone.
    */
   describe?(hit: LayerPlace, lay: Lay): readonly string[] | undefined;
@@ -502,7 +502,7 @@ export interface LayerType<Prep = unknown, Lay = unknown> {
    */
   readonly axes?: 1 | 2;
   /**
-   * Its cells over a square's lattice (_spec/README.md "Render", Navigators, The square, A picture's cells): a type a
+   * Its cells over a square's lattice (_spec/render-layout.md "Render", Navigators, The square, A picture's cells): a type a
    * square's picture names in its track draws there through this, from the lay its own `layout` made over the
    * assembly's blocks (a hidden section the square lays out). Absent: the square draws only its lattice.
    */
@@ -535,7 +535,7 @@ export interface SquareCells<Lay> {
 }
 
 /**
- * The hover contract's registration check (_spec/README.md "Render", Emphasis, The hover contract): a layer type that
+ * The hover contract's registration check (_spec/render.md "Render", Emphasis, The hover contract): a layer type that
  * cannot name what is under a point (no `hit`) is refused, every offender in one error (`seq.render.layer.hover`), so a
  * registry that holds one registers nothing.
  */

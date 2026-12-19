@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A host's updates (_spec/README.md "StoreModel", Host updates): an opened source's `changes` reopen it in place a
+// A host's updates (_spec/models.md "StoreModel", Host updates): an opened source's `changes` reopen it in place a
 // frame later, changes inside one frame once; node identity kept by key, a key gone removed though held (EC-176); a
 // reopen that fails is an issue and the reading before it stays; a source gone stops listening.
 

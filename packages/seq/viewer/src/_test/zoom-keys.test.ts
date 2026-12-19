@@ -10,7 +10,7 @@ import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The zoom keys on the canvas (_spec/README.md "Bindings"; `view.keys`: `view.zoom-in` is = and +, `view.zoom-out` is
+// The zoom keys on the canvas (_spec/behaviors.md "Bindings"; `view.keys`: `view.zoom-in` is = and +, `view.zoom-out` is
 // -, `view.fit` is 0): the novice passes found + and = doing nothing, a tool's keys or the viewer's; they zoom a step.
 
 let frames: Frames | undefined;

@@ -1,9 +1,15 @@
 /**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/**
  * Keeps the v6 migration records from going stale.
  *
- * - `.v6/plans/migration-map.json`: `{ "<v5 path>": "<v6 path>" | ["<v6 path>", ...] | null }`. Every non-null target
+ * - `scripts/workspace/data/migration-map.json`: `{ "<v5 path>": "<v6 path>" | ["<v6 path>", ...] | null }`. Every non-null target
  *   must exist.
- * - `.v6/plans/migration-symbols.json`: `{ "<v5 path>": { "<Symbol>": "<v6 path>" | null } }`. Every non-null target
+ * - `scripts/workspace/data/migration-symbols.json`: `{ "<v5 path>": { "<Symbol>": "<v6 path>" | null } }`. Every non-null target
  *   must exist and export the symbol. A dotted symbol (`Namespace.Member`) is checked by its last segment, except
  *   `Namespace.BuiltIn`: that namespace value was removed (the type stays), so only the target file must exist.
  *
@@ -80,8 +86,8 @@ function readJson(file, errors) {
 
 export function checkMigrationRecords({
   root = repoRoot,
-  mapFile = path.join(root, '.v6/plans/migration-map.json'),
-  symbolsFile = path.join(root, '.v6/plans/migration-symbols.json'),
+  mapFile = path.join(root, 'scripts/workspace/data/migration-map.json'),
+  symbolsFile = path.join(root, 'scripts/workspace/data/migration-symbols.json'),
 } = {}) {
   const errors = [];
   const rel = (file) => path.relative(root, file).split(path.sep).join('/');

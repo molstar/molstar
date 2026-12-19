@@ -425,12 +425,12 @@ report: covered by `selections` and `scene`; it also explains layout loss, which
 
 | Decision | Where |
 |---|---|
-| one language, its levels and their places | plugin › Session |
-| cells as nodes, `cell:` namespace, ids as refs; params that are not JSON; a round trip by value | plugin › Session › Data |
-| the engine's tree as the truth for `data`, serialized at save; the plugin's levels repr-native | plugin › Session › Runtime |
-| snapshots as steps | plugin › Session › Snapshots |
-| assets and the archive | plugin › Session › Archive |
-| opening, its order and report | plugin › Session › Opening |
-| the v5 translator | plugin › Session › v5 |
-| MolViewSpec in and out | plugin › Session › MolViewSpec |
+| one language, its levels and their places | plugin/session › Session |
+| cells as nodes, `cell:` namespace, ids as refs; params that are not JSON; a round trip by value | plugin/session › Session › Data |
+| the engine's tree as the truth for `data`, serialized at save; the plugin's levels repr-native | plugin/session › Session › Runtime |
+| snapshots as steps | plugin/session › Session › Snapshots |
+| assets and the archive | plugin/session › Session › Archive |
+| opening, its order and report | plugin/session › Session › Opening |
+| the v5 translator | plugin/session › Session › v5 |
+| MolViewSpec in and out | plugin/session › Session › MolViewSpec |
 

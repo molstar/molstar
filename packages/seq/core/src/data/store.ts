@@ -64,7 +64,7 @@ export {
   type Wanter,
 } from './store-types.js';
 
-// The data store (_spec/README.md "Data", Store): entries by key in keyed states, versioned; the want sets of its
+// The data store (_spec/store.md "Data", Store): entries by key in keyed states, versioned; the want sets of its
 // consumers merged; requests deduped by tile, ordered and bounded in flight, cancelled after a grace (at once when the
 // view waits), retried by policy; a byte-bounded cache that never drops what is wanted; nodes held by what carried
 // them.
@@ -161,7 +161,7 @@ export class DataStore extends ReactiveModel {
     return this._version;
   }
 
-  /** Moves when a node entry comes or goes (the overlay's version, _spec/README.md "Overlay"). */
+  /** Moves when a node entry comes or goes (the overlay's version, _spec/resolve.md "Overlay"). */
   get nodeVersion(): ReadonlyState<number> {
     return this._nodeVersion;
   }
@@ -225,7 +225,7 @@ export class DataStore extends ReactiveModel {
   }
 
   /**
-   * A new reading of an attached source (a host's edit, _spec/README.md "Data", Store, Reattach): nodes of a key it
+   * A new reading of an attached source (a host's edit, _spec/store.md "Data", Store, Reattach): nodes of a key it
    * still brings keep their identity and take its content (version moved); keys it no longer brings go, whoever holds
    * them (the reading says they are gone); every tile of it and its channels is dropped and asked again while wanted.
    * A malformed coverage is an issue and the old reading stays (`false`: the caller disposes `source`). Not attached:
@@ -299,7 +299,7 @@ export class DataStore extends ReactiveModel {
 
   /**
    * The opener says a source's opening failed (its issue its own, said where it opens): until a source attaches under
-   * the address, its tiles read as failed, not pending (`unopened`), so a layer waits for nothing (_spec/README.md
+   * the address, its tiles read as failed, not pending (`unopened`), so a layer waits for nothing (_spec/store.md
    * "Data", Store, A failed opening).
    */
   markUnopened(address: string): void {
@@ -756,7 +756,7 @@ export class DataStore extends ReactiveModel {
     if (bad) this._malformed(slot, bad);
     else if (!answer.ok) this._failure(slot, answer.kind, answer.issue);
     else if (answerBytes(answer.tables, answer.nodes) > this.settings.maxTileBytes) {
-      // one answer never more than `maxTileBytes`, a quarter of the cache (_spec/README.md "Data", Store, Bytes)
+      // one answer never more than `maxTileBytes`, a quarter of the cache (_spec/store.md "Data", Store, Bytes)
       const message = `An answer holds more than ${this.settings.maxTileBytes} bytes`;
       const hint = SourceIssues.codes['seq.source.too_large'].hint;
       this._failure(slot, 'too-large', issueOf(SourceIssues, 'seq.source.too_large', message, { hint }));

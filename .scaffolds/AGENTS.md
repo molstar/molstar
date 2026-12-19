@@ -5,7 +5,7 @@ the sources it is drawn from, its agreed designs, its work folders and its recor
 the code is built and is kept after, as the reasons and the history behind it. What the code follows (its rules, its
 decisions, what its formats mean) moves into the packages' `_spec/`; the scaffold keeps the why and the how.
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; they apply inside a scaffold too, and where both
+The rest of the repository follows the root `AGENTS.md`; it applies inside a scaffold too, and where both
 speak about the same thing (package rules, tests, headers, the changelog) the root wins.
 
 ## Layout
@@ -14,16 +14,20 @@ speak about the same thing (package rules, tests, headers, the changelog) the ro
 |---|---|
 | [principles/](principles/README.md) | the principles package, shared by every scaffold: rule modules, patterns, skills, the three package checks; copied from its upstream, edited only as its manifest's provenance says |
 | [_method/](_method/README.md) | the method: templates for a work folder's files and a design, and the checks every scaffold runs on itself (`--instance .scaffolds/<name>`) |
+| [workspace/](workspace/AGENTS.md) | the v6 workspace as a whole (`scripts/`, the builds, the test lanes, `smoke/`, releases), partial: the v6-wide plans and designs, the work checklist, the build work |
 | [core/](core/AGENTS.md) | `@molstar/core`'s scaffold (`packages/core`), first its `repr` tree core: its manifest, sources, designs, records and work folders |
-| [graphics/](graphics/AGENTS.md) | `@molstar/graphics`' scaffold (`packages/graphics`), partial: the areas its works touch (the particle page store, the sphere raster, marking, text, the trackball, interaction picks); its manifest, sources, designs and work folders |
+| [graphics/](graphics/AGENTS.md) | `@molstar/graphics`' scaffold (`packages/graphics`), partial: the areas its works touch (the particle page store, the sphere raster, marking, text, the trackball, interaction picks); its manifest, sources, designs and work folders, and the graphics v6 plans (`plans/gl/`: the backend split and WebGPU) |
 | [io/](io/AGENTS.md) | `@molstar/io`'s scaffold (`packages/io`), partial: the CCP4/MRC and CryoET Data Portal NDJSON readers so far; its manifest, sources, designs and work folders |
-| [model/](model/AGENTS.md) | `@molstar/model`'s scaffold (`packages/model`), partial: the particle slot lists so far; its manifest, sources, designs, records and work folders |
+| [model/](model/AGENTS.md) | `@molstar/model`'s scaffold (`packages/model`), partial: the particle slot lists so far, and the model's v6 plans (particles, mesoscale, bond providers); its manifest, sources, designs, records and work folders |
+| [plugin/](plugin/AGENTS.md) | `@molstar/plugin`'s scaffold (`packages/plugin`), partial: the v6 plans and designs of plugin composition and Response Data |
 | [seq/](seq/AGENTS.md) | Seq\*'s scaffold (`packages/seq`): its manifest and own modules, sources, designs, records, work folders and its own check |
 | [struct/](struct/AGENTS.md) | Struct\*'s scaffold (`packages/struct`, `apps/struct-viewer`): its manifest, sources, designs, records and work folders |
 | [ui/](ui/AGENTS.md) | `@molstar/ui`'s scaffold (`packages/ui`): its manifest, sources, designs, records and work folders |
 
 One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README says: `AGENTS.md`, `status.md`,
-`principles/README.md` (the manifest), `_skills/<name>/`, `sources/`, `design/`, `records/`, `execution/`, `_checks/`.
+`principles/README.md` (the manifest), `_skills/<name>/`, `sources/`, `design/`, `records/`, `execution/`, `_checks/`;
+and `plans/` where the scaffold has v6 plans and designs written before the method: kept as written, each with its own
+status, indexed by `plans/README.md`; work that resumes one opens a work folder and carries the open items over.
 
 ## A scaffold's life
 
@@ -67,8 +71,9 @@ One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README s
   A second rule found duplicated or contradicted, or three fold-backs merged, makes that close collect the method
   ([_method/README.md](_method/README.md), "The method is collected"). Why: fold-backs add, and nothing else removes.
 - **Agent context**: never auto-formatted (`.prettierignore`, `biome.json`), machine-invariant (no local paths).
-- **`.v6/` is not a scaffold yet**: it moves to `.scaffolds/v6/` in later work, not now (the author, 2026-11-23: "Moves
-  later").
+- **`.v6/` is folded in** (2026-12-19): its plans and designs into the scaffolds' `plans/` (the v6-wide ones into
+  `workspace/`), the changelog and the migration notes into the root `.changelogs/`, the data the scripts read into
+  `scripts/workspace/data/`. Why: one home for agent context, and nothing the code reads stays in it.
 
 ## Checks
 

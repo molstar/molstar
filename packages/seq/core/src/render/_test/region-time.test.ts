@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Region reads' frame times (_spec/README.md "Render", The grid layer: by region; Rings layout: images as runs): a
+// Region reads' frame times (_spec/render-bridges.md "Render", The grid layer: by region; Rings layout: images as runs): a
 // region grid's pan frame over 4 × 4 store tiles, and a ring of 40 matrix states drawn as runs, each under 8 ms. Each
 // bound is the heavy lane's (`itWithin`, best of three); the quick lane runs them unbounded.
 

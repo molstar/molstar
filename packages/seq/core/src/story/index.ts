@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Stories (_spec/README.md "Stories"): a step's state, a transition planned from the diff of two states, sampled at
+// Stories (_spec/context.md "Stories"): a step's state, a transition planned from the diff of two states, sampled at
 // any time; the story's encoder. DOM-free: the application's clock decides what is shown and when.
 
 export {

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The story's encoder (_spec/README.md "Stories", Storing): states in, steps out. A full state and a patch over the
+// The story's encoder (_spec/context.md "Stories", Storing): states in, steps out. A full state and a patch over the
 // spec are keyframes, a patch `from` the step before a delta; `smaller` picks per step the smallest form within
 // `story.maxChain` deltas of a keyframe; a step kept `full` stays a full state, one kept `spec` a patch over it.
 

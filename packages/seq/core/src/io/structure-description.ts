@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The host-neutral description of a structure (_spec/README.md "Seq io"): what every adapter of a structure fills (a
+// The host-neutral description of a structure (_spec/store.md "Seq io"): what every adapter of a structure fills (a
 // file's reader, a host holding its model), named in mmCIF's words, held as columns. Rows reference rows of other
 // tables by index; `structureNodes` turns it into the nodes molecules are read as.
 
@@ -82,7 +82,7 @@ export interface LinkTable {
 
 /**
  * Links between residues of one molecule (a branch's `pdbx_entity_branch_link`): a row a bond, read as the molecule's
- * `links` child (_spec/README.md "Language", Molecules and complexes). A polymer's are not read: a sequence has no
+ * `links` child (_spec/language.md "Language", Molecules and complexes). A polymer's are not read: a sequence has no
  * links child.
  */
 export interface EntityLinkTable {

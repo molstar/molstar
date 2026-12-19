@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A Location carried onto a view's sections (_spec/README.md "Resolved view", Projection): what is hovered, selected
+// A Location carried onto a view's sections (_spec/resolve.md "Resolved view", Projection): what is hovered, selected
 // or highlighted on one section's system shows on every section it links to. Each part is carried along the view's
 // link from a section on its system (the paths composed when the view was resolved, so nothing composes here), else,
 // for a system no section shows (a structure's chain, an item system), along the model's static path. One Location keyed
@@ -37,7 +37,7 @@ export interface ProjectOptions {
 }
 
 /**
- * A part carried through a map read by region (_spec/README.md "Resolved view", Projection: a liftover), from the runs
+ * A part carried through a map read by region (_spec/resolve.md "Resolved view", Projection: a liftover), from the runs
  * held now: what a viewer gives the projections so hover and selection reach across a liftover both ways (EC-20).
  */
 export interface RegionProjector {

@@ -304,10 +304,10 @@ wrapped form.
 
 | Decision | Where |
 |---|---|
-| A preset is pure data out, applied in one transaction; wrapped presets apply for real | plugin › Presets |
-| Apply modes and tags | plugin › Presets › Apply |
-| The automatic choice and its configuration | plugin › Presets › Auto |
-| Wrapped engine presets | plugin › Presets › Wrapped |
-| Saved presets | plugin › Presets › Saved |
-| The presets model; hierarchy preset ids | plugin › Presets |
+| A preset is pure data out, applied in one transaction; wrapped presets apply for real | plugin/session › Presets |
+| Apply modes and tags | plugin/session › Presets › Apply |
+| The automatic choice and its configuration | plugin/session › Presets › Auto |
+| Wrapped engine presets | plugin/session › Presets › Wrapped |
+| Saved presets | plugin/session › Presets › Saved |
+| The presets model; hierarchy preset ids | plugin/session › Presets |
 | One mode for the menu; rows at their defaults; hierarchy presets in the structure menu | viewer › Views |

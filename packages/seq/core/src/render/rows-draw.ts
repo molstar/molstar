@@ -11,7 +11,7 @@ import { TogglePx } from './rows-header.js';
 import type { Clades } from './rows-model.js';
 import type { RowsLay } from './rows-lay.js';
 
-// The rows layer's draw (_spec/README.md "Render", The rows layer): the cells, letters, pending rows and the pinned
+// The rows layer's draw (_spec/render-rows.md "Render", The rows layer): the cells, letters, pending rows and the pinned
 // band's rule, the header (the tree's branches and wedges, labels, numbers, the chip, the row columns), all through the
 // writer's `args` (nothing allocated once warm).
 
@@ -221,7 +221,7 @@ export function drawHeader(lay: RowsLay, out: PassWriter) {
   if (lay.lastText.length) out.unclip();
 }
 
-/** Sets a branch's width `t` (px) in whole device pixels into `BranchW[0]`, one at least (_spec/README.md "Render", The rows layer, The tree's look). */
+/** Sets a branch's width `t` (px) in whole device pixels into `BranchW[0]`, one at least (_spec/render-rows.md "Render", The rows layer, The tree's look). */
 export function branchWidth(lay: RowsLay, t: number) {
   const dpr = lay.axis.dpr;
   BranchW[0] = Math.max(1, Math.round(t * dpr)) / dpr;
@@ -304,7 +304,7 @@ const WedgeCorners = new Float64Array(6);
 const Wedge = new Float64Array(24);
 
 /**
- * The folded clades' wedges (_spec/README.md "Render", The rows layer, The tree's look): a triangle from the clade's
+ * The folded clades' wedges (_spec/render-rows.md "Render", The rows layer, The tree's look): a triangle from the clade's
  * node to its deepest leaf's x, its far side half the row high, its corners softened by the shape rule, filled with a
  * light tint of `ink` (a step darker `hovered`) and outlined in `ink` at the branches' width `t`; all, or (`clade` ≥ 0)
  * those inside that clade.

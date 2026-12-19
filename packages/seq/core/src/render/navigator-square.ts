@@ -31,7 +31,7 @@ import type { SquareLattice } from './layer-type.js';
 export { washRuns } from './navigator-square-lattice.js';
 export type { SquareGrip, SquareGripAxis, SquareGripHit, SquareRun } from './navigator-square-set.js';
 
-// The square (_spec/README.md "Render", Navigators, The square): a navigator on two axes over blocks × blocks, its
+// The square (_spec/render-layout.md "Render", Navigators, The square): a navigator on two axes over blocks × blocks, its
 // lattice the assembly's chromosome pairs (after the assembly's `include`, never a section's), the cells the bound
 // sections show plain and the rest washed, the window the x and y windows as one rectangle. What the cells hold (pairs
 // by block, a grid's tiles by block pair) is region reads': the picture here is the lattice and what static data gives.
@@ -116,7 +116,7 @@ export class SquareNavigator {
   private readonly latticeView: SquareLattice;
   /**
    * One section on both axes with a switch (`navigator.switch: include`): the window is the blocks it shows (a run on
-   * the diagonal, or scattered cells), its gestures the viewer's (_spec/README.md "Render", Navigators, The square).
+   * the diagonal, or scattered cells), its gestures the viewer's (_spec/render-layout.md "Render", Navigators, The square).
    */
   readonly setMode: boolean;
   /** The shown run `[i0, i1)` of lattice blocks (`i0` -1: scattered), and a gesture's preview of another (-1: none). */
@@ -370,7 +370,7 @@ export class SquareNavigator {
   }
 
   /**
-   * A sweep in progress (_spec/README.md "Render", Navigators, The square): the rectangle its release zooms to (whole cells, `snapSweep`), tinted and
+   * A sweep in progress (_spec/render-layout.md "Render", Navigators, The square): the rectangle its release zooms to (whole cells, `snapSweep`), tinted and
    * outlined as the window is. Along x the swept range; along y the same range where one section is on both axes (its
    * window the diagonal), else the y section's window as it is.
    */
@@ -717,7 +717,7 @@ export class SquareNavigator {
 
   /**
    * A sweep from x `xa` to x `xb` snapped to whole cells (the lattice blocks under its ends, both included), as the
-   * bound section's units `[start, end]`: what the sweep draws and its release fits (_spec/README.md "Render",
+   * bound section's units `[start, end]`: what the sweep draws and its release fits (_spec/render-layout.md "Render",
    * Navigators, The square). Undefined when the section shows none of it.
    */
   snapSweep(section: string, xa: number, xb: number): readonly [number, number] | undefined {

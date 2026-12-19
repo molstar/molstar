@@ -21,7 +21,7 @@ import { ColorNames } from '@molstar/core/util/color/names';
 const AsResponseDescription =
   'If true (the default), hold the bytes and let the parser read them as text or binary (Response Data); isBinary is ignored. False: String or Binary Data, as isBinary says.';
 
-/** `asResponse` unset is `true`: every parser reads a response (`.v6/data-response`) */
+/** `asResponse` unset is `true`: every parser reads a response (`_spec/README.md` §2) */
 const asResponseOf = (p: { asResponse?: boolean }) => p.asResponse ?? true;
 
 const DecompressParam = PD.Optional(

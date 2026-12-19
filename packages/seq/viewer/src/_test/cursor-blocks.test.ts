@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The keyboard cursor across the gaps between blocks on a grid over two sections of blocks (_spec/README.md
+// The keyboard cursor across the gaps between blocks on a grid over two sections of blocks (_spec/behaviors.md
 // "Behaviors", Cursor; EC-154, amended): ← → and ↑ ↓ cross from a block's last position to the next block's first, and
 // stay at the ends, as the cursor of a row of blocks does.
 

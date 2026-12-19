@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A letter cell's edge (core _spec/README.md "Render", Tokens: `seq-cell-edge`) drawn against the data, on canvas and
+// A letter cell's edge (core _spec/render.md "Render", Tokens: `seq-cell-edge`) drawn against the data, on canvas and
 // in SVG: in dark, every cell drawn with its letter (the letters layer, a rows layer's letter cells) has a hairline of
 // one device pixel in the token; in light, none.
 

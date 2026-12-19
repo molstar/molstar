@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ribbons' laid-out form (_spec/README.md "Render", Bridges): a bridge's context, the lay a layer keeps, and what
+// The ribbons' laid-out form (_spec/render-bridges.md "Render", Bridges): a bridge's context, the lay a layer keeps, and what
 // the layout, the draw and the hit share. Part of the bridge chunk.
 
 import type { Want } from '@molstar/seq-core/data';
@@ -18,7 +18,7 @@ import type { PairsLay, PairsPrep, ScratchHit } from './pairs-lay.js';
 import type { PairsRegion, RegionOver } from './pairs-region.js';
 import type { SeqTokens } from './tokens.js';
 
-/** What a layer laid out in a bridge reads besides a layout's context: its bridge (_spec/README.md "Render", Bridges). */
+/** What a layer laid out in a bridge reads besides a layout's context: its bridge (_spec/render-bridges.md "Render", Bridges). */
 export interface BridgeContext {
   /** The bridge's band and sides. */
   readonly placement: BridgePlacement;

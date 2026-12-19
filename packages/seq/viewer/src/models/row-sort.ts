@@ -53,7 +53,7 @@ function same(a: readonly RowSortEntry[], b: readonly RowSortEntry[]): boolean {
   );
 }
 
-/** The sorts of the spec shown (_spec/README.md "The rows' commands"): the application's to list and clear. */
+/** The sorts of the spec shown (_spec/commands.md "The rows' commands"): the application's to list and clear. */
 export function rowSortState(model: ReadonlyState<StaticModel>): ReadonlyState<readonly RowSortEntry[]> {
   return derive([model], (m) => rowSortOf(m.spec), same);
 }

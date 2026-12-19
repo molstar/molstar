@@ -20,7 +20,7 @@ export class DataBuilder {
     return data.commit({ revertOnError: true });
   }
 
-  // Response Data unless `asResponse: false`, which gives String or Binary Data as `isBinary` says (`.v6/data-response`)
+  // Response Data unless `asResponse: false`, which gives String or Binary Data as `isBinary` says (`_spec/README.md` §2)
   download(
     params: StateTransformer.Params<Download> & { asResponse: false },
     options?: Partial<StateTransform.Options>,

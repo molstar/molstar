@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's level fitted to the store's bounds over blocks (_spec/README.md "Render", Data: the level rules): a layer
+// A layer's level fitted to the store's bounds over blocks (_spec/render-layer-types.md "Render", Data: the level rules): a layer
 // laid out a block at a time (a grid's block pairs, a matrix over an assembly's blocks) keeps each block's fit, so a
 // frame over 25 blocks fits nothing again and allocates nothing once warm. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.

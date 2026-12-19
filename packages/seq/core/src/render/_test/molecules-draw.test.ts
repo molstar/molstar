@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A complex drawn against its data (_spec/README.md "Render", Blocks; Layer types: letters, The pairs layer): every
+// A complex drawn against its data (_spec/render-tracks.md "Render", Blocks; Layer types: letters, The pairs layer): every
 // chip its label in its pill (a molecule `whole`, its residues one slot, never a position's share), every modified
 // position in view its mark (at the fit view, zoomed, cut by the window's edge), every link with both ends in view its
 // arc and its hit box (ends on per-row units, an end on a merged copy drawn on its block); canvas and SVG alike.
@@ -68,7 +68,7 @@ describe('a complex drawn against its data', () => {
         expect(svg).toContain(`>${label}<`);
       }
       expect(blocks.filter((b) => b.form === 'whole').map((b) => b.label)).toEqual(['Glycan', 'ATP', 'NA']);
-      // the glycan's five residues are one chip, one unit of the section (_spec/README.md "Render", Section layouts):
+      // the glycan's five residues are one chip, one unit of the section (_spec/render-layout.md "Render", Section layouts):
       // its label's width, whatever the zoom; its strip shows its block's every residue (its pieces)
       const g = p.strips.axes.findIndex((a) => a.system === '/data/c/g');
       expect([p.strips.axes[g].u0, p.strips.axes[g].u1]).toEqual([0, 1]);

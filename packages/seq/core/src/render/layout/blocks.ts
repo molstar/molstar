@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Blocks in the tracks layout (_spec/README.md "Render", Blocks): a strip a block in view, each on its own system (its
+// Blocks in the tracks layout (_spec/render-tracks.md "Render", Blocks): a strip a block in view, each on its own system (its
 // transform's), translated by nothing. `row` (the default): the blocks side by side along one axis, one viewport over
 // them laid end to end, a gap between two (shrinking when zoomed out so positions keep three quarters of the width,
 // the gaps in view sharing the rest, EC-102); `stack`: a block a row of the section's tracks, aligned at their first
@@ -28,7 +28,7 @@ import type { NavContext, PlaceContext } from './types.js';
 /** A section's block as the resolved view gives it. */
 export type ResolvedBlock = NonNullable<ResolvedSection['blocks']>[number];
 
-// the anchor a number read once: a draw reads no property of an imported object (_spec/README.md "Render", Draw lists)
+// the anchor a number read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 const AnchorMiddle: number = Anchor.middle;
 const AnchorEnd: number = Anchor.end;
@@ -58,7 +58,7 @@ export function blockLength(block: ResolvedBlock): number {
 }
 
 /**
- * A block's label as a row or a ring draws it (_spec/README.md "Render", Blocks): with the direction mark where it
+ * A block's label as a row or a ring draws it (_spec/render-tracks.md "Render", Blocks): with the direction mark where it
  * reads right to left (`chr4 ←`, `axis.directionMark`) and its scale where it is not 1 (`chr17 ×10`).
  */
 export function blockLabel(block: ResolvedBlock, config: RenderConfig): string {
@@ -130,7 +130,7 @@ export function shortBlockLabel(block: ResolvedBlock, config: RenderConfig, pref
 }
 
 /**
- * A block's label in `w` px (_spec/README.md "Render", Blocks; the author, 2026-11-21: never a cut label): whole; else
+ * A block's label in `w` px (_spec/render-tracks.md "Render", Blocks; the author, 2026-11-21: never a cut label): whole; else
  * its first word (`chr2 ←` of `chr2 inv ←`); else short, its name less the names' shared prefix (`11`, `X ←`); else
  * none here (the row's stride may still show it past its block: `thinLabels`). The direction mark and the scale are
  * kept whole after the name.
@@ -154,7 +154,7 @@ export function fitBlockLabel(
 const StrideGap = 6;
 
 /**
- * The labels a row's blocks are too narrow for, thinned by a regular stride (_spec/README.md "Render", Blocks; the
+ * The labels a row's blocks are too narrow for, thinned by a regular stride (_spec/render-tracks.md "Render", Blocks; the
  * author, 2026-11-21): the smallest stride of block indices (1, 2, 4 …) whose labels (short, else whole) each have room
  * to the next label shown, a fitted one or another the stride picks, is shown past its block; the rest hidden. By block
  * index, so a pan never makes another block's label show. Never a cut label.
@@ -281,7 +281,7 @@ export function chipSlots(
 
 /**
  * A chip's label as its pill shows it in a slot of `slot` px (less its padding), by the one rule of a label inside a mark
- * (`labelsInside`'s, _spec/README.md "Render", Section layouts): whole; else cut with an ellipsis keeping at least
+ * (`labelsInside`'s, _spec/render-layout.md "Render", Section layouts): whole; else cut with an ellipsis keeping at least
  * `labels.minChars` letters (a label of so many or fewer only whole); else none, the pill without text (its label in
  * the label row and its card).
  */
@@ -299,7 +299,7 @@ function fitLabel(text: TextMetrics, config: RenderConfig, label: string, w: num
 }
 
 /**
- * A row's arithmetic (_spec/README.md "Render", Blocks): its blocks' offsets, lengths and chip slots over a data box,
+ * A row's arithmetic (_spec/render-tracks.md "Render", Blocks): its blocks' offsets, lengths and chip slots over a data box,
  * placed for any window (`lay`): the frame's strips, a pan's and a zoom's inverse. Continuous in the window: a chip
  * partly in view takes px by the part of it in view, a gap by its boundary's distance to the nearer edge (none at the
  * edge, whole a gap in), so a pan moves nothing by a jump.
@@ -326,7 +326,7 @@ export class BlockRow {
   w = new Float64Array(4);
   f = new Float64Array(4);
   /**
-   * Each block's run: the index of its run's first block, −1 when in none (_spec/README.md "Render", Blocks: two or more
+   * Each block's run: the index of its run's first block, −1 when in none (_spec/render-tracks.md "Render", Blocks: two or more
    * consecutive blocks each narrower than `runPx` at the zoom, no gaps inside). Recomputed on a zoom, never on a pan.
    */
   run = new Int32Array(4);
@@ -603,7 +603,7 @@ export class BlockPlacement extends StripPlacement {
   moreText = '';
 
   /**
-   * The block under a page point inside a run, and the run's count (_spec/README.md "Render", Blocks: its hover names
+   * The block under a page point inside a run, and the run's count (_spec/render-tracks.md "Render", Blocks: its hover names
    * the block, "one of 2,841"): into `out` (`[block, count]`), false when the point is in no run.
    */
   runAt(x: number, out: Int32Array | number[]): boolean {
@@ -660,7 +660,7 @@ export class BlockPlacement extends StripPlacement {
     out.y = y;
     for (let j = 0; j < s.bands; j++) {
       const k = i * s.bands + j;
-      // a scrolled band outside the scrolled area is hidden there (_spec/README.md "Render", Section scroll)
+      // a scrolled band outside the scrolled area is hidden there (_spec/render-layout.md "Render", Section scroll)
       if (this.clip && j >= this.fixed && hiddenAt(this, y)) continue;
       if (s.bandH[k] > 0 && y >= s.bandY[k] && y < s.bandY[k] + s.bandH[k]) {
         out.band = j;
@@ -705,7 +705,7 @@ export class BlockPlacement extends StripPlacement {
 }
 
 /**
- * A pan of a row through its inverse (_spec/README.md "Render", Blocks): the unit `dx` px right of a reference point
+ * A pan of a row through its inverse (_spec/render-tracks.md "Render", Blocks): the unit `dx` px right of a reference point
  * comes to it (the window's middle less half the move, both in view), so what is under the pointer moves with it over
  * chips and gaps; undefined past a box's width (the caller pans linearly). With the pointer's px `x` (from the axis's
  * left) the reference is the pointer, within the box the move keeps in view: the content under it follows it, not the
@@ -959,7 +959,7 @@ export function placeBlocks(
           continue;
         }
         if (kept++) by += config.trackGap;
-        // a band inside its well (_spec/README.md "Render", Tracks layout)
+        // a band inside its well (_spec/render-tracks.md "Render", Tracks layout)
         const pt = pads ? pads[2 * j] : 0;
         const pb = pads ? pads[2 * j + 1] : 0;
         strips.padT[i * nb + j] = pt;
@@ -980,7 +980,7 @@ export function placeBlocks(
       onRuler ? RulerNameFont : config.labelFont,
     );
   if (onRuler && strips.n) rulerLabelSpans(p, ctx.text);
-  // past its cap its tracks scroll (_spec/README.md "Render", Section scroll): a row's below its label row and ruler,
+  // past its cap its tracks scroll (_spec/render-layout.md "Render", Section scroll): a row's below its label row and ruler,
   // its foot kept below the box; a stack's rows whole
   const fixed = p.stacked ? 0 : headOf(ctx.bands, ctx.heights);
   let head = p.stacked ? top : top + p.labelRow;
@@ -1037,7 +1037,7 @@ function layRuns(p: BlockPlacement, ctx: PlaceContext, blocks: readonly Resolved
 }
 
 /**
- * The row under a row of blocks (_spec/README.md "Render", Blocks): a bracket a group in view with its assembly's name
+ * The row under a row of blocks (_spec/render-tracks.md "Render", Blocks): a bracket a group in view with its assembly's name
  * (a section of several assemblies, EC-210), and the closing run's label past `maxAssemblyBlocks` at its end. Its
  * height (0 when it has neither).
  */
@@ -1091,7 +1091,7 @@ export function blockChrome(
     // a band left out of this row has no ground
     if (strips.bandH[k] <= 0) return;
     const well = s.tracks[band]?.well;
-    // its well, as the first row's (_spec/README.md "Render", Shapes): through `args`, nothing boxed
+    // its well, as the first row's (_spec/render.md "Render", Shapes): through `args`, nothing boxed
     const g = out.args;
     g[0] = well?.x ?? 0;
     g[1] = strips.bandY[k] - strips.padT[k];
@@ -1139,7 +1139,7 @@ export function blockChrome(
 
 /**
  * The runs' bands under the tracks' data (the data pass, once a section): each a band in `seq-wash` over its extent with a
- * hairline at each end (_spec/README.md "Render", Blocks); through `args`, nothing boxed.
+ * hairline at each end (_spec/render-tracks.md "Render", Blocks); through `args`, nothing boxed.
  */
 function drawRuns(s: SectionLayout, p: BlockPlacement, out: PassWriter): void {
   const g = out.args;

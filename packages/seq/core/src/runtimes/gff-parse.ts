@@ -6,7 +6,7 @@
 
 import type { GffCauses } from './gff-issues.js';
 
-// GFF3's and GTF's one line parser (_spec/README.md "Data", GFF3 and GTF): nine tab-separated columns into a row, its
+// GFF3's and GTF's one line parser (_spec/data-formats.md "Data", GFF3 and GTF): nine tab-separated columns into a row, its
 // positions converted at the edge (base 1, ends inclusive: fixed by the format, EC-195), its attributes GFF3's
 // `key=value;` (percent-decoded, `Parent` and `Alias` lists) or GTF's `key "value";` (unquoted numbers too, a repeated
 // key joined by `,`), its identity and parents by the format's own rule (GFF3's `ID` and `Parent`; GTF's `gene_id` and

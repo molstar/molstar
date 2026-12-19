@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The headers' DOM (_spec/README.md "Ports", Header menu and Header parts) in jsdom: the menu's overlay opened by a
+// The headers' DOM (_spec/composition.md "Ports", Header menu and Header parts) in jsdom: the menu's overlay opened by a
 // secondary click (the browser's menu prevented, Shift's left alone), its focus in, Esc, the focus back to the canvas;
 // `headerPartsDom()` placing a part at each box of a header whose actions show, a press running its entry (one patch),
 // roving focus, Esc back to the canvas and Tab never captured (EC-155).

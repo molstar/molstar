@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section's blocks (_spec/README.md "Resolved view", Blocks): its `block` children, else a complex's units (a section
+// A section's blocks (_spec/resolve.md "Resolved view", Blocks): its `block` children, else a complex's units (a section
 // `of` a complex: ordered by `classes`, polymers in the complex's order, then each class, EC-101); each block's form
 // (`whole`, `residues`, `atoms`), its label (a chip's: its molecule's name, else its one component, else its id), its
 // direction and scale, its copies merged (EC-65), its group (an assembly of several); the section's axis over them.
@@ -41,7 +41,7 @@ export function sectionComplex(model: StaticModel, section: Node): string | unde
 /**
  * The source a section's `of` names a complex of when that complex is a node the source holds, or will
  * (`<source>/(node :key <key>)`, the source the spec's): read while it is held (an opened model), pending before
- * (_spec/README.md "Resolved view", A section of a source's complex).
+ * (_spec/resolve.md "Resolved view", A section of a source's complex).
  */
 export function openedComplex(model: StaticModel, section: Node): string | undefined {
   const of = sectionOf(model, section);
@@ -140,7 +140,7 @@ function overrideSystems(model: StaticModel, c: Node, assemblies: readonly Assem
 }
 
 /**
- * The `block` children of a section of assemblies that override a derived system (_spec/README.md "Resolved view",
+ * The `block` children of a section of assemblies that override a derived system (_spec/resolve.md "Resolved view",
  * Blocks): one whose `of` names it (an exact address or a sequence's form, an alias too), or with no `of` whose id names
  * it (a name or an alias by the assembly's names rule); the rule `assemblyBlocks` applies, so an editor finds the
  * override already written, whatever its spelling. Empty when the section is not of assemblies.
@@ -154,7 +154,7 @@ export function blockOverridesOf(model: StaticModel, section: Node, system: stri
 }
 
 /**
- * A section of assemblies' blocks (_spec/README.md "Resolved view", Blocks): a block a derived system, each assembly's
+ * A section of assemblies' blocks (_spec/resolve.md "Resolved view", Blocks): a block a derived system, each assembly's
  * in its order and after its `include`, then the section's `include`; a `block` child whose `of` is a derived system
  * (or whose id is its name) overrides that block only (`direction`, `scale`, `label`, `range`). At most `max` blocks;
  * `total` is how many there were.
@@ -240,7 +240,7 @@ export function blockNodes(model: StaticModel, section: Node, at = ''): Node[] {
 }
 
 /**
- * A block's display units in its section: one for a `whole` block (a chip: its molecule one unit, _spec/README.md
+ * A block's display units in its section: one for a `whole` block (a chip: its molecule one unit, _spec/render-layout.md
  * "Render", Section layouts), else its positions shown; undefined while its length is unknown.
  */
 export function blockUnits(block: { readonly form?: string; readonly axis: Axis }): number | undefined {
@@ -256,7 +256,7 @@ export interface BlockAxes {
   readonly groups?: readonly BlockGroup[];
 }
 
-/** A block's scale as written: a positive number, else 1 (_spec/README.md "Resolved view", Blocks). */
+/** A block's scale as written: a positive number, else 1 (_spec/resolve.md "Resolved view", Blocks). */
 export function blockScale(node: Node): number {
   const s = param(node, 'scale');
   return typeof s === 'number' && s > 0 && Number.isFinite(s) ? s : 1;
@@ -266,7 +266,7 @@ type AxisOf = (node: Node, at: string, system: string, dir: 1 | -1) => Axis;
 type Report = (message: string, at: string) => void;
 
 /**
- * A block's form and the system it shows (_spec/README.md "Resolved view", Blocks): `form` as written, else `whole`
+ * A block's form and the system it shows (_spec/resolve.md "Resolved view", Blocks): `form` as written, else `whole`
  * for a molecule or a unit of one and `residues` for the rest; `atoms` shows the molecule's (or unit's) atoms system,
  * its range the atoms of the residues in range; refused (the default form) where there is no atoms system.
  */
@@ -307,7 +307,7 @@ function labelOf(model: StaticModel, node: Node, system: string, unit: UnitEntry
 }
 
 /**
- * A section's blocks (_spec/README.md "Resolved view", Blocks): each its axis (its system, its `range`, the section's
+ * A section's blocks (_spec/resolve.md "Resolved view", Blocks): each its axis (its system, its `range`, the section's
  * direction times its own `direction`) and form, its `scale` (its display units its positions times it); copies (units
  * of one copy group, or the same system, with the same range, form, direction and scale) merged into the first's place
  * with `copies: 'merge'` (the default), labeled `×N`; the section's axis their display units in order: on one system in
@@ -356,7 +356,7 @@ export function blockAxes(
     const unit = model.molecular.units.get(of);
     const { form, system, node } = formOf(model, n, of);
     const range = param(node, 'range');
-    // a block's direction against the section's, its scale (_spec/README.md "Resolved view", Blocks)
+    // a block's direction against the section's, its scale (_spec/resolve.md "Resolved view", Blocks)
     const own: 1 | -1 = param(n, 'direction') === 'reversed' ? (-dir as 1 | -1) : dir;
     const scale = blockScale(n);
     // units of one copy group are copies whatever their systems (EC-65): equal `of`, range, direction and scale

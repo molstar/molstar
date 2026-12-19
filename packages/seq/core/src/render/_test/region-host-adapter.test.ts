@@ -25,7 +25,7 @@ import type { GridLay } from '../grid.js';
 import type { MatrixLay } from '../matrix.js';
 import { settle } from './helpers.js';
 
-// A host's adapter serving the region shapes (_spec/README.md "Data", Protocol; "Seq io"): a host that holds its data in
+// A host's adapter serving the region shapes (_spec/data.md "Data", Protocol; "Seq io"): a host that holds its data in
 // its own forms (links as objects, contacts as a function of two bins, a genotype table as arrays) and answers a
 // region by cutting them, with no `seq` file and no asset read. The two consumers of one adapter in one test: the
 // conformance suite (the protocol's checks and the region reads equal to the whole read clipped, at every level) and the

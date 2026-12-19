@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A matcher of kernels (_spec/README.md "Search", Matchers): each target's letters read in chunks through its reader,
+// A matcher of kernels (_spec/context.md "Search", Matchers): each target's letters read in chunks through its reader,
 // overlapping by the longest hit less one, folded (upper case, U as T on nucleotides) with the gaps left out, the kernel
 // run on each strand (the minus strand the reverse complement of the letters, its hits mapped back), and one batch a
 // chunk, sorted, so the batches are a prefix of the final order. Every bound checked before the work it sizes.

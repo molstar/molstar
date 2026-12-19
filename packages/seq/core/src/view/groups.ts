@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section's tracks in the spec through its groups (_spec/README.md "Resolved view", Groups): the one walker every
+// A section's tracks in the spec through its groups (_spec/resolve.md "Resolved view", Groups): the one walker every
 // reader of a section's tracks takes, so a track in a group is read as the section's in spec order.
 
 import type { Node } from '@molstar/core/repr/tree';

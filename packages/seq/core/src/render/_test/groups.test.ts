@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section's track groups in the tracks layout (_spec/README.md "Render", Track groups): an open group's header line,
+// A section's track groups in the tracks layout (_spec/render-tracks.md "Render", Track groups): an open group's header line,
 // its tracks indented, the wider gaps; a folded group's one row (its summary in each layer kind's form: values strips,
 // the ranges family in one lane), an authored summary shown only while folded (EC-103), `none` the header alone; the
 // header's hit; text drawing every group open; a folded member's layers laid only in their summary form.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A complex drawn (_spec/README.md "Render", Blocks; Layer types): an Fc-like chain in copies, a glycan on the first,
+// A complex drawn (_spec/render-tracks.md "Render", Blocks; Layer types): an Fc-like chain in copies, a glycan on the first,
 // ATP with its atoms, a water and a sodium ion, the links between them; a tRNA-like sequence with modified nucleotides.
 
 import type { Node } from '@molstar/core/repr/tree';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Navigators (_spec/README.md "Render", Navigators): the picture drawn against the data (a strip of the tracks, an
+// Navigators (_spec/render-layout.md "Render", Navigators): the picture drawn against the data (a strip of the tracks, an
 // ideogram's every band with its mark and hit, the rows summarized), each window the image of its section's viewport
 // (and back within a device pixel), the floor, the parts, the reachable span, the wrap over a cyclic origin.
 

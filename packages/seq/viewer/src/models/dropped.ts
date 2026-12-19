@@ -7,7 +7,7 @@
 import { keySet, type Location, location } from '@molstar/seq-core/query';
 import type { Emphasized } from './selection.js';
 
-// What a host's update removed, taken out of session state (_spec/README.md "StoreModel", Host updates): the parts of
+// What a host's update removed, taken out of session state (_spec/models.md "StoreModel", Host updates): the parts of
 // a selection on a node gone (a unit, a transcript) or under it, as when a patch removes that node.
 
 /** Whether an address is one of `gone` or under one. */

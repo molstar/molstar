@@ -14,7 +14,7 @@ import { BgzfIssues } from './internal/issues.js';
 import { indexedLevels, openIndexedLines } from './internal/lines.js';
 import { decodeText } from './internal/text.js';
 
-// A BED or bedGraph by region through its tabix index (_spec/README.md "Data", BED family): each region's lines through
+// A BED or bedGraph by region through its tabix index (_spec/data-formats.md "Data", BED family): each region's lines through
 // the one line parser, at the levels the index's bytes allow (a BED's density, a bedGraph's bins above level 1, items
 // when asked), each tile's read cost the index's. Loaded when the first indexed source opens, so a host reading BED files whole never
 // loads io's BGZF reader and tabix.

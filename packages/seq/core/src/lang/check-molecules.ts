@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The language's checks of molecules, complexes, units and links (_spec/README.md, Language, Molecules and
+// The language's checks of molecules, complexes, units and links (_spec/language.md, Language, Molecules and
 // complexes): what the description cannot say. Each takes what it reads as arguments, so the spec's checks and a
 // dynamic node's (the overlay) share them.
 
@@ -40,7 +40,7 @@ export function inlineLength(n: Node | undefined): number | undefined {
 
 /**
  * A unit's range on what it instantiates, `[start, end]`, or undefined when it has none (all of it). Its own positions
- * are `[0, end - start)`: its position i is the molecule's `start + i` (_spec/README.md, Queries, Numberings and
+ * are `[0, end - start)`: its position i is the molecule's `start + i` (_spec/themes-and-queries.md, Queries, Numberings and
  * labels).
  */
 export function unitRange(unit: Node): readonly [number, number] | undefined {

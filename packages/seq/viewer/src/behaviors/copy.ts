@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `selection.copyLetters` (_spec/README.md "Behaviors", Copy): the selection's letters as a section shows them, in its
+// `selection.copyLetters` (_spec/behaviors.md "Behaviors", Copy): the selection's letters as a section shows them, in its
 // reading order (its display order, a reversed section's included), complemented as drawn, only the positions shown (a
 // collapsed stretch's are not), a run of consecutive display units a line; a section of several letters rows gives
 // them as FASTA lines (`>label`, then the row's letters); a section of blocks copies from the block the selection is on. With `stored`, the stored letters of the selection's span on

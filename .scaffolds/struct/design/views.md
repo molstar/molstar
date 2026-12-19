@@ -1142,12 +1142,12 @@ listed as view state in its view's spec section; everything else is a model, and
 
 | Decision | Where |
 |---|---|
-| the shell layout and the views' places | viewer › Layout |
+| the shell layout and the views' places | viewer/frame › Layout |
 | moving between views as `view.*` commands | viewer › Layout; plugin › Commands |
 | each view's models and commands | viewer › Views |
-| views as spec entries | viewer › Composition |
-| the models the views bind | plugin › Models |
-| Selection › Clipping: the kinds, New cuts, the handles' lifetime, the editor, one representations field | viewer › Selection › Panel › Clipping |
+| views as spec entries | viewer/frame › Composition |
+| the models the views bind | plugin/commands › Models |
+| Selection › Clipping: the kinds, New cuts, the handles' lifetime, the editor, one representations field | viewer/selection › Selection › Panel › Clipping |
 
 ## Open
 

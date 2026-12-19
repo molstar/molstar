@@ -9,7 +9,7 @@ import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/type
 import { elementAt, type Cursor } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
-// The keyboard cursor on track headers (_spec/README.md "Behaviors", Headers: the cursor), the `headers` behavior's: it
+// The keyboard cursor on track headers (_spec/behaviors.md "Behaviors", Headers: the cursor), the `headers` behavior's: it
 // takes the `cursor` behavior's moves over (so a viewer without it carries none of this). `cursor.prev` at a section's
 // first position goes onto its first track's header (`part: 'header'`, `track` its address; a section's line its
 // section's address), ↑ ↓ step between the section's headers and on to the next section's, → goes back to the data

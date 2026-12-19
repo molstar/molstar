@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A liftover (_spec/README.md "Render", A liftover; EC-212): the old assembly's genes drawn on the new one's blocks
+// A liftover (_spec/render-bridges.md "Render", A liftover; EC-212): the old assembly's genes drawn on the new one's blocks
 // through a map read by region, its runs read by the new side (`to`).
 
 import { SeqRuntime } from '@molstar/seq-core/data';

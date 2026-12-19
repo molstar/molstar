@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The overlay's molecules (_spec/README.md "Overlay", Molecules and complexes): a source's sequences and molecules
+// The overlay's molecules (_spec/resolve.md "Overlay", Molecules and complexes): a source's sequences and molecules
 // as systems, its complexes' units as systems on them with their steps, links held on per-row units, compounds by
 // code. A unit and its links pass the language's checks (`checkUnit`, `checkLinks`) against what they name, as a spec's
 // do; one that fails is left out with its issues. A complex past `maxUnits` units is refused whole.

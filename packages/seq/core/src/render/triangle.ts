@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A grid's or a dot plot's `triangle` on a strip (_spec/README.md "Render", The grid layer: triangles): it halves the
+// A grid's or a dot plot's `triangle` on a strip (_spec/render-bridges.md "Render", The grid layer: triangles): it halves the
 // plot of one system against itself, along the diagonal as drawn. Why not on raw positions everywhere: over two systems
 // (chr1 × chr4, a block pair off the diagonal, a grid over two sections) positions of one axis are no positions of the
 // other, and comparing them cut a pair in half.

@@ -12,7 +12,7 @@ import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { render } from '@molstar/ui/dom/render';
 import { onCleanup } from '@molstar/ui/dom/scope';
 
-// The Legend part's eyes (_spec/README.md "Legends", A layer's eye): `@molstar/ui`'s ghost icon button and its tooltip,
+// The Legend part's eyes (_spec/commands.md "Legends", A layer's eye): `@molstar/ui`'s ghost icon button and its tooltip,
 // a chunk of their own that the part loads the first time it draws an eye (the default viewer's first chunk carries
 // none of the button, the tooltip or the DOM runtime they need). Each returns what takes it away.
 

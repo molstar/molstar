@@ -7,7 +7,7 @@
 import { LRUCache } from '@molstar/core/util/lru-cache';
 import type { ImageData } from './draw-lists.js';
 
-// The shared image cache (_spec/README.md "Render", The shared reduction): every `image` tile a layer draws (a grid's,
+// The shared image cache (_spec/render.md "Render", The shared reduction): every `image` tile a layer draws (a grid's,
 // the rows', a navigator's) in one LRU on core's `LRUCache`, keyed by (layer, level, tile, theme version), its capacity
 // `imageBytes` over a tile's bytes (tiles are one size). Why one budget: two caches could not lend each other room.
 

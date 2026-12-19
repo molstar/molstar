@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An annotation's rows as targets on units (_spec/README.md "Structures", Rows): each item (a range's rows, a pair's
+// An annotation's rows as targets on units (_spec/store.md "Structures", Rows): each item (a range's rows, a pair's
 // two ends) carried onto the bound units with its fields, for a host to write as its own representation. Inline rows
 // at once; a source's from the tiles the store holds at its finest level, the rest pending (never read as empty,
 // EC-169). Ungated: a representation is written once, not a frame.
@@ -182,7 +182,7 @@ export interface HeldRead {
 
 /**
  * @internal The tiles a source's system holds at its finest level over the whole system, through the layers' own
- * reading (`readTiles`, _spec/README.md "Render", Data): a tile not held, failed or past the store's bound is pending
+ * reading (`readTiles`, _spec/render-layer-types.md "Render", Data): a tile not held, failed or past the store's bound is pending
  * (EC-169), never read as empty. `want` asks for the region (no margin: the whole system is asked).
  */
 export function readHeld(

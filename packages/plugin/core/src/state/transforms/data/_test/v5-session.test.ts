@@ -11,7 +11,7 @@ import { DefaultFormats } from '@molstar/plugin/default-registry';
 import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
 
 // A session saved by Mol* 5.13.1 (`make-v5-session.cjs`): its `Download`s and `ReadFile` have no `asResponse`, so they
-// load as Response Data (`.v6/data-response`), read by v5's own parsers from the session's assets.
+// load as Response Data (`_spec/README.md` §2), read by v5's own parsers from the session's assets.
 const session = readFileSync(new URL('./v5-session.molx', import.meta.url));
 
 describe('a 5.x session', () => {

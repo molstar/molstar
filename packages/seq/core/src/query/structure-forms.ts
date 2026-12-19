@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The structure forms beside `elements` (_spec/README.md "Queries", Language): the generator `groups` (Keys: one a
+// The structure forms beside `elements` (_spec/themes-and-queries.md "Queries", Language): the generator `groups` (Keys: one a
 // group, by atom, residue, unit or molecule, each level's test reading that level's properties), the generic `filter
 // :test` (the prefix's type, a subset: per position of a Location, per key of Keys, per unit of nodes) and the
 // modifiers `expand :to` (atoms to their residues, residues to their units or their molecule's units) and `linked :via

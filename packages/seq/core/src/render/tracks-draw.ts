@@ -35,7 +35,7 @@ import {
 } from './tracks-emphasis.js';
 import { hasHeaderActions } from './headers-draw.js';
 
-// The view's draw (_spec/README.md "Render", Tracks layout): its passes, the background (the page and the wells), each
+// The view's draw (_spec/render-tracks.md "Render", Tracks layout): its passes, the background (the page and the wells), each
 // section's chrome, rails and strips through their warps, the layers' marks clipped to their wells, and the breaks.
 
 /** How far from a break's notch a point hits it, CSS px (fixed, as other hit boxes are). */
@@ -177,7 +177,7 @@ function clipTo(out: PassWriter, b: Box): void {
   out.clipArgs();
 }
 
-/** A clip to a scrolled section's scrolled area: its box below its fixed head (_spec/README.md "Render", Section scroll). */
+/** A clip to a scrolled section's scrolled area: its box below its fixed head (_spec/render-layout.md "Render", Section scroll). */
 function scrollClip(out: PassWriter, s: SectionLayout, dx = 0, dy = 0): void {
   const p = s.placement;
   const b = p.box;
@@ -259,7 +259,7 @@ function drawTracks(layout: ViewLayout, out: PassWriter, emphasis: Emphasis | un
     }
     if (own && HoverDrew === 0) drawOwnHovers(layout, s, out, emphasis!, column);
   }
-  // the bridges' ribbons, on the page between their sides (_spec/README.md "Render", Bridges)
+  // the bridges' ribbons, on the page between their sides (_spec/render-bridges.md "Render", Bridges)
   layout.bridges?.draw(pass, out, emphasis);
 }
 
@@ -277,7 +277,7 @@ function hasRows(s: SectionLayout): boolean {
 
 /**
  * Whether the hover is a letters layer's lifted through a codon map on this section (a residue over its codon): only
- * that lights the hover's own section, on its own-system letters tracks (_spec/README.md "Render", Layer types). An
+ * that lights the hover's own section, on its own-system letters tracks (_spec/render-layer-types.md "Render", Layer types). An
  * item through a path lights its own outline and connector, nothing else.
  */
 function liftedLetters(s: SectionLayout, emphasis: Emphasis): boolean {
@@ -416,7 +416,7 @@ let HoverDrew = 1;
 
 /**
  * Whether the hover is a mark's on this section (a data hit: no chrome's target), so it answers with a mark here
- * (_spec/README.md "Render", Emphasis, The hover contract).
+ * (_spec/render.md "Render", Emphasis, The hover contract).
  */
 function hoverOwnedBy(s: SectionLayout, emphasis: Emphasis | undefined): boolean {
   const h = emphasis?.hover;
@@ -446,7 +446,7 @@ function drawOwnHovers(layout: ViewLayout, s: SectionLayout, out: PassWriter, em
 }
 
 /**
- * A strip's breaks (_spec/README.md "Render", Tracks layout): a hairline a device pixel wide in the break ink across
+ * A strip's breaks (_spec/render-tracks.md "Render", Tracks layout): a hairline a device pixel wide in the break ink across
  * the band column, over the cells either side (they touch), and a notch above it. Zero units wide: the hairline has no
  * width of its own on the axis.
  */
@@ -472,7 +472,7 @@ function drawBreaks(out: PassWriter, b: readonly number[], axis: AxisTransform, 
   }
 }
 
-/** The text a layer refused by the store's bounds says over its band (_spec/README.md "Render", Data). */
+/** The text a layer refused by the store's bounds says over its band (_spec/render-layer-types.md "Render", Data). */
 export const ZoomInText = 'Zoom in to read: ⌘/Ctrl+scroll, or +';
 
 /**

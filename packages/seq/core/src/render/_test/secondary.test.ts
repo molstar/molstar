@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The secondary layer (_spec/README.md "Render", Layer types): blocks drawn against the data (a mark for every item in
+// The secondary layer (_spec/render-layer-types.md "Render", Layer types): blocks drawn against the data (a mark for every item in
 // view, every mark hit), the strand's arrowhead on the piece holding its C-terminal end whatever the direction, the
 // origin or the path, cut ends square, the copies of a chain drawn once (EC-130, EC-67), the fallback to ranges.
 

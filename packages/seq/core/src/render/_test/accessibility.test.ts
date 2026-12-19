@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The exported SVG's names (_spec/README.md "Render", Accessibility): the root an image labelled by its title and
+// The exported SVG's names (_spec/render-rows.md "Render", Accessibility): the root an image labelled by its title and
 // description, a title on every track, item and highlight, checked as axe does (every graphic named, every
 // `aria-labelledby` naming something that exists), and the words the viewer's live region shares.
 

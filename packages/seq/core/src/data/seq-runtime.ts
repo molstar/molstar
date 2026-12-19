@@ -24,7 +24,7 @@ import { decodeSeq, readSeq, type SeqData, type SeqPair } from './seq-format.js'
 import { joinTables, sliceTable } from './tables.js';
 import { sourceNameOf } from './system-names.js';
 
-// The `seq` format's runtime (_spec/README.md "Data", The seq format): a source of request/answer pairs answers a
+// The `seq` format's runtime (_spec/data.md "Data", The seq format): a source of request/answer pairs answers a
 // region by joining the pairs of its system and level that overlap it, each cut to its part of the region; its
 // dynamic nodes are found by key when its coverage says so.
 
@@ -53,7 +53,7 @@ function malformed(why: string): RegionAnswer {
 }
 
 /**
- * A `seq` source's dynamic nodes found by key (_spec/README.md "Data", The seq format), when its coverage lists `key` in
+ * A `seq` source's dynamic nodes found by key (_spec/data.md "Data", The seq format), when its coverage lists `key` in
  * `names`: the index a lazy chunk (`seq-node-keys.ts`), loaded on the first find.
  */
 function nodeKeys(data: SeqData): OpenedSource['findNames'] {
@@ -193,7 +193,7 @@ async function open(source: SourceEntry, ctx: OpenContext): Promise<OpenedSource
       });
       throw new SourceOpenError([issue]);
     }
-    // bounded before it is parsed (_spec/README.md "Data", Protocol: limits)
+    // bounded before it is parsed (_spec/data.md "Data", Protocol: limits)
     if (bytes.byteLength > ctx.limits.maxBytes)
       throw new SourceOpenError([
         issueOf(

@@ -23,7 +23,7 @@ import { BottomSection, ChrLength, Chromosomes, sideBlocks, sidedSource, TopSect
 import { twoSectionsSpec } from './grid-two-sections-fixtures.js';
 import { settle } from './helpers.js';
 
-// A grid over two sections of blocks (EC-209; _spec/README.md "Resolved view", A grid over blocks; "Render", The grid
+// A grid over two sections of blocks (EC-209; _spec/resolve.md "Resolved view", A grid over blocks; "Render", The grid
 // layout): `follow_y` naming a second section of blocks gives the plot its y blocks; a strip a block pair, its cells
 // the whole grid's clipped to both blocks; a reversed y block flips its side (EC-145); a dot plot of two blocks' pairs.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge laid out (_spec/README.md "Render", Bridges): its band, the room between its two sides in the stack, and
+// A bridge laid out (_spec/render-bridges.md "Render", Bridges): its band, the room between its two sides in the stack, and
 // each side as an end reads it: the y of its edge facing the band and the page x of a range on a system it shows
 // (every place of a block showing it, a reversed block's first position the larger x; past the window toward its true
 // x, clamped one data box past the side's edge; a part in a hidden stretch at its break's hairline). Part of the bridge
@@ -50,7 +50,7 @@ function assembliesOf(section: ResolvedSection, blocks: ReadonlyMap<string, Int3
 const RowX = new Float64Array(2);
 
 /**
- * One side of a bridge as its ribbons read it (_spec/README.md "Render", Bridges: `BridgeSide`): its section laid out,
+ * One side of a bridge as its ribbons read it (_spec/render-bridges.md "Render", Bridges: `BridgeSide`): its section laid out,
  * the y of its edge facing the band (its bottom when above, its top when below), its data box.
  */
 export class BridgeSide {

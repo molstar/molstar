@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Parts loaded when a spec holds a view-level kind (_spec/README.md "Resolve", Lazy kinds): render's bridge chunk is
+// Parts loaded when a spec holds a view-level kind (_spec/resolve.md "Resolve", Lazy kinds): render's bridge chunk is
 // registered for `bridge` (`withViewKind`), and a model whose spec has a bridge waits for it (`StaticModel.loading`)
 // as for the genome chunk, so no view with a bridge is drawn without it. Why: a reader that never draws a bridge pays
 // nothing for one.

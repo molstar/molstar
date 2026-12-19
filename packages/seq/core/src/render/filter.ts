@@ -6,7 +6,7 @@
 
 import type { Node, Value } from '@molstar/core/repr/tree';
 
-// A layer's data filter read row by row (_spec/README.md "Themes", Filters): the query's form after its annotation,
+// A layer's data filter read row by row (_spec/themes-and-queries.md "Themes", Filters): the query's form after its annotation,
 // as the query sublanguage evaluates it on items (`item` by `:id` or a field, `except`, `intersect`, `merge`), compiled once a
 // prepare to a predicate over a row's key and fields. A form it cannot read row by row filters nothing and is said.
 

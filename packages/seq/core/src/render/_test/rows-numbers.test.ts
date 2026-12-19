@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The rows' end numbers and the band's foot (_spec/README.md "Render", The rows layer: the header): a row's first and
+// The rows' end numbers and the band's foot (_spec/render-rows.md "Render", The rows layer: the header): a row's first and
 // last residue numbers are those of the residues in view (a gap never counted, none for a row with no residue in view),
 // the row's own at the fit view, held and lazy; the last numbers in the right gutter clipped to the band as its rows
 // are, so a partly shown row ends at the band's foot on every side.

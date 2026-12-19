@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A track's lanes scrolling inside it in the viewer (core's _spec/README.md "Render", Track heights): the wheel's
+// A track's lanes scrolling inside it in the viewer (core's _spec/render-tracks.md "Render", Track heights): the wheel's
 // vertical delta over a band whose lanes overflow it scrolls them (session state, no undo step), the header and the
 // tracks around stay where they are, a band at its end gives the wheel back, and a band that shows all its lanes takes
 // no vertical wheel.

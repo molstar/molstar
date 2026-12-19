@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The static model's molecules (_spec/README.md "Resolve", Molecules and units): a spec's molecules, sequences'
+// The static model's molecules (_spec/resolve.md "Resolve", Molecules and units): a spec's molecules, sequences'
 // modified indices, complexes' units with their copy groups and the `maxUnits` bound, links held on per-row units,
 // compounds by code. The model's build calls it with its own placing, caching and refs.
 
@@ -86,7 +86,7 @@ export function buildLinks(
 
 /**
  * Molecules (their residues and atoms systems), sequences' modified indices, and complexes' units (systems on their
- * molecules' positions) with their copy groups; a complex past `maxUnits` units is refused (_spec/README.md "Resolve",
+ * molecules' positions) with their copy groups; a complex past `maxUnits` units is refused (_spec/resolve.md "Resolve",
  * Molecules and units).
  */
 export function buildMolecular(
@@ -161,7 +161,7 @@ export function unitsIssue(address: string, count: number, max: number): Issue {
 const spanText = (s: number, e: number) => (e - s > 1 ? `${s + 1}–${e}` : `${s + 1}`);
 
 /**
- * A link's ends on each system as an inline ranges plan (what a `ranges` layer over links reads, _spec/README.md
+ * A link's ends on each system as an inline ranges plan (what a `ranges` layer over links reads, _spec/render-layer-types.md
  * "Render", Layer types: ranges), built on first ask: a row an end, its id `<key>:a` or `<key>:b`, its label the other
  * end (`→ Glycan 1`), its category the link's kind. Its source address `<links>#<system>`.
  */

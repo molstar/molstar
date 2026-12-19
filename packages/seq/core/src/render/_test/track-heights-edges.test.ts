@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Track heights and labels beside at their edges (_spec/README.md "Render", Track heights, Labels inside if they fit,
+// Track heights and labels beside at their edges (_spec/render-tracks.md "Render", Track heights, Labels inside if they fit,
 // else beside): the label lane decided from the section's own extent (a pan over a cyclic origin, a follower zoomed),
 // one lane block and one label lane a track, lanes never below the band, a tiled source's lanes never moving back on a
 // pan, the sizing kept while its key is, a web font arriving, a spliced item on a ring, hidden layers, the

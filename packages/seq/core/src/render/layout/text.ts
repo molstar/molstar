@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The text layout (_spec/README.md "Render", Text layout): a section's display units in lines of whole groups (a gap
+// The text layout (_spec/render-layout.md "Render", Text layout): a section's display units in lines of whole groups (a gap
 // after every `group` units, bridged by spans), a strip a line in view translated down the page, its bands the
 // section's tracks under a row of group labels, a band no layer used on a line collapsed there; numbers per line in a
 // gutter left (`start`) or right (`end`); the lines laid out lazily (only those in view), their heights kept per
@@ -29,12 +29,12 @@ import { blockLength, chipWidth, isChip, type ResolvedBlock } from './blocks.js'
 import { PlacePoint, StripPlacement, type Strips } from './strips.js';
 import type { NavContext, PlaceContext, SectionLayoutType, SectionNav, StepDir } from './types.js';
 
-// anchors read once: a draw reads no property of an imported object (_spec/README.md "Render", Draw lists)
+// anchors read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 const AnchorMiddle: number = Anchor.middle;
 const AnchorEnd: number = Anchor.end;
 
-/** A text section's params as the spec writes them (_spec/README.md "Resolved view"), with their defaults. */
+/** A text section's params as the spec writes them (_spec/resolve.md "Resolved view"), with their defaults. */
 export interface TextParams {
   readonly group: number;
   readonly numbers: 'start' | 'end' | 'both' | 'none';
@@ -125,7 +125,7 @@ export interface TextGeometry {
   readonly labelRow: number;
   readonly bandTops: Float64Array;
   readonly bandHeights: readonly number[];
-  /** Each band's padding inside its well, `[top, bottom]` a band (_spec/README.md "Render", Tracks layout). */
+  /** Each band's padding inside its well, `[top, bottom]` a band (_spec/render-tracks.md "Render", Tracks layout). */
   readonly bandPads: Float64Array;
   readonly lineHeight: number;
   readonly lineGap: number;
@@ -136,7 +136,7 @@ export interface TextGeometry {
 }
 
 /**
- * A text's blocks (_spec/README.md "Render", Blocks): each block's first unit, and a chip's slot (px, its label's
+ * A text's blocks (_spec/render-tracks.md "Render", Blocks): each block's first unit, and a chip's slot (px, its label's
  * width, at most a line; 0 for a block that is no chip), and the space between two chips (a share of a cell).
  */
 export interface TextBlocks {
@@ -521,7 +521,7 @@ function chipLine(
 }
 
 /**
- * The numbering a text's numbers print (_spec/README.md "Render", Text layout): the first of its layers that names one
+ * The numbering a text's numbers print (_spec/render-layout.md "Render", Text layout): the first of its layers that names one
  * (`numbering`, as a ruler does), on the section's system; `ordinal` when none does or the system has none of that id.
  */
 export function textNumbering(section: ResolvedSection, model: StaticModel | undefined): NumberingOf | undefined {
@@ -601,7 +601,7 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
     for (let l = from; l < g.laid && (figure || y < top + boxH); l++) {
       const u0 = lineStart(g, l);
       const u1 = lineEnd(g, l);
-      // a line of chips: each a strip its slot wide, flowing like words (_spec/README.md "Render", Blocks)
+      // a line of chips: each a strip its slot wide, flowing like words (_spec/render-tracks.md "Render", Blocks)
       const tb = g.blocks;
       const b = tb ? blockOf(tb, u0) : 0;
       if (tb && tb.slots[b] > 0) {
@@ -743,10 +743,10 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
     return TextNav;
   },
   hitChrome(s, x, y, hover, touch) {
-    // an open section a reader can fold: its header line (_spec/README.md "Render", Track groups, A folded section)
+    // an open section a reader can fold: its header line (_spec/render-tracks.md "Render", Track groups, A folded section)
     const head = s.header ? hitHeaders(s, x, y, hover, touch) : undefined;
     if (head) return head;
-    // a line's gutter (its band's label, its numbers) hits as the band's row (_spec/README.md "Render", Text layout)
+    // a line's gutter (its band's label, its numbers) hits as the band's row (_spec/render-layout.md "Render", Text layout)
     GutterAt[0] = x;
     GutterAt[1] = y;
     if (!s.placement.at(GutterAt, GutterPoint) || GutterPoint.kind !== 'gutter' || GutterPoint.band < 0)
@@ -828,7 +828,7 @@ function anchorAt(p: TextPlacement, y: number): number {
 }
 
 /**
- * The text layout's arithmetic (_spec/README.md "Render", Text layout): a pan scrolls lines (vertical), a zoom steps the
+ * The text layout's arithmetic (_spec/render-layout.md "Render", Text layout): a pan scrolls lines (vertical), a zoom steps the
  * letter size keeping the line under the pointer at its y, a reveal brings a line not in view to the top, up and down
  * step a line (none past the first or the last: the cursor then crosses to the section above or below); the anchor is
  * clamped to the content and the scale to the letters' threshold and `maxScale`. Each reads the viewport it is given

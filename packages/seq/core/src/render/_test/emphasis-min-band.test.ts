@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A band's least width (_spec/README.md "Render", Emphasis, A band's least width): with `emphasis.minBandPx` the
+// A band's least width (_spec/render.md "Render", Emphasis, A band's least width): with `emphasis.minBandPx` the
 // selection's tint and outline and a highlight's band over a narrow range are at least that wide, about its middle and
 // inside the axis; at 0 (the default) a range's own extent; on a ring in its strip's frame, warped as the band is.
 

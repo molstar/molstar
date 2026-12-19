@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A segments map as a pairs layer's data (_spec/README.md "Resolved view", Bridges; "Render", The pairs layer): its
+// A segments map as a pairs layer's data (_spec/resolve.md "Resolved view", Bridges; "Render", The pairs layer): its
 // runs are pairs anywhere, in tracks an arc a run between its `from` and `to` ranges, keyed by its row.
 
 import { describe, expect, it } from 'vitest';

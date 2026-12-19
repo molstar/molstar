@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The theme sublanguage, `seq.theme` (_spec/README.md "Themes", Forms), described as SeqViewSpec is: the forms a
+// The theme sublanguage, `seq.theme` (_spec/themes-and-queries.md "Themes", Forms), described as SeqViewSpec is: the forms a
 // channel slot holds, their palettes and rules' clauses. Its nodes sit in slots (a layer's channels, a scale's
 // palette) and have no ids: a slot's body is replaced whole. What the description cannot say (a color in a size, a
 // comparison across types, nesting past `themeDepth`) is the language's checks (`seq.lang.theme.*`).

@@ -30,7 +30,7 @@ of all, on what the canvas shows, and an image or video exported while it is on 
 
 <!-- prettier-ignore-start -->
 :::caution[Work in progress]
-The packages are not published yet, so the import paths are the workspace's.
+v6 is in development: the APIs on this page may change between pre-releases.
 :::
 <!-- prettier-ignore-end -->
 

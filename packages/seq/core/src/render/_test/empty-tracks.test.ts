@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A track with no items never draws a full-height blank well (_spec/README.md "Render", Tracks layout, Empty tracks):
+// A track with no items never draws a full-height blank well (_spec/render-tracks.md "Render", Tracks layout, Empty tracks):
 // by default a one-line row naming it with a quiet "no items" (`track.empty: 'note'`), the row alone (`collapse`), or
 // its well as any track's (`keep`); a track still waiting for its source is pending, never empty; a track with a
 // ruler, letters or any layer of a fixed height is never empty.

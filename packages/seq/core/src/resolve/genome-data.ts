@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Data over an assembly, read by sequence (_spec/README.md "Resolve", Assemblies: data over an assembly), in the genome
+// Data over an assembly, read by sequence (_spec/resolve.md "Resolve", Assemblies: data over an assembly), in the genome
 // chunk: a `ranges`, `values`, `pairs`, `grid` or `matrix` node whose `target` (`a`, `x`) names an assembly gets a plan
 // for each derived sequence, on the sequence's own system. Inline ranges are split by their `target` field through the
 // names rule (one inline source over every sequence named, its systems named by their addresses), inline pairs, grids,

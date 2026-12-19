@@ -6,7 +6,7 @@
 
 import type { PairsData } from '@molstar/seq-core/resolve';
 
-// The pairs layer's `split` (_spec/README.md "Render", The pairs layer): the largest nested set of pairs on `side`, the
+// The pairs layer's `split` (_spec/render-bridges.md "Render", The pairs layer): the largest nested set of pairs on `side`, the
 // rest on the other side; exact to `SplitExact` pairs, greedy past it.
 
 /** Pairs a `split` places exactly (the largest nested set: quadratic); past it, greedily (fixed: no figure asks more). */

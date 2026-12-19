@@ -14,7 +14,7 @@ import { genomeSpec, toyGenome } from './genome-fixtures.js';
 import { settle } from './helpers.js';
 import { withNavigator } from './navigator-fixtures.js';
 
-// The square (_spec/README.md "Render", Navigators, The square): the wash by runs (no cell twice, at most `maxCells`
+// The square (_spec/render-layout.md "Render", Navigators, The square): the wash by runs (no cell twice, at most `maxCells`
 // rectangles, none past it with its own issue), the base drawn once a size and tokens (a window move redraws the window).
 
 beforeAll(async () => {

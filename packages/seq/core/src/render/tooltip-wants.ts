@@ -12,7 +12,7 @@ import { dataRegions, type LayerSource, layerLevel } from './layer-data.js';
 import type { StoreReader } from './layer-type.js';
 import type { SectionLayout } from './tracks-types.js';
 
-// A tooltip table read with what it decorates (_spec/README.md "Render", Tooltip tables): a table no layer draws is
+// A tooltip table read with what it decorates (_spec/render-rows.md "Render", Tooltip tables): a table no layer draws is
 // wanted by no one, so its tiles are wanted beside the marks it can cover, over the same window: each section's axis
 // (a strip's, a block's) on its system, or reaching it by a path, carried back onto the table's system, at the level
 // a layer there reads. Its wants carry the tooltip's address (the store bounds them together, as a layer's) and are kept

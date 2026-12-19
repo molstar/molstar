@@ -5,7 +5,7 @@
  */
 
 // `@molstar/seq-core/data`: the source protocol, the `seq` format and its runtime, and the data store
-// (_spec/README.md "Data"). Named re-exports only.
+// (_spec/data.md "Data"). Named re-exports only.
 
 export {
   type Archive,

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A grid's categorical axes' chrome (_spec/README.md "Render", The grid layout: categorical axes; EC-35): no ruler and
+// A grid's categorical axes' chrome (_spec/render-tracks.md "Render", The grid layout: categorical axes; EC-35): no ruler and
 // no first and last positions; the members' labels, thinned past `rows.labelMinPx` a label, down the label column for
 // y and along the top at 45° for x, the plot's box grown by the x labels' room (fixed: never moved by a zoom). A click
 // on a label is the member (`target: 'row'`, its rows system and position). A draw allocates nothing: a label's letters'

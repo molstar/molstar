@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A merged run of items of mixed categories (_spec/README.md "Render", Layer types, Ranges): it takes its majority
+// A merged run of items of mixed categories (_spec/render-layer-types.md "Render", Layer types, Ranges): it takes its majority
 // category's fill (ties by the legend's order, never the neutral colour), and the hover over it lists its categories.
 
 import type { Node } from '@molstar/core/repr/tree';

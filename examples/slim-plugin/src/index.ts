@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  *
- * The slim-plugin acceptance target (.v6/designs/plugin-composition.md §12): a plugin that lists only what it needs
+ * The slim-plugin acceptance target (`packages/plugin/core/_spec/README.md` §1.5): a plugin that lists only what it needs
  * and renders an SDF ligand as ball-and-stick. The bundle excludes every module in `scripts/workspace/slim-exclusions.json`
  * (mmCIF, CCP4, cartoon, the volume representations, the other presets, the query catalog, script transpilers, MP4 export,
  * the GPU surfaces' kernels);

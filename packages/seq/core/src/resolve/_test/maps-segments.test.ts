@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `segments` and `structure` maps and a numbering's `offset` and `segments` methods (_spec/README.md "Resolve", Maps
+// `segments` and `structure` maps and a numbering's `offset` and `segments` methods (_spec/resolve.md "Resolve", Maps
 // and Numberings): the same answers on every encoding, what lies past either end mapping
 // nowhere (EC-21), a run wrapping a cyclic origin (EC-11), a run read downward (EC-20's mechanism), the structure's
 // residue status with the unit winning on unobserved, and author numbering with gaps and insertion codes (EC-3 to

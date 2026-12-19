@@ -197,7 +197,7 @@ before a consumer needs it.
 
 **When it runs**: `@molstar/core`'s two helpers, `@molstar/plugin` (core, headless), `@molstar/graphics` (the hover
 source, made allocation-free on the hover path in the same lane) and the extensions as each gets its Struct\* entry;
-the breaking type changes recorded in `.v6/plans/breaking-v6-changes.md`; the bridge file removed.
+the breaking type changes recorded in the migration notes (`.changelogs/`); the bridge file removed.
 
 ### Code mocks
 
@@ -311,8 +311,8 @@ that decides, plus `when` on commands, cover it without interception; carried if
 
 | Decision | Where |
 |---|---|
-| States for what is, events for what happened | plugin › Events |
-| `plugin.events`, `plugin.on`, payloads with `Target` and `loci()` | plugin › Events › Pointer |
-| Observe-only; bindings are a behavior and change what a gesture does | plugin › Events › Bindings |
-| Nothing allocated when unobserved | plugin › Performance |
-| One bridge file until the engine moves; the move later | plugin › Engine bridge; the move itself design-only (a migration recorded in `.v6/plans/breaking-v6-changes.md`) |
+| States for what is, events for what happened | plugin/events-and-canvas › Events |
+| `plugin.events`, `plugin.on`, payloads with `Target` and `loci()` | plugin/events-and-canvas › Events › Pointer |
+| Observe-only; bindings are a behavior and change what a gesture does | plugin/events-and-canvas › Events › Bindings |
+| Nothing allocated when unobserved | plugin/reporting › Performance |
+| One bridge file until the engine moves; the move later | plugin › Engine bridge; the move itself design-only (a migration recorded in the migration notes (`.changelogs/`)) |

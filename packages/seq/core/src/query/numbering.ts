@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Numberings and labels at the edge (_spec/README.md "Queries", Numberings and labels): the built-ins `index`
+// Numberings and labels at the edge (_spec/themes-and-queries.md "Queries", Numberings and labels): the built-ins `index`
 // (0-based) and `ordinal` (1-based, the default), the lookup of a declared numbering (a unit's own before its
 // molecule's), and labels resolved to positions: a single label exactly, a range's missing end snapped inward. Labels
 // need not rise with the index (IMGT): the forms snap first, then apply one rule in index order.

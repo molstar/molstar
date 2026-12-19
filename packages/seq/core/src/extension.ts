@@ -5,7 +5,7 @@
  */
 
 // @molstar/seq-core/extension (this file, through the package's `./*` export): the one entry an extension imports
-// (_spec/README.md "Context", Extensions): the descriptor and `defineExtension`, the layer-type, layout and navigator-picture
+// (_spec/context.md "Context", Extensions): the descriptor and `defineExtension`, the layer-type, layout and navigator-picture
 // contracts and what they are given (the window's geometry and drawing for one that draws a window of its own), the
 // format runtime's, the scheme's. What it re-exports is the contract a review reads before
 // a break; everything else is internal and may change in a 0.x minor. Named re-exports only.

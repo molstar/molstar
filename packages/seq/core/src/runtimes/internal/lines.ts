@@ -24,7 +24,7 @@ import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { abortError, type FailureKind, isAbortError, type OpenLimits } from '../../data/protocol.js';
 import { SourceOpenError } from '../../data/seq-runtime.js';
 
-// A tab-line source read whole or by region through tabix (_spec/README.md "Data", Genome runtimes' internals): lines
+// A tab-line source read whole or by region through tabix (_spec/data.md "Data", Genome runtimes' internals): lines
 // as bytes either way, so one line parser serves both and "a region read equals the whole read clipped" is a property
 // of the lines alone. Shared by the BED, GFF and VCF runtimes, not published (`./runtimes/internal/*`).
 

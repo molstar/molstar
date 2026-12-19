@@ -30,7 +30,7 @@ import {
   twoLevelGrid,
 } from './region-fixtures.js';
 
-// The region shapes (_spec/README.md "Data": Protocol, Tables, Summaries): their keys, checks, cuts and joins, the
+// The region shapes (_spec/data.md "Data": Protocol, Tables, Summaries): their keys, checks, cuts and joins, the
 // `seq` format's round trips, the pairs level and the grid levels, and every source's region reads against its whole
 // read clipped.
 

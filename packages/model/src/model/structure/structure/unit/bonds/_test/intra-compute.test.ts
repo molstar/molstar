@@ -16,7 +16,7 @@ import { computeIntraUnitBonds } from '../intra-compute.js';
 import type { BondComputationProps } from '../common.js';
 
 // Pins the intra-unit bonds computed from distances and the component dictionary, as sorted (unit, a < b, order,
-// flags, key) rows. Recorded before the 02/P3 and 05/P7 changes (.v6/perf-audit/), which must keep them; the edge
+// flags, key) rows. Recorded before two performance changes of bond computation, which must keep them; the edge
 // order in the graph may change.
 
 const examples = path.resolve(import.meta.dirname, '../../../../../../../../../data/examples');

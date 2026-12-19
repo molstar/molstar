@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The card's overflow and the enterable card (_spec/README.md "Ports", Hover card; "Behaviors", hoverCard): the default
+// The card's overflow and the enterable card (_spec/composition.md "Ports", Hover card; "Behaviors", hoverCard): the default
 // adapter's box is capped and bounds its value column, a long value wraps there (break opportunities after `,` `;` `|`
 // `:`) to `hover.tooltipLines`, then an ellipsis; a long VCF REF is titled by its first letters and length, not a hash;
 // a card with a link takes the pointer and is entered across the gap (EC-261), one without never takes it. Canvas-free:

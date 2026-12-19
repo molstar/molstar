@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A spec with an error exported (_spec/README.md, Render, `renderSvg`): drawn as the canvas draws it, its errors in the
+// A spec with an error exported (_spec/render.md, Render, `renderSvg`): drawn as the canvas draws it, its errors in the
 // picture's `<desc>` (escaped, the first ten and a count); a clean spec unchanged; a spec past the bounds blank.
 
 import type { Issue, Node } from '@molstar/core/repr/tree';

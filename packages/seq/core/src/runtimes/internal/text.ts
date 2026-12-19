@@ -10,7 +10,7 @@ import { checkCompressionStreamSupport } from '@molstar/core/util/zip/util';
 import { gzipDeclaredSize, isGzip, ungzip } from '@molstar/core/util/zip/zip';
 import type { BgzfError } from '@molstar/io/common/bgzf';
 
-// Bytes to text for the genome runtimes (_spec/README.md "Data", Genome runtimes' internals): a file is plain, gzip or
+// Bytes to text for the genome runtimes (_spec/data.md "Data", Genome runtimes' internals): a file is plain, gzip or
 // BGZF, told by its magic, never its extension; bounded by `maxBytes` before and after inflating. Shared by the BED,
 // GFF and VCF runtimes, not published (`./runtimes/internal/*`). io's BGZF reader is loaded on a gzip file's magic.
 

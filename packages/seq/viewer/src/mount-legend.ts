@@ -22,7 +22,7 @@ export type { LegendChannels };
 const MaxChannelsShown = 2;
 import type { SeqViewer } from './viewer.js';
 
-// The `Legend` part (_spec/README.md "Legends"): a part the host places (beside a track header, in a panel, in a Mol*
+// The `Legend` part (_spec/commands.md "Legends"): a part the host places (beside a track header, in a panel, in a Mol*
 // host's legend control), never drawn on the canvas. A legend a group: its title, its eye, its entries (a listbox of
 // options alone) and its "+n"; the legends' entries share one tab stop (a roving tab index): arrows move between entries
 // (across legends too), Enter or Space selects a value's items (as a click), Cmd/Ctrl+Enter toggles them, focus hovers
@@ -40,13 +40,13 @@ export interface LegendPartOptions extends LegendSelection {
   /** `vertical` (the default): the legends stacked. `horizontal`: in a row, wrapping (a band under the canvas). */
   readonly orient?: 'vertical' | 'horizontal';
   /**
-   * The highlight channels' row (_spec/README.md "Legends"): `reserve` (the default) holds its height whenever the part
+   * The highlight channels' row (_spec/commands.md "Legends"): `reserve` (the default) holds its height whenever the part
    * is mounted, empty with no channel, so a highlight moves nothing below; `collapse` has the row only while a channel
    * is active.
    */
   readonly channels?: LegendChannels;
   /**
-   * A legend's eye (_spec/README.md "Legends", A layer's eye): a button after its title hiding or showing its layer
+   * A legend's eye (_spec/commands.md "Legends", A layer's eye): a button after its title hiding or showing its layer
    * (`layer.hide`, `layer.show`), a menu of its layers on a legend over several; true by default. `false` drops it (a
    * figure's legend, printed, where the button is chrome).
    */
@@ -66,7 +66,7 @@ export function entryHint(eye: boolean): string {
   return eye ? 'Click to highlight · the eye hides the layer' : 'Click to highlight';
 }
 
-/** A hidden layer's row: its title and swatches dimmed (_spec/README.md "Legends", a layer's row keeps its place). */
+/** A hidden layer's row: its title and swatches dimmed (_spec/commands.md "Legends", a layer's row keeps its place). */
 const HiddenOpacity = '0.45';
 
 let mounts = 0;
@@ -235,7 +235,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       const dim = row.hidden ? ` opacity: ${HiddenOpacity};` : '';
       const title = doc.createElement('span');
       title.textContent = row.title + (row.note ? ` (${row.note})` : '');
-      // a group's title: muted, 600, 11 px (_spec/README.md "Legends")
+      // a group's title: muted, 600, 11 px (_spec/commands.md "Legends")
       title.style.cssText = `color: var(--msui-text-muted, gray); font-weight: 600; font-size: 11px;${compact ? ' margin-right: 6px;' : ''}${dim}`;
       group.append(title);
       if (eyes && row.layers.length) group.append(eyeOf(row));

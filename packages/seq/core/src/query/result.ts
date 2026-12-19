@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The three result types (_spec/README.md "Queries", Result types): Nodes (exact addresses of spec nodes and held
+// The three result types (_spec/themes-and-queries.md "Queries", Result types): Nodes (exact addresses of spec nodes and held
 // dynamic nodes), Keys (keys of what data makes) and Location (positions on systems). A query gives one of them;
 // conversions between them are forms of their own (`extent`, `items`), never implicit. In a selection they travel as
 // the tree's `Named`: nodes as nodes, the others as `{ kind: 'other', type, value }`.

@@ -36,11 +36,11 @@ the viewer needs).
 | Decision | Where |
 |---|---|
 | Four packages: core, viewer, examples, storybook, and what each holds | design-only: the table is the package guide's; core and viewer open their specs with theirs |
-| What core may import (`@molstar/core` and an allowlist) | core › @molstar/seqx-core |
-| What the viewer may import (core, `@molstar/core`, `@molstar/ui`) | viewer › @molstar/seqx-viewer |
+| What core may import (`@molstar/core` and an allowlist) | core › @molstar/seq-core |
+| What the viewer may import (core, `@molstar/core`, `@molstar/ui`) | viewer › @molstar/seq-viewer |
 | The examples package's imports: core, seqx-core and the rondo extension; io a devDependency | examples › Dependencies |
 | What the examples package imports as built | examples › Dependencies |
-| Imports from other Mol\* packages: entries on an allowlist, each with its reason, never a whole package | core › @molstar/seqx-core |
+| Imports from other Mol\* packages: entries on an allowlist, each with its reason, never a whole package | core › @molstar/seq-core |
 | `seqx` names while the previous packages exist | design-only: temporary naming (the package guide) |
 | The core's folders follow the pipeline | design-only: a layout of the code, no rule beyond it |
 | Each folder an entry; across folders a module names the entry; the folder graph a test | design-only: not built: the close-out's (the folder-graph test in `packages/seq/core`: each folder an entry, no cycles) |

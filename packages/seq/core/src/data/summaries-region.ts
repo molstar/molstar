@@ -21,7 +21,7 @@ import { cutGrid, type GridPlane, gridPlane, halveGrid, type WholeBlock, wholePl
 import { checkAnswer } from './tables.js';
 import { regionBytes, sliceRegion } from './tables-region.js';
 
-// The store's pyramids for one-level sources' pairs and grids (_spec/README.md "Data", Summaries): read whole once
+// The store's pyramids for one-level sources' pairs and grids (_spec/data.md "Data", Summaries): read whole once
 // within `maxBytes`, built in time slices of `sliceMs`, owned by the attached source and counted against the store's
 // bound, gone with it.
 

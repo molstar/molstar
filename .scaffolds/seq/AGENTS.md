@@ -15,7 +15,7 @@ and the work, and may still be edited, the designs especially ([../AGENTS.md](..
 - `packages/seq` is written as if `packages/sequences` (the previous implementation) did not exist: it may be read as
   a source here, never named in the package's code or specs.
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are

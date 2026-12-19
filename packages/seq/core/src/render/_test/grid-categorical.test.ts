@@ -17,7 +17,7 @@ import { Pyramid } from '../pyramid.js';
 import { kinship } from './grid-categorical-fixtures.js';
 import { settle } from './helpers.js';
 
-// Categorical grid axes (EC-35; _spec/README.md "Resolved view", Grids: categorical axes; "Render", The grid layer):
+// Categorical grid axes (EC-35; _spec/resolve.md "Resolved view", Grids: categorical axes; "Render", The grid layer):
 // a grid section's `of`/`of_y` a rows system, its members in `member_order`/`member_order_y`; the axis transform holds
 // the permutation, so cells, the reduction in display order and hits read members through it; the labels' chrome.
 

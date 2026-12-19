@@ -11,7 +11,7 @@ import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// A link followed before the spec is loaded is kept, not refused (_spec/README.md "AddressModel"): it runs when the spec
+// A link followed before the spec is loaded is kept, not refused (_spec/models.md "AddressModel"): it runs when the spec
 // arrives, is kept again until the view is placed, and records its address as the focus when the kept move lands.
 
 const Protein = '/views/main/protein';

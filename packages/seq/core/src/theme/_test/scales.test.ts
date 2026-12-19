@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Palettes through their scales (_spec/README.md "Themes", Scales): a log scale's non-positive values missing (or
+// Palettes through their scales (_spec/themes-and-queries.md "Themes", Scales): a log scale's non-positive values missing (or
 // clamped to the low end) in binned and continuous palettes alike; MolViewSpec's palettes converted with their scale;
 // a center making the default palette diverge; the sizes legend on the channel's own scale; the ramp's ticks where the
 // scale puts them; only the lists the schemes name.

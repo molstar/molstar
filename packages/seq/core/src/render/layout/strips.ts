@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Strips as a struct of arrays (_spec/README.md "Render", Section layouts): per strip its transform (its system the
+// Strips as a struct of arrays (_spec/render-layout.md "Render", Section layouts): per strip its transform (its system the
 // transform's), its block, its frame's place on the page (a translation: `dx`, `dy`; a polar strip's warp is its
 // layout's), its top and height on the page, its first display unit (what its lays are kept by); per band of a strip
 // (`strip * bands + band`) its top and height in the strip's frame and what its layers used. Buffers are kept frame to
@@ -26,11 +26,11 @@ export class Strips {
   readonly axes: AxisTransform[] = [];
   /**
    * Each strip's second transform (`strip.y`, a grid's: down the strip's frame, its `x0` the plot's top and its `width`
-   * the plot's height), absent in every other layout (_spec/README.md "Render", Section layouts).
+   * the plot's height), absent in every other layout (_spec/render-layout.md "Render", Section layouts).
    */
   readonly ys: (AxisTransform | undefined)[] = [];
   block = new Int32Array(4);
-  /** 1 where the strip is a chip: a one-position block in a fixed slot of screen px (_spec/README.md "Render", Blocks). */
+  /** 1 where the strip is a chip: a one-position block in a fixed slot of screen px (_spec/render-tracks.md "Render", Blocks). */
   chip = new Uint8Array(4);
   warp = new Uint8Array(4);
   dx = new Float64Array(4);
@@ -42,7 +42,7 @@ export class Strips {
   first = new Float64Array(4);
   /**
    * Its section's display units a unit of its transform (a block's `scale`, 1 by default): a section unit `u` is the
-   * strip's `(u − first) / scale` (_spec/README.md "Render", Blocks).
+   * strip's `(u − first) / scale` (_spec/render-tracks.md "Render", Blocks).
    */
   scale = new Float64Array(4);
   /** A grid over blocks: the strip's y block (its index in the section) and that block's first unit, else 0. */
@@ -54,7 +54,7 @@ export class Strips {
   used = new Float64Array(8);
   /**
    * Per band its well's padding above and below the band, in the strip's frame (a ring's radial, scaled with it): the
-   * well is the band grown by them (_spec/README.md "Render", Tracks layout). 0 by default.
+   * well is the band grown by them (_spec/render-tracks.md "Render", Tracks layout). 0 by default.
    */
   padT = new Float64Array(8);
   padB = new Float64Array(8);
@@ -205,13 +205,13 @@ export class Strips {
   }
 }
 
-/** Whether a page y is outside a scrolled placement's scrolled area (_spec/README.md "Render", Section scroll). */
+/** Whether a page y is outside a scrolled placement's scrolled area (_spec/render-layout.md "Render", Section scroll). */
 export function hiddenAt(p: Placement, y: number): boolean {
   return y < (p.scrollY ?? p.box.y) || y >= (p.scrollEnd || p.box.y + p.box.height);
 }
 
 /**
- * A section's cap (_spec/README.md "Render", Section scroll): its box its `height` (`own`: px, or `content`: all of its
+ * A section's cap (_spec/render-layout.md "Render", Section scroll): its box its `height` (`own`: px, or `content`: all of its
  * content), else its content up to `section.maxPx`; past it the bands from `fixed` on (below the head ending at `head`) scroll by the viewport's `top`,
  * clamped (a stack's rows, `stacked`, move whole). A head as tall as the box, or a figure, shows all and scrolls not.
  * Before the strips are laid out. Returns the box's height (of the tracks: a foot is the caller's).
@@ -295,7 +295,7 @@ export class StripPlacement implements Placement {
   /** Its bands overlay one another (a grid's plot): `at` gives the last band holding the point, the topmost. */
   readonly overlay: boolean = false;
   /**
-   * Scrolled inside its box (`Placement`, _spec/README.md "Render", Section scroll): clipped, its px scrolled, the page
+   * Scrolled inside its box (`Placement`, _spec/render-layout.md "Render", Section scroll): clipped, its px scrolled, the page
    * y its scrolled area starts at and the bands before `fixed` that stay (a band past it above `scrollY` is hidden).
    */
   clip = false;

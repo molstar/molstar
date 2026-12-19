@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A step's state (_spec/README.md "Stories", A step's state): its full state, or the spec (or the step it starts
+// A step's state (_spec/context.md "Stories", A step's state): its full state, or the spec (or the step it starts
 // `from`) with its patch applied; computed on demand, cached by the spec's revision and the step. A patch that no
 // longer applies whole gives the ops that still apply, flagged.
 

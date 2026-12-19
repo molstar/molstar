@@ -10,7 +10,7 @@ import type { ItemTitle } from './accessibility.js';
 import type { StoreReader } from './layer-type.js';
 import { TooltipRender } from './tooltip-hooks.js';
 
-// An export's item titles (_spec/README.md "Render", Export, Titles): `name` (the default: a figure's size as before)
+// An export's item titles (_spec/render-rows.md "Render", Export, Titles): `name` (the default: a figure's size as before)
 // or `card`, each exported item's named box titled by its composed card as plain text: a viewer passes its providers'
 // (`cardTitle`), a headless export the spec's tooltips alone (`tooltipsAt` over the item's extent). A provider call an
 // item, once an export, never a frame's.

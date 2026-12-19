@@ -8,7 +8,7 @@ import type { Node } from '@molstar/core/repr/tree';
 import { BuiltInLayerTypes, BuiltInLayouts } from './built-ins.js';
 import { exportSvg, type RenderSvgOptions, type RenderSvgResult } from './export.js';
 
-// The headless default (_spec/README.md "Render", Export): `exportSvg` with everything the core ships, the built-in
+// The headless default (_spec/render-rows.md "Render", Export): `exportSvg` with everything the core ships, the built-in
 // layer types, layouts and navigators (their drawing and pictures a lazy chunk, loaded for an export that includes
 // them), unless the options name their own. A composition that lists fewer calls
 // `exportSvg` (a viewer, `createSeqContext`'s base) and bundles fewer.

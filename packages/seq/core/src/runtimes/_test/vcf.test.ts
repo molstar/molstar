@@ -27,7 +27,7 @@ import { alleleCategory, alleleKey, vcfExtent } from '../vcf-parse.js';
 import { memoryAssets, plainRows } from './bed-fixtures.js';
 import { generateVcf, indexedVcf, VcfHeaderLines } from './vcf-fixtures.js';
 
-// VCF sites (_spec/README.md "Data", VCF): the source suite on generated files, whole and by region; a region read
+// VCF sites (_spec/data-formats.md "Data", VCF): the source suite on generated files, whole and by region; a region read
 // equal to the whole read clipped (a property over generated files and random regions, and over tilings, rows deduped
 // by id); each line's extent equal to io's (htslib's `tbx_parse1`); ids, alleles, INFO's types and `Number`s; fuzzed and
 // truncated files without a throw; every bound refused before it allocates. The recorded ClinVar slice is in

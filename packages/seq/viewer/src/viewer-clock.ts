@@ -9,7 +9,7 @@ import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame
 import { DomHost } from '@molstar/ui/dom/host';
 import type { SeqViewer } from './viewer.js';
 
-// The viewer's frame clock (_spec/README.md "Composition"): one frame asked for at a time, whatever asked (`@molstar/ui/dom`'s
+// The viewer's frame clock (_spec/composition.md "Composition"): one frame asked for at a time, whatever asked (`@molstar/ui/dom`'s
 // frame callbacks, on `DomHost`); the view settled once it rests `canvas.settleMs` after its last move; the picture at
 // rest (`rested`) once the settled frame is drawn, or `canvas.settleMs` after a change while the view was still.
 

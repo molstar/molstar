@@ -21,7 +21,7 @@ import { isSquareNavigator, loadSquareNavigator, SquareChunk, squareDue } from '
 import { drawListsToSvg, escapeXml, type SvgOptions } from './svg.js';
 import type { ViewLayout } from './tracks.js';
 
-// The navigators of an export (_spec/README.md "Render", Export): an export's part, given to `exportSvg` by the
+// The navigators of an export (_spec/render-rows.md "Render", Export): an export's part, given to `exportSvg` by the
 // composition that lists navigators (`renderSvg`, `createSeqContext`, a viewer's `navigator` behavior), so a composition
 // that lists none bundles none of their drawing.
 

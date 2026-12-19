@@ -38,7 +38,7 @@ import {
   strandsOutside,
 } from './tables-forms.js';
 
-// The region shapes' tables (_spec/README.md "Data", Tables): `pairs`, `grid`, `matrix` and `rows`, their rows, bytes,
+// The region shapes' tables (_spec/data.md "Data", Tables): `pairs`, `grid`, `matrix` and `rows`, their rows, bytes,
 // checks, cuts and joins. The row forms are declared once (`tables-forms.ts`); a dense grid and a matrix's summary are
 // by offset. Pairs share the 1D forms' names (`list`, `bins`), so a table's shape is told by its columns
 // (`regionShapeOf`).

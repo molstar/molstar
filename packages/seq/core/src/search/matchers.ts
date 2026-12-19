@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The built-in matchers (_spec/README.md "Search", Built-in matchers): `exact`, `degenerate` (IUPAC, the default) and
+// The built-in matchers (_spec/context.md "Search", Built-in matchers): `exact`, `degenerate` (IUPAC, the default) and
 // `regex`, each a matcher of kernels over a system's stored letters, case-insensitive, U as T on nucleotides. Degenerate
 // matching is subset matching: a sequence's ambiguity letter is a hit only where every base it may be is allowed. The
 // system's alphabet decides what a pattern may hold; a target that cannot is skipped, said.

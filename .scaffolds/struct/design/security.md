@@ -270,14 +270,14 @@ before the prompt); `privateNetwork: 'allow'` (an intranet host) does; carried a
 
 | Decision | Where |
 |---|---|
-| Origins on every read | plugin › Security › Origins |
-| The policy over the assets port; refusals are issues | plugin › Security › Policy |
-| Defaults by host | plugin › Security › Defaults |
-| What a file may cause; no code; nothing sent | plugin › Security › Files |
-| Bounds | plugin › Security › Bounds |
-| Safe links | plugin › Commands › Links |
+| Origins on every read | plugin/security › Security › Origins |
+| The policy over the assets port; refusals are issues | plugin/security › Security › Policy |
+| Defaults by host | plugin/security › Security › Defaults |
+| What a file may cause; no code; nothing sent | plugin/security › Security › Files |
+| Bounds | plugin/security › Security › Bounds |
+| Safe links | plugin/commands › Commands › Links |
 | Plain text from data | viewer › Text from data |
-| Error codes | plugin › Errors › Security |
+| Error codes | plugin/reporting › Errors › Security |
 
 ## Features
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section with track groups (_spec/README.md "Render", Track groups): a warm frame and its hover redraw allocate
+// A section with track groups (_spec/render-tracks.md "Render", Track groups): a warm frame and its hover redraw allocate
 // nothing (a fold changes the layout once, never a warm frame's work); a pan frame (a layout and a draw) allocates at
 // most a bound. A section folded to its line (Track groups, A folded section): a warm frame, its hover redraw and its
 // draw allocate nothing; an open one a reader can fold (its header line, ▾ and its name) the same. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.

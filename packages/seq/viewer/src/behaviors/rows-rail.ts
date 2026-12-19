@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The rows rail's gestures (_spec/README.md "Input", Navigators, The rows rail): a rows band's default navigator, the
+// The rows rail's gestures (_spec/behaviors.md "Input", Navigators, The rows rail): a rows band's default navigator, the
 // ruler rail upright, in display rows below the pinned band. A drag on its window scrolls the rows (`bandTop`); a grip
 // zooms them about the other end, which stays (`rowScale`, within the rows behavior's bounds); a press outside the
 // window is a click that centres the rows there (a scroll, no step); Esc puts the band back where the press found it. A drag is
 // one step of the view's history when it went farther than the rows in view or zoomed (`navigator.dragStep`). A
 // double-click on its window resets the rows' zoom (`resetZoom`); the vertical overview's grips are the same gesture.
-// The one rail (_spec/README.md "Input", The one rail): the same gesture drives a lanes band's rail, pan only (a
+// The one rail (_spec/behaviors.md "Input", The one rail): the same gesture drives a lanes band's rail, pan only (a
 // section's is the viewer's own, `section-scroll.ts`); a press beside the window is a scroll, never a history step.
 
 import { type BandViewport, LanesRail, MaxRowScale, MinRowScale, type WindowPart } from '@molstar/seq-core/render';

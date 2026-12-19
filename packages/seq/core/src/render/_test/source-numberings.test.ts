@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A source's numbering read from the store (_spec/README.md "Render", Numberings from a source), over a hand-held
+// A source's numbering read from the store (_spec/render-layer-types.md "Render", Numberings from a source), over a hand-held
 // store: bounded (past `maxNumberingPositions` nothing is asked for), held labels kept when a tile is evicted (never
 // asked again), a failed tile and a source without the sequence's system reported, rows past the end and another
 // count of positions reported once held, a field other than `label` and numeric labels; and the query model: pending

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The matrix layer's emphasis redraws (_spec/README.md "Render", The matrix layer, Emphasis): the selection of its
+// The matrix layer's emphasis redraws (_spec/render-bridges.md "Render", The matrix layer, Emphasis): the selection of its
 // states, own and projected, and the hover of a member, own hit and projected, allocate nothing once warm. By hand,
 // never in CI: `pnpm -C packages/seq/core test:perf`.
 

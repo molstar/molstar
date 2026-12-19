@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Declared numberings (_spec/README.md, Language, Numberings; "Resolve", Numberings): a sequence with Kabat and IMGT
+// Declared numberings (_spec/language.md, Language, Numberings; "Resolve", Numberings): a sequence with Kabat and IMGT
 // numberings as `numbering` children, read by the query forms (a label in each, a range across insertion codes, IMGT
 // out of index order, a missing end snapped, an unknown label hinted), printed back by `addressFor`, checked by the
 // language (a label list's length, a duplicate, an unknown scheme word accepted), and a change to the sequence's

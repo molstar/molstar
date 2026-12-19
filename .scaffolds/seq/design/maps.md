@@ -71,22 +71,22 @@ to structural data .. basically SIFTS, but in abstract form."
 
 | Decision | Where |
 |---|---|
-| Kind, sourcing and encoding answered apart | core › Language › Maps |
-| The kinds built: `offset`, `codon`, `segments`, `structure`; a numbering a kind of its own | core › Language › Maps |
+| Kind, sourcing and encoding answered apart | core/language › Language › Maps |
+| The kinds built: `offset`, `codon`, `segments`, `structure`; a numbering a kind of its own | core/language › Language › Maps |
 | The kinds `identity`, `pairwise`, `alignment` | design-only: not built (the alignment map's stopgap is a `segments` map, core › Systems) |
-| Sourcing inline, or a source read by region | core › Maps read by region |
+| Sourcing inline, or a source read by region | core/resolve › Maps read by region |
 | Sourcing computed by a runtime bound at composition | design-only: not built |
-| Encodings implicit, runs, expanded, the cheapest; every encoding the same answers | core › Encodings |
-| A follow continuous within a run; the hull where an end maps nowhere | core › A follow |
-| The follower's window edges, in the viewer and an export | viewer › Follow |
-| One interface; paths compose encodings without expanding | core › One interface |
-| A structure system is a unit of a complex | core › Molecules and units › A unit |
-| A molecule's atoms onto its residues, at a path's ends only | core › The atoms group map |
-| A `structure` map: runs with provenance, per-residue status | core › Maps › Structure |
-| A chain onto several sequences, a sequence onto many chains; the copy rule | core › Search |
-| The binding to atoms is the host's adapter; the core reads no structure file | core › Structures |
-| The `structure` kind kept; the unit's `observed` wins, a disagreement reported | core › Maps › Structure |
-| `priority`: sorted priorities compared, weakest first; shortest first | core › Search |
-| A use's `via`; an unused one a warning | core › Resolved view › Via |
-| No silent rule ranking kinds | core › Search |
-| The edge cases on every encoding | core › Encodings |
+| Encodings implicit, runs, expanded, the cheapest; every encoding the same answers | core/resolve › Encodings |
+| A follow continuous within a run; the hull where an end maps nowhere | core/resolve › A follow |
+| The follower's window edges, in the viewer and an export | viewer/models › Follow |
+| One interface; paths compose encodings without expanding | core/resolve › One interface |
+| A structure system is a unit of a complex | core/resolve › Molecules and units › A unit |
+| A molecule's atoms onto its residues, at a path's ends only | core/resolve › The atoms group map |
+| A `structure` map: runs with provenance, per-residue status | core/resolve › Maps › Structure |
+| A chain onto several sequences, a sequence onto many chains; the copy rule | core/resolve › Search |
+| The binding to atoms is the host's adapter; the core reads no structure file | core/store › Structures |
+| The `structure` kind kept; the unit's `observed` wins, a disagreement reported | core/resolve › Maps › Structure |
+| `priority`: sorted priorities compared, weakest first; shortest first | core/resolve › Search |
+| A use's `via`; an unused one a warning | core/resolve › Resolved view › Via |
+| No silent rule ranking kinds | core/resolve › Search |
+| The edge cases on every encoding | core/resolve › Encodings |

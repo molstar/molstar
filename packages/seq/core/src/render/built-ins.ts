@@ -27,7 +27,7 @@ import { SecondaryType } from './secondary.js';
 import { ValuesType } from './values.js';
 import { VariantsType } from './variants.js';
 
-// The core's layer types and section layouts (_spec/README.md "Context", Registry entries): the default lists a
+// The core's layer types and section layouts (_spec/context.md "Context", Registry entries): the default lists a
 // composition registers, never a table a renderer falls back to. A composition that lists fewer ships fewer: nothing
 // imports this module but the default compositions (`createSeqContext`, `renderSvg`, the viewer's default spec).
 
@@ -54,7 +54,7 @@ registerBridges(regionPairs, regionState);
 // categorical grid axes' orders and labels, loaded when a spec names a rows system on a grid's axis (`members-hooks.ts`)
 registerMembers();
 
-/** The section layouts the core ships, by name (_spec/README.md "Render", Section layouts). */
+/** The section layouts the core ships, by name (_spec/render-layout.md "Render", Section layouts). */
 export const BuiltInLayouts: Readonly<Record<string, SectionLayoutType<any>>> = {
   tracks: TracksLayout,
   text: TextLayout,

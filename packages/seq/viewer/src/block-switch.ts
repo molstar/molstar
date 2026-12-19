@@ -6,7 +6,7 @@
 
 import { blockSpan, type ResolvedBlock } from '@molstar/seq-core/view';
 
-// Switching chromosomes (_spec/README.md "Behaviors", A section of blocks, Switching blocks): what window a jump to
+// Switching chromosomes (_spec/behaviors.md "Behaviors", A section of blocks, Switching blocks): what window a jump to
 // another block of a row lands on, one rule for a click on the navigator, `block.next` and `block.previous`, and the
 // square's click (each axis by its own section).
 

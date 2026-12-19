@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the axis reads of a path (_spec/README.md "Resolve", Paths): points place by place (each nucleotide of a split
+// What the axis reads of a path (_spec/resolve.md "Resolve", Paths): points place by place (each nucleotide of a split
 // codon its own edge), a window's end, the majority direction, the coding runs; on every encoding of the same map.
 
 import { describe, expect, it } from 'vitest';

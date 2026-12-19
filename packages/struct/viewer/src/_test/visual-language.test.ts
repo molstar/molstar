@@ -60,7 +60,7 @@ describe('the visual-language lint', () => {
 describe('the layout rules agree between the specs', () => {
   const read = (rel: string) =>
     fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(/\s+/g, ' ');
-  const viewer = read('../../_spec/README.md');
+  const viewer = read('../../_spec/panels.md');
   const styles = read('../../../../ui/src/styles/_spec/README.md');
 
   it('one switch to a Select, in the same words (viewer › Layout L3, styles §5)', () => {

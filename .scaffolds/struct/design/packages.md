@@ -247,9 +247,9 @@ None: packages and layers are not configurable.
 
 | Decision | Where |
 |---|---|
-| The packages and their layers | plugin › Packages |
-| The plugin imports only `@molstar/ui`'s headless models | plugin › Packages |
+| The packages and their layers | plugin/architecture › Packages |
+| The plugin imports only `@molstar/ui`'s headless models | plugin/architecture › Packages |
 | The viewer imports no engine | viewer › Packages |
-| Extensions' two entry points | plugin › Extensions |
+| Extensions' two entry points | plugin/security › Extensions |
 | `@molstar/ui` additions | design-only: each lands with its own spec section in `@molstar/ui` |
 | `repr` additions | design-only: each lands in `@molstar/core/repr`'s spec when agreed |

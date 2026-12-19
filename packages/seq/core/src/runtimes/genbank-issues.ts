@@ -7,7 +7,7 @@
 import { defineIssues, issueOf } from '@molstar/core/repr/tree';
 import { Causes } from './internal/causes.js';
 
-// The GenBank codes (_spec/README.md "Data", GenBank): one issue a cause, with its count and its first ten places
+// The GenBank codes (_spec/data-formats.md "Data", GenBank): one issue a cause, with its count and its first ten places
 // (EC-86), its severity the catalog's (EC-87). A feature is refused alone, never the file, but for the file's bounds.
 
 export const GenbankIssues = defineIssues('seq.source.genbank', {

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Stories in the viewer (_spec/README.md "Composition", Motion and Stories; "Ports", Animation), headless on the
+// Stories in the viewer (_spec/composition.md "Composition", Motion and Stories; "Ports", Animation), headless on the
 // animation port's fake clock: a step played as a transition shown in the frame slot (no revision, no history); a full
 // state's edits refused; every leading section's viewport in a jump's motion; reduced motion a cut; one plan sampled
 // by the viewer and by a second consumer at the same time, equal.

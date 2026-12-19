@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Text from data is plain text, and locations in messages are redacted (`_spec/README.md`, Security › Text, Security ›
+// Text from data is plain text, and locations in messages are redacted (`_spec/security.md`, Security › Text, Security ›
 // Redaction). The views draw what these return as text nodes; nothing here builds markup.
 
 /**

@@ -18,7 +18,7 @@ import { indexedExtent } from '../internal/levels.js';
 import { DataStore, DefaultStoreSettings, type Want } from '../../data/store.js';
 import { VcfRuntime, type VcfSource } from '../vcf.js';
 
-// The recorded real slice (_spec/README.md "Data", VCF): NCBI ClinVar's GRCh38 `clinvar_20240107.vcf.gz` (BGZF, its
+// The recorded real slice (_spec/data-formats.md "Data", VCF): NCBI ClinVar's GRCh38 `clinvar_20240107.vcf.gz` (BGZF, its
 // header's page, TP53's chunks and the EOF block's page) and its `.tbi` (whole), recorded as pages (examples'
 // `fixtures/genomes/`); read by region as a host reads it, a page the recording did not make failing its read.
 

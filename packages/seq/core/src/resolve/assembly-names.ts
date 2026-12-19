@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An assembly's names rule, order and include (_spec/README.md "Resolve", Assemblies): pure over a list of sequences,
+// An assembly's names rule, order and include (_spec/resolve.md "Resolve", Assemblies): pure over a list of sequences,
 // built once per coverage. A name is looked up exactly, then through the aliases (an alias table's, then each
 // sequence's), then with `match: chr` with a leading `chr` added or dropped; an exact name always wins, an alias that
 // names two sequences (or joins two of different lengths) is dropped and said, never guessed.
@@ -81,7 +81,7 @@ function lookup(index: ReadonlyMap<string, number>, name: string, match: NameMat
 }
 
 /**
- * The order of `natural` (_spec/README.md "Resolve", Assemblies): on the name less a leading `chr` (any case), whole
+ * The order of `natural` (_spec/resolve.md "Resolve", Assemblies): on the name less a leading `chr` (any case), whole
  * numbers ascending, then X, Y, W, Z, then M, MT, then the rest in the source's order. Stable.
  */
 export function naturalOrder(names: readonly string[]): number[] {

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section folded to one line (_spec/README.md "Render", Track groups, A folded section; EC-103's form for a whole
+// A section folded to one line (_spec/render-tracks.md "Render", Track groups, A folded section; EC-103's form for a whole
 // section): F1, one row of `section.line` px whose header (the chevron, the name, the range in view, the lit item) is drawn
 // inline over its data, its band its first summarized track in one lane (a values track as a strip); F2, its height fixed
 // (two folded sections `2 × 24` px). Text folds as tracks do; a ring is drawn open and says so once; an export draws no

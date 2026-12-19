@@ -10,7 +10,7 @@ import { NoColor, type PassName, type PassWriter } from './draw-lists.js';
 import { aOf, bOf, Caret, clipTo, LitOf, type PairsLay, type PairsPrep } from './pairs-lay.js';
 import { type Emphasis, type EmphasisHighlight, type ItemDescription } from './layer-type.js';
 
-// The pairs layer's emphasis (_spec/README.md "Render", The pairs layer): hover, selection and the highlight channels
+// The pairs layer's emphasis (_spec/render-bridges.md "Render", The pairs layer): hover, selection and the highlight channels
 // over the arcs and dots laid out, and the pairs drawn as items.
 
 // ---- emphasis ----
@@ -65,7 +65,7 @@ function lit(lay: PairsLay, pass: PassName, e: Emphasis, k: number, hovered: num
   if (k === hovered) return true;
   const h = e.hover;
   // a pair hovered lights itself alone; another layer's item (a score box) lights the pairs with an end in what it
-  // covers, as hovering those positions does (_spec/README.md "Render", Emphasis, The hover contract)
+  // covers, as hovering those positions does (_spec/render.md "Render", Emphasis, The hover contract)
   if (h?.element) {
     if (h.element.owner === prep.owner) return false;
     const p = e.projected?.hover;
@@ -189,7 +189,7 @@ function litOf(lay: PairsLay, highlights: readonly EmphasisHighlight[]): Int32Ar
 }
 
 /**
- * The highlight channels' pairs (_spec/README.md "Render", The pairs layer, Highlight): each pair a channel lists by its
+ * The highlight channels' pairs (_spec/render-bridges.md "Render", The pairs layer, Highlight): each pair a channel lists by its
  * key drawn over in the channel's color, as the selection's are in the accent (arcs, chords, dots and stretches).
  */
 export function drawHighlights(lay: PairsLay, out: PassWriter, highlights: readonly EmphasisHighlight[]) {

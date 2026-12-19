@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The static model (_spec/README.md "Resolve"): tier 1, pure, over a checked spec. Every coordinate system the spec
+// The static model (_spec/resolve.md "Resolve"): tier 1, pure, over a checked spec. Every coordinate system the spec
 // declares, its maps resolved to their encodings, paths composed on demand and kept, each source bound to its runtime
 // and each annotation's access plan. It implements the query forms' model, so queries run on a real spec. Entries are
 // keyed by address and cached by the hashes of the nodes they read, and paths by the map entries their search read: a
@@ -173,7 +173,7 @@ export interface SystemEntry {
 }
 
 /**
- * A declared numbering (a `numbering` child of a sequence, _spec/README.md "Resolve", Numberings): inline labels as a
+ * A declared numbering (a `numbering` child of a sequence, _spec/resolve.md "Resolve", Numberings): inline labels as a
  * numbering at once; a source's labels are read from its rows by the store's reader (tier 2), so tier 1 holds where.
  */
 export interface NumberingEntry {
@@ -205,7 +205,7 @@ export interface MapEntry {
   readonly linear: Linear;
   /** A codon map's genetic code: its `table`, 1 when absent; undefined when that code is not built. */
   readonly code?: GeneticCode;
-  /** Its rank among maps joining the same systems (`priority`, 0 when absent; _spec/README.md "Resolve", Paths). */
+  /** Its rank among maps joining the same systems (`priority`, 0 when absent; _spec/resolve.md "Resolve", Paths). */
   readonly priority: number;
   /** A structure map's provenance and residue status (`structureStatus`). */
   readonly structure?: StructureMapData;
@@ -242,13 +242,13 @@ export type AccessPlan =
       readonly source: string;
       readonly system: string;
       readonly shape: Shape;
-      /** A sided pairs source's side the system is read on (_spec/README.md "Data", Protocol: sided pairs). */
+      /** A sided pairs source's side the system is read on (_spec/data.md "Data", Protocol: sided pairs). */
       readonly side?: 'a' | 'b';
     };
 
 /**
  * An annotation: its shape, the system it is on, its fields and how it is read (none for what is held whole: `pairs`
- * and `grid`, _spec/README.md "Resolve", Pairs and grids).
+ * and `grid`, _spec/resolve.md "Resolve", Pairs and grids).
  */
 export interface AnnotationEntry {
   readonly address: string;
@@ -279,7 +279,7 @@ export interface AnnotationEntry {
   /** A complex's links' ends on each system as inline ranges: what a `ranges` layer over links reads (`LinkEnds`). */
   readonly ends?: LinkEnds;
   /**
-   * Data over an assembly (_spec/README.md "Resolve", Assemblies: data over an assembly): `target` (and `ySystem`, a
+   * Data over an assembly (_spec/resolve.md "Resolve", Assemblies: data over an assembly): `target` (and `ySystem`, a
    * second assembly) is the assembly's address, and each derived sequence is read on its own system by the plan here
    * (inline rows split by their `target` field, a source by region under the name it lists the sequence by). A
    * sequence `include` leaves out, or one no inline row names, has none: a layer on its block reads nothing.
@@ -290,7 +290,7 @@ export interface AnnotationEntry {
 }
 
 /**
- * Links' ends on each system as inline ranges plans (_spec/README.md "Render", Layer types: ranges), each built on first
+ * Links' ends on each system as inline ranges plans (_spec/render-layer-types.md "Render", Layer types: ranges), each built on first
  * ask: the view's `layerOf` asks for a ranges layer over links on its system. Why lazy: most complexes' links are drawn
  * as arcs only, and the plan encodes a table. The store and the export open the plans built (`built`).
  */
@@ -329,12 +329,12 @@ export interface StaticModel extends QueryModel {
   readonly assemblies: ReadonlyMap<string, AssemblyEntry>;
   /**
    * Set while a lazy part this model needs is loading (the genome chunk, for a spec holding an assembly): what reads
-   * it is pending until then; resolve again once it settles (_spec/README.md "Resolve", Assemblies).
+   * it is pending until then; resolve again once it settles (_spec/resolve.md "Resolve", Assemblies).
    */
   readonly loading?: Promise<unknown>;
   /**
    * The sources holding a node, on an opened model alone (`openedModel`): a section `of` a complex one of them does not
-   * hold is said, one whose source holds nothing yet is pending (_spec/README.md "Overlay", Opened sources).
+   * hold is said, one whose source holds nothing yet is pending (_spec/resolve.md "Overlay", Opened sources).
    */
   readonly opened?: ReadonlySet<string>;
   /**
@@ -346,7 +346,7 @@ export interface StaticModel extends QueryModel {
   readonly numberings: ReadonlyMap<string, NumberingEntry>;
   /** Whether a declared numbering's labels are a source's (read by tier 2): what wraps a query model checks first. */
   readonly hasSourceNumberings: boolean;
-  /** The molecules, complexes, units, atoms systems' group maps and modified indices (_spec/README.md "Resolve"). */
+  /** The molecules, complexes, units, atoms systems' group maps and modified indices (_spec/resolve.md "Resolve"). */
   readonly molecular: Molecular;
   /** The compounds described (`compound` nodes), by code. */
   readonly compounds: ReadonlyMap<string, CompoundEntry>;
@@ -386,7 +386,7 @@ export interface ResolveOptions {
   readonly config?: Partial<ResolveConfig>;
   /**
    * The lengths of source-backed systems that their sources' coverages gave once opened (`sourceLengths`, or
-   * `openModel` in render): such a system then resolves as one with inline letters of that length (_spec/README.md
+   * `openModel` in render): such a system then resolves as one with inline letters of that length (_spec/resolve.md
    * "Resolve", Systems). Each is kept by its system and its source node, so a source edited since is unknown again.
    */
   readonly lengths?: Lengths;
@@ -824,7 +824,7 @@ function build(spec: Node, options: ResolveOptions, cached: Cached, carried?: Re
 
 // the entries: model-entries.ts
 
-/** Whether a data node is over an assembly (its reads by sequence are the store's: _spec/README.md "Resolve"). */
+/** Whether a data node is over an assembly (its reads by sequence are the store's: _spec/resolve.md "Resolve"). */
 export function overAssembly(n: Node, assemblies: ReadonlyMap<string, AssemblyEntry>): boolean {
   for (const k of ['target', 'a', 'b', 'x', 'y']) if (assemblies.has(exactAddress(p(n, k)) ?? '')) return true;
   return false;
@@ -890,7 +890,7 @@ class Model implements StaticModel {
       list.push(e);
       this.edgeMaps.get(e.from)!.push(owner);
     };
-    // a unit's steps up to its molecule and down from it: free, under the copy rule (_spec/README.md "Resolve", Paths)
+    // a unit's steps up to its molecule and down from it: free, under the copy rule (_spec/resolve.md "Resolve", Paths)
     for (const u of molecular.units.values()) for (const e of unitEdges(u)) add(e, u);
     for (const m of maps.values()) {
       const rank = m.priority ? { priority: m.priority } : {};
@@ -1191,7 +1191,7 @@ export function queryAnnotation(
 }
 
 /**
- * @internal A pairs annotation as the query forms read it (_spec/README.md "Queries", Pairs answer `items`): a pair one item, a
+ * @internal A pairs annotation as the query forms read it (_spec/themes-and-queries.md "Queries", Pairs answer `items`): a pair one item, a
  * row per end on its own system (`QueryItem.system`), so `(items :overlapping <location>)` gives the pairs with an end
  * in the location, on either system. Its fields: `type`, `label` and the rows' other category columns. Held whole: the
  * rows are made once, on first read.

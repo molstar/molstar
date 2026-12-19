@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `plugin.models.settings` (`_spec/README.md`, Persistence › Privacy): the composition's settings by area (a
+// `plugin.models.settings` (`_spec/security.md`, Persistence › Privacy): the composition's settings by area (a
 // feature's `settings` params, the device, the keys, the layout), each patch checked deeply (EC-246: unknown names
 // fail with the allowed keys, values out of range with the range), "already so" changes nothing, never undone. What
 // the person set that differs from the params' defaults is kept as a preference (`settings`, `layout` stores; the keys

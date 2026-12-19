@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `@molstar/ui/history` adapter of Seq*'s history port (_spec/README.md "Ports", History), an entry of its own
+// The `@molstar/ui/history` adapter of Seq*'s history port (_spec/composition.md "Ports", History), an entry of its own
 // (`@molstar/seq-viewer/ui-history`) so the ports and the models never import `@molstar/ui/history`; for the
 // composition roots that use that stack: the standalone viewer (`uiHistory`, a stack of its own) and a host with one stack for
 // everything (`hostHistory`: Seq*'s spec is one participant of `HistoryParticipants`, beside the host's own). An edit

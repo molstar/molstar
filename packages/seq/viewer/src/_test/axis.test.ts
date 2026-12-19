@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ViewModel on the axis (_spec/README.md "ViewModel", Follow): a follower that reads along its leader (`follow`,
+// The ViewModel on the axis (_spec/models.md "ViewModel", Follow): a follower that reads along its leader (`follow`,
 // the default) moves the same way on screen; on a coding axis (pieces `coding`, no pad) exactly three units a residue;
 // a follower on a reversed collapsed axis moved by its leader and leading it back.
 

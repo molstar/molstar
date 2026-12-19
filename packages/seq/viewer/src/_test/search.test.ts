@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The search in the viewer, headless on a fake clock (_spec/README.md "Search"): a run over what the view draws, its
+// The search in the viewer, headless on a fake clock (_spec/models.md "Search"): a run over what the view draws, its
 // hits on two channels of its own, stepping revealed through the address model, a saved set one patch; each edge case
 // by name.
 

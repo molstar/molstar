@@ -7,7 +7,7 @@
 import { CategoryColumn, categoryFromCodes, type NumericColumn } from '@molstar/core/repr/tree';
 import type { PairsBins, PairsList } from './protocol.js';
 
-// The pairs level (_spec/README.md "Data", Summaries): bin-pair counts at a level, by relative strand and by `type`
+// The pairs level (_spec/data.md "Data", Summaries): bin-pair counts at a level, by relative strand and by `type`
 // when the coverage lists it (`binBy`), a field summed when asked. `binPairs` makes a level from items, `coarsenPairBins`
 // a coarser level from bins (exact: levels are nested, bins aligned on position 0). An end's bin is its first position's.
 

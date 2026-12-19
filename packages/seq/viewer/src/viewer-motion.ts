@@ -21,7 +21,7 @@ import type { SeqStoryPart } from './story.js';
 import type { SeqViewer } from './viewer.js';
 import type { FrameClock } from './viewer-clock.js';
 
-// The viewer's motion (_spec/README.md "Composition", Motion and Stories): the frame slot (a plan's frame shown over the
+// The viewer's motion (_spec/composition.md "Composition", Motion and Stories): the frame slot (a plan's frame shown over the
 // state, its viewports by section), a jump's motion from the viewports drawn to the model's, a story step entered as a
 // transition, each run on the application's clock (the animation port) or cut; what the frames drew, where the
 // next motion starts. The viewports a frame reads as the slot shows them are `ViewerViewports` (`viewer-viewports.ts`).
@@ -55,7 +55,7 @@ export class ViewerMotion {
   ) {
     this.spec = viewer.spec;
     this.view = viewer.view;
-    // the animation port (_spec/README.md "Ports", Animation): the application's clock, the page's frames by default
+    // the animation port (_spec/composition.md "Ports", Animation): the application's clock, the page's frames by default
     this.participant = {
       progress: (plan, t) => {
         if (this.part) this._showFrame(plan, this.part.sample(plan, t));
@@ -85,7 +85,7 @@ export class ViewerMotion {
 
   /**
    * Whether a motion, a jump's or a story's, is a cut: `view.motion` (`cut`; `platform`: the platform's reduced motion;
-   * `animate`: never), one item for both (_spec/README.md, Configuration).
+   * `animate`: never), one item for both (_spec/commands.md, Configuration).
    */
   private get _cut(): boolean {
     const motion = this.viewer.config.view.motion;
@@ -136,7 +136,7 @@ export class ViewerMotion {
   }
 
   /**
-   * A jump moved the view (_spec/README.md "Composition", Motion): a plan from every leading section's viewport drawn
+   * A jump moved the view (_spec/composition.md "Composition", Motion): a plan from every leading section's viewport drawn
    * (window, letter size) to the model's, requested of the animation port over `view.jumpMs`, unless motion is cut.
    */
   jumped(jumps: number): void {

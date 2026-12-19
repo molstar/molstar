@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The lanes rail by gesture (core's _spec/README.md "Render", Track heights; the rows rail's gesture, in lanes): a band
+// The lanes rail by gesture (core's _spec/render-tracks.md "Render", Track heights; the rows rail's gesture, in lanes): a band
 // whose lanes overflow has the rows rail itself at its right edge: its window dragged scrolls the lanes (the stored
 // `bandTop`, session state: no history step), a press beside it centres the lanes there, Escape cancels, Page Up and
 // Page Down scroll with the pointer in the band, and the pan-only rail takes a grip as its body.

@@ -652,10 +652,10 @@ with its slice. **Precedent**: a code editor's contribution points.
 
 | Decision                                       | Where                                            |
 | ---------------------------------------------- | ------------------------------------------------ |
-| Two entries, `StructExtension` and its views   | plugin › Extensions; viewer › Extensions         |
-| Lazy loading from a stub, all or nothing       | plugin › Extensions › Lazy                       |
-| The engine hook as the only route              | plugin › Extensions › Engine hook                |
-| Session kinds and v5 translators per extension | plugin › Session › Extensions                    |
-| The places and their contracts                 | viewer › Extensions › Places                     |
+| Two entries, `StructExtension` and its views   | plugin/security › Extensions         |
+| Lazy loading from a stub, all or nothing       | plugin/security › Extensions › Lazy                       |
+| The engine hook as the only route              | plugin/security › Extensions › Engine hook                |
+| Session kinds and v5 translators per extension | plugin/session › Session › Extensions                    |
+| The places and their contracts                 | viewer/frame › Places                     |
 | Each extension's placement                     | design-only: each extension's README and `_spec` |
 

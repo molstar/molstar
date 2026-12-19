@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Draw lists (_spec/README.md "Render", Draw lists): CSS pixels, origin top left; a list per pass, drawn in order;
+// Draw lists (_spec/render.md "Render", Draw lists): CSS pixels, origin top left; a list per pass, drawn in order;
 // primitives as structs of arrays in growable typed arrays kept frame to frame (a reset only zeroes the counts, so
 // nothing is allocated once warm). Within a pass the primitives draw in the order they were added: `ops` holds each
 // one's kind, and each kind's arrays are read with a cursor of their own.
@@ -903,7 +903,7 @@ export function passDraws<L, E>(byPass: Partial<Record<PassName, PassDraw<L, E>>
 }
 
 /**
- * Draws the writer's pass of a layout with its function in the table (_spec/README.md "Render", Draw lists: nothing
+ * Draws the writer's pass of a layout with its function in the table (_spec/render.md "Render", Draw lists: nothing
  * allocated once warm). The function is read from an array and called at this one site, which every pass of the view
  * and of every layer type goes through: no call target is known to the compiler here, so no pass function is inlined
  * into its caller, and each is compiled on its own with the whole inlining budget for the writer's calls inside it. A

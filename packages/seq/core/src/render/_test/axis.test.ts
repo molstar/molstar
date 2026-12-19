@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The axis drawn (_spec/README.md "Render", Tracks layout, Layer types `letters`, Lanes and Hits): a reversed axis's
+// The axis drawn (_spec/render-tracks.md "Render", Tracks layout, Layer types `letters`, Lanes and Hits): a reversed axis's
 // transform both ways, letters through a codon path and a one-to-one path, the complement, breaks and their hits, the
 // direction mark; hit-testing the inverse of placement over random sections.
 

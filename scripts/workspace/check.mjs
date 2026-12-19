@@ -49,7 +49,7 @@ function packageManifestPaths(dir, results = []) {
     // `.claude`: Claude Code's worktrees, other checkouts of this repository.
     if (
       ent.isDirectory() &&
-      ['node_modules', '.git', '.pnpm-store', '.cache', 'build', 'lib', '.v6', '.claude'].includes(ent.name)
+      ['node_modules', '.git', '.pnpm-store', '.cache', 'build', 'lib', '.claude'].includes(ent.name)
     )
       continue;
     const abs = path.join(dir, ent.name);

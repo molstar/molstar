@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The labels a section's layers offer at points (_spec/README.md "Render", Section layouts: Labels at points are the
+// The labels a section's layers offer at points (_spec/render-layout.md "Render", Section layouts: Labels at points are the
 // section's): settled together, the strongest kept, whichever layer offered it first.
 
 import { describe, expect, it } from 'vitest';

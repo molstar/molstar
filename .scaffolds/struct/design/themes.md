@@ -298,9 +298,9 @@ carried.
 
 | Decision | Where |
 |---|---|
-| Themes as providers, applies-to, needs | plugin › Themes |
-| Painted previews, headless and cached | plugin › Themes › Previews |
-| The palette in the scene level | plugin › Themes › Palette |
-| Layers as nodes, order, compilation | plugin › Themes › Layers |
+| Themes as providers, applies-to, needs | plugin/session › Themes |
+| Painted previews, headless and cached | plugin/session › Themes › Previews |
+| The palette in the scene level | plugin/session › Themes › Palette |
+| Layers as nodes, order, compilation | plugin/session › Themes › Layers |
 | Canvas and UI themes apart | viewer › Theming |
-| Color on a target compiled into a layer; the same place replaces | plugin › Themes › Layers |
+| Color on a target compiled into a layer; the same place replaces | plugin/session › Themes › Layers |

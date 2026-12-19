@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The render codes (_spec/README.md "Render", Issues).
+// The render codes (_spec/render-rows.md "Render", Issues).
 
 import { defineIssues } from '@molstar/core/repr/tree';
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge over pairs read by region (_spec/README.md "Render", Bridges): each side read at its own level, each pair
+// A bridge over pairs read by region (_spec/render-bridges.md "Render", Bridges): each side read at its own level, each pair
 // drawn once by ownership; an alignment's blocks under a pixel apart one ribbon; pending tiles the hatch (EC-169).
 
 import { delayedSource, type FormatRuntime, openSeq, SeqRuntime } from '@molstar/seq-core/data';

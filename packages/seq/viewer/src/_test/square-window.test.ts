@@ -16,7 +16,7 @@ import { type UiHistory, uiHistory } from '../ui-history.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The square over a ring is a window (_spec/README.md "Composition", Navigators, The square over a set; Decided 16 of
+// The square over a ring is a window (_spec/composition.md "Composition", Navigators, The square over a set; Decided 16 of
 // the design of the genome ring): one click on any cell shows that pair at once, the window is the blocks shown (a run one box, a
 // scattered set its cells), its box dragged, resized and keyed, each gesture one patch and one undo step.
 

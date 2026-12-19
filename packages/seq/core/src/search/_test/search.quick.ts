@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The search kernels' allocation (_spec/README.md "Search", Performance): over 100 kb of seeded letters, `degenerate`
+// The search kernels' allocation (_spec/context.md "Search", Performance): over 100 kb of seeded letters, `degenerate`
 // GANTC, `exact` GAATTC and `regex` GG.{2,8}CC run warm with a visitor that counts, 0 bytes a hit (nothing allocated a
 // hit: hundreds of hits a step). And the step budget's calibration: the worst patterns (`.{1,126}.*`, `(.|A)*`,
 // `[ACGT]*A`, Horspool's `C` and 999 `A`) over 2^20 `A`s end at the default `maxSteps` within about a second, the

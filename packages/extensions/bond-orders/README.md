@@ -1,7 +1,7 @@
 # Bond orders
 
 `@molstar/bond-orders-extension`: double, triple and aromatic bonds perceived from the 3D coordinates where the file
-does not state them, as a bond provider ([bond providers plan](../../../.v6/plans/bond-providers.md)).
+does not state them, as a bond provider (`packages/model/_spec/unit.md`, the bond provider).
 
 ```ts
 import { BondOrders } from '@molstar/bond-orders-extension';

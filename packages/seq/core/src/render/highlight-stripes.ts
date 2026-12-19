@@ -6,7 +6,7 @@
 
 import type { LocationPart } from '@molstar/seq-core/query';
 
-// Overlapping highlight channels stay apart (_spec/README.md "Render", Emphasis): the runs of positions over which the
+// Overlapping highlight channels stay apart (_spec/render.md "Render", Emphasis): the runs of positions over which the
 // set of channels lighting is the same, each channel's with its stripe: the slot among the channels lighting there (the
 // last stripe shared past the maximum) and how many stripes the band is split into. Shared by the tracks' bands and the
 // grid's rows. Allocates nothing once warm: the channels' sorted boundaries are merged, never sorted.

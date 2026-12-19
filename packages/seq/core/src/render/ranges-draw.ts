@@ -13,7 +13,7 @@ import { labelText, labelX } from './range-labels.js';
 import { boldOf } from './ranges-gene.js';
 import { Gene, type RangesLay, Solid } from './ranges-lay.js';
 
-// A ranges layer's draw (_spec/README.md "Render", Layer types; Shapes): its marks as squircles, lines or arrows, its
+// A ranges layer's draw (_spec/render-layer-types.md "Render", Layer types; Shapes): its marks as squircles, lines or arrows, its
 // labels inside and beside with their leaders, the hovered item's outline and a selected boundary's hairline.
 
 // the anchor a number read once: a draw reads no property of an imported object (that site's feedback, cleared, made
@@ -67,7 +67,7 @@ function drawMarks(lay: RangesLay, out: PassWriter, _emphasis: Emphasis | undefi
     return;
   }
   // items and merged runs alike are discrete marks: squircles where big enough, round only where a run really ends,
-  // so the base mark has the shape its emphasis outlines (_spec/README.md "Render", Shapes)
+  // so the base mark has the shape its emphasis outlines (_spec/render.md "Render", Shapes)
   const full = lay.laneHeight - gap;
   for (let j = 0; j < lay.m; j++) {
     const item = lay.mitem[j];
@@ -240,7 +240,7 @@ function drawStyled(lay: RangesLay, out: PassWriter) {
 }
 
 /**
- * A band whose lanes scroll inside it (_spec/README.md "Render", Track heights): a 1 px edge in the line ink where lanes
+ * A band whose lanes scroll inside it (_spec/render-tracks.md "Render", Track heights): a 1 px edge in the line ink where lanes
  * are cut (above the first lane in view, below the last); the rail is the layout's (`placeLanesRail`).
  */
 function drawScroll(lay: RangesLay, out: PassWriter) {

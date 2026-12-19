@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The kinds of what is not a linear polymer of letters, and the complexes over them (_spec/README.md, Language,
+// The kinds of what is not a linear polymer of letters, and the complexes over them (_spec/language.md, Language,
 // Molecules and complexes): `molecule`, `compounds` and `compound`, `complex`, `unit`, and the params the other kinds
 // take for them (a sequence's `modified`, a link's columns of `pairs`). Spread into `SeqLanguage`'s kinds; what the
 // description cannot say is `check-molecules.ts`.

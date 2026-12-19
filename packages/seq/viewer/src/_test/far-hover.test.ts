@@ -12,7 +12,7 @@ import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The hover at a far zoom (_spec/README.md "Emphasis"): a cell narrower than a device pixel still has its outline, so a
+// The hover at a far zoom (_spec/models.md "Emphasis"): a cell narrower than a device pixel still has its outline, so a
 // pointer moving across a section fitted to thousands of positions hovers continuously, on the leader and the follower.
 
 let frames: Frames | undefined;

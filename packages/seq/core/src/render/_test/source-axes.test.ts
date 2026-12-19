@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Axes over sequences whose letters come from a source (_spec/README.md "Resolve", Systems): a grid's values are read
+// Axes over sequences whose letters come from a source (_spec/resolve.md "Resolve", Systems): a grid's values are read
 // once its axes' lengths are the source's, not dropped at resolve; a section of blocks over such sequences has its
 // axis from their coverages, never pending once the sources are open.
 

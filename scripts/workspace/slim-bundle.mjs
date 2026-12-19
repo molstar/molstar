@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Bundle check of the slim-plugin acceptance target (.v6/designs/plugin-composition.md §12).
+ * Bundle check of the slim-plugin acceptance target (`packages/plugin/core/_spec/README.md` §1.5).
  *
  * Builds the example entry of `slim-exclusions.json` twice with esbuild, the way `scripts/esbuild/app.mjs` builds
  * examples (same `molstar-src` condition, production minification, source `.js` extension mapping):

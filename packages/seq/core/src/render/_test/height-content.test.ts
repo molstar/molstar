@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `height: 'content'` (_spec/README.md "Render", Track heights and Section scroll): a track as tall as its lanes with
+// `height: 'content'` (_spec/render-tracks.md "Render", Track heights and Section scroll): a track as tall as its lanes with
 // no `track.maxPx` cap, a section as tall as its content with no `section.maxPx` cap; absent `height` unchanged.
 
 import type { Node } from '@molstar/core/repr/tree';

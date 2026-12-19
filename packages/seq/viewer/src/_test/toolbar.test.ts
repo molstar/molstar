@@ -18,7 +18,7 @@ import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { ProteinSection as Protein, proteinOnGene } from './fixture.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The default toolbar (_spec/README.md "Input", Toolbar): the buttons as the DOM-free model gives them, and the bar they
+// The default toolbar (_spec/behaviors.md "Input", Toolbar): the buttons as the DOM-free model gives them, and the bar they
 // make in a DOM: Back and Forward with their keys in the tooltip, disabled while their side of the view's history is
 // empty, running the commands.
 

@@ -7,7 +7,7 @@
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ResolvedSection } from '@molstar/seq-core/view';
 
-// The view's folded track groups (_spec/README.md "ViewModel", Groups): each section's folded groups by id, session
+// The view's folded track groups (_spec/models.md "ViewModel", Groups): each section's folded groups by id, session
 // state as a band's clade folds are (the clade folds' model, one model of folding), the groups' `collapsed` the opening
 // set; one map replaced on each change, a section's set compared by identity (the history and the frame read it so).
 
@@ -74,7 +74,7 @@ export class ViewGroupFolds extends Folds<readonly string[]> {}
 export type SectionFolds = ReadonlyMap<string, boolean>;
 
 /**
- * The sections the reader folded to their line or opened (_spec/README.md "ViewModel", Groups: a section's fold), as
+ * The sections the reader folded to their line or opened (_spec/models.md "ViewModel", Groups: a section's fold), as
  * the groups' folds; a new resolved view whose section's `folded` changed drops the session's (an edit of the opening
  * state is meant to show).
  */
