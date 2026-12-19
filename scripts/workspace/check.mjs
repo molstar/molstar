@@ -154,15 +154,7 @@ for (const pkg of publicPackages) {
     }
   }
 }
-for (const pkg of packages) {
-  const manifest = manifestFor(pkg);
-  if (!manifest) continue;
-  for (const field of fields)
-    for (const [name, range] of Object.entries(manifest[field] ?? {})) {
-      if (byName.has(name) && range !== 'workspace:*')
-        errors.push(`${pkg.name}: ${field}.${name} must use workspace:* (found ${range})`);
-    }
-}
+// Internal ranges, versions and what a published manifest carries: the release rules (`pnpm version:check`).
 
 const sourceFiles = new Map();
 function scan(dir, pkg) {

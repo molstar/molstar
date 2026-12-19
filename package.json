@@ -34,6 +34,7 @@
     "check:workspace": "node scripts/workspace/check.mjs && node scripts/workspace/slim-bundle.mjs && node scripts/workspace/registry-compare.mjs && node scripts/workspace/composition-check.mjs && node scripts/workspace/query-language-check.mjs",
     "version:check": "node scripts/workspace/version.mjs --check",
     "version:sync": "node scripts/workspace/version.mjs --write",
+    "graph": "node scripts/workspace/graph.mjs",
     "dev:apps": "node scripts/esbuild/app.mjs --dev --kind app",
     "dev:examples": "node scripts/esbuild/app.mjs --dev --kind example",
     "dev:visual-tests": "node scripts/esbuild/visual-tests.mjs",

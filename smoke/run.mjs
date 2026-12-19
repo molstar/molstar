@@ -123,7 +123,10 @@ async function packClosure(packages, roots) {
       ...manifest.optionalDependencies,
       ...manifest.peerDependencies,
     })) {
-      if (byName.has(dep) && !byName.get(dep).private) await visit(dep);
+      if (!byName.has(dep)) continue;
+      // a public package that needs a private one cannot be installed (release-rules.mjs, rule 3)
+      if (byName.get(dep).private) fail(`${name} depends on the private package ${dep}.`);
+      await visit(dep);
     }
   };
   for (const name of roots) await visit(name);
@@ -165,9 +168,8 @@ async function packClosure(packages, roots) {
     })) {
       if (selected.has(dep)) {
         const internal = JSON.parse(await readFile(join(byName.get(dep).path, 'package.json'), 'utf8'));
-        if (consumerManifest.dependencies?.[dep]?.startsWith('workspace:'))
-          fail(`${name} retains workspace protocol for internal dependency ${dep}.`);
-        const spec = consumerManifest.dependencies?.[dep];
+        const spec = consumerManifest.dependencies?.[dep] ?? consumerManifest.peerDependencies?.[dep];
+        if (spec?.startsWith('workspace:')) fail(`${name} retains workspace protocol for internal dependency ${dep}.`);
         if (spec && spec.replace(/^[~^]/, '') !== internal.version)
           fail(`${name} pins ${dep} to ${spec}, but packed ${dep} is ${internal.version}.`);
       }

@@ -44,6 +44,8 @@ pnpm test                  # lint and the quick lane
 pnpm test:medium           # the medium lane; `pnpm test:native -- medium` with the native GL backend
 pnpm test:heavy            # the heavy lane (after `npx tsc -b`: its CLIs run built)
 pnpm check:workspace       # package boundaries, exports, imports, the inventory
+pnpm version:check         # the release rules: versions, ranges, peers, what a published package carries
+pnpm graph                 # the package graph by layer (--all, --mermaid, --dependents <name>, --why <a> <b>)
 pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, struct-viewer/beta/, ui-storybook/)
 npx tsc -b                 # every project, by references
 ```
@@ -54,6 +56,15 @@ npx tsc -b                 # every project, by references
   reach into another package's `src` by path. A new package goes into `scripts/workspace/inventory.json`, the root
   `tsconfig.json` references; `pnpm check:workspace` checks them. Tests need no mapping: Vitest resolves workspace
   packages to their sources through the `molstar-src` export condition.
+- **Packages release together, by role** (`scripts/workspace/release-rules.mjs`; `pnpm version:check` checks them,
+  `pnpm graph` shows the graph, `--why <a> <b>` a path in it). A package's `kind` in the inventory gives its role:
+  `library` (a layer or module others build on), `extension` (plugs into an app's plugin), a leaf (`app`,
+  `distribution`, `cli`, `server`), or internal (never published). Every public package has `version.json`'s version.
+  Internal ranges are `workspace:^`. An extension takes the libraries it uses as `peerDependencies`, each also a
+  `devDependency`, and whoever depends on a package with peers declares them too. A public package depends on no private
+  one at run time; its external ranges are carets (the `catalog:` in `pnpm-workspace.yaml`), not exact versions. A new
+  public package also gets `repository.directory`, `engines.node`, `publishConfig`, a README and a LICENSE: copy them
+  from a package of its role.
 - **Reuse before writing helpers.** Before inlining a generic routine (hashing, sorting, array and typed-array helpers,
   sets, maps, memoization, vector and matrix math), look in `@molstar/core`: `util/`, `data/util/` (hash functions,
   sort, array, grouping), `data/int/` (`OrderedSet`, `SortedArray`, `Interval`), `math/` (`linear-algebra/`,
