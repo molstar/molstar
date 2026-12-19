@@ -1,18 +1,19 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { Volume } from '@molstar/model/model/volume';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
-import { Download } from '@molstar/plugin/state/transforms/data/fetch';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
-import { setSubtreeVisibility } from '@molstar/plugin/behavior/static/state';
-import { PluginCommands } from '@molstar/plugin/commands';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
+import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
+import { PluginCommands } from '@molstar/engine/commands';
 import { StateObjectSelector } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

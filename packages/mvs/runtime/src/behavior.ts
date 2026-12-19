@@ -2,14 +2,15 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import { CustomStructureProperty } from '@molstar/model/props/common/custom-structure-property';
-import type { PluginDragAndDropEntry } from '@molstar/plugin/state/manager/drag-and-drop';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec, type PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginDragAndDropEntry } from '@molstar/engine/state/manager/drag-and-drop';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginSpec, type PluginRegistryEntry } from '@molstar/engine/spec';
 import { StateObject, StateObjectCell, StateTree } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import type { ColorTheme } from '@molstar/graphics/theme/color';

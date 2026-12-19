@@ -9,20 +9,17 @@
 
 import '@molstar/query-language/transpilers/all';
 import type { MVSLoadOptions } from '@molstar/mvs/load';
-import {
-  applyStructureInteractivity,
-  type StructureInteractivityOptions,
-} from '@molstar/plugin-extension/interactivity';
-import * as loaders from '@molstar/plugin-extension/loaders';
+import { applyStructureInteractivity, type StructureInteractivityOptions } from '@molstar/viewer-v5-api/interactivity';
+import * as loaders from '@molstar/viewer-v5-api/loaders';
 import { Volume } from '@molstar/model/model/volume';
-import { PluginComponent } from '@molstar/plugin/state/component';
-import type { BuiltInTrajectoryFormat } from '@molstar/plugin/state/formats/trajectory/catalog';
-import type { BuiltInVolumeFormat } from '@molstar/plugin/state/formats/volume/catalog';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { PluginState } from '@molstar/plugin/state';
-import { setCanvasStats } from '@molstar/plugin/util/canvas-stats';
+import { PluginComponent } from '@molstar/engine/state/component';
+import type { BuiltInTrajectoryFormat } from '@molstar/engine/state/formats/trajectory/catalog';
+import type { BuiltInVolumeFormat } from '@molstar/engine/state/formats/volume/catalog';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { PluginState } from '@molstar/engine/state';
+import { setCanvasStats } from '@molstar/engine/util/canvas-stats';
 import { Color } from '@molstar/core/util/color';
 import { decodeColor } from '@molstar/core/util/color/utils';
 import '@molstar/core/util/polyfill';
@@ -30,7 +27,7 @@ import { DefaultViewerOptions, type ViewerOptions } from '@molstar/viewer-v5/opt
 import { createViewerSpec } from '@molstar/viewer-v5/plugin-spec';
 import { ViewerAutoPreset } from '@molstar/viewer-v5/presets';
 
-export { PLUGIN_VERSION as version } from '@molstar/plugin/version';
+export { PLUGIN_VERSION as version } from '@molstar/engine/version';
 export {
   consoleStats,
   isDebugMode,
@@ -43,7 +40,7 @@ export {
 
 // re-export for backwards compatibility, but these should ideally be imported from the plugin extension directly
 // TODO: consider removing these in v6.0
-export type { LoadStructureOptions, LoadTrajectoryParams, VolumeIsovalueInfo } from '@molstar/plugin-extension/loaders';
+export type { LoadStructureOptions, LoadTrajectoryParams, VolumeIsovalueInfo } from '@molstar/viewer-v5-api/loaders';
 
 export class Viewer {
   private _events = new PluginComponent();

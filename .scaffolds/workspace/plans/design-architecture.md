@@ -81,9 +81,9 @@ Keep recognizable subpaths, removing the `mol-` prefix. The table is the target 
 | `@molstar/query-language`   | MolQL expressions, builders, symbol tables, validation, and MolScript/PyMOL/VMD/Jmol text translation        |
 | `@molstar/model`            | Structures, volumes, particles, domain formats, properties, and executable molecular queries                 |
 | `@molstar/graphics`         | `gl/`, `geo/`, `theme/`, `repr/`, `canvas3d/`, plus rendering code relocated from model/math                 |
-| `@molstar/plugin`           | Plugin and plugin-state together: runtime, spec helpers, and explicit default-spec/catalog entry points      |
-| `@molstar/plugin-ui`        | React UI, UI-spec types, and an explicit default UI-spec entry point                                         |
-| `@molstar/plugin-headless`  | Reusable Node headless plugin context, screenshot helpers, and output handling                               |
+| `@molstar/engine`           | Plugin and plugin-state together: runtime, spec helpers, and explicit default-spec/catalog entry points      |
+| `@molstar/plugin-ui-v5`        | React UI, UI-spec types, and an explicit default UI-spec entry point                                         |
+| `@molstar/engine-headless`  | Reusable Node headless plugin context, screenshot helpers, and output handling                               |
 | `@molstar/mvs-builder`      | Standalone MolViewSpec schema, builder, serialization, and validation                                        |
 | `@molstar/mvs`              | MolViewSpec runtime, plugin behavior and registry entries, and loader                                        |
 | `@molstar/<name>-extension` | Individual extensions and their dependencies                                                                 |
@@ -140,8 +140,8 @@ Within the plugin layer:
   needed. Extract a context interface where it helps isolate construction; its dependencies must remain type-only.
 - Separate the `PluginBehavior` contract from the classes extending `PluginStateObject`. Behavior detection uses
   `typeClass === 'Behavior'` without importing those classes.
-- Move default specs out of base spec/context modules into `@molstar/plugin/default-spec` and
-  `@molstar/plugin-ui/default-spec`. Base construction takes an explicit spec.
+- Move default specs out of base spec/context modules into `@molstar/engine/default-spec` and
+  `@molstar/plugin-ui-v5/default-spec`. Base construction takes an explicit spec.
 - Split transform modules into leaves. All transformer consumers import individual defining modules.
 - Remove the `StateTransforms` convenience facade and its lazy getters; do not replace it with another aggregate object.
 
@@ -150,8 +150,8 @@ allowed; they must not conceal a package cycle.
 
 ### 3.4 Headless plugin support
 
-Move `HeadlessPluginContext` and `HeadlessScreenshotHelper` from `mol-plugin` into `@molstar/plugin-headless`, under
-`packages/plugin/headless/`. This is a reusable Node library, separate from plugin-ui and command-line wrappers. It owns
+Move `HeadlessPluginContext` and `HeadlessScreenshotHelper` from `mol-plugin` into `@molstar/engine-headless`, under
+`packages/engine/headless/`. This is a reusable Node library, separate from plugin-ui and command-line wrappers. It owns
 Node filesystem/output handling and headless setup, depending on plugin, graphics, and the lower layers it imports.
 Plugin, browser MVS runtime, and graphics must not depend back on it.
 
@@ -179,9 +179,9 @@ packages/
   model/
   graphics/
   plugin/
-    core/                     # @molstar/plugin
-    ui/                       # @molstar/plugin-ui
-    headless/                 # @molstar/plugin-headless
+    core/                     # @molstar/engine
+    ui/                       # @molstar/plugin-ui-v5
+    headless/                 # @molstar/engine-headless
   mvs/
     builder/                  # @molstar/mvs-builder
     runtime/                  # @molstar/mvs
@@ -269,7 +269,7 @@ available to another package. Shared versions live in the pnpm catalog; root `pa
 | `react-markdown`, `remark-gfm`                      | Plugin UI                                                      |
 
 Use peers for React/React DOM on UI packages. Keep injected headless modules (`gl`, `canvas`, `pngjs`, `jpeg-js`)
-optional for consumers of `@molstar/plugin-headless`, declaring optional peers where needed. The ready-to-run
+optional for consumers of `@molstar/engine-headless`, declaring optional peers where needed. The ready-to-run
 `@molstar/mvs-render-cli` declares its native rendering modules and codecs as direct dependencies and supplies them
 explicitly; browser plugin/MVS packages must not acquire them. Declare optional cloud storage where used. Do not add
 React to plugin or core.
@@ -460,8 +460,8 @@ coverage, and the `deno pack` alternative. Retain pnpm/`tsc -b` and its complete
 
 ## 6. Plugin composition
 
-The detailed design is in [plugin-composition.md](../../plugin/plans/design-plugin-composition.md), and the ordered steps, call-site inventories,
-and acceptance checklist are in the [implementation plan](../../plugin/plans/plugin-composition.md); this section summarizes them.
+The detailed design is in [plugin-composition.md](../../engine/plans/design-plugin-composition.md), and the ordered steps, call-site inventories,
+and acceptance checklist are in the [implementation plan](../../engine/plans/plugin-composition.md); this section summarizes them.
 
 - `PluginContext` starts with empty registries. A new `PluginSpec.registry` field lists declarative
   `PluginRegistryEntry` records (formats, representations and themes per scope, presets, selection queries, loci labels,
@@ -485,12 +485,12 @@ and acceptance checklist are in the [implementation plan](../../plugin/plans/plu
   Snapshot loading checks all transformer ids before changing any state.
 - `BuiltInTrajectoryFormat` and sibling name types remain, derived in catalog modules and used elsewhere only through
   `import type`.
-- `DefaultPluginSpec` (`@molstar/plugin/default-spec`) and `DefaultPluginUISpec` (`@molstar/plugin-ui/default-spec`)
+- `DefaultPluginSpec` (`@molstar/engine/default-spec`) and `DefaultPluginUISpec` (`@molstar/plugin-ui-v5/default-spec`)
   assemble the full built-in registry. Base entry points, including `createPluginUI`, take an explicit spec and never
   import defaults or catalogs as values.
 
 The slim-plugin acceptance target (render an SDF ligand without unrelated parsers, representations, presets, or MP4
-export in the import graph and bundle) is defined in [plugin-composition §12](../../plugin/plans/design-plugin-composition.md#12-acceptance).
+export in the import graph and bundle) is defined in [plugin-composition §12](../../engine/plans/design-plugin-composition.md#12-acceptance).
 
 ## 7. MolViewSpec, extensions, and apps
 
@@ -534,7 +534,7 @@ a separate package for every executable or one umbrella CLI that installs all to
 | `@molstar/model-server`   | `servers/model/`        | `model-server`, `model-server-query`, `model-server-preprocess` |
 | `@molstar/volume-server`  | `servers/volume/`       | `volume-server`, `volume-server-query`, `volume-server-pack`    |
 
-`@molstar/mvs-render-cli` composes `@molstar/mvs`, `@molstar/plugin-headless`, the video export extension, and its
+`@molstar/mvs-render-cli` composes `@molstar/mvs`, `@molstar/engine-headless`, the video export extension, and its
 native modules/codecs. It owns argument parsing, file processing, and output selection. `@molstar/mvs` retains the
 reusable browser-capable runtime and never imports the rendering CLI or headless package. Validation/schema commands
 must remain usable without native rendering dependencies.
@@ -730,13 +730,13 @@ export-map entries as well as prefix rewrites.
 | `molstar/lib/mol-model-props`                                            | `@molstar/model/props`                                                                     |
 | `molstar/lib/mol-script`                                                 | `@molstar/query-language` for language/text; `@molstar/model/script` for molecular runtime |
 | `molstar/lib/mol-gl`, `mol-geo`, `mol-theme`, `mol-repr`, `mol-canvas3d` | Corresponding `@molstar/graphics/gl`, `geo`, `theme`, `repr`, `canvas3d`                   |
-| `molstar/lib/mol-plugin`                                                 | `@molstar/plugin`                                                                          |
-| `molstar/lib/mol-plugin/headless-plugin-context`                         | `@molstar/plugin-headless/headless-plugin-context`                                         |
-| `molstar/lib/mol-plugin/util/headless-screenshot`                        | `@molstar/plugin-headless/util/headless-screenshot`                                        |
-| `molstar/lib/mol-plugin-state`                                           | `@molstar/plugin/state`                                                                    |
-| `molstar/lib/mol-plugin-ui`                                              | `@molstar/plugin-ui`                                                                       |
-| `DefaultPluginSpec`                                                      | `@molstar/plugin/default-spec`                                                             |
-| `DefaultPluginUISpec`                                                    | `@molstar/plugin-ui/default-spec`                                                          |
+| `molstar/lib/mol-plugin`                                                 | `@molstar/engine`                                                                          |
+| `molstar/lib/mol-plugin/headless-plugin-context`                         | `@molstar/engine-headless/headless-plugin-context`                                         |
+| `molstar/lib/mol-plugin/util/headless-screenshot`                        | `@molstar/engine-headless/util/headless-screenshot`                                        |
+| `molstar/lib/mol-plugin-state`                                           | `@molstar/engine/state`                                                                    |
+| `molstar/lib/mol-plugin-ui`                                              | `@molstar/plugin-ui-v5`                                                                       |
+| `DefaultPluginSpec`                                                      | `@molstar/engine/default-spec`                                                             |
+| `DefaultPluginUISpec`                                                    | `@molstar/plugin-ui-v5/default-spec`                                                          |
 | `StateTransforms`                                                        | Individual transformer imports from defining modules                                       |
 | `molstar/lib/extensions/mvs`                                             | `@molstar/mvs` for runtime; `@molstar/mvs-builder` for builder/schema APIs                 |
 | `molstar/lib/extensions/<name>`                                          | `@molstar/<name>-extension`                                                                |
@@ -762,7 +762,7 @@ changes. It should:
    `DefaultRegistry` to literal specs that relied on the implicit catalog, filter the matching default entry in
    spread-and-override specs, keep the full structure tools when a spec replaces `components`, and report specs and
    script languages it cannot resolve. The
-   [plugin-composition plan](../../plugin/plans/plugin-composition.md#5-migration-tool-additions) lists the rules.
+   [plugin-composition plan](../../engine/plans/plugin-composition.md#5-migration-tool-additions) lists the rules.
 
 No promise of a fully automatic upgrade. Validate idempotence and representative transformations, then run the tool
 against `pdbe-molstar` and `rcsb-molstar` and smoke-test the resulting apps.
@@ -790,7 +790,7 @@ Accepted carve-out for the Viewer global: the library values under `molstar.lib.
 stays on the global with its 5.x keys and members, assembled from the split modules. Hand-built specs that use the
 removed `actions`/`animations`/`customFormats` fields throw, and literal specs get empty registries. `Viewer.create` and
 its options, including `customFormats`, and the Viewer's methods are unchanged
-([plugin-composition §11](../../plugin/plans/design-plugin-composition.md#11-extensions-mvs-and-apps)).
+([plugin-composition §11](../../engine/plans/design-plugin-composition.md#11-extensions-mvs-and-apps)).
 
 For MVS Stories, preserve the exports in the app entry point: `getContext`,
 `loadFromURL`, `loadFromData`, `loadFromID`, `downloadCurrentStory`, and `MVSData`, including their existing arguments,
@@ -837,7 +837,7 @@ or generator migration phase.
 | 0     | Verify package names; introduce pnpm, the workspace skeleton, and matching CI                                                                                                                                                                                                                                       |
 | 1     | Audit and relocate reverse dependencies in §3.2; break plugin cycles and add explicit type imports. Record final API locations and verify the proposed package graph, including declaration edges. Retain existing module settings and override `verbatimModuleSyntax: false` for the temporary CJS build if needed |
 | 2     | Split transform/provider modules and default-spec entry points; remove convenience barrels and the transform facade, split mixed implementation modules, migrate consumers to defining-module imports, and remove lazy getters; rename tests                                                                        |
-| 3     | Introduce empty reference-counted registries, `spec.registry` entries, explicit base specs, preset lookup by id or alias, and presets that import what they run; prove the slim example and full default composition ([plugin-composition plan](../../plugin/plans/plugin-composition.md) steps 2–4)                          |
+| 3     | Introduce empty reference-counted registries, `spec.registry` entries, explicit base specs, preset lookup by id or alias, and presets that import what they run; prove the slim example and full default composition ([plugin-composition plan](../../engine/plans/plugin-composition.md) steps 2–4)                          |
 | 4     | Drop CJS; set `type: module`, `NodeNext`, and `verbatimModuleSyntax`; use `.js` relative specifiers in source. Convert CommonJS globals/tooling and smoke-test emitted bins                                                                                                                                         |
 | 5     | Move into grouped workspace packages; add exports, project references, direct dependencies, and per-app esbuild. Verify clean builds and packed consumers; stage the CDN-only `molstar` package                                                                                                                     |
 | 6     | Finish standalone MVS builder/runtime, headless library, extension and server/CLI packaging; verify npm/JSR builder parity, headless dependency isolation, and command installation/migration instructions                                                                                                          |

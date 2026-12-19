@@ -13,7 +13,7 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { StructureProperties as P } from '@molstar/model/model/structure/structure/properties';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { escapeHtml as e, type LabelContext, type LabelProvider } from '../../models/hover-labels.js';
 import { lociWords } from '../../selection/words.js';
 

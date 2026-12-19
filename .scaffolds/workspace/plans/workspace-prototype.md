@@ -24,7 +24,7 @@ rendering, transformer identifiers, and snapshot data.
 
 The prototype established repository and package layout. It did not redesign the application UI or implement the full v6
 plugin-composition proposal. Composition was implemented separately after the prototype; see the
-[composition plan](../../plugin/plans/plugin-composition.md) for its completion and acceptance evidence.
+[composition plan](../../engine/plans/plugin-composition.md) for its completion and acceptance evidence.
 
 In scope:
 
@@ -67,9 +67,9 @@ packages/
   model/
   graphics/
   plugin/
-    core/                   # @molstar/plugin
-    ui/                     # @molstar/plugin-ui
-    headless/               # @molstar/plugin-headless
+    core/                   # @molstar/engine
+    ui/                     # @molstar/plugin-ui-v5
+    headless/               # @molstar/engine-headless
   mvs/
     builder/
     runtime/
@@ -104,7 +104,7 @@ additionally own HTML, themes, assets, and build configuration. Generated build 
 build/staging scripts are checked in. Reserve `dist/`, if used, for generated output.
 
 `packages/plugin/` and `packages/mvs/` are grouping directories without their own package manifests. Plugin core, UI,
-and headless support remain separate packages at `packages/plugin/{core,ui,headless}/`, with the npm names shown above.
+and headless support remain separate packages at `packages/engine/{core,headless}`, `packages/plugin-v5/ui/`, with the npm names shown above.
 Plugin core is the plugin runtime; `packages/core/` owns general utilities and primitives. Grouping does not change
 dependency direction: UI and headless depend on plugin core, and plugin core depends on neither.
 
@@ -159,9 +159,9 @@ independently bundling each package into copies of its shared dependencies.
 | `@molstar/io`                                    | `mol-io`, after separating model-aware writer integration                                                 |
 | `@molstar/model`                                 | `mol-model`, `mol-model-formats`, `mol-model-props`, `mol-script`, excluding rendering/plugin integration |
 | `@molstar/graphics`                              | `mol-gl`, `mol-geo`, `mol-theme`, `mol-repr`, `mol-canvas3d`, and relocated rendering/GPU helpers         |
-| `@molstar/plugin`                                | `mol-plugin` and `mol-plugin-state`, excluding reusable Node headless support                             |
-| `@molstar/plugin-ui`                             | `mol-plugin-ui`                                                                                           |
-| `@molstar/plugin-headless`                       | Headless context, capture helpers, and Node output handling                                               |
+| `@molstar/engine`                                | `mol-plugin` and `mol-plugin-state`, excluding reusable Node headless support                             |
+| `@molstar/plugin-ui-v5`                             | `mol-plugin-ui`                                                                                           |
+| `@molstar/engine-headless`                       | Headless context, capture helpers, and Node output handling                                               |
 | `@molstar/mvs-builder`                           | Standalone schema, builder, serialization, validation, and validation/schema commands                     |
 | `@molstar/mvs`                                   | MVS loading, annotations, and plugin integration                                                          |
 | `@molstar/<name>-extension`                      | Individual extensions and their direct dependencies                                                       |
@@ -414,7 +414,7 @@ landed on `master`, 5.13.0 and 5.13.1 have been recorded in the release history,
 The default-branch rename, registry-name checks, publishing gates, and stable-release coordination remain separate
 release work. They were not actions performed by this prototype plan.
 
-The implemented locations are `distributions/molstar/` and `packages/plugin/{core,ui,headless}/`, as shown in the
+The implemented locations are `distributions/molstar/` and `packages/engine/{core,headless}`, `packages/plugin-v5/ui/`, as shown in the
 architecture. Keep future design references and build examples consistent with those locations and use the actual
 filenames in `.v6/designs/` when updating links.
 

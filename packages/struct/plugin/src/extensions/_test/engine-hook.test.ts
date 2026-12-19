@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { PluginConfig } from '@molstar/plugin/config';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { PluginConfig } from '@molstar/engine/config';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StructPlugin, StructPluginInternals } from '../../plugin.js';
 import type { StructExtension } from '../../spec.js';

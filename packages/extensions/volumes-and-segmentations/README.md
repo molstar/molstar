@@ -8,7 +8,7 @@ Loads and shows volume and segmentation entries, with entry data and parameters 
 ## Install
 
 ```sh
-npm install @molstar/volumes-and-segmentations-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/model@dev @molstar/plugin@dev @molstar/plugin-ui@dev
+npm install @molstar/volumes-and-segmentations-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/model@dev @molstar/engine@dev @molstar/plugin-ui-v5@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

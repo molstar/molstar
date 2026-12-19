@@ -5,8 +5,8 @@
     "@molstar/query-language",
     "@molstar/model",
     "@molstar/graphics",
-    "@molstar/plugin",
-    "@molstar/plugin-ui"
+    "@molstar/engine",
+    "@molstar/plugin-ui-v5"
   ],
   "catalogs": [
     "packages/graphics/src/repr/particles/catalog.ts",
@@ -16,35 +16,35 @@
     "packages/graphics/src/theme/size/catalog.ts",
     "packages/query-language/src/transpilers/all.ts",
     "packages/mvs/runtime/src/registry.ts",
-    "packages/plugin/core/src/behavior.ts",
-    "packages/plugin/core/src/behavior/dynamic/custom-props.ts",
-    "packages/plugin/core/src/state/actions.ts",
-    "packages/plugin/core/src/state/builder/structure/hierarchy-presets/catalog.ts",
-    "packages/plugin/core/src/state/builder/structure/representation-presets/catalog.ts",
-    "packages/plugin/core/src/state/formats/coordinates/catalog.ts",
-    "packages/plugin/core/src/state/formats/particles/catalog.ts",
-    "packages/plugin/core/src/state/formats/shape/catalog.ts",
-    "packages/plugin/core/src/state/formats/topology/catalog.ts",
-    "packages/plugin/core/src/state/formats/trajectory/catalog.ts",
-    "packages/plugin/core/src/state/formats/volume/catalog.ts",
-    "packages/plugin/core/src/state/markdown/catalog.ts",
-    "packages/plugin/core/src/state/queries/structure/catalog.ts",
-    "packages/plugin/core/src/state/transforms/catalog.ts"
+    "packages/engine/core/src/behavior.ts",
+    "packages/engine/core/src/behavior/dynamic/custom-props.ts",
+    "packages/engine/core/src/state/actions.ts",
+    "packages/engine/core/src/state/builder/structure/hierarchy-presets/catalog.ts",
+    "packages/engine/core/src/state/builder/structure/representation-presets/catalog.ts",
+    "packages/engine/core/src/state/formats/coordinates/catalog.ts",
+    "packages/engine/core/src/state/formats/particles/catalog.ts",
+    "packages/engine/core/src/state/formats/shape/catalog.ts",
+    "packages/engine/core/src/state/formats/topology/catalog.ts",
+    "packages/engine/core/src/state/formats/trajectory/catalog.ts",
+    "packages/engine/core/src/state/formats/volume/catalog.ts",
+    "packages/engine/core/src/state/markdown/catalog.ts",
+    "packages/engine/core/src/state/queries/structure/catalog.ts",
+    "packages/engine/core/src/state/transforms/catalog.ts"
   ],
   "defaultComposition": [
-    "packages/plugin/core/src/default-registry.ts",
-    "packages/plugin/core/src/particles-registry.ts",
-    "packages/plugin/core/src/default-spec.ts",
-    "packages/plugin/ui/src/default-spec.ts",
+    "packages/engine/core/src/default-registry.ts",
+    "packages/engine/core/src/particles-registry.ts",
+    "packages/engine/core/src/default-spec.ts",
+    "packages/plugin-v5/ui/src/default-spec.ts",
     "packages/struct/plugin/src/features/mvs/runtime-part.ts"
   ],
   "pendingDefaultComposition": [],
   "baseEntryPoints": [
-    "packages/plugin/core/src/context.ts",
-    "packages/plugin/core/src/spec.ts",
-    "packages/plugin/ui/src/index.ts",
-    "packages/plugin/ui/src/plugin.tsx",
-    "packages/plugin/ui/src/spec.ts"
+    "packages/engine/core/src/context.ts",
+    "packages/engine/core/src/spec.ts",
+    "packages/plugin-v5/ui/src/index.ts",
+    "packages/plugin-v5/ui/src/plugin.tsx",
+    "packages/plugin-v5/ui/src/spec.ts"
   ],
   "allowlist": []
 }

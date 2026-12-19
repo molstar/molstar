@@ -8,7 +8,7 @@ domains. Entries: `@molstar/pdbe-extension` for the classic plugin and `/struct-
 ## Install
 
 ```sh
-npm install @molstar/pdbe-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/model@dev @molstar/plugin@dev @molstar/query-language@dev
+npm install @molstar/pdbe-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/model@dev @molstar/engine@dev @molstar/query-language@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

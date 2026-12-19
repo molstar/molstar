@@ -9,15 +9,15 @@
 // options (radius, interactions); the engine's Interactions part with it once interactions are asked for.
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { Interactions } from '@molstar/plugin/behavior/dynamic/custom-props/computed/interactions';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { Interactions } from '@molstar/engine/behavior/dynamic/custom-props/computed/interactions';
 import { InteractionsRepresentationProvider } from '@molstar/graphics/props/computed/representations/interactions';
 import { InteractionTypeColorThemeProvider } from '@molstar/graphics/props/computed/themes/interaction-type';
 import {
   StructureFocusRepresentation,
   StructureFocusRepresentationTags,
-} from '@molstar/plugin/behavior/dynamic/selection/structure-focus-representation';
-import type { PluginContext } from '@molstar/plugin/context';
+} from '@molstar/engine/behavior/dynamic/selection/structure-focus-representation';
+import type { PluginContext } from '@molstar/engine/context';
 import { setTransientCells } from '../../engine/transient-cells.js';
 import { transientFilter } from '../../engine/transient-filter.js';
 import type { FocusOptions } from './index.js';

@@ -48,8 +48,8 @@
     "@molstar/core": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
-    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
@@ -58,8 +58,8 @@
   "peerDependencies": {
     "@molstar/core": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
-    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "react": ">=16.14.0"
   },
   "peerDependenciesMeta": {},

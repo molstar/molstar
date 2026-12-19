@@ -13,7 +13,7 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ModelPeriodicity } from '@molstar/model/model/structure/model/periodic';
 import type { Trajectory as EngineTrajectory } from '@molstar/model/model/structure/trajectory';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructClock } from '../../engine/ports.js';

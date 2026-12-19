@@ -215,7 +215,7 @@ async function consumer(roots, callback, options = {}) {
 
 async function nodeCheck() {
   await consumer(
-    ['@molstar/core', '@molstar/io', '@molstar/plugin', '@molstar/mvs-builder', '@molstar/video-export-extension'],
+    ['@molstar/core', '@molstar/io', '@molstar/engine', '@molstar/mvs-builder', '@molstar/video-export-extension'],
     async ({ dir }) => {
       const require = createRequire(join(dir, 'package.json'));
       for (const native of ['gl', 'canvas']) {
@@ -243,9 +243,9 @@ async function typesCheck() {
     [
       '@molstar/core',
       '@molstar/io',
-      '@molstar/plugin',
-      '@molstar/plugin-ui',
-      '@molstar/plugin-headless',
+      '@molstar/engine',
+      '@molstar/plugin-ui-v5',
+      '@molstar/engine-headless',
       '@molstar/mvs-builder',
     ],
     async ({ dir }) => {
@@ -326,9 +326,9 @@ async function slimCheck() {
   const diagnostics = resolve(root, 'build/smoke-diagnostics/slim');
   await rm(diagnostics, { recursive: true, force: true });
   await consumer(
-    // the packages the slim example imports (@molstar/plugin, @molstar/core, @molstar/plugin-ui) and @molstar/model for
+    // the packages the slim example imports (@molstar/engine, @molstar/core, @molstar/plugin-ui-v5) and @molstar/model for
     // `Script`; their internal dependency closure is installed from the packed tarballs
-    ['@molstar/plugin', '@molstar/core', '@molstar/plugin-ui', '@molstar/model'],
+    ['@molstar/engine', '@molstar/core', '@molstar/plugin-ui-v5', '@molstar/model'],
     async ({ dir }) => {
       timings.install = Date.now() - started;
       // The example sources are copied unchanged; the harness (smoke/slim/harness.js) imports the entry, so the bundle
@@ -392,7 +392,7 @@ async function slimCheck() {
       timings.bundle = Date.now() - buildStart;
       const inputs = Object.keys(result.metafile.inputs).map((path) => path.split('\\').join('/'));
       assert(
-        inputs.some((path) => /node_modules\/@molstar\/plugin\/src\//.test(path)),
+        inputs.some((path) => /node_modules\/@molstar\/engine\/src\//.test(path)),
         `The slim bundle resolved no installed package source: ${inputs.slice(0, 10).join(', ')}`,
       );
       const outside = inputs.filter((path) => path.startsWith('..'));
@@ -764,7 +764,7 @@ async function cliCheck() {
 
 async function headlessCheck() {
   await consumer(
-    ['@molstar/plugin-headless'],
+    ['@molstar/engine-headless'],
     async ({ dir, packed }) => {
       const packageNames = [...packed.selected];
       assert(

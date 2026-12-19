@@ -56,8 +56,8 @@
   },
   "devDependencies": {
     "@molstar/core": "workspace:^",
-    "@molstar/plugin": "workspace:^",
-    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
     "@molstar/ui": "workspace:^",
@@ -67,8 +67,8 @@
   },
   "peerDependencies": {
     "@molstar/core": "workspace:^",
-    "@molstar/plugin": "workspace:^",
-    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
     "@molstar/ui": "workspace:^"

@@ -1,8 +1,9 @@
 /**
- * Copyright (c) 2018-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <michal.maly@ibt.cas.cz>
  * @author Jiří Černý <jiri.cerny@ibt.cas.cz>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ConfalPyramidsColorThemeProvider } from './color.js';
@@ -10,8 +11,8 @@ import { ConfalPyramidsProvider } from './property.js';
 import { ConfalPyramidsRepresentationProvider } from './representation.js';
 import { Dnatco } from '@molstar/dnatco-extension/property';
 import { DnatcoTypes } from '@molstar/dnatco-extension/types';
-import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
+import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
 import { StateObjectRef } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 

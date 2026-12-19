@@ -6,7 +6,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { ValidationReport, ValidationReportProvider } from './prop.js';
 import { RandomCoilIndexColorThemeProvider } from './color/random-coil-index.js';
 import { GeometryQualityColorThemeProvider } from './color/geometry-quality.js';
@@ -15,14 +15,14 @@ import { ClashesRepresentationProvider } from './representation.js';
 import { densityFitLabel, geometryQualityLabel, randomCoilIndexLabel } from './labels.js';
 import { DensityFitColorThemeProvider } from './color/density-fit.js';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
-import { StructureSelectionQuery, StructureSelectionCategory } from '@molstar/plugin/state/queries/structure/query';
+import { StructureSelectionQuery, StructureSelectionCategory } from '@molstar/engine/state/queries/structure/query';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { Task } from '@molstar/core/task';
-import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
+import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
 import { StateObjectRef } from '@molstar/core/state';
 import { Model } from '@molstar/model/model/structure';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 export const RCSBValidationReport = PluginBehavior.create<{ autoAttach: boolean; showTooltip: boolean }>({
   name: 'rcsb-validation-report-prop',

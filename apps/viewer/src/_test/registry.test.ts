@@ -8,11 +8,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultFormats, DefaultRegistry } from '@molstar/plugin/default-registry';
-import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
-import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultFormats, DefaultRegistry } from '@molstar/engine/default-registry';
+import { ParticlesRegistry } from '@molstar/engine/particles-registry';
+import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { ChromaticAberrationEffect, MotionBlurEffect, ScreenEffects } from '@molstar/screen-effects-extension';
 import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

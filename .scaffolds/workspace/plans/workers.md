@@ -26,7 +26,7 @@
 - **Builds**: the Viewer an IIFE (`molstar.js`, a classic script: no `import.meta`); the Struct\* app's ES modules split into
   chunks (`scripts/esbuild/app.mjs`, `format: 'esm'`); the packages ES modules (`lib/`) bundled by their users' tools
   (Vite, webpack, esbuild, none).
-- **Runtimes**: browsers; headless Node (`@molstar/plugin-headless`); tests (Vitest, Node, jsdom). No `Worker` in
+- **Runtimes**: browsers; headless Node (`@molstar/engine-headless`); tests (Vitest, Node, jsdom). No `Worker` in
   Node.
 - **Pages**: an embedding page's content security policy may refuse a worker (`worker-src`, `blob:`).
 - **Rule**: a worker is an optimization, never required: where it cannot start (none, refused, failed later) the

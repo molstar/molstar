@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {

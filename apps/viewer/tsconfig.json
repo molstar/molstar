@@ -15,7 +15,7 @@
       "path": "../../packages/mvs/runtime"
     },
     {
-      "path": "../../packages/extensions/plugin"
+      "path": "../../packages/extensions/viewer-v5-api"
     },
     {
       "path": "../../packages/model"
@@ -24,10 +24,10 @@
       "path": "../../packages/graphics"
     },
     {
-      "path": "../../packages/plugin/core"
+      "path": "../../packages/engine/core"
     },
     {
-      "path": "../../packages/plugin/ui"
+      "path": "../../packages/plugin-v5/ui"
     },
     {
       "path": "../../packages/core"

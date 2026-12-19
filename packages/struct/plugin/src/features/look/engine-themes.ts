@@ -9,7 +9,7 @@
 // themes over a volume. Part of the names chunk (`names.ts`); each theme a chunk of its own. Their labels and
 // categories are the catalog's (`choices.ts`), so a form lists them before they load.
 
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 type Load = () => Promise<PluginRegistryEntry>;
 

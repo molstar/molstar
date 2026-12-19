@@ -2,10 +2,11 @@
  * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginReactContext, PluginUIComponent } from '@molstar/plugin-ui/base';
-import { Button, ControlGroup, IconButton } from '@molstar/plugin-ui/controls/common';
+import { PluginReactContext, PluginUIComponent } from '@molstar/plugin-ui-v5/base';
+import { Button, ControlGroup, IconButton } from '@molstar/plugin-ui-v5/controls/common';
 import {
   ArrowDropDownSvg,
   ArrowRightSvg,
@@ -19,20 +20,20 @@ import {
   TooltipTextOutlineSvg,
   PlusBoxSvg,
   MinusBoxSvg,
-} from '@molstar/plugin-ui/controls/icons';
-import { PluginCommands } from '@molstar/plugin/commands';
+} from '@molstar/plugin-ui-v5/controls/icons';
+import { PluginCommands } from '@molstar/engine/commands';
 import { State, StateObjectCell, StateSelection, StateTransformer } from '@molstar/core/state';
 import {
   ParameterControls,
   ParameterMappingControl,
   type ParamOnChange,
   SelectControl,
-} from '@molstar/plugin-ui/controls/parameters';
+} from '@molstar/plugin-ui-v5/controls/parameters';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Clip } from '@molstar/core/util/clip';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { Color } from '@molstar/core/util/color';
-import { CombinedColorControl } from '@molstar/plugin-ui/controls/color';
+import { CombinedColorControl } from '@molstar/plugin-ui-v5/controls/color';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { EveryLoci, Loci } from '@molstar/model/model/loci';
 import {
@@ -77,9 +78,9 @@ import {
 import React, { useState } from 'react';
 import type { MesoscaleExplorerState } from '@molstar/mesoscale-explorer/app';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import { PluginStateObject as PSO } from '@molstar/plugin/state/objects';
+import { PluginStateObject as PSO } from '@molstar/engine/state/objects';
 import { Structure } from '@molstar/model/model/structure';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { MesoFocusLoci } from '@molstar/mesoscale-explorer/behavior/camera';
 import Markdown from 'react-markdown';

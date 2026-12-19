@@ -1,30 +1,31 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
+import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
 import { MembraneOrientationProvider, MembraneOrientation } from '@molstar/anvil-extension/prop';
 import { StateObjectRef, StateTransformer, StateTransform } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import {
   MembraneOrientationRepresentationProvider,
   MembraneOrientationParams,
   MembraneOrientationRepresentation,
 } from '@molstar/anvil-extension/representation';
 import { HydrophobicityColorThemeProvider } from '@molstar/graphics/theme/color/hydrophobicity';
-import { PluginStateObject, PluginStateTransform } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginStateObject, PluginStateTransform } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
-import { StructureSelectionQuery, StructureSelectionCategory } from '@molstar/plugin/state/queries/structure/query';
+import { StructureSelectionQuery, StructureSelectionCategory } from '@molstar/engine/state/queries/structure/query';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import type { GenericRepresentationRef } from '@molstar/plugin/state/manager/structure/hierarchy-state';
+import type { GenericRepresentationRef } from '@molstar/engine/state/manager/structure/hierarchy-state';
 
 const Tag = MembraneOrientation.Tag;
 

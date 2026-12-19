@@ -15,9 +15,9 @@ Use a pnpm workspace with one release version across public packages.
 | `@molstar/io`                           | Readers and writers                                                              |
 | `@molstar/model`                        | Domain models, formats, properties, and queries                                  |
 | `@molstar/graphics`                     | GL, geometry, themes, representations, and canvas                                |
-| `@molstar/plugin`                       | Plugin and plugin-state runtime, with explicit default-spec/catalog entry points |
-| `@molstar/plugin-ui`                    | React UI and an explicit default UI-spec entry point                             |
-| `@molstar/plugin-headless`              | Reusable Node headless context, screenshots, and output handling                 |
+| `@molstar/engine`                       | Plugin and plugin-state runtime, with explicit default-spec/catalog entry points |
+| `@molstar/plugin-ui-v5`                    | React UI and an explicit default UI-spec entry point                             |
+| `@molstar/engine-headless`              | Reusable Node headless context, screenshots, and output handling                 |
 | `@molstar/mvs-builder` / `@molstar/mvs` | Standalone MVS builder / Mol* runtime                                            |
 | `@molstar/<name>-extension`             | Extensions and their dependencies                                                |
 | `@molstar/viewer-v5`                       | Published Viewer API and app                                                     |
@@ -43,8 +43,8 @@ Libraries with ancillary bins and server packages retain their domain names. See
 
 ## Plugin composition
 
-See the [plugin-composition design](../../plugin/plans/design-plugin-composition.md) and its
-[implementation plan](../../plugin/plans/plugin-composition.md).
+See the [plugin-composition design](../../engine/plans/design-plugin-composition.md) and its
+[implementation plan](../../engine/plans/plugin-composition.md).
 
 Registries start empty. `PluginSpec.registry` lists declarative entries (formats, representations, themes, presets,
 selection queries, and similar providers) that `PluginContext` registers in order, without dependency resolution.
@@ -64,8 +64,8 @@ and can reuse the entry format through `plugin.register(entry)`. Presets import 
 by id or alias; choices such as a format's default preset go through config. Unregistered representation and theme names
 fall back to the registry default, with a warning from the builders, param helpers, and snapshot restore. PyMOL, VMD,
 and Jmol scripts work when the app imports their transpiler modules. Base entry points, including `createPluginUI`, take
-an explicit spec. Full defaults come from `DefaultPluginSpec` in `@molstar/plugin/default-spec` or `DefaultPluginUISpec`
-in `@molstar/plugin-ui/default-spec`. Viewer extensions remain app choices.
+an explicit spec. Full defaults come from `DefaultPluginSpec` in `@molstar/engine/default-spec` or `DefaultPluginUISpec`
+in `@molstar/plugin-ui-v5/default-spec`. Viewer extensions remain app choices.
 
 The `StateTransforms` facade is removed and transform modules are split by functionality, with format-specific
 transformers next to their providers. Transformers stay globally registered on import; snapshot loading checks their ids

@@ -366,7 +366,7 @@ Keep WebXR/session presentation, headless context creation, shader debugging, an
 optional adapter capabilities. Common diagnostics can report frame time, draw/object counts, memory estimates, and
 active features without requiring every backend to emulate GL program/VAO counts.
 
-The Node integration lives in [`@molstar/plugin-headless`](../../workspace/plans/design-architecture.md#34-headless-plugin-support): it supplies the
+The Node integration lives in [`@molstar/engine-headless`](../../workspace/plans/design-architecture.md#34-headless-plugin-support): it supplies the
 environment/native modules, composes the plugin with a headless backend, and handles file output. Shared
 capture/readback and WebGL device/resource implementation stay in graphics. `@molstar/mvs-render-cli` consumes this
 library and the MVS runtime; neither the browser plugin nor the MVS runtime depends on the headless package or CLI. MP4

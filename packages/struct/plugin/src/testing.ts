@@ -154,10 +154,10 @@ export function testStructPlugin(options: TestStructPluginOptions = {}): Promise
 export async function v5LoadActionParams(plugin: StructPlugin): Promise<Record<string, PD.Params>> {
   const engine = (plugin as StructPluginInternals).host.engine;
   const [structure, volume, file, fetch] = await Promise.all([
-    import('@molstar/plugin/state/actions/structure'),
-    import('@molstar/plugin/state/actions/volume'),
-    import('@molstar/plugin/state/actions/file'),
-    import('@molstar/plugin/state/transforms/data/fetch'),
+    import('@molstar/engine/state/actions/structure'),
+    import('@molstar/engine/state/actions/volume'),
+    import('@molstar/engine/state/actions/file'),
+    import('@molstar/engine/state/transforms/data/fetch'),
   ]);
   const of = (a: { definition: { params?: (a: never, ctx: never) => unknown } }) =>
     (a.definition.params?.(undefined as never, engine as never) ?? {}) as PD.Params;

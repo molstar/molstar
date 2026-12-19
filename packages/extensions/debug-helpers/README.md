@@ -9,7 +9,7 @@ edges), switched on in the settings. Entries: `@molstar/debug-helpers-extension`
 ## Install
 
 ```sh
-npm install @molstar/debug-helpers-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/plugin@dev
+npm install @molstar/debug-helpers-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/engine@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

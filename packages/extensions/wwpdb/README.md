@@ -8,7 +8,7 @@ Adds the chemical component (CCD) preset and shows a structure's connections fro
 ## Install
 
 ```sh
-npm install @molstar/wwpdb-extension@dev @molstar/core@dev @molstar/model@dev @molstar/plugin@dev @molstar/query-language@dev
+npm install @molstar/wwpdb-extension@dev @molstar/core@dev @molstar/model@dev @molstar/engine@dev @molstar/query-language@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

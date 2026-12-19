@@ -24,10 +24,10 @@ import {
 import { alignAndSuperposeWithSIFTSMapping } from '@molstar/model/model/structure/structure/util/superposition-sifts-mapping';
 import { tmAlign } from '@molstar/model/model/structure/structure/util/tm-align';
 import { SIFTSMapping } from '@molstar/model/props/sequence/sifts-mapping';
-import type { PluginContext } from '@molstar/plugin/context';
-import { trace } from '@molstar/plugin/state/queries/structure/structure';
-import { polymer } from '@molstar/plugin/state/queries/structure/type';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import type { PluginContext } from '@molstar/engine/context';
+import { trace } from '@molstar/engine/state/queries/structure/structure';
+import { polymer } from '@molstar/engine/state/queries/structure/type';
+import { TransformStructureConformation } from '@molstar/engine/state/transforms/structure/hierarchy';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { Changed, cellOf, optional, Unchanged } from '../../models/scene-edit.js';

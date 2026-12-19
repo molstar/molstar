@@ -41,7 +41,7 @@
   "devDependencies": {
     "@molstar/core": "workspace:^",
     "@molstar/graphics": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "typescript": "catalog:"
@@ -49,7 +49,7 @@
   "peerDependencies": {
     "@molstar/core": "workspace:^",
     "@molstar/graphics": "workspace:^",
-    "@molstar/plugin": "workspace:^"
+    "@molstar/engine": "workspace:^"
   },
   "homepage": "https://molstar.org",
   "bugs": {

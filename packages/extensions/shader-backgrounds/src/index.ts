@@ -2,12 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // Backgrounds drawn by a fragment shader, a choice of presets (an app adds its own), on the canvas's effect API: an
 // underlay effect (`ScreenEffect.underlay`) whose program is written at runtime (`@molstar/graphics/gl/runtime-program`)
 
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { DefaultShaderBackgroundPresets } from './presets.js';
 import { ShaderBackgroundPresets } from './registry.js';
 

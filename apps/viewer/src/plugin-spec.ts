@@ -6,16 +6,16 @@
  */
 
 import { AssemblySymmetryConfig } from '@molstar/assembly-symmetry-extension';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
-import { PluginBehaviors } from '@molstar/plugin/behavior';
-import { PluginConfig } from '@molstar/plugin/config';
-import { getGraphicsBackends } from '@molstar/plugin/util/graphics-backends';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
+import { PluginBehaviors } from '@molstar/engine/behavior';
+import { PluginConfig } from '@molstar/engine/config';
+import { getGraphicsBackends } from '@molstar/engine/util/graphics-backends';
 import { ExtensionMap } from '@molstar/viewer-v5/extensions';
 import { DefaultViewerOptions, type ViewerOptions } from '@molstar/viewer-v5/options';
-import { NoPrimaryFocusLociBindings } from '@molstar/plugin/behavior/dynamic/camera';
-import { ParticleTilesFollowCamera } from '@molstar/plugin/behavior/dynamic/particle-tiles';
-import { PluginSpec } from '@molstar/plugin/spec';
+import { NoPrimaryFocusLociBindings } from '@molstar/engine/behavior/dynamic/camera';
+import { ParticleTilesFollowCamera } from '@molstar/engine/behavior/dynamic/particle-tiles';
+import { PluginSpec } from '@molstar/engine/spec';
 import { createViewerRegistry } from '@molstar/viewer-v5/registry';
 import { ViewerAutoPreset } from '@molstar/viewer-v5/presets';
 

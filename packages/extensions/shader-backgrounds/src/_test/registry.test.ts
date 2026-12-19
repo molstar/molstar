@@ -2,12 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { ShaderBackgroundEffect, ShaderBackgroundId } from '../effect.js';
 import { ShaderBackground } from '../index.js';
 import { type ShaderBackgroundPreset, SkyPreset, WavesPreset } from '../presets.js';

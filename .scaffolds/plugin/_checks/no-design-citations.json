@@ -1,7 +1,0 @@
-{
-  "why": "The code this scaffold governs is held to its own documents; the root AGENTS.md's table is the scaffold's one pointer, outside the checked code.",
-  "code": "^packages/plugin/",
-  "own": "^packages/plugin/",
-  "pointers": [],
-  "pending": []
-}

@@ -5,10 +5,10 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { DefaultFormats, DefaultRegistry } from '@molstar/plugin/default-registry';
-import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
+import { DefaultFormats, DefaultRegistry } from '@molstar/engine/default-registry';
+import { ParticlesRegistry } from '@molstar/engine/particles-registry';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { ScreenEffects } from '@molstar/screen-effects-extension';
 import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
 

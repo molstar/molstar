@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type CollapsableState, CollapsableControls } from '@molstar/plugin-ui/controls/collapsable';
-import { ApplyActionControl } from '@molstar/plugin-ui/state/apply-action';
+import { type CollapsableState, CollapsableControls } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { ApplyActionControl } from '@molstar/plugin-ui-v5/state/apply-action';
 import {
   InitAssemblySymmetry3D,
   AssemblySymmetry3D,
@@ -19,14 +20,14 @@ import {
   AssemblySymmetryDataProvider,
   AssemblySymmetryData,
 } from '@molstar/assembly-symmetry-extension/prop';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { StructureHierarchyManager } from '@molstar/plugin/state/manager/structure/hierarchy';
+import { StructureHierarchyManager } from '@molstar/engine/state/manager/structure/hierarchy';
 import { StateAction, StateSelection } from '@molstar/core/state';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
 import { Task } from '@molstar/core/task';
-import { ExtensionSvg, CheckSvg } from '@molstar/plugin-ui/controls/icons';
+import { ExtensionSvg, CheckSvg } from '@molstar/plugin-ui-v5/controls/icons';
 
 interface AssemblySymmetryControlState extends CollapsableState {
   isBusy: boolean;

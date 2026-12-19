@@ -39,8 +39,8 @@
     "@molstar/core": "workspace:^",
     "@molstar/graphics": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
-    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "@molstar/query-language": "workspace:^",
     "tslib": "catalog:"
   },

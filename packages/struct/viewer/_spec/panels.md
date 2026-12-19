@@ -186,7 +186,7 @@ says it): the viewer gives them to the canvas host at attach with the device's b
 (`DomCanvasOptions.effects`, `passes`: their carrier); where the spec leaves one out, the engine's (`create`'s `effects`
 and `passes`: its registry's, the canvas feature's), else the built-in effects (`DefaultCanvasEffects`) and every
 optional pass (`DefaultPasses`), as the default spec does (composed by the host, so a module that reads the spec never
-loads the effects' code); a spec gives fewer as the headless host does (`@molstar/plugin-headless`'s screenshot helper),
+loads the effects' code); a spec gives fewer as the headless host does (`@molstar/engine-headless`'s screenshot helper),
 and Settings hides the rows of what it leaves out (Looks › Canvas settings, What the canvas draws). Why: a canvas lists
 what it draws, and one given none draws no occlusion, shadow, outline, bloom, glow light, depth of field, tone mapping,
 antialiasing, sharpening, illumination, multi-sampling or clip ghost, its look's values kept, never drawn; the default

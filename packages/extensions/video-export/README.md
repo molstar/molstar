@@ -9,7 +9,7 @@ Struct*.
 ## Install
 
 ```sh
-npm install @molstar/video-export-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/plugin@dev @molstar/plugin-headless@dev @molstar/plugin-ui@dev
+npm install @molstar/video-export-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/engine@dev @molstar/engine-headless@dev @molstar/plugin-ui-v5@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

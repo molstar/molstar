@@ -7,7 +7,7 @@
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { DragFrame } from '@molstar/graphics/util/gizmo/gestures';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   clearScene,

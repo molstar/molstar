@@ -21,8 +21,8 @@ The node fixture checks plain Node ESM imports, task/color/CIF behavior, plugin 
 structure, and an MVSJ-to-MVSX-to-MVSJ round trip with an embedded local PDB. The types fixture runs strict TypeScript
 `NodeNext` checks over core, IO, plugin, React UI/TSX, headless, and MVS builder APIs using packed declarations. The
 source fixture builds a small esbuild bundle with the `molstar-src` condition and checks that its inputs resolve under
-package `src/` paths. The slim fixture (`smoke/slim/`) installs the packed `@molstar/plugin`, `@molstar/core`,
-`@molstar/plugin-ui`, and `@molstar/model` with their internal closure, copies the `examples/slim-plugin` sources
+package `src/` paths. The slim fixture (`smoke/slim/`) installs the packed `@molstar/engine`, `@molstar/core`,
+`@molstar/plugin-ui-v5`, and `@molstar/model` with their internal closure, copies the `examples/slim-plugin` sources
 unchanged into the consumer project, and bundles them with esbuild and the `molstar-src` condition (one IIFE file;
 styles, the page, and the ligand are not bundled) together with a small harness that exposes plugin state. It checks
 that the bundle resolves installed package sources and contains no excluded module, then serves the bundle, the page,
@@ -38,7 +38,7 @@ extracted files while exercising native ESM Viewer and modular plugin pages plus
 and custom elements. All browser pages load local PDB/MVS fixtures over a static server. Playwright is required to claim
 a browser pass; `struct` runs only Struct*'s single-file page (`apps/struct-viewer/build/struct-viewer.js`, built first:
 one script request, no error); set `MOLSTAR_SMOKE_BROWSER` to a browser executable when auto-detection is unsuitable.
-The separate headless mode installs packed `@molstar/plugin-headless`, loads the local PDB, captures and decodes a PNG,
+The separate headless mode installs packed `@molstar/engine-headless`, loads the local PDB, captures and decodes a PNG,
 and reports missing native bindings as an explicit failure. Supply native module entry paths with `MOLSTAR_SMOKE_GL` and
 `MOLSTAR_SMOKE_PNGJS` when they are not resolvable in the consumer or repository install.
 

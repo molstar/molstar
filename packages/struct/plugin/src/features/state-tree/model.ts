@@ -10,7 +10,7 @@
 
 import { transientCells } from '../../engine/transient-cells.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import type { Ref } from '../../models/scene-types.js';
 import { type SelectableNode, selectNodes } from './selector.js';

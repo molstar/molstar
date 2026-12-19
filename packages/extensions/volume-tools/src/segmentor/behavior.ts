@@ -2,10 +2,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Tadej Satler <tadej.satler@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { VolumeSegmentorManager } from './manager.js';
 import { BodyLabelColorThemeProvider } from './theme.js';
 

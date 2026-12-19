@@ -18,7 +18,7 @@
       "path": "../../../packages/graphics"
     },
     {
-      "path": "../../../packages/plugin/core"
+      "path": "../../../packages/engine/core"
     }
   ]
 }

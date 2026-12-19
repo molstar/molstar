@@ -10,13 +10,13 @@
 
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import type { ExternalModules } from '@molstar/plugin-headless/screenshot';
+import type { ExternalModules } from '@molstar/engine-headless/screenshot';
 import { afterAll } from 'vitest';
 import { imageCases, peaks, seams, timings } from './image-cases.js';
 
 type WebGPUModule = NonNullable<ExternalModules['webgpu']>;
 
-// as `@molstar/plugin-headless`'s `_test/webgpu-module.ts` (tests are not exported): `NODE_PATH` from `native:run`
+// as `@molstar/engine-headless`'s `_test/webgpu-module.ts` (tests are not exported): `NODE_PATH` from `native:run`
 // is ignored by `import`, so the fallback resolves it with `require.resolve`
 const WebGPU: { module?: WebGPUModule; skipReason?: string } = await (async () => {
   let module: WebGPUModule;

@@ -7,42 +7,42 @@
         "packages/model/src/formats/structure/mmcif.ts",
         "packages/io/src/reader/cif.ts",
         "packages/io/src/reader/cif/{text,binary}/**",
-        "packages/plugin/core/src/state/formats/trajectory/mmcif.ts"
+        "packages/engine/core/src/state/formats/trajectory/mmcif.ts"
       ]
     },
     {
       "name": "CCP4 parser",
-      "paths": ["packages/io/src/reader/ccp4/**", "packages/plugin/core/src/state/formats/volume/ccp4.ts"]
+      "paths": ["packages/io/src/reader/ccp4/**", "packages/engine/core/src/state/formats/volume/ccp4.ts"]
     },
     {
       "name": "Cartoon",
       "paths": [
         "packages/graphics/src/repr/structure/representation/cartoon.ts",
-        "packages/plugin/core/src/registry/structure/cartoon.ts"
+        "packages/engine/core/src/registry/structure/cartoon.ts"
       ]
     },
     {
       "name": "Volume representations",
       "paths": [
         "packages/graphics/src/repr/volume/{direct-volume,isosurface,slice,dot,segment}.ts",
-        "packages/plugin/core/src/registry/volume/{direct-volume,isosurface,slice,dot,segment}.ts"
+        "packages/engine/core/src/registry/volume/{direct-volume,isosurface,slice,dot,segment}.ts"
       ]
     },
     {
       "name": "Other representation presets",
       "paths": [
-        "packages/plugin/core/src/state/builder/structure/representation-presets/{atomic-detail,auto-lod,auto,coarse-surface,empty,illustrative,mesoscale,molecular-surface,polymer-and-ligand,polymer-cartoon,protein-and-nucleic}.ts"
+        "packages/engine/core/src/state/builder/structure/representation-presets/{atomic-detail,auto-lod,auto,coarse-surface,empty,illustrative,mesoscale,molecular-surface,polymer-and-ligand,polymer-cartoon,protein-and-nucleic}.ts"
       ]
     },
     {
       "name": "Other hierarchy presets",
       "paths": [
-        "packages/plugin/core/src/state/builder/structure/hierarchy-presets/{all-models,crystal-contacts,supercell,unitcell}.ts"
+        "packages/engine/core/src/state/builder/structure/hierarchy-presets/{all-models,crystal-contacts,supercell,unitcell}.ts"
       ]
     },
     {
       "name": "Query catalog",
-      "paths": ["packages/plugin/core/src/state/queries/structure/catalog.ts"]
+      "paths": ["packages/engine/core/src/state/queries/structure/catalog.ts"]
     },
     {
       "name": "Script transpilers",
@@ -64,9 +64,9 @@
         "**/catalog.ts",
         "**/default-spec.ts",
         "**/default-registry.ts",
-        "packages/plugin/core/src/behavior.ts",
-        "packages/plugin/core/src/behavior/dynamic/custom-props.ts",
-        "packages/plugin/core/src/state/actions.ts"
+        "packages/engine/core/src/behavior.ts",
+        "packages/engine/core/src/behavior/dynamic/custom-props.ts",
+        "packages/engine/core/src/state/actions.ts"
       ]
     },
     {
@@ -95,16 +95,16 @@
       "paths": [
         "packages/graphics/src/canvas3d/effects/default.ts",
         "packages/graphics/src/canvas3d/passes/default-passes.ts",
-        "packages/plugin/core/src/registry/{effects,passes}.ts"
+        "packages/engine/core/src/registry/{effects,passes}.ts"
       ]
     }
   ],
   "knownLeaks": [],
   "boundary": {
-    "sources": ["packages/plugin/core/src/themes/external-*.ts", "packages/plugin/core/src/state/queries/structure/*"],
+    "sources": ["packages/engine/core/src/themes/external-*.ts", "packages/engine/core/src/state/queries/structure/*"],
     "forbidden": {
-      "transform": ["packages/plugin/core/src/state/transforms/**"],
-      "PluginContext": ["packages/plugin/core/src/context.ts", "packages/plugin/ui/src/context.ts"]
+      "transform": ["packages/engine/core/src/state/transforms/**"],
+      "PluginContext": ["packages/engine/core/src/context.ts", "packages/plugin-v5/ui/src/context.ts"]
     }
   }
 }

@@ -5,7 +5,7 @@
  */
 
 /**
- * The excluded-module list of the slim-plugin acceptance target (`packages/plugin/core/_spec/README.md` §1.5), shared by the
+ * The excluded-module list of the slim-plugin acceptance target (`packages/engine/core/_spec/README.md` §1.5), shared by the
  * import-graph check (`import-graph.mjs`) and the bundle check (`slim-bundle.mjs`).
  *
  * `slim-exclusions.json` pins the list as source-path globs relative to the repository root:

@@ -8,7 +8,7 @@
 // into each structure representation's clipping layer with the cut's bit; how many a cut keeps (`clipping.list`).
 
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructCommand } from '../../commands/types.js';
 import { Changed, optional, Unchanged } from '../../models/scene-edit.js';

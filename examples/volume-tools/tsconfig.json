@@ -12,7 +12,7 @@
       "path": "../../packages/core"
     },
     {
-      "path": "../../packages/plugin/core"
+      "path": "../../packages/engine/core"
     },
     {
       "path": "../../packages/model"
@@ -21,7 +21,7 @@
       "path": "../../packages/extensions/volume-tools"
     },
     {
-      "path": "../../packages/plugin/ui"
+      "path": "../../packages/plugin-v5/ui"
     }
   ]
 }

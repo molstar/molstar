@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -10,8 +10,8 @@ import { StructureQualityReportColorThemeProvider } from './color.js';
 import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 export const PDBeStructureQualityReport = PluginBehavior.create<{ autoAttach: boolean; showTooltip: boolean }>({
   name: 'pdbe-structure-quality-report-prop',

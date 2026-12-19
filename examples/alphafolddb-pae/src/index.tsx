@@ -10,7 +10,7 @@ import { MAPairwiseScorePlot } from '@molstar/model-archive-extension/quality-as
 import { QualityAssessment } from '@molstar/model-archive-extension/quality-assessment/prop';
 import { Model, type ResidueIndex } from '@molstar/model/model/structure';
 import './index.html';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 
 export class AlphaFoldPAEExample {
   viewer: Viewer;

@@ -74,7 +74,7 @@ describe('the WebGL extensions rule', () => {
 
 describe('backend-neutral feature checks', () => {
   const matches = new Map<string, string[]>();
-  for (const root of getSourceRoots(['packages/plugin', 'packages/extensions'])) {
+  for (const root of getSourceRoots(['packages/engine', 'packages/plugin-v5', 'packages/extensions'])) {
     const patterns = root === 'packages/graphics/src' ? [...MemberPatterns, ...DestructurePatterns] : MemberPatterns;
     for (const file of getSourceFiles(root)) {
       const lines = fs.readFileSync(file, 'utf8').split('\n');
@@ -158,7 +158,7 @@ describe('backend import resolution', () => {
 
 describe('backend-neutral imports', () => {
   const imports = new Map<string, string[]>();
-  for (const root of getSourceRoots(['packages/plugin', 'packages/extensions', 'apps'])) {
+  for (const root of getSourceRoots(['packages/engine', 'packages/plugin-v5', 'packages/extensions', 'apps'])) {
     for (const file of getSourceFiles(root)) {
       const lines = fs.readFileSync(file, 'utf8').split('\n');
       lines.forEach((line, i) => {
@@ -192,7 +192,7 @@ const NarrowingPatterns = [/\bis(WebGL|WebGPU)Context\(/, /\bas (WebGL|WebGPU)Co
 describe('backend narrowing', () => {
   it('no narrowing to a backend outside gl/webgl/ and gl/webgpu/', () => {
     const violations: string[] = [];
-    for (const root of getSourceRoots(['packages/plugin', 'packages/extensions', 'apps'])) {
+    for (const root of getSourceRoots(['packages/engine', 'packages/plugin-v5', 'packages/extensions', 'apps'])) {
       for (const file of getSourceFiles(root)) {
         fs.readFileSync(file, 'utf8')
           .split('\n')
@@ -259,7 +259,7 @@ const TargetBindAllowlist: { [file: string]: string } = {};
 describe('backend-neutral render state', () => {
   const stateViolations: string[] = [];
   const binds = new Map<string, string[]>();
-  for (const root of getSourceRoots(['packages/plugin', 'packages/extensions', 'apps'])) {
+  for (const root of getSourceRoots(['packages/engine', 'packages/plugin-v5', 'packages/extensions', 'apps'])) {
     for (const file of getSourceFiles(root)) {
       const lines = fs.readFileSync(file, 'utf8').split('\n');
       lines.forEach((line, i) => {

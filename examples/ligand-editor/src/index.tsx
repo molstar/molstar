@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -12,17 +12,17 @@ import type { JSONCifDataBlock, JSONCifFile } from '@molstar/json-cif-extension/
 import { ParseJSONCifFileData } from '@molstar/json-cif-extension/transformers';
 import { MolViewSpecBehavior } from '@molstar/mvs/behavior';
 import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { ModelFromTrajectory, StructureFromModel } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { TrajectoryFromMmCif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
-import { Plugin } from '@molstar/plugin-ui/plugin';
-import '@molstar/plugin-ui/skin/light.scss';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginConfig } from '@molstar/plugin/config';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { ModelFromTrajectory, StructureFromModel } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { TrajectoryFromMmCif } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
+import { Plugin } from '@molstar/plugin-ui-v5/plugin';
+import '@molstar/plugin-ui-v5/skin/light.scss';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginConfig } from '@molstar/engine/config';
 import { StateObjectSelector } from '@molstar/core/state';
 import { download } from '@molstar/core/util/download';
 import { type GeometryEditFn, GeometryEdits, TopologyEdits } from '@molstar/ligand-editor-example/edits';

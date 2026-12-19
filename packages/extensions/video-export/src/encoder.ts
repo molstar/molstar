@@ -8,8 +8,8 @@
 import { MediabunnyBackend } from './backends/mediabunny.js';
 import { resolveVideoParams, type VideoRendererBackend, type VideoResult } from './backend.js';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
-import { PluginStateAnimation } from '@molstar/plugin/state/animation/model';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateAnimation } from '@molstar/engine/state/animation/model';
+import { PluginContext } from '@molstar/engine/context';
 import { RuntimeContext } from '@molstar/core/task';
 import { Color } from '@molstar/core/util/color';
 import { now } from '@molstar/core/util/now';

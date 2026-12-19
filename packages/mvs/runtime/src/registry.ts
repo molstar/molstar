@@ -17,19 +17,19 @@ import { UniformColorThemeProvider } from '@molstar/graphics/theme/color/uniform
 import { PhysicalSizeThemeProvider } from '@molstar/graphics/theme/size/physical';
 import { UncertaintySizeThemeProvider } from '@molstar/graphics/theme/size/uncertainty';
 import { UniformSizeThemeProvider } from '@molstar/graphics/theme/size/uniform';
-import { mergeRegistryEntries } from '@molstar/plugin/registry/merge';
-import { Backbone } from '@molstar/plugin/registry/structure/backbone';
-import { BallAndStick } from '@molstar/plugin/registry/structure/ball-and-stick';
-import { Carbohydrate } from '@molstar/plugin/registry/structure/carbohydrate';
-import { Cartoon } from '@molstar/plugin/registry/structure/cartoon';
-import { GaussianSurface } from '@molstar/plugin/registry/structure/gaussian-surface';
-import { Line } from '@molstar/plugin/registry/structure/line';
-import { MolecularSurface } from '@molstar/plugin/registry/structure/molecular-surface';
-import { Putty } from '@molstar/plugin/registry/structure/putty';
-import { Spacefill } from '@molstar/plugin/registry/structure/spacefill';
-import { Isosurface } from '@molstar/plugin/registry/volume/isosurface';
-import { Slice } from '@molstar/plugin/registry/volume/slice';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { mergeRegistryEntries } from '@molstar/engine/registry/merge';
+import { Backbone } from '@molstar/engine/registry/structure/backbone';
+import { BallAndStick } from '@molstar/engine/registry/structure/ball-and-stick';
+import { Carbohydrate } from '@molstar/engine/registry/structure/carbohydrate';
+import { Cartoon } from '@molstar/engine/registry/structure/cartoon';
+import { GaussianSurface } from '@molstar/engine/registry/structure/gaussian-surface';
+import { Line } from '@molstar/engine/registry/structure/line';
+import { MolecularSurface } from '@molstar/engine/registry/structure/molecular-surface';
+import { Putty } from '@molstar/engine/registry/structure/putty';
+import { Spacefill } from '@molstar/engine/registry/structure/spacefill';
+import { Isosurface } from '@molstar/engine/registry/volume/isosurface';
+import { Slice } from '@molstar/engine/registry/volume/slice';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 /**
  * A catalog module: it lists every representation and color/size theme that MolViewSpec documents and the MVS loading
@@ -50,7 +50,7 @@ import type { PluginRegistryEntry } from '@molstar/plugin/spec';
  * - Canvas effects: those the `canvas` node's `molstar_postprocessing` can turn on (outline, SSAO, shadows, depth of
  *   field, bloom). Not antialiasing or sharpening, nor the optional passes (transparency, multi-sampling,
  *   illumination): MVS does not name them; an app wanting them lists `DefaultEffects` and `DefaultPasses`
- *   (`@molstar/plugin/registry/effects`, `@molstar/plugin/registry/passes`) as well.
+ *   (`@molstar/engine/registry/effects`, `@molstar/engine/registry/passes`) as well.
  *
  * What it does not list, because the `MolViewSpec` behavior registers it with `plugin.register`: the MVS label
  * representations (`custom-label`, `mvs-annotation-label`) and the MVS color themes (`mvs-split-uniform`,

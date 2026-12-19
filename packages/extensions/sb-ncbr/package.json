@@ -56,7 +56,7 @@
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
     "@molstar/ui": "workspace:^",
@@ -69,7 +69,7 @@
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
     "@molstar/ui": "workspace:^"

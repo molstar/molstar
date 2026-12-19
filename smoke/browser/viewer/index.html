@@ -12,8 +12,8 @@
     const [{ Viewer }, { StateTransformer }, { TrajectoryFromPDB }, { PluginUIContext }, { StructureElement }] = await Promise.all([
       import('/build/esm/viewer.js'),
       import('@molstar/core/state'),
-      import('@molstar/plugin/state/formats/trajectory/pdb'),
-      import('@molstar/plugin-ui/context'),
+      import('@molstar/engine/state/formats/trajectory/pdb'),
+      import('@molstar/plugin-ui-v5/context'),
       import('@molstar/model/model/structure')
     ]);
     const viewer = await Viewer.create('app', { layoutIsExpanded: false });

@@ -15,7 +15,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { Bond } from '@molstar/model/model/structure/structure/unit/bonds';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { structureHash } from './reader.js';
 import type { Granularity, Ref, Target } from './types.js';
 

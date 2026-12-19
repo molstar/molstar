@@ -1,6 +1,6 @@
-import type { LociLabelProvider } from '@molstar/plugin/state/manager/loci-label';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { LociLabelProvider } from '@molstar/engine/state/manager/loci-label';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { SbNcbrPartialChargesColorThemeProvider } from './color.js';
 import { SbNcbrPartialChargesPropertyProvider } from './property.js';

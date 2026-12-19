@@ -29,8 +29,8 @@ import {
 } from '@molstar/graphics/util/gizmo/controller';
 import { type DragFrame, type GizmoPose, poseGesture, sizeRatio } from '@molstar/graphics/util/gizmo/gestures';
 import type { Handle } from '@molstar/graphics/util/gizmo/handle';
-import type { PluginContext } from '@molstar/plugin/context';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import type { PluginContext } from '@molstar/engine/context';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
 import type { StructTool } from '../tools/tool.js';
 import { type Cut, type CutObject, coneAngle, coneScale, rotationOf } from './cuts.js';
 import { ConeAngleHandle, gizmoGeometry } from './handles-geometry.js';

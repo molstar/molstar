@@ -9,7 +9,7 @@
 // property the params no longer name back to its defaults (it was never set through the node).
 
 import type { StateTransform } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 
 /** The two decorators' transformer ids. */
 export const ModelPropertiesId = 'ms-plugin.custom-model-properties';

@@ -8,7 +8,7 @@ A JSON encoding of the CIF data format, with a parser and encoder, aimed at mole
 ## Install
 
 ```sh
-npm install @molstar/json-cif-extension@dev @molstar/core@dev @molstar/io@dev @molstar/model@dev @molstar/plugin@dev
+npm install @molstar/json-cif-extension@dev @molstar/core@dev @molstar/io@dev @molstar/model@dev @molstar/engine@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

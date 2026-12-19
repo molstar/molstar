@@ -9,10 +9,10 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructCommand } from '../../commands/types.js';
 import type { Transactions } from '@molstar/ui/commands/transactions';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { composeCell, type StructSceneModel } from '../../models/scene.js';
 import { lookCatalogDefinition } from '../look/index.js';
 import { currentDefinition, notFound, optional } from '../../models/scene-edit.js';

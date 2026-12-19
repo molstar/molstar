@@ -158,7 +158,7 @@
       "path": "./packages/extensions/pdbe"
     },
     {
-      "path": "./packages/extensions/plugin"
+      "path": "./packages/extensions/viewer-v5-api"
     },
     {
       "path": "./packages/extensions/rcsb"
@@ -197,13 +197,13 @@
       "path": "./packages/model"
     },
     {
-      "path": "./packages/plugin/core"
+      "path": "./packages/engine/core"
     },
     {
-      "path": "./packages/plugin/ui"
+      "path": "./packages/plugin-v5/ui"
     },
     {
-      "path": "./packages/plugin/headless"
+      "path": "./packages/engine/headless"
     },
     {
       "path": "./perf-tests"

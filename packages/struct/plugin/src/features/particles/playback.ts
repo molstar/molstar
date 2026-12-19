@@ -9,7 +9,7 @@
 // or group is open (its frame would join that step). One player at a time: a list's playback stops a structure's.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructClock } from '../../engine/ports.js';
 import type { SettleSource } from '../../engine/settle.js';
 import type { Ref } from '../../models/scene-types.js';

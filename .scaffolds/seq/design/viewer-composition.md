@@ -11,7 +11,7 @@ port adapter, so what a viewer can do and reach is visible in one place.
 
 ## Precedents
 
-- Mol\* v6's plugin composition (`packages/plugin/core/_spec/README.md`, Composition; `PluginSpec` in `@molstar/plugin/spec`):
+- Mol\* v6's plugin composition (`packages/engine/core/_spec/README.md`, Composition; `PluginSpec` in `@molstar/engine/spec`):
   registries start empty; `spec.registry` lists declarative entries (formats, representations, themes, presets, …)
   registered in order, without dependency resolution; registration is atomic (every conflict found before anything
   changes, one error listing them), counted (the same object again increments, a different object under a key is an

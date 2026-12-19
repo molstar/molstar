@@ -1,20 +1,21 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Dušan Veľký <dvelky@mail.muni.cz>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { DownloadTunnels } from './actions.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
+import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
 import { Model, Structure } from '@molstar/model/model/structure';
-import { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { StateObjectRef } from '@molstar/core/state';
 import { getTunnelsConfig, TunnelsDataParams } from './props.js';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
 import type { Tunnel, ChannelsDBdata, TunnelDB } from './data-model.js';
 import { TunnelShapeProvider, TunnelFromRawData } from './representation.js';
 import { ColorGenerator } from '@molstar/meshes-extension/mesh-utils';

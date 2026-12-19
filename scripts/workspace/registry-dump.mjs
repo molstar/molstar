@@ -34,8 +34,8 @@ function lib(path) {
 
 async function createPlugin(target) {
   if (target === 'default') {
-    const { DefaultPluginSpec } = await import(lib('packages/plugin/core/lib/default-spec.js'));
-    const { PluginContext } = await import(lib('packages/plugin/core/lib/context.js'));
+    const { DefaultPluginSpec } = await import(lib('packages/engine/core/lib/default-spec.js'));
+    const { PluginContext } = await import(lib('packages/engine/core/lib/context.js'));
     const plugin = new PluginContext(DefaultPluginSpec());
     await plugin.init();
     return plugin;
@@ -44,7 +44,7 @@ async function createPlugin(target) {
     // Mirrors Viewer.create with default options, without rendering the UI.
     const { createViewerSpec } = await import(lib('apps/viewer/lib/plugin-spec.js'));
     const { ViewerAutoPreset } = await import(lib('apps/viewer/lib/presets.js'));
-    const { PluginUIContext } = await import(lib('packages/plugin/ui/lib/context.js'));
+    const { PluginUIContext } = await import(lib('packages/plugin-v5/ui/lib/context.js'));
     const plugin = new PluginUIContext(createViewerSpec({}));
     await plugin.init();
     plugin.builders.structure.representation.registerPreset(ViewerAutoPreset);

@@ -8,7 +8,7 @@ PDB v3.3. Entries: `@molstar/model-export-extension` for the classic plugin and 
 ## Install
 
 ```sh
-npm install @molstar/model-export-extension@dev @molstar/core@dev @molstar/model@dev @molstar/plugin@dev @molstar/plugin-ui@dev
+npm install @molstar/model-export-extension@dev @molstar/core@dev @molstar/model@dev @molstar/engine@dev @molstar/plugin-ui-v5@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

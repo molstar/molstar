@@ -14,7 +14,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Clip } from '@molstar/core/util/clip';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { StructCommand } from '../../commands/types.js';
 import { EngineRead, overlay } from '../../models/overlay.js';

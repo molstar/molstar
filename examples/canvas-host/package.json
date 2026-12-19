@@ -18,7 +18,7 @@
     "@molstar/core": "workspace:^",
     "@molstar/graphics": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {

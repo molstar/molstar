@@ -6,22 +6,22 @@
 
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { useCreatePluginUIViewModel } from '@molstar/plugin-extension/hooks/use-ui-view-model';
-import { useCreatePluginViewModel } from '@molstar/plugin-extension/hooks/use-view-model';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { loadAlphaFoldDb, loadPdb, loadMvsState } from '@molstar/plugin-extension/loaders';
-import { PluginCanvas } from '@molstar/plugin-extension/react';
-import { Plugin } from '@molstar/plugin-ui/plugin';
-import '@molstar/plugin-ui/skin/light.scss';
+import { useCreatePluginUIViewModel } from '@molstar/viewer-v5-api/hooks/use-ui-view-model';
+import { useCreatePluginViewModel } from '@molstar/viewer-v5-api/hooks/use-view-model';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { loadAlphaFoldDb, loadPdb, loadMvsState } from '@molstar/viewer-v5-api/loaders';
+import { PluginCanvas } from '@molstar/viewer-v5-api/react';
+import { Plugin } from '@molstar/plugin-ui-v5/plugin';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 import './index.html';
 import { createViewerSpec } from '@molstar/viewer-v5/plugin-spec';
-import { PluginViewModel } from '@molstar/plugin-extension/view-model';
+import { PluginViewModel } from '@molstar/viewer-v5-api/view-model';
 import { MVSData } from '@molstar/mvs';
 import { MolViewSpecBehavior } from '@molstar/mvs/behavior';
-import { PluginUIViewModel } from '@molstar/plugin-extension/ui-view-model';
+import { PluginUIViewModel } from '@molstar/viewer-v5-api/ui-view-model';
 import { BehaviorSubject } from 'rxjs';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
 
 function Root() {
   return (

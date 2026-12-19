@@ -10,7 +10,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import { createStructureColorThemeParams } from '@molstar/plugin/state/helpers/structure-representation-params';
+import { createStructureColorThemeParams } from '@molstar/engine/state/helpers/structure-representation-params';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { PaletteValue } from '../../models/look-config.js';

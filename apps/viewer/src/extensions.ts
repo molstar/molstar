@@ -29,12 +29,12 @@ import { SbNcbrPartialCharges, SbNcbrTunnels } from '@molstar/sb-ncbr-extension'
 import { wwPDBChemicalComponentDictionary } from '@molstar/wwpdb-extension/ccd/behavior';
 import { wwPDBStructConnExtensionFunctions } from '@molstar/wwpdb-extension/struct-conn';
 import { ZenodoImport } from '@molstar/zenodo-extension';
-import { PluginSpec } from '@molstar/plugin/spec';
+import { PluginSpec } from '@molstar/engine/spec';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import * as MVSUtil from '@molstar/mvs/util';
 import { KinemageExtension } from '@molstar/kinemage-extension/behavior';
-import * as interactivity from '@molstar/plugin-extension/interactivity';
-import * as loaders from '@molstar/plugin-extension/loaders';
+import * as interactivity from '@molstar/viewer-v5-api/interactivity';
+import * as loaders from '@molstar/viewer-v5-api/loaders';
 import { ViewerPluginUIViewModel, ViewerPluginViewModel } from '@molstar/viewer-v5/view-models';
 
 export const ExtensionMap = {

@@ -9,7 +9,7 @@
 
 import type { StateObjectCell } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { CommandResult } from '@molstar/ui/commands/types';
 import { codeMessage } from '../reporting/codes.js';
 import { type CodedError, codedError } from '../reporting/errors.js';

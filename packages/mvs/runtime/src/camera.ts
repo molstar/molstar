@@ -21,10 +21,10 @@ import {
   SsaoParams,
 } from '@molstar/graphics/canvas3d/passes/params';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { getPluginBoundingSphere } from '@molstar/plugin/state/manager/focus-camera/focus-object';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginState } from '@molstar/plugin/state';
+import { getPluginBoundingSphere } from '@molstar/engine/state/manager/focus-camera/focus-object';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginState } from '@molstar/engine/state';
 import { StateObjectSelector, StateTransform } from '@molstar/core/state';
 import { fovAdjustedPosition } from '@molstar/core/util/camera';
 import { ColorNames } from '@molstar/core/util/color/names';

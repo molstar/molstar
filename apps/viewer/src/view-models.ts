@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import type { PluginSpec } from '@molstar/plugin/spec';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
-import { PluginViewModel } from '@molstar/plugin-extension/view-model';
-import { PluginUIViewModel } from '@molstar/plugin-extension/ui-view-model';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import type { PluginSpec } from '@molstar/engine/spec';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
+import { PluginViewModel } from '@molstar/viewer-v5-api/view-model';
+import { PluginUIViewModel } from '@molstar/viewer-v5-api/ui-view-model';
 
 // The library view models require an explicit spec. The classic Viewer global keeps the 5.x behavior of using the
 // default spec when none is given.

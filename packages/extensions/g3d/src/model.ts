@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -13,7 +13,7 @@ import { EntityBuilder } from '@molstar/model/formats/structure/common/entity';
 import { Loci } from '@molstar/model/model/loci';
 import { type Trajectory, Unit } from '@molstar/model/model/structure';
 import { MoleculeType } from '@molstar/model/model/structure/model/types';
-import type { LociLabelProvider } from '@molstar/plugin/state/manager/loci-label';
+import type { LociLabelProvider } from '@molstar/engine/state/manager/loci-label';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
 import { Type } from '@molstar/query-language/language/type';

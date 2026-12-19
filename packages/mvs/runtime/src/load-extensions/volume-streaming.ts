@@ -2,14 +2,15 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
+import { VolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/behavior';
 import {
   CreateVolumeStreamingBehavior,
   CreateVolumeStreamingInfo,
   VolumeStreamingVisual,
-} from '@molstar/plugin/behavior/dynamic/volume-streaming/transformers';
+} from '@molstar/engine/behavior/dynamic/volume-streaming/transformers';
 import { mapObjectMap } from '@molstar/core/util/object';
 import { decodeColor } from '@molstar/mvs/helpers/utils';
 import type { MolstarLoadingExtension } from '@molstar/mvs/load';

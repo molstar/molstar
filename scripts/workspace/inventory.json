@@ -325,8 +325,8 @@
       "private": false
     },
     {
-      "name": "@molstar/plugin-extension",
-      "path": "packages/extensions/plugin",
+      "name": "@molstar/viewer-v5-api",
+      "path": "packages/extensions/viewer-v5-api",
       "kind": "extension",
       "private": false
     },
@@ -403,20 +403,20 @@
       "private": false
     },
     {
-      "name": "@molstar/plugin",
-      "path": "packages/plugin/core",
+      "name": "@molstar/engine",
+      "path": "packages/engine/core",
       "kind": "library",
       "private": false
     },
     {
-      "name": "@molstar/plugin-ui",
-      "path": "packages/plugin/ui",
+      "name": "@molstar/plugin-ui-v5",
+      "path": "packages/plugin-v5/ui",
       "kind": "library",
       "private": false
     },
     {
-      "name": "@molstar/plugin-headless",
-      "path": "packages/plugin/headless",
+      "name": "@molstar/engine-headless",
+      "path": "packages/engine/headless",
       "kind": "library",
       "private": false
     },

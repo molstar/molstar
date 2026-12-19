@@ -8,7 +8,7 @@ Exports the geometry of the scene's render objects to mesh files; the sources in
 ## Install
 
 ```sh
-npm install @molstar/geo-export-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/plugin@dev @molstar/plugin-ui@dev
+npm install @molstar/geo-export-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/engine@dev @molstar/plugin-ui-v5@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

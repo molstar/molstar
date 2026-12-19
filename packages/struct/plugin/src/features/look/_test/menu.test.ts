@@ -27,7 +27,7 @@ import { hemeCif } from '../../../testing-cifs.js';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Theme } from '@molstar/graphics/theme/theme';
-import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
+import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import type { Representation } from '@molstar/graphics/repr/representation';
 

@@ -1,0 +1,139 @@
+{
+  "name": "@molstar/plugin-ui-v5",
+  "version": "6.0.0-dev.1",
+  "type": "module",
+  "description": "Mol* classic plugin UI from v5: the React user interface of the plugin and its skins",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/plugin-v5/ui"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./*": {
+      "molstar-src": "./src/*.tsx",
+      "types": "./lib/*.d.ts",
+      "import": "./lib/*.js"
+    },
+    "./*.scss": {
+      "molstar-src": "./src/*.scss",
+      "sass": "./src/*.scss",
+      "default": "./lib/*.scss"
+    },
+    "./*.css": "./lib/*.css",
+    "./_test/*": null,
+    "./context": {
+      "molstar-src": "./src/context.ts",
+      "types": "./lib/context.d.ts",
+      "import": "./lib/context.js"
+    },
+    "./default-spec": {
+      "molstar-src": "./src/default-spec.ts",
+      "types": "./lib/default-spec.d.ts",
+      "import": "./lib/default-spec.js"
+    },
+    "./default-ui": {
+      "molstar-src": "./src/default-ui.ts",
+      "types": "./lib/default-ui.d.ts",
+      "import": "./lib/default-ui.js"
+    },
+    "./hooks/use-behavior": {
+      "molstar-src": "./src/hooks/use-behavior.ts",
+      "types": "./lib/hooks/use-behavior.d.ts",
+      "import": "./lib/hooks/use-behavior.js"
+    },
+    "./index": {
+      "molstar-src": "./src/index.ts",
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    ".": {
+      "molstar-src": "./src/index.ts",
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./react18": {
+      "molstar-src": "./src/react18.ts",
+      "types": "./lib/react18.d.ts",
+      "import": "./lib/react18.js"
+    },
+    "./sequence/chain": {
+      "molstar-src": "./src/sequence/chain.ts",
+      "types": "./lib/sequence/chain.d.ts",
+      "import": "./lib/sequence/chain.js"
+    },
+    "./sequence/element": {
+      "molstar-src": "./src/sequence/element.ts",
+      "types": "./lib/sequence/element.d.ts",
+      "import": "./lib/sequence/element.js"
+    },
+    "./sequence/hetero": {
+      "molstar-src": "./src/sequence/hetero.ts",
+      "types": "./lib/sequence/hetero.d.ts",
+      "import": "./lib/sequence/hetero.js"
+    },
+    "./sequence/polymer": {
+      "molstar-src": "./src/sequence/polymer.ts",
+      "types": "./lib/sequence/polymer.d.ts",
+      "import": "./lib/sequence/polymer.js"
+    },
+    "./sequence/wrapper": {
+      "molstar-src": "./src/sequence/wrapper.ts",
+      "types": "./lib/sequence/wrapper.d.ts",
+      "import": "./lib/sequence/wrapper.js"
+    },
+    "./spec": {
+      "molstar-src": "./src/spec.ts",
+      "types": "./lib/spec.d.ts",
+      "import": "./lib/spec.js"
+    },
+    "./controls/_test/*": null,
+    "./viewport/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "immutable": "catalog:",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:",
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/webxr": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "react": ">=16.14.0",
+    "react-dom": ">=16.14.0"
+  },
+  "peerDependenciesMeta": {},
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  }
+}

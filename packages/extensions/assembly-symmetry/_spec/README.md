@@ -15,7 +15,7 @@ engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5'
   (with `labels.ts`). Why: the app's start carries the stubs only (+2.4 kB with the chunk graph's exports), the engine
   part loads at the first use (a command, the row picked).
 - The viewer part imports the plugin part's shapes and command ids, never the engine. Biome holds both entries and
-  `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no `@molstar/plugin`): the engine
+  `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no `@molstar/engine`): the engine
   is reached through the hook's handle and the package's own engine modules (relative imports).
 
 ## Plugin part

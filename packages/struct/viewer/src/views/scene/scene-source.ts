@@ -5,7 +5,7 @@
  */
 
 // A structure's source controls in Scene's inspector (viewer › Scene › Inspector › Source), headless: v5's Source
-// panel's (`packages/plugin/ui/src/structure/source.tsx`): the structure's type (the model, an assembly, symmetry: its
+// panel's (`packages/plugin-v5/ui/src/structure/source.tsx`): the structure's type (the model, an assembly, symmetry: its
 // own definition's, read by `scene.read-node`), the model of several, and the custom properties that apply. Each change
 // runs a plugin command as the person's (`structure.set-assembly`, `set-symmetry`, `set-model`,
 // `compute-properties`); the node read again follows.

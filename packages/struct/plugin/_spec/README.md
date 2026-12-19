@@ -1,6 +1,6 @@
 # Struct\* plugin: the specification
 
-`@molstar/struct-plugin`: the headless plugin over the Mol\* plugin engine (`PluginContext` of `@molstar/plugin`). This
+`@molstar/struct-plugin`: the headless plugin over the Mol\* plugin engine (`PluginContext` of `@molstar/engine`). This
 spec is the rules the code relies on and why; code comments cite its sections (`plugin › Settle`). The code is the truth
 for how. Every section a design names has its heading here; a section its area has not built yet says whose it is.
 

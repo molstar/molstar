@@ -9,7 +9,7 @@ import {
 import { MVSTreeSchema } from '@molstar/mvs-builder/tree/mvs/mvs-tree';
 import { MVSAnimationSchema } from '@molstar/mvs-builder/tree/animation/animation-tree';
 import type { Tree } from '@molstar/mvs-builder/tree/generic/tree-schema';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 
 /** Preserve runtime MolScript compiler validation after the builder becomes standalone. */
 export function molQLValidationIssues(tree: Tree): string[] | undefined {

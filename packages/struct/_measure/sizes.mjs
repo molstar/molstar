@@ -13,7 +13,7 @@
 //   node packages/struct/_measure/sizes.mjs [--top 12] [--only plugin-default.ts]
 //
 // Rows:
-// - the bare engine (`@molstar/plugin`) with its minimal spec (`engine-minimal.ts`) and its default spec
+// - the bare engine (`@molstar/engine`) with its minimal spec (`engine-minimal.ts`) and its default spec
 //   (`engine-default.ts`): judged gzipped against bounds set at the sizes measured in slice 1 (SIZES, 2026-11-25) with
 //   about 10 % room (slice-0's measurements: 1,031 and 1,266 kB gzipped);
 // - the plugin's minimal and default entries (`plugin-minimal.ts`, `plugin-default.ts`, which CORE adds beside this
@@ -23,7 +23,7 @@
 //   spec (CANVAS)). A row whose entry does not exist yet reads "not built" and is not a failure.
 //
 // The entries sit outside any package, so `@molstar/*` is resolved from a package that depends on the engine
-// (`packages/plugin/headless`), `@molstar/struct-plugin` from its own package (its exports, by name), then from the
+// (`packages/engine/headless`), `@molstar/struct-plugin` from its own package (its exports, by name), then from the
 // importer's own folder.
 
 import { build } from 'esbuild';
@@ -34,7 +34,7 @@ import { gzipSync } from 'node:zlib';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
-const resolveFrom = join(root, 'packages/plugin/headless');
+const resolveFrom = join(root, 'packages/engine/headless');
 const pluginDir = join(root, 'packages/struct/plugin');
 const args = process.argv.slice(2);
 const top = Number(args[args.indexOf('--top') + 1]) || 12;

@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import { Model, type ResidueIndex } from '@molstar/model/model/structure';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { StructureRepresentationRegistry } from '@molstar/graphics/repr/structure/registry';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 

@@ -21,7 +21,7 @@
       "path": "../packages/model"
     },
     {
-      "path": "../packages/plugin/core"
+      "path": "../packages/engine/core"
     },
     {
       "path": "../packages/extensions/anvil"

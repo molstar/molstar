@@ -4,26 +4,26 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  *
- * The slim-plugin acceptance target (`packages/plugin/core/_spec/README.md` §1.5): a plugin that lists only what it needs
+ * The slim-plugin acceptance target (`packages/engine/core/_spec/README.md` §1.5): a plugin that lists only what it needs
  * and renders an SDF ligand as ball-and-stick. The bundle excludes every module in `scripts/workspace/slim-exclusions.json`
  * (mmCIF, CCP4, cartoon, the volume representations, the other presets, the query catalog, script transpilers, MP4 export,
  * the GPU surfaces' kernels);
  * `pnpm check:workspace` verifies this.
  */
 
-import { HighlightLoci, SelectLoci } from '@molstar/plugin/behavior/dynamic/representation';
-import { FocusLoci as CameraFocusLoci } from '@molstar/plugin/behavior/dynamic/camera';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { DefaultHierarchyPresetEntry } from '@molstar/plugin/state/builder/structure/hierarchy-presets/default';
-import { BallAndStickPresetEntry } from '@molstar/plugin/state/builder/structure/representation-presets/ball-and-stick';
-import { Sdf } from '@molstar/plugin/state/formats/trajectory/sdf';
+import { HighlightLoci, SelectLoci } from '@molstar/engine/behavior/dynamic/representation';
+import { FocusLoci as CameraFocusLoci } from '@molstar/engine/behavior/dynamic/camera';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginSpec } from '@molstar/engine/spec';
+import { DefaultHierarchyPresetEntry } from '@molstar/engine/state/builder/structure/hierarchy-presets/default';
+import { BallAndStickPresetEntry } from '@molstar/engine/state/builder/structure/representation-presets/ball-and-stick';
+import { Sdf } from '@molstar/engine/state/formats/trajectory/sdf';
 import { Asset } from '@molstar/core/util/assets';
-import { createPluginUI } from '@molstar/plugin-ui';
-import type { PluginUIContext } from '@molstar/plugin-ui/context';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
-import '@molstar/plugin-ui/skin/light.scss';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import type { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 import './index.html';
 import './ligand.sdf';
 

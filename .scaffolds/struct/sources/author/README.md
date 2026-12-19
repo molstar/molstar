@@ -6,7 +6,7 @@ David Sehnal, 2026-11-24, starting the work (lightly condensed; the decisions ar
 
 A new module, Struct\*, under `packages/struct/` (package names `@molstar/struct-*`), next to Seq\* (`packages/seq`);
 more submodules will follow. Its first is the viewer, a new implementation built from scratch on `@molstar/core`,
-`@molstar/ui` and Seq\*, with some parts of `@molstar/plugin`.
+`@molstar/ui` and Seq\*, with some parts of `@molstar/engine`.
 
 - "I would like to build new "plugin context" and rebuild most of the managers from molstar/plugin."
 - "We should be able to load MolViewSpec and SeqViewSpec files (using the newer packages/seq)."

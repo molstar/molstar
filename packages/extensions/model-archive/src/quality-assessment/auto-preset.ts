@@ -9,8 +9,8 @@
 // Annotation)" did. A structure without a score gets the automatic preset as it is.
 
 import { StateObjectRef } from '@molstar/core/state';
-import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
-import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
+import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
+import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
 import { PLDDTConfidenceColorThemeProvider } from './color/plddt.js';
 import { QmeanScoreColorThemeProvider } from './color/qmean.js';
 import { QualityAssessment } from './prop.js';

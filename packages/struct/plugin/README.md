@@ -2,7 +2,7 @@
 
 Struct*: the headless structure plugin over the Mol* plugin engine
 
-Struct*'s headless plugin, built on `@molstar/plugin`'s `PluginContext`: ports, models, commands and features, composed
+Struct*'s headless plugin, built on `@molstar/engine`'s `PluginContext`: ports, models, commands and features, composed
 from an explicit spec. Main entries are `@molstar/struct-plugin` (`createStructPlugin`, the minimal spec),
 `@molstar/struct-plugin/default` (the default spec and optional features) and `@molstar/struct-plugin/loci`. For app
 authors and for Node scripts that drive a structure plugin without a UI.

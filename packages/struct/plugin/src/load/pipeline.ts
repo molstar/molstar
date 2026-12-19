@@ -13,16 +13,16 @@
 import type { StateObjectSelector } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { Sniffable } from '@molstar/core/util/sniffable';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import {
   CustomModelProperties,
   CustomStructureProperties,
   ModelFromTrajectory,
   StructureFromModel,
   TrajectoryFromModelAndCoordinates,
-} from '@molstar/plugin/state/transforms/structure/hierarchy';
+} from '@molstar/engine/state/transforms/structure/hierarchy';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import type { Model } from '@molstar/model/model/structure';
 import type { StructCommandManager, StructGroupScope } from '../commands/table.js';
@@ -750,7 +750,7 @@ export async function loadTrajectory(
   if (args.box) {
     const box = await trajectoryPart(ctx, args.box);
     const ref = (box.parsed as unknown as StateObjectSelector).ref;
-    const { attachPeriodicBoxes } = await import('@molstar/plugin/state/formats/coordinates/xsc');
+    const { attachPeriodicBoxes } = await import('@molstar/engine/state/formats/coordinates/xsc');
     if (ref) await attachPeriodicBoxes(engine, ref);
   }
   const structures = await buildHierarchy(ctx, trajectory as StateObjectSelector<SO.Molecule.Trajectory>, {

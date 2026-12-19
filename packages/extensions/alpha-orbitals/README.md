@@ -8,7 +8,7 @@ they can be shown as volumes. For plugin authors who add quantum-chemistry data 
 ## Install
 
 ```sh
-npm install @molstar/alpha-orbitals-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/model@dev @molstar/plugin@dev
+npm install @molstar/alpha-orbitals-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/model@dev @molstar/engine@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

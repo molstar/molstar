@@ -7,8 +7,8 @@
 // The readers every composition that loads has beside mmCIF (plugin › Loading › Formats): PDB and GRO, the commonest
 // structure files. Registered with the engine by the `data-loads` feature's `init`, from this chunk.
 
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { Gro } from '@molstar/plugin/state/formats/trajectory/gro';
-import { Pdb } from '@molstar/plugin/state/formats/trajectory/pdb';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import { Gro } from '@molstar/engine/state/formats/trajectory/gro';
+import { Pdb } from '@molstar/engine/state/formats/trajectory/pdb';
 
 export const LoadFormats: readonly PluginRegistryEntry[] = [Pdb, Gro];

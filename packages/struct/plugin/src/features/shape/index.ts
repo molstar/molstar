@@ -11,10 +11,10 @@
 
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { TransformShapeProvider } from '@molstar/plugin/state/transforms/shape/transform';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { TransformShapeProvider } from '@molstar/engine/state/transforms/shape/transform';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import {

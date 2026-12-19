@@ -6,7 +6,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultEffects } from '@molstar/graphics/canvas3d/effects/default';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { type CanvasLook, lookOf } from '../../canvas/look.js';
 import { referenceOn, type StoryId, StoryIds, standInFonts, structOn } from './stories.js';

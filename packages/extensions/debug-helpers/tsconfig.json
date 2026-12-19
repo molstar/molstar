@@ -15,7 +15,7 @@
       "path": "../../../packages/core"
     },
     {
-      "path": "../../../packages/plugin/core"
+      "path": "../../../packages/engine/core"
     },
     {
       "path": "../../../packages/struct/plugin"

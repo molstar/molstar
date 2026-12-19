@@ -64,10 +64,10 @@ for (const pkg of packages) {
     }
   }
   if (pkg.name === '@molstar/core') exports['./task'] = exports['./task/index'];
-  if (pkg.name === '@molstar/plugin') exports['.'] = exports['./context'];
+  if (pkg.name === '@molstar/engine') exports['.'] = exports['./context'];
   if (pkg.name === '@molstar/viewer-v5') exports['.'] = exports['./app'];
   if (pkg.name === '@molstar/mvs-builder') exports['.'] = exports['./mvs-data'];
-  if (pkg.name === '@molstar/plugin-headless') exports['.'] = exports['./context'];
+  if (pkg.name === '@molstar/engine-headless') exports['.'] = exports['./context'];
   const deps = Object.fromEntries(Object.entries(manifest.dependencies ?? {}).filter(([n]) => !byName.has(n)));
   for (const spec of imports) {
     if (spec.startsWith('.') || spec.startsWith('node:')) continue;

@@ -12,7 +12,7 @@
 
 import { EasingParamDefinition, type EasingKind } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginState } from '@molstar/plugin/state';
+import type { PluginState } from '@molstar/engine/state';
 import type { Cmd, NoArgs } from '../../commands/table.js';
 import type { BehaviorParams, GestureLink, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommand } from '../../commands/types.js';

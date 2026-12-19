@@ -1,15 +1,16 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  * @author Tadej Satler <tadej.satler@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import * as React from 'react';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as ReactDOM from 'react-dom';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { Volume } from '@molstar/model/model/volume';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { OpenFiles } from '@molstar/plugin/state/actions/file';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { OpenFiles } from '@molstar/engine/state/actions/file';
 import { Asset } from '@molstar/core/util/assets';
 import { VolumeMaskController } from '@molstar/volume-tools-example/controller';
 import { DrawingCanvas } from './drawing-canvas.js';

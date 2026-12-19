@@ -6,7 +6,7 @@
 
 import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import type { StructFeature } from '../../spec.js';

@@ -40,7 +40,7 @@
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@molstar/query-language": "workspace:^",
     "@types/argparse": "catalog:",
     "@types/compression": "catalog:",

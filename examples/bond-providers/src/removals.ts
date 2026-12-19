@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Paul Pillot <paul.pillot@tandemai.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Task } from '@molstar/core/task';
@@ -9,7 +10,7 @@ import { createAndFillArray } from '@molstar/core/data/db/column-helpers';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CIF } from '@molstar/io/reader/cif';
 import { CifBlock, CifCategory, type CifField, CifFile } from '@molstar/io/reader/cif/data-model';
-import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 
 // What the bond-order benchmark's perception does not see (the benchmark's plan §3.3, §7), for the right viewer: the
 // example's copy of `benchmark/src/input.ts`, which is not a package to import from. Removed on the parsed block, never

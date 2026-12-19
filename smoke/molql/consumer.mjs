@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
 for (const name of [
   '@molstar/model/model/structure',
   '@molstar/graphics/canvas3d/canvas3d',
-  '@molstar/plugin/context',
+  '@molstar/engine/context',
   'gl',
   'canvas',
 ]) {

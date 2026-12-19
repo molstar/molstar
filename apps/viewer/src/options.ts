@@ -8,10 +8,10 @@
 import { AssemblySymmetryConfig } from '@molstar/assembly-symmetry-extension';
 import { G3dProvider } from '@molstar/g3d-extension/format';
 import type { SaccharideCompIdMapType } from '@molstar/model/model/structure/structure/carbohydrates/constants';
-import { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
-import { PluginConfig, PluginConfigItem } from '@molstar/plugin/config';
-import type { GraphicsBackendChoice } from '@molstar/plugin/util/graphics-backends';
-import type { PluginLayoutControlsDisplay } from '@molstar/plugin/layout';
+import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
+import { PluginConfig, PluginConfigItem } from '@molstar/engine/config';
+import type { GraphicsBackendChoice } from '@molstar/engine/util/graphics-backends';
+import type { PluginLayoutControlsDisplay } from '@molstar/engine/layout';
 import '@molstar/core/util/polyfill';
 import { ObjectKeys } from '@molstar/core/util/type-helpers';
 import { ExtensionMap } from '@molstar/viewer-v5/extensions';

@@ -9,7 +9,7 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     {
-      "path": "../../../packages/plugin/core"
+      "path": "../../../packages/engine/core"
     },
     {
       "path": "../../../packages/core"
@@ -18,10 +18,10 @@
       "path": "../../../packages/graphics"
     },
     {
-      "path": "../../../packages/plugin/headless"
+      "path": "../../../packages/engine/headless"
     },
     {
-      "path": "../../../packages/plugin/ui"
+      "path": "../../../packages/plugin-v5/ui"
     },
     {
       "path": "../../../packages/struct/plugin"

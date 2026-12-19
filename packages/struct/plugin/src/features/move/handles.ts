@@ -30,8 +30,8 @@ import {
 import { type DragFrame, poseGesture } from '@molstar/graphics/util/gizmo/gestures';
 import type { Handle } from '@molstar/graphics/util/gizmo/handle';
 import { transformHandles } from '@molstar/graphics/util/gizmo/transform';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { shapeProviderOf } from '../shape/index.js';
 import type { MoveKind } from './area.js';
 import { type Placement, placementPose, withPose } from './pose.js';

@@ -3,7 +3,7 @@
 Mol* graphics: WebGL and WebGPU rendering, geometry, themes, representations and the Canvas3D
 
 The canvas, its passes and effects, and the GL layer under them (WebGL and WebGPU), with geometry, themes and
-representations on top. It is the layer between `@molstar/model` and `@molstar/plugin`, for plugin and app authors who
+representations on top. It is the layer between `@molstar/model` and `@molstar/engine`, for plugin and app authors who
 need the renderer directly. Main entries include `@molstar/graphics/canvas3d/canvas3d` and
 `@molstar/graphics/gl/context`.
 

@@ -12,13 +12,13 @@
       "path": "../../packages/extensions/video-export"
     },
     {
-      "path": "../../packages/plugin/core"
+      "path": "../../packages/engine/core"
     },
     {
       "path": "../../packages/graphics"
     },
     {
-      "path": "../../packages/plugin/ui"
+      "path": "../../packages/plugin-v5/ui"
     },
     {
       "path": "../../packages/core"

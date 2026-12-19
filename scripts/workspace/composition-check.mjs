@@ -48,20 +48,20 @@ registerAssetHooks();
 
 const [{ DefaultPluginSpec }, { PluginContext }, { createViewerSpec }, { ViewerAutoPreset }, { PluginUIContext }] =
   await Promise.all([
-    import(lib('packages/plugin/core/lib/default-spec.js')),
-    import(lib('packages/plugin/core/lib/context.js')),
+    import(lib('packages/engine/core/lib/default-spec.js')),
+    import(lib('packages/engine/core/lib/context.js')),
     import(lib('apps/viewer/lib/plugin-spec.js')),
     import(lib('apps/viewer/lib/presets.js')),
-    import(lib('packages/plugin/ui/lib/context.js')),
+    import(lib('packages/plugin-v5/ui/lib/context.js')),
   ]);
-const loaders = await import(lib('packages/extensions/plugin/lib/loaders.js'));
+const loaders = await import(lib('packages/extensions/viewer-v5-api/lib/loaders.js'));
 const { Script } = await import(lib('packages/model/lib/script/script.js'));
 const { StructureElement } = await import(lib('packages/model/lib/model/structure.js'));
 const { StateTransform } = await import(lib('packages/core/lib/state/transform.js'));
 const { StructureRepresentation3D } = await import(
-  lib('packages/plugin/core/lib/state/transforms/structure/representation.js')
+  lib('packages/engine/core/lib/state/transforms/structure/representation.js')
 );
-const { DefaultFormats } = await import(lib('packages/plugin/core/lib/default-registry.js'));
+const { DefaultFormats } = await import(lib('packages/engine/core/lib/default-registry.js'));
 
 const crambin = fixture('data/examples/1crn.cif');
 const tinyPdb = fixture('smoke/fixtures/tiny.pdb');

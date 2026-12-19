@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Ludovic Autin <ludovic.autin@gmail.com>
@@ -13,8 +13,8 @@ import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetr
 import { CustomStructureProperty } from '@molstar/model/props/common/custom-structure-property';
 import { type ElementIndex, type EntityIndex, Model, Structure, Unit } from '@molstar/model/model/structure';
 import { Assembly, Symmetry } from '@molstar/model/model/structure/model/properties/symmetry';
-import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 

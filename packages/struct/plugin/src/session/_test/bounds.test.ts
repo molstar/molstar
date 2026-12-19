@@ -22,7 +22,7 @@ const Fixtures = [
   'packages/mvs/runtime/src/_test/fixtures/features.mvsj',
   'packages/mvs/runtime/src/_test/fixtures/motm1.mvsj',
 ];
-const V5 = 'packages/plugin/core/src/state/transforms/data/_test/v5-session.molx';
+const V5 = 'packages/engine/core/src/state/transforms/data/_test/v5-session.molx';
 
 function measure(value: unknown) {
   let depth = 0;

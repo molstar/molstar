@@ -12,7 +12,7 @@ extend packages/ui with some new modules that will be useful for the struct view
 - Seq\*: taken, `seqx-core` (headless) and `seqx-viewer` (the views) with a storybook package and examples beside them;
   extensions as packages of their own; mocks in the storybook package. Departs: Struct\*'s headless part is a plugin
   over an engine, not a language core.
-- The Mol\* plugin engine's packages (`@molstar/plugin`, its React UI, `@molstar/plugin-headless`): taken, the engine
+- The Mol\* plugin engine's packages (`@molstar/engine`, its React UI, `@molstar/engine-headless`): taken, the engine
   package and the headless renderer; not taken, the React UI package.
 
 ## Decision
@@ -40,7 +40,7 @@ extensions/<x>/src/struct-plugin.ts ──► struct-plugin
 extensions/<x>/src/struct-viewer.tsx ──► struct-viewer (+ struct-plugin)
 ```
 
-- **`@molstar/struct-plugin`** imports `@molstar/core`, `io`, `model`, `graphics`, `@molstar/plugin` (core, never its
+- **`@molstar/struct-plugin`** imports `@molstar/core`, `io`, `model`, `graphics`, `@molstar/engine` (core, never its
   React UI), `@molstar/mvs`, `@molstar/seqx-core`, and `@molstar/ui`'s headless models only: `commands` (the manager,
   registry, keymap, invocation), `history`, `log`, `status`, `forms` (`ParamsFormModel`). Why: the plugin's commands,
   undo, log and status are those models; a custom UI then binds the same objects the default one does. It imports no
@@ -50,7 +50,7 @@ extensions/<x>/src/struct-viewer.tsx ──► struct-viewer (+ struct-plugin)
   `createSeqViewer` with no target (headless); never its views. Why: those live in seqx-viewer today (review 1); they
   move into seqx-core with Seq\*'s next slice, and the plugin's imports follow.
 - **`@molstar/struct-viewer`** imports `@molstar/struct-plugin`, `@molstar/ui` (any module), `@molstar/seqx-viewer`,
-  and nothing of `@molstar/plugin` directly (the engine is the plugin's: `plugin-context.md`, Guardrail 1).
+  and nothing of `@molstar/engine` directly (the engine is the plugin's: `plugin-context.md`, Guardrail 1).
   `@molstar/graphics` only for what the canvas host needs (the canvas element's attach), through the plugin's canvas
   port where possible.
 - **Extensions**: an extension that has a Struct\* part gets two entry points, `src/struct-plugin.ts` (a
@@ -66,9 +66,9 @@ Biome `noRestrictedImports` overrides (architecture, not style):
 
 | Files | Forbidden |
 |---|---|
-| `packages/struct/plugin/**` | `@molstar/ui/dom*`, `@molstar/ui/shell*`, `@molstar/ui/stage*`, `@molstar/ui/components/*`, `@molstar/ui/react*`, `@molstar/ui/elements/*`, `**/*.tsx`, `@molstar/seqx-viewer` except its headless subpath exports, `@molstar/plugin-ui*`, `@molstar/struct-viewer*`, `rxjs` (except the one engine bridge file, `src/engine/bridge.ts`: plugin-context.md, Guardrail 4) |
-| `packages/struct/viewer/**` | `@molstar/plugin/*`, `@molstar/plugin-ui*`, `rxjs` |
-| `apps/struct-viewer/**` | `@molstar/plugin/*`, `rxjs` |
+| `packages/struct/plugin/**` | `@molstar/ui/dom*`, `@molstar/ui/shell*`, `@molstar/ui/stage*`, `@molstar/ui/components/*`, `@molstar/ui/react*`, `@molstar/ui/elements/*`, `**/*.tsx`, `@molstar/seqx-viewer` except its headless subpath exports, `@molstar/plugin-ui-v5*`, `@molstar/struct-viewer*`, `rxjs` (except the one engine bridge file, `src/engine/bridge.ts`: plugin-context.md, Guardrail 4) |
+| `packages/struct/viewer/**` | `@molstar/engine/*`, `@molstar/plugin-ui-v5*`, `rxjs` |
+| `apps/struct-viewer/**` | `@molstar/engine/*`, `rxjs` |
 | `packages/extensions/*/src/struct-plugin*.ts` | `@molstar/struct-viewer*`, `@molstar/ui/dom*`, `**/*.tsx` |
 
 `check:workspace` keeps the dependency direction; `inventory.json` gets the four packages; the root `tsconfig.json`

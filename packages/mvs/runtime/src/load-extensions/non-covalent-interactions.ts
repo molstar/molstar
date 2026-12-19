@@ -2,9 +2,10 @@
  * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { StructureSurroundings } from '@molstar/mvs/components/surroundings';
 import type { MolstarLoadingExtension } from '@molstar/mvs/load';
 import { UpdateTarget } from '@molstar/mvs/load-generic';

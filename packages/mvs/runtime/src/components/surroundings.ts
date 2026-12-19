@@ -1,12 +1,13 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { StructureElement } from '@molstar/model/model/structure';
-import { createStructureComponent } from '@molstar/plugin/state/helpers/structure-component';
-import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { createStructureComponent } from '@molstar/engine/state/helpers/structure-component';
+import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { MolScriptBuilder } from '@molstar/query-language/language/builder';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 

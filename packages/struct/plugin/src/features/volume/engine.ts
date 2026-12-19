@@ -9,8 +9,8 @@
 // feature (the minimal one) carries none of it. Streaming reads the plugin's camera model, not the canvas.
 
 import { Camera } from '@molstar/graphics/canvas3d/camera';
-import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
-import type { PluginContext } from '@molstar/plugin/context';
+import { VolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/behavior';
+import type { PluginContext } from '@molstar/engine/context';
 import { UniformColorThemeProvider } from '@molstar/graphics/theme/color/uniform';
 import { VolumeInstanceColorThemeProvider } from '@molstar/graphics/theme/color/volume-instance';
 import { VolumeSegmentColorThemeProvider } from '@molstar/graphics/theme/color/volume-segment';
@@ -21,27 +21,27 @@ import {
   CreateVolumeStreamingInfo,
   InitVolumeStreaming,
   VolumeStreamingVisual,
-} from '@molstar/plugin/behavior/dynamic/volume-streaming/transformers';
-import { DirectVolume } from '@molstar/plugin/registry/volume/direct-volume';
-import { Dot } from '@molstar/plugin/registry/volume/dot';
-import { Isosurface } from '@molstar/plugin/registry/volume/isosurface';
-import { Segment } from '@molstar/plugin/registry/volume/segment';
-import { Slice } from '@molstar/plugin/registry/volume/slice';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+} from '@molstar/engine/behavior/dynamic/volume-streaming/transformers';
+import { DirectVolume } from '@molstar/engine/registry/volume/direct-volume';
+import { Dot } from '@molstar/engine/registry/volume/dot';
+import { Isosurface } from '@molstar/engine/registry/volume/isosurface';
+import { Segment } from '@molstar/engine/registry/volume/segment';
+import { Slice } from '@molstar/engine/registry/volume/slice';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { levelOf, voxelSizeOf } from './summaries.js';
-import { Ccp4 } from '@molstar/plugin/state/formats/volume/ccp4';
-import { Cube } from '@molstar/plugin/state/formats/volume/cube';
-import { Dscif } from '@molstar/plugin/state/formats/volume/density-server';
-import { Dsn6 } from '@molstar/plugin/state/formats/volume/dsn6';
-import { Dx } from '@molstar/plugin/state/formats/volume/dx';
+import { Ccp4 } from '@molstar/engine/state/formats/volume/ccp4';
+import { Cube } from '@molstar/engine/state/formats/volume/cube';
+import { Dscif } from '@molstar/engine/state/formats/volume/density-server';
+import { Dsn6 } from '@molstar/engine/state/formats/volume/dsn6';
+import { Dx } from '@molstar/engine/state/formats/volume/dx';
 import {
   AssignColorVolume,
   CustomVolumeProperties,
   VolumeInstances,
   VolumeTransform,
-} from '@molstar/plugin/state/transforms/volume/ops';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
-import { ExternalVolumeColorThemeProvider } from '@molstar/plugin/themes/external-volume';
+} from '@molstar/engine/state/transforms/volume/ops';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { ExternalVolumeColorThemeProvider } from '@molstar/engine/themes/external-volume';
 import { type CameraModel, fromCameraState } from '../camera/model.js';
 
 /** The volume scope's themes: uniform, by value, segment and instance, and another volume's values (`color-from`). */

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import * as fs from 'node:fs';
@@ -14,10 +15,10 @@ import {
   type ObjectSignature,
 } from '@molstar/graphics/gl/precompile';
 import type { Representation } from '@molstar/graphics/repr/representation';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { getSnapshotsPrecompileList } from '@molstar/plugin/state/precompile';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginSpec } from '@molstar/engine/spec';
+import { getSnapshotsPrecompileList } from '@molstar/engine/state/precompile';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { MolViewSpec } from '@molstar/mvs/behavior';
 import { loadMVS } from '@molstar/mvs/load';

@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import type { CommandResult } from '@molstar/ui/commands/types';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { definitionOf } from '../../commands/adapter.js';
 import type { StructCommand, StructModels } from '../../commands/types.js';
 import type { StructPluginConfigPatch } from '../../config.js';

@@ -2,11 +2,12 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { type ElementIndex, Model, Structure, Unit } from '@molstar/model/model/structure';
-import { PluginStateObject as SO, PluginStateTransform } from '@molstar/plugin/state/objects';
+import { PluginStateObject as SO, PluginStateTransform } from '@molstar/engine/state/objects';
 import { Task } from '@molstar/core/task';
 import { StateObject, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -16,7 +17,7 @@ import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetr
 import { SortedArray } from '@molstar/core/data/int';
 import { type GenericInstances, getTransforms } from './preset.js';
 import { Asset } from '@molstar/core/util/assets';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { deepEqual } from '@molstar/core/util';
 import {
   mergeUnitsWithSameOperator,

@@ -30,9 +30,9 @@ import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { radToDeg } from '@molstar/core/math/misc';
 import { Shape } from '@molstar/model/model/shape';
 import { Structure, StructureElement, StructureSelection } from '@molstar/model/model/structure';
-import { StructureQueryHelper } from '@molstar/plugin/state/helpers/structure-query';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
+import { StructureQueryHelper } from '@molstar/engine/state/helpers/structure-query';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
 import { ShapeRepresentation } from '@molstar/graphics/repr/shape/representation';
 import { Expression } from '@molstar/query-language/language/expression';
 import { StateObject, StateTransformer } from '@molstar/core/state';
@@ -65,7 +65,7 @@ import {
   getShapeSignatures,
   registerShapeGeometry,
   registerTransformSignatures,
-} from '@molstar/plugin/state/precompile';
+} from '@molstar/engine/state/precompile';
 
 type PrimitivesParams = MolstarNode<'primitives'>['params'];
 

@@ -5,21 +5,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StateObjectRef, StateTransform } from '@molstar/core/state';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import { TransformStructureConformation } from '@molstar/engine/state/transforms/structure/hierarchy';
 import {
   StructureRepresentationPresetProvider,
   presetStaticComponent,
-} from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { PluginContext } from '@molstar/plugin/context';
+} from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { PluginContext } from '@molstar/engine/context';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { Structure } from '@molstar/model/model/structure';
 import { CCDFormat } from '@molstar/model/formats/structure/mmcif';
 import { MinimizeRmsd } from '@molstar/core/math/linear-algebra/3d/minimize-rmsd';
 import { SetUtils } from '@molstar/core/util/set';
-import { TrajectoryHierarchyPresetProvider } from '@molstar/plugin/state/builder/structure/hierarchy-presets/types';
+import { TrajectoryHierarchyPresetProvider } from '@molstar/engine/state/builder/structure/hierarchy-presets/types';
 import { capitalize } from '@molstar/core/util/string';
 
 const CCDParams = (a: PluginStateObject.Molecule.Trajectory | undefined, plugin: PluginContext) => ({

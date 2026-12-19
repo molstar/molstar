@@ -37,7 +37,7 @@
     "@molstar/core": "workspace:^",
     "@molstar/graphics": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "typescript": "catalog:"
@@ -46,7 +46,7 @@
     "@molstar/core": "workspace:^",
     "@molstar/graphics": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^"
+    "@molstar/engine": "workspace:^"
   },
   "homepage": "https://molstar.org",
   "bugs": {

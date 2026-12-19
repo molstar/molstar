@@ -1,14 +1,15 @@
 /**
- * Copyright (c) 2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sukolsak Sakshuwong <sukolsak@stanford.edu>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Box3D } from '@molstar/core/math/geometry';
-import { PluginComponent } from '@molstar/plugin/state/component';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginComponent } from '@molstar/engine/state/component';
+import { PluginContext } from '@molstar/engine/context';
 import { Task } from '@molstar/core/task';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 import { StateSelection } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { SetUtils } from '@molstar/core/util/set';

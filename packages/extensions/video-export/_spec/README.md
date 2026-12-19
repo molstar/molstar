@@ -17,7 +17,7 @@ they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
   (`h264-mp4-encoder`, about 1 MB) is opt-in (`fallback`), one loaded only when an MP4 needs it. Why opt-in: a bundle
   that inlines its lazy parts (Struct\*'s single-file viewer) would carry it whole.
 - Biome holds both entries and `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no
-  `@molstar/plugin`): the engine is reached through the hook's handle; the engine's exportable animations through the
+  `@molstar/engine`): the engine is reached through the hook's handle; the engine's exportable animations through the
   plugin's `engine/animations.ts`, imported by the hook.
 
 ## Commands

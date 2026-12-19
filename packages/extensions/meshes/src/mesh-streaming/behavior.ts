@@ -1,18 +1,19 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { distinctUntilChanged, map } from 'rxjs';
 
 import { CIF } from '@molstar/io/reader/cif';
 import { Box3D } from '@molstar/core/math/geometry';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { PluginCommand } from '@molstar/plugin/command';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { PluginCommand } from '@molstar/engine/command';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginContext } from '@molstar/engine/context';
 import { UUID } from '@molstar/core/util';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';

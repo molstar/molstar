@@ -43,7 +43,7 @@
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
     "@molstar/mvs-builder": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@molstar/query-language": "workspace:^",
     "fp-ts": "catalog:",
     "io-ts": "catalog:",

@@ -1,11 +1,11 @@
 /**
- * Copyright (c) 2019-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { CustomElementProperty } from '@molstar/plugin/properties/custom-element-property';
+import { CustomElementProperty } from '@molstar/engine/properties/custom-element-property';
 import { Model, type ElementIndex } from '@molstar/model/model/structure';
 import { Color } from '@molstar/core/util/color';
 

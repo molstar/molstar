@@ -31,8 +31,8 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:^",
-    "@molstar/plugin": "workspace:^",
-    "@molstar/plugin-headless": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
     "@types/argparse": "catalog:",
     "@types/pngjs": "catalog:",
     "argparse": "catalog:",

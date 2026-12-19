@@ -1,10 +1,10 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 import { StateTransformer } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition } from '@molstar/core/util/param-definition';

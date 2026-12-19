@@ -6,12 +6,12 @@
  */
 
 import type { Trajectory } from '@molstar/model/model/structure';
-import { TrajectoryFormatCategory } from '@molstar/plugin/state/formats/trajectory/category';
-import { TrajectoryFormatProvider } from '@molstar/plugin/state/formats/trajectory/provider';
-import { PluginStateObject as SO, PluginStateTransform } from '@molstar/plugin/state/objects';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { TrajectoryFormatCategory } from '@molstar/engine/state/formats/trajectory/category';
+import { TrajectoryFormatProvider } from '@molstar/engine/state/formats/trajectory/provider';
+import { PluginStateObject as SO, PluginStateTransform } from '@molstar/engine/state/objects';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/base';
 import { StateAction, StateObjectRef } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
@@ -24,9 +24,9 @@ import {
   G3dSymbols,
   G3dInfoDataProperty,
 } from '@molstar/g3d-extension/model';
-import { StructureSelectionFromExpression } from '@molstar/plugin/state/transforms/structure/selection';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
+import { StructureSelectionFromExpression } from '@molstar/engine/state/transforms/structure/selection';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
 import { stringToWords } from '@molstar/core/util/string';
 import { objectForEach } from '@molstar/core/util/object';
 

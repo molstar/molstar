@@ -5,7 +5,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PluginCommands } from '@molstar/plugin/commands';
+import { PluginCommands } from '@molstar/engine/commands';
 import { checkConformance } from '../../../commands/conformance.js';
 import type { ManualClock } from '../../../engine/ports.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
@@ -16,7 +16,7 @@ import { sessionFeatures, sessionTestPlugin, treeOf } from '../../../session/_te
 import { Keys } from '../../keys/index.js';
 import { setTransientCells } from '../../../engine/transient-cells.js';
 import { transientFilter } from '../../../engine/transient-filter.js';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 
 // The story (plugin › Session › Snapshots): its list edits are saved, not undone; applying and playing are viewing,

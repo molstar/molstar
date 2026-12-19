@@ -1,11 +1,11 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { getTrajectory } from '@molstar/plugin/state/transforms/structure/trajectory-helpers';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { getTrajectory } from '@molstar/engine/state/transforms/structure/trajectory-helpers';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition } from '@molstar/core/util/param-definition';
 import { getMVSReferenceObject } from '@molstar/mvs/helpers/utils';

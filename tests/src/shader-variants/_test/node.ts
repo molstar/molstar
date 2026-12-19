@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import * as fs from 'node:fs';
@@ -12,10 +13,10 @@ import { setFSModule } from '@molstar/core/util/data-source';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { MolViewSpec } from '@molstar/mvs/behavior';
 import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
-import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
-import type { ExternalModules } from '@molstar/plugin-headless/screenshot';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { PluginSpec } from '@molstar/plugin/spec';
+import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import type { ExternalModules } from '@molstar/engine-headless/screenshot';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { PluginSpec } from '@molstar/engine/spec';
 import type { ReadFile } from '../matrix.js';
 
 // The Node side of the shader variants: the repository's files, a headless plugin,

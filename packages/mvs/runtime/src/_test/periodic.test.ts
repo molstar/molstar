@@ -5,7 +5,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PolymerCenter } from '@molstar/plugin/state/helpers/periodic';
+import { PolymerCenter } from '@molstar/engine/state/helpers/periodic';
 import { periodicModelProps } from '../load-helpers.js';
 import { convertMvsToMolstar } from '../tree/molstar/conversion.js';
 import type { MolstarNode } from '../tree/molstar/molstar-tree.js';

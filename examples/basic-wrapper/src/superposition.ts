@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -8,14 +8,14 @@ import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { QueryContext, StructureSelection, StructureElement } from '@molstar/model/model/structure';
 import { superpose, alignAndSuperpose } from '@molstar/model/model/structure/structure/util/superposition';
 import { tmAlign } from '@molstar/model/model/structure/structure/util/tm-align';
-import { PluginStateObject as PSO } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject as PSO } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { Expression } from '@molstar/query-language/language/expression';
 import { compile } from '@molstar/model/script/runtime/query/compiler';
 import { StateObjectRef } from '@molstar/core/state';
-import type { BuiltInTrajectoryFormat } from '@molstar/plugin/state/formats/trajectory/catalog';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import type { BuiltInTrajectoryFormat } from '@molstar/engine/state/formats/trajectory/catalog';
+import { TransformStructureConformation } from '@molstar/engine/state/transforms/structure/hierarchy';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
 

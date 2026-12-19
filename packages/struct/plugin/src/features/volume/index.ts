@@ -29,12 +29,12 @@ import { DensityRegionsModel, type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
 import type { StructSceneModel } from '../../models/scene.js';
 import { securityPartOf } from '../security/index.js';
-import * as Ccp4Format from '@molstar/plugin/state/formats/volume/ccp4';
-import * as CubeFormat from '@molstar/plugin/state/formats/volume/cube';
-import * as DscifFormat from '@molstar/plugin/state/formats/volume/density-server';
-import * as Dsn6Format from '@molstar/plugin/state/formats/volume/dsn6';
-import * as DxFormat from '@molstar/plugin/state/formats/volume/dx';
-import * as VolumeOps from '@molstar/plugin/state/transforms/volume/ops';
+import * as Ccp4Format from '@molstar/engine/state/formats/volume/ccp4';
+import * as CubeFormat from '@molstar/engine/state/formats/volume/cube';
+import * as DscifFormat from '@molstar/engine/state/formats/volume/density-server';
+import * as Dsn6Format from '@molstar/engine/state/formats/volume/dsn6';
+import * as DxFormat from '@molstar/engine/state/formats/volume/dx';
+import * as VolumeOps from '@molstar/engine/state/transforms/volume/ops';
 import { transformersOf } from '../../session/transformers.js';
 
 export type { IsoLevel } from './config.js';

@@ -1,14 +1,15 @@
 /**
- * Copyright (c) 2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sukolsak Sakshuwong <sukolsak@stanford.edu>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { merge } from 'rxjs';
-import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui/controls/collapsable';
-import { Button } from '@molstar/plugin-ui/controls/common';
-import { GetAppSvg, CubeScanSvg, CubeSendSvg } from '@molstar/plugin-ui/controls/icons';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
+import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { Button } from '@molstar/plugin-ui-v5/controls/common';
+import { GetAppSvg, CubeScanSvg, CubeSendSvg } from '@molstar/plugin-ui-v5/controls/icons';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
 import { download } from '@molstar/core/util/download';
 import { GeometryParams, GeometryControls } from '@molstar/geo-export-extension/controls';
 

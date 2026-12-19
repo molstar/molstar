@@ -5,16 +5,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { StateTree } from '@molstar/core/state';
-import { Download } from '@molstar/plugin/state/transforms/data/fetch';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
 import {
   CustomStructureProperties,
   StructureFromModel,
   TransformStructureConformation,
-} from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+} from '@molstar/engine/state/transforms/structure/hierarchy';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
 import { jsonHash } from '../helpers/json-hash.js';
 import {
   jsonEqual,

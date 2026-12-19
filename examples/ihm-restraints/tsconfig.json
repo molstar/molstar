@@ -24,10 +24,10 @@
       "path": "../../packages/model"
     },
     {
-      "path": "../../packages/plugin/ui"
+      "path": "../../packages/plugin-v5/ui"
     },
     {
-      "path": "../../packages/plugin/core"
+      "path": "../../packages/engine/core"
     }
   ]
 }

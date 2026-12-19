@@ -12,7 +12,7 @@ import type { State, StateBuilder, StateObjectCell } from '@molstar/core/state';
 import { StateSelection } from '@molstar/core/state';
 import { Clipping } from '@molstar/graphics/theme/clipping';
 import { Structure, StructureElement } from '@molstar/model/model/structure';
-import { ClippingStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/clipping';
+import { ClippingStructureRepresentation3DFromBundle } from '@molstar/engine/state/transforms/structure/effects/clipping';
 
 /** The tag the engine's clipping helpers give the layer cell. */
 const LayerTag = 'clipping-controls';

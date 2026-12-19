@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DefaultStructureRepresentations } from '@molstar/plugin/default-registry';
+import { DefaultStructureRepresentations } from '@molstar/engine/default-registry';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { LazyRepresentations } from '../lazy.js';
 

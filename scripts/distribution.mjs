@@ -88,37 +88,47 @@ const supported = [
     output: 'model/model/structure',
   },
   { alias: '@molstar/core/state', pkg: '@molstar/core', subpath: './state', output: 'core/state' },
-  { alias: '@molstar/plugin/config', pkg: '@molstar/plugin', subpath: './config', output: 'plugin/config' },
+  { alias: '@molstar/engine/config', pkg: '@molstar/engine', subpath: './config', output: 'plugin/config' },
   {
-    alias: '@molstar/plugin/state/formats/trajectory/pdb',
-    pkg: '@molstar/plugin',
+    alias: '@molstar/engine/state/formats/trajectory/pdb',
+    pkg: '@molstar/engine',
     subpath: './state/formats/trajectory/pdb',
     output: 'plugin/state/formats/trajectory/pdb',
   },
   {
-    alias: '@molstar/plugin/state/transforms/catalog',
-    pkg: '@molstar/plugin',
+    alias: '@molstar/engine/state/transforms/catalog',
+    pkg: '@molstar/engine',
     subpath: './state/transforms/catalog',
     output: 'plugin/state/transforms/catalog',
   },
-  { alias: '@molstar/plugin-ui/context', pkg: '@molstar/plugin-ui', subpath: './context', output: 'plugin-ui/context' },
+  {
+    alias: '@molstar/plugin-ui-v5/context',
+    pkg: '@molstar/plugin-ui-v5',
+    subpath: './context',
+    output: 'plugin-ui/context',
+  },
   { alias: '@molstar/core/util/color', pkg: '@molstar/core', subpath: './util/color', output: 'core/util/color' },
   { alias: '@molstar/core/task', pkg: '@molstar/core', subpath: './task', output: 'core/task' },
   { alias: '@molstar/io/reader/cif', pkg: '@molstar/io', subpath: './reader/cif', output: 'io/reader/cif' },
-  { alias: '@molstar/plugin', pkg: '@molstar/plugin', subpath: '.', output: 'plugin/index' },
-  { alias: '@molstar/plugin/spec', pkg: '@molstar/plugin', subpath: './spec', output: 'plugin/spec' },
+  { alias: '@molstar/engine', pkg: '@molstar/engine', subpath: '.', output: 'plugin/index' },
+  { alias: '@molstar/engine/spec', pkg: '@molstar/engine', subpath: './spec', output: 'plugin/spec' },
   {
-    alias: '@molstar/plugin/default-spec',
-    pkg: '@molstar/plugin',
+    alias: '@molstar/engine/default-spec',
+    pkg: '@molstar/engine',
     subpath: './default-spec',
     output: 'plugin/default-spec',
   },
-  { alias: '@molstar/plugin-ui', pkg: '@molstar/plugin-ui', subpath: '.', output: 'plugin-ui/index' },
-  { alias: '@molstar/plugin-ui/react18', pkg: '@molstar/plugin-ui', subpath: './react18', output: 'plugin-ui/react18' },
-  { alias: '@molstar/plugin-ui/spec', pkg: '@molstar/plugin-ui', subpath: './spec', output: 'plugin-ui/spec' },
+  { alias: '@molstar/plugin-ui-v5', pkg: '@molstar/plugin-ui-v5', subpath: '.', output: 'plugin-ui/index' },
   {
-    alias: '@molstar/plugin-ui/default-spec',
-    pkg: '@molstar/plugin-ui',
+    alias: '@molstar/plugin-ui-v5/react18',
+    pkg: '@molstar/plugin-ui-v5',
+    subpath: './react18',
+    output: 'plugin-ui/react18',
+  },
+  { alias: '@molstar/plugin-ui-v5/spec', pkg: '@molstar/plugin-ui-v5', subpath: './spec', output: 'plugin-ui/spec' },
+  {
+    alias: '@molstar/plugin-ui-v5/default-spec',
+    pkg: '@molstar/plugin-ui-v5',
     subpath: './default-spec',
     output: 'plugin-ui/default-spec',
   },
@@ -245,7 +255,7 @@ await fs.writeFile(
 );
 
 // Emit the primary plugin skin as a distributable stylesheet when it is available.
-const ui = packages.get('@molstar/plugin-ui');
+const ui = packages.get('@molstar/plugin-ui-v5');
 if (ui) {
   const uiRoot = path.join(root, ui.path);
   const candidates = [path.join(uiRoot, 'src/skin/light.scss'), path.join(uiRoot, 'src/skin/light.sass')];

@@ -1,21 +1,22 @@
 /**
- * Copyright (c) 2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DownloadFile } from '@molstar/plugin/state/actions/file';
-import { DownloadStructure, LoadTrajectory } from '@molstar/plugin/state/actions/structure';
-import { DownloadDensity } from '@molstar/plugin/state/actions/volume';
-import { CoordinatesFormatCategory } from '@molstar/plugin/state/formats/coordinates/category';
-import { TopologyFormatCategory } from '@molstar/plugin/state/formats/topology/category';
-import { TrajectoryFormatCategory } from '@molstar/plugin/state/formats/trajectory/category';
-import { VolumeFormatCategory } from '@molstar/plugin/state/formats/volume/category';
-import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui/controls/collapsable';
-import { Button } from '@molstar/plugin-ui/controls/common';
-import { OpenInBrowserSvg } from '@molstar/plugin-ui/controls/icons';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
-import { PluginContext } from '@molstar/plugin/context';
+import { DownloadFile } from '@molstar/engine/state/actions/file';
+import { DownloadStructure, LoadTrajectory } from '@molstar/engine/state/actions/structure';
+import { DownloadDensity } from '@molstar/engine/state/actions/volume';
+import { CoordinatesFormatCategory } from '@molstar/engine/state/formats/coordinates/category';
+import { TopologyFormatCategory } from '@molstar/engine/state/formats/topology/category';
+import { TrajectoryFormatCategory } from '@molstar/engine/state/formats/trajectory/category';
+import { VolumeFormatCategory } from '@molstar/engine/state/formats/volume/category';
+import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { Button } from '@molstar/plugin-ui-v5/controls/common';
+import { OpenInBrowserSvg } from '@molstar/plugin-ui-v5/controls/icons';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
+import { PluginContext } from '@molstar/engine/context';
 import { formatBytes } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 

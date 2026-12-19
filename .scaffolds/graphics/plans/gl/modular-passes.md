@@ -241,7 +241,7 @@ interface EffectIO<H> {
   an effect reaches its own canvas only, and the props are per canvas already; the views' state is theirs since
   step 13. An `ImagePass` draws its canvas's list. What is listed is up to the app: the plugin lists its spec's
   effects and behaviors add or remove effects at runtime, as they do for other providers
-  ([../../designs/plugin-composition.md](../../../plugin/plans/design-plugin-composition.md)); `DefaultCanvasEffects`
+  ([../../designs/plugin-composition.md](../../../engine/plans/design-plugin-composition.md)); `DefaultCanvasEffects`
   (`@molstar/graphics/canvas3d/effects/default`) is today's set, the default where none is given. An effect not
   listed is neither bundled (unless imported elsewhere) nor run. Built-in and outside effects are listed the same
   way. The optional passes (§4) are per context: single objects of the context's `Passes`, each canvas's props
@@ -845,7 +845,7 @@ then the rest. Each step lands with rendering intact; steps 2, 3, 6 and the chai
     alone (with the others' values off), equal byte for byte. Then the plugin's: its canvas draws the list of its
     registry entries (`PluginRegistryEntry.canvas3d.effects`, `PluginContext.canvas3dEffects`, the canvas's own list
     object: `Canvas3DOptions.effects` takes a list as well as effects), counted as the registries count
-    (`EffectList.add` and `remove`), `DefaultEffects` (`@molstar/plugin/registry/effects`) in `DefaultRegistry` and the
+    (`EffectList.add` and `remove`), `DefaultEffects` (`@molstar/engine/registry/effects`) in `DefaultRegistry` and the
     Mesoscale Explorer's; the slim plugin and the minimal Prism viewer list none. A behavior registers an effect with
     `PluginContext.register`. Props built from the list: `getCanvas3DParams` (the full settings panel, made again on a
     change: the plugin emits `settingsUpdated`), the simple settings hiding the effects not listed, snapshots normalized
@@ -857,7 +857,7 @@ then the rest. Each step lands with rendering intact; steps 2, 3, 6 and the chai
     (`DrawPass.resolveTransparency`, again on a change: `syncPasses`, the context emitting `changed`), volumes at full
     resolution, no clip ghost (`DrawPass.isClipGhostEnabled`), `Passes.illumination` and `multiSample` undefined (made
     on first use); their props kept, not reported by `limitToSupported`. The plugin's from its registry entries
-    (`canvas3d.passes`, `PluginContext.canvas3dPasses`), `DefaultPasses` (`@molstar/plugin/registry/passes`) in
+    (`canvas3d.passes`, `PluginContext.canvas3dPasses`), `DefaultPasses` (`@molstar/engine/registry/passes`) in
     `DefaultRegistry` and the Mesoscale Explorer's; the headless plugin's canvas draws the plugin's effects and passes.
     The image pass reads the set and the canvas's effects before each plan (`ImagePass.sync`). Tested: the registry's
     counts and conflicts, the plugin's registration; a WebGPU test of a plugin without the passes drawing as one with

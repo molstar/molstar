@@ -1,10 +1,11 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  * @author Tadej Satler <tadej.satler@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Volume } from '@molstar/model/model/volume';
-import { PluginStateObject as SO, PluginStateTransform } from '@molstar/plugin/state/objects';
+import { PluginStateObject as SO, PluginStateTransform } from '@molstar/engine/state/objects';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StateTransformer } from '@molstar/core/state';

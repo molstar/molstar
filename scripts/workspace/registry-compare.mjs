@@ -5,7 +5,7 @@
  * Acceptance comparison for the plugin-composition refactor: dumps what
  * the default spec and the Viewer register (`registry-dump.mjs`) and compares it with the step-0 baseline in
  * `scripts/workspace/data/baselines`. Providers must match by name and order, apart from the intentional differences
- * (`packages/plugin/core/_spec/README.md` §1.6), and
+ * (`packages/engine/core/_spec/README.md` §1.6), and
  * the baseline transformer ids must all still be registered.
  *
  * Usage: node scripts/workspace/registry-compare.mjs
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const baselineDir = join(root, 'scripts/workspace/data/baselines');
 
-/** The intentional differences (`packages/plugin/core/_spec/README.md` §1.6): the differences the comparison allows. They are removed from the current dump before comparing. */
+/** The intentional differences (`packages/engine/core/_spec/README.md` §1.6): the differences the comparison allows. They are removed from the current dump before comparing. */
 const Allowed = {
   /** `external-structure` and `external-volume` are registered in all three scopes (as in 5.x); the prototype dropped them. */
   externalThemes: ['external-structure', 'external-volume'],
@@ -37,7 +37,7 @@ const Allowed = {
    */
   formats: ['xsc', 'splat', 'spz', 'sog', 'particle_pack'],
   /**
-   * Parsers take String, Binary and Response Data (`Download` and `ReadFile` give Response Data, `packages/plugin/core/_spec/README.md` §2):
+   * Parsers take String, Binary and Response Data (`Download` and `ReadFile` give Response Data, `packages/engine/core/_spec/README.md` §2):
    * the data actions that list `Response Data` are taken out of the String and Binary Data lists of both dumps.
    */
   responseData: 'Response Data',

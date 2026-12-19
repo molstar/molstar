@@ -4,7 +4,7 @@ Struct\* is the structure module of Mol\* v6, `packages/struct/*` (`@molstar/str
 a headless plugin, `@molstar/struct-plugin` (the context, managers, commands, spec composition, MolViewSpec and
 SeqViewSpec loading), its default UI, `@molstar/struct-viewer`, and the default composition, `apps/struct-viewer`. It is
 built on `@molstar/core` (reactive models, the state tree, `repr`), `@molstar/ui`, Seq\* (`packages/seq`) and the
-library parts of `@molstar/plugin`. This folder is its agent context while it is built: the principles it follows,
+library parts of `@molstar/engine`. This folder is its agent context while it is built: the principles it follows,
 the sources, the agreed designs, the work folders and the records.
 
 **It is kept, and never cited by code.** What the code follows is in the packages' `_spec/` (each design's

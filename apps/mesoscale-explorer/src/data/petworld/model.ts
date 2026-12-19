@@ -2,6 +2,7 @@
  * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
@@ -14,7 +15,7 @@ import {
   Unit,
 } from '@molstar/model/model/structure';
 import { Assembly } from '@molstar/model/model/structure/model/properties/symmetry';
-import { PluginStateObject as SO, PluginStateTransform } from '@molstar/plugin/state/objects';
+import { PluginStateObject as SO, PluginStateTransform } from '@molstar/engine/state/objects';
 import { Task } from '@molstar/core/task';
 import { Table } from '@molstar/core/data/db';
 import { mmCIF_Schema } from '@molstar/io/reader/cif/schema/mmcif';

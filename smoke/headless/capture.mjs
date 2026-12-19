@@ -24,8 +24,8 @@ function loadNativeModule(name, envName) {
 
 const gl = loadNativeModule('gl', 'MOLSTAR_SMOKE_GL');
 const pngjs = loadNativeModule('pngjs', 'MOLSTAR_SMOKE_PNGJS');
-const { HeadlessPluginContext } = await import('@molstar/plugin-headless/context');
-const { DefaultPluginSpec } = await import('@molstar/plugin/default-spec');
+const { HeadlessPluginContext } = await import('@molstar/engine-headless/context');
+const { DefaultPluginSpec } = await import('@molstar/engine/default-spec');
 const { setFSModule } = await import('@molstar/core/util/data-source');
 setFSModule(fs);
 

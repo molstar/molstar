@@ -8,7 +8,7 @@ presets. Entries: `@molstar/dnatco-extension` for the classic plugin and `/struc
 ## Install
 
 ```sh
-npm install @molstar/dnatco-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/model@dev @molstar/plugin@dev
+npm install @molstar/dnatco-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/io@dev @molstar/model@dev @molstar/engine@dev
 ```
 
 It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the

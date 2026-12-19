@@ -8,7 +8,7 @@
 // event that says so (`loaded`, plugin › Behaviors › Events). Shared by every load, a session's open too.
 
 import type { StateObjectCell } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructOrigin } from '../commands/types.js';
 import { EngineObjectTypes, EngineTransformers, isParticlesNodeCell, isVolumeNodeCell } from '../models/scene-kinds.js';
 import type { Ref } from '../models/scene-types.js';

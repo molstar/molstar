@@ -488,7 +488,12 @@
                     "message": "No rxjs in the viewer or its app (the viewer reads the plugin's models; viewer › Names, Imports)."
                   },
                   {
-                    "group": ["@molstar/plugin", "@molstar/plugin/**", "@molstar/plugin-ui", "@molstar/plugin-ui/**"],
+                    "group": [
+                      "@molstar/engine",
+                      "@molstar/engine/**",
+                      "@molstar/plugin-ui-v5",
+                      "@molstar/plugin-ui-v5/**"
+                    ],
                     "message": "The viewer reaches the engine only through @molstar/struct-plugin (viewer › Names, Imports)."
                   }
                 ]
@@ -524,8 +529,8 @@
                       "@molstar/ui/react/**",
                       "@molstar/ui/elements/**",
                       "**/*.tsx",
-                      "@molstar/plugin-ui",
-                      "@molstar/plugin-ui/**",
+                      "@molstar/plugin-ui-v5",
+                      "@molstar/plugin-ui-v5/**",
                       "@molstar/struct-viewer",
                       "@molstar/struct-viewer/**"
                     ],
@@ -564,8 +569,8 @@
                       "@molstar/ui/react/**",
                       "@molstar/ui/elements/**",
                       "**/*.tsx",
-                      "@molstar/plugin-ui",
-                      "@molstar/plugin-ui/**",
+                      "@molstar/plugin-ui-v5",
+                      "@molstar/plugin-ui-v5/**",
                       "@molstar/struct-viewer",
                       "@molstar/struct-viewer/**"
                     ],

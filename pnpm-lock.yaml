@@ -549,18 +549,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -617,6 +617,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../packages/engine/headless
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -626,15 +632,9 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../packages/plugin/headless
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/video-export-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/video-export
@@ -669,18 +669,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/mvs':
         specifier: workspace:^
         version: link:../../packages/mvs/runtime
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../../packages/mvs/builder
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -733,6 +733,12 @@ importers:
       '@molstar/dnatco-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/dnatco
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../packages/engine/headless
       '@molstar/g3d-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/g3d
@@ -757,15 +763,9 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/pdbe
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../packages/plugin/headless
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -830,6 +830,12 @@ importers:
       '@molstar/dnatco-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/dnatco
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../packages/engine/headless
       '@molstar/g3d-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/g3d
@@ -863,18 +869,9 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/pdbe
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-extension':
-        specifier: workspace:^
-        version: link:../../packages/extensions/plugin
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../packages/plugin/headless
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -893,6 +890,9 @@ importers:
       '@molstar/video-export-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/video-export
+      '@molstar/viewer-v5-api':
+        specifier: workspace:^
+        version: link:../../packages/extensions/viewer-v5-api
       '@molstar/wwpdb-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/wwpdb
@@ -1027,6 +1027,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../packages/engine/headless
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -1036,15 +1042,9 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../../packages/mvs/builder
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../packages/plugin/headless
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/video-export-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/video-export
@@ -1141,9 +1141,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
-      '@molstar/plugin':
+      '@molstar/engine':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
+        version: link:../../packages/engine/core
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -1224,18 +1224,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -1267,6 +1267,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -1279,12 +1282,9 @@ importers:
       '@molstar/model-archive-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/model-archive
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -1319,6 +1319,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -1331,12 +1334,9 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/pdbe
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -1362,6 +1362,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -1371,9 +1374,6 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../packages/plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -1402,15 +1402,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../packages/plugin/core
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -1458,6 +1458,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../packages/engine/headless
       '@molstar/geo-export-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/geo-export
@@ -1467,15 +1473,9 @@ importers:
       '@molstar/io':
         specifier: workspace:^
         version: link:../../packages/io
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../packages/plugin/headless
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@types/argparse':
         specifier: 'catalog:'
         version: 2.0.17
@@ -1501,6 +1501,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/io':
         specifier: workspace:^
         version: link:../../packages/io
@@ -1513,12 +1516,9 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../../packages/mvs/builder
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -1538,12 +1538,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
-      '@molstar/plugin':
+      '@molstar/engine':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-headless':
+        version: link:../../packages/engine/core
+      '@molstar/engine-headless':
         specifier: workspace:^
-        version: link:../../packages/plugin/headless
+        version: link:../../packages/engine/headless
       '@types/argparse':
         specifier: 'catalog:'
         version: 2.0.17
@@ -1578,6 +1578,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -1590,12 +1593,9 @@ importers:
       '@molstar/mvs':
         specifier: workspace:^
         version: link:../../packages/mvs/runtime
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -1627,6 +1627,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/io':
         specifier: workspace:^
         version: link:../../packages/io
@@ -1639,12 +1642,9 @@ importers:
       '@molstar/mvs':
         specifier: workspace:^
         version: link:../../packages/mvs/runtime
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -1679,15 +1679,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -1716,9 +1716,9 @@ importers:
       '@molstar/mvs-stories':
         specifier: workspace:^
         version: link:../../apps/mvs-stories
-      '@molstar/plugin-ui':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -1753,18 +1753,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -1796,6 +1796,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
@@ -1805,21 +1808,18 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../../packages/mvs/builder
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-extension':
-        specifier: workspace:^
-        version: link:../../packages/extensions/plugin
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
       '@molstar/viewer-v5':
         specifier: workspace:^
         version: link:../../apps/viewer
+      '@molstar/viewer-v5-api':
+        specifier: workspace:^
+        version: link:../../packages/extensions/viewer-v5-api
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -1854,12 +1854,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
-      '@molstar/plugin':
+      '@molstar/engine':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
+        version: link:../../packages/engine/core
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -1898,18 +1898,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../packages/plugin/ui
+        version: link:../../packages/plugin-v5/ui
       '@molstar/volume-tools-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/volume-tools
@@ -1970,6 +1970,101 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  packages/engine/core:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../core
+      '@molstar/graphics':
+        specifier: workspace:^
+        version: link:../../graphics
+      '@molstar/io':
+        specifier: workspace:^
+        version: link:../../io
+      '@molstar/model':
+        specifier: workspace:^
+        version: link:../../model
+      '@molstar/query-language':
+        specifier: workspace:^
+        version: link:../../query-language
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      immutable:
+        specifier: 'catalog:'
+        version: 5.1.9
+      rxjs:
+        specifier: 'catalog:'
+        version: 7.8.2
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:^
+        version: link:../../../test-harness
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/engine/headless:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../core
+      '@molstar/graphics':
+        specifier: workspace:^
+        version: link:../../graphics
+      '@types/gl':
+        specifier: 'catalog:'
+        version: 6.0.5
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/pngjs':
+        specifier: 'catalog:'
+        version: 6.0.5
+      rxjs:
+        specifier: 'catalog:'
+        version: 7.8.2
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@molstar/geo-export-extension':
+        specifier: workspace:^
+        version: link:../../extensions/geo-export
+      '@molstar/io':
+        specifier: workspace:^
+        version: link:../../io
+      '@molstar/model':
+        specifier: workspace:^
+        version: link:../../model
+      '@molstar/plugin-ui-v5':
+        specifier: workspace:^
+        version: link:../../plugin-v5/ui
+      '@molstar/screen-effects-extension':
+        specifier: workspace:^
+        version: link:../../extensions/screen-effects
+      '@molstar/shader-backgrounds-extension':
+        specifier: workspace:^
+        version: link:../../extensions/shader-backgrounds
+      '@molstar/test-harness':
+        specifier: workspace:^
+        version: link:../../../test-harness
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   packages/extensions/alpha-orbitals:
     dependencies:
       tslib:
@@ -1979,15 +2074,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2007,15 +2102,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2047,18 +2142,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2093,9 +2188,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
-      '@molstar/plugin':
+      '@molstar/engine':
         specifier: workspace:^
-        version: link:../../plugin/core
+        version: link:../../engine/core
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -2118,15 +2213,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/io':
         specifier: workspace:^
         version: link:../../io
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2143,15 +2238,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2183,12 +2278,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -2220,6 +2315,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2229,9 +2327,6 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -2254,6 +2349,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2263,9 +2361,6 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2294,18 +2389,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/io':
         specifier: workspace:^
         version: link:../../io
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -2328,15 +2423,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2356,15 +2451,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/io':
         specifier: workspace:^
         version: link:../../io
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2387,6 +2482,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2396,12 +2494,9 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -2439,6 +2534,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2448,9 +2546,6 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2476,6 +2571,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2485,12 +2583,9 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2531,18 +2626,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/io':
         specifier: workspace:^
         version: link:../../io
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2565,6 +2660,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2574,9 +2672,6 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2593,49 +2688,6 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  packages/extensions/plugin:
-    dependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.31
-      tslib:
-        specifier: 'catalog:'
-        version: 2.8.1
-    devDependencies:
-      '@molstar/core':
-        specifier: workspace:^
-        version: link:../../core
-      '@molstar/model':
-        specifier: workspace:^
-        version: link:../../model
-      '@molstar/mvs':
-        specifier: workspace:^
-        version: link:../../mvs/runtime
-      '@molstar/mvs-builder':
-        specifier: workspace:^
-        version: link:../../mvs/builder
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
-      '@types/node':
-        specifier: 22.20.1
-        version: 22.20.1
-      '@types/webxr':
-        specifier: 'catalog:'
-        version: 0.5.24
-      react:
-        specifier: 'catalog:'
-        version: 18.3.1
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
   packages/extensions/rcsb:
     dependencies:
       tslib:
@@ -2645,15 +2697,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2682,6 +2734,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2691,9 +2746,6 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -2722,12 +2774,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2747,12 +2799,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2781,18 +2833,18 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../engine/headless
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../plugin/headless
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -2811,6 +2863,49 @@ importers:
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/extensions/viewer-v5-api:
+    dependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.31
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@molstar/core':
+        specifier: workspace:^
+        version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
+      '@molstar/model':
+        specifier: workspace:^
+        version: link:../../model
+      '@molstar/mvs':
+        specifier: workspace:^
+        version: link:../../mvs/runtime
+      '@molstar/mvs-builder':
+        specifier: workspace:^
+        version: link:../../mvs/builder
+      '@molstar/plugin-ui-v5':
+        specifier: workspace:^
+        version: link:../../plugin-v5/ui
+      '@molstar/query-language':
+        specifier: workspace:^
+        version: link:../../query-language
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -2843,15 +2938,15 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2883,6 +2978,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -2892,12 +2990,9 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2920,12 +3015,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -2951,12 +3046,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
-      '@molstar/plugin':
+      '@molstar/engine':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-ui':
+        version: link:../../engine/core
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@molstar/struct-plugin':
         specifier: workspace:^
         version: link:../../struct/plugin
@@ -3096,6 +3191,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -3108,9 +3206,6 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../builder
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -3134,115 +3229,20 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  packages/plugin/core:
+  packages/plugin-v5/ui:
     dependencies:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
-      '@molstar/graphics':
+      '@molstar/engine':
         specifier: workspace:^
-        version: link:../../graphics
-      '@molstar/io':
-        specifier: workspace:^
-        version: link:../../io
-      '@molstar/model':
-        specifier: workspace:^
-        version: link:../../model
-      '@molstar/query-language':
-        specifier: workspace:^
-        version: link:../../query-language
-      '@types/webxr':
-        specifier: 'catalog:'
-        version: 0.5.24
-      immutable:
-        specifier: 'catalog:'
-        version: 5.1.9
-      rxjs:
-        specifier: 'catalog:'
-        version: 7.8.2
-      tslib:
-        specifier: 'catalog:'
-        version: 2.8.1
-    devDependencies:
-      '@molstar/test-harness':
-        specifier: workspace:^
-        version: link:../../../test-harness
-      '@types/node':
-        specifier: 22.20.1
-        version: 22.20.1
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
-  packages/plugin/headless:
-    dependencies:
-      '@molstar/core':
-        specifier: workspace:^
-        version: link:../../core
-      '@molstar/graphics':
-        specifier: workspace:^
-        version: link:../../graphics
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../core
-      '@types/gl':
-        specifier: 'catalog:'
-        version: 6.0.5
-      '@types/node':
-        specifier: 22.20.1
-        version: 22.20.1
-      '@types/pngjs':
-        specifier: 'catalog:'
-        version: 6.0.5
-      rxjs:
-        specifier: 'catalog:'
-        version: 7.8.2
-      tslib:
-        specifier: 'catalog:'
-        version: 2.8.1
-    devDependencies:
-      '@molstar/geo-export-extension':
-        specifier: workspace:^
-        version: link:../../extensions/geo-export
-      '@molstar/io':
-        specifier: workspace:^
-        version: link:../../io
-      '@molstar/model':
-        specifier: workspace:^
-        version: link:../../model
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../ui
-      '@molstar/screen-effects-extension':
-        specifier: workspace:^
-        version: link:../../extensions/screen-effects
-      '@molstar/shader-backgrounds-extension':
-        specifier: workspace:^
-        version: link:../../extensions/shader-backgrounds
-      '@molstar/test-harness':
-        specifier: workspace:^
-        version: link:../../../test-harness
-      '@types/webxr':
-        specifier: 'catalog:'
-        version: 0.5.24
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
-  packages/plugin/ui:
-    dependencies:
-      '@molstar/core':
-        specifier: workspace:^
-        version: link:../../core
+        version: link:../../engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/model':
         specifier: workspace:^
         version: link:../../model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../core
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -3466,6 +3466,12 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../engine/headless
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
@@ -3478,12 +3484,6 @@ importers:
       '@molstar/mvs':
         specifier: workspace:^
         version: link:../../mvs/runtime
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../plugin/headless
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -3542,6 +3542,12 @@ importers:
       '@molstar/dnatco-extension':
         specifier: workspace:^
         version: link:../../extensions/dnatco
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../engine/core
+      '@molstar/engine-headless':
+        specifier: workspace:^
+        version: link:../../engine/headless
       '@molstar/g3d-extension':
         specifier: workspace:^
         version: link:../../extensions/g3d
@@ -3569,15 +3575,9 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../../extensions/pdbe
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../../plugin/core
-      '@molstar/plugin-headless':
-        specifier: workspace:^
-        version: link:../../plugin/headless
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../../plugin/ui
+        version: link:../../plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../query-language
@@ -3722,6 +3722,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../packages/graphics
@@ -3734,9 +3737,6 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../packages/extensions/pdbe
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../packages/plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../packages/query-language
@@ -3817,6 +3817,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -3826,9 +3829,6 @@ importers:
       '@molstar/model':
         specifier: workspace:^
         version: link:../../packages/model
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../packages/plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -3872,6 +3872,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine/core
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../packages/graphics
@@ -3884,9 +3887,6 @@ importers:
       '@molstar/pdbe-extension':
         specifier: workspace:^
         version: link:../../packages/extensions/pdbe
-      '@molstar/plugin':
-        specifier: workspace:^
-        version: link:../../packages/plugin/core
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
@@ -4086,6 +4086,9 @@ importers:
       '@molstar/core':
         specifier: workspace:^
         version: link:../packages/core
+      '@molstar/engine':
+        specifier: workspace:^
+        version: link:../packages/engine/core
       '@molstar/geo-export-extension':
         specifier: workspace:^
         version: link:../packages/extensions/geo-export
@@ -4104,12 +4107,9 @@ importers:
       '@molstar/mvs-builder':
         specifier: workspace:^
         version: link:../packages/mvs/builder
-      '@molstar/plugin':
+      '@molstar/plugin-ui-v5':
         specifier: workspace:^
-        version: link:../packages/plugin/core
-      '@molstar/plugin-ui':
-        specifier: workspace:^
-        version: link:../packages/plugin/ui
+        version: link:../packages/plugin-v5/ui
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../packages/query-language
@@ -4129,9 +4129,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
-      '@molstar/plugin-headless':
+      '@molstar/engine-headless':
         specifier: workspace:^
-        version: link:../packages/plugin/headless
+        version: link:../packages/engine/headless
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1

@@ -1,12 +1,13 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Michal Malý <michal.maly@ibt.cas.cz>
  * @author Jiří Černý <jiri.cerny@ibt.cas.cz>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ConfalPyramidsPreset } from '@molstar/dnatco-extension/confal-pyramids/behavior';
 import { ConfalPyramidsColorThemeProvider } from '@molstar/dnatco-extension/confal-pyramids/color';

@@ -12,7 +12,7 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 | `storage` | `memoryStorage()`: in memory for the run (`keepsBetweenVisits: false`), values copied in and out as JSON                                                                                                                 |
 | `clock`   | `manualClock()`: `now` is `performance.now()` (`{ now: 'frame' }`: the frame time); frame time starts at 0 and moves only by `step(ms)`, which runs the frames asked for before it, once each                            |
 | `files`   | `bytesFileSink()`: `save` resolves with the file, nothing is written                                                                                                                                                     |
-| `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/plugin-headless` and the native `gl` only when a view attaches                                                                                              |
+| `canvas`  | none; `headlessCanvasHost()` on request, importing `@molstar/engine-headless` and the native `gl` only when a view attaches                                                                                              |
 | `media`   | none: `audio.*` is blocked, `struct.audio.unsupported` (EC-366); the DOM host's plays through an `HTMLAudioElement` (plugin › Models › Audio)                                                                            |
 
 - **The clock drives the engine's loop** (`EngineLoop`): a frame asked for runs the loop's `tick` at the clock's frame

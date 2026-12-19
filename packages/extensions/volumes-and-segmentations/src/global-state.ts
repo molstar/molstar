@@ -1,13 +1,14 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { BehaviorSubject } from 'rxjs';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { PluginContext } from '@molstar/engine/context';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { VolsegEntry } from '@molstar/volumes-and-segmentations-extension/entry-root';
 import { isDefined } from '@molstar/volumes-and-segmentations-extension/helpers';

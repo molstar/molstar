@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -7,7 +7,7 @@
 import { OrderedSet } from '@molstar/core/data/int';
 import { Loci } from '@molstar/model/model/loci';
 import { ShapeGroup } from '@molstar/model/model/shape';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { StateObjectSelector, StateTree } from '@molstar/core/state';
 import type { MVSPrimitiveShapeSourceData } from '@molstar/mvs/components/primitives';
 import type { Snapshot } from '@molstar/mvs-builder/mvs-data';

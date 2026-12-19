@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import { setFSModule } from '@molstar/core/util/data-source';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec, type PluginRegistryEntry } from '@molstar/plugin/spec';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginSpec, type PluginRegistryEntry } from '@molstar/engine/spec';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import {
   MVSRepresentationParams,

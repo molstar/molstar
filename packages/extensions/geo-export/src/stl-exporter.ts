@@ -3,12 +3,13 @@
  *
  * @author Sukolsak Sakshuwong <sukolsak@stanford.edu>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { asciiWrite } from '@molstar/io/common/ascii';
 import { Box3D } from '@molstar/core/math/geometry';
 import { Vec3, Mat4 } from '@molstar/core/math/linear-algebra';
-import { PLUGIN_VERSION } from '@molstar/plugin/version';
+import { PLUGIN_VERSION } from '@molstar/engine/version';
 import { RuntimeContext } from '@molstar/core/task';
 import { MeshExporter, type AddMeshInput } from '@molstar/geo-export-extension/mesh-exporter';
 import { getInstanceMatricesById } from '@molstar/graphics/geo/geometry/transform-data';

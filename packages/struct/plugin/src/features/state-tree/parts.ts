@@ -10,7 +10,7 @@
 
 import { type StateAction, type StateObject, StateTransform, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import { cellOf } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';

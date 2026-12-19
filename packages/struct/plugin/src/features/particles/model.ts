@@ -12,7 +12,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { StateObjectCell } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import type { DataConfig } from '../../load/config.js';
 import { entryServers, fileOf, serverOf } from '../../load/entries.js';

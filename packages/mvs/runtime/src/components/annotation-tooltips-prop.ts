@@ -2,6 +2,7 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
@@ -9,7 +10,7 @@ import { CustomStructureProperty } from '@molstar/model/props/common/custom-stru
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { Loci } from '@molstar/model/model/loci';
 import { Structure, StructureElement } from '@molstar/model/model/structure';
-import type { LociLabelProvider } from '@molstar/plugin/state/manager/loci-label';
+import type { LociLabelProvider } from '@molstar/engine/state/manager/loci-label';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { FormatTemplate } from '@molstar/core/util/string-format';
 import { filterDefined } from '@molstar/mvs/helpers/utils';

@@ -14,17 +14,17 @@ import { ComponentBond } from '@molstar/model/formats/structure/property/bonds/c
 import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
 import type { Model } from '@molstar/model/model/structure/model';
 import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
-import { TrajectoryFromMmCif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import type { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
+import { TrajectoryFromMmCif } from '@molstar/engine/state/formats/trajectory/mmcif';
+import type { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import {
   CustomModelProperties,
   CustomStructureProperties,
   ModelFromTrajectory,
   StructureFromModel,
-} from '@molstar/plugin/state/transforms/structure/hierarchy';
+} from '@molstar/engine/state/transforms/structure/hierarchy';
 import {
   CommonPresetParams,
   component,

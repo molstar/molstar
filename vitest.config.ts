@@ -49,7 +49,7 @@ const tags = [
 // lane imports every file: helpers tag its tests (`itWithin`), and it runs nightly.
 const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
 // a DOM environment (jsdom, happy-dom): its files share workers apart from the Node files
-// The door to Dawn (the `webgpu` module): `@molstar/plugin-headless`'s test helpers, or the module loaded by name. Only
+// The door to Dawn (the `webgpu` module): `@molstar/engine-headless`'s test helpers, or the module loaded by name. Only
 // a file that names one can hold a headless WebGPU test, so `--mode webgpu` (CI's WebGPU job, rendered on the CPU)
 // imports those files alone: every other file runs the same with and without Dawn, and already in the other jobs.
 const Dawn = /webgpu-(?:module|plugin)\.js['"]|\b(?:import|resolve)\(\s*['"]webgpu['"]/;

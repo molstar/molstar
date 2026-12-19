@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginCommands } from '@molstar/plugin/commands';
+import { PluginCommands } from '@molstar/engine/commands';
 
 let names: Map<string, string> | undefined;
 

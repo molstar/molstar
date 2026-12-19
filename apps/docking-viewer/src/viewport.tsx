@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { InteractionsRepresentationProvider } from '@molstar/graphics/props/computed/representations/interactions';
@@ -9,19 +10,19 @@ import { InteractionTypeColorThemeProvider } from '@molstar/graphics/props/compu
 import {
   presetStaticComponent,
   StructureRepresentationPresetProvider,
-} from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { StructureSelectionQuery } from '@molstar/plugin/state/queries/structure/query';
-import { ligand } from '@molstar/plugin/state/queries/structure/type';
-import type { StructureRef } from '@molstar/plugin/state/manager/structure/hierarchy-state';
-import { PluginUIComponent } from '@molstar/plugin-ui/base';
-import { LociLabels } from '@molstar/plugin-ui/controls';
-import { Button } from '@molstar/plugin-ui/controls/common';
-import { BackgroundTaskProgress } from '@molstar/plugin-ui/task';
-import { Toasts } from '@molstar/plugin-ui/toast';
-import { Viewport, ViewportControls } from '@molstar/plugin-ui/viewport';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginContext } from '@molstar/plugin/context';
+} from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { StructureSelectionQuery } from '@molstar/engine/state/queries/structure/query';
+import { ligand } from '@molstar/engine/state/queries/structure/type';
+import type { StructureRef } from '@molstar/engine/state/manager/structure/hierarchy-state';
+import { PluginUIComponent } from '@molstar/plugin-ui-v5/base';
+import { LociLabels } from '@molstar/plugin-ui-v5/controls';
+import { Button } from '@molstar/plugin-ui-v5/controls/common';
+import { BackgroundTaskProgress } from '@molstar/plugin-ui-v5/task';
+import { Toasts } from '@molstar/plugin-ui-v5/toast';
+import { Viewport, ViewportControls } from '@molstar/plugin-ui-v5/viewport';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginContext } from '@molstar/engine/context';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { StateObjectRef } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';

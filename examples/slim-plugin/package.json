@@ -32,8 +32,8 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:^",
-    "@molstar/plugin": "workspace:^",
-    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {

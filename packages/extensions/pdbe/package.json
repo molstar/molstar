@@ -48,7 +48,7 @@
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@molstar/query-language": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@types/node": "catalog:",
@@ -60,7 +60,7 @@
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
-    "@molstar/plugin": "workspace:^",
+    "@molstar/engine": "workspace:^",
     "@molstar/query-language": "workspace:^",
     "@molstar/struct-plugin": "workspace:^"
   },
