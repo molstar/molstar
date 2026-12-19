@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Tadej Satler <tadej.satler@gmail.com>
  */
 
 import { getItemIndices, isItemIndexing } from '../quad-indices.js';
@@ -797,6 +798,8 @@ export function createRenderItem<T extends string>(
       }
 
       const program = programs[variant];
+      // a program made after the frame's readiness check (e.g. a define changed by an update inside the frame)
+      if (!program.isReady()) program.finalize(true);
       // a program that failed to link never draws (a runtime program's errors are its status, `getProgramStatus`)
       if (program.getErrors()) return;
       if (globals) asWebGLGlobalBindings(globals).apply(program);
