@@ -102,7 +102,7 @@ Line numbers are `master` at `81016e152`.
 
 ### Shell parts, tips and rows of a canvas app
 
-Line numbers are `master` at `e6918d9ee`.
+Line numbers are `master` at `e6918d9ee` (N59, N60: `e420b11ea`).
 
 | # | Need | Evidence | Stands | Work |
 |---|---|---|---|---|
@@ -116,4 +116,6 @@ Line numbers are `master` at `e6918d9ee`.
 | N55 | **An over view of a size**, the content outside it neither dimmed nor covered. | `shell/region-view.tsx:155`; `shell.module.css` `.overView` | missing | `slice-10` |
 | N56 | **A `show` picks the compact sheet's view** whatever the layout. | `shell/compact-view.tsx:56`: picks on the open docked views' change | missing | `slice-10` |
 | N57 | **A rested group's view leaves the compact sheet.** | `shell/compact-view.tsx:63`: `shown` reads no fold | missing | `slice-10` |
-| N58 | **A side column's head that rests alone**, its lower groups open. | `shell/folds.ts:86`: the head's fold is the column's | missing | moved out of `slice-10` (a design first) |
+| N58 | **A side column's head that rests alone**, its lower groups open. | `shell/folds.ts:86`: the head's fold is the column's | missing | moved out of `slice-10` (a design first); `slice-11` |
+| N59 | **A tool's drag hands on every sample**, with its time: the coalesced ones and the slop's. | `stage/stage-tools.ts:32`: `StagePointer`, one point a move | missing | `slice-11` |
+| N60 | **A pane beside the content as tall as its content**, the rest of its side the content's. | `shell/region-sizing.ts`: a node sized along its split only | missing | `slice-11` (a design first) |

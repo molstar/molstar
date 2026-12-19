@@ -23,6 +23,8 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 - `slice-9`, at its Gate 0 (`execution/slice-9/plan.md`): small gaps of shared parts (N32–N39).
 - `slice-10`, built on its lane (`execution/slice-10/plan.md`): small gaps of a canvas app's shell parts (N48–N57);
   N58 moved out (a design first).
+- `slice-11`, on its lane (`execution/slice-11/plan.md`): a tool's drag with every sample (N59, built); a pane beside
+  the content as tall as its content (N60) and a column's head that rests alone (N58), designed and mocked, at Gate 1.
 - Carried: slice-7's carried items (a vector's axis names, an open band's cost a splitter frame) are in
   `execution/slice-7/fixes.md` (Carried).
 
