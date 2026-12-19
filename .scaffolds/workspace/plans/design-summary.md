@@ -20,7 +20,7 @@ Use a pnpm workspace with one release version across public packages.
 | `@molstar/plugin-headless`              | Reusable Node headless context, screenshots, and output handling                 |
 | `@molstar/mvs-builder` / `@molstar/mvs` | Standalone MVS builder / Mol* runtime                                            |
 | `@molstar/<name>-extension`             | Extensions and their dependencies                                                |
-| `@molstar/viewer`                       | Published Viewer API and app                                                     |
+| `@molstar/viewer-v5`                       | Published Viewer API and app                                                     |
 | `@molstar/<name>-cli`                   | Command-focused packages, including `mvs-render-cli` and `migrate-6-cli`         |
 | `@molstar/<name>-server`                | Server packages and their related commands                                       |
 | `molstar`                               | Viewer and MVS Stories CDN apps, retaining paths and browser APIs                |

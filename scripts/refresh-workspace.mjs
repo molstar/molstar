@@ -1,4 +1,6 @@
-/** Refresh the compact export/dependency inventory after ownership changes. */
+/** Refresh the compact export/dependency inventory after ownership changes.
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 // AST inspection only; builds and declaration checks use the native TypeScript 7 CLI.
@@ -63,7 +65,7 @@ for (const pkg of packages) {
   }
   if (pkg.name === '@molstar/core') exports['./task'] = exports['./task/index'];
   if (pkg.name === '@molstar/plugin') exports['.'] = exports['./context'];
-  if (pkg.name === '@molstar/viewer') exports['.'] = exports['./app'];
+  if (pkg.name === '@molstar/viewer-v5') exports['.'] = exports['./app'];
   if (pkg.name === '@molstar/mvs-builder') exports['.'] = exports['./mvs-data'];
   if (pkg.name === '@molstar/plugin-headless') exports['.'] = exports['./context'];
   const deps = Object.fromEntries(Object.entries(manifest.dependencies ?? {}).filter(([n]) => !byName.has(n)));

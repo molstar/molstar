@@ -39,7 +39,7 @@
     "@molstar/plugin": "workspace:^",
     "@molstar/plugin-ui": "workspace:^",
     "@molstar/query-language": "workspace:^",
-    "@molstar/viewer": "workspace:^",
+    "@molstar/viewer-v5": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "tslib": "catalog:"

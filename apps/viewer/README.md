@@ -1,15 +1,16 @@
-# @molstar/viewer
+# @molstar/viewer-v5
 
-The Mol* Viewer app: the classic viewer and its Viewer API for embedding in web pages
+The classic Mol* Viewer (the v5 app on v6 packages) and its Viewer API for embedding in web pages
 
 The Mol* Viewer application and its `Viewer` API, composed from the plugin, its React UI and the built-in extensions. It
 exports the library (`lib`), extensions, app and presets modules. Web developers embed it, or use the `molstar`
-distribution for ready-made browser bundles.
+distribution for ready-made browser bundles. It is named `-v5` because Struct\* (`@molstar/struct-viewer`) is the v6
+viewer.
 
 ## Install
 
 ```sh
-npm install @molstar/viewer@dev
+npm install @molstar/viewer-v5@dev
 ```
 
 ## About

@@ -17,7 +17,7 @@ import { ChromaticAberrationEffect, MotionBlurEffect, ScreenEffects } from '@mol
 import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { getCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
-import { createViewerRegistry } from '@molstar/viewer/registry';
+import { createViewerRegistry } from '@molstar/viewer-v5/registry';
 
 const mmcif = DefaultFormats.formats!.find((f) => f.name === 'mmcif')!;
 

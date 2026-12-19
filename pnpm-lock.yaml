@@ -1288,7 +1288,7 @@ importers:
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
-      '@molstar/viewer':
+      '@molstar/viewer-v5':
         specifier: workspace:^
         version: link:../../apps/viewer
       '@types/react':
@@ -1817,7 +1817,7 @@ importers:
       '@molstar/query-language':
         specifier: workspace:^
         version: link:../../packages/query-language
-      '@molstar/viewer':
+      '@molstar/viewer-v5':
         specifier: workspace:^
         version: link:../../apps/viewer
       '@types/react':

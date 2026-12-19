@@ -15,7 +15,7 @@ import { PluginCanvas } from '@molstar/plugin-extension/react';
 import { Plugin } from '@molstar/plugin-ui/plugin';
 import '@molstar/plugin-ui/skin/light.scss';
 import './index.html';
-import { createViewerSpec } from '@molstar/viewer/plugin-spec';
+import { createViewerSpec } from '@molstar/viewer-v5/plugin-spec';
 import { PluginViewModel } from '@molstar/plugin-extension/view-model';
 import { MVSData } from '@molstar/mvs';
 import { MolViewSpecBehavior } from '@molstar/mvs/behavior';

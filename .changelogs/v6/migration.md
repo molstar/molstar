@@ -143,10 +143,10 @@ module; the `StateTransforms.<Namespace>.<Name>` keys in `migration-symbols.json
 | `StateTransforms.Volume.VolumeFromCcp4`                    | `@molstar/plugin/state/formats/volume/ccp4`                 |
 
 The classic Viewer global `molstar.lib.plugin.StateTransforms` keeps its shape (the same seven namespaces and 120
-members). It is now an app-level object in `@molstar/viewer/state-transforms` for classic-script pages that cannot
+members). It is now an app-level object in `@molstar/viewer-v5/state-transforms` for classic-script pages that cannot
 import leaf modules. The `StateTransforms` type alias (`typeof` the facade) is gone with the facade. Neither
-`@molstar/viewer/lib` nor `@molstar/viewer/state-transforms` exports a `StateTransforms` type by name; where the type is
-needed, use `typeof StateTransforms` imported from `@molstar/viewer/state-transforms`.
+`@molstar/viewer-v5/lib` nor `@molstar/viewer-v5/state-transforms` exports a `StateTransforms` type by name; where the
+type is needed, use `typeof StateTransforms` imported from `@molstar/viewer-v5/state-transforms`.
 
 #### Transform and format modules split
 

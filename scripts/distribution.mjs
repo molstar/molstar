@@ -193,7 +193,7 @@ const viewerEntryTsx = viewerEntry + 'x';
 const viewerSource = (await exists(viewerEntry)) ? viewerEntry : viewerEntryTsx;
 if (!(await exists(viewerSource))) throw new Error('Missing apps/viewer/src/app.ts(x) modular ESM entry');
 const entryPoints = [{ in: viewerSource, out: 'viewer' }];
-const importMap = { '@molstar/viewer': `${baseUrl}viewer.js` };
+const importMap = { '@molstar/viewer-v5': `${baseUrl}viewer.js` };
 for (const entry of supported) {
   const source = resolveExport(entry.pkg, entry.subpath);
   entryPoints.push({ in: source, out: entry.output });

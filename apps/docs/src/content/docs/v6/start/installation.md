@@ -39,7 +39,7 @@ The library is in layers, each depending only on the ones to its right:
 | `@molstar/query-language`                 | MolScript and the PyMOL, VMD and Jmol transpilers                                                           |
 | `@molstar/ui`                             | the shared UI of Struct\* and Seq\*: a small DOM runtime, the shell, components                             |
 | `@molstar/<name>-extension`               | extensions, e.g. `@molstar/pdbe-extension`, `@molstar/rcsb-extension`, `@molstar/video-export-extension`    |
-| `@molstar/viewer`                         | the Viewer app and its `Viewer` API                                                                         |
+| `@molstar/viewer-v5`                      | the classic (v5) Viewer app and its `Viewer` API                                                            |
 | `@molstar/struct-plugin`, `struct-viewer` | Struct\*: the headless structure plugin and its default UI ([Struct\* and Seq\*](/docs/v6/viewers/struct/)) |
 | `@molstar/seq-core`, `seq-viewer`         | Seq\*: the sequence view language and its viewer                                                            |
 | `@molstar/<name>-cli`, `<name>-server`    | command-line tools and servers ([CLIs](/docs/v6/library/headless/), [servers](/docs/v6/tools/servers/))     |

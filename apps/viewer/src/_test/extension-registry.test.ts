@@ -21,7 +21,7 @@ import type { StateAction, StateTransformer } from '@molstar/core/state';
 import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
 import { PluginContext } from '@molstar/plugin/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { createViewerRegistry } from '@molstar/viewer/registry';
+import { createViewerRegistry } from '@molstar/viewer-v5/registry';
 
 /**
  * The Viewer extensions whose behaviors register their providers (representations, themes, presets, selection

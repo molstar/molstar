@@ -165,7 +165,7 @@ independently bundling each package into copies of its shared dependencies.
 | `@molstar/mvs-builder`                           | Standalone schema, builder, serialization, validation, and validation/schema commands                     |
 | `@molstar/mvs`                                   | MVS loading, annotations, and plugin integration                                                          |
 | `@molstar/<name>-extension`                      | Individual extensions and their direct dependencies                                                       |
-| `@molstar/viewer`                                | Published Viewer API and application                                                                      |
+| `@molstar/viewer-v5`                                | Published Viewer API and application                                                                      |
 | `@molstar/<name>-cli` / `@molstar/<name>-server` | Supported commands and servers                                                                            |
 | `molstar`                                        | Assembled Viewer and MVS Stories CDN assets                                                               |
 

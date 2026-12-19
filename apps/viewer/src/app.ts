@@ -26,9 +26,9 @@ import { setCanvasStats } from '@molstar/plugin/util/canvas-stats';
 import { Color } from '@molstar/core/util/color';
 import { decodeColor } from '@molstar/core/util/color/utils';
 import '@molstar/core/util/polyfill';
-import { DefaultViewerOptions, type ViewerOptions } from '@molstar/viewer/options';
-import { createViewerSpec } from '@molstar/viewer/plugin-spec';
-import { ViewerAutoPreset } from '@molstar/viewer/presets';
+import { DefaultViewerOptions, type ViewerOptions } from '@molstar/viewer-v5/options';
+import { createViewerSpec } from '@molstar/viewer-v5/plugin-spec';
+import { ViewerAutoPreset } from '@molstar/viewer-v5/presets';
 
 export { PLUGIN_VERSION as version } from '@molstar/plugin/version';
 export {

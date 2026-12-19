@@ -25,7 +25,7 @@
       "private": true
     },
     {
-      "name": "@molstar/viewer",
+      "name": "@molstar/viewer-v5",
       "path": "apps/viewer",
       "kind": "app",
       "private": false

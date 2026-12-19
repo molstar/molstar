@@ -1,8 +1,8 @@
 {
-  "name": "@molstar/viewer",
+  "name": "@molstar/viewer-v5",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "The Mol* Viewer app: the classic viewer and its Viewer API for embedding in web pages",
+  "description": "The classic Mol* Viewer (the v5 app on v6 packages) and its Viewer API for embedding in web pages",
   "license": "MIT",
   "repository": {
     "type": "git",

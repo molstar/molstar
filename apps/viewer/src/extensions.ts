@@ -35,7 +35,7 @@ import * as MVSUtil from '@molstar/mvs/util';
 import { KinemageExtension } from '@molstar/kinemage-extension/behavior';
 import * as interactivity from '@molstar/plugin-extension/interactivity';
 import * as loaders from '@molstar/plugin-extension/loaders';
-import { ViewerPluginUIViewModel, ViewerPluginViewModel } from '@molstar/viewer/view-models';
+import { ViewerPluginUIViewModel, ViewerPluginViewModel } from '@molstar/viewer-v5/view-models';
 
 export const ExtensionMap = {
   // Mol* built-in extensions

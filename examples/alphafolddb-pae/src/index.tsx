@@ -1,11 +1,11 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { createRoot } from 'react-dom/client';
-import { Viewer } from '@molstar/viewer/app';
+import { Viewer } from '@molstar/viewer-v5/app';
 import { MAPairwiseScorePlot } from '@molstar/model-archive-extension/quality-assessment/pairwise/ui';
 import { QualityAssessment } from '@molstar/model-archive-extension/quality-assessment/prop';
 import { Model, type ResidueIndex } from '@molstar/model/model/structure';

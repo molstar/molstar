@@ -87,7 +87,7 @@ Keep recognizable subpaths, removing the `mol-` prefix. The table is the target 
 | `@molstar/mvs-builder`      | Standalone MolViewSpec schema, builder, serialization, and validation                                        |
 | `@molstar/mvs`              | MolViewSpec runtime, plugin behavior and registry entries, and loader                                        |
 | `@molstar/<name>-extension` | Individual extensions and their dependencies                                                                 |
-| `@molstar/viewer`           | Published Viewer API and app                                                                                 |
+| `@molstar/viewer-v5`           | Published Viewer API and app                                                                                 |
 | `@molstar/<name>-server`    | Model, volume, and plugin-state servers                                                                      |
 | `@molstar/<name>-cli`       | Command-focused packages: `mvs-render-cli`, `cif2bcif-cli`, `cifschema-cli`, and `migrate-6-cli`             |
 | `molstar`                   | Viewer and MVS Stories CDN apps at `build/viewer/` and `build/mvs-stories/`, with compatible script-tag APIs |
@@ -187,7 +187,7 @@ packages/
     runtime/                  # @molstar/mvs
   extensions/<name>/          # @molstar/<name>-extension
 apps/
-  viewer/                     # published @molstar/viewer
+  viewer/                     # published @molstar/viewer-v5
   docking-viewer/             # private workspace apps
   mesoscale-explorer/
   mvs-stories/
@@ -513,7 +513,7 @@ Other extensions become `@molstar/<name>-extension`. Each owns its direct depend
 entries/behaviors, and imports UI only when needed. Viewer dependencies and imports define its extension set; a smaller
 app declares and imports only its selected extensions.
 
-`@molstar/viewer` is published. Docking viewer, mesoscale explorer, MVS Stories, and examples remain private workspace
+`@molstar/viewer-v5` is published. Docking viewer, mesoscale explorer, MVS Stories, and examples remain private workspace
 app packages; the built MVS Stories app is nevertheless distributed through the root `molstar` package. Preserve that
 app's existing browser API. Moving parts of [MolViewStories](https://github.com/molstar/mol-view-stories) into a future
 `packages/mvs/stories` library needs a separate plan.
@@ -652,7 +652,7 @@ diagnostics, so there is no `keepNames` (it would add ~6%, 30 kB gzipped to an a
 ignores `minifyIdentifiers: false` beside `minify: true`, so the override the builds carried from #1542 never applied.
 
 ```text
-pnpm --filter @molstar/viewer dev
+pnpm --filter @molstar/viewer-v5 dev
 pnpm -r --filter "./apps/**" --filter "./examples/**" build
 ```
 
@@ -740,7 +740,7 @@ export-map entries as well as prefix rewrites.
 | `StateTransforms`                                                        | Individual transformer imports from defining modules                                       |
 | `molstar/lib/extensions/mvs`                                             | `@molstar/mvs` for runtime; `@molstar/mvs-builder` for builder/schema APIs                 |
 | `molstar/lib/extensions/<name>`                                          | `@molstar/<name>-extension`                                                                |
-| `molstar/lib/apps/viewer/app`                                            | `@molstar/viewer`                                                                          |
+| `molstar/lib/apps/viewer/app`                                            | `@molstar/viewer-v5`                                                                          |
 
 ### 9.2 Migration tool
 

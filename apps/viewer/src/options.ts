@@ -14,7 +14,7 @@ import type { GraphicsBackendChoice } from '@molstar/plugin/util/graphics-backen
 import type { PluginLayoutControlsDisplay } from '@molstar/plugin/layout';
 import '@molstar/core/util/polyfill';
 import { ObjectKeys } from '@molstar/core/util/type-helpers';
-import { ExtensionMap } from '@molstar/viewer/extensions';
+import { ExtensionMap } from '@molstar/viewer-v5/extensions';
 
 const CustomFormats: [string, DataFormatProvider.Unnamed][] = [[G3dProvider.name, G3dProvider]];
 

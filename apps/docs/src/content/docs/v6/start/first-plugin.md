@@ -30,11 +30,11 @@ await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
 `DefaultPluginUISpec()` brings every built-in format, representation and theme. To list only what your app uses, see
 [Plugin composition](/docs/v6/library/plugin-composition/).
 
-The Viewer app is also a package, `@molstar/viewer`, with the same `Viewer.create` API as in v5. Install
-`@molstar/plugin-ui` next to it for the skin:
+The classic Viewer app is also a package, `@molstar/viewer-v5`, with the same `Viewer.create` API as in v5 (the v6
+viewer is Struct\*, `@molstar/struct-viewer`). Install `@molstar/plugin-ui` next to it for the skin:
 
 ```ts
-import { Viewer } from '@molstar/viewer';
+import { Viewer } from '@molstar/viewer-v5';
 import '@molstar/plugin-ui/skin/light.css';
 
 const viewer = await Viewer.create('app', { layoutIsExpanded: false });
