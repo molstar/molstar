@@ -65,7 +65,7 @@ import {
 
 export { blockPlaceText, type NavigatorHit, NavigatorWindow, navigatorBox, windowText } from './navigator-parts.js';
 
-// A navigator (_spec/README.md "Render", Navigators): one part over a section's axis, its rows or both, drawing its
+// A navigator (_spec/render-layout.md "Render", Navigators): one part over a section's axis, its rows or both, drawing its
 // system whole (the fit window, in the bound section's display order) through the layout interface, as a view of its
 // own over the spec's data (a section of the bound section's tracks small, a chromosome's bands, the rows summarized),
 // and over it the bound sections' windows: each section's viewport carried along the path from its system to the
@@ -775,7 +775,7 @@ export class NavigatorBase {
   }
 
   /**
-   * Over blocks (_spec/README.md "Render", Navigators): the bound section's window in the picture's units (identity
+   * Over blocks (_spec/render-layout.md "Render", Navigators): the bound section's window in the picture's units (identity
    * where the block lists are equal, else by its ends' places), its ends' systems and positions (what its text says),
    * the wash outside what the section reaches, and the zoom strip's span: the blocks the window touches, their hull.
    */

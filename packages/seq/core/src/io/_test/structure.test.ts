@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Seq io (_spec/README.md "Seq io"): a structure description read into the nodes molecules are read as, equal to the
+// Seq io (_spec/store.md "Seq io"): a structure description read into the nodes molecules are read as, equal to the
 // same nodes written by hand, valid by the language's rules, keyed and ordered by the data's identifiers (a chain
 // removed renames nothing; row order changes nothing), and a malformed or oversized description said within its
 // bounds, never thrown.
@@ -271,8 +271,8 @@ describe('units and their values', () => {
 
 describe('the configuration', () => {
   it('lists every limit in the Seq io table of _spec', () => {
-    const spec = readFileSync(fileURLToPath(new URL('../../../_spec/README.md', import.meta.url)), 'utf8');
-    const section = spec.slice(spec.indexOf('## Seq io'), spec.indexOf('## Resolve'));
+    const spec = readFileSync(fileURLToPath(new URL('../../../_spec/store.md', import.meta.url)), 'utf8');
+    const section = spec.slice(spec.indexOf('## Seq io'));
     for (const key of Object.keys(DefaultStructureLimits)) expect(section).toContain(`| \`limits.${key}\``);
   });
 });

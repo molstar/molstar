@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `search-matcher` registry entries (_spec/README.md "Context", Registry entries; "Search", Matchers): a matcher, or
+// The `search-matcher` registry entries (_spec/context.md "Context", Registry entries; "Search", Matchers): a matcher, or
 // one whose code loads on first use (the built-ins: a lazy chunk, so a composition that never searches loads none of
 // it). The built-ins are unnamespaced; an application's are `<id>:<name>`.
 

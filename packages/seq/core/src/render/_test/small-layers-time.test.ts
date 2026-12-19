@@ -10,7 +10,7 @@ import { itWithin } from '@molstar/test-harness/timing';
 import { conservation, P53, SecondaryRows, VariantRows } from './fixtures.js';
 import { settle } from './helpers.js';
 
-// A frame of each small layer at the fit view under the frame target (16 ms at 1440 CSS px and dpr 2; _spec/README.md
+// A frame of each small layer at the fit view under the frame target (16 ms at 1440 CSS px and dpr 2; _spec/render-layer-types.md
 // "Render", Layer types): in the quick lane the frame runs unbounded and its marks are counted, in the heavy lane it is
 // timed (the best of three runs). The draw and hover loops' allocations are the opt-in tier's (`frame.quick.ts`).
 

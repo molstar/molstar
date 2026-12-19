@@ -382,32 +382,32 @@ host's chrome).
 
 | Decision | Where |
 |---|---|
-| An extension is a descriptor (`SeqExtension`), given at composition beside the registry | core › Context › Extensions |
-| The viewer's descriptor (`SeqViewerExtension`: behaviors, commands, bindings, header actions) | viewer › Extensions |
-| What an extension may ship; no node kinds or data shapes | core › Context › Extensions |
-| Query forms and properties as registry entries, checked by role, no fallback | core › Composed |
-| Names namespaced by the descriptor's id; `seq` reserved; built-ins bare | core › Extensions › Names |
-| Registration: one error, nothing changed; counted; `requires` checked | core › Context › Extensions |
-| `viewer.extend(ext)` at run time and its undo; `retire` undoes it | viewer › Extensions |
-| A spec names an extension type in the built-in slot, with a `fallback` | core › A layer's `fallback` |
-| An extension's params: plain on its own type, a namespaced key on another's node | core › Params |
-| What a reader without it draws; one warning a namespace and view; a format runtime has no fallback | core › Layer kinds |
-| The same rule for a newer built-in type | core › Layer kinds |
-| The spec's `extensions` versions | core › The spec's `extensions` |
-| Registered late, drawn again (the type table's version in the key) | viewer › Extensions |
-| The contract an extension imports is one entry | core › Context › Extensions |
-| Hits are closed: an extension's `hit` adds no `HitTarget` | core › Targets are closed |
-| Layer words (`describe`, `summary`, `announce`); a binding scoped to its layer type | core › Words |
-| A binding scoped to an extension's layer type wins there | viewer › Scoped to a layer type |
+| An extension is a descriptor (`SeqExtension`), given at composition beside the registry | core/context › Context › Extensions |
+| The viewer's descriptor (`SeqViewerExtension`: behaviors, commands, bindings, header actions) | viewer/composition › Extensions |
+| What an extension may ship; no node kinds or data shapes | core/context › Context › Extensions |
+| Query forms and properties as registry entries, checked by role, no fallback | core/themes-and-queries › Composed |
+| Names namespaced by the descriptor's id; `seq` reserved; built-ins bare | core/language › Extensions › Names |
+| Registration: one error, nothing changed; counted; `requires` checked | core/context › Context › Extensions |
+| `viewer.extend(ext)` at run time and its undo; `retire` undoes it | viewer/composition › Extensions |
+| A spec names an extension type in the built-in slot, with a `fallback` | core/language › A layer's `fallback` |
+| An extension's params: plain on its own type, a namespaced key on another's node | core/language › Params |
+| What a reader without it draws; one warning a namespace and view; a format runtime has no fallback | core/resolve › Layer kinds |
+| The same rule for a newer built-in type | core/resolve › Layer kinds |
+| The spec's `extensions` versions | core/language › The spec's `extensions` |
+| Registered late, drawn again (the type table's version in the key) | viewer/composition › Extensions |
+| The contract an extension imports is one entry | core/context › Context › Extensions |
+| Hits are closed: an extension's `hit` adds no `HitTarget` | core/render-bridges › Targets are closed |
+| Layer words (`describe`, `summary`, `announce`); a binding scoped to its layer type | core/render-layer-types › Words |
+| A binding scoped to an extension's layer type wins there | viewer/behaviors › Scoped to a layer type |
 | Enough for the genome ring | ext-rondo › What it ships |
-| A navigator's picture is a registry entry; a reader without it draws `axis` | core › Pictures |
-| A picture is spec tracks, drawn by the navigator's renderer | core › Pictures |
-| The window stays the navigator's | core › The window stays the navigator's |
-| The window public: drawn by the library (`render/window.ts`) or by the host (`NavigatorModel`) | viewer › NavigatorModel |
-| A navigator over several systems | core › A navigator over blocks |
-| Legends' placement the host's; `of`, `omit`, `form`, `orient`, `maxItems`, `channels` | viewer › The Legend part's options |
-| Hiding has two owners; no session command hides a legend | viewer › The Legend part's options |
-| The compact form | viewer › The Legend part's options |
-| Editing stays the application's (commands) | viewer › The legend behavior's commands |
-| The export keeps `none`, `below`, `right` and the full form | core › Render › Export |
+| A navigator's picture is a registry entry; a reader without it draws `axis` | core/render-layout › Pictures |
+| A picture is spec tracks, drawn by the navigator's renderer | core/render-layout › Pictures |
+| The window stays the navigator's | core/render-layout › The window stays the navigator's |
+| The window public: drawn by the library (`render/window.ts`) or by the host (`NavigatorModel`) | viewer/models › NavigatorModel |
+| A navigator over several systems | core/render-layout › A navigator over blocks |
+| Legends' placement the host's; `of`, `omit`, `form`, `orient`, `maxItems`, `channels` | viewer/commands › The Legend part's options |
+| Hiding has two owners; no session command hides a legend | viewer/commands › The Legend part's options |
+| The compact form | viewer/commands › The Legend part's options |
+| Editing stays the application's (commands) | viewer/commands › The legend behavior's commands |
+| The export keeps `none`, `below`, `right` and the full form | core/render-rows › Export |
 | The CLI loading an extension by module path | design-only: rejected (a CLI host composes its own context) |

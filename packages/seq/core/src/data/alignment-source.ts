@@ -17,7 +17,7 @@ import {
 } from './protocol.js';
 import { SourceOpenError } from './seq-runtime.js';
 
-// An alignment held in memory as a source of the protocol (_spec/README.md "Data", Cells): its rows system (`rows`,
+// An alignment held in memory as a source of the protocol (_spec/data.md "Data", Cells): its rows system (`rows`,
 // a position a row in data order) answered as `cells` tiles, a tile's rows × every column; its columns system
 // (`columns`) declared for its length. Inline rows read through it (`alignment`); the file readers open their text into
 // the same (`openAlignment`).

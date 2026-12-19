@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The bounds as the viewer's composition holds them (_spec/README.md "Configuration"): items with the security
+// The bounds as the viewer's composition holds them (_spec/commands.md "Configuration"): items with the security
 // table's defaults, the patch's nesting check and the store's table bounds reading them.
 
 import { StoryPart } from '../story.js';

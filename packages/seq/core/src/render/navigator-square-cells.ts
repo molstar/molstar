@@ -16,7 +16,7 @@ import { Renderer, type RendererOptions } from './renderer.js';
 import type { TextMetrics } from './text.js';
 import type { SeqTokens } from './tokens.js';
 
-// A square's picture (_spec/README.md "Render", Navigators, The square, A picture's cells): when the navigator's
+// A square's picture (_spec/render-layout.md "Render", Navigators, The square, A picture's cells): when the navigator's
 // `content` names a registered picture whose track's layer type has `square`, the square lays that track out over the
 // assembly's blocks as a hidden section of its own (a renderer of its own over the viewer's store: the layer reads its
 // data as on any row, its wants the navigator's) and draws the type's cells over its lattice. Without one, or without a

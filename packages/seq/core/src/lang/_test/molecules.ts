@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Fixtures of the molecule kinds (_spec/README.md, Language, Molecules and complexes): a glycoprotein with a ligand,
+// Fixtures of the molecule kinds (_spec/language.md, Language, Molecules and complexes): a glycoprotein with a ligand,
 // written with every new param, and one misuse a `seq.lang.molecule.*`, `modified.*`, `unit.*`, `link.*` code.
 
 import type { Node } from '@molstar/core/repr/tree';

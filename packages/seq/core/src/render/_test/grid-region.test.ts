@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A grid read by region (_spec/README.md "Render", The grid layer: by region): store tiles drawn as image tiles at the
+// A grid read by region (_spec/render-bridges.md "Render", The grid layer: by region): store tiles drawn as image tiles at the
 // finest level whose bin is at least a device pixel, the mirror of a symmetric grid's served tile, a pending tile a
 // pending rect with nothing held under it and the coarser held tile once one is (EC-169, EC-223); a cell hit with its
 // bin (Default 4).

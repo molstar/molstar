@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seq-core/search (_spec/README.md "Search"): the matcher port, the kernels and `kernelMatcher`, the built-in
+// @molstar/seq-core/search (_spec/context.md "Search"): the matcher port, the kernels and `kernelMatcher`, the built-in
 // matchers, the bounds and the codes. Named re-exports only.
 
 export {

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The security codes and their coded error (`_spec/README.md`, Errors › Security): a refusal is an issue on its
+// The security codes and their coded error (`_spec/reporting.md`, Errors › Security): a refusal is an issue on its
 // source, never an exception to the person; inside a read it rejects with `SecurityRefusal`, which the load that
 // started the read turns into that issue.
 

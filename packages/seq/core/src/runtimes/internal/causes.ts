@@ -6,7 +6,7 @@
 
 import type { Issue } from '@molstar/core/repr/tree';
 
-// The causes a genome runtime's read met (_spec/README.md "Data", Genome runtimes' internals): one issue a cause, with
+// The causes a genome runtime's read met (_spec/data.md "Data", Genome runtimes' internals): one issue a cause, with
 // its count and its first ten places (EC-86), made by the format's own codes. Shared by the BED, GFF and VCF runtimes,
 // not published (`./runtimes/internal/*`).
 

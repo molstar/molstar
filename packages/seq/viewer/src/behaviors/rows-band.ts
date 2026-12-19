@@ -7,7 +7,7 @@
 import type { RangesLay, RowsLay, ViewLayout } from '@molstar/seq-core/render';
 import type { ViewModel } from '@molstar/seq-viewer/models';
 
-// A rows band's moves the `rows` and `cursor` behaviors share (_spec/README.md "Behaviors", Rows and Cursor): its
+// A rows band's moves the `rows` and `cursor` behaviors share (_spec/behaviors.md "Behaviors", Rows and Cursor): its
 // folds, kept with the row at its top, and its pages. Internal: not in the behaviors' entry.
 
 /** New folds on a band, the row at the band's top kept there (a fold above it moves it up, never off). */

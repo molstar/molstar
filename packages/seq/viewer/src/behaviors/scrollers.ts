@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The boxes that scroll under the one rail (_spec/README.md "Input", The one rail): a rows band (display rows), a lanes
+// The boxes that scroll under the one rail (_spec/behaviors.md "Input", The one rail): a rows band (display rows), a lanes
 // band (lanes), a section past its cap (px: a tracks section's viewport `top`, a text's anchor moved by px). One
 // interface the rail's gesture, the wheel and the keys drive, so each answers alike: its extent, its window, a set
 // clamped to its ends (the same floor and ceiling whatever moved it), a page, and what Esc puts back. Internal: not in

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seq-viewer/link-host (_spec/README.md "Host link"): the wiring between a viewer and a host's own objects
+// @molstar/seq-viewer/link-host (_spec/commands.md "Host link"): the wiring between a viewer and a host's own objects
 // through two maps the host gives (a Location to its targets and back): the viewer's hover, selection and jumps out as
 // the host's targets, the side's hover, selection and focus in. What it adds over the viewer's events is per link:
 // echoes never sent back, one selection message a frame, a stale hover dropped, a pending target sent again, the
@@ -54,7 +54,7 @@ export interface HostSide<T> {
   readonly signal?: AbortSignal;
 }
 
-/** The two maps between a Location and a host's targets, and the echo test by value (_spec/README.md "Host link"). */
+/** The two maps between a Location and a host's targets, and the echo test by value (_spec/commands.md "Host link"). */
 export interface HostMap<T> {
   /**
    * A non-empty Location as the host's target (one Location to any number of its objects: `T` an array or a set when
@@ -87,7 +87,7 @@ const out = (d: LinkDirection | undefined) => d === undefined || d === 'both' ||
 const inward = (d: LinkDirection | undefined) => d === undefined || d === 'both' || d === 'in';
 
 /**
- * Links a viewer to a host's side both ways through its map (_spec/README.md "Host link"); returns the disposer. The
+ * Links a viewer to a host's side both ways through its map (_spec/commands.md "Host link"); returns the disposer. The
  * disposer, the side's `signal` or the viewer retiring clears both ends once (`highlight(null)`, `select(null)` for the
  * directions sent, the link's hover dropped) and ends the link.
  */

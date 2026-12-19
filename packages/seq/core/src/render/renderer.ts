@@ -30,7 +30,7 @@ import type { TextMetrics } from './text.js';
 import type { SeqTokens } from './tokens.js';
 import { drawView, type HeldDomains, type LayoutInput, LayoutState, layoutView, type ViewLayout } from './tracks.js';
 
-// Frames keyed by what they read (_spec/README.md "Render", The key): the model's hash, the view, the size, the
+// Frames keyed by what they read (_spec/render-rows.md "Render", The key): the model's hash, the view, the size, the
 // viewport, the device pixel ratio, the token table's version, the text metrics' version, the overlay's version, whether
 // the view settled, the config, and the versions of the store entries the last layout read. An equal key reuses the
 // layout and the lists and redraws only the emphasis passes (a hover); anything else lays out again into the same
@@ -48,7 +48,7 @@ export interface RendererOptions {
   readonly text: TextMetrics;
   readonly config?: RenderConfig;
   /**
-   * The layer types it draws, by name: the composition's registry (_spec/README.md "Context"), never a built-in table
+   * The layer types it draws, by name: the composition's registry (_spec/context.md "Context"), never a built-in table
    * (`BuiltInLayerTypes` of `render/built-ins` is the default compositions' list). A layer of no type here is said.
    */
   readonly types: Readonly<Record<string, LayerType<any, any>>>;
@@ -67,11 +67,11 @@ export interface RendererOptions {
   readonly picture?: boolean;
   /** The schemes and measures the themes read (the built-ins by default): the composition's registry entries. */
   readonly theme?: Partial<Pick<ThemeContext, 'schemes' | 'measures'>>;
-  /** The shared image cache (_spec/README.md "Render", The shared reduction): another renderer's (a navigator's view). */
+  /** The shared image cache (_spec/render.md "Render", The shared reduction): another renderer's (a navigator's view). */
   readonly images?: ImageCache;
   /**
    * Another renderer's held domains (its `layoutState`, keys mapped): a navigator's picture colors by its view's
-   * (_spec/README.md "Render", Navigators). Their version is part of the key.
+   * (_spec/render-layout.md "Render", Navigators). Their version is part of the key.
    */
   readonly domains?: HeldDomains;
 }
@@ -108,7 +108,7 @@ export interface FrameInput {
   /** A folded section's lit item in words, by section address (the host's): part of the key by identity. */
   readonly lit?: Readonly<Record<string, string>>;
   /**
-   * The sections that draw a ruler rail, by address (_spec/README.md "Render", Navigators): part of the key by
+   * The sections that draw a ruler rail, by address (_spec/render-layout.md "Render", Navigators): part of the key by
    * identity (a caller keeps the record while it holds). Which of them can move (`railsActive`) is not: it is set on
    * the rails each frame, an emphasis redraw included, so idle wakes with no relayout.
    */
@@ -120,7 +120,7 @@ export interface FrameInput {
    */
   readonly rowsZoom?: RowsZoom;
   /**
-   * Each header's parts (_spec/README.md "Render", Track headers: `LayoutInput.headers`): part of the key by identity (a
+   * Each header's parts (_spec/render-tracks.md "Render", Track headers: `LayoutInput.headers`): part of the key by identity (a
    * caller makes a new one when its entries or their state change).
    */
   readonly headers?: LayoutInput['headers'];
@@ -283,7 +283,7 @@ function railsActive(layout: ViewLayout, active: FrameInput['railsActive']): voi
 
 /**
  * What a polar warp reduced in the frame's data pass (an image's rows on a ring: `seq.render.ring.image`), said
- * once a section among the layout's issues (_spec/README.md "Render", Rings layout).
+ * once a section among the layout's issues (_spec/render-layout.md "Render", Rings layout).
  */
 function refusedImages(layout: ViewLayout): void {
   for (const s of layout.sections) {
@@ -323,7 +323,7 @@ export class Renderer {
   }
 
   /**
-   * Its view's layers' color channels as its frames compile them (_spec/README.md "Render", Layer colors): its schemes
+   * Its view's layers' color channels as its frames compile them (_spec/render-layer-types.md "Render", Layer colors): its schemes
    * and measures, the reader's substitution of its last frame, its held domains (another renderer's when it reads
    * those). What a host colors a structure by a track with (`@molstar/seq-core/structure`'s `colorRuns`).
    */

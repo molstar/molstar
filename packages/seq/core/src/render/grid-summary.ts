@@ -9,7 +9,7 @@ import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
 import { keeps, type Triangle } from './grid.js';
 
-// A summary of a view's grids over a rect (_spec/README.md "Render", The grid layer, A summary over a rect).
+// A summary of a view's grids over a rect (_spec/render-bridges.md "Render", The grid layer, A summary over a rect).
 
 /** What `gridSummary` gives: the mean, least and greatest value of the cells counted, and their count (NaN when none). */
 export interface GridSummary {
@@ -20,7 +20,7 @@ export interface GridSummary {
 }
 
 /**
- * A summary of a view's grids over a rect (_spec/README.md "Render", The grid layer, A summary over a rect): the cells
+ * A summary of a view's grids over a rect (_spec/render-bridges.md "Render", The grid layer, A summary over a rect): the cells
  * of every grid a grid layer of the view draws (each grid once) inside a rect of `rect` on the grid's two systems, each
  * cell once however many rects hold it, within the layer's `triangle`, missing values left out. A host's readout reads it (a selected rect's mean PAE); a library function, no state.
  */

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The store's keys and tiles (_spec/README.md "Data", Store): a data entry is (source, system, level, tile), a 2D one
+// The store's keys and tiles (_spec/store.md "Data", Store): a data entry is (source, system, level, tile), a 2D one
 // with its second axis (system, tile), a node entry (source, key), each one string for `KeyedState`. Keys are written,
 // never parsed: an entry keeps its parts.
 
@@ -28,7 +28,7 @@ function systemPart(s: string, side: 'a' | 'b' | undefined): string {
   return side ? `${side}:${p}` : p;
 }
 
-/** What a data key carries besides its source, system, level and tile (_spec/README.md "Data", Store, Keys). */
+/** What a data key carries besides its source, system, level and tile (_spec/store.md "Data", Store, Keys). */
 export interface KeyParts {
   /** A sided pairs source's side: the system part `a:chr1`. */
   readonly side?: 'a' | 'b';
@@ -45,7 +45,7 @@ export function dataKey(source: string, system: string, level: number, tile: num
 }
 
 /**
- * A symmetric grid's tile folded to the one served (_spec/README.md "Data", Store): the tile at or above the diagonal,
+ * A symmetric grid's tile folded to the one served (_spec/store.md "Data", Store): the tile at or above the diagonal,
  * its x tile not after its y tile by `(system order, tile)`; `transposed` when the asked tile is its mirror.
  */
 export function foldTile<T extends { readonly system: string; readonly tile: number }>(

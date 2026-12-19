@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The one rail over every box that scrolls (core's _spec/README.md "Render", Section scroll; the viewer's "Input", The
+// The one rail over every box that scrolls (core's _spec/render-layout.md "Render", Section scroll; the viewer's "Input", The
 // one rail): a rows band, a lanes band, a text past its box and a tracks section past its cap answer the same gesture
 // the same way (a drag on the window, a press beside it, Escape, Page and Home/End keys with the pointer in the box);
 // a section of 30 gene tracks scrolls by wheel, rail and keys below its fixed ruler at 600, a host's 300 and a spec

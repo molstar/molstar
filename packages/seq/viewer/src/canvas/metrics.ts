@@ -8,7 +8,7 @@ import type { TextMetricsPort } from '@molstar/seq-core/context';
 import { DefaultFonts, type FontStacks } from '@molstar/seq-core/render';
 import { FontCache } from './font.js';
 
-// The text metrics port's browser adapter (_spec/README.md "Canvas2D backend"): widths measured with a canvas context's
+// The text metrics port's browser adapter (_spec/composition.md "Canvas2D backend"): widths measured with a canvas context's
 // `measureText`, in the same CSS font the backend draws with.
 
 /** What the adapter reads of a 2D context. */

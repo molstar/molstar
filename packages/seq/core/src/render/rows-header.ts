@@ -11,7 +11,7 @@ import { elide } from './rows-columns.js';
 import { type Clades, columnsRoom, isGap } from './rows-model.js';
 import { NoNumber, type RowsLay, type RowsPrep } from './rows-lay.js';
 
-// The rows layer's header in the label column (_spec/README.md "Render", The rows layer: the header; The tree's look):
+// The rows layer's header in the label column (_spec/render-rows.md "Render", The rows layer: the header; The tree's look):
 // the tree's segments, wedges and nodes from its kept geometry, the labels, the first and last residue numbers.
 
 /** The tree's toggle glyph's side, CSS px (a narrow frame's collapsed tree). */
@@ -117,7 +117,7 @@ const BranchPx = 1;
 const WedgeMinPx = 6;
 
 /**
- * The least height a clade's rows take for its branch to be drawn, px (_spec/README.md "Render", The rows layer, The
+ * The least height a clade's rows take for its branch to be drawn, px (_spec/render-rows.md "Render", The rows layer, The
  * tree's look): below it a clade's branches would sit under 2 px apart, and 10,000 leaves in a band read as a solid
  * slab; the tree is drawn down to the clades that resolve.
  */
@@ -195,7 +195,7 @@ function firstShown(lay: RowsLay, clades: Clades, k: number): number {
 }
 
 /**
- * The residue numbers at the ends of a data row's part in view (_spec/README.md "Render", The rows layer: the header):
+ * The residue numbers at the ends of a data row's part in view (_spec/render-rows.md "Render", The rows layer: the header):
  * the numbers of its first and last residue in the columns in view, into `numFirst` and `numLast`; a gap is never
  * counted; false for a row with no residue in view. At the fit view they are the row's own (kept: counted once a data
  * or a source read), a pan or a zoom counts the residues before and in the columns in view.
@@ -265,7 +265,7 @@ function ownLast(lay: RowsLay, row: number, codes: Uint8Array, base: number, C: 
 }
 
 /**
- * The tree's geometry in display rows, kept while the display is (_spec/README.md "Render", The rows layer: nothing
+ * The tree's geometry in display rows, kept while the display is (_spec/render-rows.md "Render", The rows layer: nothing
  * sized by the nodes made a pan): each node's x as a share of the tree's width (branch lengths; depth when none), its
  * y as a display row (a leaf at its row's place in the order, a pinned one in place; a folded clade at its summary
  * row; an inner node between its first and last child), whether it is folded or inside a fold.

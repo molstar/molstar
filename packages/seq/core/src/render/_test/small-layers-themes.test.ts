@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The small layers' themes (_spec/README.md "Themes"; "Render", Layer types): secondary structure in its tokens by
+// The small layers' themes (_spec/themes-and-queries.md "Themes"; "Render", Layer types): secondary structure in its tokens by
 // class whatever the data's spelling, keyed by the `secondary` scheme's legend, recolored by a form that reads `kind` as
 // the class word; variants in `seq-variant`, or by their consequence (the builder's default for a consequence column)
 // with a legend of the values drawn; the ruler in `seq-ruler`.

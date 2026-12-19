@@ -10,7 +10,7 @@ import { type Frame, type LogoLay, MinLogoGlyphPx, recordDrawLists } from '../in
 import { settle } from './helpers.js';
 import { layerLay } from './small-helpers.js';
 
-// The logo's small letters (_spec/README.md "The logo", the defaults audit): a stacked letter is drawn as a letter only
+// The logo's small letters (_spec/render-rows.md "The logo", the defaults audit): a stacked letter is drawn as a letter only
 // from about 9 px of glyph height; below it the stack's bottom is a flat block of the letter's color, its column wide
 // and its height tall, never a pile of glyphs.
 

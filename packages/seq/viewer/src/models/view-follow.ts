@@ -8,7 +8,7 @@ import { inversePath, type Path, projectEnd, projectPoint } from '@molstar/seq-c
 import { type Axis, type Follow, followWindow, type ResolvedSection, type ResolvedView } from '@molstar/seq-core/view';
 import { axisTotal, nearestOffsetOf, positionAt } from './axis.js';
 
-// The view's follows (_spec/README.md "ViewModel", Follow): the sections in an order where each leader comes before
+// The view's follows (_spec/models.md "ViewModel", Follow): the sections in an order where each leader comes before
 // its followers (EC-114); a move asked of a follower carried back to its leader (`follow.followerMoves: lead`), each
 // end through the inverse of the forward map; a follower's range, its leader's carried along the follow path and
 // clamped like a leader's.
@@ -30,7 +30,7 @@ export interface FollowerRangeOut {
 }
 
 /**
- * The leader's range (offsets, lowest first) a move asked of a follower carries back to (_spec/README.md "ViewModel",
+ * The leader's range (offsets, lowest first) a move asked of a follower carries back to (_spec/models.md "ViewModel",
  * Follow): the follower's asked `[start, end)` (offsets) is carried back through the follow, each end to the leader
  * place whose image it is, so the follower shows what was asked and every section moves in step; on a minus strand
  * the follower's ends are the images of the leader's other ends, so its pan moves the leader the other way. `ms`,

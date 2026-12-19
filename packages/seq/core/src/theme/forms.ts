@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The theme sublanguage's forms as data (_spec/README.md "Themes", Forms): a slot's body is a string (the `uniform`
+// The theme sublanguage's forms as data (_spec/themes-and-queries.md "Themes", Forms): a slot's body is a string (the `uniform`
 // form), a number (a uniform size or opacity), or a node of `seq.theme` without an id.
 
 import { isAddressAtom } from '@molstar/core/repr/tree';

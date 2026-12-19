@@ -21,7 +21,7 @@ import { layerKey } from './tracks-columns.js';
 import type { RangesLay } from './ranges-lay.js';
 import type { LayerLayout, LayoutInput } from './tracks-types.js';
 
-// The tracks layout's headers (_spec/README.md "Render", Track headers): each header's facts read from the view and
+// The tracks layout's headers (_spec/render-tracks.md "Render", Track headers): each header's facts read from the view and
 // this layout (the rows a filter left out, the hidden layers and tracks), its parts from them (`LayoutInput.headers`,
 // the built-in states when absent), and its line laid out.
 
@@ -42,7 +42,7 @@ function hiddenLayersOf(track: ResolvedTrack): readonly string[] {
 
 /**
  * A section's header line when it draws one (`section.header`), from `top`; its height is `header.sectionPx`. `name`: a
- * section a reader can fold (_spec/README.md "Render", Track groups, A folded section), its line drawn under `auto`
+ * section a reader can fold (_spec/render-tracks.md "Render", Track groups, A folded section), its line drawn under `auto`
  * with ▾ and its name.
  */
 export function sectionHeaderOf(

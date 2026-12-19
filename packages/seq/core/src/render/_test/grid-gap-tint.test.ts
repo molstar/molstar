@@ -13,7 +13,7 @@ import { settle } from './helpers.js';
 import { twoSectionsSpec } from './grid-two-sections-fixtures.js';
 import { letters } from './pairs-fixtures.js';
 
-// The block gaps of a grid over two sections of blocks (_spec/README.md "Render", The grid layout): tinted a step off
+// The block gaps of a grid over two sections of blocks (_spec/render-tracks.md "Render", The grid layout): tinted a step off
 // the cells' ground (`msui-line`) under the data, each exactly the space between two blocks, never a line; the grid over
 // one section of blocks has none.
 

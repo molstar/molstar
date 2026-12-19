@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Navigators in the viewer (_spec/README.md "Models", NavigatorModel; "Behaviors", Navigator): two consumers, a
+// Navigators in the viewer (_spec/models.md "Models", NavigatorModel; "Behaviors", Navigator): two consumers, a
 // navigator and the view it moves, headless on a fake clock, in the platform's event order (a click after a press that
 // never moved, a double-click's second click before its `dblclick`): drag the window and the view moves, move the view
 // and the window follows; a click centres (Alt+Left returns), a sweep zooms, a double-click fits or zooms in one step,

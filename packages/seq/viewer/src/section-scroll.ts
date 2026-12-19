@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section's scroll past its cap (_spec/README.md "Input", The one rail; core's "Render", Section scroll): the viewer's
+// A section's scroll past its cap (_spec/behaviors.md "Input", The one rail; core's "Render", Section scroll): the viewer's
 // own, composed wherever the cap is (no behavior needed: a minimal viewer scrolls its sections too). Its top in px of
 // the scrolled content: a tracks section's viewport `top`, a text's anchor moved by px through its placed lines
 // (`Placement.scrollTopAt`). Plain functions over the last frame's section (a wheel allocates nothing) and the section rail's gesture

@@ -15,7 +15,7 @@ import { parseColor, toRgb } from './colors.js';
 import type { ThemeNode } from './forms.js';
 import { continuousLut, LutSize } from './palettes.js';
 
-// Schemes (_spec/README.md "Themes", Schemes): named, curated, data. An entry says what it colors (its subject), what it
+// Schemes (_spec/themes-and-queries.md "Themes", Schemes): named, curated, data. An entry says what it colors (its subject), what it
 // needs (measures), whether it is color-blind safe and its substitute, and expands to a `letters`, `field` or `rules`
 // form. Built-ins are entries like any other, in the default composition of the viewer and of `createSeqContext`.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The emphasis passes (_spec/README.md "Render", Emphasis): the selection and the hover carried onto linked sections and
+// The emphasis passes (_spec/render.md "Render", Emphasis): the selection and the hover carried onto linked sections and
 // drawn in the same look, lighter; the highlight channels as tints; the selection's tint over the data or under it (a
 // config item); and an export projecting the selection it draws as the viewer does.
 

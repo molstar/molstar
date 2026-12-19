@@ -9,7 +9,7 @@ import { isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import type { Say } from './check-molecules.js';
 import { TooltipDefaults, templateFields } from './tooltip-language.js';
 
-// What the description cannot say of a tooltip (_spec/README.md, Language, Tooltips; `seq.lang.tooltip.*`): by data or
+// What the description cannot say of a tooltip (_spec/language.md, Language, Tooltips; `seq.lang.tooltip.*`): by data or
 // by a table, never both; its template an f-string within the bound; a field it names in its table; a table fitting
 // its schema; a CIF category said once (the structure runtime reads none yet).
 

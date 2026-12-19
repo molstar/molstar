@@ -6,7 +6,7 @@
 
 // @module-tag heavy
 
-// The open's target (_spec/README.md "Data", Records): 100,000 TSV rows read into the protocol's tables under 300 ms,
+// The open's target (_spec/data.md "Data", Records): 100,000 TSV rows read into the protocol's tables under 300 ms,
 // the best of three (`itWithin`). The quick lane holds a representative of 10,000 rows (`records.test.ts`).
 
 import { itWithin } from '@molstar/test-harness/timing';

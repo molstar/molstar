@@ -11,7 +11,7 @@ import { onCleanup } from '@molstar/ui/dom/scope';
 import { DefaultToolbar, toolbarButtons } from './toolbar.js';
 import type { SeqViewer } from './viewer.js';
 
-// The mounted toolbar (_spec/README.md "Input", Toolbar): `@molstar/ui`'s toolbar over `toolbarButtons`, in a block of its
+// The mounted toolbar (_spec/behaviors.md "Input", Toolbar): `@molstar/ui`'s toolbar over `toolbarButtons`, in a block of its
 // own above the canvas. Everything it adds is taken away by the function it returns.
 
 /** Mounts the bar for the commands named (`ToolbarMount`), above whatever is in `target`. */

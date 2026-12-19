@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's colors as runs on units (_spec/README.md "Structures", Colors): its color channel as its track compiles it
+// A layer's colors as runs on units (_spec/store.md "Structures", Colors): its color channel as its track compiles it
 // (`LayerColors`: the renderer's theme context, its held domains and the reader's substitution, the layer type's
 // default and a colourless layer's categorical place), with the light and the dark tokens, evaluated per position
 // (letters, values) or per item (ranges), grouped by color and carried onto the bound units. Unobserved positions

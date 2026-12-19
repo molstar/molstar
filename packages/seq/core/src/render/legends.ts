@@ -25,7 +25,7 @@ import { layerName } from './headers.js';
 import { layerKey } from './tracks-columns.js';
 import type { LayerLayout, ViewLayout } from './tracks.js';
 
-// Legends (_spec/README.md "Render", Export; "Themes", Legends): derived from each laid-out layer's channels, merged
+// Legends (_spec/render-rows.md "Render", Export; "Themes", Legends): derived from each laid-out layer's channels, merged
 // when they say the same, never drawn on the canvas over data. An export draws them when asked, laid out here into a
 // band outside the data box (a ramp as one row of the `image` primitive, as density strips are).
 
@@ -41,7 +41,7 @@ export function viewLegends(layout: ViewLayout, maxItems = 12): { legends: Legen
     owner: { readonly label: string; readonly layers: readonly unknown[] },
   ) => {
     const title = owner.label;
-    // the figure's own say: a layer's `legend: none` keys nothing (_spec/README.md "Themes", Legends)
+    // the figure's own say: a layer's `legend: none` keys nothing (_spec/themes-and-queries.md "Themes", Legends)
     if (l.layer.params.legend === 'none') return;
     // a letters layer's key is its scheme: titled by `layerName`, the eye's and the menus' too ("Sequence letters"),
     // never by its track's name alone; the others by their track's, merged, and by the layer's where the track has no
@@ -61,7 +61,7 @@ export function viewLegends(layout: ViewLayout, maxItems = 12): { legends: Legen
     for (const l of s.sectionLays)
       add(l, s.section.tracks.find((t) => t.layers.includes(l.layer)) ?? { label: '', layers: [] });
   }
-  // a bridge's layers (its ribbons), titled by the bridge's label, after the sections' (_spec/README.md "Render", Bridges)
+  // a bridge's layers (its ribbons), titled by the bridge's label, after the sections' (_spec/render-bridges.md "Render", Bridges)
   for (const b of layout.bridges?.list ?? []) for (const l of b.lays) add(l, { label: b.label, layers: b.lays });
   // after the merge: legends of one title but of different channels say their channel (`Variants (size)`)
   const legends = qualifyLegends(mergeLegends(unionLegends(all, maxItems)));
@@ -83,7 +83,7 @@ export function viewLegends(layout: ViewLayout, maxItems = 12): { legends: Legen
 }
 
 /**
- * A view's legends with its hidden layers' kept in place (_spec/README.md "Themes", Legends; the viewer's Legends: a
+ * A view's legends with its hidden layers' kept in place (_spec/themes-and-queries.md "Themes", Legends; the viewer's Legends: a
  * layer's row keeps its place when hidden): a hidden layer draws nothing, so it derives no legend; each legend it last
  * had (`last`, by layer key: what a caller keeps across settles) comes back, its layer listed in `hidden`, joined to a
  * shown legend of the same key (a merged legend, one of its layers hidden) or a row of its own; a hidden layer with none

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A view's bridges (_spec/README.md "Resolved view", Bridges): the stack, a bridge's sides checked (neighbours, rows),
+// A view's bridges (_spec/resolve.md "Resolved view", Bridges): the stack, a bridge's sides checked (neighbours, rows),
 // its layers (pairs, a segments map as pairs, another type drawn as its chain's `pairs`), its params' defaults, and a
 // lock a follow makes redundant.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A new reading of an attached source (`reattach`, _spec/README.md "Data", Store) and a source's values channels
+// A new reading of an attached source (`reattach`, _spec/store.md "Data", Store) and a source's values channels
 // (`RegionRequest.field`, Store, Channels): node identity kept by key, keys gone removed, tiles read again; a field's
 // tiles, summaries and entries its own.
 

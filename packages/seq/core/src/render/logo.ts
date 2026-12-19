@@ -32,7 +32,7 @@ import { readHeld, rowsSource } from './rows.js';
 import { type HeldCells, logoHeights, type Profile, profileOf } from './rows-model.js';
 import type { SeqTokens } from './tokens.js';
 
-// The `logo` layer type (_spec/README.md "Render", The logo): a conservation logo over an alignment's columns, each
+// The `logo` layer type (_spec/render-rows.md "Render", The logo): a conservation logo over an alignment's columns, each
 // column's letters stacked by `logo_scale` (`bits`: log2(k) − H, less the small-sample correction with `correction`;
 // `probability`), lowest first, each letter placed and stretched with the glyph runs' per-letter y and vertical scale.
 // Its profile is computed from the held cells (`gaps`), kept by their version. Below 2 device px a column, one bar a

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The legends and the theme commands headless (_spec/README.md "Legends", "Commands"): legends derived on settle only,
+// The legends and the theme commands headless (_spec/commands.md "Legends", "Commands"): legends derived on settle only,
 // their rows with accessible names; a legend entry selects its items (clicked again: cleared) and hovers them on the
 // `legend` channel; a theme edit is one patch (a channel set and unset, several layers at once, a scale, one value's
 // color keeping the others'); the scheme picker's fitting schemes; the reader's substitution redraws without a patch.

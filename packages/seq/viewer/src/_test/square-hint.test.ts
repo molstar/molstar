@@ -15,7 +15,7 @@ import { mountNavigator, SquareHint, SquareHintBase } from '../mount-navigator.j
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The square's hint (_spec/README.md "Composition", Navigators, The square's hint): one muted line under the square
+// The square's hint (_spec/composition.md "Composition", Navigators, The square's hint): one muted line under the square
 // naming its gestures; `hint: false` (or `navigator.squareHint: false`) leaves it out.
 
 let frames: Frames;

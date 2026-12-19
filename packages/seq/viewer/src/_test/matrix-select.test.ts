@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A click on a matrix cell selects its item as a ranges click does (_spec/README.md "Behaviors"): the matrix's y is
+// A click on a matrix cell selects its item as a ranges click does (_spec/behaviors.md "Behaviors"): the matrix's y is
 // its states, not a grid's second axis, so the click is no grid cell.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

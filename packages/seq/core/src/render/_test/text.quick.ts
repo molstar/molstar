@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A grouped axis's placement (the text layout: groups of ten with a gap after each, _spec/README.md "Render", Lanes and
+// A grouped axis's placement (the text layout: groups of ten with a gap after each, _spec/render-bridges.md "Render", Lanes and
 // Hits): `at` reads the page point and the strip-frame x through arrays, so placing a point on a letter or in a group's
 // gap allocates nothing. The whole text `hitView` is measured and reported, not bounded: its other hit paths still
 // allocate (the package's TODO). By hand, never in CI: `pnpm -C packages/seq/core test:perf`.

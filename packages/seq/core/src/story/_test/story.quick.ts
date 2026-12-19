@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A story's frame allocates nothing once warm (_spec/README.md "Stories", Sampling): `sample` of a plan of every
+// A story's frame allocates nothing once warm (_spec/context.md "Stories", Sampling): `sample` of a plan of every
 // channel kind (view channels field by field, numbers, an angle, colors, an entering and a leaving track, cuts) at a
 // moving time, into the plan's own frame. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 

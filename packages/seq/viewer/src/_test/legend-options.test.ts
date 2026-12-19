@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Legend part's options (_spec/README.md "Legends"): `of` as a list, `omit`, `orient`, the compact form's entries,
+// The Legend part's options (_spec/commands.md "Legends"): `of` as a list, `omit`, `orient`, the compact form's entries,
 // keys and accessible names, and the layer's `legend: none` read by the rows and the part.
 
 import { createSeqSpec, theme } from '@molstar/seq-core/lang';

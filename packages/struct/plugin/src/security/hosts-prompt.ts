@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The unknown-hosts prompt's model (`_spec/README.md`, Security › Files): opening a file whose locations name hosts
+// The unknown-hosts prompt's model (`_spec/security.md`, Security › Files): opening a file whose locations name hosts
 // outside the list asks once for the whole file, before anything changes, naming each host and what it serves. The
 // model is headless: a pending request that a host (the viewer's prompt, a test, a server's own rule) answers with
 // Allow once or Cancel. Allowed hosts hold for that open only (`ReadScope.allowedHosts`).

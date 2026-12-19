@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Params the language declares and this version reads nowhere yet (_spec/README.md "Resolve", Unread params): one
+// Params the language declares and this version reads nowhere yet (_spec/resolve.md "Resolve", Unread params): one
 // info issue each, naming the lane that will read it, so a spec using one is never drawn without it in silence.
 
 import { type Issue, issueOf, type Node } from '@molstar/core/repr/tree';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `window` behavior (_spec/README.md "Behaviors", Window): a window's drags and its slider, one for every window (a
+// The `window` behavior (_spec/behaviors.md "Behaviors", Window): a window's drags and its slider, one for every window (a
 // ring's, a navigator's). The window is its section's viewport: a drag on its `body` pans it, a drag on its `start` or
 // `end` resizes it about the other end, never narrower than the floor (an inward drag on a floored window keeps it);
 // Esc during a drag puts the view back where the press found it. The pointer comes in as the display unit the
@@ -234,7 +234,7 @@ export function windowBehavior(view: ViewModel, config: ViewerConfig = DefaultVi
 }
 
 /**
- * Whether a section's window has nowhere to go along its positions (_spec/README.md "Behaviors", Window): it cannot move
+ * Whether a section's window has nowhere to go along its positions (_spec/behaviors.md "Behaviors", Window): it cannot move
  * (a follower under `ignore`, a full-state step), or it shows its whole axis and zoom-in is at its limit
  * (`viewport.maxPxPerPosition`). Idle is drawn quiet and is no target; it wakes when a zoom becomes possible.
  */

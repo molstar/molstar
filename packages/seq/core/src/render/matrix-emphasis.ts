@@ -10,7 +10,7 @@ import type { Emphasis } from './layer-type.js';
 import { partOn, rectOver } from './marks.js';
 import type { MatrixLay } from './matrix.js';
 
-// The matrix layer's emphasis (_spec/README.md "Render", The matrix layer; ux-foundations §6, the hover contract): a
+// The matrix layer's emphasis (_spec/render-bridges.md "Render", The matrix layer; ux-foundations §6, the hover contract): a
 // member of its states system selected or hovered anywhere (the kinship grid's label, an alignment's row) lights its
 // state's row across the band: the selection a tint with an outline, the hover an outline with a light tint, what is
 // projected the same, lighter. Rows in view only, cut at the band: O(states in view).

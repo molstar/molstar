@@ -52,7 +52,7 @@ export interface CellLay {
 
 /**
  * The hover pass of a layer of cells: the outline of the hovered position's cell, outside it by `hoverOffset`, when the hover is on
- * the layer and the cell in view; a squircle by the cell's size (_spec/README.md "Render", Shapes: every emphasis a
+ * the layer and the cell in view; a squircle by the cell's size (_spec/render.md "Render", Shapes: every emphasis a
  * squircle), square below `squircleMin` and on a side the view cuts, its radius the cell's plus the offset
  * (concentric). It reads its numbers itself (the layout's, the hit's position): a number passed to a call that is not
  * inlined is boxed (nothing allocated once warm).
@@ -70,7 +70,7 @@ export function hoverCell(lay: CellLay & { readonly key: string }, out: PassWrit
   let a = Math.round(axis.sx0 * dpr) / dpr;
   let b = Math.round(axis.sx1 * dpr) / dpr;
   // a cell narrower than a device pixel (a far zoom) snaps to nothing: it takes the pixel it is in, so the hover never
-  // blinks off as the pointer moves over cells that round to an empty span (_spec/README.md "Render", Emphasis)
+  // blinks off as the pointer moves over cells that round to an empty span (_spec/render.md "Render", Emphasis)
   if (b - a < 1 / dpr) {
     a = Math.floor(((axis.sx0 + axis.sx1) / 2) * dpr) / dpr;
     b = a + 1 / dpr;

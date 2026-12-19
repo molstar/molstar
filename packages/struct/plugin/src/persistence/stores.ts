@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The stores (`_spec/README.md`, Persistence › Stores, Failures, Privacy): what the plugin keeps through the storage
+// The stores (`_spec/security.md`, Persistence › Stores, Failures, Privacy): what the plugin keeps through the storage
 // port, under `<persistKey>/<store>/v<version>[/<id>]`, each value with its version and time, each store within its
 // budget. Preferences (settings, keymap, layout) never fail a command: a storage that throws turns the stores to
 // memory for the rest of the visit, said once. Only a write whose purpose is to store (a session, a preset) fails,

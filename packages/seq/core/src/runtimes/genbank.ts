@@ -25,7 +25,7 @@ import { lowerBound } from '@molstar/seq-core/data/intervals';
 import { fieldInfos, type ItemField, type PieceItem, rangesOf, rowsIn, systemItems } from './internal/items.js';
 import { decodeText, textBytes } from './internal/text.js';
 
-// GenBank (_spec/README.md "Data", GenBank), the opt-in runtime `@molstar/seq-core/runtimes/genbank`: a flat file of
+// GenBank (_spec/data-formats.md "Data", GenBank), the opt-in runtime `@molstar/seq-core/runtimes/genbank`: a flat file of
 // one or more records read whole within `limits` (plain, gzip or BGZF by its magic), each record a sequence named by
 // LOCUS's name (its `ACCESSION.VERSION` an alias), `circular` a cyclic system, the molecule its alphabet, ORIGIN's
 // letters served as `letters`; its features as `ranges` (the key the `category`, the qualifiers fields, the strand from

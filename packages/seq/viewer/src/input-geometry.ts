@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The input's geometry (_spec/README.md "Input"): where a point is against a section's box, its scrolling bands and
+// The input's geometry (_spec/behaviors.md "Input"): where a point is against a section's box, its scrolling bands and
 // rails, and the arc a cyclic axis's pieces cover; plain functions the input calls, apart from its gestures.
 
 import {

@@ -8,7 +8,7 @@ import type { PassWriter } from './draw-lists.js';
 import { Anchor } from './draw-lists.js';
 import type { TextMetrics } from './text.js';
 
-// The names of a rows system in the label column (_spec/README.md "Render", Row names): a row's name beside it, at the
+// The names of a rows system in the label column (_spec/render-bridges.md "Render", Row names): a row's name beside it, at the
 // items' font, the text ink, cut with an ellipsis past its room, a name a row from the label minimum on. The rows
 // layer's labels (an alignment's sequences) and the matrix layer's states (a VCF's samples, a methylation matrix's
 // samples) are one part: a layer lays the names of its visible rows with `addName` in its layout and draws them with

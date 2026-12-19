@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge between two genomes (_spec/README.md "Render", Bridges: reads): each side reads its own blocks at its own
+// A bridge between two genomes (_spec/render-bridges.md "Render", Bridges: reads): each side reads its own blocks at its own
 // level (a sided source on the end it shows, `chr1` on both genomes), each pair drawn exactly once by ownership over
 // the sides' systems, the near side's `R` read at its own level (EC-209).
 

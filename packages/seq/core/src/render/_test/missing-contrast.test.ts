@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The missing colour (_spec/README.md "Render", The matrix layer, Color): a missing value is told from the ramp's low
+// The missing colour (_spec/render-bridges.md "Render", The matrix layer, Color): a missing value is told from the ramp's low
 // end and from the page by at least 2:1, in both themes (WCAG's relative luminance contrast, from the tokens).
 
 import { describe, expect, it } from 'vitest';

@@ -377,9 +377,9 @@ device cap. Carried for illumination (above).
 
 | Decision | Where |
 |---|---|
-| The look in the session per view, the device a preference | plugin › Canvas › Look and device |
-| The camera model, its rules and transitions | plugin › Canvas › Camera |
-| Animations as providers, time from the clock | plugin › Canvas › Animation |
-| One image path, tiling, one export at a time | plugin › Canvas › Image |
-| Headless views and a lost context | plugin › Canvas › Headless |
-| The export model and the dry run | plugin › Canvas › Export |
+| The look in the session per view, the device a preference | plugin/events-and-canvas › Canvas › Look and device |
+| The camera model, its rules and transitions | plugin/events-and-canvas › Canvas › Camera |
+| Animations as providers, time from the clock | plugin/events-and-canvas › Canvas › Animation |
+| One image path, tiling, one export at a time | plugin/events-and-canvas › Canvas › Image |
+| Headless views and a lost context | plugin/events-and-canvas › Canvas › Headless |
+| The export model and the dry run | plugin/events-and-canvas › Canvas › Export |

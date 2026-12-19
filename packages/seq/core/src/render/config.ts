@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The layout's settings (_spec/README.md "Render", Configuration): every number is a setting with its recommended
+// The layout's settings (_spec/render.md "Render", Configuration): every number is a setting with its recommended
 // default; the density steps and their thresholds, shared by every layer type.
 
 import { DefaultMaxStrings } from './draw-lists.js';
@@ -34,35 +34,35 @@ export interface RenderConfig {
   readonly inset: number;
   /**
    * The composed extensions' settings by key (`rondo.stemPx`), as the composition's `config` gave them: what an
-   * extension's layer types read through `settingOf` (_spec/README.md "Context", Extensions, Settings). Absent: none.
+   * extension's layer types read through `settingOf` (_spec/context.md "Context", Extensions, Settings). Absent: none.
    */
   readonly settings?: Readonly<Record<string, unknown>>;
   /**
    * The one label column: its width, and the gap between it and the data. With `labelColumn.measure` (the default) the
    * width is the widest track label's in the view (a direction mark fades at its end), between `labelColumn.min` and
    * `labelColumn.max` (80 and 160 px), and a label past it ends in an ellipsis; without, `labelWidth` (112) is the width
-   * (_spec/README.md "Render", Configuration: decided from the defaults audit).
+   * (_spec/render.md "Render", Configuration: decided from the defaults audit).
    */
   readonly labelWidth: number;
   readonly labelGap: number;
   readonly labelColumn: { readonly measure: boolean; readonly min: number; readonly max: number };
   /** Gaps between the tracks of a section (a group) and between sections. */
   readonly trackGap: number;
-  /** The gap before and after a group of tracks (_spec/README.md "Render", Track groups), in place of `trackGap`. */
+  /** The gap before and after a group of tracks (_spec/render-tracks.md "Render", Track groups), in place of `trackGap`. */
   readonly groupGap: number;
   /**
-   * A folded group's summary (_spec/README.md "Render", Track groups): a values member's strip `stripPx` high, at most
+   * A folded group's summary (_spec/render-tracks.md "Render", Track groups): a values member's strip `stripPx` high, at most
    * `maxStrips` of them (the rest counted in the header).
    */
   readonly group: { readonly summary: { readonly stripPx: number; readonly maxStrips: number } };
   readonly sectionGap: number;
   /**
-   * A track's padding when its spec gives none (_spec/README.md "Render", Configuration): px inside its well above and
+   * A track's padding when its spec gives none (_spec/render.md "Render", Configuration): px inside its well above and
    * below its data (0, 0). The well is the track's height plus its padding; its data's band is inset by it.
    */
   readonly trackPadding: { readonly top: number; readonly bottom: number };
   /**
-   * A track's well (_spec/README.md "Render", Shapes): a squircle by the squircle rule over the well's height, its data
+   * A track's well (_spec/render.md "Render", Shapes): a squircle by the squircle rule over the well's height, its data
    * clipped to it (`squircle`, the default), or a square box (`square`).
    */
   readonly trackShape: 'squircle' | 'square';
@@ -86,13 +86,13 @@ export interface RenderConfig {
   };
   /**
    * A lane of ranges (14 px: a 12 px mark and its 2 px gap) and the padding above and below a band's lanes (4 px): a
-   * track with no height is as tall as its lanes, up to `track.maxPx` (_spec/README.md "Render", Track heights).
+   * track with no height is as tall as its lanes, up to `track.maxPx` (_spec/render-tracks.md "Render", Track heights).
    */
   readonly laneHeight: number;
   readonly laneGap: number;
   readonly lanePadding: number;
   /**
-   * A track of lanes past its content height (_spec/README.md "Render", Track sizing): `maxPx`, the cap (240 px: 16
+   * A track of lanes past its content height (_spec/render.md "Render", Track sizing): `maxPx`, the cap (240 px: 16
    * lanes and padding, a px number: no view height to take a share of), and `overflow` past it: its lanes `scroll`
    * inside the track (the default), `compact` (squeezed to the band) or the rest in a `density` row.
    */
@@ -129,7 +129,7 @@ export interface RenderConfig {
    */
   readonly labels: { readonly minChars: number };
   /**
-   * The letters layer's mark of a modified position (`modified: mark`, _spec/README.md "Render", Layer types): a dot
+   * The letters layer's mark of a modified position (`modified: mark`, _spec/render-layer-types.md "Render", Layer types): a dot
    * `size` px at the cell's top right (`shape: 'dot'`) or a bar along its bottom (`underline`), in the letter's ink; a
    * bar over a component of several positions, a tick at a strip's top below the cells.
    */
@@ -200,7 +200,7 @@ export interface RenderConfig {
    */
   readonly axis: { readonly directionMark: 'label' | 'none' };
   /**
-   * A header's line in the label column (_spec/README.md "Render", Track headers): `slots` action columns of `slotPx`
+   * A header's line in the label column (_spec/render-tracks.md "Render", Track headers): `slots` action columns of `slotPx`
    * and the "⋯" at the column's end (2, 20 px: an icon of 14), none on a track under `minHeightPx` (16: its states
    * marks); a section's line `sectionPx` high (20); the actions drawn on `hover` (the track hovered, the cursor on its
    * header), `always` or `never` (the menu only); the states in an export (`include`) or not (`none`).
@@ -210,7 +210,7 @@ export interface RenderConfig {
     readonly slotPx: number;
     readonly minHeightPx: number;
     readonly sectionPx: number;
-    /** A group's header line (open), and its tracks' labels' indent (_spec/README.md "Render", Track groups). */
+    /** A group's header line (open), and its tracks' labels' indent (_spec/render-tracks.md "Render", Track groups). */
     readonly groupPx: number;
     readonly groupIndentPx: number;
     readonly actions: { readonly show: 'hover' | 'always' | 'never' };
@@ -220,12 +220,12 @@ export interface RenderConfig {
   readonly section: {
     readonly header: 'auto' | 'always' | 'none';
     /**
-     * A section's box with no `height` of its own (_spec/README.md "Render", Section scroll): its content's height up to
+     * A section's box with no `height` of its own (_spec/render-layout.md "Render", Section scroll): its content's height up to
      * `maxPx` (600 px), past it its content (a text's lines, a tracks section's tracks below its ruler) scrolls inside
      * with the one rail; an export shows all of it.
      */
     readonly maxPx: number;
-    /** A folded section's line, px (24: a group's folded row; _spec/README.md "Render", Track groups, A folded section). */
+    /** A folded section's line, px (24: a group's folded row; _spec/render-tracks.md "Render", Track groups, A folded section). */
     readonly line: number;
   };
   /** What a want adds on each side of the view, as a fraction of it (the store's `margin` priority). */
@@ -247,7 +247,7 @@ export interface RenderConfig {
   readonly nodes: { readonly holdShown: boolean };
   /**
    * Ranges: items past the lanes collapse into a density row at the bottom (`extra-lanes`), or the whole layer does;
-   * the connector joining an item's pieces across shown positions (_spec/README.md "Render", Layer types): `width` CSS
+   * the connector joining an item's pieces across shown positions (_spec/render-layer-types.md "Render", Layer types): `width` CSS
    * px (1), `ink` the item's own colour (`item`) or the muted ink (`muted`), at `alpha` of it (0.6).
    */
   readonly ranges: {
@@ -258,7 +258,7 @@ export interface RenderConfig {
     /**
      * A dense layer's strip (more items than its box's pixels): `theme`, a coloured layer's in its theme's colours (a
      * column the colour most of its items take, or of their mean value on a continuous palette); `count`, the heat
-     * strip of the counts, as a layer of one colour draws (_spec/README.md "Render", Layer types, `ranges`).
+     * strip of the counts, as a layer of one colour draws (_spec/render-layer-types.md "Render", Layer types, `ranges`).
      */
     readonly density: 'theme' | 'count';
   };
@@ -288,7 +288,7 @@ export interface RenderConfig {
    */
   readonly ruler: { readonly labelGap: number };
   /**
-   * Blocks in a row and on a ring (_spec/README.md "Render", Blocks): the gaps in view share at most `gapShare` of the
+   * Blocks in a row and on a ring (_spec/render-tracks.md "Render", Blocks): the gaps in view share at most `gapShare` of the
    * length (0.25, each at most the layout's gap: 12 px, 1°); consecutive blocks each narrower than `runPx` (2 CSS px) are
    * one run (a band, no gaps inside, labelled when it has room; 0: never); inside a run a block is read and drawn while
    * at least `readPx` device px wide (1; 0 reads every block); a gap between two assemblies' groups is `groupGap` block
@@ -312,7 +312,7 @@ export interface RenderConfig {
     readonly labels: 'row' | 'ruler';
   };
   /**
-   * Rings (_spec/README.md "Render", Rings layout): the hole a share of the radius at least (0.35: room for the title,
+   * Rings (_spec/render-layout.md "Render", Rings layout): the hole a share of the radius at least (0.35: room for the title,
    * chords readable), the diameter's cap (720 px: a map, not a wall), the gap between blocks (1°: a boundary, Circos),
    * letters `upright` or along the ring (`tangent`), the hole's title (`title`: the name and length; `none`), the
    * outside labels' gap from the rings and their leaders' bend (8 and 12 px: leaders fan out over the ruler), the
@@ -351,12 +351,12 @@ export interface RenderConfig {
   readonly internedStrings: number;
   /**
    * The shared image cache's bytes (64 MB): every `image` tile a layer draws (grid, rows, navigators) in one LRU, this
-   * over a tile's bytes its capacity (_spec/README.md "Render", The shared reduction). Why one: two caches could not lend
+   * over a tile's bytes its capacity (_spec/render.md "Render", The shared reduction). Why one: two caches could not lend
    * each other room.
    */
   readonly imageBytes: number;
   /**
-   * The rows layer (_spec/README.md "Render", The rows layer): the least row height a label, a number and an icon are
+   * The rows layer (_spec/render-rows.md "Render", The rows layer): the least row height a label, a number and an icon are
    * drawn at (`labelMinPx`, 8: a label needs a row), and a pinned row kept in its place in the order too (`pinInPlace`,
    * true: the tree stays a tree). A row's height (`RowHeight`, 20) and a tree hit's reach (`TreeHitPx`, 8) are fixed.
    * Row columns (Row columns): a column's least width before it is hidden (`columns.floorPx`, 32: a short number or a
@@ -381,7 +381,7 @@ export interface RenderConfig {
     };
   };
   /**
-   * Navigators and the window they share with a ring's (_spec/README.md "Render", Navigators): the window's least drawn
+   * Navigators and the window they share with a ring's (_spec/render-layout.md "Render", Navigators): the window's least drawn
    * width (`minPx`, at most half the span), its least hit width by pointer and by touch, its grips' width (tabs just
    * outside each end, at most a quarter of the window inside it); a floored window drawn `centred` on the truth or as a
    * scrollbar's `thumb`; a miniature's tracks at `trackScale` of their height, at least `trackMinPx`; the marks drawn over
@@ -427,7 +427,7 @@ export interface RenderConfig {
     readonly square: { readonly maxCells: number };
   };
   /**
-   * The pairs layer (_spec/README.md "Render", The pairs layer): the most arcs drawn (`maxArcs`, 4,096: bounded by the
+   * The pairs layer (_spec/render-bridges.md "Render", The pairs layer): the most arcs drawn (`maxArcs`, 4,096: bounded by the
    * screen; past it one arc a bin of the ends' device columns, widest first, the rest a density strip of ends) and how
    * near a point is to a curve to hit it (`hitPx`, 4 CSS px: a curve is thin). Read by region: bins at the coarsest
    * level no wider than `binPx` device pixels' positions (2), items asked once the bin pairs in view sum to at most
@@ -443,12 +443,12 @@ export interface RenderConfig {
     readonly binStroke: { readonly min: number; readonly max: number };
   };
   /**
-   * A bridge (_spec/README.md "Render", Bridges): its band's height when its spec gives none (`height`, 96 CSS px: room
+   * A bridge (_spec/render-bridges.md "Render", Bridges): its band's height when its spec gives none (`height`, 96 CSS px: room
    * for a crossed ribbon to read; the band's resize grip is the viewer's, not built).
    */
   readonly bridges: { readonly height: number };
   /**
-   * A bridge's ribbons (_spec/README.md "Render", Bridges): filled at `fillOpacity` (0.35: overlaps read through), a bin
+   * A bridge's ribbons (_spec/render-bridges.md "Render", Bridges): filled at `fillOpacity` (0.35: overlaps read through), a bin
    * by its aligned length at `binOpacity` (0.15 to 0.8, square root over the bins in view), each end at least `minPx`
    * device px wide (1: a short run on a long axis is still seen), a stub `stubShare` of the band's height (0.25).
    */
@@ -459,7 +459,7 @@ export interface RenderConfig {
     readonly stubShare: number;
   };
   /**
-   * The grid layer (_spec/README.md "Render", The grid layer): a cell drawn as a rect with its outline from `rectMinPx`
+   * The grid layer (_spec/render-bridges.md "Render", The grid layer): a cell drawn as a rect with its outline from `rectMinPx`
    * (12 CSS px: rects only where few), image tiles of the shared reduction below; at most `buildBudget` samples (65,536:
    * a tile) built a frame while the view moves, the coarser level drawn meanwhile (a settled frame builds the rest).
    * Read by region: the finest level whose bin is at least `binPx` device pixels (1) on both axes, a ring of
@@ -472,7 +472,7 @@ export interface RenderConfig {
     readonly marginTiles: number;
   };
   /**
-   * The text layout (_spec/README.md "Render", Text layout): its letter size (`scale`, px a position: the zoom), the gap
+   * The text layout (_spec/render-layout.md "Render", Text layout): its letter size (`scale`, px a position: the zoom), the gap
    * between groups (a share of a cell), between lines and between a line's bands (px), whether a band no layer used on
    * a line collapses there, the most lines a section lays out, whether a piece's edge starts a line, the gap between a line and its numbers, a track's height by its
    * layers' type when the spec gives none (thin: a ranges track reads as underlines, a values track as a strip).

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The pairs layer (_spec/README.md "Render", The pairs layer): two locations that belong together, drawn by where its
+// The pairs layer (_spec/render-bridges.md "Render", The pairs layer): two locations that belong together, drawn by where its
 // section puts them. Laid out once a section (`scope: 'section'`): each end on its block (`pairs-ends.ts`: a pair on
 // one system again on each copy) placed with the placement's `place`, its arc's control the mid offset at the arc's
 // height in its strip's frame through the strip's warp, so one curve is an arc over a track or a block, an arc between

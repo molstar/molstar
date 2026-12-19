@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's eye in the Legend part (_spec/README.md "Legends", A layer's eye), a test a gesture: the eye after a
+// A layer's eye in the Legend part (_spec/commands.md "Legends", A layer's eye), a test a gesture: the eye after a
 // legend's title hides its layer (`layer.hide`, one patch), the row staying in its place dimmed with the eye-off that
 // shows it again; a hidden layer's entries have no action; undo is one step; the eye's tooltip is its name; a legend
 // over several layers has one button opening a menu of them; `layers: false` drops it. The header's "Hidden layers"

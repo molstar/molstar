@@ -7,7 +7,7 @@
 import { refText } from '@molstar/seq-core/lang';
 import { type Node, parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
 
-// A spec map with an end a source describes (_spec/README.md "Overlay", Described ends; Structures, `toUnits`): a map
+// A spec map with an end a source describes (_spec/resolve.md "Overlay", Described ends; Structures, `toUnits`): a map
 // onto a unit of a complex a source's description gives (SIFTS per chain) names it by its dynamic address,
 // `<source>/(node :key <key>)/<unit>`. Resolve keeps it aside, never a missing ref; the overlay resolves it into its
 // steps once the description has arrived, and until then it is pending (EC-169), never a map that pairs nothing.

@@ -10,7 +10,7 @@ import type { Box } from './layer-type.js';
 import { StripPlacement, type Strips } from './layout/strips.js';
 import type { Placement } from './layout/types.js';
 
-// A section's strips as the tracks layout reads them (_spec/README.md "Render", Section layouts): a strip's span and
+// A section's strips as the tracks layout reads them (_spec/render-layout.md "Render", Section layouts): a strip's span and
 // band column in its frame, and a pending section's placement (no strips).
 
 /** The union of a strip's bands in its frame (`ctx.span`: what a layer with `across` outlines). */

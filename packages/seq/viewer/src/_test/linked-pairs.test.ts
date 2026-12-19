@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `linkedPairs` behavior (_spec/README.md "Behaviors", Linked pairs): a hovered or selected range element lights
+// The `linkedPairs` behavior (_spec/behaviors.md "Behaviors", Linked pairs): a hovered or selected range element lights
 // the pairs with an end in its extent through its highlight channel, drawn by the pairs layer in the highlight pass;
 // cleared when the hover or selection goes; a pair or a position hovered is the layer's own rule; its params (`on`,
 // `layers`); a viewer composed without it lights none; the hover's query made once an element.

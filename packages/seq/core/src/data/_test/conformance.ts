@@ -20,7 +20,7 @@ import {
 import { checkCoverage } from '../seq-format.js';
 import { checkAnswer, sliceTable, tableRows } from '../tables.js';
 
-// The source protocol's conformance (_spec/README.md "Data", Protocol): what every adapter, a default one or a host's,
+// The source protocol's conformance (_spec/data.md "Data", Protocol): what every adapter, a default one or a host's,
 // is held to. Its coverage is well formed and its nodes are nodes the language takes; every listed shape read at level
 // 1 over a whole system is an answer in the protocol's shape (a failure too), with a values channel asked or not; an
 // aborted read rejects with an `AbortError`; `changes`, when it has it, tells a change made since the opening, and stops
@@ -105,7 +105,7 @@ export async function checkAdapter(c: AdapterCase): Promise<OpenedSource> {
 }
 
 /**
- * The region shapes' conformance (_spec/README.md "Data", Protocol: region reads): each listed shape read by region
+ * The region shapes' conformance (_spec/data.md "Data", Protocol: region reads): each listed shape read by region
  * equals the whole read clipped, at every level the coverage lists (a grid by its x and y regions, a sided system on
  * its side); a pair is found from either end. `tileBins` bins a region (small, to cut many).
  */

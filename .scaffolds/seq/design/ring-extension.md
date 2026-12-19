@@ -541,20 +541,20 @@ Cells this design fills; the others stand as layouts, GA, RR and LX give them.
 | Drawn widest first, narrow on top and hittable; filled at `ribbons.fillOpacity`, no outline | ext-rondo › Drawn widest first |
 | Items past the gate as one-count ribbons grouped into stems; ends placed on every block showing the position | ext-rondo › Items are ribbons of one count |
 | Stems and ribbons recomputed on a stem-level change or a tile landing, never on hover or a window move | ext-rondo › Items are ribbons of one count |
-| Two assemblies on one ring read by each side (EC-210) | core › Sided pairs |
+| Two assemblies on one ring read by each side (EC-210) | core/data › Sided pairs |
 | Ribbons past `rondo.maxRibbons` drawn in their stems' fans, listed by the card, no "limit" issue | ext-rondo › Ribbons |
 | Stubs inward, one a stem a partner, labels, `stubs: none`, small stubs folded | ext-rondo › Stubs |
 | A hit as a key (`ribbon:`, `stem:`, `stub:`), not a rect | ext-rondo › Hits, emphasis, words |
 | Hit keys `ribbon:`, `stem:`, `stub:`, a fan hit as its stem, the grid over the polygons | ext-rondo › Hits, emphasis, words |
 | A hue a block by the `system` domain before `include`; the repeat on a subset; `rondo:hues` unsafe, never the default | ext-rondo › Colour |
-| The `system` domain taken before `include` | core › Derived sequences |
-| `section.include` and its grammar | core › A section of assemblies' blocks |
-| `section.center` promoted from the render config's `rings.center` | core › Versions |
+| The `system` domain taken before `include` | core/resolve › Derived sequences |
+| `section.include` and its grammar | core/resolve › A section of assemblies' blocks |
+| `section.center` promoted from the render config's `rings.center` | core/language › Versions |
 | Cytobands and the hue ring as core's `bands` layers | ext-rondo › What is the core's |
 | The hue ring the bands' second layer, absent without bands (a host passes a ranges node) | ext-rondo › The builder helper |
 | Synthetic bands for tests (`syntheticBands`) | examples › Views |
 | The ring zoom as a cut by `section.include`, in place or `detail: 'below'` | ext-rondo › What is the core's |
-| The square: lattice the assembly's, `navigator.switch`, cells by count, the window, selecting any set (Decided 4, 15 to 18) | core › Language › Navigators |
+| The square: lattice the assembly's, `navigator.switch`, cells by count, the window, selecting any set (Decided 4, 15 to 18) | core/language › Language › Navigators |
 | The square's cells (`rondo:cells`, `rondo:square`) and without the picture the `axis` fallback | ext-rondo › What it ships |
 | Hover, selection, emphasis, the stem menu, the keys | ext-rondo › Hits, emphasis, words |
 | The hooks `describe`, `summary`, `announce` | ext-rondo › What is the core's |
@@ -622,7 +622,7 @@ The claim: **this design covers what a user does with a Rondo-like genome ring, 
 - **`seqx-ext-rondo`** (RX, stage 4, after RG and GC3; on EX and CN): the descriptor and the viewer extension; the
   layer types, picture, scheme, commands, menu entries, binding; `rondoRing`; `_spec/README.md` (the stems, ribbons,
   stubs, the fallback table, its Configuration table); its `noRestrictedImports`; its inventory row and size row; a
-  changelog entry file in `.v6/changelogs/` (an addition). Tests (quick lane, `_test/`, exports `null`):
+  changelog entry file in `.changelogs/unreleased/` (an addition). Tests (quick lane, `_test/`, exports `null`):
   - drawing against the data: every bin pair in view in exactly one ribbon, stub or fan; a neck's width `k ×` its
     stem's count and the sum of its ribbons, stubs and fan (a hub stem of 300 partners included); a stem's count the pairs with an end in its bins; a ribbon's ends inside its stems' mouths; stubs only
     for ends with no place, one a stem a partner; at the fit and across a tile edge, a reversed block, two assemblies;

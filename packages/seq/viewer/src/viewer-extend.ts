@@ -10,7 +10,7 @@ import type { SeqViewer, ViewerCommand } from './viewer.js';
 import type { createBehaviors } from './viewer-behaviors.js';
 import type { BehaviorContext, BehaviorHandle, SeqViewerExtension, SeqViewerSpec } from './viewer-spec.js';
 
-// An extension registered at run time (_spec/README.md "Composition", Extensions): `SeqViewer.extend`'s lazy chunk.
+// An extension registered at run time (_spec/composition.md "Composition", Extensions): `SeqViewer.extend`'s lazy chunk.
 
 /** What the viewer keeps for `extend`: the extensions it registered with their counts, the bindings, the context. */
 export interface ViewerExtensions {

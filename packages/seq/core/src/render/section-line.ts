@@ -17,7 +17,7 @@ import { baseSpanText } from './region-hover.js';
 import { lanesHeight } from './sizing.js';
 import type { SectionLayout } from './tracks-types.js';
 
-// A section folded to one line (_spec/README.md "Render", Track groups, A folded section): one band `section.line` px high
+// A section folded to one line (_spec/render-tracks.md "Render", Track groups, A folded section): one band `section.line` px high
 // (F2: its height fixed while folded) holding its first summarized track's layers in their summary forms (a folded
 // group's: a ranges layer in one lane, a values layer as a strip), and over the row's start its header inline: the
 // chevron ▸ (chrome: a figure draws none), the section's name, its range in view and its lit item, muted (F1). Part of

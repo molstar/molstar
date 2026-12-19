@@ -837,60 +837,60 @@ registry entry, an option of a call, or fixed with its reason).
 
 | Decision | Where |
 |---|---|
-| Blocks a cut every layout takes, not a `layout` value (Decided 1) | core › Resolved view › Blocks |
-| A layout per section, sections stacked (Decided 2) | core › Section layouts |
-| A text section exports every line (Decided 3) | core › An export shows all of it |
-| A text box capped, scrolling inside, the wheel chained at its ends (Decided 4); one cap for every layout (`section.maxPx`) | core › A section scrolls past its cap |
-| A collapsed intron zero width on every layout, rings included (Decided 5) | core › Rings layout |
-| The viewport record owned here; a step over a changed layout restored by position (Decided 6) | core › The viewport record |
+| Blocks a cut every layout takes, not a `layout` value (Decided 1) | core/resolve › Resolved view › Blocks |
+| A layout per section, sections stacked (Decided 2) | core/render-layout › Section layouts |
+| A text section exports every line (Decided 3) | core/render-layout › An export shows all of it |
+| A text box capped, scrolling inside, the wheel chained at its ends (Decided 4); one cap for every layout (`section.maxPx`) | core/render-layout › A section scrolls past its cap |
+| A collapsed intron zero width on every layout, rings included (Decided 5) | core/render-layout › Rings layout |
+| The viewport record owned here; a step over a changed layout restored by position (Decided 6) | core/render-layout › The viewport record |
 | No size cut order (Decided 7); the size estimate | design-only: a stance, measured at the gates |
-| A drag on a ruler pans (the ruler rail) (Decided 8) | core › The ruler rail |
-| `selection.copyLetters` copies what is shown (Decided 9) | viewer › Copy |
-| `export.window` an optional spec param, `renderSvg`'s `window` overriding | core › A ring's window |
-| A layout cuts a section into strips and warps them; layer types keep their contract | core › Section layouts |
-| The lay cache bounded by the strips in view | core › The lay cache is bounded by the strips in view |
-| Additions to the layer contract: `used`, `scope`, `ctx.labels`, `ctx.span` | core › Layers a strip or a section |
-| Frames across tracks | core › Layer types |
-| A track's height fits its content in steps; tracks of a kind share when close; `heights`; the `trackSizing` port | core › The section's `heights` names the sizing |
-| Defaults from the audit: the label column measured, the gaps | core › One label column for every track of a view |
-| Ring labels grouped past six within 12°, fanned up to `rings.cluster.fanMax` | core › Labels outside with leaders |
-| A band may scroll inside its section (`bandTop`, `rowScale`) | core › The transform |
-| Glyph runs with a per-letter y, angle and vertical scale | core › Primitives |
-| The interface (`SectionLayoutType`, `Placement`, `PlaceContext`); one viewport a section; follow reads the leader's viewport; the view stacks its sections | core › Section layouts |
-| Placement and hit-testing as its inverse; the kinds of point; property tests | core › Kinds of point |
-| Emphasis per strip: the band column, cut ends, the y path | core › Render › Emphasis |
-| The key per section; the ring under a moving window | core › Per section |
-| The `window` pass | core › Navigators › Draw lists |
-| The hover index: the placement's `at` then the layer's `hit` | core › The placement |
-| Navigation: `SectionNav` per layout | core › Section layouts › Navigation |
-| Saved state as positions and row keys | viewer › Bands |
-| Text with rows: the cursor across line blocks | viewer › SelectionModel and HighlightModel › The cursor |
-| A drag past a scrolling box's edge | viewer › Pointer |
-| Text: wheel, letter size, reflow by the anchor | core › Text layout |
-| Rings: the window round, its zoom, idle with no follower | core › Rings layout |
-| A cyclic section's viewport wraps | core › A cyclic axis's window past its total |
-| Blocks: a zoom about the block under the pointer; the cursor crosses gaps | viewer › A section of blocks on several systems |
-| The story `view` channel | core › Stories |
-| Follow between a ring and a linear section; the window shared with the navigators | core › Window |
-| The tracks layout restated | core › Tracks layout |
-| Blocks: systems a strip, the scroll group's key, follow refused on several systems, `arrange`, chips, `copies` | core › Render › Blocks |
-| Text: lines of whole groups, groups bridged, pieces, bands, numbers, alignment figures, `align`, reflow, `text.maxLines` | core › Text layout |
-| A linked selection revealed in text | viewer › A linked selection is revealed |
-| Rings: outside in, pieces, the unrolled frame, the polar warp, an image as runs | core › Rings layout |
-| Labels inside if they fit, else beside | core › Labels inside if they fit, else beside |
-| The hole holds the title; a feature across the origin | core › The hole holds the title |
-| Export: what the layouts place, `size.height: auto` | core › What the layouts place |
-| Language: `section.layout`, the text and ring params, blocks | core › A section's layout |
-| Track sizing: content as known, a source's lanes grown at settle, pending one lane | core › A track with no `height` fits its content |
-| The cap `track.maxPx`; a track's `height` its cap; `track.overflow`; `ranges.maxLanes` | core › Past the cap, a track's lanes scroll inside it |
-| Lanes scroll in the band; the wheel's chain; Page keys; one rail for every scrolling box | viewer › The one rail |
-| A source's reachable region read under the layer's bounds (`seq.render.reach`) | core › A source's reachable region |
-| The cut edge where lanes are cut | core › Past the cap, a track's lanes scroll inside it |
-| The values look; colour by value and points | core › Layer types |
-| History keeps a lanes band's scroll by its top item (its `bandTop` kept when the item is gone; built by the close-out) | viewer › Bands |
-| A label with no room floats at the data's left edge | core › Past the cap, a track's lanes scroll inside it |
-| Export draws every lane (`export.lanes`, `export.maxTrackPx`) | core › Past the cap, a track's lanes scroll inside it |
-| The rows band to `rows.maxPx`; a ring compacts past `rings.trackMaxPx` | core › A track with no `height` fits its content |
+| A drag on a ruler pans (the ruler rail) (Decided 8) | core/render-layout › The ruler rail |
+| `selection.copyLetters` copies what is shown (Decided 9) | viewer/behaviors › Copy |
+| `export.window` an optional spec param, `renderSvg`'s `window` overriding | core/render-rows › A ring's window |
+| A layout cuts a section into strips and warps them; layer types keep their contract | core/render-layout › Section layouts |
+| The lay cache bounded by the strips in view | core/render-layout › The lay cache is bounded by the strips in view |
+| Additions to the layer contract: `used`, `scope`, `ctx.labels`, `ctx.span` | core/render-layout › Layers a strip or a section |
+| Frames across tracks | core/render-layer-types › Layer types |
+| A track's height fits its content in steps; tracks of a kind share when close; `heights`; the `trackSizing` port | core/render-tracks › The section's `heights` names the sizing |
+| Defaults from the audit: the label column measured, the gaps | core/render-tracks › One label column for every track of a view |
+| Ring labels grouped past six within 12°, fanned up to `rings.cluster.fanMax` | core/render-layout › Labels outside with leaders |
+| A band may scroll inside its section (`bandTop`, `rowScale`) | core/render-rows › The transform |
+| Glyph runs with a per-letter y, angle and vertical scale | core/render › Primitives |
+| The interface (`SectionLayoutType`, `Placement`, `PlaceContext`); one viewport a section; follow reads the leader's viewport; the view stacks its sections | core/render-layout › Section layouts |
+| Placement and hit-testing as its inverse; the kinds of point; property tests | core/render-layout › Kinds of point |
+| Emphasis per strip: the band column, cut ends, the y path | core/render › Render › Emphasis |
+| The key per section; the ring under a moving window | core/render-rows › Per section |
+| The `window` pass | core/render-layout › Navigators › Draw lists |
+| The hover index: the placement's `at` then the layer's `hit` | core/render-layout › The placement |
+| Navigation: `SectionNav` per layout | core/render-layout › Section layouts › Navigation |
+| Saved state as positions and row keys | viewer/models › Bands |
+| Text with rows: the cursor across line blocks | viewer/models › SelectionModel and HighlightModel › The cursor |
+| A drag past a scrolling box's edge | viewer/behaviors › Pointer |
+| Text: wheel, letter size, reflow by the anchor | core/render-layout › Text layout |
+| Rings: the window round, its zoom, idle with no follower | core/render-layout › Rings layout |
+| A cyclic section's viewport wraps | core/render-tracks › A cyclic axis's window past its total |
+| Blocks: a zoom about the block under the pointer; the cursor crosses gaps | viewer/behaviors › A section of blocks on several systems |
+| The story `view` channel | core/context › Stories |
+| Follow between a ring and a linear section; the window shared with the navigators | core/render-layout › Window |
+| The tracks layout restated | core/render-tracks › Tracks layout |
+| Blocks: systems a strip, the scroll group's key, follow refused on several systems, `arrange`, chips, `copies` | core/render-tracks › Blocks |
+| Text: lines of whole groups, groups bridged, pieces, bands, numbers, alignment figures, `align`, reflow, `text.maxLines` | core/render-layout › Text layout |
+| A linked selection revealed in text | viewer/behaviors › A linked selection is revealed |
+| Rings: outside in, pieces, the unrolled frame, the polar warp, an image as runs | core/render-layout › Rings layout |
+| Labels inside if they fit, else beside | core/render-tracks › Labels inside if they fit, else beside |
+| The hole holds the title; a feature across the origin | core/render-layout › The hole holds the title |
+| Export: what the layouts place, `size.height: auto` | core/render-rows › What the layouts place |
+| Language: `section.layout`, the text and ring params, blocks | core/resolve › A section's layout |
+| Track sizing: content as known, a source's lanes grown at settle, pending one lane | core/render-tracks › A track with no `height` fits its content |
+| The cap `track.maxPx`; a track's `height` its cap; `track.overflow`; `ranges.maxLanes` | core/render-tracks › Past the cap, a track's lanes scroll inside it |
+| Lanes scroll in the band; the wheel's chain; Page keys; one rail for every scrolling box | viewer/behaviors › The one rail |
+| A source's reachable region read under the layer's bounds (`seq.render.reach`) | core/render-tracks › A source's reachable region |
+| The cut edge where lanes are cut | core/render-tracks › Past the cap, a track's lanes scroll inside it |
+| The values look; colour by value and points | core/render-layer-types › Layer types |
+| History keeps a lanes band's scroll by its top item (its `bandTop` kept when the item is gone; built by the close-out) | viewer/models › Bands |
+| A label with no room floats at the data's left edge | core/render-tracks › Past the cap, a track's lanes scroll inside it |
+| Export draws every lane (`export.lanes`, `export.maxTrackPx`) | core/render-tracks › Past the cap, a track's lanes scroll inside it |
+| The rows band to `rows.maxPx`; a ring compacts past `rings.trackMaxPx` | core/render-tracks › A track with no `height` fits its content |
 | Precedents, the interaction cells, the defaults' pictures | design-only: intent |
 
 ## Tensions

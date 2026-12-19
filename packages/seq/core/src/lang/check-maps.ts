@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The checks of a map's and a numbering's methods (_spec/README.md, Language, Maps and Numberings): which params a
+// The checks of a map's and a numbering's methods (_spec/language.md, Language, Maps and Numberings): which params a
 // method takes, and the runs of `segments` and `structure` maps and of `segments` numberings.
 
 import { refsAsText } from './refs.js';
@@ -57,7 +57,7 @@ export function mapParamsFit(n: Node): boolean {
 /**
  * A `segments` or `structure` map's runs: each at least one position, none overlapping another on `from`, a strand
  * `+` or `-`; a structure map's none overlapping on `to` either (one residue of the structure is one of the sequence;
- * a segments map may be many-to-one, a fusion onto its part, EC-20: _spec/README.md "Resolve", Maps); its status rows
+ * a segments map may be many-to-one, a fusion onto its part, EC-20: _spec/resolve.md "Resolve", Maps); its status rows
  * each `[start, end)` and `conflict` or `unobserved`.
  */
 export function checkMapSegments(n: Node, say: Say): void {

@@ -16,7 +16,7 @@ import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { proteinOnGene } from './fixture.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The token table from CSS (_spec/README.md "Canvas2D backend", Tokens) in a DOM (jsdom, with a stubbed computed
+// The token table from CSS (_spec/composition.md "Canvas2D backend", Tokens) in a DOM (jsdom, with a stubbed computed
 // style), and a theme switch through the attribute.
 
 // the observers counted here are the canvas mount's: the toolbar's are `toolbar.test.ts`'s

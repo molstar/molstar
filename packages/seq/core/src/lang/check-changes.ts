@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `seq.lang.*` checks of a change (_spec/README.md, Language, Checks of a change): `checkSeqLang` run on what a
+// The `seq.lang.*` checks of a change (_spec/language.md, Language, Checks of a change): `checkSeqLang` run on what a
 // patch's `Changes` reach, as `repr/patch`'s validator, its cost in proportion to the changes. What a change reaches:
 // the nodes it made, set or moved, the nodes that name them or named a node of a subtree it removed or moved (through a
 // reverse index of the spec's references, kept per revision and derived from the last one along its changes), on
@@ -308,7 +308,7 @@ export const seqBoundsValidator =
     boundsOfChanges(lookupOf(after), changes, bounds);
 
 /**
- * The `seq.lang.*` issues a change introduced (_spec/README.md, Language, Checks of a change): `checkSeqLang`'s, on the
+ * The `seq.lang.*` issues a change introduced (_spec/language.md, Language, Checks of a change): `checkSeqLang`'s, on the
  * nodes `changes` reaches in `after`, less those the same nodes had in `before`. For a valid, normalized `after`.
  */
 export function checkSeqChanges(

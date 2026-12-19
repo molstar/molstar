@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `tooltip` kind (_spec/README.md, Language, Tooltips): which words attach to which data, read the same by every
+// The `tooltip` kind (_spec/language.md, Language, Tooltips): which words attach to which data, read the same by every
 // reader; the application composes the card. Under `views` (every view) or a `view`; two ways to attach, one result:
 // by data (`on` a data node or a layer: each item's text on its own marks) and by range from a table (`target` with
 // inline `rows` or a `source`: each row's text on every mark its location covers). MolViewSpec's `tooltip`,

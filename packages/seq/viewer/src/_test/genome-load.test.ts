@@ -6,7 +6,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-// The spec model over the genome chunk's load (_spec/README.md "SpecModel"): resolved again once when the load lands,
+// The spec model over the genome chunk's load (_spec/models.md "SpecModel"): resolved again once when the load lands,
 // however many times the spec changed while it loaded, and a failed load is the model's issue, never an unhandled
 // rejection. A fresh module registry each case (`vi.resetModules`: this file runs isolated), so the chunk is not loaded.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Overlapping highlight channels, the edges (_spec/README.md "Render", Emphasis): nested partial overlaps (counts and
+// Overlapping highlight channels, the edges (_spec/render.md "Render", Emphasis): nested partial overlaps (counts and
 // slots change mid-range), adjacency, a reversed axis, a cyclic origin, a break (one bar a channel's hidden range), a
 // channel on another system, an outline whole over another channel's boundary, stripe edges on device pixels, and the
 // grid's rows striped as the tracks' bands.

@@ -24,7 +24,7 @@ import type {
   ViewModel,
 } from '@molstar/seq-viewer/models';
 
-// The viewer's spec (_spec/README.md "Composition"): what a viewer contains, listed in one place, as a Mol* plugin's
+// The viewer's spec (_spec/composition.md "Composition"): what a viewer contains, listed in one place, as a Mol* plugin's
 // spec does. Nothing registers on import; `DefaultSeqViewerSpec()` lists the built-in behaviors and ports, and an
 // application spreads it and changes what it needs.
 
@@ -125,7 +125,7 @@ export interface SeqViewerUI {
 }
 
 /**
- * An extension of the viewer (_spec/README.md "Composition", Extensions): the core's descriptor (its entries, params,
+ * An extension of the viewer (_spec/composition.md "Composition", Extensions): the core's descriptor (its entries, params,
  * settings) and the viewer's kinds, as the built-ins' are: behaviors, commands, bindings (their actions its commands'
  * ids, or the viewer's), header entries. Its behaviors' and commands' names are its own (`<id>:<name>` by convention).
  */
@@ -152,7 +152,7 @@ export interface SeqViewerSpec {
   /** Behaviors with their params, initialized after the registry. */
   readonly behaviors: readonly SeqViewerBehavior[];
   /**
-   * Extensions (_spec/README.md "Composition", Extensions): the core's or the viewer's descriptors, each registered whole
+   * Extensions (_spec/composition.md "Composition", Extensions): the core's or the viewer's descriptors, each registered whole
    * with the registry (the core's checks) and its behaviors, commands, bindings and header entries after the spec's.
    */
   readonly extensions?: readonly (SeqExtension | SeqViewerExtension)[];
@@ -162,24 +162,24 @@ export interface SeqViewerSpec {
   /** Port adapters, each a factory with ownership; unset ports take their default adapter. */
   readonly ports?: SeqPorts;
   /**
-   * The host's history (Seq*'s history port, _spec/README.md "Ports"): the spec's edits as steps of the host's stack.
+   * The host's history (Seq*'s history port, _spec/composition.md "Ports"): the spec's edits as steps of the host's stack.
    * None: edits apply at once and nothing undoes them (a headless viewer, a test).
    */
   readonly history?: SeqHistoryPort;
   /**
-   * The application's clock (Seq*'s animation port, _spec/README.md "Ports", Animation): Seq*'s own motions (a jump, a
+   * The application's clock (Seq*'s animation port, _spec/composition.md "Ports", Animation): Seq*'s own motions (a jump, a
    * story step) are plans it runs. None: the page's frames (`frameAnimation`); headless, a fake clock
    * (`headlessAnimation`).
    */
   readonly animation?: SeqAnimationPort;
   /**
-   * Stories and transitions (_spec/README.md "Composition", Stories and Motion): story steps, a jump's motion and a
+   * Stories and transitions (_spec/composition.md "Composition", Stories and Motion): story steps, a jump's motion and a
    * step's (`StoryPart` of `@molstar/seq-viewer/story`). None: every jump is a cut, no plan is made, and no story step
    * can be entered (`seq.viewer.step.none`).
    */
   readonly story?: SeqStoryPart;
   /**
-   * The navigators (_spec/README.md "Composition", Navigators): their models and their export (`NavigatorsPart` of
+   * The navigators (_spec/composition.md "Composition", Navigators): their models and their export (`NavigatorsPart` of
    * `@molstar/seq-viewer/navigators`). None: a declared navigator is not drawn, the ruler rail it would replace stays,
    * and one issue says so (`seq.viewer.navigators.none`). Their gestures are the `navigator` behavior's.
    */

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the layout reads of bridges (_spec/README.md "Render", Bridges): set by `bridge-load.ts`, which the pairs type
+// What the layout reads of bridges (_spec/render-bridges.md "Render", Bridges): set by `bridge-load.ts`, which the pairs type
 // registers, so a composition without the pairs type draws no bridge and holds none of their code (its sides stacked,
 // as a reader without bridges draws them).
 

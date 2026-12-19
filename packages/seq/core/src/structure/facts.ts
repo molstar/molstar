@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A complex's units as plain facts (_spec/README.md "Structures", Facts): what a host's adapter joins against its own
+// A complex's units as plain facts (_spec/store.md "Structures", Facts): what a host's adapter joins against its own
 // residue list once, so per message it looks up and never walks the model. Its `auth` numbering is the unit's own,
 // else its molecule's of that id shifted to the unit (EC-8), labels as written (EC-1 to EC-7: read, never re-derived).
 

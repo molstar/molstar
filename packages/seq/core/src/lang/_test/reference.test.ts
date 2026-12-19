@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A values layer's `reference` param (language 0.11.0; _spec/README.md "Render", Layer types, `values`): up to four
+// A values layer's `reference` param (language 0.11.0; _spec/render-layer-types.md "Render", Layer types, `values`): up to four
 // lines `{ at, label?, color?, style? }`, each checked by the description and by the layer's own rule for a color.
 
 import { parseJson, printJson } from '@molstar/core/repr/codecs/json';

@@ -7,13 +7,13 @@
 import type { CategoryColumn, Column, ColumnType, Issue, Node, Value } from '@molstar/core/repr/tree';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 
-// The source protocol (_spec/README.md "Data", Protocol): what a format runtime opens, what an opened source covers,
+// The source protocol (_spec/data.md "Data", Protocol): what a format runtime opens, what an opened source covers,
 // and the request and answer of one region. Types only, but for the abort error.
 
 /**
- * The table shapes: `cells` an alignment's rows on 1D tiles of its rows system, columns whole (_spec/README.md "Data",
+ * The table shapes: `cells` an alignment's rows on 1D tiles of its rows system, columns whole (_spec/data.md "Data",
  * Cells); `pairs` on 1D tiles by either end, `grid` on 2D tiles, `matrix` positions tiled and states whole, `rows`
- * keyed records (_spec/README.md "Data", Protocol: the region shapes).
+ * keyed records (_spec/data.md "Data", Protocol: the region shapes).
  */
 export type Shape = 'letters' | 'ranges' | 'values' | 'cells' | 'pairs' | 'grid' | 'matrix' | 'rows';
 
@@ -39,7 +39,7 @@ export interface SystemInfo {
   readonly aliases?: readonly string[];
   /**
    * A sided pairs source's side (between two genomes): `a` the `from` side of the map the pairs serve, `b` the other; a
-   * name may be listed once a side (_spec/README.md "Data", Protocol: sided pairs).
+   * name may be listed once a side (_spec/data.md "Data", Protocol: sided pairs).
    */
   readonly side?: 'a' | 'b';
 }
@@ -87,7 +87,7 @@ export interface Coverage {
   /** Nodes known up front. */
   readonly nodes?: readonly DynamicNode[];
   /**
-   * The fields `findNames` searches (GFF3's `Name`, `ID`, `Alias`), when the source serves it (_spec/README.md "Data",
+   * The fields `findNames` searches (GFF3's `Name`, `ID`, `Alias`), when the source serves it (_spec/data.md "Data",
    * Names).
    */
   readonly names?: readonly string[];
@@ -123,7 +123,7 @@ export interface RegionRequest {
   readonly shapes: readonly Shape[];
   /**
    * The values channel asked (a `values` node's `field`: `plddt`, `b_factor`); absent, the source's default value. A
-   * source serving one value ignores it (_spec/README.md "Data", Protocol).
+   * source serving one value ignores it (_spec/data.md "Data", Protocol).
    */
   readonly field?: string;
   /** A grid's second axis, at the same level (square levels): positions of `system`, 0-based, end exclusive. */
@@ -132,7 +132,7 @@ export interface RegionRequest {
   readonly side?: 'a' | 'b';
   /**
    * Items at a tile size, not bins: the `list` form of `ranges` and `pairs` (a matrix's `items`) at any listed level,
-   * every item with an end in the region, uncut (_spec/README.md "Data", Protocol: items tiles).
+   * every item with an end in the region, uncut (_spec/data.md "Data", Protocol: items tiles).
    */
   readonly items?: boolean;
 }
@@ -147,7 +147,7 @@ export interface LettersTable {
 }
 
 /**
- * A VCF source's fixed fields, in order (_spec/README.md "Data", VCF, Fields): the label and `name` the VCF `ID`, the
+ * A VCF source's fixed fields, in order (_spec/data-formats.md "Data", VCF, Fields): the label and `name` the VCF `ID`, the
  * alleles and the record's; every other field of its rows is an INFO key. Here, not in the reader, so a describer reads
  * them without the reader.
  */
@@ -174,14 +174,14 @@ export interface RangesList {
   readonly fields?: readonly RangesField[];
   /**
    * Each row's item's whole extent, when rows are pieces of one item (BED12's blocks, a transcript's exons): a reader of
-   * region data knows an item's ends from any tile (_spec/README.md "Data", Protocol).
+   * region data knows an item's ends from any tile (_spec/data.md "Data", Protocol).
    */
   readonly itemStart?: Int32Array;
   readonly itemEnd?: Int32Array;
 }
 
 /**
- * Pairs as a list (_spec/README.md "Data", Protocol): both ends of each row, every pair with an end in the region asked,
+ * Pairs as a list (_spec/data.md "Data", Protocol): both ends of each row, every pair with an end in the region asked,
  * the other end anywhere. A pair's identity is its `row`, else its `id` (never `.` or empty), with both ends' systems
  * and starts; rows sharing `row` with other starts are the pieces of one alignment.
  */
@@ -395,7 +395,7 @@ export interface SourceEntry {
   /** Where the source's index is, for a format read with one (FASTA's `.fai`). */
   readonly index?: string;
   readonly value?: Value;
-  // the transform: what a file of records' columns mean (_spec/README.md "Data", Records)
+  // the transform: what a file of records' columns mean (_spec/data.md "Data", Records)
   /** A role or a field of the ranges by column name or dotted path. */
   readonly fields?: Readonly<Record<string, string>>;
   /** The dotted path to the records. */
@@ -413,7 +413,7 @@ export interface SourceEntry {
   readonly types?: Readonly<Record<string, 'int32' | 'float32' | 'float64' | 'category' | 'string'>>;
 }
 
-/** A parse's bounds, checked before it allocates (_spec/README.md "Data", Records). */
+/** A parse's bounds, checked before it allocates (_spec/data.md "Data", Records). */
 export interface OpenLimits {
   /** Rows a source of records may hold. */
   readonly maxRows: number;
@@ -443,12 +443,12 @@ export interface OpenedSource {
   /**
    * Optional: tells `fn` when the data changed (a host edited its structure), until the returned unsubscribe is called;
    * a change since the source was opened and before `fn` was given is told too, once, soon after. Whoever attached the source opens it again and reattaches it in place (the viewer's source sync, coalesced a frame:
-   * _spec/README.md "Data", Protocol). A source read once (a file) has none.
+   * _spec/data.md "Data", Protocol). A source read once (a file) has none.
    */
   changes?(fn: () => void): () => void;
   /**
    * Optional: items whose names (the fields `coverage.names` lists) match `text`, case-insensitive, the exact ones first,
-   * then by prefix when asked, at most `max`; rejects with an `AbortError` when `signal` aborts (_spec/README.md "Data",
+   * then by prefix when asked, at most `max`; rejects with an `AbortError` when `signal` aborts (_spec/data.md "Data",
    * Names).
    */
   findNames?(text: string, options: FindNamesOptions, signal: AbortSignal): Promise<readonly NameHit[]>;
@@ -471,7 +471,7 @@ export interface FormatRuntime {
 
 /**
  * The name field under which a `seq` source finds its dynamic nodes by key, when its coverage lists it in `names`
- * (_spec/README.md "Data", The seq format).
+ * (_spec/data.md "Data", The seq format).
  */
 export const SeqNodeKeyField = 'key';
 

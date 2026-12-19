@@ -21,7 +21,7 @@ import { densityOf } from '../internal/levels.js';
 import { memoryAssets, plainRows } from './bed-fixtures.js';
 import { generateGff3, generateGtf, indexedGff } from './gff-fixtures.js';
 
-// GFF3 and GTF by region (_spec/README.md "Data", GFF3 and GTF: by region): each tile's lines assembled alone, by type,
+// GFF3 and GTF by region (_spec/data-formats.md "Data", GFF3 and GTF: by region): each tile's lines assembled alone, by type,
 // from the hull of the lines meeting it; every tiling of a generated file equal to the whole read clipped, at every
 // level and in every `features` mode (EC-227); a tile inside an intron gives the transcript's span row (EC-229); the
 // levels and a tile's read cost from the index.

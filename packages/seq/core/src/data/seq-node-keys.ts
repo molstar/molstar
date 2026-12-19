@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A `seq` source's dynamic nodes found by key (_spec/README.md "Data", The seq format: its nodes found by key): a lazy
+// A `seq` source's dynamic nodes found by key (_spec/data.md "Data", The seq format: its nodes found by key): a lazy
 // chunk of the runtime, loaded on the first find (most views never ask).
 
 import { abortError, type FindNamesOptions, type NameHit, SeqNodeKeyField } from './protocol.js';

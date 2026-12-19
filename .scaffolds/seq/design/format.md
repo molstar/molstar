@@ -89,8 +89,8 @@ description of the language that everything else derives from.
 
 | Decision | Where |
 |---|---|
-| One language, one version; the levels are containers | core › Versions |
-| A newer major refused with an issue | core › Gate order of checkSeqSpec |
+| One language, one version; the levels are containers | core/language › Versions |
+| A newer major refused with an issue | core/language › Gate order of checkSeqSpec |
 | Older specs migrated by tree-to-tree functions | design-only: not built (pre-release `0.x` moves with no migration, core › Versions; the version-migration hook is in `packages/seq/TODO.md`, under `repr`) |
 | The tree and its values codec-independent | repr › repr: the tree core |
 | Typed columns declared, not guessed; codecs and the builder give the typed array | repr-schema › Codecs stay schema-free |
@@ -100,13 +100,13 @@ description of the language that everything else derives from.
 | Printing elides columns; the reader refuses an elided one | repr-codecs › S-expressions |
 | JSON the default interchange | repr-codecs › JSON |
 | MessagePack for large inline data, its extensions | repr-codecs › MessagePack |
-| Large data belongs in sources, not inline | core › Language › Bounds |
+| Large data belongs in sources, not inline | core/language › Language › Bounds |
 | S-expressions a printing, never stored | repr-codecs › S-expressions |
 | One node shape | repr › One node shape |
 | The language is data; validation, defaults, builder types and docs from it | repr-schema › A language is plain data |
 | Unknown kinds in an extension namespace kept, reported, skipped | repr-schema › An unknown kind in a foreign namespace |
 | Unknown kinds of a newer minor kept with the kind's fallback (before 1.0) | design-only: not built: the close-out's (the version-aware validate, `packages/seq/TODO.md` under `repr`; until then a bare unknown kind is an error and `fallback` is not acted on; a layer type is read as its fallback, core › Extensions) |
 | Revisions, patches, `diff`, `merge3`; columns replaced whole | repr-patches › Patches |
-| The builder the main way to write a spec | core › Language builder |
+| The builder the main way to write a spec | core/language › Language builder |
 | No published JSON Schema, initially | design-only: not built (until a consumer needs one) |
 | The properties as tests | repr › Tests |

@@ -520,7 +520,7 @@ viewer spec), `options.<port>` (ports, per instance).
   or "not saved" each); a bare engine's startup, heap and bundle measured as the baseline; the settle sources checked.
   Its findings fixed the budgets above at GATE 1, listed the counters settle needs (Settle) and the reads that bypass
   the asset manager (security.md, the replacement list).
-- **Engine changes**, each a lane and an entry in `.v6/plans/breaking-v6-changes.md` where it breaks: attaching a canvas
+- **Engine changes**, each a lane and an entry in the migration notes (`.changelogs/`) where it breaks: attaching a canvas
   after load and detaching it (slice 1); a clock for the animation loop (when canvas.md's animations are built); tiled
   image export (the export slice, canvas.md); the pending counters settle needs (Settle's table, slice 1); the
   canvas's click slop as a setting and volume streaming over a camera model, its queue dropped when it goes (slice-2,
@@ -547,16 +547,16 @@ viewer spec), `options.<port>` (ports, per instance).
 
 | Decision | Where |
 |---|---|
-| The object and its public type; the engine private | plugin › The plugin |
-| The ownership table | plugin › Ownership |
-| The minimal engine spec, its behaviors listed by feature | plugin › Engine |
-| One bridge file is the only rxjs; the engine moves later | plugin › Engine bridge |
-| Commands as transactions with checkpoints; undo scope; previews as overlays | plugin › Commands |
-| The models | plugin › Models |
-| Behaviors: the contract, `plugin.behaviors`, preferences | plugin › Behaviors |
-| Lifetime, two plugins on a page | plugin › Lifetime |
-| Ports and their defaults | plugin › Ports |
-| Error codes | plugin › Errors |
-| Settle | plugin › Settle |
-| Performance budgets | plugin › Performance |
+| The object and its public type; the engine private | plugin/architecture › The plugin |
+| The ownership table | plugin/architecture › Ownership |
+| The minimal engine spec, its behaviors listed by feature | plugin/architecture › Engine |
+| One bridge file is the only rxjs; the engine moves later | plugin/architecture › Engine bridge |
+| Commands as transactions with checkpoints; undo scope; previews as overlays | plugin/commands › Commands |
+| The models | plugin/commands › Models |
+| Behaviors: the contract, `plugin.behaviors`, preferences | plugin/architecture › Behaviors |
+| Lifetime, two plugins on a page | plugin/architecture › Lifetime |
+| Ports and their defaults | plugin/commands › Ports |
+| Error codes | plugin/reporting › Errors |
+| Settle | plugin/reporting › Settle |
+| Performance budgets | plugin/reporting › Performance |
 | The replacement list | design-only: a plan for future slices, read at each fold-back |

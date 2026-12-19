@@ -17,7 +17,7 @@ import { toyGenome } from './genome-fixtures.js';
 import { settle } from './helpers.js';
 import { settleNavigator } from './navigator-fixtures.js';
 
-// Data over an assembly read by sequence (_spec/README.md "Resolve", Assemblies: data over an assembly): each block of
+// Data over an assembly read by sequence (_spec/resolve.md "Resolve", Assemblies: data over an assembly): each block of
 // a section of the assembly reads its own sequence's rows, inline (split by `target`) or from a source by region.
 
 beforeAll(async () => {

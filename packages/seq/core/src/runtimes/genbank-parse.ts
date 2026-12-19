@@ -6,7 +6,7 @@
 
 import type { GenbankCauses } from './genbank-issues.js';
 
-// A GenBank flat file's records (_spec/README.md "Data", GenBank): `LOCUS` … `//`, each its name, length, molecule and
+// A GenBank flat file's records (_spec/data-formats.md "Data", GenBank): `LOCUS` … `//`, each its name, length, molecule and
 // topology, DEFINITION, ACCESSION and VERSION, SOURCE's ORGANISM, DBLINK's links, its feature table (a key, a location's text, the
 // qualifiers, a `/translation`'s letters apart) and ORIGIN's letters (digits and spaces dropped, case kept). The other
 // header fields skipped, said once.

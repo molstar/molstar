@@ -919,11 +919,11 @@ yet; planned with the first slice's commands and the conformance suite.
 
 | Decision | Where |
 |---|---|
-| One definition, effects, the runner's checks | plugin › Commands |
-| Ids and areas | plugin › Commands › Ids |
-| Results, error and issue codes | plugin › Commands › Results |
-| Targets and the target reader | plugin › Targets |
-| History steps, groups, gestures | plugin › History |
+| One definition, effects, the runner's checks | plugin/commands › Commands |
+| Ids and areas | plugin/commands › Commands › Ids |
+| Results, error and issue codes | plugin/commands › Commands › Results |
+| Targets and the target reader | plugin/commands › Targets |
+| History steps, groups, gestures | plugin/commands › History |
 | Keys and their layers | plugin › Keys |
 | Command forms and field editors | viewer › Command forms |
 | One editor registry (command, provider, format, type); edits from forms are commands | viewer › Parameter UI |

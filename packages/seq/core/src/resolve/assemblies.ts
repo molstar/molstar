@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An assembly's entry (_spec/README.md "Resolve", Assemblies): its sequences derived, a system each, as a complex's
+// An assembly's entry (_spec/resolve.md "Resolve", Assemblies): its sequences derived, a system each, as a complex's
 // units are: from its inline `sequences`, then its source's coverage (names, lengths, aliases), ordered, kept by
 // `include`, a `sequence` child overriding the one its `name` is. Linear in the sequences, each once.
 
@@ -26,7 +26,7 @@ import type { AssemblyEntry, AssemblySequence } from './genome.js';
 import type { Placed } from './model-molecules.js';
 import type { SystemEntry } from './model.js';
 
-/** The address of an assembly's derived sequence: always the form, never an id step (_spec/README.md "Addressing"). */
+/** The address of an assembly's derived sequence: always the form, never an id step (_spec/themes-and-queries.md "Addressing"). */
 export function assemblySequenceAddress(assembly: string, name: string): string {
   return printAddress([...assembly.split('/').filter(Boolean), { kind: 'sequence', params: { name } }]);
 }

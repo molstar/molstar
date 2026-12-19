@@ -9,7 +9,7 @@ import type { PairsList, RangesField } from '../data/protocol.js';
 import type { BedCauses } from './bed-issues.js';
 import { type DeclaredType, positionOf, strandOf } from './bed-parse.js';
 
-// BEDPE (_spec/README.md "Data", BED family): read whole, then indexed by both ends once (two `Int32Array`
+// BEDPE (_spec/data-formats.md "Data", BED family): read whole, then indexed by both ends once (two `Int32Array`
 // permutations, each by system then start), so a region finds every pair with either end in it, each once (EC-208).
 // What it holds is counted in bytes against the runtime's `maxPairsBytes` before the index is made.
 

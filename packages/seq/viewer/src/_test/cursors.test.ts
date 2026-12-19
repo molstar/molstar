@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The cursor says the gesture (_spec/README.md "Input", Navigators): over a window's grip a resize cursor along the
+// The cursor says the gesture (_spec/behaviors.md "Input", Navigators): over a window's grip a resize cursor along the
 // navigator's axis (`ew-resize` on a horizontal one, `ns-resize` on a vertical one), held through the grip's drag
 // wherever the pointer goes; over its body `grab`, `grabbing` while dragged; outside `pointer`; idle the default. One
 // rule for the ruler rail, the rows rail, the strip, the overview and the miniature, headless through the models.

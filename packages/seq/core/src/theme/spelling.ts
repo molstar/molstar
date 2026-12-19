@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A spec's colors as spelled (_spec/README.md "Themes", Colors): reading one needs no color space, so the spec reader's
+// A spec's colors as spelled (_spec/themes-and-queries.md "Themes", Colors): reading one needs no color space, so the spec reader's
 // checks import this alone (Mol*'s `Color` and its spaces stay out of reading a spec).
 
 /** What resolving a color reads: the table's theme (`light`, `dark`) and its colors by name. */

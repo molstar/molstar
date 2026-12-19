@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Keys (_spec/README.md "Queries", Keys; the result type was *Keys*, renamed by the author, 2026-11-20): things
+// Keys (_spec/themes-and-queries.md "Queries", Keys; the result type was *Keys*, renamed by the author, 2026-11-20): things
 // data makes (an annotation's items, an alignment's rows, a structure's groups) are named by their owner's address and
 // their key in it. A key is the data's own name, a string or a number, and the two never match (`1` is not `"1"`), as
 // in an address. Keys are a value: sorted, each once, compared and hashed.

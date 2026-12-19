@@ -16,7 +16,7 @@ import {
   type NumericColumnType,
 } from '@molstar/core/repr/tree';
 
-// Columns as the tables' cuts and joins handle them (_spec/README.md "Data", Tables): rows gathered, parts
+// Columns as the tables' cuts and joins handle them (_spec/data.md "Data", Tables): rows gathered, parts
 // concatenated, the checks' small predicates.
 
 export function isInt(x: unknown): boolean {

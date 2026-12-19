@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `headers` behavior (_spec/README.md "Behaviors", Headers) in Node: each built-in through its slot, its menu item
+// The `headers` behavior (_spec/behaviors.md "Behaviors", Headers) in Node: each built-in through its slot, its menu item
 // and its command alike (one patch, one undo); a host's entry added and removed with its undo, a conflict refused
 // whole; a disabled entry says why; the menu's data; the secondary click under each `contextClick` and the menu key
 // once per ask (EC-156); the cursor onto a header and back, and off a hidden track; the geometry published on change

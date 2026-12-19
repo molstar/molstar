@@ -17,7 +17,7 @@ import {
 } from './draw-lists.js';
 import { colorHex } from './tokens.js';
 
-// The recording backend (_spec/README.md "Render", Backends): one line per primitive, pass by pass, numbers to two
+// The recording backend (_spec/render-rows.md "Render", Backends): one line per primitive, pass by pass, numbers to two
 // decimals, colors `#rrggbbaa`: the format of the committed records, read as diffs.
 //
 //   pass data

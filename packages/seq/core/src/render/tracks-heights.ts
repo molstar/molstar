@@ -25,7 +25,7 @@ import type { LayoutInput, LayoutState, SizedHeights } from './tracks-types.js';
 import { ownPieces } from './tracks-axes.js';
 import { titleRowOf } from './tracks-columns.js';
 
-// A section's tracks' heights (_spec/README.md "Render", Track heights): the sizing over the tracks' contents, a
+// A section's tracks' heights (_spec/render-tracks.md "Render", Track heights): the sizing over the tracks' contents, a
 // track's own height and the host's port, kept while their key is; a rows track's height and the ruler a rail sits on.
 
 /** Two lists of the same tracks (by identity). */
@@ -36,7 +36,7 @@ function sameTracks(a: readonly ResolvedTrack[], b: readonly ResolvedTrack[]): b
 }
 
 /**
- * A section's tracks' heights (_spec/README.md "Render", Track heights): the section's `heights` sizing over its
+ * A section's tracks' heights (_spec/render-tracks.md "Render", Track heights): the section's `heights` sizing over its
  * tracks' content heights (a layout with heights of its own, text, keeps them), a track's own height over it, the
  * host's port over all. Kept in the state by the section (and `lead`, its leader's reading) while its key is: its
  * shown tracks, the px a position of its whole extent, the config, the layout, the metrics' version, the registry and

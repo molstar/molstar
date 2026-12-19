@@ -26,7 +26,7 @@ import {
 import type { BehaviorContext, BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
-// The hover card (_spec/README.md "Behaviors", hoverCard; "Ports", Hover card): what the pointer rests on, in words,
+// The hover card (_spec/behaviors.md "Behaviors", hoverCard; "Ports", Hover card): what the pointer rests on, in words,
 // after the hover rests (the announcer's rest), one card. Its content is the announcer's description (`describe.ts`)
 // and its place `placeCard`'s, both headless; the port draws it. Hidden while a drag pans or zooms (the input tells it of
 // the pointer and its drag), on leave, on Esc, a press and a wheel; shown at the keyboard cursor when a key moves it;
@@ -308,7 +308,7 @@ function hoverCardBehavior(context: BehaviorContext, params: HoverCardParams = {
     portOf()?.show(drawn, place, linked ? linkedOptions : plainOptions);
   };
 
-  // the enterable card (_spec/README.md "Behaviors", hoverCard, The enterable card): a card with a link stays a grace
+  // the enterable card (_spec/behaviors.md "Behaviors", hoverCard, The enterable card): a card with a link stays a grace
   // after the hover leaves its anchor, so the pointer can cross to it; over it, it stays (the hover frozen); leaving it
   // hides it. A card with no link never takes the pointer.
   let linked = false;

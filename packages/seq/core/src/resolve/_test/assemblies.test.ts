@@ -19,7 +19,7 @@ import { resolveSpec, sourceLengths } from '../model.js';
 import { overlayQueryModel } from '../query-model.js';
 import { EmptyOverlay } from '../overlay.js';
 
-// Assemblies (_spec/README.md "Resolve", Assemblies): the names rule, the order, include, derived sequences from inline
+// Assemblies (_spec/resolve.md "Resolve", Assemblies): the names rule, the order, include, derived sequences from inline
 // rows and a source's coverage, overrides, the issues, the genome forms and a map between assemblies. The genome chunk
 // is loaded first (its own test, `genome-lazy.test.ts`, holds the pending state before it lands).
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The resolved view's codes (_spec/README.md "Resolved view", Issues).
+// The resolved view's codes (_spec/resolve.md "Resolved view", Issues).
 
 import { defineIssues } from '@molstar/core/repr/tree';
 

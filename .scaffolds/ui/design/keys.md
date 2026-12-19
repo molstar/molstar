@@ -103,5 +103,5 @@ Code's keybindings view.
 | Decision | Where |
 |---|---|
 | K1 contexts | commands › 6.2 Scopes |
-| K2 the Escape ladder | shell › 4. Keyboard and accessibility |
+| K2 the Escape ladder | shell/keyboard-and-labels › 4. Keyboard and accessibility |
 | K3 the chord rules public | commands › 6.5 Chords |

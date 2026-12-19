@@ -11,7 +11,7 @@ import { LightTokens } from '../index.js';
 import { layoutLegends } from '../legends.js';
 import { createTextMetrics } from '../text.js';
 
-// The export's legend band (_spec/README.md "Render", Export): a legend that wraps puts each text on its own line,
+// The export's legend band (_spec/render-rows.md "Render", Export): a legend that wraps puts each text on its own line,
 // title, entries and "+n" never over one another; an export lists 12 entries and never opens.
 
 interface Box {

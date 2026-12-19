@@ -7,7 +7,7 @@
 import type { MarkdownInline } from '@molstar/core/util/markdown';
 import { cardHasLink, type HoverCardPortFactory, type HoverCardShowOptions, placeCard } from './hover-card.js';
 
-// The hover card's default adapter (_spec/README.md "Ports", Hover card): `@molstar/ui`'s primitives over the canvas: a
+// The hover card's default adapter (_spec/composition.md "Ports", Hover card): `@molstar/ui`'s primitives over the canvas: a
 // surface (`msui-surface`: its tokens, its squircle where the browser draws one, its shadow as what floats), a header
 // with the title and a form of rows (`msui-form`, `msui-label`, `msui-value`). DOM over the canvas: never in the draw
 // lists, never in an export. Hidden from assistive technology: the live region says the same words (Announcements).

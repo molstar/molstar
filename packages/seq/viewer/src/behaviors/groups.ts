@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `groups` behavior (_spec/README.md "Behaviors", Groups): a section's track groups folded as session state, the
+// The `groups` behavior (_spec/behaviors.md "Behaviors", Groups): a section's track groups folded as session state, the
 // clade folds' model. This is its door: the commands listed, their bodies (`groups-body.ts`) loaded the first time a
 // spec holds a section with a group, as render's groups chunk (core's `withViewKind`: the model waits for both). Why
 // lazy: groups are rare; a viewer that never shows one pays for little of them. `layer.lanes` acts on any ranges
@@ -147,7 +147,7 @@ export function foldableSection(view: ViewModel, address: string | undefined) {
   );
 }
 
-/** A section's track groups folded and opened (_spec/README.md "Behaviors", Groups). */
+/** A section's track groups folded and opened (_spec/behaviors.md "Behaviors", Groups). */
 export const GroupsProvider: BehaviorProvider<undefined, GroupsBehavior> = {
   name: 'groups',
   create: ({ spec, view }) => groupsBehavior(spec, view),

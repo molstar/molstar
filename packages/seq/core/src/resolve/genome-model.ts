@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What resolve reads of data over assemblies, in the genome chunk (_spec/README.md "Resolve", Assemblies): a source
+// What resolve reads of data over assemblies, in the genome chunk (_spec/resolve.md "Resolve", Assemblies): a source
 // naming another assembly, inline rows naming no sequence, and a map between assemblies as its pairs of sequences.
 
 import { refsAsText } from '@molstar/seq-core/lang';

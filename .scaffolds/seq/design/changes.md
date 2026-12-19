@@ -99,25 +99,25 @@ whether it is undoable, keeps that clear.
 
 | Decision | Where |
 |---|---|
-| A patch recompiles what its changed addresses reach | core › Resolve |
-| An arrival: entries and versions, draw lists and the overlay rebuilt by what read them | core › Entries |
+| A patch recompiles what its changed addresses reach | core/resolve › Resolve |
+| An arrival: entries and versions, draw lists and the overlay rebuilt by what read them | core/store › Entries |
 | Both increments by address with versions, applied alike by any consumer | design-only: intent (no shared API of its own) |
-| The table's rows: patch, preview, session, navigate, none | viewer › Commands |
-| Snapshot steps are navigation | viewer › Story steps |
-| Previews | viewer › Previews are patches |
-| Data arrivals never undoable, never saved | core › Arrivals never touch the spec |
+| The table's rows: patch, preview, session, navigate, none | viewer/commands › Commands |
+| Snapshot steps are navigation | viewer/models › Story steps |
+| Previews | viewer/models › Previews are patches |
+| Data arrivals never undoable, never saved | core/store › Arrivals never touch the spec |
 | Configuration and registration as change kinds | design-only: not command kinds; a registration's undo is viewer › Extensions |
-| Seq\* owns no undo stack; the history port's two faces; adapters | viewer › Ports › History |
-| Patches may name streamed things; the ref waits | core › Resolving |
-| A jump on a node not held asks its source; a key it has not said once | viewer › AddressModel |
+| Seq\* owns no undo stack; the history port's two faces; adapters | viewer/composition › Ports › History |
+| Patches may name streamed things; the ref waits | core/themes-and-queries › Resolving |
+| A jump on a node not held asks its source; a key it has not said once | viewer/models › AddressModel |
 | A layer naming a dynamic node by address pending, not refused | design-only: open (refused today; templates wait) |
-| Streams never become patches (EC-175) | core › Arrivals never touch the spec |
-| Patches stream from one writer at a time; stale refused; an agent's turn one step | viewer › SpecModel › The history |
-| A host's rebase through `merge3` | viewer › A stale patch |
+| Streams never become patches (EC-175) | core/store › Arrivals never touch the spec |
+| Patches stream from one writer at a time; stale refused; an agent's turn one step | viewer/models › SpecModel › The history |
+| A host's rebase through `merge3` | viewer/models › A stale patch |
 | Concurrent writers (EC-93): who merges and when | design-only: not designed (the host's policy) |
 | Revisions the truth, patches derived; *snapshot* a story step only | repr › A revision |
-| Story steps: full states or patches with no base; a step that no longer applies | core › Stories |
-| `shown = step(applyPatch(base, preview))`; refused and masked edits; an agent reads the base | viewer › Story steps |
-| Rebase needs the base root (`revisions.keepRecent`) | viewer › Recent roots |
-| Every command says its change kind | viewer › Commands |
-| The tests of the table | viewer › Tested as the table says |
+| Story steps: full states or patches with no base; a step that no longer applies | core/context › Stories |
+| `shown = step(applyPatch(base, preview))`; refused and masked edits; an agent reads the base | viewer/models › Story steps |
+| Rebase needs the base root (`revisions.keepRecent`) | viewer/models › Recent roots |
+| Every command says its change kind | viewer/commands › Commands |
+| The tests of the table | viewer/commands › Tested as the table says |

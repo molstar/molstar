@@ -13,7 +13,7 @@ import { RenderIssues } from './issues.js';
 import type { StoreReader } from './layer-type.js';
 import { coverageSystemOf } from '@molstar/seq-core/data/system-names';
 
-// A source's numbering (_spec/README.md "Render", Numberings from a source): its labels are its rows' (a row a
+// A source's numbering (_spec/render-layer-types.md "Render", Numberings from a source): its labels are its rows' (a row a
 // position: its `position` or its `start`; the label its `field`), read whole on the system at level 1, held once
 // every tile of the system is in (labels need no order, so a half-read numbering would snap and print wrong), and kept
 // while the source's coverage is the same (an evicted tile never makes it ask again). Bounded: a system past
@@ -174,7 +174,7 @@ export function readSourceNumbering(
 }
 
 /**
- * A query model whose systems also answer their sources' numberings (_spec/README.md "Render", Numberings from a
+ * A query model whose systems also answer their sources' numberings (_spec/render-layer-types.md "Render", Numberings from a
  * source): held labels as a numbering, labels not in yet as pending (a form naming them waits; `want` asks for their
  * tiles), and a blank one left out of the ids. A unit's molecule is wrapped too, so a molecule's source numbering
  * numbers its units. Everything else is `base`'s.

@@ -58,16 +58,16 @@ import {
 } from '@molstar/seq-core/view';
 import { checkExtensions, type ExtensionTables, type SeqExtension } from './extension.js';
 
-// The headless composition (_spec/README.md "Context"): what a render needs, listed in one place: the registry (the
+// The headless composition (_spec/context.md "Context"): what a render needs, listed in one place: the registry (the
 // format runtimes a spec's sources are read with), the configuration and the ports. No global registry, nothing
 // registered on import; the viewer composes the same pieces.
 
 /**
- * What a registry holds in this version (_spec/README.md "Context", Registry entries): a format runtime, read by the
+ * What a registry holds in this version (_spec/context.md "Context", Registry entries): a format runtime, read by the
  * sources whose `format` it names; a layer type, drawn for the layers of its name (the canvas and the SVG alike); a
  * section layout, placing the sections that name it; a scheme the themes name; a query form of a role and a query
  * property, namespaced (`<id>:<name>`), what every query of the composition reads (`SeqContext.query`); a search matcher
- * (_spec/README.md "Search", Matchers), the built-ins unnamespaced, an application's `<id>:<name>`.
+ * (_spec/context.md "Search", Matchers), the built-ins unnamespaced, an application's `<id>:<name>`.
  */
 export type SeqRegistryEntry =
   | { readonly kind: 'format-runtime'; readonly runtime: FormatRuntime }
@@ -145,7 +145,7 @@ export interface TextMetricsPort extends PortResult {
 }
 
 /**
- * The host's last word on track heights (_spec/README.md "Render", Track heights): each section's tracks with their
+ * The host's last word on track heights (_spec/render-tracks.md "Render", Track heights): each section's tracks with their
  * content heights and the named sizing's answer, returning the heights (an application fitting the viewer into a fixed
  * panel or its own row grid).
  */
@@ -164,7 +164,7 @@ export interface SeqPorts {
 export interface SeqContextSpec {
   readonly registry?: readonly SeqRegistryEntry[];
   /**
-   * Extensions (_spec/README.md "Context", Extensions): each one's entries registered with the registry's, the
+   * Extensions (_spec/context.md "Context", Extensions): each one's entries registered with the registry's, the
    * descriptors whole (checked: namespaces, versions, conflicts; nothing registered on an error).
    */
   readonly extensions?: readonly SeqExtension[];
@@ -256,7 +256,7 @@ function withSettings(
 }
 
 /**
- * An extension's setting as composed (_spec/README.md "Context", Extensions, Settings): the value the composition's
+ * An extension's setting as composed (_spec/context.md "Context", Extensions, Settings): the value the composition's
  * `config` gave its item, read from the render config a layer type is given (`ctx.config`); undefined when unset.
  */
 export function settingOf<T>(config: Pick<RenderConfig, 'settings'>, item: SeqConfigItem<T>): T | undefined {
@@ -314,7 +314,7 @@ export interface SeqContext {
   readonly query: QueryExtensions;
   /** The schemes the themes read, when the registry adds any to the built-ins (undefined: the built-ins). */
   readonly schemes?: SchemeRegistry;
-  /** The layer kinds a view is resolved with: the built-ins', and the extensions' (_spec/README.md "Resolved view"). */
+  /** The layer kinds a view is resolved with: the built-ins', and the extensions' (_spec/resolve.md "Resolved view"). */
   readonly kinds: LayerKinds;
   /** The extensions composed, each once. */
   readonly extensions: readonly SeqExtension[];
@@ -362,7 +362,7 @@ function withCapRatio(config: RenderConfig, port: TextMetricsPort): RenderConfig
 }
 
 /**
- * The headless context of a composition as listed (_spec/README.md "Context"): the registry, the configuration and the
+ * The headless context of a composition as listed (_spec/context.md "Context"): the registry, the configuration and the
  * ports a render needs, and the resolve passes and `renderSvg` through them, with nothing the registry does not list (no
  * layer type, no layout, no navigators: `createSeqContext` lists the built-ins). Ports unset take their defaults (no
  * reads, the bundled text metrics), owned and disposed by `retire`.

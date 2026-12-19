@@ -25,7 +25,7 @@ import type { RowsLay } from './rows.js';
 import type { SeqTokens } from './tokens.js';
 import { floorExtent, navigatorPart } from './window.js';
 
-// The ruler rail (_spec/README.md "Render", Navigators, The ruler rail): a linear section's default navigator, in a
+// The ruler rail (_spec/render-layout.md "Render", Navigators, The ruler rail): a linear section's default navigator, in a
 // row just below its ruler's bottom border (the ruler's well grown by `SlimRailPx`; a slim row of its own under the
 // tracks where it has no ruler shown), the whole axis across the data box, the section's window a thicker segment over
 // it with a grip (a tick) at each end. Its grab zone is the ruler's height up from its row's foot (on an alignment's
@@ -324,7 +324,7 @@ function placeUpright(
 }
 
 /**
- * A scrolled lanes band's rail (_spec/README.md "Render", Track heights): the rows rail's geometry upright at the band's
+ * A scrolled lanes band's rail (_spec/render-tracks.md "Render", Track heights): the rows rail's geometry upright at the band's
  * right edge, the whole of its lanes along the band, its window the lanes in view; pan only (no grips, its window's ends
  * are body), drawn as the rows rail is (a hairline at rest, grown while hovered or dragged). The wheel moves it, so
  * do a drag, a press outside the window and the Page keys (the rows rail's gesture, in lanes).
@@ -363,7 +363,7 @@ export function placeLanesRail(
 export const LanesRail = 'lanes-rail';
 
 /**
- * A section's rail where it scrolls inside its box (_spec/README.md "Render", Section scroll): the one rail upright at
+ * A section's rail where it scrolls inside its box (_spec/render-layout.md "Render", Section scroll): the one rail upright at
  * `x` (the right gutter's rail slot) along its scrolled area (`y` to `end`, px: below a fixed head), the scrolled
  * content (`scrolled` px) along it, its window the px in view; pan only, always a target (it exists only while the
  * content overflows).
@@ -448,7 +448,7 @@ function emit(out: PassWriter, vertical: boolean): void {
 }
 
 /**
- * The window pass (_spec/README.md "Render", Navigators, The ruler rail): the hairline the axis's length, its breaks'
+ * The window pass (_spec/render-layout.md "Render", Navigators, The ruler rail): the hairline the axis's length, its breaks'
  * notches, the window a heavier segment on it with a round knob at each end where the box zooms (round caps on a pan-only
  * rail); idle (the view cannot move) a quiet hairline, no knobs; a figure's a plain segment, no knobs.
  */
@@ -688,7 +688,7 @@ export type RailPlace = 'ruler' | 'bottom' | 'navigator' | 'pinned';
 export type RailRow = 'ruler' | 'bottom' | 'top' | 'pinned';
 
 /**
- * The sections that draw a ruler rail by default (_spec/README.md "Render", Navigators): every linear section (tracks)
+ * The sections that draw a ruler rail by default (_spec/render-layout.md "Render", Navigators): every linear section (tracks)
  * with `always` (the default: a declared navigator is the picture, the rail the precise control); with
  * `unlessNavigator` those no shown navigator binds along its positions (the view's declared ones and a host's
  * (`hosted`) replace it; a hidden one brings it back); with `none` no section.
@@ -758,7 +758,7 @@ export function railRowList(entry: unknown, figure: boolean): readonly RailRow[]
 }
 
 /**
- * The rows tracks that draw a rows rail by default (_spec/README.md "Render", Navigators, The rows rail): each linear
+ * The rows tracks that draw a rows rail by default (_spec/render-layout.md "Render", Navigators, The rows rail): each linear
  * section's tracks with a rows layer shown; beside a shown navigator over the section's rows (`always`, the default: the
  * overview is a picture, the rail the precise control), replaced by it (`unlessOverview`: a hidden one brings the rail
  * back), or none (`none`).

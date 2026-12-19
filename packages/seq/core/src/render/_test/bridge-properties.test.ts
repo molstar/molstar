@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge's properties (_spec/README.md "Render", Bridges): the twist by geometry equals GA's three-direction rule over
+// A bridge's properties (_spec/render-bridges.md "Render", Bridges): the twist by geometry equals GA's three-direction rule over
 // every combination of block and section direction (EC-206); every ribbon's ends at its data's positions on reversed
 // and scaled blocks; the closed-form hit is the drawn polygon's topmost cover (random ribbons, both directions, off-window
 // ends, stubs).

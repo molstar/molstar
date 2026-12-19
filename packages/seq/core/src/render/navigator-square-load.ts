@@ -7,7 +7,7 @@
 import type { ResolvedView } from '@molstar/seq-core/view';
 import { isSquareNavigator } from './navigator-square-kind.js';
 
-// The square's door (_spec/README.md "Render", Navigators, The square: lazy): `navigator-square.ts` and what it imports
+// The square's door (_spec/render-layout.md "Render", Navigators, The square: lazy): `navigator-square.ts` and what it imports
 // (its cells, its set, its lattice) load the first time a view shows a square (an export waits for it, a viewer's
 // navigators part too), so a composition whose views have no square pays nothing for one. Why lazy: the square is
 // one navigator form of several, about 16 kB.

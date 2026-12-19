@@ -13,7 +13,7 @@ import type { ItemField as GenericField, SystemItems as GenericItems } from './i
 
 export { fieldInfos, rangesOf, rowsIn, systemItems } from './internal/items.js';
 
-// A GFF3's or GTF's items held by sequence, and what a read answers from them (_spec/README.md "Data", GFF3 and GTF):
+// A GFF3's or GTF's items held by sequence, and what a read answers from them (_spec/data-formats.md "Data", GFF3 and GTF):
 // the items and their answers are the shared ones (`internal/items.ts`: pieces with their item's extent, span rows), so
 // a tile reads as the whole file clipped; and the name index (EC-228), built once at open.
 
@@ -28,7 +28,7 @@ export function labelOf(it: GffItem): string {
   return a.Name ?? (it.role === 'gene' ? a.gene_name : (a.transcript_name ?? a.gene_name)) ?? it.id;
 }
 
-/** The `canonical` field's two values (_spec/README.md "Data", GFF3 and GTF, Tables): what a transcript's tags say. */
+/** The `canonical` field's two values (_spec/data-formats.md "Data", GFF3 and GTF, Tables): what a transcript's tags say. */
 export const MANESelect = 'MANE Select';
 export const Canonical = 'Canonical';
 

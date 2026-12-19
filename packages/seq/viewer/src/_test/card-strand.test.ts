@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A range item's strand in the hover card and the announcer (_spec/README.md "Hover card"): a gene on the minus strand
+// A range item's strand in the hover card and the announcer (_spec/composition.md "Hover card"): a gene on the minus strand
 // of a source's ranges says `Strand −`, as an inline annotation's item does; one with no strand says none.
 
 import { categoryColumn } from '@molstar/core/repr/tree';

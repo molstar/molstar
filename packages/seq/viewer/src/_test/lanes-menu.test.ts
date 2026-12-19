@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A track's menu offers every lane (_spec/README.md "Behaviors", Headers): on a track whose lanes scroll inside (its
+// A track's menu offers every lane (_spec/behaviors.md "Behaviors", Headers): on a track whose lanes scroll inside (its
 // content past its cap) "Show every lane" sets its `height` to `content`; on a track at `height: 'content'` "Cap the
 // lanes" removes it; each one patch, one undo step; neither where it does not apply.
 

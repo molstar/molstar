@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveSpec, sourceLengths } from '../model.js';
 import { StatesSystemName, statesSystemOf } from '../model-region.js';
 
-// Pairs, grids and matrices read by region (_spec/README.md "Resolve", Access plans by source): an access plan on the
+// Pairs, grids and matrices read by region (_spec/resolve.md "Resolve", Access plans by source): an access plan on the
 // first system by its name, a field read as a channel; a matrix's states a system, its length from the inline states or
 // its source's coverage (EC-220).
 

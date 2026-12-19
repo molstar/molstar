@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A source's track while its tiles arrive one by one, each after a delay of its own, on a fake clock (_spec/README.md
+// A source's track while its tiles arrive one by one, each after a delay of its own, on a fake clock (_spec/render-tracks.md
 // "Render", Track heights): its height changes once per settled read, the lanes of the whole region from the first
 // (a pan to the other tiles does not grow it), and a band still loading draws no label outside its box (EC-169: a
 // pending tile is never drawn as empty, and its placeholder lane is the band's).

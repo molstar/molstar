@@ -29,7 +29,7 @@ import { addToStrip, paintStrip, resetStrip, type StripBuffers } from './ranges-
 import { sectionId } from './layer-type.js';
 import type { SeqTokens } from './tokens.js';
 
-// What the layers of a `ranges` annotation's items share (`ranges`, `secondary`, `variants`; _spec/README.md "Render",
+// What the layers of a `ranges` annotation's items share (`ranges`, `secondary`, `variants`; _spec/render-layer-types.md "Render",
 // Layer types, Data): the items of the tiles read (a key and start seen in an earlier tile is that range again, over
 // the tile's edge; a key repeated with another start is another piece of the item), the layout's prologue, the
 // placeholders, the ticks of the items a break hides, the count strip, an item's hit and where an item's ends are.
@@ -261,7 +261,7 @@ export function linkPieces(rows: ItemRows, wrap: { readonly length: number; read
 
 /** What every items layer's layout holds. */
 /**
- * What an items layer used on its strip (_spec/README.md "Render", Layer types: `used`): its band's height when it drew
+ * What an items layer used on its strip (_spec/render-layer-types.md "Render", Layer types: `used`): its band's height when it drew
  * a mark, a hidden items' tick, a pending or failed span, a strip (the coarse steps) or a count strip with a column
  * counted (items past the lanes: overlapping ranges in a thin band), else 0 (text collapses it).
  */
@@ -305,7 +305,7 @@ export interface ItemsBase {
   ticks: number[];
   /**
    * A lane's height and the gap within it (a layer of one lane: the box's, none), and where its first lane starts (the
-   * band's top, or below its padding and label lane, its lanes centred: _spec/README.md "Render", Track heights).
+   * band's top, or below its padding and label lane, its lanes centred: _spec/render-tracks.md "Render", Track heights).
    */
   laneHeight: number;
   gap: number;

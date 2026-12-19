@@ -67,7 +67,7 @@ import { bundledTextMetrics, type TextMetrics } from './text.js';
 import { builtInTokens, type SeqTokens } from './tokens.js';
 import { TooltipRender } from './tooltip-hooks.js';
 
-// Headless rendering (_spec/README.md "Render", Export): a spec to an SVG string, asynchronously. It resolves the spec,
+// Headless rendering (_spec/render-rows.md "Render", Export): a spec to an SVG string, asynchronously. It resolves the spec,
 // opens the sources the view reads, wants what the export's size and viewport need through a want set of its own
 // (never the live view's, EC-125), waits for those entries to settle or a timeout (then the export says it is
 // unsettled), and draws once more with the view settled (open domains computed, lanes packed). Legends are drawn in a
@@ -77,7 +77,7 @@ import { TooltipRender } from './tooltip-hooks.js';
 /**
  * The store's sources a view reads: its placed layers' data, its sections' systems' sources (for a length), the sources
  * of the numberings its layers name (a ruler's: no layer's data names them), and its navigators' systems' and bands'
- * (_spec/README.md "Render", Navigators: a chromosome under a region; Export).
+ * (_spec/render-layout.md "Render", Navigators: a chromosome under a region; Export).
  */
 export function viewSources(model: StaticModel, view: ResolvedView): Set<string> {
   const out = new Set<string>();
@@ -218,7 +218,7 @@ export interface OpenedModel {
 }
 
 /**
- * A spec's model with its sources open (_spec/README.md "Resolve", A length from coverage): resolved; the sources
+ * A spec's model with its sources open (_spec/resolve.md "Resolve", A length from coverage): resolved; the sources
  * that hold a system opened first; resolved again with the lengths their coverages gave; then the rest opened over
  * that model. Each source is opened once (one that failed is not tried again). The one implementation of the
  * protocol: an export, a test's harness and a host's one-shot render use it; the viewer keeps its store in step itself.
@@ -247,7 +247,7 @@ export async function openModel(spec: Node, store: DataStore, options: OpenModel
   // an assembly's sources list its sequences: opened first, so its systems derive at the next resolve
   for (const a of model.assemblies.values()) for (const s of [a.source, a.aliasSource]) if (s) first.add(s);
   // data over an assembly lists the names it reads each sequence by: opened first too, its plans named at the next
-  // resolve (_spec/README.md "Resolve", Assemblies)
+  // resolve (_spec/resolve.md "Resolve", Assemblies)
   for (const a of model.annotations.values())
     if (a.bySystem && a.access?.kind === 'source') {
       const s = channelSource(a.access.source);
@@ -287,7 +287,7 @@ export async function openModel(spec: Node, store: DataStore, options: OpenModel
 export interface PositionsViewport {
   /**
    * Each section's window: `[start, end)` on its system, or for a section of blocks each end a system and a position
-   * (`{ system, position }`, _spec/README.md "Resolved view", Places): never units.
+   * (`{ system, position }`, _spec/resolve.md "Resolved view", Places): never units.
    */
   readonly positions: Readonly<Record<string, readonly [number, number] | readonly [SystemPosition, SystemPosition]>>;
 }
@@ -332,7 +332,7 @@ export interface RenderSvgOptions extends TitleOptions {
   readonly dpr?: number;
   readonly emphasis?: Emphasis;
   /**
-   * Each header's parts (_spec/README.md "Render", Track headers): a viewer's entries, so the export draws the states
+   * Each header's parts (_spec/render-tracks.md "Render", Track headers): a viewer's entries, so the export draws the states
    * it shows (the slots never are); the built-in states when absent.
    */
   readonly headers?: HeaderPartsOf;
@@ -353,14 +353,14 @@ export interface RenderSvgOptions extends TitleOptions {
    */
   readonly folds?: Readonly<Record<string, readonly string[]>>;
   /**
-   * Each section's folded track groups by id, by the section's address (_spec/README.md "Render", Export: a viewer
+   * Each section's folded track groups by id, by the section's address (_spec/render-rows.md "Render", Export: a viewer
    * passes its own, in its viewports); its groups' `collapsed` when absent.
    */
   readonly groups?: Readonly<Record<string, readonly string[]>>;
   /** The schemes and measures the themes read (the built-ins by default). */
   readonly registry?: Partial<Pick<ThemeContext, 'schemes' | 'measures'>>;
   /**
-   * The view's navigators (_spec/README.md "Render", Export): `omit`ted (a window is session, not a figure), or
+   * The view's navigators (_spec/render-rows.md "Render", Export): `omit`ted (a window is session, not a figure), or
    * `include`d, stacked by `place` around the view, their windows as outlines and wash, and the ruler rails as plain
    * windows (no grips, no idle state). The view's `export.navigators` when absent, else `omit`.
    */
@@ -374,7 +374,7 @@ export interface RenderSvgOptions extends TitleOptions {
     readonly positionsRail?: PositionsRailMode;
   };
   /**
-   * The layer types drawn (_spec/README.md "Context", Registry entries): the composition's registry. `exportSvg` draws
+   * The layer types drawn (_spec/context.md "Context", Registry entries): the composition's registry. `exportSvg` draws
    * none when absent (each layer said); `renderSvg` draws the built-ins.
    */
   readonly types?: RendererOptions['types'];

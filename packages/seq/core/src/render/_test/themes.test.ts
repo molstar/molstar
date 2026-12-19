@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Themes drawn (_spec/README.md "Themes"; "Render", Layer types): drawing checked against the data (each mark's color
+// Themes drawn (_spec/themes-and-queries.md "Themes"; "Render", Layer types): drawing checked against the data (each mark's color
 // is its theme's for its datum, each painted legend entry has a mark, each drawn color is in the legend), the size
 // channel never moving a hit box, a shared scale's open domain unioned over its layers at settle, the export's legend
 // band and scale records, a scheme that does not fit, the reader's substitution in an export; and the performance

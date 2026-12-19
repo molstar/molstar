@@ -12,7 +12,7 @@ import { mixColors, type SeqTokens } from './tokens.js';
 import { itemPiece, mappedPieces, type RangesLay } from './ranges-lay.js';
 import type { ThemeDatum } from '@molstar/seq-core/theme/index';
 
-// A ranges layer's heat strip (_spec/README.md "Render", Layer types): its items and a source's density bins counted
+// A ranges layer's heat strip (_spec/render-layer-types.md "Render", Layer types): its items and a source's density bins counted
 // a device column and painted low to high in the density tokens (`items.ts` reads the strip too); a coloured layer's
 // strip in its theme's colours instead, a column the colour most of its items take or of their mean value.
 
@@ -91,7 +91,7 @@ const Mean = new Float64Array(1);
 const MeanDatum: ThemeDatum = { value: Number.NaN, letter: '', start: 0, end: 0, field: () => Mean[0] };
 
 /**
- * A dense layer's strip in its theme's colours (_spec/README.md "Render", Layer types, `ranges`), a device column a
+ * A dense layer's strip in its theme's colours (_spec/render-layer-types.md "Render", Layer types, `ranges`), a device column a
  * colour: a `continuous` palette's colour of the mean of the column's items' values (`lay.values`: an item a column it
  * covers, once), any other the fill most of the column's items take (their colour groups, as a merged run's majority;
  * a tie to the earlier group); a column no item covers clear. The counts stay the strip's (`used` reads them). False,
@@ -206,7 +206,7 @@ export function paintStrip(
   let max = 0;
   let run = 0;
   // a group's gap (a text's) holds no position: its columns stay clear, as the cells beside it leave it (every drawn
-  // column then has a position to hit, _spec/README.md "Render", Emphasis, The hover contract)
+  // column then has a position to hit, _spec/render.md "Render", Emphasis, The hover contract)
   const gaps = axis !== undefined && axis.gsize > 0;
   const dpr = axis?.dpr ?? 1;
   const x0 = axis?.x0 ?? 0;

@@ -139,11 +139,11 @@ With no store passed it says "This viewer keeps nothing between visits". **Mock*
 
 | Decision | Where |
 |---|---|
-| Preference or document | plugin › Persistence |
-| The port, keys, two tabs | plugin › Ports › Storage |
-| The stores, versions, budgets | plugin › Persistence › Stores |
-| Failures | plugin › Persistence › Failures |
-| Privacy and the commands | plugin › Persistence › Privacy |
+| Preference or document | plugin/security › Persistence |
+| The port, keys, two tabs | plugin/commands › Ports › Storage |
+| The stores, versions, budgets | plugin/security › Persistence › Stores |
+| Failures | plugin/security › Persistence › Failures |
+| Privacy and the commands | plugin/security › Persistence › Privacy |
 
 ## Features
 

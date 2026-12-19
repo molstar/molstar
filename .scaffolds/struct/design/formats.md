@@ -284,10 +284,10 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 | Decision | Where |
 |---|---|
 | Every load is a command with one result shape | plugin › Loading |
-| The format registry as a reactive list; detection order | plugin › Loading › Formats |
-| MolViewSpec on the wrapped engine | plugin › Loading › MolViewSpec |
-| The sequence feature, its adapter and one history | plugin › Sequence |
-| The files dispatcher and the drop rules | plugin › Loading › Opening files |
+| The format registry as a reactive list; detection order | plugin/loading › Loading › Formats |
+| MolViewSpec on the wrapped engine | plugin/loading › Loading › MolViewSpec |
+| The sequence feature, its adapter and one history | plugin/loading › Sequence |
+| The files dispatcher and the drop rules | plugin/loading › Loading › Opening files |
 | The drop overlay | viewer › Shell › Drop |
 | URL parameters | design-only: the app's, documented in the app's README |
 

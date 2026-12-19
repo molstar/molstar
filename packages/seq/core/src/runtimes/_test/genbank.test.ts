@@ -16,7 +16,7 @@ import { GenbankRuntime, type GenbankSource, genbankRuntime, parseGenbank, parse
 import { memoryAssets } from './bed-fixtures.js';
 import { generated, letters, plasmidGenbank, record } from './genbank-fixtures.js';
 
-// The GenBank runtime (_spec/README.md "Data", GenBank): the location grammar (every form, nesting, partial ends, a
+// The GenBank runtime (_spec/data-formats.md "Data", GenBank): the location grammar (every form, nesting, partial ends, a
 // join over a circular record's origin, each refusal per feature); records as sequences (letters, length, cyclic,
 // alphabet, aliases) with their features as ranges; multi-record files; the name index (EC-228); the examples'
 // generated plasmid record; fuzzed and truncated files without a throw (EC-40, EC-92); issues one a cause with its

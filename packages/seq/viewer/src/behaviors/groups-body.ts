@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `groups` behavior's body (_spec/README.md "Behaviors", Groups: lazy), loaded when a spec holds a section with a
+// The `groups` behavior's body (_spec/behaviors.md "Behaviors", Groups: lazy), loaded when a spec holds a section with a
 // group (`groups.ts`, the door): a section's track groups folded as session state, the clade folds' model. A toggle is a hand's move (no step); collapse all, expand all and a reveal are jumps (back restores
 // the folds with the window); `groups.keep` writes the folds shown into the groups' `collapsed` (one patch), and a
 // patch or an undo that changes a group's `collapsed` resets the section's folds to the spec's. `section.fold` folds a

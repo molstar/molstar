@@ -15,7 +15,7 @@ import {
   resolveViewNode,
 } from '@molstar/seq-core/view';
 
-// The square's lattice (_spec/README.md "Render", Navigators, The square): the assembly's blocks as one section, what
+// The square's lattice (_spec/render-layout.md "Render", Navigators, The square): the assembly's blocks as one section, what
 // a bound section shows of it, its washed runs and its names' shared prefix. Pure helpers of `SquareNavigator`.
 
 /**

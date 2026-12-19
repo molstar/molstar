@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `search-matcher` registry entry (_spec/README.md "Context", Registry entries; "Search", Matchers): the built-ins
+// The `search-matcher` registry entry (_spec/context.md "Context", Registry entries; "Search", Matchers): the built-ins
 // unnamespaced and in the default registry (loaded on first use), an application's composed beside them by its
 // `<id>:<name>`, a built-in never shadowed, an extension's in its namespace.
 

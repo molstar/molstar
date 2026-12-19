@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The storage port (`_spec/README.md`, Ports › Storage) and its in-memory implementation: the plugin's default (it
+// The storage port (`_spec/commands.md`, Ports › Storage) and its in-memory implementation: the plugin's default (it
 // keeps nothing between visits), Node's, and the tests' fake with injectable failures and a shared area that stands
 // for two tabs of one browser. The browser's implementation is the viewer's (`browserStorage()`).
 

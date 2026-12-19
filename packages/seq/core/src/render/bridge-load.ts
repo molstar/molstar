@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The bridge chunk's door (_spec/README.md "Render", Bridges: lazy): `bridges.ts` and what it imports (the bridge's
+// The bridge chunk's door (_spec/render-bridges.md "Render", Bridges: lazy): `bridges.ts` and what it imports (the bridge's
 // layout, the ribbons) load the first time a spec holds a bridge, a model waiting for it as for the genome chunk
 // (`withViewKind`), so a view with a bridge is never drawn without it. Why lazy: a view without a bridge pays nothing.
 

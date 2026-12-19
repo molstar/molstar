@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `segments` and `structure` maps (_spec/README.md "Resolve", Maps): runs of positions,
+// `segments` and `structure` maps (_spec/resolve.md "Resolve", Maps): runs of positions,
 // `from + i ↦ to + dir·i`, in their cheapest encoding (one run is arithmetic); a structure map adds each run's
 // provenance and the residues' status on `to` (conflict, unobserved; what no run holds is unpaired). Unobserved is a
 // unit's own fact: where a structure map onto a unit says otherwise, it is reported once and the unit wins.
@@ -48,7 +48,7 @@ function segmentRows(table: Record<string, Value> | undefined): { run: Run; row:
 }
 
 /**
- * A `segments` map's runs as pairs (_spec/README.md "Resolved view", Bridges: a map as a pairs layer's data): a run a
+ * A `segments` map's runs as pairs (_spec/resolve.md "Resolved view", Bridges: a map as a pairs layer's data): a run a
  * pair of equal length, `a` its `from` range, `b` its `to` range (its strand `b_strand`), keyed by its row; kept per
  * table.
  */

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The host link (_spec/README.md "Host link") with a fake host's map, headless on a fake clock: the host's targets are
+// The host link (_spec/commands.md "Host link") with a fake host's map, headless on a fake clock: the host's targets are
 // arrays of item ids (one Location to many items, many items to one Location), `same` by the arrays' content; one test
 // a guarantee (H3): the hover's owner and echoes both ways, a stale hover dropped by `at`, the size gate read by
 // `toHost` from `limits`, a pending target held and sent again on the store's `nodeVersion`, one selection message a

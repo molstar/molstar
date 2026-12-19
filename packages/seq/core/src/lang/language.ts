@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// SeqViewSpec, described as data on `@molstar/core/repr` (_spec/README.md, Language): the first slice's kinds. What
+// SeqViewSpec, described as data on `@molstar/core/repr` (_spec/language.md, Language): the first slice's kinds. What
 // the description cannot say (a sequence has letters or a source, a codon map links a protein to a gene) is the checks
 // of `check.ts`, in the `seq.lang.*` codes.
 
@@ -25,13 +25,13 @@ import { TooltipKinds } from './tooltip-language.js';
 
 /**
  * The version of the language this description is (the package's `LanguageVersion` is the same). Pre-release (`0.x`):
- * a change moves it with no migration (_spec/README.md, Versions).
+ * a change moves it with no migration (_spec/language.md, Versions).
  */
 export const SeqLanguageVersion = '0.14.0';
 
 /**
  * What `pairs.a`/`b`, `ranges.target` and `map.to` take: a system, or an alignment by its columns system (its address;
- * _spec/README.md, Language, Systems).
+ * _spec/language.md, Language, Systems).
  */
 const ColumnsTargetKinds = [...SystemKinds, 'alignment'] as const;
 
@@ -41,7 +41,7 @@ const GenomeKinds = [...SystemKinds, 'assembly'] as const;
 /** What a section's `of` names when it is one node (a list names assemblies). */
 export const SectionOfKinds = ['sequence', 'alignment', 'molecule', 'unit', 'complex', 'assembly', 'matrix'] as const;
 
-/** An assembly's or a section's `include` (_spec/README.md, Language, Assemblies): names and patterns, a length floor. */
+/** An assembly's or a section's `include` (_spec/language.md, Language, Assemblies): names and patterns, a length floor. */
 const Include = {
   type: 'union',
   of: [
@@ -83,7 +83,7 @@ const fromSource = (instead: string) =>
   }) as const;
 
 /**
- * An extension's name, `<id>:<name>` (_spec/README.md, Language, Extensions): its id the namespace (`seq` is
+ * An extension's name, `<id>:<name>` (_spec/language.md, Language, Extensions): its id the namespace (`seq` is
  * reserved: `defineExtension` refuses the id), so two extensions cannot collide and no built-in is shadowed.
  */
 export const ExtensionNamePattern = '^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$';
@@ -105,7 +105,7 @@ const builtInOr = (names: readonly string[], doc: string) =>
   }) as const satisfies ParamType & { doc: string };
 
 /**
- * A channel slot (_spec/README.md "Themes", Forms): a string (the `uniform` form: a color, a token, a word), a number
+ * A channel slot (_spec/themes-and-queries.md "Themes", Forms): a string (the `uniform` form: a color, a token, a word), a number
  * (a uniform size or opacity), or a node of `seq.theme`, read and printed in place.
  */
 const channel = (doc: string) =>
@@ -1386,8 +1386,8 @@ export type SeqLanguageType = typeof SeqLanguage;
 export const SeqPatchLanguage: Language = patchLanguage(SeqLanguage);
 
 /**
- * The languages the spec's slots name, by id: its stored patches' (_spec/README.md, Language, Story steps) and the
- * theme sublanguage (_spec/README.md "Themes").
+ * The languages the spec's slots name, by id: its stored patches' (_spec/language.md, Language, Story steps) and the
+ * theme sublanguage (_spec/themes-and-queries.md "Themes").
  */
 export function seqLanguages(id: string): Language | undefined {
   // a full-state story step is a spec of its own (`snapshot.state`)

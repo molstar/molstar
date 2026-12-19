@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Overlapping highlight channels stay apart (_spec/README.md "Render", Emphasis): where several light a position the
+// Overlapping highlight channels stay apart (_spec/render.md "Render", Emphasis): where several light a position the
 // band splits into equal stripes in channel order, at most `emphasis.highlightStripes`, the rest in the last; one alone
 // takes the whole band; the styles `tint`, `band` and `outline`; tracks, text lines and rings, canvas lists and SVG,
 // both themes.
@@ -147,7 +147,7 @@ describe('the styles', () => {
     ]);
     expect(rects.length).toBe(3);
     const [tint, band, outline] = rects;
-    // every style a squircle where its span really ends (_spec/README.md "Render", Shapes); the band's bar below the
+    // every style a squircle where its span really ends (_spec/render.md "Render", Shapes); the band's bar below the
     // minimum stays square
     expect(tint.paint).toBe('#ff00004d squircle 8');
     expect(band.paint).toBe('#00ff00ff');

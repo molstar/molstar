@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Whose a DOM event in the mounted canvas is (_spec/README.md "Input", Overlays): the view's when it happened on the
+// Whose a DOM event in the mounted canvas is (_spec/behaviors.md "Input", Overlays): the view's when it happened on the
 // container itself or on one of its canvases; an overlay's (the header menu, the header parts, the keys panel, a host's
 // part attached to the container) when it happened in any other element inside it. Why: the overlays live in the
 // container (their tokens, their place over the canvas), so their events bubble to its listeners; the view acts only on

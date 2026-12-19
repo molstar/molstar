@@ -19,7 +19,7 @@ import {
 } from '@molstar/seq-core/render';
 import { FontCache } from './font.js';
 
-// The Canvas2D backend (_spec/README.md "Canvas2D backend"): draw lists on three stacked canvases, DPR-aware. The
+// The Canvas2D backend (_spec/composition.md "Canvas2D backend"): draw lists on three stacked canvases, DPR-aware. The
 // background and data passes are drawn on a base canvas; the emphasis passes (window, highlight, selection, hover, cursor) on an
 // overlay canvas above it, so a hover redraws the overlay only; the label pass on a labels canvas above both, so the
 // labels stay over the emphasis. Squircles are the core's curve (`squirclePath`), so this and

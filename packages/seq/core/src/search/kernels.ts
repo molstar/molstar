@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The kernels of exact and class patterns (_spec/README.md "Search", Kernels): Horspool for an exact pattern
+// The kernels of exact and class patterns (_spec/context.md "Search", Kernels): Horspool for an exact pattern
 // (sublinear), shift-and over a table of 256 masks for a pattern of sets (a word every 32 positions). Bytes only: what a
 // code stands for is the matcher's.
 

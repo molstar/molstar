@@ -11,7 +11,7 @@ import { grown } from './draw-lists.js';
 import { type LayerSource, toSection } from './layer-data.js';
 import { mappedPieces, type RangesLay } from './ranges-lay.js';
 
-// The ranges layer's gene line (`line: 'gene'`; _spec/README.md "Render", Layer types, The gene line): an item's rows
+// The ranges layer's gene line (`line: 'gene'`; _spec/render-layer-types.md "Render", Layer types, The gene line): an item's rows
 // are its pieces (a transcript's exons, a BED12's blocks) in one lane, laid by the item's whole extent (`itemStart`,
 // `itemEnd`, else the hull of its rows in view); each piece a box, full height between `thick_start` and `thick_end`
 // (the CDS) and thin outside (the UTRs), all full when the item has no thick part (NaN) and all thin when it is empty
@@ -22,7 +22,7 @@ import { mappedPieces, type RangesLay } from './ranges-lay.js';
 // width before each item), and a label whose room runs past the band's left edge is not drawn. An item the data marks
 // canonical (a `canonical` field with a value: GFF3's and GTF's `Ensembl_canonical`, `MANE_Select`) is packed first,
 // so it takes the first lane its extent leaves free, and its label is bold; none marked, the order and the labels are
-// as ever (_spec/README.md "Render", Layer types, The gene line: the viewer never guesses a canonical transcript).
+// as ever (_spec/render-layer-types.md "Render", Layer types, The gene line: the viewer never guesses a canonical transcript).
 
 /** The gap between a gene model's label and its extent, CSS px. */
 export const LabelGap = 4;

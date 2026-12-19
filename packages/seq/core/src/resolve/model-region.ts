@@ -12,7 +12,7 @@ import { inlinePlan, sourcePlan } from './model-entries.js';
 import type { Placed } from './model-molecules.js';
 import type { AnnotationEntry, SystemEntry } from './model.js';
 
-// Pairs, grids and matrices read by region (_spec/README.md "Resolve", Access plans by source): a `pairs` or `grid`
+// Pairs, grids and matrices read by region (_spec/resolve.md "Resolve", Access plans by source): a `pairs` or `grid`
 // node with a `source` reads it by region through the store on its first system (`pairs.a`, `grid.x`), its second
 // system the entry's `ySystem`; its `field` a channel of the source. A `matrix` node is on its `target`, its states a
 // system of their own (`<matrix>/(states)`, a position a state, EC-35's rows), their count from the inline `states` or,
@@ -22,7 +22,7 @@ import type { AnnotationEntry, SystemEntry } from './model.js';
 const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /**
- * A map read from a source (`map.source`, a `segments` map's runs a pairs source's rows: _spec/README.md "Resolve",
+ * A map read from a source (`map.source`, a `segments` map's runs a pairs source's rows: _spec/resolve.md "Resolve",
  * Maps read by region): never held, its runs read by region of either side as a `pairs` node's.
  */
 export function isRegionMap(n: Node): boolean {
@@ -31,7 +31,7 @@ export function isRegionMap(n: Node): boolean {
 
 /**
  * A region map as the `pairs` node its reads are (`a` its `from`, `b` its `to`, its `source`): side `a` of a sided
- * source is the `from` side (_spec/README.md "Data", Protocol: sided pairs), so its ribbons and its runs are one read.
+ * source is the `from` side (_spec/data.md "Data", Protocol: sided pairs), so its ribbons and its runs are one read.
  */
 export function regionMapPairs(n: Node): Node {
   return { ...n, kind: 'pairs', params: { a: p(n, 'from')!, b: p(n, 'to')!, source: p(n, 'source')! } };

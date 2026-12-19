@@ -6,7 +6,7 @@
 
 import { grown, PathCommand, type PathList, Round } from './draw-lists.js';
 
-// The squircle (_spec/README.md "Render", Shapes): one curve, defined here, that every backend draws, so Canvas2D and
+// The squircle (_spec/render.md "Render", Shapes): one curve, defined here, that every backend draws, so Canvas2D and
 // SVG draw the same corner. A corner is a quarter of the superellipse |x|⁴ + |y|⁴ = 1 as one cubic; its handles are
 // where the cubic's midpoint falls on the curve (3a + 4 = 8 · 2^(−1/4)), as 0.5523 is for a circle.
 

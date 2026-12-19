@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `seq.story.*` codes (_spec/README.md "Stories"): what a step's state reports.
+// The `seq.story.*` codes (_spec/context.md "Stories"): what a step's state reports.
 
 import { defineIssues } from '@molstar/core/repr/tree';
 

@@ -15,7 +15,7 @@ import {
 } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 
-// A navigator's picture (_spec/README.md "Render", Navigators, Pictures): a registry entry (`navigator-picture`) that
+// A navigator's picture (_spec/render-layout.md "Render", Navigators, Pictures): a registry entry (`navigator-picture`) that
 // says what a navigator draws of its system whole as spec tracks, laid out by the navigator's own renderer through the
 // layout interface. The four built-ins (`axis`, `tracks`, `bands`, `rows`) are entries written to the same contract;
 // a host's or an extension's is named `<id>:<name>`. The window is the navigator's, whatever the picture.

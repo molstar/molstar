@@ -19,7 +19,7 @@ export type ItemTitle = (
   name: string,
 ) => string | undefined;
 
-// Words for what a figure shows (_spec/README.md "Render", Accessibility): the titles of an exported SVG and the
+// Words for what a figure shows (_spec/render-rows.md "Render", Accessibility): the titles of an exported SVG and the
 // sentences a viewer's live region says come from the same functions, so a reader of the export and a reader of the
 // viewer hear the same names. Positions are 1-based and inclusive, as every label in Seq* says them.
 

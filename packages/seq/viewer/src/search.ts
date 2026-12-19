@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The search model (_spec/README.md "Search"): DOM-free, one search a viewer. The query, the status, the hits (held
+// The search model (_spec/models.md "Search"): DOM-free, one search a viewer. The query, the status, the hits (held
 // columnar, their targets' addresses), the count past the held ones, the current hit, the issues and whether the result
 // is stale; two highlight channels of its own (every hit, the current one); stepping revealed through the address model;
 // a saved set a ref, one patch. What an application builds its box and its results list on, with the commands. The

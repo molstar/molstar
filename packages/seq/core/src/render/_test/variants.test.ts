@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The variants layer (_spec/README.md "Render", Layer types): a stem and a head a site, the heads of one site stacked,
+// The variants layer (_spec/render-layer-types.md "Render", Layer types): a stem and a head a site, the heads of one site stacked,
 // drawn against the data (a head for every variant in view, every head hit as its variant), a count strip at the bars
 // and density steps, the same on a reversed, collapsed axis and through a codon map, the fallback to ranges.
 

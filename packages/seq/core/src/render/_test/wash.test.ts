@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The navigator's wash (`seq-wash`, _spec/README.md "Render", Navigators): light enough that the picture under it stays
+// The navigator's wash (`seq-wash`, _spec/render-layout.md "Render", Navigators): light enough that the picture under it stays
 // legible in both themes (an overview whose window is a few floored rows of 10,000 is washed nearly whole: its shape
 // must still read); the window stands out by its edge and grips. A bound on the wash's alpha, and every picture color
 // (the residue classes, the ramp, the categories, a chromosome's palest stain, the centromere) keeping most of its

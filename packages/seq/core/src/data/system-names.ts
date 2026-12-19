@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// How a source's systems are matched to a requested name (_spec/README.md "Data", Systems by name): by the name or an
+// How a source's systems are matched to a requested name (_spec/data.md "Data", Systems by name): by the name or an
 // alias the source lists, then by the requested name's own alias. An alignment's columns are named by the alignment,
 // `<id>/columns`; `columns` is their alias, the name an alignment's own file gives them and older records sources
 // used (kept for those sources: they are served as before).

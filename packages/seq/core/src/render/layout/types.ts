@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The section layout interface (_spec/README.md "Render", Section layouts): a layout cuts a section's display units
+// The section layout interface (_spec/render-layout.md "Render", Section layouts): a layout cuts a section's display units
 // into strips (each one `AxisTransform` over a stack of bands, a track a band) and places each on the page with a warp;
 // layer types lay out and draw a strip at a time in its own frame, hits come back through the placement's inverse, and
 // the viewer's navigation is the layout's arithmetic (`SectionNav`). Internal: no application implements one yet.
@@ -60,7 +60,7 @@ export interface Placement {
   /**
    * What is under a page point (`p`: `[x, y]`), into a reused record; false when the point is outside the section. The
    * point is read from an array, never passed: a number passed to a call that is not inlined is boxed, and a hit
-   * allocates nothing (_spec/README.md "Render", Lanes and Hits).
+   * allocates nothing (_spec/render-bridges.md "Render", Lanes and Hits).
    */
   at(p: ArrayLike<number>, out: PlacePoint): boolean;
   /** The display unit under a point, the nearest when between strips or in a gutter (drags, zoom anchors). */
@@ -80,7 +80,7 @@ export interface Placement {
   /** Whether its strips are clipped to its box (a section that scrolls inside it). */
   readonly clip?: boolean;
   /**
-   * A section that scrolls inside its box (_spec/README.md "Render", Section scroll): the px of its content scrolled
+   * A section that scrolls inside its box (_spec/render-layout.md "Render", Section scroll): the px of its content scrolled
    * above the box (`top`), the page y where the scrolled area starts (`scrollY`: the box's top, else below its fixed
    * head) and the bands before `fixed` that never scroll (a tracks section's ruler).
    */
@@ -124,7 +124,7 @@ export interface PlaceContext {
   readonly heights: readonly number[];
   /**
    * Each band's padding, `[top, bottom]` a band in order (absent: none): its well is its height plus them, its band
-   * inset by them (`Strips.padT`, `padB`; _spec/README.md "Render", Tracks layout).
+   * inset by them (`Strips.padT`, `padB`; _spec/render-tracks.md "Render", Tracks layout).
    */
   readonly pads?: readonly number[];
   /** Px before each band past `trackGap` (a group's header line and wider gap; a summary strip's narrower one). */
@@ -155,7 +155,7 @@ export interface PlaceContext {
    * reserves no rim for one. */
   readonly windowless?: boolean;
   /**
-   * A grid section's y (_spec/README.md "Render", The grid layout): its axis, the pieces it shows and its window in
+   * A grid section's y (_spec/render-tracks.md "Render", The grid layout): its axis, the pieces it shows and its window in
    * display units (x's, a leader's image, its own `viewport.y`, or all of it); undefined while its length is unknown.
    */
   readonly y?: {
@@ -172,7 +172,7 @@ export interface PlaceContext {
   };
 }
 
-/** The pure arithmetic of a section's viewport (_spec/README.md "Render", Section layouts, Navigation). */
+/** The pure arithmetic of a section's viewport (_spec/render-layout.md "Render", Section layouts, Navigation). */
 export interface NavContext {
   /** Display units in the section. */
   readonly total: number;
@@ -254,7 +254,7 @@ export interface SectionLayoutType<Kept = unknown> {
   ): Viewport;
   /**
    * Sets the window a placement draws (a ring's: what its follower shows), its viewport's or its leader's range, on a
-   * kept placement too: the window is out of the section's key (_spec/README.md "Render", Rings layout). `active`:
+   * kept placement too: the window is out of the section's key (_spec/render-layout.md "Render", Rings layout). `active`:
    * something follows it (or it follows); `shown`: drawn at all (`rings.window`, an export's `windows`).
    */
   window?(placement: Placement, viewport: Viewport | undefined, active: boolean, shown: boolean): void;

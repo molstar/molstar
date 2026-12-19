@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the structure translation reads of a model (_spec/README.md "Structures"): the static model and, when the
+// What the structure translation reads of a model (_spec/store.md "Structures"): the static model and, when the
 // complexes are a source's, its overlay, read as one: units, complexes, molecules and atoms systems by address, paths
 // with `via`, a unit's numberings. Kept per model and overlay, so a hover a frame finds its indices made.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The model's assemblies, the eager part (_spec/README.md "Resolve", Assemblies): with the genome chunk landed, its
+// The model's assemblies, the eager part (_spec/resolve.md "Resolve", Assemblies): with the genome chunk landed, its
 // `resolveAssemblies`; before it, each assembly pending (its sources named, nothing derived) and the chunk's load the
 // model waits on; a failed load said once, never retried by a resolve.
 
@@ -27,7 +27,7 @@ import type { AnnotationEntry, Lengths, SystemEntry } from './model.js';
 import { statesSystemOf } from './model-region.js';
 
 /**
- * The derived sequence a data node's target names (_spec/README.md "Resolve", Assemblies: a target on one derived
+ * The derived sequence a data node's target names (_spec/resolve.md "Resolve", Assemblies: a target on one derived
  * sequence): by its form under the assembly (`/data/g/(sequence :name chr17)`, the name through the names rule: `17` is
  * `chr17`) or by the assembly's `sequence` override (`/data/g/chr17`: its `name`, else its id). `pending` while the
  * assembly is (its source not open, the genome chunk not landed); undefined when the target names no assembly's
@@ -121,7 +121,7 @@ export function assemblyLengths(
   genomeLoaded()?.assemblyLengths(assemblies, hashes, coverage, out, data);
 }
 
-/** The kinds of data read over an assembly by sequence (_spec/README.md "Resolve", Assemblies). */
+/** The kinds of data read over an assembly by sequence (_spec/resolve.md "Resolve", Assemblies). */
 const OverAssemblyKinds = new Set(['ranges', 'values', 'pairs', 'grid', 'matrix']);
 
 /** An assembly entry's identity as a cache key's part (a new entry, a new key). */

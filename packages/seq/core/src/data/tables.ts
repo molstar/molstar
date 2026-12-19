@@ -50,7 +50,7 @@ import {
   sliceRegion,
 } from './tables-region.js';
 
-// Tables of the protocol's shapes (_spec/README.md "Data", Tables): their rows, their bytes, their checks (shape, and
+// Tables of the protocol's shapes (_spec/data.md "Data", Tables): their rows, their bytes, their checks (shape, and
 // an answer against its request), and cutting and joining tables by region (a `seq` source answers a tile from its
 // pairs).
 

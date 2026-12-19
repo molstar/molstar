@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The view across layouts (_spec/README.md "ViewModel", Layouts), headless: a step of the history over a layout patch
+// The view across layouts (_spec/models.md "ViewModel", Layouts), headless: a step of the history over a layout patch
 // restored by position (back from a text lands on the window's positions, and back to a text on its anchor), groups
 // only within one layout, a text's moves by its own arithmetic before and after a frame, and the letters copied as a
 // reversed section shows them (complemented, in its reading order) or as stored.

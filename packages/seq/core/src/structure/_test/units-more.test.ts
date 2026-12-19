@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The translation past the 2OCJ shape (_spec/README.md "Structures", To units, From units): units that start past their
+// The translation past the 2OCJ shape (_spec/store.md "Structures", To units, From units): units that start past their
 // molecule's 0 (the step down and the spread back shift by the start, EC-26), atoms of a molecule of several residues,
 // the gate never lighting a unit reached only where nothing was modeled (EC-167, EC-118), and the two consumers in one
 // test: a host's description through `structureNodes` into an overlay, and the same units through toUnits and fromUnits,

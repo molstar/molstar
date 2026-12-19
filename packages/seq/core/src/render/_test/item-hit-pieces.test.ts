@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An item's hit over a cyclic axis carries the item's own pieces (_spec/README.md "Render", Lanes and Hits): the row
+// An item's hit over a cyclic axis carries the item's own pieces (_spec/render-bridges.md "Render", Lanes and Hits): the row
 // across the origin and its other piece, whatever is in view; a repeated key elsewhere (exons of one gene) is not one.
 
 import type { Node } from '@molstar/core/repr/tree';

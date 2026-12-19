@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A source's track is as tall as its reachable region needs from the first settled frame (_spec/README.md "Render",
+// A source's track is as tall as its reachable region needs from the first settled frame (_spec/render-tracks.md "Render",
 // Track heights): viewing a stretch of few lanes first, then panning to one of many, never grows or shrinks the track.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

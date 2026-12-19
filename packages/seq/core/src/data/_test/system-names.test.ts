@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A source's systems by a requested name (_spec/README.md "Data", Systems by name): an alignment's columns are named
+// A source's systems by a requested name (_spec/data.md "Data", Systems by name): an alignment's columns are named
 // `<id>/columns`, and an old source whose records say `columns` is still served under that name (the alias).
 
 import { describe, expect, it } from 'vitest';

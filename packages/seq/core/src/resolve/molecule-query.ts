@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the molecule forms read of a model (_spec/README.md "Queries", Forms; "Resolve", Molecules and units): a
+// What the molecule forms read of a model (_spec/themes-and-queries.md "Queries", Forms; "Resolve", Molecules and units): a
 // system's components, a complex's units, a molecule, an atoms system. One implementation over the entries of
 // `molecules.ts`, so the static model and the overlay answer alike.
 

@@ -7,7 +7,7 @@
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { HeaderMenuItem, HeaderMenuPortFactory } from './header-entries.js';
 
-// The header menu's default adapter (_spec/README.md "Ports", Header menu): `@molstar/ui`'s context menu in the canvas's
+// The header menu's default adapter (_spec/composition.md "Ports", Header menu): `@molstar/ui`'s context menu in the canvas's
 // element, at the place in the canvas. Its keyboard is the menu's (the first item focused, the arrows, Enter, Esc, a
 // press outside), and closed it gives the focus back to the canvas. An item with a submenu opens it as a flyout beside
 // its row (the menu staying open, the row marked): by a click, →, Enter, Space or the pointer resting on it

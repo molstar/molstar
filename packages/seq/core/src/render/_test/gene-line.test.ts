@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ranges layer's gene line (`line: 'gene'`; _spec/README.md "Render", Layer types, The gene line): a transcript's
+// The ranges layer's gene line (`line: 'gene'`; _spec/render-layer-types.md "Render", Layer types, The gene line): a transcript's
 // pieces in one lane, laid by its whole extent; boxes full between `thick_start` and `thick_end`, thin outside; a
 // hairline across the extent with chevrons by the strand (turned by a reversed axis); a hit on the hairline is the
 // transcript's; a view inside an intron draws the hairline from the span rows alone (EC-229); rendered to SVG too.

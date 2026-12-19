@@ -9,7 +9,7 @@ import type { ModifierState } from '@molstar/seq-viewer/bindings';
 import type { HitTarget } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
-// The zoom of a ring nobody follows is a cut (_spec/README.md "Input", The ring's zoom is a cut): a ring shows its whole axis, so its window is idle; the zoom gesture opens the chromosome under the
+// The zoom of a ring nobody follows is a cut (_spec/behaviors.md "Input", The ring's zoom is a cut): a ring shows its whole axis, so its window is idle; the zoom gesture opens the chromosome under the
 // pointer (`section.include` of its block: in) or shows every block again (out), one cut a wheel gesture (the deltas
 // past `navigate.cutNotch` px, then nothing until the wheel rests `navigate.cutRestMs`). A zoom that changes nothing says
 // once a gesture what the ring shows; outside the ring's box it is the bindings'. A ring a section follows keeps the zoom of its window. A cut is the command the stem

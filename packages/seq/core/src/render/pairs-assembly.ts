@@ -27,7 +27,7 @@ import {
   withData,
 } from './pairs-region.js';
 
-// Pairs over an assembly read by region (_spec/README.md "Render", The pairs layer: over an assembly): each block in
+// Pairs over an assembly read by region (_spec/render-bridges.md "Render", The pairs layer: over an assembly): each block in
 // view (a strip: blocks under a device pixel have none, the joint small-blocks rule) reads its own sequence's tiles,
 // bins at one level for every block (a bin pair across two blocks is one bin pair from either end), items once the bin
 // pairs with an end in view sum to at most `pairs.maxArcs`, as on one system. A row is found from either end's block:

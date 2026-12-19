@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A ring nobody follows has no window (_spec/README.md "ViewModel", Layouts): Cmd/Ctrl+wheel and a plain wheel over it
+// A ring nobody follows has no window (_spec/models.md "ViewModel", Layouts): Cmd/Ctrl+wheel and a plain wheel over it
 // leave its section's viewport at the whole axis, whether the wheel is taken staying the binding table's; a ring a
 // section follows still moves.
 

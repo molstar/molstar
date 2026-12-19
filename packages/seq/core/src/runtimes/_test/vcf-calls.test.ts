@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The genotype card says the call (_spec/README.md "Data", VCF, The matrix; "Render", Hover texts by region): the
+// The genotype card says the call (_spec/data-formats.md "Data", VCF, The matrix; "Render", Hover texts by region): the
 // sample's call as the VCF wrote it, with a word for what the call is, never a per-allele class written as a call.
 
 import { describe, expect, it } from 'vitest';

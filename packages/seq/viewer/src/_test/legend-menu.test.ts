@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The legend's layers menu is the track header's Layers menu (_spec/README.md "Legends", A layer's eye; "Behaviors",
+// The legend's layers menu is the track header's Layers menu (_spec/commands.md "Legends", A layer's eye; "Behaviors",
 // Headers): the same component and rows, in the part's own element (inside the host's UI root, whose reset and tokens
 // style the rows) and never on `document.body`; both menus end with a separator, "Show all" and "Hide all", each one
 // patch, one undo step, disabled with its reason when it would change nothing.

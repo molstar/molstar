@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's colors and an annotation's rows on units (_spec/README.md "Structures", Colors; Rows): the colors are the
+// A layer's colors and an annotation's rows on units (_spec/store.md "Structures", Colors; Rows): the colors are the
 // drawn track's (its renderer's compile: a colourless layer's categorical place, a field's categories, an open scale's
 // held domain over two layers), light and dark; unobserved positions cut (EC-118), uncolored ones in no run, every copy
 // colored (EC-65), data the store does not hold or refuses past its bound pending, never an empty run (EC-169).

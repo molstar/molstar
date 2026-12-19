@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An overlay in the mounted canvas owns its events (_spec/README.md "Input", Overlays): the header menu opened over the
+// An overlay in the mounted canvas owns its events (_spec/behaviors.md "Input", Overlays): the header menu opened over the
 // view, driven by the event sequences a browser sends (pointermove, pointerdown, pointerup, click; the container's
 // pointer capture retargeting the release and the click to it, as browsers do). Each item applies its command, a click
 // on an item selects nothing under it, the pointer over the menu leaves the view (no hover, no card), keys in the menu

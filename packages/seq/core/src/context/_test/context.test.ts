@@ -180,7 +180,7 @@ describe('layer types and layouts in the registry', () => {
 
   it('createSeqContext lists the built-ins first: every layer, layout and picture drawn, nothing said', async () => {
     const ctx = createSeqContext();
-    // the letters with molecules in the core letters' place (_spec/README.md "Render", Layer types: letters)
+    // the letters with molecules in the core letters' place (_spec/render-layer-types.md "Render", Layer types: letters)
     expect(ctx.types).toEqual({ ...BuiltInLayerTypes, letters: MoleculeLettersType });
     expect(ctx.layouts).toEqual(BuiltInLayouts);
     expect(ctx.pictures).toEqual(BuiltInNavigatorPictures);

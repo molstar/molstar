@@ -15,7 +15,7 @@ import { VcfCauses } from './vcf-issues.js';
 import { parseLine, VcfRowsBuilder } from './vcf-parse.js';
 import { coverageOf, genotypesOf, headerSchema, refusedIssues, type VcfOpened, type VcfSource } from './vcf-read.js';
 
-// A VCF by region through its tabix index (_spec/README.md "Data", VCF): its header read once at open (io's header
+// A VCF by region through its tabix index (_spec/data-formats.md "Data", VCF): its header read once at open (io's header
 // lines, within `maxHeaderBytes`), each region's lines through the one line parser, at the levels its index's bytes
 // allow (a density above level 1, items when asked), with each tile's read cost from the index. Loaded when the first
 // indexed source opens, so a host reading VCF files whole never loads io's tabix.

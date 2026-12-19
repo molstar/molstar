@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The molecule node forms (_spec/README.md "Queries", Forms): `molecule` (by identifier, matched as a string, class or
+// The molecule node forms (_spec/themes-and-queries.md "Queries", Forms): `molecule` (by identifier, matched as a string, class or
 // entity id), `chain` (a complex's units by chain, operator, author chain) and `atoms` (a molecule's or a unit's atoms
 // system): Nodes, what `(section :of …)` takes. Positions are `elements`' (the author, 2026-11-20: "we should not
 // really have (atom), we should have (elements ....)"): `atom`, `entity` and `component` are gone. Seq* holds pointers

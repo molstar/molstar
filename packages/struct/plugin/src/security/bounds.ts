@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Bounds on everything a file sizes (`_spec/README.md`, Security › Bounds): each a configuration item
+// Bounds on everything a file sizes (`_spec/security.md`, Security › Bounds): each a configuration item
 // (`config.security.bounds.*`), each refused with `struct.security.bound-exceeded` naming what, the bound and the
 // size, before what it sizes is allocated: a JSON text is scanned before it is parsed, an archive's central directory
 // read before an entry is inflated (core's `readArchiveListing`).

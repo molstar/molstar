@@ -5,7 +5,7 @@
  */
 
 // The built-in matchers against a naive oracle on seeded letters and patterns (both strands, a circle, overlaps, chunks),
-// and each hit rule by name (_spec/README.md "Search", Built-in matchers, Hits).
+// and each hit rule by name (_spec/context.md "Search", Built-in matchers, Hits).
 
 import { describe, expect, it } from 'vitest';
 import { DegenerateMatcher, ExactMatcher, RegexMatcher } from '../index.js';

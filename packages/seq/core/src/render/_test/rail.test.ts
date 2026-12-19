@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ruler rail and the export's navigators (_spec/README.md "Render", Navigators; Export): the rail on a ruler's
+// The ruler rail and the export's navigators (_spec/render-layout.md "Render", Navigators; Export): the rail on a ruler's
 // bottom border (its grab zone the ruler, an alignment's lower share), a slim row without a ruler (a hidden ruler
 // too), idle with no target, the window's parts, a wrap over a cyclic origin; an export leaves navigators out unless
 // asked, and with `include` stacks them around the view as outlines, titled.

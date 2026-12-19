@@ -7,7 +7,7 @@
 import type { TextMetrics } from './text.js';
 import { inkOn, type SeqTokens } from './tokens.js';
 
-// Labels inside their marks (_spec/README.md "Render", Labels): the ranges layer's, placed at layout, drawn by the
+// Labels inside their marks (_spec/render-tracks.md "Render", Labels): the ranges layer's, placed at layout, drawn by the
 // labels pass. The order: whole inside the first mark it fits; else beside in the track's label lane (the layer's);
 // else inside cut with an ellipsis while at least `labels.minChars` letters are kept; else dropped.
 

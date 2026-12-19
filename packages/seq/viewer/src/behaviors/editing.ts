@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `editing` behavior (_spec/README.md "Behaviors"): edits of the spec as commands, each one patch through
+// The `editing` behavior (_spec/behaviors.md "Behaviors"): edits of the spec as commands, each one patch through
 // `SpecModel.patch` (one step of the host's history), so a menu, a key, an agent and a test edit alike: hide or show a
 // layer or a track (its own `hidden`), add or move a track among its siblings, set a layer's color (its theme), label or remove a ref; story steps
 // entered and left (navigation); and a gesture's preview, a model method and never a command (it runs per pointer
@@ -92,7 +92,7 @@ const ids = (address: string) => address.split('/').filter(Boolean);
 
 /**
  * The node at an address of ids, when it is of the kind; `track` takes a group of tracks too (`track.hide`, `.show`,
- * `.move` on a group's address act on the group: _spec/README.md "Commands").
+ * `.move` on a group's address act on the group: _spec/commands.md "Commands").
  */
 function nodeOf(root: Node, address: string | undefined, kind: string): Node | undefined {
   if (address === undefined) return undefined;

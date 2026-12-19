@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Tracks of one kind share the tallest lanes only when close (_spec/README.md "Render", Track heights): within 2 lanes
+// Tracks of one kind share the tallest lanes only when close (_spec/render-tracks.md "Render", Track heights): within 2 lanes
 // or 2x of the cluster's smallest, clusters by sorted lanes, so never by order.
 
 import { describe, expect, it } from 'vitest';

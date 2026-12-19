@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a place on data read by region is, in words (_spec/README.md "Hover card", By region): a pairs bin, a region
+// What a place on data read by region is, in words (_spec/composition.md "Hover card", By region): a pairs bin, a region
 // grid's cell, a matrix cell, each by the core's hover texts (`@molstar/seq-core/render`: `pairsBinHover`,
 // `gridCellHover`, `matrixCellHover`); the card lays them out as its rows, the announcer says their sentence.
 

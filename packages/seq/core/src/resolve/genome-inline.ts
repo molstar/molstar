@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Inline pairs, grids, matrices and values over an assembly (_spec/README.md "Resolve", Assemblies: data over an
+// Inline pairs, grids, matrices and values over an assembly (_spec/resolve.md "Resolve", Assemblies: data over an
 // assembly), in the genome chunk: each row's sequences by its name columns (`a_name`/`b_name`, `x_name`/`y_name`, `name`) through
 // the names rule, a side on a sequence its own system. Pairs are held, as a complex's links are: each end on its
 // sequence's unit (`PairsData.aUnit`, `bUnit` over the entry's `units`), every column kept, binned by the pairs level

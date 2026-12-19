@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `frame` layer type (_spec/README.md "Render", Layer types): an annotation's regions outlined across tracks of its
+// The `frame` layer type (_spec/render-layer-types.md "Render", Layer types): an annotation's regions outlined across tracks of its
 // section (ESPript's frames, EC-100). Strip scope: on each strip a region's outline covers `ctx.span` (the bands of the
 // tracks `across` names, its own when it names none) over the region's x; an end the strip cuts (a line break, the
 // view's edge, a piece's) is left open, as every cut end is drawn square (the frame rule); its title (the item's
@@ -19,7 +19,7 @@ import { beginItems, type ItemsBase, type ItemsPrep, itemHit, newItemsBase, read
 import { layerSource, toSection } from './layer-data.js';
 import type { Box, Hit, LayerType, LayoutContext } from './layer-type.js';
 
-// the anchor a number read once: a draw reads no property of an imported object (_spec/README.md "Render", Draw lists)
+// the anchor a number read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 const CutLeft: number = Cut.left;
 const CutRight: number = Cut.right;

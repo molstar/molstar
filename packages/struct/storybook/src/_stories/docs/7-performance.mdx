@@ -37,7 +37,7 @@ The app's start (its entry and every chunk it imports statically) has a budget i
 per output file): a production build over it fails. The scene follows the engine per changed cell, so one change at
 10,000 cells derives in under a millisecond.
 
-Specs: `packages/struct/plugin/_spec/README.md › Performance`, `packages/struct/plugin/_spec/README.md › Scene`.
+Specs: `packages/struct/plugin/_spec/reporting.md › Performance`, `packages/struct/plugin/_spec/scene.md › Scene`.
 
 ## How they are measured
 
@@ -52,7 +52,7 @@ Specs: `packages/struct/plugin/_spec/README.md › Performance`, `packages/struc
 - **Allocation**: the hover path is checked by the allocation tier (`*.quick.ts`, `test:perf`), run by hand at
   checkpoints on the shared test harness: what a move writes, in bytes.
 
-Specs: `packages/struct/plugin/_spec/README.md › Performance`, `packages/struct/plugin/_spec/README.md › Testing`.
+Specs: `packages/struct/plugin/_spec/reporting.md › Performance`, `packages/struct/plugin/_spec/reporting.md › Testing`.
 
 ## What is lazy
 
@@ -78,15 +78,15 @@ The start carries the plugin's definitions, the viewer's frame and the stubs. Th
 A chunk that fails to load leaves one line in its place saying so (with Retry, or "reload" when a newer version was
 deployed), never an empty panel.
 
-Specs: `packages/struct/plugin/_spec/README.md › Extensions`,
-`packages/struct/plugin/_spec/README.md › Commands › Lazy`, `packages/struct/plugin/_spec/README.md › Session`; the
-viewer's panels, each in its own section: `packages/struct/viewer/_spec/README.md › Selection`,
-`packages/struct/viewer/_spec/README.md › Snapshots`, `packages/struct/viewer/_spec/README.md › Animation`,
-`packages/struct/viewer/_spec/README.md › Export`, `packages/struct/viewer/_spec/README.md › Settings`,
-`packages/struct/viewer/_spec/README.md › History and Log`, `packages/struct/viewer/_spec/README.md › Help`,
-`packages/struct/viewer/_spec/README.md › State tree`, `packages/struct/viewer/_spec/README.md › Story`,
-`packages/struct/viewer/_spec/README.md › Command menu`, `packages/struct/viewer/_spec/README.md › Layout` (the panes'
-chrome), `packages/struct/viewer/_spec/README.md › Volume`, `packages/struct/viewer/_spec/README.md › Particles`.
+Specs: `packages/struct/plugin/_spec/security.md › Extensions`,
+`packages/struct/plugin/_spec/commands.md › Commands › Lazy`, `packages/struct/plugin/_spec/session.md › Session`; the
+viewer's panels, each in its own section: `packages/struct/viewer/_spec/selection.md › Selection`,
+`packages/struct/viewer/_spec/selection.md › Snapshots`, `packages/struct/viewer/_spec/panels.md › Animation`,
+`packages/struct/viewer/_spec/selection.md › Export`, `packages/struct/viewer/_spec/panels.md › Settings`,
+`packages/struct/viewer/_spec/panels.md › History and Log`, `packages/struct/viewer/_spec/panels.md › Help`,
+`packages/struct/viewer/_spec/panels.md › State tree`, `packages/struct/viewer/_spec/selection.md › Story`,
+`packages/struct/viewer/_spec/frame.md › Command menu`, `packages/struct/viewer/_spec/frame.md › Layout` (the panes'
+chrome), `packages/struct/viewer/_spec/scene.md › Volume`, `packages/struct/viewer/_spec/scene.md › Particles`.
 
 ## At size
 
@@ -104,7 +104,7 @@ Input is bounded before work starts, because a file, a URL or a session may come
 for a person's). Past a bound the read is refused before anything is allocated, with `struct.security.bound-exceeded`
 naming the bound and the size: never a hang, never a crash.
 
-Specs: `packages/struct/plugin/_spec/README.md › Security › Bounds`.
+Specs: `packages/struct/plugin/_spec/security.md › Security › Bounds`.
 
 ## Where next
 

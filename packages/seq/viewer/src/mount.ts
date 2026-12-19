@@ -23,7 +23,7 @@ import type { ViewLayout } from '@molstar/seq-core/render';
 import type { SeqViewer } from './viewer.js';
 import type { BehaviorHandle } from './viewer-spec.js';
 
-// The mounted UI (_spec/README.md "Input"): the canvas stack (the base canvas, the overlay above it and the labels above
+// The mounted UI (_spec/behaviors.md "Input"): the canvas stack (the base canvas, the overlay above it and the labels above
 // that; only the container takes events) in a focusable container, and the DOM events translated into the viewer's input calls. Chrome beyond the
 // canvas is not built in this version: the track labels are the layout's own. Every listener, observer and node it
 // adds is taken away by the function it returns.
@@ -47,7 +47,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   target.appendChild(container);
   // the token table: the root's computed style (`theme.source: 'root'`) read before the first frame (and again below,
   // when the theme changes); else the config's. Then the backend: a page whose canvas has no 2D context throws here,
-  // before anything listens or observes, so a failed mount leaves nothing behind (_spec/README.md "Input", the mount)
+  // before anything listens or observes, so a failed mount leaves nothing behind (_spec/behaviors.md "Input", the mount)
   const fromRoot = viewer.config.theme.source === 'root';
   let fonts: FontCache;
   let backend: CanvasBackend;
@@ -107,7 +107,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   });
   // an overlay in the container (the header menu, the parts, the keys panel) owns its events: the pointer over it has left
   // the view (its hover and card go, once), and its presses, clicks, wheel and keys never reach the view
-  // (_spec/README.md "Input", Overlays); the release and the losses of the pointer still end the view's drag
+  // (_spec/behaviors.md "Input", Overlays); the release and the losses of the pointer still end the view's drag
   const own = (e: Event) => isViewEvent(container, e);
   let overOverlay = false;
   const local = (e: MouseEvent) => {

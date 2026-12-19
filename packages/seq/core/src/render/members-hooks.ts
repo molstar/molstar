@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The categorical axes' door (_spec/README.md "Render", The grid layer: categorical axes): the members' orders
+// The categorical axes' door (_spec/render-bridges.md "Render", The grid layer: categorical axes): the members' orders
 // (`members.ts`) and the labels' chrome (`layout/grid-members.ts`) load the first time a spec holds a section whose
 // `of` or `of_y` is a rows system, a model waiting for them as for the bridge chunk (`withViewKind`), so such a grid is
 // never drawn without them. Why lazy: a categorical axis is rare; a view without one pays nothing for it.

@@ -13,7 +13,7 @@ import type { StoreModel } from '@molstar/seq-viewer/models';
 import type { Place } from './describe.js';
 import type { HoverCardRow } from './hover-card.js';
 
-// The hover card composed by providers (_spec/README.md "Hover card", Providers): registry entries of kind
+// The hover card composed by providers (_spec/composition.md "Hover card", Providers): registry entries of kind
 // `card-provider` in the viewer spec, beside `header-action`, ordered as header entries are (by `order`, then name).
 // Each is given the place (the hit, its section and layer, the floored positions) and the parts so far, and adds its
 // own: rows of the card, phrases of the live region's sentence. The spec says which words attach to which data; the

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The genome chunk (_spec/README.md "Resolve", Assemblies, Loaded when used): imported by `loadGenome` only.
+// The genome chunk (_spec/resolve.md "Resolve", Assemblies, Loaded when used): imported by `loadGenome` only.
 
 import { assemblyEntry } from './assemblies.js';
 import { assemblyAnnotation } from './genome-data.js';

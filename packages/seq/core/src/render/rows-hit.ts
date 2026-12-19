@@ -9,7 +9,7 @@ import type { Hit, HitTarget } from './layer-type.js';
 import { TreeHitPx } from './rows-model.js';
 import type { RowsLay } from './rows-lay.js';
 
-// The rows layer's hits (_spec/README.md "Render", Lanes and Hits; The rows layer): a row's, a cell's, a summary row's
+// The rows layer's hits (_spec/render-bridges.md "Render", Lanes and Hits; The rows layer): a row's, a cell's, a summary row's
 // or a tree node's, written into the layer's scratch hit (a hover allocates nothing).
 
 /** A hit on display row `i`: a summary row's (its clade), else its data row's, a cell where `position` is given. */

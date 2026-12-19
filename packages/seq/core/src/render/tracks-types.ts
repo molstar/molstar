@@ -25,7 +25,7 @@ import type { HeaderLine, HeaderPartsOf, SectionHeaderLine } from './headers.js'
 import type { GroupHeader } from './groups.js';
 import type { SectionLine } from './section-line.js';
 
-// The tracks layout's records (_spec/README.md "Render", Tracks layout): what it is given (`LayoutInput`), what it
+// The tracks layout's records (_spec/render-tracks.md "Render", Tracks layout): what it is given (`LayoutInput`), what it
 // gives (the view's, sections', tracks' and layers' layouts) and what it keeps between frames (`LayoutState`).
 
 export interface LayerLayout {
@@ -44,7 +44,7 @@ export interface TrackLayout {
   readonly track: ResolvedTrack;
   /** The data box: its band, inside its well by its padding (what its layers lay out, hit and emphasize in). */
   readonly box: Box;
-  /** Its well: the data box grown by its padding (_spec/README.md "Render", Tracks layout), filled in the background. */
+  /** Its well: the data box grown by its padding (_spec/render-tracks.md "Render", Tracks layout), filled in the background. */
   readonly well: Box;
   /**
    * The label as drawn (cut to the label column with an ellipsis, never a hard clip).
@@ -56,7 +56,7 @@ export interface TrackLayout {
   readonly labelY: number;
   readonly layers: readonly LayerLayout[];
   /**
-   * Its header's line in the label column (_spec/README.md "Render", Track headers): its slots, its states (the "n
+   * Its header's line in the label column (_spec/render-tracks.md "Render", Track headers): its slots, its states (the "n
    * filtered" chip among them, `seq:filtered`), the "⋯"; in a layout that draws a label column of track headers.
    */
   readonly header?: HeaderLine;
@@ -68,7 +68,7 @@ export interface SectionLayout {
   readonly section: ResolvedSection;
   /** The section's id (its address's last step): what a hit names it by. */
   readonly id: string;
-  /** Its layout (_spec/README.md "Render", Section layouts) and where it placed the section. */
+  /** Its layout (_spec/render-layout.md "Render", Section layouts) and where it placed the section. */
   readonly layout: SectionLayoutType<any>;
   readonly placement: Placement;
   /** Undefined while the section's length is unknown (pending); else its transform over its window (a follower reads it). */
@@ -79,9 +79,9 @@ export interface SectionLayout {
   readonly height: number;
   /** Its tracks as bands: on the page in tracks; in text, those of its first line. */
   readonly tracks: readonly TrackLayout[];
-  /** Its groups' headers (_spec/README.md "Render", Track groups): each open group's line, each folded group's row. */
+  /** Its groups' headers (_spec/render-tracks.md "Render", Track groups): each open group's line, each folded group's row. */
   readonly groups?: readonly GroupHeader[];
-  /** Its line when folded (_spec/README.md "Render", Track groups, A folded section): its header over its one band. */
+  /** Its line when folded (_spec/render-tracks.md "Render", Track groups, A folded section): its header over its one band. */
   readonly line?: SectionLine;
   /**
    * Each track with no items (`track.empty`): its one-line row, with a note (`note`) or without (`collapse`); undefined
@@ -94,7 +94,7 @@ export interface SectionLayout {
   readonly header?: SectionHeaderLine;
   /** The breaks in view, `[x, hiddenStart, hiddenEnd, …]` (x unsnapped): a hairline each across the band. */
   readonly breaks: readonly number[];
-  /** Its ruler rail, when it draws one (_spec/README.md "Render", Navigators): the first of `rails`. */
+  /** Its ruler rail, when it draws one (_spec/render-layout.md "Render", Navigators): the first of `rails`. */
   readonly rail?: Rail;
   /** Its positions rails, one a place of `navigator.railPlace` (each on the section's one window). */
   readonly rails?: readonly Rail[];
@@ -104,7 +104,7 @@ export interface SectionLayout {
   readonly lanesRails?: readonly Rail[];
   /**
    * Its own rail while its content scrolls inside its box (a text's lines, a tracks section's tracks below its ruler:
-   * _spec/README.md "Render", Section scroll), upright at the box's right edge.
+   * _spec/render-layout.md "Render", Section scroll), upright at the box's right edge.
    */
   readonly sectionRail?: Rail;
   /** The direction mark in the first track's label row (`axis.directionMark`): its text, x and measured width. */
@@ -125,7 +125,7 @@ export interface SectionLayout {
 }
 
 /**
- * A bridge laid out (_spec/README.md "Render", Bridges; the bridge chunk's): its band between its sides, its layers'
+ * A bridge laid out (_spec/render-bridges.md "Render", Bridges; the bridge chunk's): its band between its sides, its layers'
  * lays, its draw of a pass and its hit (a page point in `at`).
  */
 export interface BridgeLayout {
@@ -144,7 +144,7 @@ export interface BridgeLayout {
   hit(at: Float64Array): Hit | undefined;
   /**
    * Each ribbon drawn, in drawing order (the topmost last), its ends on the bridge's sides: what the viewer's align,
-   * select across and cursor read (_spec/README.md "Render", Bridges). Made on each call: a command's, never a frame's.
+   * select across and cursor read (_spec/render-bridges.md "Render", Bridges). Made on each call: a command's, never a frame's.
    */
   ribbons(): BridgeRibbon[];
   /** The topmost ribbon drawn of a pair's key (a hit's element): one built, never the list. */
@@ -250,13 +250,13 @@ export interface LayoutInput {
   readonly lit?: Readonly<Record<string, string>>;
   /**
    * The track sizings a section's `heights` may name besides the built-ins (`content`, `uniform`, `fixed`): the
-   * composition's `track-sizing` registry entries, by name (_spec/README.md "Render", Track heights).
+   * composition's `track-sizing` registry entries, by name (_spec/render-tracks.md "Render", Track heights).
    */
   readonly sizings?: Readonly<Record<string, TrackSizing>>;
   /** The host's `trackSizing` port: the last word on each section's tracks' heights. */
   readonly trackSizing?: TrackSizingHook;
   /**
-   * Each header's parts from its facts (_spec/README.md "Render", Track headers: a host's entries made into slots and
+   * Each header's parts from its facts (_spec/render-tracks.md "Render", Track headers: a host's entries made into slots and
    * states), once a layout a header; `builtInHeaderStates` when absent. Part of the sections' key by identity.
    */
   readonly headers?: HeaderPartsOf;
@@ -265,10 +265,10 @@ export interface LayoutInput {
    * @internal
    */
   readonly picture?: boolean;
-  /** The shared image cache (_spec/README.md "Render", The shared reduction): the renderer's. */
+  /** The shared image cache (_spec/render.md "Render", The shared reduction): the renderer's. */
   readonly images?: ImageCache;
   /**
-   * The sections that draw a ruler rail, and the rows tracks that draw a rows rail, by address (_spec/README.md
+   * The sections that draw a ruler rail, and the rows tracks that draw a rows rail, by address (_spec/render-layout.md
    * "Render", Navigators): part of each section's key by identity (a slim rail takes a row, a rows rail a column at the
    * right edge). Which can move is set on the rails each frame by the renderer, out of the key: idle wakes with no
    * relayout.
@@ -277,7 +277,7 @@ export interface LayoutInput {
   /** The host's rows zoom (the rows rails' bounds and grips): part of the key by identity; absent: the defaults. */
   readonly rowsZoom?: RowsZoom;
   /**
-   * Another layout's held domains (_spec/README.md "Render", Navigators: a navigator's picture colors by its view's,
+   * Another layout's held domains (_spec/render-layout.md "Render", Navigators: a navigator's picture colors by its view's,
    * never by a domain of its own over the whole axis): looked up by `map(key)`; this layout then holds none.
    */
   readonly domains?: HeldDomains;
@@ -294,13 +294,13 @@ export class LayoutState {
   readonly preps = new WeakMap<ResolvedLayer, unknown>();
   readonly lays = new Map<string, { type: LayerType<any, any>; lay: unknown }>();
   /**
-   * Open scales' domains (_spec/README.md "Themes", Palettes and scales): the union over the layers naming each, of their
+   * Open scales' domains (_spec/themes-and-queries.md "Themes", Palettes and scales): the union over the layers naming each, of their
    * values in view, computed when the view settles and held while it moves.
    */
   domains = new Map<string, readonly [number, number]>();
   /** Bumped when `domains` changes: part of a section's reuse. */
   domainsVersion = 0;
-  /** Each section's last layout and what it was laid out for (_spec/README.md "Render", The key: per section). */
+  /** Each section's last layout and what it was laid out for (_spec/render-rows.md "Render", The key: per section). */
   readonly sections = new Map<string, SectionCache>();
   /** A section of the last layout scrolled past its cap: the right gutter keeps a rail's slot for it. */
   sectionSlot = false;

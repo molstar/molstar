@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Intervals found by a region (_spec/README.md "Data", Intervals): the index's matches, by a callback and into a buffer
+// Intervals found by a region (_spec/data.md "Data", Intervals): the index's matches, by a callback and into a buffer
 // (the count past it), equal a brute-force overlap over random intervals, long ones among them; a zero-length interval
 // meets the position it is at.
 

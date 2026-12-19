@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A map read by region (_spec/README.md "Resolve", Maps read by region; EC-212): its runs a sided pairs source's rows,
+// A map read by region (_spec/resolve.md "Resolve", Maps read by region; EC-212): its runs a sided pairs source's rows,
 // read by either end (`RegionRequest.side`), one read for the ribbons and the liftover.
 
 import { openSeq, SeqRuntime } from '@molstar/seq-core/data';

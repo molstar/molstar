@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A viewer's extensions (_spec/README.md "Composition", Extensions): composed, an extension's layer type is drawn on
+// A viewer's extensions (_spec/composition.md "Composition", Extensions): composed, an extension's layer type is drawn on
 // the canvas and its behaviors, commands and bindings are the viewer's; registered late (`extend`), a layer drawn as
 // its fallback is drawn as its type, and as the fallback again after the undo, its parts gone with it.
 

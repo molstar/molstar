@@ -8,7 +8,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import { describeKeys } from '@molstar/seq-viewer/keys';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
-// The keys panel's DOM (_spec/README.md "Behaviors", keysPanel): a lazy chunk, asked for at the panel's first open.
+// The keys panel's DOM (_spec/behaviors.md "Behaviors", keysPanel): a lazy chunk, asked for at the panel's first open.
 // Internal: the behavior is the way in.
 
 /** @internal The panel over the canvas while `open`; the returned function takes it away. */

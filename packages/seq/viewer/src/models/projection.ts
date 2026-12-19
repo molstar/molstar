@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Session Locations carried onto the view's sections (_spec/README.md "Emphasis"): the selection and the highlight
+// Session Locations carried onto the view's sections (_spec/models.md "Emphasis"): the selection and the highlight
 // channels projected as the core's `projectOntoView` does it, computed once per Location (by identity) and kept while
 // the view and the model hold, so a frame that redraws the emphasis projects nothing again.
 

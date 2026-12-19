@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The query forms' model over the static model and an overlay (_spec/README.md "Overlay", The query model): the
+// The query forms' model over the static model and an overlay (_spec/resolve.md "Overlay", The query model): the
 // spec's systems and annotations, then the overlay's (item systems, dynamic annotations), and `(node :key k)` naming a
 // node the store holds. An address of a dynamic node resolves while the node is held and waits while it is not. With
 // the store's tiles, `(row :key k)` also names a row of an alignment read from a source once its rows are held, and

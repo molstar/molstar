@@ -28,7 +28,7 @@ import { layerSource, toSection } from './layer-data.js';
 import type { Emphasis, Hit, LayerType, LayoutContext, Overlay, StoreReader } from './layer-type.js';
 import { drawFailed, drawSpans } from './marks.js';
 
-// The `bands` layer type (_spec/README.md "Render", Layer types): a chromosome's stained bands in one band, an
+// The `bands` layer type (_spec/render-layer-types.md "Render", Layer types): a chromosome's stained bands in one band, an
 // ideogram. Each item a block colored by its `stain` field through the `giemsa` scheme (grays derived from the text
 // ink, so dark flips them), the centromere's `acen` bands as two triangles meeting at it, a hairline where no band is.
 // A reader without the type draws the bands as ranges.

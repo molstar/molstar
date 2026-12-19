@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The card composed by providers (_spec/README.md "Hover card", Providers): the registry's `card-provider` entries by
+// The card composed by providers (_spec/composition.md "Hover card", Providers): the registry's `card-provider` entries by
 // order, then name; the built-ins in the default spec; a host's added, filtered out, replaced; the floor said; a
 // provider that throws dropped and said once (EC-262).
 

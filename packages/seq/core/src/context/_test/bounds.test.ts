@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The context's bounds (_spec/README.md, Context): the spec's bounds a composition sets.
+// The context's bounds (_spec/context.md, Context): the spec's bounds a composition sets.
 
 import type { Node } from '@molstar/core/repr/tree';
 import { SeqLanguageVersion } from '@molstar/seq-core/lang';

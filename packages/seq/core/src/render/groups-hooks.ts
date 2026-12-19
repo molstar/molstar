@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The track groups' door (_spec/README.md "Render", Track groups: lazy): the folding, the summary bands and the
+// The track groups' door (_spec/render-tracks.md "Render", Track groups: lazy): the folding, the summary bands and the
 // headers' layout (`groups.ts`) and their drawing and hit (`groups-draw.ts`) load the first time a spec holds a
 // section with a group, a model waiting for them as for the categorical axes (`withViewKind`), so a section with
 // groups is never drawn without them; a folded section's line (`section-line.ts`) is part of it. Why lazy: groups and

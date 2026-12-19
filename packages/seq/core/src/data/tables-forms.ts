@@ -8,7 +8,7 @@ import { CategoryColumn, type Column, columnType, isColumn } from '@molstar/core
 import type { RangesField } from './protocol.js';
 import { concatColumns, gather, isObject } from './tables-columns.js';
 
-// The row tables' forms as one schema (_spec/README.md "Data", Tables): a form whose rows are columns of one length
+// The row tables' forms as one schema (_spec/data.md "Data", Tables): a form whose rows are columns of one length
 // (a ranges list, a density, pairs and bin pairs, a matrix's items, a sparse grid's cells, keyed rows) is its columns'
 // names and types, those that come in twos, its fields and its cells; its rows, bytes, checks, gathers and joins are
 // read from that, one routine for every form, so a form is declared once. Forms by offset (letters, values, cells

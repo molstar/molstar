@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A liftover's allocation targets (_spec/README.md "Render", A liftover): a warm draw of the figure (the old genes
+// A liftover's allocation targets (_spec/render-bridges.md "Render", A liftover): a warm draw of the figure (the old genes
 // lifted onto the new assembly through a map read by region, the bridge's ribbons) and a warm hover over the lifted
 // genes allocate nothing. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 

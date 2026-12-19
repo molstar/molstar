@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge's legend (_spec/README.md "Render", Bridges; "Themes", Legends): its ribbons coloured by the built-in
+// A bridge's legend (_spec/render-bridges.md "Render", Bridges; "Themes", Legends): its ribbons coloured by the built-in
 // `orientation` (same, inverted: both keyed whichever is drawn), a data column of that name winning over it, and the
 // width note only where a drawn ribbon's width is its aligned length (never a line).
 

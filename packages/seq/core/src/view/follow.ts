@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A follower's window and range from its leader's (_spec/README.md "Resolved view", Follow links): the leader's
+// A follower's window and range from its leader's (_spec/resolve.md "Resolved view", Follow links): the leader's
 // positions carried along the follow path, the hull or the shortest arc on a cyclic follower.
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';

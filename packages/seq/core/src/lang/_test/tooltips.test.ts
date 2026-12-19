@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `tooltip` kind (_spec/README.md, Language, Tooltips): the design's builder lines check clean; by data or by a
+// The `tooltip` kind (_spec/language.md, Language, Tooltips): the design's builder lines check clean; by data or by a
 // table, never both; a template field the table lacks (EC-251), a table off its schema (EC-252), an `on` naming nothing
 // (EC-250), a template past the bound (EC-256); MVS's `{}` reads `field`; a view's `export.titles`.
 

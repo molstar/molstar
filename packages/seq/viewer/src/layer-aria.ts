@@ -6,7 +6,7 @@
 
 import type { ViewLayout } from '@molstar/seq-core/render';
 
-// A layer's ARIA words (_spec/README.md "Input", Announcements, A layer's summary): each layer whose type says a
+// A layer's ARIA words (_spec/behaviors.md "Input", Announcements, A layer's summary): each layer whose type says a
 // `summary` (core's `LayerType`: an extension's ribbons, "612 ribbons, 23 chromosomes") a group beside the canvas,
 // labelled by its track's label (else its key), set when a frame settles. DOM-free words; the mount owns the nodes.
 

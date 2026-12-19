@@ -5,7 +5,7 @@
  */
 
 // @molstar/seq-core/query: locations, element keys, the three result types and the first query forms as `repr` form
-// resolvers over a model of systems, numberings and annotations (_spec/README.md "Queries"); addresses resolved and printed back
+// resolvers over a model of systems, numberings and annotations (_spec/themes-and-queries.md "Queries"); addresses resolved and printed back
 // ("Addressing").
 
 export {
@@ -51,7 +51,7 @@ export {
   queryExtensions,
 } from './extensions.js';
 // a selection's items, renamed apart from render's `readItems` and the overlay's `itemsOf` (the builder's JSON reads
-// them; _spec/README.md "Queries", Language)
+// them; _spec/themes-and-queries.md "Queries", Language)
 export {
   type Items as SelectionItems,
   type ItemsInput as SelectionItemsInput,

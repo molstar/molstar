@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a layer over a source has read, as its track's sizing knows it (_spec/README.md "Render", Track heights): the
+// What a layer over a source has read, as its track's sizing knows it (_spec/render-tracks.md "Render", Track heights): the
 // lanes a ranges layer packed, by the layer's prep (another file or region is another prep and starts again), noted by
 // the layout once the view settles. A count moves each time one grew: the sizing's key, a section's reuse and the
 // layout's second pass read it.

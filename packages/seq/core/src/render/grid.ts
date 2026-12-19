@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The grid layer (_spec/README.md "Render", The grid layer): a value per pair of positions drawn over a grid section's
+// The grid layer (_spec/render-bridges.md "Render", The grid layer): a value per pair of positions drawn over a grid section's
 // plot, x across (`ctx.axis`) and y down (`ctx.axisY`), its `color` channel at the value (by value over the grid's
 // whole range, held). A cell of `grid.rectMinPx` and more is a rect with an outline; below, image tiles (256 × 256
 // samples, never smoothed) from the shared reduction (`Pyramid`: square levels, factor 2, the layer's `aggregate`),
@@ -189,7 +189,7 @@ function say(ctx: LayoutContext, code: 'seq.render.layer.axes' | 'seq.render.gri
 }
 
 /**
- * Whether a lay keeps cell (i, j) (_spec/README.md "Render", The grid layer: triangles): its strip's rule (`stripKeep`),
+ * Whether a lay keeps cell (i, j) (_spec/render-bridges.md "Render", The grid layer: triangles): its strip's rule (`stripKeep`),
  * a cell by its display ranks (a categorical axis's rank, a reversed axis's position negated): the half above or below
  * the diagonal as drawn.
  */
@@ -517,7 +517,7 @@ function tileKey(
 const KeptPyramids = 4;
 
 /**
- * The reduction the tiles read (_spec/README.md "Render", The grid layer: categorical axes), built when first drawn as
+ * The reduction the tiles read (_spec/render-bridges.md "Render", The grid layer: categorical axes), built when first drawn as
  * tiles (a grid drawn as rects builds none): over positions the grid's own, over a categorical axis the values in
  * display order (a member at its rank), reduced alike; a triangle's over its own cells alone (the others missing, so a
  * coarse sample on the diagonal keeps its half); kept while the orders are.

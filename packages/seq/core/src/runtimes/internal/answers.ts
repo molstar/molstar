@@ -17,7 +17,7 @@ import {
 } from '../../data/protocol.js';
 import { SourceOpenError } from '../../data/seq-runtime.js';
 
-// What a genome runtime answers (_spec/README.md "Data", Genome runtimes' internals): a region's failure by its kind, a
+// What a genome runtime answers (_spec/data.md "Data", Genome runtimes' internals): a region's failure by its kind, a
 // source refused at open, and a source over what a whole read holds. Shared by the BED, GFF and VCF runtimes, not published
 // (`./runtimes/internal/*`).
 

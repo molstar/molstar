@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The "n filtered" chip in a viewer without the `headers` behavior (_spec/README.md "Input"; "Behaviors", Headers:
+// The "n filtered" chip in a viewer without the `headers` behavior (_spec/behaviors.md "Input"; "Behaviors", Headers:
 // Entries): a minimal composition listing the one entry `FilteredHeaderEntry` (and the `layer.filter` command's
 // behavior): a click on the chip clears every filtered layer's filter in one patch, undone in one step; the section's
 // hidden track draws nothing (the application lists it).

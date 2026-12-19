@@ -6,7 +6,7 @@
 
 import type { GffRow } from './gff-parse.js';
 
-// GFF3's and GTF's hierarchy assembled by the line's type (_spec/README.md "Data", GFF3 and GTF; EC-227): a pure
+// GFF3's and GTF's hierarchy assembled by the line's type (_spec/data-formats.md "Data", GFF3 and GTF; EC-227): a pure
 // function over parsed rows, so a tile's rows read as the whole file's. A line is a transcript when its type is one of
 // `transcriptTypes`, a piece when its type is a piece type, a gene when a transcript names it as its parent. A piece
 // whose parent is of another type (a prokaryote's gene → CDS) makes that parent a transcript (counted by type). A child

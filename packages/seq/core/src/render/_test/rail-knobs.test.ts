@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The rail's knobs (_spec/README.md "Render", Navigators, The ruler rail): discs centred on the window's true ends at
+// The rail's knobs (_spec/render-layout.md "Render", Navigators, The ruler rail): discs centred on the window's true ends at
 // every size (the axis's ends and a wrapped window's second end too), a ring in the well's ground under each; hovered
 // they grow about their centre by at least 4 px, dragged more.
 

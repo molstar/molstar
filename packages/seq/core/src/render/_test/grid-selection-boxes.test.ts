@@ -13,7 +13,7 @@ import { renderSvg } from '../render-svg.js';
 import { settle } from './helpers.js';
 import { letters } from './pairs-fixtures.js';
 
-// A selection's boxes on a grid over blocks (_spec/README.md "Render", The grid layer): each piece of the selection (a
+// A selection's boxes on a grid over blocks (_spec/render-bridges.md "Render", The grid layer): each piece of the selection (a
 // row band, a rect) lies inside its cell, stroke included, at a block boundary and at the grid's outer edge; a row
 // band's fill and a column band's meet in the cell once.
 

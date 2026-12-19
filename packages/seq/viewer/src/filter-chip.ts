@@ -7,7 +7,7 @@
 import { HeaderStateNames } from '@molstar/seq-core/render';
 import type { HeaderEntry } from './header-entries.js';
 
-// The "n filtered" chip's entry (_spec/README.md "Behaviors", Headers: Entries), a module of its own: a viewer without
+// The "n filtered" chip's entry (_spec/behaviors.md "Behaviors", Headers: Entries), a module of its own: a viewer without
 // the `headers` behavior lists it alone (the size script's minimal entry), and its click still clears (`Input`).
 
 /**

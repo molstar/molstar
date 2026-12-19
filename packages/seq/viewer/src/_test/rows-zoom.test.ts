@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The rows' zoom limits (_spec/README.md "Configuration", Rows; core's _spec Rows, The rows rail), headless on a fake
+// The rows' zoom limits (_spec/commands.md "Configuration", Rows; core's _spec Rows, The rows rail), headless on a fake
 // clock: a lazy alignment serving no row levels stops its zoom-out at a device pixel a row (the rail's grip and `[`), so
 // the window never reaches the blank state; `rows.zoom` makes the bounds the host's (`minPx`, `maxPx`), and `enabled:
 // false` keeps the rail a pan-only bar (no grips, the keys inert, the scroll kept).

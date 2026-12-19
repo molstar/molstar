@@ -8,7 +8,7 @@ import type { Axis } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { blocksRect, type RectBlock } from '../behaviors/blocks-rect.js';
 
-// A rect dragged on a grid over blocks (_spec/README.md "Behaviors", A rect over blocks): the span between two cells in
+// A rect dragged on a grid over blocks (_spec/behaviors.md "Behaviors", A rect over blocks): the span between two cells in
 // the blocks' display units, split at their boundaries, each cell's units on the hit strip's own block.
 
 const axis = (system: string, n: number, dir: 1 | -1 = 1): Axis => ({

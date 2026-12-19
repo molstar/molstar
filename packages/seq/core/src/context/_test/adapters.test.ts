@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Data adapters as registry entries (_spec/README.md "Context", Registry entries): one adapter a format, conflicts
+// Data adapters as registry entries (_spec/context.md "Context", Registry entries): one adapter a format, conflicts
 // listed; `withAdapter` replaces a default for its formats; the resolver and the overlay bind by format with no order;
 // a source's `ref` reaches the adapter (EC-185) and a values node's `field` reads its own channel.
 

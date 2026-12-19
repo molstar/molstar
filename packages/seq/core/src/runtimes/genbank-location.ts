@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A GenBank feature's location (_spec/README.md "Data", GenBank): INSDC's grammar as a feature table writes it, into
+// A GenBank feature's location (_spec/data-formats.md "Data", GenBank): INSDC's grammar as a feature table writes it, into
 // pieces of one item (0-based, end exclusive), its strand from `complement`, its partial ends. `a..b`, a single base
 // `a`, `complement(…)`, `join(…)` and `order(…)` nested as INSDC writes them (`complement(join(…))`,
 // `join(complement(…),…)`), at most `MaxDepth` deep and `maxPieces` pieces; `<` and `>` kept as partial ends; `a.b` read

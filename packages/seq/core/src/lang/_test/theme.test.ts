@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The theme slots in the language (_spec/README.md "Themes", Forms): every form valid as the description reads it, a
+// The theme slots in the language (_spec/themes-and-queries.md "Themes", Forms): every form valid as the description reads it, a
 // misuse for each `seq.lang.theme.*` code, a string color still valid, and the builder's theme forms (a field over
 // inline data listing its values, a ranges layer colored by its category column, a shared scale).
 

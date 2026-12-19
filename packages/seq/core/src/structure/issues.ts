@@ -6,7 +6,7 @@
 
 import { defineIssues } from '@molstar/core/repr/tree';
 
-/** The structure translation's codes (_spec/README.md "Structures"). */
+/** The structure translation's codes (_spec/store.md "Structures"). */
 export const StructureSyncIssues = defineIssues('seq.structure', {
   'seq.structure.complex': {
     severity: 'warning',

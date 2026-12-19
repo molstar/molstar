@@ -59,17 +59,17 @@ format, a map runtime, a backend) is a registry entry. Each has a default, so th
 
 | Decision | Where |
 |---|---|
-| The rule: one per viewer and outside-facing a port; several by name a registry entry | viewer › A port or a registry entry |
-| The assets and text metrics ports and their defaults | core › Ports |
-| The viewer's default adapters | viewer › Ports |
-| The header menu and parts ports | viewer › Header menu and Header parts |
-| The hover card port | viewer › Hover card |
-| A UI port a behavior owns lives on that behavior | viewer › Supplied, never imported |
-| Data adapters are registry entries by format | core › Data adapters, one a format |
-| Not ports: a structure viewer, `DomHost`'s frame scheduling (the application's clock is the animation port), archives, links | viewer › A port or a registry entry |
-| The clipboard: a behavior's param (`select`'s `write`), not a port | viewer › A port or a registry entry |
-| Archives as functions over the assets port | core › Archives |
+| The rule: one per viewer and outside-facing a port; several by name a registry entry | viewer/composition › A port or a registry entry |
+| The assets and text metrics ports and their defaults | core/context › Ports |
+| The viewer's default adapters | viewer/composition › Ports |
+| The header menu and parts ports | viewer/composition › Header menu and Header parts |
+| The hover card port | viewer/composition › Hover card |
+| A UI port a behavior owns lives on that behavior | viewer/composition › Supplied, never imported |
+| Data adapters are registry entries by format | core/context › Data adapters, one a format |
+| Not ports: a structure viewer, `DomHost`'s frame scheduling (the application's clock is the animation port), archives, links | viewer/composition › A port or a registry entry |
+| The clipboard: a behavior's param (`select`'s `write`), not a port | viewer/composition › A port or a registry entry |
+| Archives as functions over the assets port | core/data-formats › Archives |
 | Compute (a worker pool) | design-only: a plan for when a profile asks |
-| Suites only where a second adapter exists (assets, text metrics) | core › Context › assets |
-| The asset manager reused; the policy wraps it | core › The asset policy |
+| Suites only where a second adapter exists (assets, text metrics) | core/context › Context › assets |
+| The asset manager reused; the policy wraps it | core/context › The asset policy |
 | Range reads as an extension of the asset manager | design-only: a proposed public API change of `@molstar/core` (base library) |

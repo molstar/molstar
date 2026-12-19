@@ -14,7 +14,7 @@ import { elide } from './text.js';
 import { domainHi, domainLo, Fill, ys } from './values-marks.js';
 import type { ValuesLay } from './values.js';
 
-// The values layer's reference lines (_spec/README.md "Render", Layer types, `values`): up to four hairlines across the
+// The values layer's reference lines (_spec/render-layer-types.md "Render", Layer types, `values`): up to four hairlines across the
 // well, each at a value of the layer's y scale (a threshold, a zero, a mean), through the same `ys` and headroom as a
 // value, so a dot at the threshold and its line coincide. Drawn after the data and under the hover, never hit. A line
 // outside a closed domain is not drawn (said once); an open end of the domain includes the lines. A label ("label · value", the value alone without a label) draws at the

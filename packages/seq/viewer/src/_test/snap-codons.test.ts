@@ -11,7 +11,7 @@ import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { proteinOnGene } from './fixture.js';
 import { type Frames, installFrames } from './frames.js';
 
-// A drag over nucleotides snaps to whole codons, a codon split by an intron its pieces (EC-149; _spec/README.md
+// A drag over nucleotides snaps to whole codons, a codon split by an intron its pieces (EC-149; _spec/models.md
 // "Models", Selection): the fixture's exons [2, 7) and [12, 19) code the codons (2 3 4), (5 6 12), (13 14 15),
 // (16 17 18); the intron [7, 12) is no codon's.
 
@@ -51,7 +51,7 @@ describe('a drag over a split codon', () => {
     v.input.down(x, y);
     // alone: the codon (5 6 12), its pieces
     v.input.move(at(v, 5)[0], y);
-    // a drag's moves land on the next frame (_spec/README.md "SelectionModel and HighlightModel", Drags)
+    // a drag's moves land on the next frame (_spec/models.md "SelectionModel and HighlightModel", Drags)
     frames!.flush();
     expect(gene(v)).toEqual([5, 7, 12, 13]);
     // over the next codon (13 14 15): the pieces and it whole, the intron out

@@ -238,13 +238,13 @@ by a grep of `values-look` and the summary tests for a "max over a bin" case).
 
 | Decision | Where |
 |---|---|
-| the `reference` param (the list, its fields, bound 4, absent: none; the layer params' list is in Language's prose) | core › Render › Layer types |
-| the `reference` param's version (`0.11.0`) | core › Versions |
-| the line is drawn over the data and under the hover, a hairline, never hit, an outside line not drawn | core › Render › Layer types |
-| the line reads through the layer's scale (log included, `at <= 0` none); an open end includes the lines (Provisional) | core › Render › Layer types |
-| an open end includes the lines (Provisional) | core › Themes |
-| the label (right end, 10 px, 40 px well, dropped on overlap) (Provisional) | core › Render › Layer types |
-| `seq.render.reference.outside` | core › Render › Issues |
-| the render config keys `values.reference.*` | core › Render › Configuration |
-| the accessible text | core › Render › Export |
+| the `reference` param (the list, its fields, bound 4, absent: none; the layer params' list is in Language's prose) | core/render-layer-types › Layer types |
+| the `reference` param's version (`0.11.0`) | core/language › Versions |
+| the line is drawn over the data and under the hover, a hairline, never hit, an outside line not drawn | core/render-layer-types › Layer types |
+| the line reads through the layer's scale (log included, `at <= 0` none); an open end includes the lines (Provisional) | core/render-layer-types › Layer types |
+| an open end includes the lines (Provisional) | core/themes-and-queries › Themes |
+| the label (right end, 10 px, 40 px well, dropped on overlap) (Provisional) | core/render-layer-types › Layer types |
+| `seq.render.reference.outside` | core/render-rows › Issues |
+| the render config keys `values.reference.*` | core/render › Render › Configuration |
+| the accessible text | core/render-rows › Export |
 | the Manhattan story | design-only: an example, listed in `examples.md` |

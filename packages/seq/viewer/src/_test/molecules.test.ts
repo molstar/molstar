@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Molecules in the viewer (_spec/README.md "HoverModel", Molecules; "Behaviors", Links hover; "Commands", block.form):
+// Molecules in the viewer (_spec/models.md "HoverModel", Molecules; "Behaviors", Links hover; "Commands", block.form):
 // the hover's words name a modified residue's component and its alternatives, a molecule's residue, an atom and its
 // residue; the hover carries the molecule's identifiers; `links.hover` lights a glycan's site from the glycan and the
 // glycan from its site; `block.form` switches a block's form in one patch, a derived block by one `block` child that overrides it alone.

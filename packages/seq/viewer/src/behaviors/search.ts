@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `search` behavior (_spec/README.md "Behaviors", Search; "Search"): the search model on the viewer
+// The `search` behavior (_spec/behaviors.md "Behaviors", Search; "Search"): the search model on the viewer
 // (`viewer.search`) and its commands, run, next, previous, go, clear and save, so a host's box, the palette, a key, an
 // agent and a test drive it the same way. Keys only for stepping (`view.keys`, the canvas's scope: a host's box keeps its
 // typing); no chrome: the box is the application's.
@@ -125,7 +125,7 @@ export function searchBehavior(ctx: BehaviorContext): SearchBehavior {
   };
 }
 
-/** The search behavior (_spec/README.md "Behaviors", Search): a host lists it, or leaves search out. */
+/** The search behavior (_spec/behaviors.md "Behaviors", Search): a host lists it, or leaves search out. */
 export const SearchProvider: BehaviorProvider<undefined, SearchBehavior> = {
   name: 'search',
   create: (ctx) => searchBehavior(ctx),

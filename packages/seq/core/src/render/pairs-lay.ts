@@ -22,7 +22,7 @@ import { splitCrossing } from './pairs-split.js';
 import { type Box, type EmphasisHighlight, type Hit } from './layer-type.js';
 import type { SeqTokens } from './tokens.js';
 
-// The pairs layer's prepared data and lay (_spec/README.md "Render", The pairs layer): a pair as the themes and the
+// The pairs layer's prepared data and lay (_spec/render-bridges.md "Render", The pairs layer): a pair as the themes and the
 // filter read it, the layer's data and params read once, what a layout keeps, a pair's hit.
 
 /** An arc's least height, px: never flat. */
@@ -234,7 +234,7 @@ export function prepare(layer: ResolvedLayer, model: StaticModel): PairsPrep {
   const index = new Map<string | number, number>();
   if (data) for (let k = 0; k < data.n; k++) if (!index.has(data.keys[k])) index.set(data.keys[k], k);
   const t = p.triangle;
-  // the layer's data filter, read pair by pair once (_spec/README.md "Themes", Filters)
+  // the layer's data filter, read pair by pair once (_spec/themes-and-queries.md "Themes", Filters)
   const form = layer.data?.filter;
   const filter = form ? compileRowFilter(form) : undefined;
   const baseForm = layer.data?.base;

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the description cannot say (language-level checks, `seq.lang.*`; _spec/README.md, Language): one of two params,
+// What the description cannot say (language-level checks, `seq.lang.*`; _spec/language.md, Language): one of two params,
 // what a method needs, what a reference names. `checkSeqSpec` is the gates in order: the version, the description's
 // validation with normalization, then these checks on the normalized tree.
 
@@ -54,11 +54,11 @@ const Letters: Readonly<Record<string, RegExp>> = {
 const MaxMajor = Number(SeqLanguageVersion.split('.')[0]);
 
 /**
- * The issues of a spec, in gates (_spec/README.md, Language): a newer major version is `seq.lang.version.unsupported`
+ * The issues of a spec, in gates (_spec/language.md, Language): a newer major version is `seq.lang.version.unsupported`
  * alone (the description of this version says nothing of a newer spec); else the description's (`repr.*`, the tree
  * normalized, so a spec read from JSON has typed columns); and, when it has no error, the language's own (`seq.lang.*`).
  * Before them all, the bounds on what the spec sizes (`checkSpecBounds`): a spec past one is refused with its issue
- * alone, nothing else read (_spec/README.md, Language, Bounds).
+ * alone, nothing else read (_spec/language.md, Language, Bounds).
  */
 export function checkSeqSpec(spec: Node, bounds: SpecBounds = DefaultSpecBounds): Issue[] {
   const bounded = checkSpecBounds(spec, bounds);
@@ -314,7 +314,7 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
       break;
     }
     case 'group': {
-      // a group's `summary` names one of its own tracks (_spec/README.md, Language, Groups of tracks)
+      // a group's `summary` names one of its own tracks (_spec/language.md, Language, Groups of tracks)
       const sum = p(n, 'summary');
       if (typeof sum !== 'string' || sum === 'auto' || sum === 'none') break;
       if (!n.children?.some((c) => c.kind === 'track' && c.id === sum))
@@ -322,12 +322,12 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
       break;
     }
     case 'snapshot':
-      // a step is a full state or a patch, never both nor neither (_spec/README.md, Language, Story steps)
+      // a step is a full state or a patch, never both nor neither (_spec/language.md, Language, Story steps)
       if ((p(n, 'patch') === undefined) === (p(n, 'state') === undefined))
         report('seq.lang.snapshot.content', 'A story step has both a `patch` and a `state`, or neither', at);
       break;
     case 'navigator':
-      // a navigator's form needs its data (_spec/README.md, Language, Navigators)
+      // a navigator's form needs its data (_spec/language.md, Language, Navigators)
       if (p(n, 'content') === 'bands' && p(n, 'bands') === undefined)
         report('seq.lang.navigator.bands', 'A navigator draws `bands` and names no annotation of bands', at, 'bands');
       break;
@@ -341,7 +341,7 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
       break;
     case 'ref': {
       // what each address of a ref names is judged by its leading ids (forms after them are a query's, and a node
-      // data makes waits for its data); a chain of refs ends (_spec/README.md, Language, Refs)
+      // data makes waits for its data); a chain of refs ends (_spec/language.md, Language, Refs)
       const to = refAddresses(n);
       const named = (a: string) => {
         const ids = idRunOf(a);
@@ -417,7 +417,7 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
       break;
     case 'layer': {
       const type = p(n, 'type');
-      // the channel slots (_spec/README.md "Themes", Forms): what the description cannot say of a slot's body
+      // the channel slots (_spec/themes-and-queries.md "Themes", Forms): what the description cannot say of a slot's body
       const data = target(n, 'data')?.node;
       const fields = data?.kind === 'ranges' ? rowTypes(p(data, 'rows')) : () => undefined;
       checkLayerThemes(
@@ -429,7 +429,7 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
         },
         (code, message, ...tail) => report(code, message, at, ...tail),
       );
-      // a reference line's color is one color, never a theme form (_spec/README.md "Render", Layer types, `values`)
+      // a reference line's color is one color, never a theme form (_spec/render-layer-types.md "Render", Layer types, `values`)
       const lines = p(n, 'reference');
       if (Array.isArray(lines))
         lines.forEach((line, i) => {
@@ -470,7 +470,7 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
       break;
     }
     case 'section': {
-      // a section's `summary` names one of its tracks, a group's by `<group>/<track>` (_spec/README.md, Language,
+      // a section's `summary` names one of its tracks, a group's by `<group>/<track>` (_spec/language.md, Language,
       // Sections: what its folded line draws)
       const sum = p(n, 'summary');
       if (typeof sum === 'string' && sum !== 'auto' && !sectionTrack(n, sum))
@@ -544,7 +544,7 @@ export function checkFollow(at: Placed, look: SeqLookup, report: Report): void {
 }
 
 /**
- * A numbering's own checks (_spec/README.md, Language, Numberings): params that fit its method (`labels`: one of
+ * A numbering's own checks (_spec/language.md, Language, Numberings): params that fit its method (`labels`: one of
  * `labels` and `source`, `field` with a source only; `offset`: `by`; `segments`: runs apart), an id no built-in
  * has (the forms read `index` and `ordinal` as theirs), inline labels one a position of inline letters, and a label
  * at two positions said once (it names the first: the queries' rule).
@@ -622,7 +622,7 @@ export function checkDataNode(
     return { cyclic: p(t, 'cyclic') === true, length };
   };
   // inline rows over an assembly name each row's sequence (`a_name`, `x_name`, `name`), and over anything else none
-  // (_spec/README.md, Language, Assemblies: inline data over an assembly); `count` the rows the column is one a row of
+  // (_spec/language.md, Language, Assemblies: inline data over an assembly); `count` the rows the column is one a row of
   const names = (side: string, at: Record<string, Value>, column: string, table?: string, count?: number) => {
     const c = at[column] as ArrayLike<unknown> | undefined;
     const over = ctx.target(side)?.kind === 'assembly';

@@ -12,14 +12,14 @@ import { hitRail } from './rail.js';
 import type { SectionLayout, ViewLayout } from './tracks-types.js';
 import { BreakSlop, Notch } from './tracks-draw.js';
 
-// The view's hit-test (_spec/README.md "Render", Lanes and Hits): a break's notch, the rails, what a layer draws
+// The view's hit-test (_spec/render-bridges.md "Render", Lanes and Hits): a break's notch, the rails, what a layer draws
 // outside its band, the section layout's own marks, then the point placed and the topmost layer's hit in its band.
 
 /** The point `hitView` places (reused: a hover makes no object). */
 const Point = new PlacePoint();
 
 /**
- * What is under a point (_spec/README.md "Render", Lanes and Hits): a break within `BreakSlop` px of its notch (above
+ * What is under a point (_spec/render-bridges.md "Render", Lanes and Hits): a break within `BreakSlop` px of its notch (above
  * a strip's band column, or a hidden items' tick a layer hits as the break), the section layout's own marks, else the
  * point placed (`Placement.at`: its strip, band and the point in the strip's frame) and the topmost layer's hit in that
  * band. On data the cells and items beside a break win: the hairline has no width of its own.
@@ -49,7 +49,7 @@ export function bridgeAt(layout: ViewLayout, x: number, y: number): number {
 
 export function hitView(layout: ViewLayout, x: number, y: number, touch = false, hover?: Hit): Hit | undefined {
   const h = hitLayout(layout, x, y, touch, hover);
-  // a run of small blocks (_spec/README.md "Render", Blocks): over its band, what names no item (a ruler's place, its
+  // a run of small blocks (_spec/render-tracks.md "Render", Blocks): over its band, what names no item (a ruler's place, its
   // band's ground) is the run's: the block under the point and the run's count, its hover "one of 2,841"; a block too
   // narrow to be read says so
   // the ruler rail's place (outside its window: at the fit its whole body) over a run keeps the rail's target (its
@@ -87,7 +87,7 @@ function runHit(layout: ViewLayout, x: number, y: number): Hit | undefined {
 }
 
 function hitLayout(layout: ViewLayout, x: number, y: number, touch: boolean, hover: Hit | undefined): Hit | undefined {
-  // a point in a bridge's band is the bridge's: its topmost ribbon, else nothing (_spec/README.md "Render", Bridges)
+  // a point in a bridge's band is the bridge's: its topmost ribbon, else nothing (_spec/render-bridges.md "Render", Bridges)
   PageAt[0] = x;
   PageAt[1] = y;
   const bridge = layout.bridges?.hit(PageAt);
@@ -165,7 +165,7 @@ function hitLayout(layout: ViewLayout, x: number, y: number, touch: boolean, hov
       }
     }
     // a group's gap inside a band (a text's) holds no position, but a mark drawn across it (an item over two groups)
-    // is its item's (_spec/README.md "Render", Emphasis, The hover contract): only an element answers there
+    // is its item's (_spec/render.md "Render", Emphasis, The hover contract): only an element answers there
     if (Point.kind === 'gap' && Point.strip >= 0 && Point.band >= 0) {
       // a layer drawn across the strip's bands (a frame's outline) first, as on data
       const across = acrossHit(s);
@@ -211,7 +211,7 @@ function acrossHit(s: SectionLayout): Hit | undefined {
 }
 
 /**
- * A hit with its block (its index in the section) when the section has blocks (_spec/README.md "Render", Lanes and
+ * A hit with its block (its index in the section) when the section has blocks (_spec/render-bridges.md "Render", Lanes and
  * Hits): written into the layer's hit, no copy (a layer's hit is its lay's, and a lay is one strip's: one block's).
  */
 function withBlock(s: SectionLayout, strip: number, h: Hit): Hit {

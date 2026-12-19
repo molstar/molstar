@@ -30,7 +30,7 @@ import {
   plainRows,
 } from './bed-fixtures.js';
 
-// The BED family's runtime (_spec/README.md "Data", BED family): the source suite on generated files and on the
+// The BED family's runtime (_spec/data-formats.md "Data", BED family): the source suite on generated files and on the
 // recorded real slice (UCSC hg38 cytobands), whole and by region; a region read equals the whole read clipped (a
 // property over generated files and random regions); fuzzed and truncated files without a throw; BED12's pieces,
 // `fields` by number, identities; BEDPE found from either end, each pair once, its bytes bounded; chrom.sizes.

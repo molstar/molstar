@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section folded to one line in the viewer (_spec/README.md "Behaviors", Groups: a section's fold): session state in
+// A section folded to one line in the viewer (_spec/behaviors.md "Behaviors", Groups: a section's fold): session state in
 // the section's viewport, `folded` the opening state and a patch of it resetting the session's; `section.fold` a
 // hand's move (no step, nothing to undo) kept by the next jump's step; the chevron's press (the browser's pointerdown,
 // pointerup, click) and Enter on the section's line open it, the section menu's Fold folds it; the lit item the hover's.

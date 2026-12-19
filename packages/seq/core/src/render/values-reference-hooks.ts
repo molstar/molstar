@@ -7,7 +7,7 @@
 import type { Node } from '@molstar/core/repr/tree';
 import { withViewKind } from '@molstar/seq-core/resolve';
 
-// The values layer's reference lines' door (_spec/README.md "Render", Layer types, `values`: lazy): the lines' reading,
+// The values layer's reference lines' door (_spec/render-layer-types.md "Render", Layer types, `values`: lazy): the lines' reading,
 // layout, drawing, labels and words (`values-reference.ts`) load the first time a spec holds a values layer with a
 // `reference`, a model waiting for them as for the bridge chunk (`withViewKind`), so such a layer is never drawn
 // without its lines. Why lazy: most specs have none; a view without one pays nothing for them.

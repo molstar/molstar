@@ -19,7 +19,7 @@ import { type SelectBehavior, selectBehavior } from './select.js';
 import { type ThemingBehavior, themingBehavior } from './theming.js';
 import { type WindowBehavior, windowBehavior } from './window.js';
 
-// The behaviors' providers (_spec/README.md "Composition"): what a viewer spec lists, by name.
+// The behaviors' providers (_spec/composition.md "Composition"): what a viewer spec lists, by name.
 
 export const HoverProvider: BehaviorProvider<undefined, HoverBehavior> = {
   name: 'hover',
@@ -55,7 +55,7 @@ export interface SelectParams {
 
 export const SelectProvider: BehaviorProvider<SelectParams | undefined, SelectBehavior> = {
   name: 'select',
-  // the selection's gestures, and copying its letters (_spec/README.md "Behaviors", Copy)
+  // the selection's gestures, and copying its letters (_spec/behaviors.md "Behaviors", Copy)
   create: (ctx, params) => {
     const b = selectBehavior(ctx.selection, ctx.view, ctx.bindings, ctx.addresses, params?.clicks);
     return { ...b, commands: [...b.commands, copyLettersCommand(ctx, params?.write)] };
@@ -73,14 +73,14 @@ export const EditingProvider: BehaviorProvider<undefined, EditingBehavior> = {
   create: ({ spec, view, selection }) => editingBehavior(spec, { view, selection }),
 };
 
-/** A window's drags and its slider (a ring's, a navigator's): a host may leave it out (_spec/README.md "Behaviors"). */
+/** A window's drags and its slider (a ring's, a navigator's): a host may leave it out (_spec/behaviors.md "Behaviors"). */
 export const WindowProvider: BehaviorProvider<undefined, WindowBehavior> = {
   name: 'window',
   create: ({ view, config }) => windowBehavior(view, config),
 };
 
 /**
- * A navigator's gestures on its own window behavior (_spec/README.md "Behaviors", Navigator): a host may leave it out,
+ * A navigator's gestures on its own window behavior (_spec/behaviors.md "Behaviors", Navigator): a host may leave it out,
  * and its navigators and rails are then drawn with no targets.
  */
 export const NavigatorProvider: BehaviorProvider<undefined, NavigatorBehavior> = {
@@ -93,7 +93,7 @@ export const LegendProvider: BehaviorProvider<undefined, ThemingBehavior> = {
   create: ({ spec, addresses, legends }) => themingBehavior(spec, addresses, legends),
 };
 
-/** An alignment's rows bands: folds, pins, hidden rows, order, the rows' zoom and scroll (_spec/README.md "Behaviors"). */
+/** An alignment's rows bands: folds, pins, hidden rows, order, the rows' zoom and scroll (_spec/behaviors.md "Behaviors"). */
 export const RowsProvider: BehaviorProvider<undefined, RowsBehavior> = {
   name: 'rows',
   create: ({ spec, view, layout, config }) => rowsBehavior(spec, view, layout, config),

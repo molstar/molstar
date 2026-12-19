@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The tree's strokes lie inside the tree column (_spec/README.md "Render", The rows layer, The tree's look): the root's
+// The tree's strokes lie inside the tree column (_spec/render-rows.md "Render", The rows layer, The tree's look): the root's
 // vertical, centred on the column's left edge, was clipped to half its width by the header's clip.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

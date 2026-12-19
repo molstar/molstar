@@ -12,7 +12,7 @@ import { type Emphasis, type EmphasisHighlight } from './layer-type.js';
 import { partOn, rectOver } from './marks.js';
 import { CrossEdge, CrossTint, type GridLay } from './grid.js';
 
-// The grid layer's emphasis (_spec/README.md "Render", The grid layer): the y path's rows at each lit y, the
+// The grid layer's emphasis (_spec/render-bridges.md "Render", The grid layer): the y path's rows at each lit y, the
 // crosshair, a selected rect, the cursor's cell; the strip paints x.
 
 /**
@@ -97,7 +97,7 @@ function rounded(lay: GridLay) {
 
 /**
  * Rows across the plot at a part's ranges on y (each range's span down the plot), in `Ink`: the y half of the
- * crosshair, a selection's, a highlight's (_spec/README.md "Render", The grid layer).
+ * crosshair, a selection's, a highlight's (_spec/render-bridges.md "Render", The grid layer).
  */
 function paintRows(lay: GridLay, out: PassWriter, ranges: Int32Array) {
   const ay = lay.axisY!;
@@ -250,7 +250,7 @@ function paintColumn(lay: GridLay, out: PassWriter) {
 }
 
 /**
- * The selection's pieces on a cell (_spec/README.md "Render", The grid layer): each range's extent on each axis cut to
+ * The selection's pieces on a cell (_spec/render-bridges.md "Render", The grid layer): each range's extent on each axis cut to
  * the cell (the axes' data boxes, where a block's gaps end it, and the strip's band), its stroke inside it (an inset
  * outline: a stroke centred on the edge would overhang the gap by half its width), a row band's fill without what a
  * column band of the same strip already tints (its intersection with it drawn once).

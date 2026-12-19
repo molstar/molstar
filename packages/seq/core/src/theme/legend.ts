@@ -12,7 +12,7 @@ import type { Channel } from './compile.js';
 import type { ChannelName } from './forms.js';
 import { normalize } from './palettes.js';
 
-// Legends (_spec/README.md "Themes", Legends): derived from a layer's resolved channel, never written; merged when they
+// Legends (_spec/themes-and-queries.md "Themes", Legends): derived from a layer's resolved channel, never written; merged when they
 // say the same; converted to Mol*'s `TableLegend` and `ScaleLegend` for a Mol* host's legend control.
 
 export type LegendEntries =

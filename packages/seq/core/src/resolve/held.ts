@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Annotations held whole in the static model (_spec/README.md "Resolve", Pairs and grids): a `pairs` node's ends and a
+// Annotations held whole in the static model (_spec/resolve.md "Resolve", Pairs and grids): a `pairs` node's ends and a
 // `grid` node's values, read once from the spec into typed arrays (typed arrays by reference) and kept with the entry,
 // never through the store: they are inline, and read by region only with the Genomes milestone.
 
@@ -42,7 +42,7 @@ export interface PairsData {
    */
   readonly extra?: Readonly<Record<string, readonly (string | number | null)[]>>;
   /**
-   * Links of a complex (_spec/README.md "Resolve", Pairs and grids): each end's unit, an index into the annotation's
+   * Links of a complex (_spec/resolve.md "Resolve", Pairs and grids): each end's unit, an index into the annotation's
    * `units`; a row naming no unit of the complex is left out.
    */
   readonly aUnit?: Int32Array;

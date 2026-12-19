@@ -10,7 +10,7 @@ import type { RenderConfigOverrides } from '../config.js';
 import { type RangesLay, viewLegends } from '../index.js';
 import { settle } from './helpers.js';
 
-// A dense ranges layer keeps its colours (_spec/README.md "Render", Layer types, `ranges`): more items than its box's
+// A dense ranges layer keeps its colours (_spec/render-layer-types.md "Render", Layer types, `ranges`): more items than its box's
 // pixels at the density step is one strip, in the theme's colours where the layer reads its items' colour (a column
 // the colour most of its items take, or of their mean value on a continuous palette), the count's heat strip where it
 // is one colour or the config says `count`.

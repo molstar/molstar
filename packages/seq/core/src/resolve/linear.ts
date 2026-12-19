@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The one-to-one part of a map and its encodings (_spec/README.md "Resolve", Maps): implicit (arithmetic), runs
+// The one-to-one part of a map and its encodings (_spec/resolve.md "Resolve", Maps): implicit (arithmetic), runs
 // (segments) and expanded (a position each, for a region). Each answers the same interface: the image of a range
 // forward and back as runs (or as target ranges into a caller's buffer), the whole map as runs when it is bounded,
 // and its inverse. Every position has a direction, a lone one too, so a boundary lands the same on every encoding.

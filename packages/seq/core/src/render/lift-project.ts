@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Hover and selection through a map read by region (_spec/README.md "Render", A liftover: projection): the viewer's
+// Hover and selection through a map read by region (_spec/render-bridges.md "Render", A liftover: projection): the viewer's
 // `RegionProjector` over its store, its work in `lift.ts`, loaded with the genome chunk (a liftover is over assemblies,
 // so a model holding one waits for it; before it lands nothing is carried). Its answers are kept for the store's
 // version, so a warm hover across the map reads them (nothing allocated).

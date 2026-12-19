@@ -507,41 +507,41 @@ Built (the fifth slice): GC1 (the language and resolve), SC (sections over a com
 | Decision | Where |
 |---|---|
 | Whose each choice is; no new port | design-only: the method (axis.md's rule) |
-| The `assembly` kind and its params; the name kept (decided 6) | core › The kind |
-| Its sequences derived; a `sequence` child overrides one | core › Derived sequences |
-| Every sequence has a length (`seq.resolve.assembly.lengths`) | core › Derived sequences |
-| Static after open: the coverage enters resolve with the lengths, hashed by content (decided 3) | core › The coverage enters resolve with the lengths |
-| A derived sequence's address `(sequence :name …)`; a derived block's `(block :name …)`, overrides by `of` | core › A section of assemblies' blocks |
-| Names through aliases, then the `chr` prefix; ambiguous aliases dropped (decided 5) | core › The names rule |
-| A source on an assembly checked against its names | core › The names rule |
-| Annotations over an assembly; inline rows name their sequences | core › Data over an assembly |
-| `order`, natural by default (decided 4); `include` | core › The kind |
-| `maxAssemblyBlocks` and the closing run (decided 8) | core › A section of assemblies' blocks |
-| Resolve's cost at scale, linear | core › Derived sequences |
-| A map between two assemblies, one map over every pair; read by region | core › A map between assemblies |
-| Loaded when used | core › Assemblies › Loaded when used |
-| `section.of` an assembly or a list (groups, EC-210); `section.include` and its command | core › A section of assemblies' blocks |
-| The axis of several systems; hits name their block | viewer › A section of blocks on several systems |
-| Navigation across blocks, `cross` by default (decided 10) | viewer › navigate.acrossBlocks |
-| Gaps at scale on rows and rings (decided 7) | core › Gaps at scale, one rule for rows and rings |
-| Small blocks run together | core › Runs of small blocks |
-| A direction per block (decided 1); `section.reverse` keeps the order (decided 13); `block.reverse` | core › A block's direction and scale |
-| No `{ along }` on a block; `colinearBlocks` (decided 2) | core › Genomes |
-| Overlapping blocks on one system; places | core › Places |
-| `block.scale` (decided 9); a zoomed ring a cut | core › A block's own direction and scale |
-| Positions the system's, display order the section's; a Location by system | core › Queries › Location |
-| `(locus :text …)` (decided 14) | core › The genome forms |
-| Selection in display order; the cursor crosses blocks (decided 11) | viewer › A section of blocks on several systems |
-| Follow for equal block lists only (decided 12) | core › Follow |
-| The view history and saved state by block | viewer › ViewModel › History |
-| Export: a group a block with its data attributes | core › Render › Export |
-| A hue per block: the `block` field and its domain (decided 16) | core › The built-in fields' domains |
-| A ribbon's twist | core › The pairs layer |
-| From a system and a position to its places | core › Places |
-| Pairs and grids across blocks (decided 15) | core › The pairs layer |
-| A navigator over an assembly; the zoom strip; the square; the readout | core › A navigator over blocks |
+| The `assembly` kind and its params; the name kept (decided 6) | core/language › The kind |
+| Its sequences derived; a `sequence` child overrides one | core/resolve › Derived sequences |
+| Every sequence has a length (`seq.resolve.assembly.lengths`) | core/resolve › Derived sequences |
+| Static after open: the coverage enters resolve with the lengths, hashed by content (decided 3) | core/resolve › The coverage enters resolve with the lengths |
+| A derived sequence's address `(sequence :name …)`; a derived block's `(block :name …)`, overrides by `of` | core/resolve › A section of assemblies' blocks |
+| Names through aliases, then the `chr` prefix; ambiguous aliases dropped (decided 5) | core/resolve › The names rule |
+| A source on an assembly checked against its names | core/resolve › The names rule |
+| Annotations over an assembly; inline rows name their sequences | core/resolve › Data over an assembly |
+| `order`, natural by default (decided 4); `include` | core/language › The kind |
+| `maxAssemblyBlocks` and the closing run (decided 8) | core/resolve › A section of assemblies' blocks |
+| Resolve's cost at scale, linear | core/resolve › Derived sequences |
+| A map between two assemblies, one map over every pair; read by region | core/resolve › A map between assemblies |
+| Loaded when used | core/resolve › Assemblies › Loaded when used |
+| `section.of` an assembly or a list (groups, EC-210); `section.include` and its command | core/resolve › A section of assemblies' blocks |
+| The axis of several systems; hits name their block | viewer/behaviors › A section of blocks on several systems |
+| Navigation across blocks, `cross` by default (decided 10) | viewer/behaviors › navigate.acrossBlocks |
+| Gaps at scale on rows and rings (decided 7) | core/render-tracks › Gaps at scale, one rule for rows and rings |
+| Small blocks run together | core/render-tracks › Runs of small blocks |
+| A direction per block (decided 1); `section.reverse` keeps the order (decided 13); `block.reverse` | core/resolve › A block's direction and scale |
+| No `{ along }` on a block; `colinearBlocks` (decided 2) | core/language › Genomes |
+| Overlapping blocks on one system; places | core/resolve › Places |
+| `block.scale` (decided 9); a zoomed ring a cut | core/render-tracks › A block's own direction and scale |
+| Positions the system's, display order the section's; a Location by system | core/themes-and-queries › Queries › Location |
+| `(locus :text …)` (decided 14) | core/themes-and-queries › The genome forms |
+| Selection in display order; the cursor crosses blocks (decided 11) | viewer/behaviors › A section of blocks on several systems |
+| Follow for equal block lists only (decided 12) | core/render-tracks › Follow |
+| The view history and saved state by block | viewer/models › ViewModel › History |
+| Export: a group a block with its data attributes | core/render-rows › Export |
+| A hue per block: the `block` field and its domain (decided 16) | core/resolve › The built-in fields' domains |
+| A ribbon's twist | core/render-bridges › The pairs layer |
+| From a system and a position to its places | core/resolve › Places |
+| Pairs and grids across blocks (decided 15) | core/render-bridges › The pairs layer |
+| A navigator over an assembly; the zoom strip; the square; the readout | core/render-layout › A navigator over blocks |
 | `navigator.system` a list of assemblies; grips on the square per axis | design-only: not built (the Built note) |
-| The configuration table | core › Render › Configuration |
+| The configuration table | core/render › Render › Configuration |
 | The edge cases taken or assigned; the self-check; the lanes | design-only: a plan |
 
 ## Tensions

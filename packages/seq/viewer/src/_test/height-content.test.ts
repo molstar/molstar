@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `height: 'content'` in a viewer (core's _spec/README.md "Render", Track heights and Section scroll): the canvas still
+// `height: 'content'` in a viewer (core's _spec/render-tracks.md "Render", Track heights and Section scroll): the canvas still
 // follows `canvas.maxHeight` (a section past it scrolls the canvas), and a patch switches a track's `height` to
 // `content` and back, the band laid again each time.
 

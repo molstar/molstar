@@ -168,37 +168,37 @@ residues (three atoms); `/data/1ehz/(groups :residue-test (= (prop modified) tru
 
 | Decision | Where |
 |---|---|
-| Three result types: Nodes, Keys, Location | core › Result types |
-| A Location's shape; a value, comparable and hashable | core › Queries › Location |
-| A key `{ owner, key }`, its extent | core › Queries › Keys |
-| Conversions are forms, explicit; mixed types an issue | core › Conversions are forms |
-| Pairs answer `items` | core › Pairs answer items |
+| Three result types: Nodes, Keys, Location | core/themes-and-queries › Result types |
+| A Location's shape; a value, comparable and hashable | core/themes-and-queries › Queries › Location |
+| A key `{ owner, key }`, its extent | core/themes-and-queries › Queries › Keys |
+| Conversions are forms, explicit; mixed types an issue | core/themes-and-queries › Conversions are forms |
+| Pairs answer `items` | core/themes-and-queries › Pairs answer items |
 | meso\*'s syntax with lists, strings, addresses | repr › Grammar |
 | The meaning is the form's: a resolver table, child selection the default | repr › The form-resolver table |
-| Seq\*'s resolvers registered as a table | core › The table |
+| Seq\*'s resolvers registered as a table | core/themes-and-queries › The table |
 | Atoms: a number if it parses as one, else a symbol | repr-codecs › Atoms' spelling |
-| Labels 1-based by default (Settled) | core › Built-ins |
-| `:numbering`, the built-ins `index` and `ordinal`, `ordinal` by default (EC-195) | core › Built-ins |
-| `.n` labels quoted | core › A label |
-| A boundary's overlap | core › Overlap |
-| Labels resolve at the edge (EC-1 to EC-8) | core › Resolving a range |
-| Monadic composition | core › Composition |
-| The first forms | core › Queries › Forms |
-| `(row :key k)` giving a Location on the rows system, no `(pair …)` form (pairs answer `items`) | core › Queries › Forms |
+| Labels 1-based by default (Settled) | core/themes-and-queries › Built-ins |
+| `:numbering`, the built-ins `index` and `ordinal`, `ordinal` by default (EC-195) | core/themes-and-queries › Built-ins |
+| `.n` labels quoted | core/themes-and-queries › A label |
+| A boundary's overlap | core/themes-and-queries › Overlap |
+| Labels resolve at the edge (EC-1 to EC-8) | core/themes-and-queries › Resolving a range |
+| Monadic composition | core/themes-and-queries › Composition |
+| The first forms | core/themes-and-queries › Queries › Forms |
+| `(row :key k)` giving a Location on the rows system, no `(pair …)` form (pairs answer `items`) | core/themes-and-queries › Queries › Forms |
 | `onto` and `search` | design-only: not built (later, with their examples) |
-| The forms by role, MolQL's split, a common prefix | core › Queries › Language |
-| `elements`: the schema selection, its depth its finest field | core › elements |
-| `elements` sugar over `filter`, exactly; rows plus matches | core › Sugar, exactly |
-| `groups` | core › Queries › Language › `groups` |
-| `filter` | core › Queries › Language › `filter` |
-| `expand` and `linked`; `include-surroundings` not built | core › expand |
-| Combinators renamed to `merge`, `intersect`, `except` | core › Combinators take :of |
-| Positional operands in expressions only | core › Expressions take positional operands |
-| Types checked when the query is read | core › Types are checked when a test is compiled |
-| Extensions add forms: namespaced, checked at composition and by role, no fallback | core › Composed |
-| An extension form's params printed sorted by the grammar, like every form | core › Queries › Extensions |
-| Replaced forms (`atom`, `component`, `entity`) | core › Molecule node forms |
-| Staged evaluation over data read by region | core › Staged |
+| The forms by role, MolQL's split, a common prefix | core/themes-and-queries › Queries › Language |
+| `elements`: the schema selection, its depth its finest field | core/themes-and-queries › elements |
+| `elements` sugar over `filter`, exactly; rows plus matches | core/themes-and-queries › Sugar, exactly |
+| `groups` | core/themes-and-queries › Queries › Language › `groups` |
+| `filter` | core/themes-and-queries › Queries › Language › `filter` |
+| `expand` and `linked`; `include-surroundings` not built | core/themes-and-queries › expand |
+| Combinators renamed to `merge`, `intersect`, `except` | core/themes-and-queries › Combinators take :of |
+| Positional operands in expressions only | core/themes-and-queries › Expressions take positional operands |
+| Types checked when the query is read | core/themes-and-queries › Types are checked when a test is compiled |
+| Extensions add forms: namespaced, checked at composition and by role, no fallback | core/themes-and-queries › Composed |
+| An extension form's params printed sorted by the grammar, like every form | core/themes-and-queries › Queries › Extensions |
+| Replaced forms (`atom`, `component`, `entity`) | core/themes-and-queries › Molecule node forms |
+| Staged evaluation over data read by region | core/themes-and-queries › Staged |
 | A query needing the whole data asks the source, else refused | design-only: not built (with `search`) |
-| Bounded: a limit, a depth, a deadline | core › Staged and bounded |
-| Tests | core › Examples |
+| Bounded: a limit, a depth, a deadline | core/themes-and-queries › Staged and bounded |
+| Tests | core/themes-and-queries › Examples |

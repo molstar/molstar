@@ -21,7 +21,7 @@ import { mutedInk, type SeqTokens, withAlpha } from './tokens.js';
 const AnchorMiddle: number = Anchor.middle;
 const AnchorStart: number = Anchor.start;
 
-// The `ruler` layer type (_spec/README.md "Render", Layer types): the section's axis labelled by a numbering. Ticks at
+// The `ruler` layer type (_spec/render-layer-types.md "Render", Layer types): the section's axis labelled by a numbering. Ticks at
 // the labels that are multiples of a step of 1, 2 or 5 × 10ⁿ (the least whose px apart reach the label gap); insertion
 // labels (100A, 111.1) are minor ticks, labeled where they clear what is drawn; a label that does not fit is skipped,
 // never shrunk.
@@ -70,7 +70,7 @@ export interface RulerPrep {
   /** A numbering the system declares whose labels are a source's rows: read from the store at layout. */
   readonly source?: { readonly model: StaticModel; readonly entry: NumberingEntry };
   readonly system?: QuerySystem;
-  /** `units: bases`: an `ordinal` ruler labels in bp, kb or Mb by its step (_spec/README.md "Render", Layer types). */
+  /** `units: bases`: an `ordinal` ruler labels in bp, kb or Mb by its step (_spec/render-layer-types.md "Render", Layer types). */
   readonly bases?: boolean;
   /** `unnumbered`: `mark` (the default, and for anything else) or `fallback`. */
   readonly unnumbered?: 'mark' | 'fallback';
@@ -228,7 +228,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
           { address: ctx.key, hint: RenderIssues.codes['seq.render.numbering.fallback'].hint },
         ),
       );
-    // a block's ruler in a row of many (a genome's chromosomes, _spec/README.md "Render", Blocks): ticks as close as half
+    // a block's ruler in a row of many (a genome's chromosomes, _spec/render-tracks.md "Render", Blocks): ticks as close as half
     // its width, so a block a few labels wide still counts its own positions (its labels still clear each other)
     const gap = ctx.section.blocks
       ? Math.min(config.ruler.labelGap, Math.max(axis.width / 2, 24))

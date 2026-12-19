@@ -537,23 +537,23 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 
 | Decision | Where |
 |---|---|
-| D1 the main area beside or under the parts, the free rectangle | shell › 2.1 The main area's region: the split stage |
-| D2 folding in place | shell › 2. The model |
+| D1 the main area beside or under the parts, the free rectangle | shell/model › 2.1 The main area's region: the split stage |
+| D2 folding in place | shell/model › 2. The model |
 | D3 the toolbar line | stage › 3.2 The toolbar |
-| D4 views placed on the stage | shell › 2.1 The main area's region: the split stage |
-| D5 the three homes and badges | shell › 2. The model |
+| D4 views placed on the stage | shell/model › 2.1 The main area's region: the split stage |
+| D5 the three homes and badges | shell/model › 2. The model |
 | D6 the chrome slots | stage › 2. The stage |
-| D7 views registered after mount | shell › 2. The model |
-| D8 sections with a count | shell › 2. The model |
-| D9 keeping the layout, lazy views, ordered contributions | shell › 2. The model |
-| D10 bands along an edge of the content | shell › 2.1 The main area's region: the split stage |
+| D7 views registered after mount | shell/model › 2. The model |
+| D8 sections with a count | shell/model › 2. The model |
+| D9 keeping the layout, lazy views, ordered contributions | shell/model › 2. The model |
+| D10 bands along an edge of the content | shell/model › 2.1 The main area's region: the split stage |
 | D3 items by priority, the activity, tool groups, the subject, compact keeps four | stage › 3.2 The toolbar › Items yield by priority |
 | D3 the subject's shared summary | status › 2. The views › SelectionSummary |
 | D3 a middle cut | styles › 10. Shared patterns › A middle cut |
-| D1 the content share's insets | shell › 2.1 The main area's region › The content share's insets |
-| D4 an over view as a card, its item, a kept replace, the grid, a size by side | shell › 2.1 The main area's region › An over view as a card |
+| D1 the content share's insets | shell/model › 2.1 The main area's region › The content share's insets |
+| D4 an over view as a card, its item, a kept replace, the grid, a size by side | shell/model › 2.1 The main area's region › An over view as a card |
 | D6 a marks layer, a press keeps the key context | stage › 2. The stage › A marks layer |
-| D7 contributions by state | shell › 2. The model › Contributions by state |
-| D7 contributions that come and go | shell › 2. The model › Contributions that come and go |
-| D4 a view's handle, its first placement, a docked home | shell › 2.1 The main area's region › A view's handle |
-| D10 a cap per edge, a band's header | shell › 2.1 The main area's region › A band's header |
+| D7 contributions by state | shell/model › 2. The model › Contributions by state |
+| D7 contributions that come and go | shell/model › 2. The model › Contributions that come and go |
+| D4 a view's handle, its first placement, a docked home | shell/model › 2.1 The main area's region › A view's handle |
+| D10 a cap per edge, a band's header | shell/model › 2.1 The main area's region › A band's header |

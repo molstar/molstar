@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// From a system and a position to its places in a section of blocks, and back (_spec/README.md "Resolved view",
+// From a system and a position to its places in a section of blocks, and back (_spec/resolve.md "Resolved view",
 // Places): a block's units are its positions times its scale from its first display unit, each block in its own
 // direction; an index by system of the blocks showing it, sorted by their first shown position, built once per resolved
 // section, so `placesOf` is a binary search and a scan of the blocks over the position (overlapping blocks: every one).
@@ -172,7 +172,7 @@ const PlaceBlocks = new Int32Array(256);
 const PlaceUnits = new Float64Array(256);
 
 /**
- * Every place showing `position` on `system` in a section of blocks (_spec/README.md "Resolved view", Places): each
+ * Every place showing `position` on `system` in a section of blocks (_spec/resolve.md "Resolved view", Places): each
  * block that shows it (overlapping blocks: every one, the merged-copies rule; at most 256) and the section unit there,
  * in block order; none when no block shows it. Into `out` when given (cleared first). A section without blocks has its
  * own axis: one place on block −1 when the axis is on the system and shows the position.
@@ -204,7 +204,7 @@ export function blockAtUnit(section: ResolvedSection, unit: number): number {
 }
 
 /**
- * A section unit as a system and a position (_spec/README.md "Resolved view", Places): the block holding it, the
+ * A section unit as a system and a position (_spec/resolve.md "Resolved view", Places): the block holding it, the
  * continuous position there (`side` on a block's edge: `start` the next block's first, `end` the one before's last), or
  * undefined while pending. What a viewport's end, a history step and a saved view carry: never units.
  */
@@ -267,7 +267,7 @@ export function unitOfPlace(section: ResolvedSection, at: SystemPosition, near?:
 }
 
 /**
- * Whether two sections show equal block lists: the same systems, ranges, directions and scales in order (_spec/README.md
+ * Whether two sections show equal block lists: the same systems, ranges, directions and scales in order (_spec/resolve.md
  * "Resolved view", Places). Such sections follow by identity in units (two sections of one assembly, a ring of the
  * genome and its linear detail); unequal lists do not follow (`seq.render.follow.blocks`).
  */

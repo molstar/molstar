@@ -8,7 +8,7 @@ import { type Column, type ColumnType, categoryColumn } from '@molstar/core/repr
 import type { FieldInfo, RangesField, RangesList } from '../../data/protocol.js';
 import { eachMeeting, type IntervalIndex, intervalIndex } from '@molstar/seq-core/data/intervals';
 
-// Items of pieces held by sequence, and what a read answers from them (_spec/README.md "Data", Genome runtimes'
+// Items of pieces held by sequence, and what a read answers from them (_spec/data.md "Data", Genome runtimes'
 // internals): the pieces meeting a region, each with its item's whole extent (`itemStart`, `itemEnd`), and a span row
 // (`start = end` at the region's clipped start of the item) for an item meeting the region with no piece in it (a
 // region inside an intron), so a tile reads as the whole file clipped. Shared by the GFF and GenBank runtimes, not

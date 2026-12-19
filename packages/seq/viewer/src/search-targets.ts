@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a search reads (_spec/README.md "Search"): every system a letters layer of the resolved view draws, whole, in
+// What a search reads (_spec/models.md "Search"): every system a letters layer of the resolved view draws, whole, in
 // the view's order (sections top to bottom, a section's blocks in order), or what `within` names (its parts the targets,
 // their ranges the windows; a system no section shows only then). Letters through the store: a region asked by a want
 // of the search's own and waited for, never read as empty while pending (EC-169); a failed read is the target's issue.

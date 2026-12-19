@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A transition planned from the diff of two states (_spec/README.md "Stories", Plans): plain data, a list of channels,
+// A transition planned from the diff of two states (_spec/context.md "Stories", Plans): plain data, a list of channels,
 // each one property that changes with its kind, its ends and its time window. An application may inspect a plan,
 // retime it, drop or add a channel; `sample` reads it at any time.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Runs of small blocks are drawn the same whatever opened first (_spec/README.md "Render", Blocks): a spec of plain
+// Runs of small blocks are drawn the same whatever opened first (_spec/render-tracks.md "Render", Blocks): a spec of plain
 // blocks in a fresh module registry, no genome ever loaded, draws its runs as one after an assembly would. Runs
 // isolated (`vi.resetModules`: a registry where no genome chunk has landed).
 

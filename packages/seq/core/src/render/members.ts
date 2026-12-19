@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A categorical axis's members in order (_spec/README.md "Render", The grid layer: categorical axes; EC-35): the
+// A categorical axis's members in order (_spec/render-bridges.md "Render", The grid layer: categorical axes; EC-35): the
 // permutation from a display offset to a member (`order`) and its inverse (`rank`), both `Int32Array`, the members'
 // labels, and a version that moves with every order made (a grid's pyramid in display order is keyed by it). The order
 // is the rows layer's values: `data`; `tree` (a `tree` node of the alignment, its leaves matched to the rows by label,

@@ -15,7 +15,7 @@ import type { RowsLay } from '../rows.js';
 import { fitRowColumns, numericValues, rowColumnsOf } from '../rows-model.js';
 import { settle } from './helpers.js';
 
-// The rows layer's columns (_spec/README.md "Render", The rows layer, Row columns): the fields they read (the rows'
+// The rows layer's columns (_spec/render-rows.md "Render", The rows layer, Row columns): the fields they read (the rows'
 // own, the measures, a joined records source), how each draws on either side in the canvas and the SVG, their titles
 // (a hit that orders) in the layer's title row, their yielding to a narrow view, and the text figure's.
 

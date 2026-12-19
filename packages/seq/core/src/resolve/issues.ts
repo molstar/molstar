@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The resolve pass's codes (_spec/README.md "Resolve", Issues). What no map covers maps nowhere and is no issue
+// The resolve pass's codes (_spec/resolve.md "Resolve", Issues). What no map covers maps nowhere and is no issue
 // (EC-21); a map that pairs nothing is.
 
 import { defineIssues } from '@molstar/core/repr/tree';

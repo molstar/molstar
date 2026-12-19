@@ -15,7 +15,7 @@ import {
   type SeqViewer,
 } from '../headless.js';
 
-// The headless entry's render config (_spec/README.md "Composition", Headless entry): a host composing Seq* headless
+// The headless entry's render config (_spec/composition.md "Composition", Headless entry): a host composing Seq* headless
 // sets the core's layout numbers through it, as the band of a structure viewer hides the label column.
 
 /** A headless viewer as a host composes one, with the config pairs given. */

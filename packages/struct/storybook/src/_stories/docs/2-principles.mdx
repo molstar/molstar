@@ -31,8 +31,8 @@ What follows from it:
   scene row is one table of bindings, which a host can change and Help lists
   ([Help › Canvas bindings](?path=/story/struct-viewer-help--canvas-bindings)).
 
-Specs: `packages/struct/plugin/_spec/README.md › Commands › Results`,
-`packages/struct/plugin/_spec/README.md › Events › Bindings`.
+Specs: `packages/struct/plugin/_spec/commands.md › Commands › Results`,
+`packages/struct/plugin/_spec/events-and-canvas.md › Events › Bindings`.
 
 ## One step per gesture, and undo for the document
 
@@ -49,8 +49,8 @@ Each command declares what it may change, and that decides how undo treats it:
 History shows each step in words ("Color polymer by secondary structure"), who made it (you, the page, a link) and when;
 a row's Undo to moves back to it ([History › After work and an undo](?path=/story/struct-viewer-history--after-work)).
 
-Specs: `packages/struct/plugin/_spec/README.md › History`,
-`packages/struct/plugin/_spec/README.md › Commands › Effects`.
+Specs: `packages/struct/plugin/_spec/commands.md › History`,
+`packages/struct/plugin/_spec/commands.md › Commands › Effects`.
 
 ## Headless models, optional views
 
@@ -62,10 +62,10 @@ Undo restores come with them, the look does not.
 The plugin also renders headless: in Node, with no GPU, a view can draw an image
 (`@molstar/struct-plugin/testing-canvas` in tests, `headlessCanvasHost` for real pictures).
 
-Specs: `packages/struct/plugin/_spec/README.md › Packages`; each view's DOM-free model is in its own section, as
-`packages/struct/viewer/_spec/README.md › Home`, `packages/struct/viewer/_spec/README.md › Scene`,
-`packages/struct/viewer/_spec/README.md › Selection`, `packages/struct/viewer/_spec/README.md › Settings`,
-`packages/struct/viewer/_spec/README.md › Help`.
+Specs: `packages/struct/plugin/_spec/architecture.md › Packages`; each view's DOM-free model is in its own section, as
+`packages/struct/viewer/_spec/frame.md › Home`, `packages/struct/viewer/_spec/scene.md › Scene`,
+`packages/struct/viewer/_spec/selection.md › Selection`, `packages/struct/viewer/_spec/panels.md › Settings`,
+`packages/struct/viewer/_spec/panels.md › Help`.
 
 ## Composition is data, and you pay for what you compose
 
@@ -80,8 +80,8 @@ first uses it. The app composes sixteen extensions, most of them lazy: at start 
 The viewer's panels are **chunks** too (code split off the start, fetched when first needed): Selection, Snapshots,
 Animation, Export, Settings, History, Help, the state tree and the Story load when first opened.
 
-Specs: `packages/struct/plugin/_spec/README.md › Composition`,
-`packages/struct/plugin/_spec/README.md › Extensions › Lazy`. Where to see it:
+Specs: `packages/struct/plugin/_spec/architecture.md › Composition`,
+`packages/struct/plugin/_spec/security.md › Extensions › Lazy`. Where to see it:
 [Extending](?path=/docs/struct-viewer-docs-extending--docs) and
 [Performance](?path=/docs/struct-viewer-docs-performance--docs).
 
@@ -92,8 +92,8 @@ command link in a story. A read policy judges each one: a file may not make the 
 and a link in a description may run only commands flagged safe (showing a step, never loading a URL). Extensions are
 different: they are code the host chose, and they run as the person.
 
-Specs: `packages/struct/plugin/_spec/README.md › Security › Origins`,
-`packages/struct/plugin/_spec/README.md › Extensions › Trust`. Where to see it:
+Specs: `packages/struct/plugin/_spec/security.md › Security › Origins`,
+`packages/struct/plugin/_spec/security.md › Extensions › Trust`. Where to see it:
 [Snapshots › Unsafe and unknown](?path=/story/struct-viewer-snapshots--unsafe-and-unknown) (links a description may not
 run, said so).
 
@@ -106,7 +106,7 @@ selected, playback when there are snapshots or frames. An empty viewer is the sp
 ([Viewer › Empty](?path=/story/struct-viewer-viewer--empty)). The rules in full are the
 [UX principles](?path=/docs/struct-viewer-design-ux-principles--docs).
 
-Specs: `packages/struct/viewer/_spec/README.md › Layout`, `packages/struct/viewer/_spec/README.md › Stage`.
+Specs: `packages/struct/viewer/_spec/frame.md › Layout`, `packages/struct/viewer/_spec/frame.md › Stage`.
 
 ## v5 fidelity
 
@@ -116,8 +116,8 @@ options and loading calls, its presets, its focus and selection gestures, and it
 open, with what could not be carried said once). A v5 feature the viewer draws differently keeps every param, default
 and example of the original.
 
-Specs: `packages/struct/viewer/_spec/README.md › Home › Fidelity`,
-`packages/struct/viewer/_spec/README.md › Hosts › Parameters`, `packages/struct/plugin/_spec/README.md › Session › v5`.
+Specs: `packages/struct/viewer/_spec/frame.md › Home › Fidelity`,
+`packages/struct/viewer/_spec/panels.md › Hosts › Parameters`, `packages/struct/plugin/_spec/session.md › Session › v5`.
 Where to see it: [Home › Empty](?path=/story/struct-viewer-home--empty) (v5's wells),
 [Embedding](?path=/docs/struct-viewer-docs-embedding--docs) (v5's options and URL).
 
@@ -128,4 +128,4 @@ status line is said politely by one announcer; menus and popovers return the foc
 (Home, Scene with a structure, Settings, History, Help, the command menu) are checked with axe in the quick test lane,
 and fixes land as shared `@molstar/ui` patterns, so every view gets them.
 
-Specs: `packages/struct/viewer/_spec/README.md › Hosts › Accessibility`.
+Specs: `packages/struct/viewer/_spec/panels.md › Hosts › Accessibility`.

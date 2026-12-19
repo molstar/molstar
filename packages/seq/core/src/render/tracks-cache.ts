@@ -15,11 +15,11 @@ import type { ThemeContext } from './channels.js';
 import type { PlaceContext, SectionLayoutType } from './layout/types.js';
 import type { LayoutInput, LayoutState, SectionLayout } from './tracks-types.js';
 
-// A section's reuse (_spec/README.md "Render", The key: per section): its reads of the store, what its last layout gave
+// A section's reuse (_spec/render-rows.md "Render", The key: per section): its reads of the store, what its last layout gave
 // the frame, and whether the view's parts, its place, axis and window are the same so its kept layout is drawn again.
 
 /**
- * A section's reads of the store (_spec/README.md "Render", The key: per section): the entries and coverages its
+ * A section's reads of the store (_spec/render-rows.md "Render", The key: per section): the entries and coverages its
  * layout read with their versions, so a section whose reads hold is not laid out again. Its arrays are kept from layout
  * to layout (a count, not a new array: a layout allocates a bounded amount).
  */

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Zooming out (_spec/README.md "ViewModel", History; "Input"; "Behaviors"), headless on a fake clock: the view's
+// Zooming out (_spec/models.md "ViewModel", History; "Input"; "Behaviors"), headless on a fake clock: the view's
 // history of jumps (a focus, a fit, a bookmark's focus) with back and forward, a move by hand pushing nothing; a
 // double-click on what is focused going back; Shift+double-click zooming out about the pointer; the zoom keys about the
 // keyboard cursor or the centre; the side buttons; a jump's motion, cut under reduced motion.

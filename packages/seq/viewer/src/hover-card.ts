@@ -6,7 +6,7 @@
 
 import type { MarkdownInline } from '@molstar/core/util/markdown';
 
-// The hover card's port (_spec/README.md "Ports", Hover card): the viewer computes the card as data (a title, rows of a
+// The hover card's port (_spec/composition.md "Ports", Hover card): the viewer computes the card as data (a title, rows of a
 // label and a value, the announcer's text) and its place (the anchor it stays clear of, the pointer, the view, a side
 // from `placeCard`), headless; the port draws it. The default adapter is `@molstar/ui`'s surface over the canvas
 // (`mount-hover-card.ts`); a host passes its own, drawn with its components and styles; a test records the calls.

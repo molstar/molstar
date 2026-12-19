@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ruler rail's place mark (_spec/README.md "Input", Navigators): outside the window the hovered place is marked on the
+// The ruler rail's place mark (_spec/behaviors.md "Input", Navigators): outside the window the hovered place is marked on the
 // rail, and the mark follows the pointer at every move along it (each move a change of the window's hover, drawn),
 // gone when the pointer leaves.
 

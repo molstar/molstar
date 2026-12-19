@@ -21,7 +21,7 @@ import type { ViewerMotion } from './viewer-motion.js';
 import type { ViewerRails } from './viewer-rails.js';
 import type { ViewerViewports } from './viewer-viewports.js';
 
-// The viewer's frame (_spec/README.md "Composition"): the renderer, made again when the model or the view changes; a
+// The viewer's frame (_spec/composition.md "Composition"): the renderer, made again when the model or the view changes; a
 // frame lays the view out when anything it reads changed (else only the emphasis passes are redrawn, a hover), asks
 // the store for what the layout wants, follows the content's height, re-hits a resting pointer, and the Canvas2D
 // backend draws what changed. One reused input record: a warm frame allocates nothing.
@@ -107,7 +107,7 @@ export class ViewerFrame {
   draw(): Frame | undefined {
     const viewer = this.viewer;
     if (viewer.retired) return undefined;
-    // a drag-select's moves since the last frame, applied once, drawn by this frame: none asked for (_spec/README.md
+    // a drag-select's moves since the last frame, applied once, drawn by this frame: none asked for (_spec/models.md
     // "SelectionModel and HighlightModel", Drags)
     this.clock.applying = true;
     try {
@@ -155,7 +155,7 @@ export class ViewerFrame {
     size.height = fixed ? h : Math.min(config.canvas.maxHeight, Math.max(this._contentHeight, 32));
     this.emphasis.update();
     const input = this._input;
-    // every leading section its own viewport, read by its layout (_spec/README.md "Composition"); the first's once
+    // every leading section its own viewport, read by its layout (_spec/composition.md "Composition"); the first's once
     const vp = this.viewports.window(resolved);
     const viewports = this.viewports.all(resolved);
     if (viewports) input.viewports = viewports;

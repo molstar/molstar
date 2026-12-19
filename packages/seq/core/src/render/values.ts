@@ -42,7 +42,7 @@ import { sortArrayRange } from '@molstar/core/data/util/sort';
 import type { Channel } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, Extents, type LayerChannels, PlainDatum } from './channels.js';
 
-// The `values` layer type (_spec/README.md "Render", Layer types): bars of continuous data. A position of 4 CSS px or
+// The `values` layer type (_spec/render-layer-types.md "Render", Layer types): bars of continuous data. A position of 4 CSS px or
 // more is a bar (a 1 px gap, rounded tops); below, one stepped profile over the device columns' extents (a faint area
 // under a thin top line), from per-position values or a coarser level's bins (`values.aggregate`: `minmax`, so negative
 // extremes show, or `max`). The top tenth of the well is headroom, a hairline marks the baseline, and a missing value
@@ -331,7 +331,7 @@ function drawData(lay: ValuesLay, out: PassWriter) {
 }
 
 /**
- * The look of the bars (_spec/README.md "Render", Layer types, `values`): a stepped profile below `BarMinPx` CSS px a
+ * The look of the bars (_spec/render-layer-types.md "Render", Layer types, `values`): a stepped profile below `BarMinPx` CSS px a
  * value (an area at `FillAlpha` under a top line of `ProfileLine`), bars from it (a gap, rounded tops, at `BarAlpha`).
  * An alpha multiplies the series color's own (`(c & 0xffffff00) | (c & 255) * alpha / 255`, written out where a color
  * is stored: a color past a small integer is boxed in a local or an argument, an allocation a frame).

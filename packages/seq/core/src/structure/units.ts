@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Locations carried onto a structure's units and back (_spec/README.md "Structures", Translation): along the model's
+// Locations carried onto a structure's units and back (_spec/store.md "Structures", Translation): along the model's
 // paths (static or the overlay's) under the copy rule (EC-25) and a binding's `via`, a molecule reaching every unit of
 // it (EC-48); unobserved positions cut (nothing to light, EC-118); a molecule unit whole unless atoms are asked; the
 // size gate past its bounds (whole units or nothing, EC-167). Pure: a hover a frame reads kept paths and indices.
@@ -167,7 +167,7 @@ interface Image {
 }
 
 /**
- * Each part's image on a complex's units, linear in the parts and the units reached (_spec/README.md "Structures", To
+ * Each part's image on a complex's units, linear in the parts and the units reached (_spec/store.md "Structures", To
  * units): a part on a unit lights it; carried through each molecule once (one search a part and molecule, then each
  * unit's free step down, its start subtracted), so an assembly of thousands of copies searches once, not once a copy.
  * The copy rule (EC-25) as the search keeps it: a part on a unit of the molecule, or a path climbing out of one onto

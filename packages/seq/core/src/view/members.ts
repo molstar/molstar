@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A categorical grid axis (_spec/README.md "Resolved view", Grids: categorical axes; EC-35): a grid section's `of` or
+// A categorical grid axis (_spec/resolve.md "Resolved view", Grids: categorical axes; EC-35): a grid section's `of` or
 // `of_y` a rows system (an alignment's rows, a matrix's states), each position a named member, in the order the
 // section's `member_order` (x) or `member_order_y` (y) gives with the rows layer's values.
 

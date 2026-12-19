@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A node an address waits for that its source says it has none of (_spec/README.md "Addressing", Resolving: Waiting
+// A node an address waits for that its source says it has none of (_spec/themes-and-queries.md "Addressing", Resolving: Waiting
 // for nodes). Its own module: only whoever asks a source needs it (the viewer's lazy node seeking).
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';

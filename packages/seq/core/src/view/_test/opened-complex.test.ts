@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section of a source's complex (_spec/README.md "Overlay", Opened sources; "Resolved view", A section of a source's
+// A section of a source's complex (_spec/resolve.md "Overlay", Opened sources; "Resolved view", A section of a source's
 // complex): resolved over the opened model once its source holds the complex, pending before, reflowed by an update
 // (a unit dropped leaves its place, one gained takes one), the complex dropped said once; one rebuild a node version.
 

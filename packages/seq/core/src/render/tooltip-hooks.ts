@@ -7,7 +7,7 @@
 import { withTooltips } from '@molstar/seq-core/resolve';
 import type * as Chunk from './tooltip-chunk.js';
 
-// Render's tooltips behind the door (_spec/README.md "Render", Tooltips, Loaded when used): the lookup, the tables'
+// Render's tooltips behind the door (_spec/render-rows.md "Render", Tooltips, Loaded when used): the lookup, the tables'
 // wants and sources, the export's titles from the spec's tooltips load with the tooltips (resolve's `withTooltips`),
 // before a model holding a tooltip settles. Until then a view has no tooltips (its pass has not landed either).
 

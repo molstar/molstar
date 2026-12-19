@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The spec's tooltips on the card (_spec/README.md "Hover card", Tooltips; the `seq:tooltips` provider): a row after
+// The spec's tooltips on the card (_spec/composition.md "Hover card", Tooltips; the `seq:tooltips` provider): a row after
 // the place's rows on the marks a note covers, none on an empty band or a gap inside it (EC-254) or from a hidden
 // layer's tooltip (EC-255); an item said whole keeps its note (EC-260); a grid cell in range by x shows the row once,
 // and a cell or a pair whose two parts meet one note counts it once (EC-258); several matches share the cap and the

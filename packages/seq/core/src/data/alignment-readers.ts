@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The alignment readers (_spec/README.md "Data", Alignment readers): aligned FASTA, Stockholm and Newick, in their own
+// The alignment readers (_spec/data.md "Data", Alignment readers): aligned FASTA, Stockholm and Newick, in their own
 // entry (a reader of a spec never pays for them). Each reads text into plain data and reports what it cannot read, by
 // line, never throwing (EC-40): a row of another width is left out and said, a tree that fails is said and the
 // alignment kept (EC-43).

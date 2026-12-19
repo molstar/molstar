@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A sequence read from a source whose system is not named (_spec/README.md "Resolve", Systems: A length from coverage):
+// A sequence read from a source whose system is not named (_spec/resolve.md "Resolve", Systems: A length from coverage):
 // once the source is open and names no system after the sequence, its length stays unknown and nothing over it lays
 // out; `seq.resolve.system.unnamed` says so, an error (a spec fault, never a wait), and a sequence named after the
 // source's system has none.

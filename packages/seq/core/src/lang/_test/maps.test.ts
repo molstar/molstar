@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Language 0.5.0's map params (_spec/README.md, Language): a map's `segments` and `structure` methods and its
+// Language 0.5.0's map params (_spec/language.md, Language): a map's `segments` and `structure` methods and its
 // `priority`, a section's `via`, a numbering's `offset` and `segments` methods; what each method takes, checked.
 
 import type { Node } from '@molstar/core/repr/tree';

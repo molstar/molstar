@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `select` behavior (_spec/README.md "Behaviors"): clicks and drags to the selection model through the bindings
+// The `select` behavior (_spec/behaviors.md "Behaviors"): clicks and drags to the selection model through the bindings
 // (the interaction grammar: click sets, Shift+click extends the anchor's range, Cmd/Ctrl+click toggles, a click on empty
 // space or Esc clears; a drag on data selects a range, Cmd/Ctrl+drag adds it, Alt/Option+drag removes it, Shift+drag
 // extends the anchor's range). The granularity is the hit's: an item is an element, a cell a position. Every gesture is
@@ -12,7 +12,7 @@
 // test select alike. A click with a position moves the keyboard cursor there. On a grid's cell (two axes, not an
 // alignment's rows) the same gestures select rects: a click a one-cell rect, Shift+click the rect from the anchor
 // cell, Cmd/Ctrl+click toggles the cell, a drag a rect, Cmd/Ctrl+drag adds one, Alt+drag subtracts one. With
-// `clicks: 'pick'` a click on an element is a host's to decide (_spec/README.md "Behaviors", A host's clicks).
+// `clicks: 'pick'` a click on an element is a host's to decide (_spec/behaviors.md "Behaviors", A host's clicks).
 
 import { EmptyKeys, type Location, location, rangesLocation } from '@molstar/seq-core/query';
 import { type Axis, blockPositionAt, blockSpan, blockUnitOf, type ResolvedSection } from '@molstar/seq-core/view';
@@ -133,7 +133,7 @@ export function selectBehavior(
 
   /**
    * A grid's cell: a hit with a position on two axes, its y no alignment's rows, and no extent (a matrix's cell is its
-   * item, or bin, selected as a ranges click selects: _spec/README.md "Behaviors").
+   * item, or bin, selected as a ranges click selects: _spec/behaviors.md "Behaviors").
    */
   const isCell = (hit: Hit): boolean =>
     !hit.element &&
@@ -340,7 +340,7 @@ export function selectBehavior(
       if (action === undefined || !isDragSelect(action) || !hit) return false;
       const cell = cellOf(hit);
       if (cell) {
-        // a grid over a section of blocks: the rect is split at the chains' boundaries (_spec/README.md "Behaviors",
+        // a grid over a section of blocks: the rect is split at the chains' boundaries (_spec/behaviors.md "Behaviors",
         // A rect over blocks)
         const s = view.resolved.value?.sections.find((x) => x.address === section);
         const from = s?.layout === 'grid' && s.blocks ? blocksCell(hit) : undefined;

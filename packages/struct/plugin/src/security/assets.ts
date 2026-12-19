@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The policy-checking asset manager (`_spec/README.md`, Security › Policy): the `assets` port's manager wrapped so
+// The policy-checking asset manager (`_spec/security.md`, Security › Policy): the `assets` port's manager wrapped so
 // that every URL read the engine's transforms make through `resolve` is judged by the origin of the command scope it
 // runs in (none: `file`, the strictest), before the inner manager is asked. Files the person picked or dropped are
 // theirs and pass. The plugin's own readers (Seq*'s `AssetReader`, archives) read through `policyReader`, on the same

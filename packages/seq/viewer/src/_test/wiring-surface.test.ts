@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the viewer publishes for a host's wiring (_spec/README.md "HoverModel", A Location; "AddressModel", Actions;
+// What the viewer publishes for a host's wiring (_spec/models.md "HoverModel", A Location; "AddressModel", Actions;
 // "ViewModel", The last jump; "Composition", Retire): a hover of a Location with no hit, drawn projected with no card
 // and owned (EC-141); a reveal by Location; the last jump's kind, Location and duration, a step back keeping the
 // Location of the jump that left the view there; the retire's signal.

@@ -10,7 +10,7 @@ import type { StoreSources } from './store-sources.js';
 import { Rank, type StoreSettings, type TileRegion, type Want, type Wanter } from './store-types.js';
 import { sourceNameOf } from './system-names.js';
 
-// The data store's want sets and their planning (_spec/README.md "Data", Store): a consumer's wants made into the
+// The data store's want sets and their planning (_spec/store.md "Data", Store): a consumer's wants made into the
 // tiles they cover, each at its best priority. A 2D want's tiles are its x tiles × its y tiles, a symmetric grid's
 // folded to the tile served; a want past `maxTilesPerWant` is not planned, nor a layer's wants past `maxTilesPerLayer`
 // tiles or `maxBytesPerLayer` of read cost together (said by the caller).

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The render configuration's table (_spec/README.md "Render", Configuration) against `DefaultRenderConfig`: every item
+// The render configuration's table (_spec/render.md "Render", Configuration) against `DefaultRenderConfig`: every item
 // of the config has a row (a row may name a group, `heights`, or several items, `labelWidth`, `labelGap`; `.hitPx`
 // continues the item before it), and every row names an item the config has. Why a test: the table was kept by hand
 // and a slice's close found seventeen rows missing.
@@ -56,7 +56,7 @@ function tableDrift(items: readonly string[], rows: readonly string[]) {
 
 describe('the Configuration table of RenderConfig', () => {
   it('has a row for every item of DefaultRenderConfig, and names none it lacks', () => {
-    const md = readFileSync(fileURLToPath(new URL('../../_spec/README.md', import.meta.url)), 'utf8');
+    const md = readFileSync(fileURLToPath(new URL('../../_spec/render.md', import.meta.url)), 'utf8');
     const rows = tableItems(md.slice(md.indexOf('\n## Render\n')), /^### Configuration$/);
     expect(rows.length).toBeGreaterThan(40);
     expect(tableDrift(configItems(DefaultRenderConfig), rows)).toEqual({ missing: [], unknown: [] });
@@ -65,7 +65,7 @@ describe('the Configuration table of RenderConfig', () => {
 
 describe('the Configuration table of ResolveConfig', () => {
   it('has a row for every item of DefaultResolveConfig, and names none it lacks', () => {
-    const md = readFileSync(fileURLToPath(new URL('../../_spec/README.md', import.meta.url)), 'utf8');
+    const md = readFileSync(fileURLToPath(new URL('../../_spec/resolve.md', import.meta.url)), 'utf8');
     const rows = tableItems(md.slice(md.indexOf('\n## Resolve\n')), /^### Configuration$/);
     expect(tableDrift(configItems(DefaultResolveConfig), rows)).toEqual({ missing: [], unknown: [] });
   });

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Seq*'s animation port (_spec/README.md "Ports", Animation): the history port's twin. Seq* owns no clock; the
+// Seq*'s animation port (_spec/composition.md "Ports", Animation): the history port's twin. Seq* owns no clock; the
 // application does. Two faces:
 //
 // - the participant (the application drives Seq*): `progress(plan, t)` or `show(plan, frame)` when it decides, `clear()`

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A highlight channel's element keys on the pairs layer (_spec/README.md "Render", The pairs layer, Highlight): the
+// A highlight channel's element keys on the pairs layer (_spec/render-bridges.md "Render", The pairs layer, Highlight): the
 // pairs a channel lists drawn over in its color in the `highlight` pass, the others not; arcs over a track, chords on a
 // ring, dots on a grid, and the SVG export alike; the last channel listing a pair wins.
 

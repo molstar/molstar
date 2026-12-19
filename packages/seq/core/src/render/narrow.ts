@@ -6,7 +6,7 @@
 
 import type { RenderConfig } from './config.js';
 
-// A narrow frame (_spec/README.md "Render", A narrow frame): what gives way, in order, when the plot (the data's width)
+// A narrow frame (_spec/render-layout.md "Render", A narrow frame): what gives way, in order, when the plot (the data's width)
 // runs short, keyed on the plot's width, never the frame's: the vertical overview narrows toward its floor and then
 // hides (the rows rail stays), then the label column shrinks to its floor and the tree collapses, then the plot keeps
 // its floor and the frame scrolls. The order is by what is cheapest to lose: a miniature before names, names before data.

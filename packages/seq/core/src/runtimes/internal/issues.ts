@@ -6,7 +6,7 @@
 
 import { defineIssues } from '@molstar/core/repr/tree';
 
-// The genome runtimes' shared codes (_spec/README.md "Data", Genome runtimes' internals): what the BGZF container says
+// The genome runtimes' shared codes (_spec/data.md "Data", Genome runtimes' internals): what the BGZF container says
 // whatever the format in it. Not published (`./runtimes/internal/*`).
 
 export const BgzfIssues = defineIssues('seq.source.bgzf', {

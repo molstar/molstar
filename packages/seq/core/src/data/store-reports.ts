@@ -7,7 +7,7 @@
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
 import { StoreIssues } from './issues.js';
 
-// The data store's reports (_spec/README.md "Data", Store): each cause once per source, at most `max`, then one
+// The data store's reports (_spec/store.md "Data", Store): each cause once per source, at most `max`, then one
 // `seq.store.limit_exceeded`; cleared by source.
 
 interface Reported {

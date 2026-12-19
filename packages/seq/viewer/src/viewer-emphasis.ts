@@ -10,7 +10,7 @@ import { isNothing, Projector } from '@molstar/seq-viewer/models';
 import { highlightColorOf } from './legends.js';
 import type { SeqViewer } from './viewer.js';
 
-// The emphasis the passes draw (_spec/README.md "Emphasis"): the selection's Location and its projection onto the
+// The emphasis the passes draw (_spec/models.md "Emphasis"): the selection's Location and its projection onto the
 // linked sections, the cursor, the highlight channels (each with its projection) and the hover with its projection,
 // in reused records set before each frame; the hover's hit as the emphasis and the hit-test read it; the session as an
 // export draws it.
@@ -121,7 +121,7 @@ export class ViewerEmphasis {
     // a cell of two axes (a grid's, a rows cell): its second position, what the crosshair draws
     (h as { ySystem: string | undefined }).ySystem = r.ySystem;
     (h as { yPosition: number | undefined }).yPosition = Number.isNaN(r.yPosition) ? undefined : r.yPosition;
-    // the clade hover of a rows layer reads it (_spec/README.md "Render", The rows layer, Hover)
+    // the clade hover of a rows layer reads it (packages/seq/core/_spec/render-rows.md "Render", The rows layer, Hover)
     (h as { target: unknown }).target = r.target;
     // the row column cell a header hover is on: its cut value read whole in the tip pass (Emphasis along y)
     (h as { state: string | undefined }).state = r.state;

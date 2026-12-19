@@ -15,7 +15,7 @@ import type { NavigatorDef, NavigatorModel } from './navigator.js';
 import type { SeqNavigatorsPart } from './navigators.js';
 import type { SeqViewer } from './viewer.js';
 
-// The viewer's rails and navigators (_spec/README.md "Composition", Navigators): the ruler rails a frame draws (every
+// The viewer's rails and navigators (_spec/composition.md "Composition", Navigators): the ruler rails a frame draws (every
 // linear section no shown navigator binds, every rows track no navigator binds along its rows), which of them can
 // move, whether the reader shows them; the navigators' models by id, the view's declared ones and a host's.
 

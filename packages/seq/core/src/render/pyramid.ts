@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The shared 2D reduction (_spec/README.md "Render", The shared reduction): one pyramid over a typed grid of samples,
+// The shared 2D reduction (_spec/render.md "Render", The shared reduction): one pyramid over a typed grid of samples,
 // its levels by a factor and a pairing the caller gives (square levels for a grid; a row level and a column level
 // apart for rows, so a row stays a row zoomed out on columns), and a reducer (mean, max, min, or the majority with its
 // share). Levels are built on demand, each from the finer level beside it, into buffers kept across bases of any size;
@@ -40,7 +40,7 @@ export const NoClass = 255;
 
 /**
  * A majority level whose sample covers fewer base rows than this counts its cells exactly, from the base; a larger one
- * is the majority of the majorities below it (_spec/README.md "Render", the rows layer). Why: a majority of majorities
+ * is the majority of the majorities below it (_spec/render-rows.md "Render", the rows layer). Why: a majority of majorities
  * misses the letter in small blocks (a lead up to 0.41 over seeds 1 to 12 of an unbiased generator), and a few rows a
  * sample are cheap to count.
  */
@@ -225,7 +225,7 @@ export class Pyramid {
     let fr = 1;
     let fc = 1;
     if (this.options.reducer === 'majority' && f ** r < ExactMajorityRows) {
-      // a small block counts its cells exactly, from the base (_spec/README.md "Render", the rows layer)
+      // a small block counts its cells exactly, from the base (_spec/render-rows.md "Render", the rows layer)
       from = this._base;
       fr = f ** r;
       fc = f ** c;

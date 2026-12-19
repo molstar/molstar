@@ -7,7 +7,7 @@
 import { CategoryColumn, type Issue, isColumn, issueOf, type Node, type TreePath } from '@molstar/core/repr/tree';
 import { BoundIssues } from './issues.js';
 
-// The bounds on what a spec sizes (_spec/README.md, Language, Bounds): a spec comes from a URL, a link or an agent, so
+// The bounds on what a spec sizes (_spec/language.md, Language, Bounds): a spec comes from a URL, a link or an agent, so
 // the work its size asks for is refused with a coded issue before it starts. `checkSpecBounds` is the first gate of
 // `checkSeqSpec`: one iterative walk that counts and allocates no tree (a 20,000-deep spec costs no stack), stops at the
 // first bound a whole spec cannot pass (its size, its depth) and reports the first place of the others. A patch's

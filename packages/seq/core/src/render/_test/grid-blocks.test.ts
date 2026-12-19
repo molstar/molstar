@@ -22,7 +22,7 @@ import {
 import { settle } from './helpers.js';
 import { gridSpec, letters } from './pairs-fixtures.js';
 
-// A grid over a section of blocks (_spec/README.md "Resolved view", A grid over blocks; "Render", The grid layout and
+// A grid over a section of blocks (_spec/resolve.md "Resolved view", A grid over blocks; "Render", The grid layout and
 // The grid layer): its resolution from the leader's blocks and its refusals, a strip a pair of blocks with its own lays,
 // the chain boundaries' hairlines, and `gridSummary` (each cell once, the triangle kept, missing values left out).
 

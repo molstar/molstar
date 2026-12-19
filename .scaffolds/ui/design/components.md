@@ -242,7 +242,7 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C10 a kept part | dom › 1. Scopes |
 | C11 a cascading eye | tree › 2. A row |
 | C12 small parts | styles › 10. Shared patterns |
-| C13 a changed view's mark | shell › 3.2 The rail |
+| C13 a changed view's mark | shell/views › 3.2 The rail |
 | C14 the specs' own words | design-only: an edit of examples, no decision |
 | C15 tabs | tabs › 1. Tabs |
 | C16 a bounded table | table › 1. The table |

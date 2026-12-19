@@ -10,7 +10,7 @@ import { type GestureBinding, parseChord } from './bindings.js';
 import { changeKindOf } from './commands.js';
 import type { SeqViewer } from './viewer.js';
 
-// What the view answers to (_spec/README.md "Input", The keys panel), as data: generated from the viewer's commands with
+// What the view answers to (_spec/behaviors.md "Input", The keys panel), as data: generated from the viewer's commands with
 // their keys (`view.keys`, else a command's shortcut, as the input reads them) and from the binding table's gestures,
 // never hand-written; grouped (move, zoom, select, edit, view), each entry a command or a method once with every key
 // and gesture that runs it. The keys panel draws it; a host draws its own from the same list.

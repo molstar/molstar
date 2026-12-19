@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A liftover's words (_spec/README.md "Hover card", A liftover's places): an item's places through a map read by region
+// A liftover's words (_spec/composition.md "Hover card", A liftover's places): an item's places through a map read by region
 // (the core's `regionProjector`), and a lifted item's strand as carried (turned by an inverted run), read from the
 // layer's rows: its far table's strand is the old assembly's.
 

@@ -19,7 +19,7 @@ import { ChevronPx, groupCount } from './groups-hooks.js';
 import { type Box, type Hit, sectionId } from './layer-type.js';
 import type { TextMetrics } from './text.js';
 
-// The headers' line (_spec/README.md "Render", Track headers): what a track's header and a section's header hold in the
+// The headers' line (_spec/render-tracks.md "Render", Track headers): what a track's header and a section's header hold in the
 // label column and where. The parts are given (`LayoutInput.headers`: a host's entries made into slots and states once
 // a layout; the built-in states when absent); the layout places them in fixed columns, each with the hit it gives.
 // Drawn and hit by the tracks layout's chrome (`headers-draw.ts`).
@@ -160,7 +160,7 @@ export interface HeaderStateBox {
 }
 
 /**
- * A header's line (_spec/README.md "Render", Track headers), in the canvas's CSS px as the hits are: its box in the
+ * A header's line (_spec/render-tracks.md "Render", Track headers), in the canvas's CSS px as the hits are: its box in the
  * label column, its label's box (the room the states leave it), its slots each in its fixed column, the "⋯" when it has
  * a menu, its states; `actions` the box the slots and the "⋯" take (their backdrop), absent when it draws none.
  */
@@ -207,7 +207,7 @@ export interface FoldName {
 }
 
 /**
- * An open section's fold head (_spec/README.md "Render", Track groups, A folded section: the open header line): the
+ * An open section's fold head (_spec/render-tracks.md "Render", Track groups, A folded section: the open header line): the
  * chevron ▾ at the line's start (`chevron`: a figure draws none), then the name; the chevron's hit `section-fold` (what
  * folds it), none in a figure.
  */
@@ -231,7 +231,7 @@ const MarkPx = 6;
 const MarkGap = 4;
 
 /**
- * The action columns a view lays out with (_spec/README.md "Render", Track headers): `header.slots` columns and the
+ * The action columns a view lays out with (_spec/render-tracks.md "Render", Track headers): `header.slots` columns and the
  * "⋯", `header.slotPx` each, ending at the label column's right end, as many slots as leave three columns' width of
  * label; none with `header.actions.show: never`. One set for every header of the view, counted from the "⋯" leftwards
  * (the first slot next to it): every track's eye in one column, and a line reserves only the slots it has.
@@ -392,7 +392,7 @@ function layoutLine(
     else if (!Number.isNaN(at.ownLine)) {
       // a line of their own under the label, from the column's start, under the action columns when clear of them;
       // all chips when every one fits, else all marks (a mix reads as two kinds of state: "a narrow column draws its
-      // states as marks too", _spec/README.md "Render", Track headers)
+      // states as marks too", _spec/render-tracks.md "Render", Track headers)
       const own = actions && at.ownLine - size + 1 < actions.y + actions.height ? chipsEnd : end;
       const widths = given.map((g) => text.measure(config.labelFont, g.text));
       let total = 0;
@@ -478,7 +478,7 @@ function stateBox(
 }
 
 /**
- * A track's header line (_spec/README.md "Render", Track headers) over its well, its label centred on it: its states on
+ * A track's header line (_spec/render-tracks.md "Render", Track headers) over its well, its label centred on it: its states on
  * a line of their own when it is two lines high (the label then whole, the two lines centred together), else beside
  * the label; returns the line and the label's baseline.
  */
@@ -595,7 +595,7 @@ export function collapsedSection(section: ResolvedSection): boolean {
 }
 
 /**
- * The name a hidden track is listed by (_spec/README.md, Hidden tracks): its label (its id without one), else, for an empty label, its first layer's `label` or
+ * The name a hidden track is listed by (packages/seq/viewer/_spec/commands.md, Hidden tracks): its label (its id without one), else, for an empty label, its first layer's `label` or
  * `title`, else its layer's type as a word ("Ruler", "Rows"), else its id. A header's label may be empty (a ruler's, the
  * rows'): the list has no header to read it from.
  */

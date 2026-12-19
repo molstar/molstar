@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A track's well (_spec/README.md "Render", Tracks layout and Shapes): its padding inside it, vertical only (the data's
+// A track's well (_spec/render-tracks.md "Render", Tracks layout and Shapes): its padding inside it, vertical only (the data's
 // band inset by it: what layers lay out, hit and emphasize in), in rows, text and rings (radially), a grid's plot; the
 // well a squircle by the squircle rule over its height (square below the minimum, or with `trackShape: square`), its
 // data clipped to it with the same path in the lists and the SVG; and every emphasis a squircle: round where it really

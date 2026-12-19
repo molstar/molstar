@@ -12,7 +12,7 @@ import { isSquareNavigator } from '@molstar/seq-core/render/navigator-square-kin
 import { type NavigatorModel, ReadoutLinePx } from './navigator.js';
 import type { SeqViewer } from './viewer.js';
 
-// The navigator part (_spec/README.md "Composition", Navigators): a part the host places, like a legend. `mountNavigator`
+// The navigator part (_spec/composition.md "Composition", Navigators): a part the host places, like a legend. `mountNavigator`
 // draws one navigator (a declared node's id, or a host's `viewer.navigator(def)`) into an element the host owns: its
 // own base and overlay canvases sized by the element, its listeners on it alone, one tab stop whose windows are sliders
 // (roving: a press on a window focuses its slider, PageDown and PageUp move the focus; `aria-valuetext` set when the
@@ -38,7 +38,7 @@ export interface MountNavigatorOptions {
   readonly hint?: boolean;
 }
 
-/** What the square says of its gestures (_spec/README.md "Composition", Navigators, The square's hint). */
+/** What the square says of its gestures (_spec/composition.md "Composition", Navigators, The square's hint). */
 export const SquareHintBase = 'Drag to move · drag an edge to resize';
 /** With a switch (`include`) a double-click is the way home. */
 export const SquareHint = `${SquareHintBase} · double-click for the whole genome`;
@@ -226,7 +226,7 @@ function mountModel(
   ];
   for (const [type, fn, options] of listeners) container.addEventListener(type, fn, options);
 
-  // its box (_spec/README.md "Composition", Navigators): a strip across the element, as wide as it; a side part and a
+  // its box (_spec/composition.md "Composition", Navigators): a strip across the element, as wide as it; a side part and a
   // miniature at the form's box (an overview the view's height), never the element's width (an empty cell in a row
   // measures its content: a canvas's default 300 px would hold itself); the height the form's unless the element sets
   // one. The container's size is set to the model's, so the cell beside the canvas is the part's width and no more.
@@ -269,7 +269,7 @@ function mountModel(
 }
 
 /**
- * The default `ui.navigators` (_spec/README.md "Composition", Navigators): the view's shown navigators placed by their
+ * The default `ui.navigators` (_spec/composition.md "Composition", Navigators): the view's shown navigators placed by their
  * `place` around the canvas (top before it, bottom after it, left and right beside it in a row), through
  * `mountNavigator`, as a host would; placed again when the view's navigators change.
  */
@@ -353,7 +353,7 @@ export function navigatorsMount(viewer: SeqViewer, target: HTMLElement): () => v
 }
 
 /**
- * The default `ui.railToggle` (_spec/README.md "Composition", Navigators): a button in the canvas's corner that hides
+ * The default `ui.railToggle` (_spec/composition.md "Composition", Navigators): a button in the canvas's corner that hides
  * and shows the ruler rails, the reader's session, never the spec.
  */
 export function railToggleMount(viewer: SeqViewer, target: HTMLElement): () => void {

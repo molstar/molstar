@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The regular expression's safety and every bound with its code (_spec/README.md "Search", Regular expressions, Bounds):
+// The regular expression's safety and every bound with its code (_spec/context.md "Search", Regular expressions, Bounds):
 // the refusals, a catastrophic pattern costing what a plain one does in counted steps, the bounds each refused before the
 // work it sizes, counted past the cap, cancellation mid-run.
 

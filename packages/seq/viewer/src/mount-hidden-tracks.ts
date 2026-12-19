@@ -17,7 +17,7 @@ import { render } from '@molstar/ui/dom/render';
 import { onCleanup } from '@molstar/ui/dom/scope';
 import type { SeqViewer } from './viewer.js';
 
-// The `HiddenTracks` part (_spec/README.md "Hidden tracks"): a part the host places outside the view (a toolbar, a
+// The `HiddenTracks` part (_spec/commands.md "Hidden tracks"): a part the host places outside the view (a toolbar, a
 // panel), never drawn on the canvas, which draws nothing for a hidden track so a hide moves nothing. One button with a
 // menu: each hidden track, then "Show all". It is always there, disabled with the reason while no track is hidden, so
 // the host's layout never shifts on a hide. Thin over `viewer.hiddenTracks` and `track.show`. Everything it adds is

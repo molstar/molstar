@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Warps from a strip's frame to the page (_spec/README.md "Render", Section layouts): what a layer draws in its strip's
+// Warps from a strip's frame to the page (_spec/render-layout.md "Render", Section layouts): what a layer draws in its strip's
 // frame reaches the page through its strip's warp, so no layer type knows a layout. A translation moves what a strip's
 // draw added, in place (text: a line's lays kept across a scroll, only the translation changes); the polar warp takes
 // what a strip drew into a scratch pass and writes it bent onto the page: a rect an annular sector (its squircle
@@ -252,7 +252,7 @@ export class PolarWarp {
   }
 
   /**
-   * An image as the ring bands it stands for (_spec/README.md "Render", Rings layout: images as runs): each sample row
+   * An image as the ring bands it stands for (_spec/render-layout.md "Render", Rings layout: images as runs): each sample row
    * a band, each run of one color in it an annular sector, so a ring draws a density strip or a matrix's states as a
    * track does. Past the frame's `imageRuns` the rows are taken a step of 2, 4, … apart (each standing for the rows of
    * its step), said by `reduced`; false for an image of no rows.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the query forms read (_spec/README.md "Queries", The model they read): systems with their numberings,
+// What the query forms read (_spec/themes-and-queries.md "Queries", The model they read): systems with their numberings,
 // annotations with their items, dynamic nodes. An interface, so the forms run over any model that implements it (the
 // static model, a test's fixture); a source read by region answers with what it has loaded and what is pending.
 
@@ -57,7 +57,7 @@ export interface QuerySystem {
 
 /**
  * One row of an annotation: an item's key, its half-open extent on its system, its fields. A pairs annotation's pair is
- * one item with a row per end, each on its own system (_spec/README.md "Queries", Pairs answer `items`).
+ * one item with a row per end, each on its own system (_spec/themes-and-queries.md "Queries", Pairs answer `items`).
  */
 export interface QueryItem {
   readonly key: string | number;
@@ -134,7 +134,7 @@ export interface QueryModel {
    */
   complexes?(owner: string): readonly string[];
   /**
-   * A property read per element of one system (_spec/README.md "Queries", Properties): a column over
+   * A property read per element of one system (_spec/themes-and-queries.md "Queries", Properties): a column over
    * its positions, `'pending'` while what it reads has not arrived (a values channel's tiles: the system is staged),
    * undefined when the system lacks it. `name` is a property's short name (`b-factor`, `occupancy`: values channels
    * the mmCIF runtime writes on a unit's atoms) or a values annotation, by its address or its id on the system, with
@@ -154,7 +154,7 @@ export interface PropertyColumn {
 export type PropertyRead = PropertyColumn | 'pending' | undefined;
 
 /**
- * A system's chemical components (_spec/README.md "Queries", Forms: `component`): a sequence's sparse non-standard
+ * A system's chemical components (_spec/themes-and-queries.md "Queries", Forms: `component`): a sequence's sparse non-standard
  * rows beside its letters' standard components, a molecule's residues a code each.
  */
 export interface QueryComponents {

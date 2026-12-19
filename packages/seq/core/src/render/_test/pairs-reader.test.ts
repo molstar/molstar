@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The pairs reader (_spec/README.md "Render", The pairs layer: the reader): one reader of bins at a level and items in
+// The pairs reader (_spec/render-bridges.md "Render", The pairs layer: the reader): one reader of bins at a level and items in
 // a region for held and region pairs, the built-in pairs layer reading through it. Its draw lists are held to the
 // recording made before the reader was split out of the layer (byte-equal: the same frames, the same bytes), over one
 // system (bins, items), held pairs past the gate, pairs over an assembly (bins at the fit, items on one block) and a

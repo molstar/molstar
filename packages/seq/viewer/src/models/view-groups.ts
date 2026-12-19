@@ -9,7 +9,7 @@ import type { Viewport as RenderViewport } from '@molstar/seq-core/render';
 import type { Axis, ResolvedSection, ResolvedView } from '@molstar/seq-core/view';
 import { axesEqual, axisKey, axisTotal, breakHolding, nearestOffsetOf, offsetOf, positionAt } from './axis.js';
 
-// The view's scroll groups (_spec/README.md "ViewModel"): a section's state and the group whose range it shows, sections
+// The view's scroll groups (_spec/models.md "ViewModel"): a section's state and the group whose range it shows, sections
 // of one layout on equal axes grouped (EC-113), a detached follower its own group; groups made again for a new
 // resolved view, each range carried across it (EC-111); a group's range as its layout reads it.
 
@@ -35,7 +35,7 @@ export interface SectionState {
   group?: string;
   width: number;
   top: number;
-  /** A grid's own y window (`follow_y: none`): kept apart from x's group (_spec/README.md "ViewModel", Grids). */
+  /** A grid's own y window (`follow_y: none`): kept apart from x's group (_spec/models.md "ViewModel", Grids). */
   y?: { start: number; end: number };
 }
 
@@ -71,7 +71,7 @@ export function groupSections(
       continue;
     }
     // a pending axis has no pieces: its key holds the section's own range, so only equal ranges group
-    // groups only among sections of one layout: a range is read its layout's way (_spec/README.md "ViewModel")
+    // groups only among sections of one layout: a range is read its layout's way (_spec/models.md "ViewModel")
     const axisPart = section.axis.ranges
       ? axisKey(section.axis)
       : `${axisKey(section.axis)}|${rangeParam(root, section.address)}`;
