@@ -524,6 +524,7 @@
     "./shell/band-view": null,
     "./shell/give-way": null,
     "./shell/layer-hosts": null,
+    "./shell/pane-across-bar": null,
     "./shell/rail-view": null,
     "./shell/region-view": null,
     "./shell/shell-overlays": null,
