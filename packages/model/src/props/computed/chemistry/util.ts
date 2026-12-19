@@ -1,20 +1,17 @@
 /**
- * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
- * @author terry <186405119+tlq5l@users.noreply.github.com>
  */
 
 import type { Structure, Unit } from '@molstar/model/model/structure';
 import type { StructureElement } from '@molstar/model/model/structure/structure';
 import type { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
-import { BondType, type ElementSymbol } from '@molstar/model/model/structure/model/types';
+import { BondType } from '@molstar/model/model/structure/model/types';
 import { SortedArray } from '@molstar/core/data/int';
 
-/** The atom's element symbol, with deuterium and tritium as hydrogen (`H`): the chemistry treats isotopes alike */
-export function typeSymbol(unit: Unit.Atomic, index: StructureElement.UnitIndex): ElementSymbol {
-  const s = unit.model.atomicHierarchy.atoms.type_symbol.value(unit.elements[index]);
-  return s === 'D' || s === 'T' ? ('H' as ElementSymbol) : s;
+export function typeSymbol(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
+  return unit.model.atomicHierarchy.atoms.type_symbol.value(unit.elements[index]);
 }
 
 export function formalCharge(unit: Unit.Atomic, index: StructureElement.UnitIndex) {

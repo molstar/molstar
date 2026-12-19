@@ -11,7 +11,12 @@ import { degToRad } from '@molstar/core/math/misc';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Structure, Unit, StructureElement } from '@molstar/model/model/structure';
 import { eachBondedAtom, eachIntraBondedAtom, typeSymbol } from './util.js';
-import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
+import { getElementIdx, isHydrogen } from '@molstar/model/model/structure/structure/unit/bonds/common';
+
+/** Whether the atom is a hydrogen as the bond computation reads it: `H`, deuterium `D` or tritium `T` */
+export function isAnyHydrogen(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
+  return isHydrogen(getElementIdx(typeSymbol(unit, index)));
+}
 
 /**
  * Numbering mostly inline with coordination number from VSEPR,
@@ -90,7 +95,7 @@ const anglesState = {
   ignoreHydrogens: true,
 };
 function anglesVisitor(unitX: Unit.Atomic, indexX: StructureElement.UnitIndex) {
-  if (typeSymbol(unitX, indexX) !== Elements.H) {
+  if (!isAnyHydrogen(unitX, indexX)) {
     unitX.conformation.position(unitX.elements[indexX], tmpPosX);
     Vec3.sub(tmpDir2, tmpPosX, tmpPosA);
     anglesState.angles.push(Vec3.angle(tmpDir1, tmpDir2));
@@ -153,7 +158,7 @@ const planeState = {
 function planeFirstVisitor(unitX: Unit.Atomic, indexX: StructureElement.UnitIndex) {
   const p = planeState;
   if (p.ni > 1) return;
-  if (typeSymbol(unitX, indexX) !== Elements.H) {
+  if (!isAnyHydrogen(unitX, indexX)) {
     p.unitX1 = unitX;
     p.indexX1 = indexX;
     unitX.conformation.position(unitX.elements[indexX], tmpPosX);
@@ -164,7 +169,7 @@ function planeSecondVisitor(unitX: Unit.Atomic, indexX: StructureElement.UnitInd
   const p = planeState;
   if (p.ni > 1) return;
   if (unitX === p.unitA && indexX === p.indexA) return;
-  if (typeSymbol(unitX, indexX) !== Elements.H) {
+  if (!isAnyHydrogen(unitX, indexX)) {
     unitX.conformation.position(unitX.elements[indexX], tmpPosX);
     Vec3.sub(p.neighbours[p.ni++], tmpPosX, tmpPosA);
   }
@@ -214,7 +219,7 @@ const hydrogenState = {
   minDistSq: 0,
 };
 function closestHydrogenVisitor(unitX: Unit.Atomic, indexX: StructureElement.UnitIndex) {
-  if (typeSymbol(unitX, indexX) === Elements.H) {
+  if (isAnyHydrogen(unitX, indexX)) {
     unitX.conformation.position(unitX.elements[indexX], tmpPosX);
     const dist = Vec3.squaredDistance(tmpPosX, tmpPosB);
     if (dist < hydrogenState.minDistSq) {
@@ -279,7 +284,7 @@ export function closestHydrogenIndex(
   Vec3.sub(tmpDir1, tmpPosB, tmpPosA);
   let minDistSq = Vec3.squaredDistance(tmpPosA, tmpPosB);
   eachIntraBondedAtom(unitA, indexA, (unitX: Unit.Atomic, indexX: StructureElement.UnitIndex) => {
-    if (typeSymbol(unitX, indexX) === Elements.H) {
+    if (isAnyHydrogen(unitX, indexX)) {
       unitX.conformation.position(unitX.elements[indexX], tmpPosX);
       const dist = Vec3.squaredDistance(tmpPosX, tmpPosB);
       if (dist < minDistSq) {
