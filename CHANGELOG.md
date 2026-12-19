@@ -10,10 +10,11 @@ here.
 
 ## [Unreleased]
 
-## [6.0.0-dev.1] - TBD
+## [6.0.0-dev.1] - not released yet
 
-The first publish of Mol\* v6: the `@molstar/*` packages and the `molstar` browser distribution, at one version. A
-development release: v6 APIs may still change before 6.0.0. The full notes are in
+In preparation: the packages are versioned and checked for publishing, but nothing is on npm yet. It will be the first
+publish of Mol\* v6: the `@molstar/*` packages and the `molstar` browser distribution, at one version. A development
+release: v6 APIs may still change before 6.0.0. The full notes are in
 [.changelogs/releases/6.0.0-dev.1.md](.changelogs/releases/6.0.0-dev.1.md); everything that changed from 5.x is in
 [.changelogs/v6/changes.md](.changelogs/v6/changes.md), the migration notes in
 [.changelogs/v6/migration.md](.changelogs/v6/migration.md), the 5.x history in [.changelogs/v5.md](.changelogs/v5.md).
@@ -24,7 +25,8 @@ development release: v6 APIs may still change before 6.0.0. The full notes are i
   `mol-math`, `mol-data`, `mol-task`, `mol-state`), `@molstar/io`, `@molstar/model` (`mol-model*`), `@molstar/graphics`
   (`mol-gl`, `mol-geo`, `mol-repr`, `mol-theme`, `mol-canvas3d`), `@molstar/query-language` (`mol-script`'s languages),
   `@molstar/plugin`, `@molstar/plugin-ui`, `@molstar/plugin-headless`, `@molstar/mvs`, `@molstar/mvs-builder`,
-  `@molstar/<name>-extension`, `@molstar/viewer`, the servers and CLIs
+  `@molstar/<name>-extension`, `@molstar/viewer-v5` (the classic Viewer), the servers (each runnable with `npx`) and
+  CLIs
 - `molstar` carries only the browser distributions
 - New: Struct\* (`@molstar/struct-plugin`, `@molstar/struct-viewer`; beta), Seq\* (`@molstar/seq-core`,
   `@molstar/seq-viewer`), `@molstar/ui`, and the bond orders, command language, screen effects and shader backgrounds
