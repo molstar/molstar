@@ -187,7 +187,7 @@ are deleted, in a lane of its own**. Until then:
   public API.
 
 **The move's facts** (review 1's reading of the code): files importing rxjs in their sources: `packages/engine/core`
-11, `packages/engine/headless` 2, `packages/graphics` 20, `packages/plugin-v5/ui` 12, the extensions 11,
+11, `packages/engine/headless` 2, `packages/graphics` 20, `packages/ui/v5` 12, the extensions 11,
 `packages/core/src` 5 (among them the helper that builds the engine's event subjects and the input observer, the
 pointer source). The engine's consumers, the React plugin UI and the viewer being replaced, are typed to rxjs's
 `Observable` class, which `@molstar/core/reactive`'s is not assignable to (reactive section 3.1): a move before they are gone

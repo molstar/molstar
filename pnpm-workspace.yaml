@@ -1,7 +1,7 @@
 packages:
   - 'packages/*'
   - 'packages/engine/*'
-  - 'packages/plugin-v5/*'
+  - 'packages/ui/*'
   - 'packages/struct/mvs/*'
   - 'packages/seq/*'
   - 'packages/struct/*'

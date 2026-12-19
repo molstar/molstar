@@ -44,7 +44,7 @@ async function createPlugin(target) {
     // Mirrors Viewer.create with default options, without rendering the UI.
     const { createViewerSpec } = await import(lib('apps/viewer/lib/plugin-spec.js'));
     const { ViewerAutoPreset } = await import(lib('apps/viewer/lib/presets.js'));
-    const { PluginUIContext } = await import(lib('packages/plugin-v5/ui/lib/context.js'));
+    const { PluginUIContext } = await import(lib('packages/ui/v5/lib/context.js'));
     const plugin = new PluginUIContext(createViewerSpec({}));
     await plugin.init();
     plugin.builders.structure.representation.registerPreset(ViewerAutoPreset);

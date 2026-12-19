@@ -50,7 +50,7 @@ applies them.
 
 - **workspace**, **layout**: not adopted (removed from the shared package); the root `AGENTS.md` and `check:workspace`
   govern the toolchain, tree and package rules.
-- **architecture**: `packages/{core,io,model,graphics}`, `packages/ui` and the library parts of `packages/plugin` play
+- **architecture**: `packages/{core,io,model,graphics}`, `packages/ui/core` and the library parts of `packages/plugin` play
   `lib/`; Struct\* is the product (`packages/struct/*`), `apps/struct-viewer` its composition root. The root package
   rules win where they differ.
 - **The plugin is headless** {#headless-plugin}: every model, manager and command of `@molstar/struct-plugin` runs in
@@ -107,7 +107,7 @@ applies them.
   Why: NAMES round 2's mocks compiled while the typed `run` was never picked (slice-0's fold-back, B3).
 - **A look bug is a shared pattern's** (with §single-design-system): a layout or chrome bug is fixed once in
   `@molstar/ui`'s pattern and every view takes it; a brief names the pattern, not the view. Why: the author, twice in
-  a day: "a common pattern in the packages/ui and applied consistently" (slice-2's fold-back, B5).
+  a day: "a common pattern in the packages/ui/core and applied consistently" (slice-2's fold-back, B5).
 - **A known regression blocks its path** (with the author's "perf and allocations gate merges"): an open allocation or
   time regression is fixed before a lane on its path merges, and the path's bench runs at that merge. Why: a hover
   regression open since slice-2 outlived slice-3's merges on its path (slice-3's fold-back, B3).

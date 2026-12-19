@@ -104,7 +104,7 @@
     "sources": ["packages/engine/core/src/themes/external-*.ts", "packages/engine/core/src/state/queries/structure/*"],
     "forbidden": {
       "transform": ["packages/engine/core/src/state/transforms/**"],
-      "PluginContext": ["packages/engine/core/src/context.ts", "packages/plugin-v5/ui/src/context.ts"]
+      "PluginContext": ["packages/engine/core/src/context.ts", "packages/ui/v5/src/context.ts"]
     }
   }
 }

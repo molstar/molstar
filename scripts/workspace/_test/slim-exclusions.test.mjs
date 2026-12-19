@@ -91,7 +91,7 @@ test('the checked-in exclusions pin the spec §12 table', () => {
       'packages/graphics/src/theme/color/catalog.ts',
       'packages/engine/core/src/default-spec.ts',
       'packages/engine/core/src/default-registry.ts',
-      'packages/plugin-v5/ui/src/default-spec.ts',
+      'packages/ui/v5/src/default-spec.ts',
     ],
     exclusions,
   );

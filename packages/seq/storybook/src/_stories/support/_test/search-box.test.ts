@@ -27,7 +27,7 @@ function exported(specifier: string): boolean {
   if (!m) return false;
   const pkgs: Record<string, string> = {
     '@molstar/core': 'packages/core',
-    '@molstar/ui': 'packages/ui',
+    '@molstar/ui': 'packages/ui/core',
     '@molstar/seq-core': 'packages/seq/core',
     '@molstar/seq-viewer': 'packages/seq/viewer',
   };

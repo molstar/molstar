@@ -15,7 +15,7 @@
       "path": "../../packages/core"
     },
     {
-      "path": "../../packages/plugin-v5/ui"
+      "path": "../../packages/ui/v5"
     }
   ]
 }

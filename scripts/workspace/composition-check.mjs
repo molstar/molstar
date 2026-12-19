@@ -52,7 +52,7 @@ const [{ DefaultPluginSpec }, { PluginContext }, { createViewerSpec }, { ViewerA
     import(lib('packages/engine/core/lib/context.js')),
     import(lib('apps/viewer/lib/plugin-spec.js')),
     import(lib('apps/viewer/lib/presets.js')),
-    import(lib('packages/plugin-v5/ui/lib/context.js')),
+    import(lib('packages/ui/v5/lib/context.js')),
   ]);
 const loaders = await import(lib('packages/extensions/viewer-v5-api/lib/loaders.js'));
 const { Script } = await import(lib('packages/model/lib/script/script.js'));

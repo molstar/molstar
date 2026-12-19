@@ -368,8 +368,8 @@
     "CustomVolumeProperties": "packages/engine/core/src/state/transforms/volume/ops.ts"
   },
   "src/mol-plugin-ui/spec.ts": {
-    "PluginUISpec": "packages/plugin-v5/ui/src/spec.ts",
-    "DefaultPluginUISpec": "packages/plugin-v5/ui/src/default-spec.ts"
+    "PluginUISpec": "packages/ui/v5/src/spec.ts",
+    "DefaultPluginUISpec": "packages/ui/v5/src/default-spec.ts"
   },
   "src/mol-plugin/behavior.ts": {
     "BuiltInPluginBehaviors": "packages/engine/core/src/behavior/built-in.ts",

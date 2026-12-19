@@ -82,7 +82,7 @@
         "vitest.config.ts",
         "packages/seq/**/vitest*.config.ts",
         "packages/graphics/vitest*.config.ts",
-        "packages/ui/vitest*.config.ts",
+        "packages/ui/core/vitest*.config.ts",
         "packages/struct/plugin/vitest*.config.ts",
         "apps/docs/astro.config.ts",
         "examples/canvas-host/vite.config.ts"

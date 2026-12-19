@@ -1,6 +1,6 @@
 # .scaffolds/engine: the development scaffold of @molstar/engine (packages/engine)
 
-This folder is the agent context of `@molstar/engine` (`packages/engine/core`), with `@molstar/plugin-ui-v5` and `@molstar/engine-headless` (`packages/plugin-v5/ui`, `packages/engine/headless`): the plugin runtime: `PluginContext`, its registries and composition, state transforms, builders and behaviors. It is **partial**: it covers the areas its works and its
+This folder is the agent context of `@molstar/engine` (`packages/engine/core`), with `@molstar/plugin-ui-v5` and `@molstar/engine-headless` (`packages/ui/v5`, `packages/engine/headless`): the plugin runtime: `PluginContext`, its registries and composition, state transforms, builders and behaviors. It is **partial**: it covers the areas its works and its
 v6 plans touch ([status.md](status.md) says what is not covered).
 
 **It is kept, and never cited by code.** What the code follows is in `packages/engine/core/_spec/`. So:

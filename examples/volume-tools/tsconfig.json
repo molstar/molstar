@@ -21,7 +21,7 @@
       "path": "../../packages/extensions/volume-tools"
     },
     {
-      "path": "../../packages/plugin-v5/ui"
+      "path": "../../packages/ui/v5"
     }
   ]
 }

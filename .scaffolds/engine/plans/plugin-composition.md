@@ -88,7 +88,7 @@ Short-key types, defaults, and lookups:
   `preset: 'all-models' // or 'default'` doc comments at `loaders.ts:330` and `apps/viewer/src/app.ts:204` (Viewer API,
   §3.1).
 - `state/actions/structure.ts:41, 290-291`: `PresetStructureRepresentations.auto.id`/`.empty.id`.
-- `packages/plugin-v5/ui/src/structure/quick-styles.tsx:140-156`: `PresetStructureRepresentations.auto.id`,
+- `packages/ui/v5/src/structure/quick-styles.tsx:140-156`: `PresetStructureRepresentations.auto.id`,
   `.illustrative`, `['polymer-and-ligand']`, `['molecular-surface']`.
 
 Value calls into the representation-preset catalog outside it (`PresetStructureRepresentations.auto.apply`), which
@@ -162,7 +162,7 @@ Sites that name a specific preset or provider and change in step 3 (spec §5.2):
   `transpilers/{pymol,vmd,jmol,all}.ts`; MolScript runtime-table counting.
 - Direct `parse` users: `examples/mvs-stories/src/stories/molql.ts`, `packages/struct/mvs/runtime/src/_test/molql.test.ts`.
 - `docs/docs/plugin/**`: the preset short keys in §1.3.
-- `packages/plugin-v5/ui/src`: `spec.ts`, new `default-spec.tsx`, `index.ts`, `plugin.tsx`/`ControlsWrapper`, minimal
+- `packages/ui/v5/src`: `spec.ts`, new `default-spec.tsx`, `index.ts`, `plugin.tsx`/`ControlsWrapper`, minimal
   structure tools, quick styles, volume controls, script-param control, snapshot controls.
 - `packages/struct/mvs/runtime/src`: `behavior.ts`, `MVSRuntimeRegistry` catalog module, MVSJ/MVSX providers.
 - `packages/extensions/*`: behaviors listed in §1.3, §3.8; `packages/extensions/viewer-v5-api` loaders and view models; g3d provider.

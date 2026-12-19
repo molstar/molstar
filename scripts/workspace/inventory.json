@@ -410,7 +410,7 @@
     },
     {
       "name": "@molstar/plugin-ui-v5",
-      "path": "packages/plugin-v5/ui",
+      "path": "packages/ui/v5",
       "kind": "library",
       "private": false
     },
@@ -500,7 +500,7 @@
     },
     {
       "name": "@molstar/ui",
-      "path": "packages/ui",
+      "path": "packages/ui/core",
       "kind": "library",
       "private": false
     },

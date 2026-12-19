@@ -35,16 +35,16 @@
     "packages/engine/core/src/default-registry.ts",
     "packages/engine/core/src/particles-registry.ts",
     "packages/engine/core/src/default-spec.ts",
-    "packages/plugin-v5/ui/src/default-spec.ts",
+    "packages/ui/v5/src/default-spec.ts",
     "packages/struct/plugin/src/features/mvs/runtime-part.ts"
   ],
   "pendingDefaultComposition": [],
   "baseEntryPoints": [
     "packages/engine/core/src/context.ts",
     "packages/engine/core/src/spec.ts",
-    "packages/plugin-v5/ui/src/index.ts",
-    "packages/plugin-v5/ui/src/plugin.tsx",
-    "packages/plugin-v5/ui/src/spec.ts"
+    "packages/ui/v5/src/index.ts",
+    "packages/ui/v5/src/plugin.tsx",
+    "packages/ui/v5/src/spec.ts"
   ],
   "allowlist": []
 }

@@ -21,7 +21,7 @@
       "path": "../../packages/graphics"
     },
     {
-      "path": "../../packages/plugin-v5/ui"
+      "path": "../../packages/ui/v5"
     },
     {
       "path": "../../packages/struct/query-language"

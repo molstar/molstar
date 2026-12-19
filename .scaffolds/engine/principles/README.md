@@ -1,6 +1,6 @@
 # engine: the principles here
 
-`.scaffolds/engine/` is the instance of the principles package for `@molstar/engine` (`packages/engine/core`), with `@molstar/plugin-ui-v5` and `@molstar/engine-headless` (`packages/plugin-v5/ui`, `packages/engine/headless`), and this README is the manifest the
+`.scaffolds/engine/` is the instance of the principles package for `@molstar/engine` (`packages/engine/core`), with `@molstar/plugin-ui-v5` and `@molstar/engine-headless` (`packages/ui/v5`, `packages/engine/headless`), and this README is the manifest the
 `principles-router` skill reads. The rest of the repository follows its root `AGENTS.md`, which wins where both speak
 about the same thing.
 

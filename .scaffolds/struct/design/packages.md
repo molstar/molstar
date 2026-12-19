@@ -5,7 +5,7 @@
 Struct\* is split so that the headless plugin can be used, tested and composed without any UI, the default UI is a
 thin layer over it, and the default app is only a composition. Shared UI that is not about structures goes into
 `@molstar/ui`, where Seq\* and later Struct\* modules use it too (the author: "We should also figure out if we should
-extend packages/ui with some new modules that will be useful for the struct viewer").
+extend packages/ui/core with some new modules that will be useful for the struct viewer").
 
 ## Precedents
 
@@ -77,7 +77,7 @@ references them; each published package's `package.json` has `"./<dir>/_test/*":
 ### What `@molstar/ui` gains
 
 Each is generic (no structure in it) and a public API change, with its own spec section and stories under the UI
-group. "Built" was in `packages/ui/src` before Struct\*; "built in slice-0" names the lane and the merge that landed it
+group. "Built" was in `packages/ui/core/src` before Struct\*; "built in slice-0" names the lane and the merge that landed it
 (slice-0's fix lane changed built parts only: the dismiss layer, the tooltip); `slice-<n> (LANE)` is the slice and the
 lane of the slicing plan that lands it, the lane that first draws it; **no** is not added, with what is used instead.
 

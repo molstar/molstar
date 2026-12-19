@@ -200,7 +200,7 @@
       "path": "./packages/engine/core"
     },
     {
-      "path": "./packages/plugin-v5/ui"
+      "path": "./packages/ui/v5"
     },
     {
       "path": "./packages/engine/headless"
@@ -236,7 +236,7 @@
       "path": "./packages/struct/query-language"
     },
     {
-      "path": "./packages/ui"
+      "path": "./packages/ui/core"
     },
     {
       "path": "./packages/seq/core"

@@ -146,7 +146,7 @@ const ReducedRegistryApps = ['apps/mesoscale-explorer/src/index.ts'];
 const FullRegistryModules = [
   'packages/engine/core/src/default-registry.ts',
   'packages/engine/core/src/default-spec.ts',
-  'packages/plugin-v5/ui/src/default-spec.ts',
+  'packages/ui/v5/src/default-spec.ts',
 ];
 
 async function main() {

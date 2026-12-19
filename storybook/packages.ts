@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 import type { PluginOption } from 'vite';
 import { seqExampleFixtures } from '../packages/seq/storybook/vite.js';
 // The UI's CSS generator, run as a Vite plugin (the package's `styles` script runs the same file).
-import { cssModulesPlugin as uiCssModulesPlugin, cssPackage as uiCssPackage } from '../packages/ui/scripts/css.mjs';
+import {
+  cssModulesPlugin as uiCssModulesPlugin,
+  cssPackage as uiCssPackage,
+} from '../packages/ui/core/scripts/css.mjs';
 
 export const monorepoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -37,7 +40,7 @@ export const StoryPackages: StoryPackage[] = [
   // Mol* UI (`@molstar/ui`): the foundations (tokens, alignment) and the runtime. Its preview module loads the
   // foundations' stylesheet and sets the toolbar's theme as `data-msui-theme`.
   {
-    dir: 'packages/ui',
+    dir: 'packages/ui/core',
     group: 'UI',
     plugins: (root) => [uiCssModulesPlugin([uiCssPackage(root)])],
     preview: 'src/_stories/preview.ts',

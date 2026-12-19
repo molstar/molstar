@@ -104,7 +104,7 @@ additionally own HTML, themes, assets, and build configuration. Generated build 
 build/staging scripts are checked in. Reserve `dist/`, if used, for generated output.
 
 `packages/plugin/` and `packages/struct/mvs/` are grouping directories without their own package manifests. Plugin core, UI,
-and headless support remain separate packages at `packages/engine/{core,headless}`, `packages/plugin-v5/ui/`, with the npm names shown above.
+and headless support remain separate packages at `packages/engine/{core,headless}`, `packages/ui/v5/`, with the npm names shown above.
 Plugin core is the plugin runtime; `packages/core/` owns general utilities and primitives. Grouping does not change
 dependency direction: UI and headless depend on plugin core, and plugin core depends on neither.
 
@@ -414,7 +414,7 @@ landed on `master`, 5.13.0 and 5.13.1 have been recorded in the release history,
 The default-branch rename, registry-name checks, publishing gates, and stable-release coordination remain separate
 release work. They were not actions performed by this prototype plan.
 
-The implemented locations are `distributions/molstar/` and `packages/engine/{core,headless}`, `packages/plugin-v5/ui/`, as shown in the
+The implemented locations are `distributions/molstar/` and `packages/engine/{core,headless}`, `packages/ui/v5/`, as shown in the
 architecture. Keep future design references and build examples consistent with those locations and use the actual
 filenames in `.v6/designs/` when updating links.
 

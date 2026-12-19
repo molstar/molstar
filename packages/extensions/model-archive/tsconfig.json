@@ -24,7 +24,7 @@
       "path": "../../../packages/graphics"
     },
     {
-      "path": "../../../packages/plugin-v5/ui"
+      "path": "../../../packages/ui/v5"
     },
     {
       "path": "../../../packages/io"
@@ -36,7 +36,7 @@
       "path": "../../../packages/struct/viewer"
     },
     {
-      "path": "../../../packages/ui"
+      "path": "../../../packages/ui/core"
     }
   ]
 }
