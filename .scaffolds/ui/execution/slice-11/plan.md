@@ -40,6 +40,10 @@ The package is unreleased: none is a break.
 
 ## Gate 1 (N60, N58)
 
+2026-12-19: agreed as recommended ("go as recommended on both, build U129 and U136"). Two departures in the build:
+N60's fit is laid out by the style at the content's length, not measured by an observer (nothing to loop, nothing to
+read); a stored shell fold (`by: 'shell'`) reads as open rather than refusing the layout.
+
 The author plays each mock and answers its draft's questions. Agreed, the draft goes into `design/shell.md`, its items
 into the checklist, and its lane builds it.
 

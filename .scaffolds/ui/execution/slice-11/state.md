@@ -4,28 +4,30 @@ Branch: `ui-updates-2026-12-19`
 
 ## Where it stands
 
-Built: N59 (`4cc504f9a`), its quick test shown failing without it (4 of 4 cases red on its parent's code), stage §3.4,
-the story `Stage/Stage › PaintStroke`. Drafted and mocked, at Gate 1: N60 ([drafts/beside-fit.md](drafts/beside-fit.md),
-`Design/Mocks › Beside Fit`) and N58 ([drafts/head-alone.md](drafts/head-alone.md), `Design/Mocks › Head Alone`).
+Built: N59 (`4cc504f9a`), N58 (`e25e4a989`), N60 (`d8f7670bd`), each with a quick test shown failing without it
+(N59 4 of 4, N58 3 of 4 before the person's-fold case was added, N60 3 of 3, by file copies of the parent's sources).
+Gate 1 taken as recommended; the drafts folded into `design/shell.md` D1 and D2; the mocks deleted.
 
 ## Findings
 
-- The crowded rule folds a column by a rest of its head (`by: 'part'`, `crowded.ts`), told apart from an app's rest only
-  by the set it remembers: a rest made the group's own needs the shell's fold to say it is the shell's (N58's H3,
-  `by: 'shell'`).
-- A part's rest is saved with the layout (only the crowded rule's is opened before a save): N58 changes what a stored
-  rested head opens as.
-- Coalesced samples are the browser's: the story shows them by hand only (a synthetic drag has none).
+- The crowded rule folded a column by a rest of its head (`by: 'part'`): it is now `by: 'shell'`, opened before a save
+  and read as open from a stored layout.
+- A part's rest is saved with the layout: a stored rested head now opens with the groups under it shown.
+- The person's fold of a rested head over an open group had no effect under "from open only": it now becomes the
+  person's and folds the column (the draft's H3).
+- N60's fit needs no measure: the frame is a flex column, so the pane's node at `height: auto` is its header and
+  content's length; `max-height: 100%` caps it at the side.
+- Coalesced samples (N59) are the browser's: seen by hand only.
 
 ## Next
 
-Gate 1: the author plays the two mocks and answers the drafts' questions; agreed, each goes into `design/shell.md` and
-its items into the checklist.
+The author's look at `Shell/Folds › HeadAlone`, `Shell/Placements › PaneAsLongAsItsContent`, `Stage/Stage › PaintStroke`;
+the PR message for review.
 
 ## Blockers and open questions
 
-The drafts' questions (N60: 4, N58: 3).
+None.
 
 ## Verify
 
-`pnpm test:unit packages/ui`; the instance's checks (`../../AGENTS.md`, Checks).
+`pnpm test:unit packages/ui packages/struct packages/seq`; the instance's checks (`../../AGENTS.md`, Checks).
