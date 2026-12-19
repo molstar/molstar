@@ -1,10 +1,10 @@
 # Checklist: slice-11
 
 <!-- Stage 0 -->
-- [x] the plan, its items restated and placed (N58–N60) (this commit)
+- [x] the plan, its items restated and placed (N58–N60) (`39238f3c1`)
 
 <!-- Stage 1: one lane -->
-- [ ] N59 a claim's moves with their samples and times
+- [x] N59 a claim's moves with their samples and times (`4cc504f9a`)
 - [ ] N60 the draft and its mock
 - [ ] N58 the draft and its mock
 
