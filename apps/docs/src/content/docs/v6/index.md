@@ -31,16 +31,19 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
   `@molstar/graphics`. WebGL stays, and a WebGPU backend runs next to it.
 - **Per-app builds.** The Viewer, the Mesoscale Explorer, MVS Stories and the other apps and examples each own their
   dependencies and build.
-- **Struct\* and Seq\*.** New viewers built on the shared `@molstar/ui` package. See
-  [Struct\* and Seq\*](/docs/v6/viewers/struct/).
+- **Struct\* and Seq\*.** Struct\* is the v6 structure viewer: a headless plugin on the Mol\* plugin engine
+  (`@molstar/plugin`) and a new UI that replaces the classic React one; Seq\* is a sequence viewer. Both are built on
+  the shared `@molstar/ui` package. The classic plugin UI and Viewer stay available (`@molstar/plugin-ui`,
+  `@molstar/viewer-v5`). See [Struct\*](/docs/v6/viewers/struct/).
 - **MolViewSpec and the query languages stand alone.** `@molstar/mvs-builder` writes and validates MolViewSpec files
   without the Mol\* runtime, and `@molstar/query-language` holds MolScript and the PyMOL, VMD and Jmol transpilers. See
   [MolViewSpec and the query language](/docs/v6/library/molviewspec/).
 
 ## Where to start
 
-- **Start here**: [installation](/docs/v6/start/installation/) (the packages and how they fit),
-  [a first plugin](/docs/v6/start/first-plugin/) in a page, and [migrating from v5](/docs/v6/start/migrating-from-v5/).
+- **Start here**: [installation](/docs/v6/start/installation/) (where to start: Struct\*, the classic plugin or the
+  library, and how the packages fit), [a first viewer](/docs/v6/start/first-plugin/) in a page, and
+  [migrating from v5](/docs/v6/start/migrating-from-v5/).
 - **Viewers**: [Struct\*](/docs/v6/viewers/struct/), the new structure viewer, and [Seq\*](/docs/v6/viewers/seq/), the
   sequence viewer.
 - **Library**: [plugin composition](/docs/v6/library/plugin-composition/), [MolViewSpec](/docs/v6/library/molviewspec/),

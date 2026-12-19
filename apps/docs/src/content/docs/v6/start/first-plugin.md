@@ -1,11 +1,34 @@
 ---
-title: A first plugin
-description: 'Put a Mol* plugin in a page: with a bundler, or from the molstar browser distribution without one; and where the examples are.'
+title: A first viewer
+description: 'Put Mol* in a page: Struct*, the v6 viewer; the classic plugin and Viewer from v5, with a bundler or from the molstar browser distribution; and where the examples are.'
 ---
 
-## A first plugin with a bundler
+## Struct\*
 
-The plugin with the default UI, as in v5, from the default spec:
+[Struct\*](/docs/v6/viewers/struct/) is the v6 structure viewer (in beta). One call makes the plugin and its UI in an
+element:
+
+```ts
+import { createStructViewerHost } from '@molstar/struct-viewer/host';
+
+const host = await createStructViewerHost('viewer', {
+  options: { theme: 'dark' },
+  loads: [{ kind: 'entry', source: 'pdb', ids: ['1cbs'] }],
+});
+await host.loaded;
+```
+
+Or as a custom element, after `defineStructViewerElement()` from `@molstar/struct-viewer/element`:
+
+```html
+<struct-viewer pdb="1cbs" style="height: 480px"></struct-viewer>
+```
+
+Its page covers the options, the loads and the headless plugin.
+
+## The classic plugin with a bundler
+
+The v5 plugin with its React UI, from the default spec:
 
 ```ts
 import { createPluginUI } from '@molstar/plugin-ui';
@@ -30,8 +53,8 @@ await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
 `DefaultPluginUISpec()` brings every built-in format, representation and theme. To list only what your app uses, see
 [Plugin composition](/docs/v6/library/plugin-composition/).
 
-The classic Viewer app is also a package, `@molstar/viewer-v5`, with the same `Viewer.create` API as in v5 (the v6
-viewer is Struct\*, `@molstar/struct-viewer`). Install `@molstar/plugin-ui` next to it for the skin:
+The classic Viewer app is also a package, `@molstar/viewer-v5`, with the same `Viewer.create` API as in v5. Install
+`@molstar/plugin-ui` next to it for the skin:
 
 ```ts
 import { Viewer } from '@molstar/viewer-v5';
@@ -41,9 +64,10 @@ const viewer = await Viewer.create('app', { layoutIsExpanded: false });
 await viewer.loadPdb('1cbs');
 ```
 
-## Without a bundler
+## The classic Viewer without a bundler
 
-The `molstar` package carries ready-built browser files in `build/`, which a CDN serves as they are.
+The `molstar` package carries the classic Viewer as ready-built browser files in `build/`, which a CDN serves as they
+are.
 
 A script tag, with the `molstar` global as in v5:
 

@@ -63,7 +63,7 @@ export default defineConfig({
               label: 'Start here',
               items: [
                 { slug: 'v6/start/installation', label: 'Installation' },
-                { slug: 'v6/start/first-plugin', label: 'A first plugin' },
+                { slug: 'v6/start/first-plugin', label: 'A first viewer' },
                 { slug: 'v6/start/migrating-from-v5', label: 'Migrating from v5' },
               ],
             },
