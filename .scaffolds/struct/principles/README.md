@@ -4,7 +4,7 @@ Struct\* is the structure module of Mol\* v6 (`packages/struct/*`); its first pa
 its default UI and the default composition. `.scaffolds/struct/` is its instance of the principles package, and this
 README is the manifest the `principles-router` skill reads. It governs `packages/struct/`, `apps/struct-viewer/`, the
 Struct\* entry points of the extensions (`packages/extensions/*/src/struct-*`) and `.scaffolds/struct/`; the rest of the
-repository follows its root `AGENTS.md` and `.v6/`, which win where both speak about the same thing.
+repository follows its root `AGENTS.md`, which wins where both speak about the same thing.
 
 **`.scaffolds/struct/` is a development scaffold**, kept, and never cited by code ([../../AGENTS.md](../../AGENTS.md)).
 

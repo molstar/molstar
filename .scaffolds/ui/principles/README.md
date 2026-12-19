@@ -3,7 +3,7 @@
 `@molstar/ui` (`packages/ui`) is Mol\*'s shared UI runtime and shell, composed by every v6 app. `.scaffolds/ui/` is its
 instance of the principles package, and this README is the manifest the `principles-router` skill reads. It governs
 `packages/ui/` (its code, `_spec/` folders, stories and tests) and `.scaffolds/ui/`; the rest of the repository follows
-its root `AGENTS.md` and `.v6/`, which win where both speak about the same thing. The changes it makes to the apps that
+its root `AGENTS.md`, which wins where both speak about the same thing. The changes it makes to the apps that
 compose `@molstar/ui` (Struct\*'s viewer moving onto a shared part) follow those apps' own scaffolds and specs.
 
 **`.scaffolds/ui/` is a development scaffold**, kept, and never cited by code ([../../AGENTS.md](../../AGENTS.md)).
@@ -89,7 +89,7 @@ applies them.
   (`pnpm test:unit packages/ui packages/struct packages/seq`, their builds). Why: the package is under every app; a
   change that only its own tests see is not done.
 - **New in v6, never released** {#unreleased-api}: `@molstar/ui`, Struct\* and Seq\* have no released API, so a
-  change to them is no break and no backwards compatibility is kept: nothing goes into `.v6/plans/breaking-v6-changes.md`, no shim or deprecated alias is kept, and the
+  change to them is no break and no backwards compatibility is kept: nothing goes into the migration notes (`.changelogs/`), no shim or deprecated alias is kept, and the
   composers (Struct\*, Seq\*) are moved in the same change. An API change is still a design decision, agreed in its
   design. Why: the authors, 2026-12-05: "the ui and struct is new to v6 .. so we are not breaking anything .. it waas
   never released"; and of Seq\*: "that's also new. so there is no backwards compat to maintain for this".

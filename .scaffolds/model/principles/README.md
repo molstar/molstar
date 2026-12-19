@@ -3,7 +3,7 @@
 `@molstar/model` (`packages/model`) is Mol\*'s molecular data without graphics. `.scaffolds/model/` is its instance of
 the principles package, and this README is the manifest the `principles-router` skill reads. It governs
 `packages/model/` (its code, `_spec/` and tests) and `.scaffolds/model/`; the rest of the repository follows its root
-`AGENTS.md` and `.v6/`, which win where both speak about the same thing.
+`AGENTS.md`, which wins where both speak about the same thing.
 
 **`.scaffolds/model/` is a development scaffold**, kept, and never cited by code ([../../AGENTS.md](../../AGENTS.md)).
 
@@ -54,7 +54,7 @@ them.
   what changed (added, removed, posed, …) so every consumer reads the same classes and none diffs the lists again.
   Why: two consumers diffing on their own disagree, and the diff is the cost a version step is meant to avoid.
 - **Public API asked first**: a type's field, an exported function or a changed meaning of one is a Gate 0 question
-  with a recommendation; a v5 API changed is recorded in `.v6/plans/breaking-v6-changes.md` with the change.
+  with a recommendation; a v5 API changed is recorded in the migration notes (`.changelogs/`) with the change.
 - **The checks' scope** (`--allow`, `file-size.json`): `src/model/particles/`, the area the works touch; another folder
   joins with a work that builds in it. Why: the scaffold is partial.
 - **Followups** (§followups) go to the open work folder's `state.md`, then to `packages/model/TODO.md` at its close.

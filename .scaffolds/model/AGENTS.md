@@ -16,7 +16,7 @@ joins when a work here builds in it ([status.md](status.md) says what is not cov
 - **without graphics**: the package never depends on graphics or the plugin (its spec's first rule); a need a drawing
   consumer brings enters as what the data says (a change, an identity), never as what a renderer does with it.
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are
@@ -62,7 +62,7 @@ unset GIT_INDEX_FILE
 ```
 
 ```sh
-node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/model --allow '^(?!\.scaffolds/(principles|_method|model)/)'
+node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/model --allow '^(?!\.scaffolds/(principles|_method|model)/)|^\.scaffolds/model/plans/'
 node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/model/)'
 node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/model
 node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/model

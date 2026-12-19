@@ -17,7 +17,7 @@ area joins when a work here builds in it ([status.md](status.md) says what is no
 - **its own terms**: the designs say what the package is and does. Where a need was measured at a host, the
   [sources](sources/README.md) restate it in words, with its scale and its numbers, never by the host's name.
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are
@@ -64,7 +64,7 @@ unset GIT_INDEX_FILE
 ```
 
 ```sh
-node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/graphics --allow '^(?!\.scaffolds/(principles|_method|graphics)/)'
+node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/graphics --allow '^(?!\.scaffolds/(principles|_method|graphics)/)|^\.scaffolds/graphics/plans/'
 node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/graphics/)'
 node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/graphics
 node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/graphics

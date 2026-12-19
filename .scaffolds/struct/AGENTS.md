@@ -17,7 +17,7 @@ the sources, the agreed designs, the work folders and the records.
   named here, in the designs, or in the package's code and specs. Features are written as invariants
   ([sources/author](sources/author/README.md), Decisions).
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are

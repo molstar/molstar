@@ -21,9 +21,6 @@ coverage/
 # Claude Code's worktrees live inside the checkout; a format from the root must not reach into them.
 .claude/
 
-# The v6 designs, plans and notes are not formatted.
-.v6/
-
 # Generated from the code (command-language's src/_test/scope-spec.test.ts)
 packages/extensions/command-language/_spec/pymol.md
 packages/extensions/command-language/_spec/vmd.md

@@ -2,8 +2,8 @@
 
 `@molstar/io` (`packages/io`) parses and writes file formats as plain data. `.scaffolds/io/` is its instance of the
 principles package, and this README is the manifest the `principles-router` skill reads. It governs `packages/io/` (its
-code, `_spec/` and tests) and `.scaffolds/io/`; the rest of the repository follows its root `AGENTS.md` and `.v6/`,
-which win where both speak about the same thing.
+code, `_spec/` and tests) and `.scaffolds/io/`; the rest of the repository follows its root `AGENTS.md`,
+which wins where both speak about the same thing.
 
 **`.scaffolds/io/` is a development scaffold**, kept, and never cited by code ([../../AGENTS.md](../../AGENTS.md)).
 
@@ -55,7 +55,7 @@ What is io's and in force now. The package's rules hold as written except where 
 - **A dependency is asked first**: a codec or a decoder from outside (its size, licence, whether it holds a binary) is
   a Gate 0 question. Why: the package depends on `@molstar/core` alone, and every app pays for what it adds.
 - **Public API asked first**: a record's field, an exported function or a changed meaning of one is a Gate 0 question
-  with a recommendation; a v5 API changed is recorded in `.v6/plans/breaking-v6-changes.md` with the change.
+  with a recommendation; a v5 API changed is recorded in the migration notes (`.changelogs/`) with the change.
 - **The checks' scope** (`--allow`, `file-size.json`): the folders the works touch; another joins with a work that
   builds in it. Why: the scaffold is partial.
 - **Followups** (§followups) go to the open work folder's `state.md`, then to `packages/io/TODO.md` at its close.

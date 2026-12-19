@@ -3,7 +3,7 @@
 `@molstar/graphics` (`packages/graphics`) is Mol\*'s drawing layer: the canvas, its passes, the GL layer (WebGL and
 WebGPU), geometries, renderables and representations. `.scaffolds/graphics/` is its instance of the principles package,
 and this README is the manifest the `principles-router` skill reads. It governs `packages/graphics/` (its code, `_spec/`
-and tests) and `.scaffolds/graphics/`; the rest of the repository follows its root `AGENTS.md` and `.v6/`, which win
+and tests) and `.scaffolds/graphics/`; the rest of the repository follows its root `AGENTS.md`, which wins
 where both speak about the same thing. A change a work here needs in `@molstar/model` is built in that package's scaffold
 (`.scaffolds/model/`), and the work here waits for its merge.
 
@@ -69,7 +69,7 @@ them.
   same call count or bytes touched) in the quick lane, and the time under the heavy lane. Why: a large store makes a
   pass over every slot a long task on every pointer move.
 - **Public API asked first**: a param, an event's field, an exported function or a changed meaning of one is a Gate 0
-  question with a recommendation; a v5 API changed is recorded in `.v6/plans/breaking-v6-changes.md` with the change.
+  question with a recommendation; a v5 API changed is recorded in the migration notes (`.changelogs/`) with the change.
 - **The checks' scope** (`--allow`, `file-size.json`): the folders the works touch (`repr/particles/`,
   `gl/compute/sphere-raster*`, the text shaders and geometry, `canvas3d/` controls, helper, marking, `canvas3d.ts`);
   another folder joins with a work that builds in it. Why: the scaffold is partial.

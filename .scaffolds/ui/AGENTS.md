@@ -22,7 +22,7 @@ folders and the records.
   inspired an idea is described in words in [sources/](sources/README.md), never by a path, a link, a file or design
   name of another project, or a quote of its designs.
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are

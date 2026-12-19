@@ -16,7 +16,7 @@ reader, the CryoET Data Portal NDJSON reader), and an area joins when a work her
 - **plain data**: a reader gives what the file says; what it means (a model, a volume, a list of particles) is
   `@molstar/model`'s.
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are

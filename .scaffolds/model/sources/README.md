@@ -11,7 +11,7 @@ package's own (manifest, §model-host-invariant).
 | **A host of the page store at scale** (read as input, never named) | an application drawing millions of particles in pages of a slot list, giving live targets other geometries | the need below, restated as the model's, with its evidence | its code, names and data |
 | **The graphics scaffold's needs** (`../graphics/sources/README.md`) | the paged target object's needs, M1 among them, placed here when this scaffold started | M1 | the graphics side of the same change (G4), built there |
 | **The package's code on `master`** (`f2754607c`) | `particle-slots.ts`, `particle-list.ts` (`withTargets`, `withPoses`, `isSamePoses`, `getMove`) | what a version's change says today | — |
-| **The slot lists' plan** (`.v6/plans/particle-slots.md`) | the v6 plan the slot lists were built by: pages by start, a version's changes by identity | its decisions as the design restates them | its history and figures |
+| **The slot lists' plan** (`.scaffolds/model/plans/particle-slots.md`) | the v6 plan the slot lists were built by: pages by start, a version's changes by identity | its decisions as the design restates them | its history and figures |
 
 ## Needs restated
 
