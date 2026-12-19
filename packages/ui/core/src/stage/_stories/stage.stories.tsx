@@ -22,6 +22,7 @@ import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 import { BottomRowDemo } from './bottom-row.js';
+import { PaintDemo } from './paint.js';
 import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
 
@@ -339,3 +340,10 @@ export const Playback: StoryObj = {
  * pointer resting on the chrome brings everything back, and Tab lands in the chrome.
  */
 export const Card: StoryObj = { render: () => story(() => <StageCardDemo />) };
+
+/**
+ * A paint tool's stroke (stage §3.4, A move's samples): each move lands its samples, the browser's coalesced ones and
+ * the slop's with the first. Draw fast circles, then pick Moves only: the same strokes from the moves' points alone are
+ * cut into chords and start past the press. The count says how many samples the last stroke's moves carried.
+ */
+export const PaintStroke: StoryObj = { render: () => story(() => <PaintDemo />) };

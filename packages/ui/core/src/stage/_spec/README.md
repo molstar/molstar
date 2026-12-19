@@ -410,6 +410,13 @@ press on the canvas. Its modes, hint and status are its chip's (§3.3).
   outside the window ends it at the first move with no button, or the page would never hear a mouse move again.
 - **`move` begins past the slop** (4 px; a finger 10) and `up` says whether it was a click; a modifier pressed or let go
   during the drag repeats the last `move` with it.
+- **A move's samples** (`StageMove`: the pointer with `time`, the event's `timeStamp`, and `samples`, `StageSample` x, y
+  and time): every position the pointer passed through since the last move told, oldest first, the last the move's own
+  point: the event's coalesced ones (`getCoalescedEvents`; none, the event itself), and with the first move the ones the
+  slop held back (a click has none). A position the one before was is no sample again (a release where the last move
+  was), and a modifier's repeat has none. Why: a browser lands a frame's moves as one event, so a tool that lays a
+  stroke (paint, a lasso, a freehand path) drawn from the moves alone cuts its curves into chords, and starts it 4 px
+  from the press; it lands each move's samples as one batch. A tool that reads the point sees what it saw.
 - **The canvas keeps** the other buttons (`buttons`, default the main one) and the wheel, during a claim too. A second
   finger cancels the claim and the canvas has both. Why: a pinch is the camera's.
 - **Outside a drag**: `hover(at)` once a frame, ended (`undefined`) as the pointer leaves or a drag begins; `cursor`, a

@@ -16,6 +16,7 @@ import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import {
   type StageClaim,
+  type StageMove,
   type StagePress,
   type StagePressTool,
   type StageToolsOptions,
@@ -80,7 +81,13 @@ function mount(extra: Partial<StagePressTool<string>> = {}, options: Partial<Sta
   disposers.push(() => {
     for (const type of ['mousemove', 'mouseup']) window.removeEventListener(type, onWindow);
   });
-  const send = (type: string, x: number, y: number, init: PointerEventInit & { target?: Element } = {}) => {
+  /** `samples`: the event's coalesced ones ([x, y, time]), as a browser gives them (jsdom has none); `time` its stamp. */
+  const send = (
+    type: string,
+    x: number,
+    y: number,
+    init: PointerEventInit & { target?: Element; samples?: readonly number[][]; time?: number } = {},
+  ) => {
     const e = new PointerEvent(type, {
       bubbles: true,
       cancelable: true,
@@ -98,6 +105,12 @@ function mount(extra: Partial<StagePressTool<string>> = {}, options: Partial<Sta
     for (const k of ['pointerType', 'isPrimary', 'pointerId'] as const)
       if (e[k] !== (init[k] ?? { pointerType: 'mouse', isPrimary: true, pointerId: 1 }[k]))
         Object.defineProperty(e, k, { value: init[k] ?? { pointerType: 'mouse', isPrimary: true, pointerId: 1 }[k] });
+    if (init.time !== undefined) Object.defineProperty(e, 'timeStamp', { value: init.time });
+    const samples = init.samples;
+    if (samples)
+      Object.defineProperty(e, 'getCoalescedEvents', {
+        value: () => samples.map(([clientX, clientY, timeStamp]) => ({ clientX, clientY, timeStamp })),
+      });
     (init.target ?? canvas).dispatchEvent(e);
     return e;
   };
@@ -182,6 +195,82 @@ describe('a press on the canvas', () => {
     key(document.body, 'keydown', 'Shift', { shiftKey: true, repeat: true });
     key(document.body, 'keyup', 'Shift');
     expect(s.told.slice(1)).toEqual(['move 30,10', 'move 30,10 shift', 'move 30,10']);
+  });
+});
+
+describe('a move’s samples', () => {
+  /** A tool that keeps what each move was told: its point, its time and its samples. */
+  const sampled = () => {
+    const moves: StageMove[] = [];
+    const s = mount({ down: () => ({ move: (at) => moves.push(at) }) });
+    const told = () => moves.map((m) => [m.x, m.y, m.time, m.samples.map((p) => [p.x, p.y, p.time])]);
+    return { ...s, told };
+  };
+
+  it('are the frame’s coalesced ones, oldest first, the last the move’s own point', () => {
+    const s = sampled();
+    s.send('pointerdown', 10, 10, { time: 100 });
+    s.send('pointermove', 40, 10, {
+      time: 116,
+      samples: [
+        [20, 10, 104],
+        [30, 10, 110],
+        [40, 10, 116],
+      ],
+    });
+    expect(s.told()).toEqual([
+      [
+        40,
+        10,
+        116,
+        [
+          [20, 10, 104],
+          [30, 10, 110],
+          [40, 10, 116],
+        ],
+      ],
+    ]);
+  });
+
+  it('the slop’s come with the first move; a click gets none', () => {
+    const s = sampled();
+    s.send('pointerdown', 10, 10, { time: 100 });
+    s.send('pointermove', 12, 10, { time: 108 });
+    s.send('pointermove', 13, 11, { time: 116 });
+    expect(s.told()).toEqual([]);
+    s.send('pointermove', 30, 10, { time: 124 });
+    expect(s.told()).toEqual([
+      [
+        30,
+        10,
+        124,
+        [
+          [12, 10, 108],
+          [13, 11, 116],
+          [30, 10, 124],
+        ],
+      ],
+    ]);
+  });
+
+  it('without coalesced ones, the event itself; a position not moved from is no sample again', () => {
+    const s = sampled();
+    s.send('pointerdown', 10, 10, { time: 100 });
+    s.send('pointermove', 30, 10, { time: 108, samples: [] });
+    s.send('pointerup', 30, 10, { time: 112 });
+    expect(s.told()).toEqual([
+      [30, 10, 108, [[30, 10, 108]]],
+      [30, 10, 112, []],
+    ]);
+  });
+
+  it('a modifier’s repeat has none: the pointer did not move', () => {
+    const s = sampled();
+    s.send('pointerdown', 10, 10, { time: 100 });
+    s.send('pointermove', 30, 10, { time: 108 });
+    key(document.body, 'keydown', 'Shift', { shiftKey: true });
+    const [, repeat] = s.told();
+    expect([repeat[0], repeat[1], repeat[3]]).toEqual([30, 10, []]);
   });
 });
 
