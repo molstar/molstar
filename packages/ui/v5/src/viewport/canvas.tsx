@@ -40,9 +40,11 @@ export class ViewportCanvas extends PluginUIComponent<ViewportCanvasParams, View
 
   private async applyMount() {
     try {
-      const success = await this.plugin.mountAsync(this.container.current!, { checkeredCanvasBackground: true });
+      const success = await this.plugin.mountAsync(this.container.current!);
       if (!this.mounted) return;
       if (!success) this.setState({ noWebGl: true });
+      // The classic UI shows a transparent background as a checkerboard.
+      else this.plugin.setCanvas3DProps({ checkeredTransparentBackground: true });
 
       this.handleLogo();
       this.subscribe(this.plugin.canvas3d!.reprCount, this.handleLogo);

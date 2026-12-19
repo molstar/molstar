@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024-25 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -19,11 +19,7 @@ export class PluginContainer {
     this.parent.parentElement?.removeChild(this.parent);
   }
 
-  /**
-   * options.checkeredCanvasBackground has no effect. Use canvas3d.checkeredTransparentBackground instead.
-   * TODO: remove in v6
-   */
-  constructor(public options?: { checkeredCanvasBackground?: boolean; canvas?: HTMLCanvasElement }) {
+  constructor(public options?: { canvas?: HTMLCanvasElement }) {
     const parent = document.createElement('div');
     Object.assign(parent.style, {
       position: 'absolute',

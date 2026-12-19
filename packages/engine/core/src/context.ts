@@ -556,21 +556,18 @@ export class PluginContext {
     return await this._initViewer(canvas, container, canvas3dContext);
   }
 
-  async initContainerAsync(options?: { canvas3dContext?: Canvas3DContext; checkeredCanvasBackground?: boolean }) {
+  async initContainerAsync(options?: { canvas3dContext?: Canvas3DContext }) {
     return await this._initContainer(options);
   }
 
-  async mountAsync(
-    target: HTMLElement,
-    initOptions?: { canvas3dContext?: Canvas3DContext; checkeredCanvasBackground?: boolean },
-  ) {
+  async mountAsync(target: HTMLElement, initOptions?: { canvas3dContext?: Canvas3DContext }) {
     return await this._mount(target, initOptions);
   }
 
   /** The container being made: mounts while it is made (e.g. a component mounted twice) wait for the same one. */
   private containerInit?: Promise<boolean>;
 
-  private _initContainer(options?: { canvas3dContext?: Canvas3DContext; checkeredCanvasBackground?: boolean }) {
+  private _initContainer(options?: { canvas3dContext?: Canvas3DContext }) {
     if (this.container) return Promise.resolve(true);
     this.containerInit ??= this._createContainer(options).finally(() => {
       this.containerInit = undefined;
@@ -578,16 +575,10 @@ export class PluginContext {
     return this.containerInit;
   }
 
-  private async _createContainer(options?: { canvas3dContext?: Canvas3DContext; checkeredCanvasBackground?: boolean }) {
-    const container = new PluginContainer({
-      checkeredCanvasBackground: options?.checkeredCanvasBackground,
-      canvas: options?.canvas3dContext?.canvas,
-    });
+  private async _createContainer(options?: { canvas3dContext?: Canvas3DContext }) {
+    const container = new PluginContainer({ canvas: options?.canvas3dContext?.canvas });
     if (!(await this._initViewer(container.canvas, container.parent, options?.canvas3dContext))) {
       return false;
-    }
-    if (options?.checkeredCanvasBackground) {
-      this.setCanvas3DProps({ checkeredTransparentBackground: true });
     }
     this.container = container;
     return true;
@@ -597,10 +588,7 @@ export class PluginContext {
    * Mount the plugin into the target element (assumes the target has "relative"-like positioninig).
    * If initContainer wasn't called separately before, initOptions will be passed to it.
    */
-  private async _mount(
-    target: HTMLElement,
-    initOptions?: { canvas3dContext?: Canvas3DContext; checkeredCanvasBackground?: boolean },
-  ) {
+  private async _mount(target: HTMLElement, initOptions?: { canvas3dContext?: Canvas3DContext }) {
     if (this.disposed) throw new Error('Cannot mount a disposed context');
 
     if (!(await this._initContainer(initOptions))) return false;

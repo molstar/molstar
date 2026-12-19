@@ -389,11 +389,11 @@ registered in the matching scope; the registry default replaces it when the data
 and `@molstar/plugin-ui-v5` (`index.ts`) no longer imports `@molstar/plugin-ui-v5/default-spec`. Pass
 `spec: DefaultPluginUISpec()` (import it from `@molstar/plugin-ui-v5/default-spec`) for the previous behavior.
 
-#### `checkeredCanvasBackground` has no effect
+#### `checkeredCanvasBackground` removed
 
-The `checkeredCanvasBackground` option of `PluginContainer` and `PluginContext.initContainerAsync` is still accepted but
-does nothing. Set the canvas's `checkeredTransparentBackground` (with `transparentBackground`) in the `canvas3d` params
-instead.
+The `checkeredCanvasBackground` option of `PluginContainer`, `PluginContext.mountAsync` and `initContainerAsync` is
+gone. Set the canvas's `checkeredTransparentBackground` (with `transparentBackground`) instead, e.g.
+`plugin.setCanvas3DProps({ checkeredTransparentBackground: true })` after mounting; the classic UI does this itself.
 
 #### Base UI renders minimal structure tools
 
