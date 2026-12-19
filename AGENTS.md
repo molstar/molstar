@@ -90,6 +90,8 @@ npx tsc -b                 # every project, by references
   `"./<dir>/_test/*": null` in its `package.json` exports, or its `./*` wildcard publishes the tests and
   `check:workspace` fails in CI; `pnpm lint` checks it from the sources (`scripts/workspace/test-exports.mjs`, `--fix`
   adds the entries).
+- **Pull requests** use [the template](.github/pull_request_template.md): a short description, then its Actions
+  checklist, each box ticked only when done (say why one does not apply).
 - **User-facing changes** get an entry file of the branch's own in `.changelogs/unreleased/` (see
   [its AGENTS.md](.changelogs/AGENTS.md)); a branch never edits the root `CHANGELOG.md`, which a release writes. A break
   of a published API is marked `[Breaking]` and carries its migration note in the same entry; a fix that also applies to
