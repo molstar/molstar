@@ -24,10 +24,13 @@ release: v6 APIs may still change before 6.0.0. The full notes are in
 - ESM packages instead of `molstar/lib/...`, no CommonJS build, Node 22.13 or later: `@molstar/core` (`mol-util`,
   `mol-math`, `mol-data`, `mol-task`, `mol-state`), `@molstar/io`, `@molstar/model` (`mol-model*`), `@molstar/graphics`
   (`mol-gl`, `mol-geo`, `mol-repr`, `mol-theme`, `mol-canvas3d`), `@molstar/query-language` (`mol-script`'s languages),
-  `@molstar/plugin`, `@molstar/plugin-ui`, `@molstar/plugin-headless`, `@molstar/mvs`, `@molstar/mvs-builder`,
+  `@molstar/engine`, `@molstar/plugin-ui-v5`, `@molstar/engine-headless`, `@molstar/mvs`, `@molstar/mvs-builder`,
   `@molstar/<name>-extension`, `@molstar/viewer-v5` (the classic Viewer), the servers (each runnable with `npx`) and
   CLIs
 - `molstar` carries only the browser distributions
+- `@molstar/engine` is the plugin engine (v5's `mol-plugin`: `PluginContext`, the state tree, transforms), shared by
+  Struct\* and the classic UI; the classic UI and Viewer are `@molstar/plugin-ui-v5` and `@molstar/viewer-v5`. v7
+  reconciles which parts are engine and which the v5 plugin.
 - New: Struct\* (`@molstar/struct-plugin`, `@molstar/struct-viewer`; beta), Seq\* (`@molstar/seq-core`,
   `@molstar/seq-viewer`), `@molstar/ui`, and the bond orders, command language, screen effects and shader backgrounds
   extensions

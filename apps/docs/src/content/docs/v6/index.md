@@ -20,8 +20,9 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
 - **Packages by layer.** The library is split into packages that depend on each other in one direction: `@molstar/core`
   (utilities, data structures, maths, tasks, state), `@molstar/io` (parsers and writers), `@molstar/model` (models,
   formats, properties, queries), `@molstar/graphics` (WebGL and WebGPU, geometry, themes, representations, the canvas)
-  and `@molstar/plugin`. The React UI, headless rendering, MolViewSpec, the query languages, the extensions, the CLIs
-  and the servers are packages of their own. Every public package has the same version.
+  and `@molstar/engine` (the plugin engine: `PluginContext`, the state tree, transforms). The classic React UI, headless
+  rendering, MolViewSpec, the query languages, the extensions, the CLIs and the servers are packages of their own. Every
+  public package has the same version.
 - **ESM only.** Packages ship ES modules with TypeScript declarations, for Node and for bundlers, and the `molstar`
   package keeps a browser build you can use without a build step. There is no CommonJS build. Node 22.13 or later.
 - **Explicit plugin composition.** A plugin starts with empty registries and holds the formats, representations, themes,
@@ -32,8 +33,8 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
 - **Per-app builds.** The Viewer, the Mesoscale Explorer, MVS Stories and the other apps and examples each own their
   dependencies and build.
 - **Struct\* and Seq\*.** Struct\* is the v6 structure viewer: a headless plugin on the Mol\* plugin engine
-  (`@molstar/plugin`) and a new UI that replaces the classic React one; Seq\* is a sequence viewer. Both are built on
-  the shared `@molstar/ui` package. The classic plugin UI and Viewer stay available (`@molstar/plugin-ui`,
+  (`@molstar/engine`) and a new UI that replaces the classic React one; Seq\* is a sequence viewer. Both are built on
+  the shared `@molstar/ui` package. The classic plugin UI and Viewer stay available (`@molstar/plugin-ui-v5`,
   `@molstar/viewer-v5`). See [Struct\*](/docs/v6/viewers/struct/).
 - **MolViewSpec and the query languages stand alone.** `@molstar/mvs-builder` writes and validates MolViewSpec files
   without the Mol\* runtime, and `@molstar/query-language` holds MolScript and the PyMOL, VMD and Jmol transpilers. See

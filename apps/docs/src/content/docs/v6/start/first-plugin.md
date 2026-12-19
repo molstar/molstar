@@ -31,10 +31,10 @@ Its page covers the options, the loads and the headless plugin.
 The v5 plugin with its React UI, from the default spec:
 
 ```ts
-import { createPluginUI } from '@molstar/plugin-ui';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import '@molstar/plugin-ui/skin/light.css';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import '@molstar/plugin-ui-v5/skin/light.css';
 
 const plugin = await createPluginUI({
   target: document.getElementById('app')!,
@@ -54,11 +54,11 @@ await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
 [Plugin composition](/docs/v6/library/plugin-composition/).
 
 The classic Viewer app is also a package, `@molstar/viewer-v5`, with the same `Viewer.create` API as in v5. Install
-`@molstar/plugin-ui` next to it for the skin:
+`@molstar/plugin-ui-v5` next to it for the skin:
 
 ```ts
 import { Viewer } from '@molstar/viewer-v5';
-import '@molstar/plugin-ui/skin/light.css';
+import '@molstar/plugin-ui-v5/skin/light.css';
 
 const viewer = await Viewer.create('app', { layoutIsExpanded: false });
 await viewer.loadPdb('1cbs');

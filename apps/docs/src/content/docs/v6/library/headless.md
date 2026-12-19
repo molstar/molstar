@@ -1,9 +1,9 @@
 ---
 title: Headless rendering
-description: 'Render Mol* images in Node with @molstar/plugin-headless and its optional native backends.'
+description: 'Render Mol* images in Node with @molstar/engine-headless and its optional native backends.'
 ---
 
-`@molstar/plugin-headless` runs a plugin in Node, without a DOM, and renders it to images. The graphics come from native
+`@molstar/engine-headless` runs a plugin in Node, without a DOM, and renders it to images. The graphics come from native
 modules that you install and pass in; they are optional peers, so nothing native is installed unless you ask:
 
 | Module    | For                                               |
@@ -15,7 +15,7 @@ modules that you install and pass in; they are optional peers, so nothing native
 | `canvas`  | text labels in Node, for the `mvs-render` command |
 
 ```sh
-npm install @molstar/plugin-headless@dev @molstar/plugin@dev @molstar/core@dev gl pngjs jpeg-js
+npm install @molstar/engine-headless@dev @molstar/engine@dev @molstar/core@dev gl pngjs jpeg-js
 ```
 
 `gl` builds from source where it has no prebuilt binary for your platform and Node version, which needs the platform's
@@ -26,10 +26,10 @@ import fs from 'node:fs';
 import jpegjs from 'jpeg-js';
 import pngjs from 'pngjs';
 import { setFSModule } from '@molstar/core/util/data-source';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
-import { loadNativeModule } from '@molstar/plugin-headless/native';
-import { STYLIZED_POSTPROCESSING } from '@molstar/plugin-headless/screenshot';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import { loadNativeModule } from '@molstar/engine-headless/native';
+import { STYLIZED_POSTPROCESSING } from '@molstar/engine-headless/screenshot';
 
 setFSModule(fs); // lets the plugin read file:// URLs
 

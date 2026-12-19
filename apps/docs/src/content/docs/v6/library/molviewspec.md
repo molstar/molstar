@@ -59,10 +59,10 @@ npx mvs-print-schema --markdown     # the MVS tree schema
 import { MVSData } from '@molstar/mvs';
 import { MolViewSpec } from '@molstar/mvs/behavior';
 import { loadMVS } from '@molstar/mvs/load';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
+import { PluginSpec } from '@molstar/engine/spec';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
 
 const base = DefaultPluginUISpec();
 const plugin = await createPluginUI({

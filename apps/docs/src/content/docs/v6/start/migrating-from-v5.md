@@ -30,25 +30,36 @@ imports the library.
 | `mol-model-formats`, `mol-model-props`         | `@molstar/model/formats`, `@molstar/model/props`  |
 | `mol-gl`, `mol-geo`, `mol-repr`, `mol-theme`   | `@molstar/graphics/gl`, `/geo`, `/repr`, `/theme` |
 | `mol-canvas3d`                                 | `@molstar/graphics/canvas3d`                      |
-| `mol-plugin`                                   | `@molstar/plugin`                                 |
-| `mol-plugin-state`                             | `@molstar/plugin/state`                           |
-| `mol-plugin-ui`                                | `@molstar/plugin-ui`                              |
+| `mol-plugin`                                   | `@molstar/engine`                                 |
+| `mol-plugin-state`                             | `@molstar/engine/state`                           |
+| `mol-plugin-ui`                                | `@molstar/plugin-ui-v5`                           |
+| `apps/viewer`                                  | `@molstar/viewer-v5`                              |
 | `mol-script` (language, transpilers)           | `@molstar/query-language`                         |
 | `extensions/<name>`                            | `@molstar/<name>-extension`                       |
 | `extensions/mvs`                               | `@molstar/mvs` (and `@molstar/mvs-builder`)       |
 
 For example, `molstar/lib/mol-util/color` is `@molstar/core/util/color`, and `molstar/lib/mol-plugin/context` is
-`@molstar/plugin/context`. Some modules moved further or were split; the ledger lists them, with a map from each v5 file
-and symbol to its v6 home.
+`@molstar/engine/context`. Some modules moved further or were split. Two maps in the repository record where every v5
+file went, so a person or a tool can rewrite imports from them:
+
+- [`migration-map.json`](https://github.com/molstar/molstar/blob/master/scripts/workspace/data/migration-map.json): each
+  v5 source file (`src/mol-plugin/context.ts`) to its v6 file (`packages/engine/core/src/context.ts`), to several where
+  it was split, or to `null` where it was removed.
+- [`migration-symbols.json`](https://github.com/molstar/molstar/blob/master/scripts/workspace/data/migration-symbols.json):
+  for the split files, each exported symbol to its v6 file.
+
+A v6 file's import path is its package name and its path under `src/` without the extension:
+`packages/engine/core/src/context.ts` is `@molstar/engine/context`.
 
 ## Default specs and empty registries
 
-- `DefaultPluginSpec` moved to `@molstar/plugin/default-spec`, and `DefaultPluginUISpec` to
-  `@molstar/plugin-ui/default-spec`. `@molstar/plugin/spec` and `@molstar/plugin-ui/spec` keep the types and helpers.
+- `DefaultPluginSpec` moved to `@molstar/engine/default-spec`, and `DefaultPluginUISpec` to
+  `@molstar/plugin-ui-v5/default-spec`. `@molstar/engine/spec` and `@molstar/plugin-ui-v5/spec` keep the types and
+  helpers.
 - `createPluginUI` needs a `spec`; it no longer falls back to the default UI spec.
 - A plugin starts with empty registries. A spec built from `DefaultPluginSpec()` or `DefaultPluginUISpec()` lists
   `DefaultRegistry` and needs no change. A spec written as a literal, which in v5 still got every built-in provider, now
-  gets none: add `registry: DefaultRegistry` (from `@molstar/plugin/default-registry`), or the entries it needs.
+  gets none: add `registry: DefaultRegistry` (from `@molstar/engine/default-registry`), or the entries it needs.
 - `PluginSpec.actions`, `animations` and `customFormats` are removed. They are registry entries now, and a plugin given
   one of them throws:
 
@@ -71,25 +82,25 @@ The `StateTransforms` object is gone. Import each transformer from the module th
 
 | v5                                                         | v6                                                          |
 | ---------------------------------------------------------- | ----------------------------------------------------------- |
-| `StateTransforms.Data.Download`                            | `@molstar/plugin/state/transforms/data/fetch`               |
-| `StateTransforms.Data.ParseCif`                            | `@molstar/plugin/state/formats/cif`                         |
-| `StateTransforms.Model.TrajectoryFromMmCif`                | `@molstar/plugin/state/formats/trajectory/mmcif`            |
-| `StateTransforms.Model.StructureFromModel`                 | `@molstar/plugin/state/transforms/structure/hierarchy`      |
-| `StateTransforms.Model.StructureComponent`                 | `@molstar/plugin/state/transforms/structure/selection`      |
-| `StateTransforms.Representation.StructureRepresentation3D` | `@molstar/plugin/state/transforms/structure/representation` |
-| `StateTransforms.Volume.VolumeFromCcp4`                    | `@molstar/plugin/state/formats/volume/ccp4`                 |
+| `StateTransforms.Data.Download`                            | `@molstar/engine/state/transforms/data/fetch`               |
+| `StateTransforms.Data.ParseCif`                            | `@molstar/engine/state/formats/cif`                         |
+| `StateTransforms.Model.TrajectoryFromMmCif`                | `@molstar/engine/state/formats/trajectory/mmcif`            |
+| `StateTransforms.Model.StructureFromModel`                 | `@molstar/engine/state/transforms/structure/hierarchy`      |
+| `StateTransforms.Model.StructureComponent`                 | `@molstar/engine/state/transforms/structure/selection`      |
+| `StateTransforms.Representation.StructureRepresentation3D` | `@molstar/engine/state/transforms/structure/representation` |
+| `StateTransforms.Volume.VolumeFromCcp4`                    | `@molstar/engine/state/formats/volume/ccp4`                 |
 
 Format-specific transformers sit next to their format; the rest are under
 `state/transforms/{data,misc,shape,structure, volume,particles}/`. A transformer registers when its module is imported,
 and restoring a snapshot checks that every transformer it names is registered. The default specs import them all
-(`@molstar/plugin/state/transforms/catalog`); a custom spec imports what its snapshots need.
+(`@molstar/engine/state/transforms/catalog`); a custom spec imports what its snapshots need.
 
 The classic global `molstar.lib.plugin.StateTransforms` keeps its v5 shape for script-tag pages.
 
 ## Presets
 
 Representation and hierarchy presets are one module each, under
-`@molstar/plugin/state/builder/structure/representation-presets/` and `.../hierarchy-presets/`. They apply by id or by
+`@molstar/engine/state/builder/structure/representation-presets/` and `.../hierarchy-presets/`. They apply by id or by
 their v5 short name, which is now an alias (`'default'`, `'auto'`, `'all-models'`). A name that is not registered
 throws.
 

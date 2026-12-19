@@ -28,27 +28,28 @@ import { createStructViewerHost } from '@molstar/struct-viewer/host';
 const host = await createStructViewerHost('viewer', { loads: [{ kind: 'entry', source: 'pdb', ids: ['1cbs'] }] });
 ```
 
-npm installs the packages it builds on (the layers, `@molstar/plugin`, `@molstar/ui`, Seq\*). For only the plugin,
+npm installs the packages it builds on (the layers, `@molstar/engine`, `@molstar/ui`, Seq\*). For only the plugin,
 without a UI (in Node, or under a UI of your own), install `@molstar/struct-plugin@dev`.
 
 ### The classic plugin and Viewer, as in v5
 
-The v5 plugin and its React UI, as packages: `@molstar/plugin` (the `PluginContext`, the state tree, builders and
-behaviors), `@molstar/plugin-ui` and the Viewer app, `@molstar/viewer-v5` (`Viewer.create`). Start here to move a v5 app
-to v6 with the fewest changes; see [migrating from v5](/docs/v6/start/migrating-from-v5/).
+The v5 plugin, its React UI and its Viewer, as packages: `@molstar/engine` (the plugin engine: the `PluginContext`, the
+state tree, builders and behaviors), `@molstar/plugin-ui-v5` (the classic UI) and `@molstar/viewer-v5`
+(`Viewer.create`). Start here to move a v5 app to v6 with the fewest changes; see
+[migrating from v5](/docs/v6/start/migrating-from-v5/).
 
 ```sh
-npm install @molstar/plugin@dev @molstar/plugin-ui@dev react react-dom
+npm install @molstar/engine@dev @molstar/plugin-ui-v5@dev react react-dom
 ```
 
 or, for the whole Viewer:
 
 ```sh
-npm install @molstar/viewer-v5@dev @molstar/plugin-ui@dev
+npm install @molstar/viewer-v5@dev @molstar/plugin-ui-v5@dev
 ```
 
-`@molstar/plugin` is also the engine Struct\* runs on, so it is not going away; the classic UI (`@molstar/plugin-ui`,
-`@molstar/viewer-v5`) is the part Struct\* replaces. [A first viewer](/docs/v6/start/first-plugin/) has both in a page.
+The engine is shared: Struct\* runs on it too. The classic UI (`@molstar/plugin-ui-v5`, `@molstar/viewer-v5`) is the
+part Struct\* replaces. [A first viewer](/docs/v6/start/first-plugin/) has both in a page.
 
 Without a bundler, the `molstar` package carries the classic Viewer as ready-built browser files
 ([the classic Viewer without a bundler](/docs/v6/start/first-plugin/#the-classic-viewer-without-a-bundler)).
@@ -83,7 +84,7 @@ Or list them in `compilerOptions.types`; that list replaces the automatic `@type
 The library is in layers, each depending only on the ones to its right:
 
 ```text
-@molstar/plugin → @molstar/graphics → @molstar/model → @molstar/io → @molstar/core
+@molstar/engine → @molstar/graphics → @molstar/model → @molstar/io → @molstar/core
 ```
 
 **Viewers**
@@ -98,13 +99,13 @@ The library is in layers, each depending only on the ones to its right:
 | `@molstar/viewer-v5`     | the classic Viewer app from v5 and its `Viewer` API                                             |
 | `molstar`                | the browser distribution: the classic Viewer and MVS Stories as script-tag and ES module builds |
 
-**The plugin**
+**The engine and the classic plugin**
 
 | Package                     | What                                                                                                     |
 | --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `@molstar/plugin`           | the plugin runtime: context, state, behaviors, builders, the default registry and spec                   |
-| `@molstar/plugin-ui`        | the classic React UI of the plugin and its skins (`react` and `react-dom` as peers)                      |
-| `@molstar/plugin-headless`  | a plugin in Node, for screenshots ([Headless rendering](/docs/v6/library/headless/))                     |
+| `@molstar/engine`           | the plugin engine: context, state, transforms, behaviors, builders, the default registry and spec        |
+| `@molstar/plugin-ui-v5`     | the classic React UI of the plugin and its skins (`react` and `react-dom` as peers)                      |
+| `@molstar/engine-headless`  | a plugin in Node, for screenshots ([Headless rendering](/docs/v6/library/headless/))                     |
 | `@molstar/<name>-extension` | extensions, e.g. `@molstar/pdbe-extension`, `@molstar/rcsb-extension`, `@molstar/video-export-extension` |
 
 **The library**
@@ -135,4 +136,4 @@ npm install @molstar/struct-viewer@dev @molstar/pdbe-extension@dev
 ## Imports
 
 Import from a package's subpaths, which follow its source folders: `@molstar/core/util/color`,
-`@molstar/plugin/state/transforms/structure/representation`. There are no barrel modules that re-export a whole layer.
+`@molstar/engine/state/transforms/structure/representation`. There are no barrel modules that re-export a whole layer.

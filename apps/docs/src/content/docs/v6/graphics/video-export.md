@@ -50,7 +50,7 @@ is most of the difference between the two.
 ```ts
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Task } from '@molstar/core/task';
-import { AnimateCameraSpin } from '@molstar/plugin/state/animation/built-in/camera-spin';
+import { AnimateCameraSpin } from '@molstar/engine/state/animation/built-in/camera-spin';
 import { encodeVideoAnimation } from '@molstar/video-export-extension/encoder';
 import { MediabunnyBackend } from '@molstar/video-export-extension/backends/mediabunny';
 
