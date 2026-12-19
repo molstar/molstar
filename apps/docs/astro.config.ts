@@ -72,6 +72,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/viewers/struct', label: 'Struct*' },
                 { slug: 'v6/viewers/seq', label: 'Seq*' },
+                { label: 'UI Storybook', link: '/ui-storybook/', attrs: { target: '_blank' } },
               ],
             },
             {
@@ -79,7 +80,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/library/plugin-composition', label: 'Plugin composition' },
                 { slug: 'v6/library/molviewspec', label: 'MolViewSpec' },
-                { slug: 'v6/library/query-language', label: 'Query language' },
+                { slug: 'v6/library/query-language', label: 'Structure query languages' },
                 { slug: 'v6/library/headless', label: 'Headless rendering' },
               ],
             },

@@ -34,7 +34,7 @@ imports the library.
 | `mol-plugin-state`                             | `@molstar/engine/state`                           |
 | `mol-plugin-ui`                                | `@molstar/plugin-ui-v5`                           |
 | `apps/viewer`                                  | `@molstar/viewer-v5`                              |
-| `mol-script` (language, transpilers)           | `@molstar/query-language`                         |
+| `mol-script` (language, transpilers)           | `@molstar/struct-query-language`                  |
 | `extensions/<name>`                            | `@molstar/<name>-extension`                       |
 | `extensions/mvs`                               | `@molstar/mvs` (and `@molstar/mvs-builder`)       |
 
@@ -107,8 +107,8 @@ throws.
 ## Script languages
 
 PyMOL, VMD and Jmol are no longer enabled by default in a custom spec. Import
-`@molstar/query-language/transpilers/pymol`, `.../vmd`, `.../jmol` or `.../all` to enable them; the default specs and
-the Viewer import `all`. MolScript is always there. See [the query language](/docs/v6/library/query-language/).
+`@molstar/struct-query-language/transpilers/pymol`, `.../vmd`, `.../jmol` or `.../all` to enable them; the default specs
+and the Viewer import `all`. MolScript is always there. See [the query language](/docs/v6/library/query-language/).
 
 ## Other moves
 

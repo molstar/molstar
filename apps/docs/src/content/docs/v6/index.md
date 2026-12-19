@@ -37,8 +37,8 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
   the shared `@molstar/ui` package. The classic plugin UI and Viewer stay available (`@molstar/plugin-ui-v5`,
   `@molstar/viewer-v5`). See [Struct\*](/docs/v6/viewers/struct/).
 - **MolViewSpec and the query languages stand alone.** `@molstar/mvs-builder` writes and validates MolViewSpec files
-  without the Mol\* runtime, and `@molstar/query-language` holds MolScript and the PyMOL, VMD and Jmol transpilers. See
-  [MolViewSpec and the query language](/docs/v6/library/molviewspec/).
+  without the Mol\* runtime, and `@molstar/struct-query-language` holds MolScript and the PyMOL, VMD and Jmol
+  transpilers. See [MolViewSpec and the query language](/docs/v6/library/molviewspec/).
 
 ## Where to start
 
@@ -46,7 +46,7 @@ pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
   library, and how the packages fit), [a first viewer](/docs/v6/start/first-plugin/) in a page, and
   [migrating from v5](/docs/v6/start/migrating-from-v5/).
 - **Viewers**: [Struct\*](/docs/v6/viewers/struct/), the new structure viewer, and [Seq\*](/docs/v6/viewers/seq/), the
-  sequence viewer.
+  sequence viewer; their full documentation and live examples are in the [UI Storybook](/ui-storybook/).
 - **Library**: [plugin composition](/docs/v6/library/plugin-composition/), [MolViewSpec](/docs/v6/library/molviewspec/),
   the [query language](/docs/v6/library/query-language/) and [headless rendering](/docs/v6/library/headless/).
 - **Graphics**: code that draws next to Mol\* or into its frames, [driving the canvas](/docs/v6/graphics/host-sync/)

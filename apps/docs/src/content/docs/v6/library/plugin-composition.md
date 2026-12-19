@@ -133,7 +133,7 @@ throws. Choices such as the representation preset a format applies after loading
   transformer ids first and throws, listing the missing ones, before it changes anything. A custom spec that restores
   snapshots imports the modules it needs, or `@molstar/engine/state/transforms/catalog` for all of them.
 - **Script languages**: MolScript is always there; PyMOL, VMD and Jmol work after an import of
-  `@molstar/query-language/transpilers/pymol` (or `vmd`, `jmol`, `all`). Using one that was not imported throws.
+  `@molstar/struct-query-language/transpilers/pymol` (or `vmd`, `jmol`, `all`). Using one that was not imported throws.
 
 ## Registering at run time
 
