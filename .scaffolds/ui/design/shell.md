@@ -69,6 +69,15 @@ it. An app keeps its content, its tools, its views, its words and where it store
 - **Pointer**: in `over`, the shell's layout box takes no pointer except its parts (groups, splitters, edges, headers,
   windows, the rail); the main area under it takes the rest.
 
+- **A pane as long as its content across its side** (`region.across: 'content'`, the view's): a pane beside the content
+  alone along its side is laid out at its header and content's length at the side's start, the rest of the side the
+  content's (under `over` the content shows and takes the pointer there; under `beside` the ground); the rectangles
+  still count the whole side. The person keeps a length by the pane's bar at its free end (one undo step, saved), and a
+  double-click fits it again. Why: a square plot beside a tall content left an empty surface over it. Rejected: the pane
+  laid over the content (that is the over view: one at a time, no splitter, no pane menu), the app sizing the pane
+  across (no such size; every app would measure what the layout can lay out), fitted by default (a list that follows its
+  pane would shrink to its first rows).
+
 ### D2. Folding in place
 
 - **A fold is a state of a docked group** (`GroupNode.fold?: { by: 'person' | 'part' }`, the existing `collapsed`
@@ -81,6 +90,14 @@ it. An app keeps its content, its tools, its views, its words and where it store
   content came back) and at every explicit act. Why: a part that unfolds itself under the person's hand after they
   folded it moves the layout without a gesture of theirs; one that waits for the person after it only rested hides
   what came back.
+- **How far a fold reaches, by who made it**. A rest is its group's own: a side column's head the part
+  rested folds alone, the groups under it open (the left head to its header, the right head to the rail, which is its
+  strip, so nothing is drawn twice). The person's fold of a head folds the column, as does the shell's own fold for the
+  main area's room (`{ by: 'shell' }`, the crowded rule's: never saved, never unfolded by an app's `wake`). A column
+  with nothing open folds whole. Why: a rest says a part has nothing to show now, true of its group and not of the
+  groups under it; an app with a mode that quiets one part kept a head open to keep the part under it. The person's
+  fold of a rested head over an open group becomes theirs, and the column folds. Rejected: an option on the call
+  (`rest(group, { alone })`): a rest that folds groups with something to show is never what a part means.
 - **Operations** (named for what happens): `fold(group)` (by the person; from open only); `unfold(group, ref?)` (shows
   `ref` in it, unfolding its column too when the group is under a folded one); `rest(group)` and `wake(group)` (the
   part's own); `reveal(ref)` (an action needs this view: it comes back if hidden, its group unfolds whoever folded it,

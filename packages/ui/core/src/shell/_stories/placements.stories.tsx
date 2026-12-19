@@ -8,6 +8,7 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story } from '../../_stories/support.js';
+import { domView } from '../../dom/index.js';
 import { HandleDemo } from './drag-handle.js';
 import { ContentInsetsDemo, PlacementsDemo } from './placements.js';
 
@@ -137,4 +138,42 @@ export const ContentInsets: StoryObj = {
 export const DragByHandle: StoryObj = {
   name: 'Drag by handle',
   render: () => story(() => <HandleDemo />),
+};
+
+/**
+ * A pane as long as its content (shell §2.1, `region.across: 'content'`): Square, a 240 px plot, placed beside the
+ * content at the right on a shell in `over`.
+ *
+ * Try: press the scene below Square's pane; drag the pane's free end (its bottom edge) down, then double-click it; place
+ * Square at the bottom from its menu; maximize it.
+ *
+ * What should happen: the pane at the top of its side, as tall as its header and the plot, the scene below it live; a
+ * drag keeps a length (one undo step), a double-click fits it again; at the bottom it is as wide as the plot, at the
+ * bottom's start; maximized it takes the whole rectangle.
+ */
+export const PaneAsLongAsItsContent: StoryObj = {
+  render: () =>
+    story(() => (
+      <PlacementsDemo
+        height="100vh"
+        setup={(s) => {
+          s.registerViews([
+            {
+              id: 'square',
+              title: 'Square',
+              icon: 'scan',
+              home: 'stage',
+              region: { side: 'right', size: 280, across: 'content' },
+              render: domView(() => (
+                <div
+                  aria-label="A square plot"
+                  style="width: 240px; height: 240px; margin: 8px; border-radius: var(--msui-radius-sm); background: repeating-linear-gradient(45deg, var(--msui-accent-muted) 0 6px, transparent 6px 12px), var(--msui-surface-sunken);"
+                />
+              )),
+            },
+          ]);
+          s.place('square', 'beside', 'right');
+        }}
+      />
+    )),
 };

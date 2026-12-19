@@ -114,7 +114,7 @@ describe('narrow widths (800 px)', () => {
       m.shell.setWidth(800);
       flush();
       // folded as the shell's fold (a narrower shell: a rest), its node not drawn, Notes a button in the rail
-      expect(edgeOf(m.shell.layout.value, 'right')).toMatchObject({ fold: { by: 'part' } });
+      expect(edgeOf(m.shell.layout.value, 'right')).toMatchObject({ fold: { by: 'shell' } });
       expect(m.q('[data-node="right"]')?.getAttribute('data-shown')).toBe('false');
       expect(sizeOf(m, 'g3')).toBe(findView(m.shell.layout.value, 'outline')!.group.size);
       expect(m.railButton('Notes')).not.toBeNull();

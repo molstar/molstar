@@ -13,11 +13,13 @@ export type ViewRef = string;
 export const LayoutVersion = 2;
 
 /**
- * A group folded (shell §2, D2): by the person (it unfolds on their explicit act or a `reveal`), or by its part (the
- * app's: it had nothing to show; it unfolds when its content comes back, and at every explicit act).
+ * A group folded (shell §2, Folds): by the person (it unfolds on their explicit act or a `reveal`), by its part (the
+ * app's rest: it had nothing to show; it unfolds when its content comes back, and at every explicit act), or by the
+ * shell (the crowded rule's, for the main area's room: unfolded by the rule once there is room, never saved). A side
+ * column's head folded by the person or the shell folds the column; rested by its part, it folds alone.
  */
 export interface GroupFold {
-  readonly by: 'person' | 'part';
+  readonly by: 'person' | 'part' | 'shell';
 }
 
 /** A group: views shown one at a time, a strip to switch them. */
@@ -31,6 +33,11 @@ export interface GroupNode {
   readonly fold?: GroupFold;
   /** Its size along its parent split, px; undefined: it takes the rest. */
   readonly size?: number;
+  /**
+   * A pane's length across its side the person keeps (px; shell §2.1, A pane as long as its content), for a view whose
+   * pane fits its content; undefined: it fits.
+   */
+  readonly across?: number;
 }
 
 /** How a band lies on the content (shell §2.1, Bands): over it (the content keeps its size), or pushing it (a pane). */
@@ -125,6 +132,9 @@ export const MinGroupSize = 180;
  * not a panel.
  */
 export const MinPaneSize = 64;
+
+/** A pane's least kept length across its side (shell §2.1, A pane as long as its content): a header and a row (px). */
+export const MinAcrossSize = 56;
 
 /** The least width the main area keeps when docked sizes grow (px). */
 export const MinMainSize = 240;

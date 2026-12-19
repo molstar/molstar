@@ -9,6 +9,7 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'acrossBar': 'msui-shell-acrossBar',
   'adjustHint': 'msui-shell-adjustHint',
   'badge': 'msui-shell-badge',
   'band': 'msui-shell-band',
@@ -710,6 +711,48 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   [data-toward="bottom"] > & {
     --msui-hairline: inset 0 -1px 0 var(--msui-shell-line);
   }
+}
+
+.msui-shell-node[data-across="height"] {
+  height: var(--msui-shell-across, auto);
+  align-self: flex-start;
+  max-height: 100%;
+}
+
+.msui-shell-node[data-across="width"] {
+  width: var(--msui-shell-across, auto);
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.msui-shell-acrossBar {
+  z-index: 2;
+  touch-action: none;
+  background: none;
+  display: none;
+  position: absolute;
+}
+
+.msui-shell-node[data-across] > .msui-shell-group {
+  position: relative;
+}
+
+.msui-shell-node[data-across="height"] > .msui-shell-group > .msui-shell-acrossBar:not([hidden]) {
+  left: 0;
+  right: 0;
+  bottom: calc(-.5 * var(--msui-shell-splitter));
+  height: var(--msui-shell-splitter);
+  cursor: row-resize;
+  display: block;
+}
+
+.msui-shell-node[data-across="width"] > .msui-shell-group > .msui-shell-acrossBar:not([hidden]) {
+  top: 0;
+  bottom: 0;
+  right: calc(-.5 * var(--msui-shell-splitter));
+  width: var(--msui-shell-splitter);
+  cursor: col-resize;
+  display: block;
 }
 
 .msui-shell-node:not([data-at]) > .msui-shell-splitter {

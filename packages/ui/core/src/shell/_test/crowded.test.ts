@@ -87,9 +87,12 @@ describe('the crowded rule (800 px, three columns)', () => {
       expect(foldOf(s.layout.value, 'right')).toBeUndefined();
       s.setWidth(800);
       s.setArea(800 - (docking === 'beside' ? RailWidth : 0), 600);
-      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'part' });
+      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'shell' });
       expect(contentWidth(s, 800)).toBeGreaterThanOrEqual(MinMainSize);
       if (docking === 'over') expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
+      // the app's wake is its rests', never the shell's fold
+      s.wake(RightGroup);
+      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'shell' });
       // never saved as a fold: the layout kept has the column open
       expect(foldOf(s.save(), 'right')).toBeUndefined();
       s.setWidth(1440);
@@ -170,12 +173,12 @@ describe('the crowded rule after a layout replaced', () => {
     s.setWidth(800);
     s.setArea(800, 600);
     // the shell folded Notes' column (opened last); the person then closes Log: one step, kept with Notes open
-    expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'part' });
+    expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'shell' });
     s.close('log', { by: 'person' });
     expect(s.undoLayout()).toBe(true);
     // Notes' column opens in the undo's write: kept; Files', open before, folds (the shell's)
     expect(foldOf(s.layout.value, 'right')).toBeUndefined();
-    expect(foldOf(s.layout.value, 'left')).toEqual({ by: 'part' });
+    expect(foldOf(s.layout.value, 'left')).toEqual({ by: 'shell' });
     expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
   });
 });

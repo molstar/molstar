@@ -11,6 +11,8 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Button } from '../../components/button/button.js';
 import { type Child, domView } from '../../dom/index.js';
 import { story } from '../../_stories/support.js';
+import { edgeHead } from '../folds.js';
+import { RightGroup } from '../layout.js';
 import type { ShellModel, ShellViewDef } from '../shell-model.js';
 import { DemoShell, type DemoOptions } from './demo.js';
 
@@ -120,6 +122,44 @@ export const Folds: StoryObj = {
             </Button>
             <Button size="sm" onClick={() => s.reveal('layers')}>
               Reveal Layers
+            </Button>
+          </>
+        )}
+      />
+    )),
+};
+
+/**
+ * A rest is its group's own (shell §2 Folds, §3.3): Inspect sits under the rail's group and Outline under Files. Rest
+ * the right head (the app) and Inspect keeps the column's whole height, the rail's buttons none selected (a press brings
+ * the head back); rest the left head and its header stays at the column's top. The person's fold of a head (its fold
+ * button, the open view's rail button) still folds the column; fold the lower group too and the column folds whole.
+ */
+export const HeadAlone: StoryObj = {
+  render: () =>
+    story(() => (
+      <FoldsShell
+        setup={(s) => {
+          s.show('inspect');
+          s.move('inspect', { kind: 'split', node: RightGroup, side: 'bottom' });
+          s.show('outline');
+          s.move('outline', { kind: 'split', node: edgeHead(s.layout.value, 'left')!.id, side: 'bottom' });
+          s.show('home');
+          s.show('files');
+        }}
+        controls={(s) => (
+          <>
+            <Button size="sm" onClick={() => s.rest(RightGroup)}>
+              Rest the right head (the app)
+            </Button>
+            <Button size="sm" onClick={() => s.wake(RightGroup)}>
+              Wake it
+            </Button>
+            <Button size="sm" onClick={() => s.rest(edgeHead(s.layout.value, 'left')!.id)}>
+              Rest the left head (the app)
+            </Button>
+            <Button size="sm" onClick={() => s.wake(edgeHead(s.layout.value, 'left')!.id)}>
+              Wake it
             </Button>
           </>
         )}

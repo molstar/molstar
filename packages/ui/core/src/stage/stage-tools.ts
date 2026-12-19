@@ -36,6 +36,22 @@ export interface StagePointer extends StagePoint {
   readonly meta: boolean;
 }
 
+/** A position the pointer passed through, and when (its event's `timeStamp`: ms on `performance.now()`'s clock). */
+export interface StageSample extends StagePoint {
+  readonly time: number;
+}
+
+/**
+ * A move as a claim is told it (stage §3.4, A move's samples): where the pointer is and when, and every position it
+ * passed through since the last move told, oldest first, the last this move's own point: the browser's coalesced ones
+ * (a frame's moves are one event), and with the first move those inside the click's slop. A position the one before
+ * was is no sample again (a release where the last move was has none), nor is a modifier's repeat (it did not move).
+ */
+export interface StageMove extends StagePointer {
+  readonly time: number;
+  readonly samples: readonly StageSample[];
+}
+
 /** A press on the canvas, as a tool is offered it. */
 export interface StagePress<Hit = unknown> extends StagePointer {
   /** The button, as a pointer event's (0 the main one). */
@@ -53,8 +69,11 @@ export interface StagePress<Hit = unknown> extends StagePointer {
 
 /** The press as the tool took it: the drag's, until its release or its cancel. */
 export interface StageClaim {
-  /** The pointer moved, past the click's slop; also as a modifier is pressed or let go during the drag. */
-  move?(at: StagePointer): void;
+  /**
+   * The pointer moved, past the click's slop; also as a modifier is pressed or let go during the drag. A tool that lays
+   * a stroke reads `samples`, one batch a move.
+   */
+  move?(at: StageMove): void;
   /** Released; `click`: it never moved past the slop (no `move` was told). */
   up?(at: StagePointer, click: boolean): void;
   /** Cancelled (Escape, another tool or mode, a second finger, the stage's end): leave nothing behind. */
@@ -109,6 +128,9 @@ interface Claimed {
   readonly from: StagePointer;
   last: StagePointer;
   moved: boolean;
+  /** The samples not told yet (the slop's, until the first move), and the position of the last one. */
+  pending: StageSample[];
+  tail: StagePoint;
 }
 
 const sameKeys = (a: StagePointer, b: StagePointer) =>
@@ -133,9 +155,26 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
       const doc = box.ownerDocument;
       const win: EventTarget = doc.defaultView ?? doc;
 
-      const pointerAt = (e: { clientX: number; clientY: number } & Keys): StagePointer => {
+      const pointerAt = (
+        e: { clientX: number; clientY: number } & Keys,
+        r = stage.getBoundingClientRect(),
+      ): StagePointer => ({
+        x: e.clientX - r.left,
+        y: e.clientY - r.top,
+        ...keysOf(e),
+      });
+      /** The event's coalesced positions (none: the event itself), in the stage's terms. */
+      const samplesOf = (e: PointerEvent, r: DOMRect): StageSample[] => {
+        const coalesced = e.getCoalescedEvents?.();
+        const list: readonly { clientX: number; clientY: number; timeStamp: number }[] = coalesced?.length
+          ? coalesced
+          : [e];
+        return list.map((p) => ({ x: p.clientX - r.left, y: p.clientY - r.top, time: p.timeStamp }));
+      };
+      /** A pointer event's move: its point, its time, its samples. */
+      const moveOf = (c: Claimed, e: PointerEvent) => {
         const r = stage.getBoundingClientRect();
-        return { x: e.clientX - r.left, y: e.clientY - r.top, ...keysOf(e) };
+        moveTo(c, pointerAt(e, r), e.timeStamp, samplesOf(e, r));
       };
 
       // --- Space: the canvas has the press (a tap is the keymap's, at its release)
@@ -204,18 +243,27 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
       const escape = dragEscape(doc);
 
       const slopOf = (c: Claimed) => (c.pointerType === 'touch' ? TouchSlopPx : ClickSlopPx);
-      const moveTo = (c: Claimed, at: StagePointer) => {
+      // A move's samples (stage §3.4): kept until a move is told, so the slop's come with the first.
+      const moveTo = (c: Claimed, at: StagePointer, time: number, samples: readonly StageSample[]) => {
+        for (const p of samples) {
+          if (p.x === c.tail.x && p.y === c.tail.y) continue;
+          c.pending.push(p);
+          c.tail = p;
+        }
         c.last = at;
         if (!c.moved && Math.hypot(at.x - c.from.x, at.y - c.from.y) <= slopOf(c)) return;
         c.moved = true;
-        c.claim.move?.(at);
+        const move: StageMove = { ...at, time, samples: c.pending };
+        c.pending = [];
+        c.claim.move?.(move);
       };
-      /** A modifier pressed or let go during the drag: the last move again, with it. */
+      /** A modifier pressed or let go during the drag: the last move again, with it (no sample: it did not move). */
       const modifiers = (e: KeyboardEvent) => {
         const c = current;
         if (!c?.moved) return;
-        const at = { ...c.last, ...keysOf(e) };
-        if (!sameKeys(at, c.last)) moveTo(c, at);
+        const { x, y } = c.last;
+        const at = { x, y, ...keysOf(e) };
+        if (!sameKeys(at, c.last)) moveTo(c, at, e.timeStamp, []);
       };
 
       // Before the drag hears it: a second finger has the canvas take both (a pinch is the camera's).
@@ -259,19 +307,28 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
             e.stopPropagation();
             // the press's own default is not the browser's any more: the focus it would give a canvas that takes keys
             if (box.tabIndex >= 0) box.focus({ preventScroll: true });
-            current = { claim, abort, pointerType: e.pointerType, from, last: from, moved: false };
+            current = {
+              claim,
+              abort,
+              pointerType: e.pointerType,
+              from,
+              last: from,
+              moved: false,
+              pending: [],
+              tail: from,
+            };
             escape.hold(() => gesture.cancel());
             claimed.set(true);
             return current;
           },
           move(e, c) {
-            moveTo(c, pointerAt(e));
+            moveOf(c, e);
           },
           end(c, how, e) {
             current = undefined;
             escape.release();
             if (how === 'up') {
-              if (e) moveTo(c, pointerAt(e));
+              if (e) moveOf(c, e);
               c.claim.up?.(c.last, !c.moved);
             } else {
               c.abort.abort();

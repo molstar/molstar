@@ -55,25 +55,32 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 - **A group** (`GroupNode`): views shown one at a time, its `active` one, `fold` (only its strip shows, and who folded
   it: `{ by: 'person' }`, the person's, unfolded by their explicit act or a show; `{ by: 'part' }`, its part's: it had
   nothing to show (`rest`), or is the right group placed before anything opened it: the rail shows its buttons; the
-  default layout folds nothing at the left and the bottom, made open), a `size` in px along its parent split. Its strip
-  is the rail (§3.2) or a row of labelled tabs (§3.3). Why `by`: a part that wakes must not unfold what the person
-  folded under their hand.
+  default layout folds nothing at the left and the bottom, made open; `{ by: 'shell' }`, the shell's, for the main
+  area's room (the crowded rule, §3.3), never saved: a stored one reads as open), a `size` in px along its parent split.
+  Its strip is the rail (§3.2) or a row of labelled tabs (§3.3). Why `by`: a part that wakes must not unfold what the
+  person folded under their hand.
 - **Folds** (`folds.ts`, pure; the model's methods write them): what a fold folds is read from where the group is
   (`foldPlace`), so a moved group folds as its new place does: the **head** of an edge container (its first group toward
-  the shell's edge; the right one the rail's group) folds the container whole, its other groups folded with it
-  (`isFolded`); a side column with nothing open (its head of only hidden views over a folded lower group) is folded
-  whole too, drawn as its edge (`columnFolded`); a lower group in a side column folds to its header. **Only a group with
-  a fold place folds** (`fold-place.ts`): a group outside the edge containers (a custom home beside the main area), a
-  bottom group beside the bottom's head, the region's groups and windows do not; `fold` and `setFold` leave them as they
-  are and `normalize` takes a fold off them (a stored layout too). Why: such a fold left a sliver nothing named. A group
-  that folds always leaves its edge, the rail, its header or its button (§3.3). `fold(group)`, the person's, from open
-  only; `unfold(group, ref?)`, whoever folded it, its column too when it is under a folded head, `ref` then shown in it;
-  `toggleFold(group)`; `rest(group)`, the part's (an open group folds `by: 'part'`); `wake(group)` unfolds only what its
-  part folded; `reveal(ref)`, an action needs the view: it is `show` (back if hidden, its group and column unfolded
-  whoever folded them, active, a window raised). A move by the person is an explicit act: the group and column it lands
-  in unfold (`MoveRules.person`); an app's move keeps the fold, the view getting its button there. Each takes
-  `ActOptions` (a fold is a step of the person's undo, not refused while locked: visibility). Why rest and wake apart
-  from fold: a part that unfolds itself under the person's hand moves the layout without a gesture of theirs.
+  the shell's edge; the right one the rail's group) folded by the person or the shell folds the container whole, its
+  other groups folded with it (`isFolded`, `foldsContainer`); **a rest is its group's own**: a side column's head its
+  part rested folds alone, the groups under it as they were (the left head to its header, `foldedToHeader`; the right
+  head draws nothing in the column, the rail its strip, none of its buttons selected); a side column with nothing open
+  (its head rested or of only hidden views over a folded lower group) is folded whole too, drawn as its edge
+  (`columnFolded`); a lower group in a side column folds to its header. The bottom's head folds its container by any
+  fold (its one foldable group). Why a rest alone: a rest says the part has nothing to show now, which is true of its
+  group, not of the groups under it. **Only a group with a fold place folds** (`fold-place.ts`): a group outside the
+  edge containers (a custom home beside the main area), a bottom group beside the bottom's head, the region's groups and
+  windows do not; `fold` and `setFold` leave them as they are and `normalize` takes a fold off them (a stored layout
+  too). Why: such a fold left a sliver nothing named. A group that folds always leaves its edge, the rail, its header or
+  its button (§3.3). `fold(group)`, the person's, from open only (a head rested alone over an open group of its column:
+  the fold becomes the person's, the column folds); `unfold(group, ref?)`, whoever folded it, its column too when it is
+  under a folded head, `ref` then shown in it; `toggleFold(group)`; `rest(group)`, the part's (an open group folds
+  `by: 'part'`); `wake(group)` unfolds only what its part folded (never the person's or the shell's); `reveal(ref)`, an
+  action needs the view: it is `show` (back if hidden, its group and column unfolded whoever folded them, active, a
+  window raised). A move by the person is an explicit act: the group and column it lands in unfold (`MoveRules.person`);
+  an app's move keeps the fold, the view getting its button there. Each takes `ActOptions` (a fold is a step of the
+  person's undo, not refused while locked: visibility). Why rest and wake apart from fold: a part that unfolds itself
+  under the person's hand moves the layout without a gesture of theirs.
 - **Badges** (`ShellViewDef.badge?: ReadonlyState<number | string | undefined>`): a count or a short mark on the view's
   tab, its rail button and its edge button (§3.2, §3.3), summed on the folded bottom group's button (a mark counts 1);
   undefined, empty or 0 shows none; a number is read with the title in the button's name (`labels.badged`: "Issues, 3").
@@ -304,11 +311,12 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   path from the root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside
   the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px, `--msui-shell-edge`); the bottom group
   folded as nothing (its button is the rail's, or a handle over the main area); the rail at the right (`RailWidth`: the
-  right column's fold); a lower group folded to its header moves no edge; a column whose views are all hidden, nothing.
-  Every part folded: the main area less the edges. A new value only at a write that moves an edge (an unrelated write, a
-  drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
-  only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
-  slides to its middle, a document pads by its insets); the shell does not know what the content is.
+  right column's fold); a lower group folded to its header, or a head rested alone, moves no edge; a column whose views
+  are all hidden, nothing. Every part folded: the main area less the edges. A new value only at a write that moves an
+  edge (an unrelated write, a drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the
+  layout, makes its two new values only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it
+  is the app's (a camera's centre slides to its middle, a document pads by its insets); the shell does not know what the
+  content is.
 - **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`;
   `setStageChrome({ top, bottom })`, given by the stage's `onStageChrome`, and its state `stageChrome`): from the
   content's own box (its pane in `beside`, the main area in `over`, each inside the pushing bands) to its rectangle
@@ -392,6 +400,19 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   where given, else the one size, else 40 % (`BesideShare`); a stage view shown at its home too. A share given before
   the main area is measured is taken again at its first size (placed or shown at its home), so it follows the window it
   opens in. Why: a view short below and wide at the right, a share that follows the window.
+- **A pane as long as its content** (`region.across?: 'whole' | 'content'`, default `whole`; `acrossAxis`,
+  `pane-across.ts`): with `content`, while the view is its pane's active view, the pane's node is laid out at its header
+  and content's length across its side (its height at the left or right, its width at the top or bottom), at the side's
+  start, at most the side's (`data-across`, the axis: laid out by the style, never measured; a view whose content
+  follows its pane's height says `whole`). Only a pane beside the content alone along its side (its split holds the
+  content; not split with another pane, not a grid's cell), not while a pane is maximized; anywhere else it takes what
+  its split gives. The rest of the side is the content's: under `over` the content shows there and takes the pointer,
+  under `beside` the region's ground. The rectangles (`free`, `contentRect`, the insets) still count the whole side.
+  **The person keeps a length** (`GroupNode.across`, `resizeAcross(group, px | undefined)`): the pane's bar at its free
+  end (a `separator`: a drag, one undo step; the arrows, 16 px, 64 with Shift), at least `MinAcrossSize` (56: a header
+  and a row), at most the side's; a double-click on it fits again (`undefined`); saved with the layout. Its splitter
+  along is as long as the pane. Why: a view short across (a square plot) left the rest of its pane an empty surface over
+  the content; a property of the view, never of a `place` call, as `overSize`.
 - **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
   Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
   each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement

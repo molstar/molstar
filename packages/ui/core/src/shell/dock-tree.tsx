@@ -11,7 +11,7 @@ import { type ContextMenuItem, openContextMenu } from '../components/context-men
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
 import { Badge, badgedLabel, changedProps } from './badge.js';
-import { columnFolded, foldIcon, foldPlace, isFolded } from './folds.js';
+import { columnFolded, foldedToHeader, foldIcon, foldPlace, foldsContainer, isFolded } from './folds.js';
 import {
   deepActiveElement,
   drag,
@@ -32,6 +32,7 @@ import {
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import {
+  acrossAxis,
   containsMain,
   DefaultGroupSize,
   findGroup,
@@ -65,6 +66,7 @@ import {
   sameList,
   shownViews,
 } from './view-helpers.js';
+import { AcrossBar } from './pane-across-bar.js';
 import { ViewBodies } from './view-bodies.js';
 
 export interface DockTreeOptions {
@@ -133,6 +135,22 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       () => {},
     );
   };
+  // A pane as long as its content across its side (shell §2.1): its axis while its view asks and its place allows (laid
+  // out at its content's length by the style, never measured), and the length the person keeps.
+  const writeAcross = (el: HTMLElement, g: GroupNode, l: ShellLayout) => {
+    const ref = activeOf(shell, g);
+    const asks = !!ref && shell.view(ref)?.region?.across === 'content';
+    const axis = asks ? acrossAxis(l, g.id, shell.maximized.value) : undefined;
+    setAttr(el, 'data-across', axis ?? false);
+    const kept = axis && g.across !== undefined ? `${g.across}px` : '';
+    if (el.style.getPropertyValue('--msui-shell-across') !== kept) el.style.setProperty('--msui-shell-across', kept);
+    // its bar only while it fits, its orientation the axis's, its value the kept length (read again as it is focused)
+    const bar = el.querySelector<HTMLElement>(':scope > [data-group] > [data-across-bar]');
+    if (!bar) return;
+    setAttr(bar, 'hidden', !axis);
+    setAttr(bar, 'aria-orientation', axis === 'width' ? 'vertical' : 'horizontal');
+    if (g.across !== undefined) setAttr(bar, 'aria-valuenow', String(g.across));
+  };
   // The last size written to each node (a write only when it changed: a drag's frames touch one node).
   const sizes = new Map<HTMLElement, number>();
   // Whether each node shows, asked once a node per write (a folded group asks its column's, a split its children's).
@@ -154,7 +172,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       const show = shows(n) && !away(n);
       if (el) {
         showNode(el, n, show);
-        setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && foldPlace(l, n.id)?.kind === 'header');
+        setAttr(el, 'data-folded', n.kind === 'group' && foldedToHeader(l, n.id));
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
         setAttr(el, 'data-toward', (n.kind === 'group' && toward) || false);
@@ -171,6 +189,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
         }
       }
       if (n.kind === 'group') groups.get(n.id)?.scope.setActive(show && !covered);
+      if (el && n.kind === 'group' && o.leaf === 'content') writeAcross(el, n, l);
       if (n.kind !== 'split') return;
       const f = flexIndex(ix, n, o.leaf, shows, away);
       const main = n.children.findIndex(containsMain);
@@ -272,23 +291,33 @@ export function nodeShows(
     if (!l.rail && ix.rightGroups.has(n.id)) return false;
     // What a folded group draws (shell §3.3): an edge container folded whole draws none of its groups here (the right
     // column folds into the rail, the left to its strip, the bottom group to one button); a lower group folded on its
-    // own draws its header.
+    // own draws its header; a head rested alone (§2, Folds) its header at the left, nothing at the right (the rail).
     const place = foldPlace(l, n.id);
     if (!place) return true;
-    if (place.head.fold) return false;
+    if (foldsContainer(place.head, place.home)) return false;
+    if (place.head.id === n.id && n.fold && place.home === 'right') return false;
     return place.home === 'bottom' || !columnFolded(l, place.home, (g) => !g.fold && hasShown(shell, g));
   }
   for (const c of n.children) if (shows(c)) return true;
   return false;
 }
 
-/** Whether two trees read the same to `applyState`: nodes, order, direction, sizes, folds, views (not the active one). */
+/**
+ * Whether two trees read the same to `applyState`: nodes, order, direction, sizes, folds, views and the active one (a
+ * pane's length across follows its view: shell §2.1).
+ */
 export function sameTree(a: LayoutNode, b: LayoutNode): boolean {
   if (a === b) return true;
   if (a.kind !== b.kind || a.id !== b.id) return false;
   if (a.kind === 'group') {
     const g = b as GroupNode;
-    return a.size === g.size && a.fold?.by === g.fold?.by && sameList(a.views, g.views);
+    return (
+      a.size === g.size &&
+      a.across === g.across &&
+      a.active === g.active &&
+      a.fold?.by === g.fold?.by &&
+      sameList(a.views, g.views)
+    );
   }
   if (a.kind === 'split') {
     const s = b as SplitNode;
@@ -524,7 +553,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   const folds = derive(shell.layout, (l) => {
     const place = foldPlace(l, id);
     // folded to its header: the button unfolds it
-    return place?.kind === 'header' && isFolded(l, id) ? 'chevron-up' : foldIcon(place);
+    return foldedToHeader(l, id) ? 'chevron-up' : foldIcon(place);
   });
   const state = derive(
     [node, isRail, folds, shell.absent, shell.views, shell.hiddenViews],
@@ -535,7 +564,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   // Its body shows unless the group itself is folded to its header (shell §3.3, as `data-folded`); a group folded whole
   // (to its edge, into the rail), or under a folded column, keeps its body shown while its node slides out, and the
   // hidden node pauses it.
-  const open = derive([node, shell.layout], (g, l) => !(g?.fold && foldPlace(l, id)?.kind === 'header'));
+  const open = derive([node, shell.layout], (g, l) => !(g?.fold && foldedToHeader(l, id)));
   // The frame is made anew when what its header shows changes (a fold's icon, the tabs): the focus that was in it goes
   // to the new header (dom §7): to its fold button when it was on the old one (the press that folded or unfolded it),
   // else to its selected tab, else its fold button.
@@ -619,7 +648,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
 function toFoldedButton(group: HTMLElement, shell: ShellModel, id: string, ref: ViewRef): void {
   const l = shell.layout.value;
   const place = foldPlace(l, id);
-  if (!isFolded(l, id) || !place || place.kind === 'header') return;
+  if (!isFolded(l, id) || !place || place.kind === 'header' || foldedToHeader(l, id)) return;
   flush();
   const root = group.closest('[data-msui-shell]');
   if (!root) return;
@@ -652,6 +681,7 @@ export function PaneGroupView(props: { shell: ShellModel; id: string; bodies: Vi
   const key = derive(state, (s) => `${s.active}|${s.views.join(',')}`);
   return (
     <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
+      <AcrossBar shell={shell} id={id} />
       <Show when={key}>
         {() => {
           const s = state.value;

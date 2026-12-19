@@ -12,6 +12,7 @@ import {
   regionHas,
   resizeNode,
   type ShellLayout,
+  setAcross,
   setSizes,
   type ViewRef,
 } from './layout.js';
@@ -120,6 +121,11 @@ export class RegionSizing {
     return () => {
       if (this.#fitters.get(ref) === fit) this.#fitters.delete(ref);
     };
+  }
+
+  /** A pane's kept length across its side (`setAcross`); none: it fits its content again. */
+  resizeAcross(groupId: string, px: number | undefined): void {
+    this.#host.setLayout(setAcross(this.#host.layout.value, groupId, px));
   }
 
   resize(nodeId: string, size: number): void {
