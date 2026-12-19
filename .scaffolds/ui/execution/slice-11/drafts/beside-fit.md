@@ -48,8 +48,8 @@ content's: under `over` docking the content shows there and takes the pointer.
 
 ### B2. Its size along the side, its splitter, the person
 
-- **Along its side nothing changes**: `region.size`, its splitter (on the side toward the content, the whole side's
-  length, as now: the pane's width is resized from any height), Move to, the pane's menu, maximize, linked panes.
+- **Along its side nothing changes**: `region.size`, its splitter (on the frame's edge toward the content, as long as
+  the frame: below it the content is not crossed by a bar), Move to, the pane's menu, maximize, linked panes.
 - **The person keeps a length across** (as a band's: a drag on the frame's free end, its `separator`, 16 px a step, 64
   with Shift; from one header and a row, up to the side's length), one undo step, kept by the layout's sizes; a
   double-click on it fits it again. Why: a fitted length the person cannot change is a size forced on them; the band's
