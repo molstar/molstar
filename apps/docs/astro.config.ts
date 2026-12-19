@@ -59,6 +59,14 @@ export default defineConfig({
           label: 'v6',
           items: [
             { slug: 'v6', label: 'Introduction' },
+            { slug: 'v6/getting-started', label: 'Getting started' },
+            { slug: 'v6/plugin-composition', label: 'Plugin composition' },
+            { slug: 'v6/migrating-from-v5', label: 'Migrating from v5' },
+            { slug: 'v6/struct-and-seq', label: 'Struct* and Seq*' },
+            { slug: 'v6/mvs-and-query-language', label: 'MolViewSpec and query language' },
+            { slug: 'v6/headless', label: 'Headless and command line' },
+            { slug: 'v6/servers', label: 'Servers' },
+            { slug: 'v6/contributing', label: 'Contributing' },
             {
               label: 'Graphics',
               items: [

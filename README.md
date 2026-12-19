@@ -42,8 +42,8 @@ The v6 prototype separates code into pnpm workspace packages:
 - `distributions/molstar/` assembles the classic and browser ESM distribution.
 - `smoke/` checks isolated package consumers and browser rendering.
 
-See the [workspace guide](.v6/plans/workspace-usage.md) for package APIs, ESM consumption, versioning, commands and the
-[implementation plan](.v6/plans/workspace-prototype.md).
+See [getting started](apps/docs/src/content/docs/v6/getting-started.md) for the packages and ESM consumption, and the
+[contributing guide](apps/docs/src/content/docs/v6/contributing.md) for versioning and commands.
 
 ## Previous Work
 
@@ -81,7 +81,7 @@ use `pnpm native:run -- pnpm --dir smoke smoke:headless`.
 
 Serve `distributions/molstar/` to access `build/viewer/` and `build/mvs-stories/`. Browser ESM entry points are under
 `build/esm/`. Use `node scripts/clean.js --all` for a clean rebuild. Detailed commands and code ownership are in the
-[workspace guide](.v6/plans/workspace-usage.md).
+[contributing guide](apps/docs/src/content/docs/v6/contributing.md).
 
 Code generators are compiled under their owning `cli/<name>/lib/` directories. For example:
 
