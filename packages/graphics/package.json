@@ -37,6 +37,7 @@
     "./gl/compute/marching-cubes/_test/*": null,
     "./gl/webgl/_test/*": null,
     "./props/computed/representations/_test/*": null,
+    "./props/sequence/themes/_test/*": null,
     "./repr/_test/*": null,
     "./repr/particles/representation/_test/*": null,
     "./repr/shape/_test/*": null,
