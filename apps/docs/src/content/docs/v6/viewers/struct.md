@@ -20,8 +20,8 @@ them.
 | `@molstar/struct-plugin` | the headless plugin: features, every action a command with undo, `plugin.api`, the log |
 | `@molstar/struct-viewer` | the default UI over the plugin, and the ways a page embeds it                          |
 
-Try the [Struct\* viewer](/struct-viewer/beta/). It reads the v5 Viewer's URL parameters (`?pdb=1cbs`,
-`?snapshot-url=...`), so a v5 link opens in it.
+Try the [Struct\* viewer](https://molstar.org/struct-viewer/beta/). It reads the v5 Viewer's URL parameters
+(`?pdb=1cbs`, `?snapshot-url=...`), so a v5 link opens in it.
 
 ## Embedding Struct\*
 
@@ -62,5 +62,5 @@ defineStructViewerElement();
 The viewer fills the element it is given, and several viewers on one page each have their own plugin. A host can also
 skip the viewer and draw its own UI over the plugin (`createStructPlugin` from `@molstar/struct-plugin`).
 
-The full documentation (concepts, features, extending, embedding, performance) is in the [UI Storybook](/ui-storybook/),
-under **Struct\* › Viewer › Docs**.
+The full documentation (concepts, features, extending, embedding, performance) is in the
+[UI Storybook](https://molstar.org/ui-storybook/), under **Struct\* › Viewer › Docs**.

@@ -27,4 +27,4 @@ npm install @molstar/seq-viewer@dev
 ```
 
 Seq\*'s documentation (the language, its building blocks, sources, rendering, syncing with a structure viewer) and live
-examples are in the [UI Storybook](/ui-storybook/), under **Seq\***.
+examples are in the [UI Storybook](https://molstar.org/ui-storybook/), under **Seq\***.

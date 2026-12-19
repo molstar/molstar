@@ -72,7 +72,7 @@ export default defineConfig({
               items: [
                 { slug: 'v6/viewers/struct', label: 'Struct*' },
                 { slug: 'v6/viewers/seq', label: 'Seq*' },
-                { label: 'UI Storybook', link: '/ui-storybook/', attrs: { target: '_blank' } },
+                { label: 'UI Storybook', link: 'https://molstar.org/ui-storybook/', attrs: { target: '_blank' } },
               ],
             },
             {
