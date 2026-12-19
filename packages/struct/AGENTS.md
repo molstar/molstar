@@ -1,9 +1,10 @@
 # Struct\*: packages/struct
 
 Struct\* is the structure module (**beta** until people have tested it: the app's `viewerSpec.badge`, the docs' first
-page and the changelog say so): a headless plugin over the Mol\* engine, its default UI and the app that composes them.
-Its development scaffold is [.scaffolds/struct](../../.scaffolds/struct/AGENTS.md) (agent context, never cited by code:
-code and specs cite the packages' `_spec/` sections).
+page and the changelog say so): a headless plugin over the Mol\* engine (`@molstar/engine`), its default UI and the app
+that composes them. What only Struct\* needs goes in `@molstar/struct-plugin`, not into the engine, which the classic UI
+shares until v7 reconciles the two. Its development scaffold is [.scaffolds/struct](../../.scaffolds/struct/AGENTS.md)
+(agent context, never cited by code: code and specs cite the packages' `_spec/` sections).
 
 | Package                             | What                                                                                                                                                                     |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
