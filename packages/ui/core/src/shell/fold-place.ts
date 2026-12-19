@@ -12,6 +12,16 @@ import { layoutIndex } from './layout-index.js';
 import type { GroupNode, Home, LayoutNode, ShellLayout } from './layout-types.js';
 
 /**
+ * Whether an edge container's head folds the container whole (shell §2, Folds): the person's fold and the shell's do;
+ * a side column's head its part rested folds alone (a rest is its group's own), the bottom's head with any fold (it is
+ * its container's one foldable group).
+ */
+export function foldsContainer(head: GroupNode | undefined, home: Home): boolean {
+  const f = head?.fold;
+  return !!f && (home === 'bottom' || f.by !== 'part');
+}
+
+/**
  * How a folded group draws (shell §3.3): `edge`, the column at a side folded whole (the left one to its strip, the right
  * one into the rail); `button`, the bottom group folded to one button; `header`, a lower group in a side column to its
  * 32 px header.

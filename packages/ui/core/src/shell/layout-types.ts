@@ -13,11 +13,13 @@ export type ViewRef = string;
 export const LayoutVersion = 2;
 
 /**
- * A group folded (shell §2, D2): by the person (it unfolds on their explicit act or a `reveal`), or by its part (the
- * app's: it had nothing to show; it unfolds when its content comes back, and at every explicit act).
+ * A group folded (shell §2, Folds): by the person (it unfolds on their explicit act or a `reveal`), by its part (the
+ * app's rest: it had nothing to show; it unfolds when its content comes back, and at every explicit act), or by the
+ * shell (the crowded rule's, for the main area's room: unfolded by the rule once there is room, never saved). A side
+ * column's head folded by the person or the shell folds the column; rested by its part, it folds alone.
  */
 export interface GroupFold {
-  readonly by: 'person' | 'part';
+  readonly by: 'person' | 'part' | 'shell';
 }
 
 /** A group: views shown one at a time, a strip to switch them. */

@@ -81,6 +81,14 @@ it. An app keeps its content, its tools, its views, its words and where it store
   content came back) and at every explicit act. Why: a part that unfolds itself under the person's hand after they
   folded it moves the layout without a gesture of theirs; one that waits for the person after it only rested hides
   what came back.
+- **How far a fold reaches, by who made it**. A rest is its group's own: a side column's head the part
+  rested folds alone, the groups under it open (the left head to its header, the right head to the rail, which is its
+  strip, so nothing is drawn twice). The person's fold of a head folds the column, as does the shell's own fold for the
+  main area's room (`{ by: 'shell' }`, the crowded rule's: never saved, never unfolded by an app's `wake`). A column
+  with nothing open folds whole. Why: a rest says a part has nothing to show now, true of its group and not of the
+  groups under it; an app with a mode that quiets one part kept a head open to keep the part under it. The person's
+  fold of a rested head over an open group becomes theirs, and the column folds. Rejected: an option on the call
+  (`rest(group, { alone })`): a rest that folds groups with something to show is never what a part means.
 - **Operations** (named for what happens): `fold(group)` (by the person; from open only); `unfold(group, ref?)` (shows
   `ref` in it, unfolding its column too when the group is under a folded one); `rest(group)` and `wake(group)` (the
   part's own); `reveal(ref)` (an action needs this view: it comes back if hidden, its group unfolds whoever folded it,

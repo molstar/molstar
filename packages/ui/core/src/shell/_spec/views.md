@@ -154,12 +154,15 @@ keeps its state (a canvas is not rebuilt).
   sum of its views' badges, their titles in its tip and name ("Output · Notes, 4"); a press unfolds it on the view it
   showed last; where: `bottomFold` `rail` (the rail's foot; the handle when no rail shows) or `handle` (`BottomHandle`:
   a tab at the main area's bottom edge, 8 px in from the group's start, raised as the stage's pills); the main area at
-  full height. **A lower group** folded on its own shows its 32 px header inside its column (its tabs, ✕ and its unfold
-  button); a press on the header's own part unfolds it; its body is hidden and paused by its frame's kept part (`Kept`,
-  dom §1; made when the group first unfolds, if it started folded), and the focus in the group as it folds or unfolds
-  goes to the new header's fold button (the press's), else its selected tab (dom §7). Desktop only (compact has the
-  sheet). Why: a strip beside the rail repeated its buttons, a band across the main area took its room (gate 0b, the
-  authors).
+  full height. **A head its part rested alone** (§2, Folds: the column open under it): the left column's shows its 32 px
+  header at the column's top, as a lower group folded on its own; the right column's draws nothing in the column (the
+  rail is its strip: its views keep their buttons there, none selected; a press on one unfolds it); the lower groups
+  take the column's height, the column's width unchanged. **A lower group** folded on its own shows its 32 px header
+  inside its column (its tabs, ✕ and its unfold button); a press on the header's own part unfolds it; its body is hidden
+  and paused by its frame's kept part (`Kept`, dom §1; made when the group first unfolds, if it started folded), and the
+  focus in the group as it folds or unfolds goes to the new header's fold button (the press's), else its selected tab
+  (dom §7). Desktop only (compact has the sheet). Why: a strip beside the rail repeated its buttons, a band across the
+  main area took its room (gate 0b, the authors).
 - **A kept body goes back to the frame it was taken from** (`ViewBodies`): a frame in a paused group (folded) does not
   follow the layout, so a pane can take the view's body meanwhile; when that pane lets go, the body returns to the frame
   still there (a mark holds its place). Why: a view moved back into a folded group after a restore showed its header
@@ -194,12 +197,12 @@ keeps its state (a canvas is not rebuilt).
   no room. Never while one column alone takes its size (narrower is compact's, §3.7), and only in the desktop mode
   (`mode` `desktop`: not compact, below `compactWidth`, nor embedded). **Whose fold**: caused by the person's own act (a
   third column opened at a crowded width), the person's (`by: 'person'`), part of that act's one undo step, unfolded by
-  hand only; caused by anything else (a narrower shell, `setWidth`; an app's write), the shell's: a rest (`by: 'part'`)
-  that adds no undo step, is never saved (`save` and the undo steps keep the column open: `RegionSizing.persisted`) and
-  unfolds by itself once the width gives it room again, as a rested part wakes (§2, Folds). Why fold rather than
-  squeeze: under its least a column cuts what it shows, and under `MinMainSize` the content is no longer the
-  centrepiece. Why the shell's own fold: a moment's narrow width (a page still laying out) must not fold a panel for
-  good.
+  hand only; caused by anything else (a narrower shell, `setWidth`; an app's write), the shell's (`by: 'shell'`: a fold
+  of the column's head that folds it whole, never unfolded by an app's `wake`) that adds no undo step, is never saved
+  (`save` and the undo steps keep the column open: `RegionSizing.persisted`) and unfolds by itself once the width gives
+  it room again, (§2, Folds). Why fold rather than squeeze: under its least a column cuts what it shows, and under
+  `MinMainSize` the content is no longer the centrepiece. Why the shell's own fold: a moment's narrow width (a page
+  still laying out) must not fold a panel for good.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
   (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by along the axis: a

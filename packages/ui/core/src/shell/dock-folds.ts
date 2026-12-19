@@ -12,7 +12,7 @@
 
 import { DomHost } from '../dom/index.js';
 import type { DockBoxes } from './dock-targets.js';
-import { foldPlace, isFolded } from './folds.js';
+import { foldPlace, foldsContainer, isFolded } from './folds.js';
 import { findGroup, type GroupFold, type Rect, railGroup } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -112,19 +112,21 @@ export class DockFolds {
     // counts as folded, and the person's fold folds only an open one).
     const found: Found[] = [];
     if (g.fold) found.push({ id, by: g.fold.by });
-    const head = foldPlace(l, id)?.head;
-    if (head && head.id !== id && head.fold) found.push({ id: head.id, by: head.fold.by });
+    const place = foldPlace(l, id);
+    const head = place?.head;
+    if (place && head?.fold && head.id !== id && foldsContainer(head, place.home))
+      found.push({ id: head.id, by: head.fold.by });
     this.#opened.push({ id, found, at });
     this.#step ??= this.#shell.layoutStep();
     this.#shell.unfold(id);
     this.#changed();
   }
 
-  /** The folds a part had, back: the person's as the person's, the part's as the part's. */
+  /** The folds a part had, back: the person's as the person's, the part's as the part's; the shell's is its rule's. */
   #refold(o: Opened): void {
     for (const f of o.found) {
       if (f.by === 'part') this.#shell.rest(f.id);
-      else this.#shell.fold(f.id);
+      else if (f.by === 'person') this.#shell.fold(f.id);
     }
   }
 

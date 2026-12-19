@@ -21,6 +21,7 @@ import {
   type ShellLayout,
   stacked,
 } from '../layout.js';
+import { isFolded } from '../folds.js';
 import { shellCommands } from '../shell-commands.js';
 import { DefaultShellLabels } from '../shell-labels.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
@@ -213,10 +214,13 @@ describe('ShellModel', () => {
     };
     const s = make();
     expect(s.move('files', { kind: 'edge', home: 'right' }, { by: 'person' })).toBeUndefined();
-    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    // the rail's group stays rested (a rest is its group's own: shell §2, Folds), Files' group open under it
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'part' });
     expect(findView(s.layout.value, 'files')!.group.fold).toBeUndefined();
+    expect(isFolded(s.layout.value, findView(s.layout.value, 'files')!.group.id)).toBe(false);
     // a split below the rail's group, the column folded by the person
     s.fold(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
     expect(s.move('notes', { kind: 'split', node: RightGroup, side: 'bottom' }, { by: 'person' })).toBeUndefined();
     expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     // the app's move keeps the fold

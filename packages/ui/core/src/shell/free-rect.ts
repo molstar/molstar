@@ -23,6 +23,7 @@ import {
   type SplitNode,
   type ViewRef,
 } from './layout.js';
+import { foldsContainer } from './fold-place.js';
 import { type Docking, type Insets, type ShellMode, type ShellViewDef, UnmeasuredArea } from './shell-types.js';
 import { type BandGeometry, type BandStates, bandGeometry, insetRect, NoBands, sameBands } from './bands.js';
 
@@ -103,8 +104,8 @@ function headOf(c: LayoutNode | undefined, home: Home): GroupNode | undefined {
 }
 
 /**
- * Whether an edge container draws in the tree (`nodeShows` over its groups): a side column unless its head is folded or
- * none of its groups is open (the right one not while the rail is hidden); the bottom unless every group that shows is
+ * Whether an edge container draws in the tree (`nodeShows` over its groups): a side column unless its head is folded
+ * whole (the person's fold or the shell's) or none of its groups is open (the right one not while the rail is hidden); the bottom unless every group that shows is
  * its folded head.
  */
 export function containerShows(
@@ -116,7 +117,7 @@ export function containerShows(
   const head = headOf(c, home);
   if (home === 'bottom') return anyShownBut(c, head?.fold ? head : undefined, groupShows);
   if (home === 'right' && !l.rail) return false;
-  return !head?.fold && anyOpen(c, groupShows);
+  return !foldsContainer(head, home) && anyOpen(c, groupShows);
 }
 
 /** Whether a container has a group with a view that shows (its folded part draws buttons). */
