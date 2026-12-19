@@ -18,6 +18,26 @@ and `molstar` without a tag is still 5.x. Pin the exact version when you want bu
 The packages are ES modules with TypeScript declarations. Node 22.13 or later is required for Node use and for tooling.
 `@molstar/plugin-ui` needs `react` and `react-dom` as peers.
 
+### TypeScript and WebGPU
+
+The declarations of `@molstar/graphics` use the WebGPU types (`GPUDevice`, `GPUTexture`, …). TypeScript 7 has them built
+in; TypeScript 5 does not, so a project that type-checks libraries (`skipLibCheck: false`) reports
+`Cannot find name 'GPUDevice'`. Install the types:
+
+```sh
+npm install -D @webgpu/types
+```
+
+and reference them once, in a `.d.ts` file the project includes:
+
+```ts
+/// <reference types="@webgpu/types" />
+```
+
+Or list them in `compilerOptions.types`; that list replaces the automatic `@types` loading, so it also names `webxr`
+(installed with `@molstar/graphics`) and `node`: `"types": ["@webgpu/types", "webxr", "node"]`. With
+`skipLibCheck: true` no setup is needed.
+
 ## The packages
 
 The library is in layers, each depending only on the ones to its right:
