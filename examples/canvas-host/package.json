@@ -15,10 +15,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {

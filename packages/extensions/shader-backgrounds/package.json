@@ -1,9 +1,14 @@
 {
   "name": "@molstar/shader-backgrounds-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* shader-backgrounds-extension: backgrounds drawn by a fragment shader, a choice of presets (an app adds its own), live, with the time, the pointer and the camera as inputs",
+  "description": "Mol* extension for canvas backgrounds drawn by a fragment shader, with presets",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/shader-backgrounds"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -31,14 +36,27 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/plugin": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/plugin": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

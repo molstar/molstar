@@ -1,9 +1,14 @@
 {
   "name": "@molstar/query-language",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "MolQL expression builders, query-language parsers, transpilers, and validation",
+  "description": "MolScript for Mol*: expression builders, parsers, validation, and PyMOL, VMD and Jmol transpilers",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/query-language"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -28,12 +33,20 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*"
+    "@molstar/core": "workspace:^",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

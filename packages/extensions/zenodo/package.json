@@ -1,9 +1,14 @@
 {
   "name": "@molstar/zenodo-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* zenodo-extension",
+  "description": "Mol* extension that imports a Zenodo record's files into the plugin",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/zenodo"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -47,17 +52,44 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/struct-plugin": "workspace:*",
-    "@molstar/struct-viewer": "workspace:*",
-    "@molstar/ui": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  },
+  "peerDependenciesMeta": {
+    "@molstar/struct-plugin": {
+      "optional": true
+    },
+    "@molstar/struct-viewer": {
+      "optional": true
+    },
+    "@molstar/ui": {
+      "optional": true
+    }
   }
 }

@@ -1,9 +1,14 @@
 {
   "name": "@molstar/viewer",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* viewer",
+  "description": "The Mol* Viewer app: the classic viewer and its Viewer API for embedding in web pages",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "apps/viewer"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -33,39 +38,41 @@
     "dev": "node ../../scripts/esbuild/app.mjs apps/viewer --dev"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/query-language": "workspace:*",
-    "@molstar/mvs": "workspace:*",
-    "@molstar/plugin-extension": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/anvil-extension": "workspace:*",
-    "@molstar/assembly-symmetry-extension": "workspace:*",
-    "@molstar/backgrounds-extension": "workspace:*",
-    "@molstar/debug-helpers-extension": "workspace:*",
-    "@molstar/dnatco-extension": "workspace:*",
-    "@molstar/g3d-extension": "workspace:*",
-    "@molstar/geo-export-extension": "workspace:*",
-    "@molstar/model-archive-extension": "workspace:*",
-    "@molstar/model-export-extension": "workspace:*",
-    "@molstar/video-export-extension": "workspace:*",
-    "@molstar/pdbe-extension": "workspace:*",
-    "@molstar/rcsb-extension": "workspace:*",
-    "@molstar/sb-ncbr-extension": "workspace:*",
-    "@molstar/screen-effects-extension": "workspace:*",
-    "@molstar/shader-backgrounds-extension": "workspace:*",
-    "@molstar/wwpdb-extension": "workspace:*",
-    "@molstar/zenodo-extension": "workspace:*",
-    "@molstar/mvs-builder": "workspace:*",
-    "@molstar/kinemage-extension": "workspace:*"
+    "@molstar/anvil-extension": "workspace:^",
+    "@molstar/assembly-symmetry-extension": "workspace:^",
+    "@molstar/backgrounds-extension": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/debug-helpers-extension": "workspace:^",
+    "@molstar/dnatco-extension": "workspace:^",
+    "@molstar/g3d-extension": "workspace:^",
+    "@molstar/geo-export-extension": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/kinemage-extension": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/model-archive-extension": "workspace:^",
+    "@molstar/model-export-extension": "workspace:^",
+    "@molstar/mvs": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/pdbe-extension": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-extension": "workspace:^",
+    "@molstar/plugin-headless": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/query-language": "workspace:^",
+    "@molstar/rcsb-extension": "workspace:^",
+    "@molstar/sb-ncbr-extension": "workspace:^",
+    "@molstar/screen-effects-extension": "workspace:^",
+    "@molstar/shader-backgrounds-extension": "workspace:^",
+    "@molstar/video-export-extension": "workspace:^",
+    "@molstar/wwpdb-extension": "workspace:^",
+    "@molstar/zenodo-extension": "workspace:^",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "molstar": {
     "entry": "src/index.ts",
@@ -80,5 +87,13 @@
       "webgl": "webgl",
       "webgpu": "webgpu"
     }
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

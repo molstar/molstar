@@ -1,11 +1,15 @@
 {
   "name": "@molstar/seq-viewer",
-  "version": "6.0.0-dev.0",
-  "private": true,
+  "version": "6.0.0-dev.1",
   "type": "module",
   "sideEffects": false,
-  "description": "Seq*: the sequence viewer: DOM-free models, the Canvas2D and SVG backends, the default UI on @molstar/ui",
+  "description": "Seq*: the sequence viewer with DOM-free models, Canvas2D and SVG backends, and a default UI",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/seq/viewer"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -55,15 +59,23 @@
     "typecheck:test": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "@molstar/core": "workspace:*",
-    "@molstar/seq-core": "workspace:*",
-    "@molstar/ui": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/seq-core": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

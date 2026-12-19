@@ -1,9 +1,14 @@
 {
   "name": "@molstar/plugin",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* plugin",
+  "description": "Mol* plugin runtime: the plugin context, state, behaviors, builders and the default registry and spec",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/plugin/core"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -51,20 +56,28 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "rxjs": "catalog:",
-    "immutable": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/query-language": "workspace:^",
     "@types/webxr": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/query-language": "workspace:*",
-    "@molstar/io": "workspace:*"
+    "immutable": "catalog:",
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "typescript": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

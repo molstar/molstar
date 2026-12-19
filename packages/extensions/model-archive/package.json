@@ -1,9 +1,14 @@
 {
   "name": "@molstar/model-archive-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* model-archive-extension",
+  "description": "Mol* extension for Model Archive quality: pLDDT and QMEAN themes and predicted aligned error",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/model-archive"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -44,29 +49,57 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "rxjs": "catalog:",
     "@types/react": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/query-language": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/struct-plugin": "workspace:*",
-    "@molstar/struct-viewer": "workspace:*",
-    "@molstar/ui": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/test-harness": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "react": ">=16.14.0"
   },
-  "peerDependenciesMeta": {}
+  "peerDependenciesMeta": {
+    "@molstar/struct-plugin": {
+      "optional": true
+    },
+    "@molstar/struct-viewer": {
+      "optional": true
+    },
+    "@molstar/ui": {
+      "optional": true
+    }
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  }
 }

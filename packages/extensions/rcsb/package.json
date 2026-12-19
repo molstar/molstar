@@ -1,9 +1,14 @@
 {
   "name": "@molstar/rcsb-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* rcsb-extension",
+  "description": "RCSB PDB integration for the Mol* plugin: the wwPDB validation report through RCSB",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/rcsb"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -36,17 +41,38 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/query-language": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/struct-plugin": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/query-language": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  },
+  "peerDependenciesMeta": {
+    "@molstar/struct-plugin": {
+      "optional": true
+    }
   }
 }

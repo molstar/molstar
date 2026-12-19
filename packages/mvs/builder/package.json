@@ -1,9 +1,14 @@
 {
   "name": "@molstar/mvs-builder",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* mvs-builder",
+  "description": "MolViewSpec builder for Mol*: build, validate and export MVS documents without a plugin",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/mvs/builder"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -34,21 +39,29 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/query-language": "workspace:^",
+    "@types/argparse": "catalog:",
     "argparse": "catalog:",
     "fflate": "catalog:",
-    "io-ts": "catalog:",
-    "tslib": "catalog:",
-    "@types/argparse": "catalog:",
     "fp-ts": "catalog:",
-    "@molstar/query-language": "workspace:*"
+    "io-ts": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "mvs-validate": "./bin/mvs-validate.mjs",
     "mvs-print-schema": "./bin/mvs-print-schema.mjs"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

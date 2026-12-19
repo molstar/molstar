@@ -36,22 +36,23 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/volume-tools --dev"
   },
   "dependencies": {
-    "rxjs": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/volume-tools-extension": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/volume-tools-extension": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=16.14.0",

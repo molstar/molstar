@@ -1,9 +1,14 @@
 {
   "name": "@molstar/meshes-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* meshes-extension",
+  "description": "Mol* extension for mesh segmentations: a mesh CIF schema and streaming of segment meshes",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/meshes"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -25,18 +30,33 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/volseg-api-extension": "workspace:^",
     "rxjs": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/volseg-api-extension": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

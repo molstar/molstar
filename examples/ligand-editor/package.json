@@ -36,24 +36,24 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/ligand-editor --dev"
   },
   "dependencies": {
-    "rxjs": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/json-cif-extension": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/mvs": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/json-cif-extension": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/mvs": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/io": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=16.14.0",

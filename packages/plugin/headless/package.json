@@ -1,9 +1,14 @@
 {
   "name": "@molstar/plugin-headless",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* plugin-headless",
+  "description": "Mol* headless plugin: run the plugin in Node and render screenshots without a browser",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/plugin/headless"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -31,31 +36,33 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@types/node": "catalog:",
-    "tslib": "catalog:",
-    "@types/pngjs": "catalog:",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/plugin": "workspace:^",
     "@types/gl": "catalog:",
-    "rxjs": "catalog:"
+    "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/model": "workspace:*",
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/geo-export-extension": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/screen-effects-extension": "workspace:^",
+    "@molstar/shader-backgrounds-extension": "workspace:^",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "@molstar/geo-export-extension": "workspace:*",
-    "@molstar/screen-effects-extension": "workspace:*",
-    "@molstar/shader-backgrounds-extension": "workspace:*",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "gl": ">=6 <9",
-    "webgpu": ">=0.6 <0.7",
     "canvas": "^2.11.2",
+    "gl": ">=6 <9",
+    "jpeg-js": "^0.4.4",
     "pngjs": "^6.0.0",
-    "jpeg-js": "^0.4.4"
+    "webgpu": ">=0.6 <0.7"
   },
   "peerDependenciesMeta": {
     "gl": {
@@ -73,5 +80,13 @@
     "jpeg-js": {
       "optional": true
     }
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

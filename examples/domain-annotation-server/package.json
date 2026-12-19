@@ -25,16 +25,16 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "express": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
     "@types/express": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*"
+    "express": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "molstar": {
     "platform": "node",

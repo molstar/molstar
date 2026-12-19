@@ -14,7 +14,7 @@
     "smoke:video": "node ./video/run.mjs"
   },
   "dependencies": {
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*"
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^"
   }
 }

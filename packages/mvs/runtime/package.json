@@ -1,9 +1,14 @@
 {
   "name": "@molstar/mvs",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* mvs",
+  "description": "MolViewSpec runtime for Mol*: load MVSJ and MVSX documents into a plugin as state snapshots",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/mvs/runtime"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -33,20 +38,28 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "io-ts": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/query-language": "workspace:^",
     "fp-ts": "catalog:",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/mvs-builder": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/query-language": "workspace:*"
+    "io-ts": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

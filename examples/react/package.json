@@ -31,22 +31,26 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/react --dev"
   },
   "dependencies": {
-    "rxjs": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/mvs": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-extension": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/query-language": "workspace:^",
+    "@molstar/viewer": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/plugin-extension": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/viewer": "workspace:*",
-    "@molstar/mvs": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=16.14.0",

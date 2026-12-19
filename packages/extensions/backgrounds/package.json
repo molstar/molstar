@@ -1,9 +1,14 @@
 {
   "name": "@molstar/backgrounds-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* backgrounds-extension",
+  "description": "Mol* extension that adds background styles: gradients, images and skyboxes",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/backgrounds"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -39,14 +44,32 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/struct-plugin": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  },
+  "peerDependenciesMeta": {
+    "@molstar/struct-plugin": {
+      "optional": true
+    }
   }
 }

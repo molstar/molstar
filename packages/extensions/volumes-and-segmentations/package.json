@@ -1,9 +1,14 @@
 {
   "name": "@molstar/volumes-and-segmentations-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* volumes-and-segmentations-extension",
+  "description": "Mol* extension for volumes and segmentations (VolSeg) entries and their UI",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/volumes-and-segmentations"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -36,24 +41,40 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "rxjs": "catalog:",
+    "@molstar/meshes-extension": "workspace:^",
+    "@molstar/volseg-api-extension": "workspace:^",
     "@types/react": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/meshes-extension": "workspace:*",
-    "@molstar/volseg-api-extension": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
     "react": ">=16.14.0"
   },
-  "peerDependenciesMeta": {}
+  "peerDependenciesMeta": {},
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  }
 }

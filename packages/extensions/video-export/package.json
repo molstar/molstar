@@ -1,9 +1,14 @@
 {
   "name": "@molstar/video-export-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* video-export-extension",
+  "description": "Mol* extension that renders an animation frame by frame and encodes it as a video",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/video-export"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -46,23 +51,52 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "rxjs": "catalog:",
     "h264-mp4-encoder": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin-headless": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
     "mediabunny": "catalog:",
-    "@molstar/struct-plugin": "workspace:*",
-    "@molstar/struct-viewer": "workspace:*",
-    "@molstar/ui": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-headless": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/test-harness": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-headless": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  },
+  "peerDependenciesMeta": {
+    "@molstar/struct-plugin": {
+      "optional": true
+    },
+    "@molstar/struct-viewer": {
+      "optional": true
+    },
+    "@molstar/ui": {
+      "optional": true
+    }
   }
 }

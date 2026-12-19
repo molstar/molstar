@@ -1,9 +1,14 @@
 {
   "name": "@molstar/ui",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* UI runtime: a JSX DOM runtime on Mol* core's reactive states",
+  "description": "Mol* shared UI: a JSX DOM runtime on core's reactive states, the shell, the stage and components",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/ui"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -557,8 +562,8 @@
     "icons:check": "node scripts/icons.mjs --check"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*"
+    "@molstar/core": "workspace:^",
+    "tslib": "catalog:"
   },
   "peerDependencies": {
     "react": ">=18.0.0"
@@ -569,21 +574,29 @@
     }
   },
   "devDependencies": {
-    "typescript": "catalog:",
-    "@types/node": "catalog:",
-    "@types/webxr": "catalog:",
-    "@molstar/test-harness": "workspace:*",
-    "vitest": "catalog:",
+    "@molstar/test-harness": "workspace:^",
     "@storybook/addon-docs": "catalog:",
     "@storybook/web-components-vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/webxr": "catalog:",
+    "axe-core": "catalog:",
     "lightningcss": "catalog:",
     "lucide-static": "catalog:",
-    "@types/react": "catalog:",
+    "playwright": "catalog:",
+    "preact": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "preact": "catalog:",
-    "axe-core": "catalog:",
-    "playwright": "catalog:",
-    "vite": "catalog:"
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

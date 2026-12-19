@@ -508,26 +508,26 @@
       "name": "@molstar/seq-core",
       "path": "packages/seq/core",
       "kind": "library",
-      "private": true,
+      "private": false,
       "pinnedBy": ["@molstar/seq-storybook"]
     },
     {
       "name": "@molstar/struct-plugin",
       "path": "packages/struct/plugin",
       "kind": "library",
-      "private": true
+      "private": false
     },
     {
       "name": "@molstar/struct-viewer",
       "path": "packages/struct/viewer",
       "kind": "library",
-      "private": true
+      "private": false
     },
     {
       "name": "@molstar/seq-viewer",
       "path": "packages/seq/viewer",
       "kind": "library",
-      "private": true,
+      "private": false,
       "pinnedBy": ["@molstar/seq-storybook"]
     },
     {

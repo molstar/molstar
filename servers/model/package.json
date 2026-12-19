@@ -1,9 +1,14 @@
 {
   "name": "@molstar/model-server",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* model-server",
+  "description": "Mol* Model Server: serves structure data and queries over HTTP, with preprocessing tools",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "servers/model"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -28,28 +33,39 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "argparse": "catalog:",
-    "express": "catalog:",
-    "compression": "catalog:",
-    "@types/node": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/common-server": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/pdbe-extension": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/query-language": "workspace:^",
     "@types/argparse": "catalog:",
-    "@types/express": "catalog:",
     "@types/compression": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/pdbe-extension": "workspace:*",
-    "@molstar/common-server": "workspace:*"
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "argparse": "catalog:",
+    "compression": "catalog:",
+    "express": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "model-server": "./bin/model-server.mjs",
     "model-server-query": "./bin/model-server-query.mjs",
     "model-server-preprocess": "./bin/model-server-preprocess.mjs"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

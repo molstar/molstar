@@ -25,26 +25,28 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/alpha-orbitals-extension": "workspace:^",
+    "@molstar/anvil-extension": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/geo-export-extension": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/mvs": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
+    "@molstar/query-language": "workspace:^",
+    "@molstar/screen-effects-extension": "workspace:^",
+    "@molstar/video-export-extension": "workspace:^",
     "mediabunny": "catalog:",
     "rxjs": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/anvil-extension": "workspace:*",
-    "@molstar/alpha-orbitals-extension": "workspace:*",
-    "@molstar/geo-export-extension": "workspace:*",
-    "@molstar/video-export-extension": "workspace:*",
-    "@molstar/screen-effects-extension": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/mvs": "workspace:*",
-    "@molstar/mvs-builder": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/plugin-headless": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "@molstar/plugin-headless": "workspace:*"
+    "typescript": "catalog:"
   }
 }

@@ -1,9 +1,14 @@
 {
   "name": "@molstar/core",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* core",
+  "description": "Mol* core: data structures, math, tasks, reactive state and the state tree, shared by every layer",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/core"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -161,16 +166,24 @@
     "typecheck:test": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "immutable": "catalog:",
-    "rxjs": "catalog:",
-    "mutative": "catalog:",
     "@types/node": "catalog:",
+    "immutable": "catalog:",
+    "mutative": "catalog:",
+    "rxjs": "catalog:",
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "@molstar/test-harness": "workspace:*"
+    "typescript": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

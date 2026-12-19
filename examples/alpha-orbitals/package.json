@@ -36,21 +36,22 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/alpha-orbitals --dev"
   },
   "dependencies": {
-    "rxjs": "catalog:",
+    "@molstar/alpha-orbitals-extension": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/plugin": "workspace:^",
+    "@molstar/plugin-ui": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/alpha-orbitals-extension": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react-dom": ">=16.14.0"

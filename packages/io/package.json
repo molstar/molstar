@@ -1,9 +1,14 @@
 {
   "name": "@molstar/io",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* io",
+  "description": "Mol* io: readers and writers for CIF, BinaryCIF, PDB, CCP4 and other formats, as plain data",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/io"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -32,14 +37,22 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/core": "workspace:^",
     "@types/node": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
-    "typescript": "catalog:",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }
