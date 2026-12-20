@@ -17,18 +17,9 @@ import {
   calcAnglesInto,
   calcPlaneAngle,
   closestHydrogenInto,
-  isAnyHydrogen,
 } from '../chemistry/geometry.js';
 import { type FeaturesBuilder, Features } from './features.js';
-import {
-  typeSymbol,
-  bondToElementCount,
-  bondCount,
-  formalCharge,
-  compId,
-  atomId,
-  eachBondedAtom,
-} from '../chemistry/util.js';
+import { typeSymbol, bondToElementCount, bondCount, formalCharge, compId, atomId } from '../chemistry/util.js';
 import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { ValenceModelProvider } from '../valence-model.js';
 import { degToRad } from '@molstar/core/math/misc';
@@ -59,16 +50,6 @@ function getUnitValenceModel(structure: Structure, unit: Unit.Atomic) {
   return unitValenceModel;
 }
 
-/** Whether the atom has a hydrogen: the valence model's `totalH` counts `H` only, not deuterium or tritium */
-function hasHydrogen(structure: Structure, unit: Unit.Atomic, index: StructureElement.UnitIndex, totalH: Int8Array) {
-  if (totalH[index] > 0) return true;
-  let found = false;
-  eachBondedAtom(structure, unit, index, (unitB: Unit.Atomic, indexB: StructureElement.UnitIndex) => {
-    if (isAnyHydrogen(unitB, indexB)) found = true;
-  });
-  return found;
-}
-
 /**
  * Potential hydrogen donor
  */
@@ -83,8 +64,7 @@ function addUnitHydrogenDonors(structure: Structure, unit: Unit.Atomic, builder:
       // include both nitrogen atoms in histidine due to
       // their often ambiguous protonation assignment
       isHistidineNitrogen(unit, i) ||
-      ((element === Elements.N || element === Elements.O || element === Elements.S) &&
-        hasHydrogen(structure, unit, i, totalH))
+      (totalH[i] > 0 && (element === Elements.N || element === Elements.O || element === Elements.S))
     ) {
       builder.add(FeatureType.HydrogenDonor, FeatureGroup.None, x[elements[i]], y[elements[i]], z[elements[i]], i);
     }
@@ -102,7 +82,7 @@ function addUnitWeakHydrogenDonors(structure: Structure, unit: Unit.Atomic, buil
   for (let i = 0 as StructureElement.UnitIndex, il = elements.length; i < il; ++i) {
     if (
       typeSymbol(unit, i) === Elements.C &&
-      hasHydrogen(structure, unit, i, totalH) &&
+      totalH[i] > 0 &&
       (bondToElementCount(structure, unit, i, Elements.N) > 0 ||
         bondToElementCount(structure, unit, i, Elements.O) > 0 ||
         inAromaticRingWithElectronNegativeElement(unit, i))

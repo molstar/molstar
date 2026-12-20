@@ -1,4 +1,3 @@
-## Model: hydrogen bonds for deuterated structures
+## Model: deuterium and tritium count as hydrogen in the valence model
 
-- Fix hydrogen bonds missing for neutron structures with deuterium or tritium (e.g. 3CWH): the hydrogen-bond donor test and
-  its geometry checks count bonded `D` and `T` atoms as hydrogen, so an N or O bonded to deuterium is a donor again
+- The valence model counts bonded deuterium `D` and tritium `T` as hydrogen (`totalH`, implicit hydrogens and charge), so hydrogen bonds, weak hydrogen bonds and the Valence Model tooltip work for neutron structures such as 3CWH.

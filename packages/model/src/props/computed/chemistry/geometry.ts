@@ -10,13 +10,7 @@
 import { degToRad } from '@molstar/core/math/misc';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Structure, Unit, StructureElement } from '@molstar/model/model/structure';
-import { eachBondedAtom, eachIntraBondedAtom, typeSymbol } from './util.js';
-import { getElementIdx, isHydrogen } from '@molstar/model/model/structure/structure/unit/bonds/common';
-
-/** Whether the atom is a hydrogen as the bond computation reads it: `H`, deuterium `D` or tritium `T` */
-export function isAnyHydrogen(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
-  return isHydrogen(getElementIdx(typeSymbol(unit, index)));
-}
+import { eachBondedAtom, eachIntraBondedAtom, isAnyHydrogen } from './util.js';
 
 /**
  * Numbering mostly inline with coordination number from VSEPR,
