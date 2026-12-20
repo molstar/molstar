@@ -2,14 +2,17 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Leonardo Castorina <293820770+leocastorina@users.noreply.github.com>
  */
 
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { CIF } from '@molstar/io/reader/cif';
 import { Model } from '@molstar/model/model/structure/model';
 import { BondType } from '@molstar/model/model/structure/model/types';
 import { Structure, Unit } from '@molstar/model/model/structure';
-import { trajectoryFromMmCIF } from '../mmcif.js';
+import { type MmcifFormat, trajectoryFromMmCIF } from '../mmcif.js';
 
 // Entity 1, a polymer, in chains A (ALA GLY) and B (ALA GLY SER); entity 2, a zinc ligand (ZN bonded to N1 in the
 // component dictionary), in chain C. No entity_poly_seq, so sequences come from the hierarchy.
@@ -77,6 +80,17 @@ async function model() {
 }
 
 describe('mmCIF model', () => {
+  it('releases atom coordinates when a model without chem_comp is dropped', async () => {
+    const column = await model().then((m) => new WeakRef((m.sourceData as MmcifFormat).data.db.atom_site.Cartn_x));
+
+    setFlagsFromString('--expose-gc');
+    const gc: () => void = runInNewContext('gc');
+    // A WeakRef keeps its target alive until the current job ends.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    gc();
+    expect(column.deref()).toBeUndefined();
+  });
+
   it("a polymer entity's sequence is its first chain's", async () => {
     const m = await model();
     const seq = m.sequence.byEntityKey[m.entities.getEntityIndex('1')];
