@@ -52,14 +52,14 @@ export function PLDDTConfidenceColorTheme(
       if (!Unit.isAtomic(unit)) return DefaultColor;
 
       const qualityAssessment = QualityAssessmentProvider.get(unit.model).value;
-      const metric =
-        qualityAssessment?.localMap.get(props.metricId!) ?? qualityAssessment?.local.find((m) => m.kind === 'pLDDT');
+      const metric = qualityAssessment?.localMap.get(props.metricId!) ?? qualityAssessment?.default?.pLDDT;
       let score = metric?.values.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]);
       if (typeof score !== 'number') {
         score = unit.model.atomicConformation.B_iso_or_equiv.value(element);
-      } else if (metric?.domain?.[1] === 1) {
-        // a metric in [0, 1] is scaled to the bands' 0–100
-        score *= 100;
+      } else if (metric?.domain && metric.domain[1] > metric.domain[0]) {
+        // the bands are in [0, 100]
+        const [min, max] = metric.domain;
+        score = ((score - min) / (max - min)) * 100;
       }
 
       return Color(plddtColor(score));

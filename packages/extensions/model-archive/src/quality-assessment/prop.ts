@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author tlmreact
  */
 
 import type { CifFrame } from '@molstar/io/reader/cif';
@@ -27,6 +28,8 @@ interface QualityAssessment {
   /** id -> metric info */
   localMap: Map<number, QualityAssessment.Local>;
 
+  /** default metric info of each kind */
+  default?: { pLDDT?: QualityAssessment.Local; qmean?: QualityAssessment.Local };
   /** default pLDDT metric */
   pLDDT?: Map<ResidueIndex, number>;
   /** default qmean metric */
@@ -187,11 +190,15 @@ namespace QualityAssessment {
       }
     }
 
+    const pLDDT = locals.find((m) => m.kind === 'pLDDT');
+    const qmean = locals.find((m) => m.kind === 'qmean');
+
     return {
       local: Array.from(localMetrics.values()),
       localMap: localMetrics,
-      pLDDT: locals.find((m) => m.kind === 'pLDDT')?.values,
-      qmean: locals.find((m) => m.kind === 'qmean')?.values,
+      default: { pLDDT, qmean },
+      pLDDT: pLDDT?.values,
+      qmean: qmean?.values,
 
       localMetrics: localMetricValues,
     };

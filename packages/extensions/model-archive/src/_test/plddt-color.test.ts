@@ -90,4 +90,11 @@ describe('pLDDT confidence colors', () => {
     expect(colorsOf(structure, 'params')).toEqual(Expected);
     expect(colorsOf(structure, 'defaults')).toEqual(Expected);
   });
+
+  it('a pLDDT in another domain is normalized to 0–100', async () => {
+    const structure = await getStructure('pLDDT', 10);
+    QualityAssessmentProvider.get(structure.models[0]).value!.default!.pLDDT!.domain = [0, 10];
+    expect(colorsOf(structure, 'params')).toEqual(Expected);
+    expect(colorsOf(structure, 'defaults')).toEqual(Expected);
+  });
 });
