@@ -1,10 +1,11 @@
 /**
- * Copyright (c) 2021-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Mandar Deshpande <mandar@ebi.ac.uk>
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author tlmreact
  */
 
 import { QualityAssessment, QualityAssessmentProvider } from '../prop.js';
@@ -51,10 +52,14 @@ export function PLDDTConfidenceColorTheme(
       if (!Unit.isAtomic(unit)) return DefaultColor;
 
       const qualityAssessment = QualityAssessmentProvider.get(unit.model).value;
-      const metric = qualityAssessment?.localMap.get(props.metricId!)?.values ?? qualityAssessment?.pLDDT;
-      let score = metric?.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]);
+      const metric = qualityAssessment?.localMap.get(props.metricId!) ?? qualityAssessment?.default?.pLDDT;
+      let score = metric?.values.get(unit.model.atomicHierarchy.residueAtomSegments.index[element]);
       if (typeof score !== 'number') {
         score = unit.model.atomicConformation.B_iso_or_equiv.value(element);
+      } else if (metric?.domain && metric.domain[1] > metric.domain[0]) {
+        // the bands are in [0, 100]
+        const [min, max] = metric.domain;
+        score = ((score - min) / (max - min)) * 100;
       }
 
       return Color(plddtColor(score));
