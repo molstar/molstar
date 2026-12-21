@@ -4,9 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
+ * @author Leonardo V Castorina <293820770+leocastorina@users.noreply.github.com>
  */
 
 import { Column, Table } from '@molstar/core/data/db';
+import { memoizeWeak } from '@molstar/core/util/memoize';
 import type { Model } from '@molstar/model/model/structure/model/model';
 import type { AtomicHierarchy } from '@molstar/model/model/structure/model/properties/atomic';
 import type {
@@ -27,7 +29,6 @@ import {
   SaccharidesSnfgMap,
   UnknownSaccharideComponent,
 } from '@molstar/model/model/structure/structure/carbohydrates/constants';
-import { memoize1 } from '@molstar/core/util/memoize';
 import type { BasicData } from './schema.js';
 
 export function getMissingResidues(data: BasicData): Model['properties']['missingResidues'] {
@@ -186,7 +187,8 @@ export function getSaccharideComponentMap(data: BasicData): SaccharideComponentM
   return map;
 }
 
-const getUniqueComponentNames = memoize1((data: BasicData) => {
+// Share the atom scan between the two component maps without keeping the input alive.
+const getUniqueComponentNames = memoizeWeak((data: BasicData) => {
   const uniqueNames = new Set<string>();
   const { label_comp_id, auth_comp_id } = data.atom_site;
   const comp_id = label_comp_id.isDefined ? label_comp_id : auth_comp_id;
