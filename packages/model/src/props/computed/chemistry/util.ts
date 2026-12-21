@@ -72,11 +72,6 @@ export function bondToElementCount(
   return count;
 }
 
-/** Whether the atom is a hydrogen as the bond computation reads it: `H`, deuterium `D` or tritium `T` */
-export function isAnyHydrogen(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
-  return isHydrogen(getElementIdx(typeSymbol(unit, index)));
-}
-
 /** Number of bonded hydrogens, counting deuterium and tritium as hydrogen */
 export function bondToHydrogenCount(
   structure: Structure,
@@ -85,7 +80,7 @@ export function bondToHydrogenCount(
 ): number {
   let count = 0;
   eachBondedAtom(structure, unit, index, (unitB: Unit.Atomic, indexB: StructureElement.UnitIndex) => {
-    if (isAnyHydrogen(unitB, indexB)) count += 1;
+    if (isHydrogen(getElementIdx(typeSymbol(unitB, indexB)))) count += 1;
   });
   return count;
 }

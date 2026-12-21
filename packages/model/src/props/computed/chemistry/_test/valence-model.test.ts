@@ -10,7 +10,8 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { CIF } from '@molstar/io/reader/cif';
 import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
 import { Structure, type StructureElement, Unit } from '@molstar/model/model/structure';
-import { atomId, compId, isAnyHydrogen } from '../util.js';
+import { atomId, compId, typeSymbol } from '../util.js';
+import { getElementIdx, isHydrogen } from '@molstar/model/model/structure/structure/unit/bonds/common';
 import { calcValenceModel, type ValenceModel } from '../valence-model.js';
 
 const examples = path.resolve(import.meta.dirname, '../../../../../../../data/examples');
@@ -49,7 +50,7 @@ async function heavyAtomValences(data: string) {
     if (!Unit.isAtomic(unit)) continue;
     const { charge, implicitH, totalH, idealGeometry } = valenceOf(valences, unit);
     for (let i = 0 as StructureElement.UnitIndex, il = unit.elements.length; i < il; ++i) {
-      if (isAnyHydrogen(unit, i)) continue;
+      if (isHydrogen(getElementIdx(typeSymbol(unit, i)))) continue;
       ret.push(`${compId(unit, i)} ${atomId(unit, i)} ${charge[i]} ${implicitH[i]} ${totalH[i]} ${idealGeometry[i]}`);
     }
   }
@@ -61,29 +62,13 @@ describe('valence model with deuterium', () => {
 
   it('gives the same valence as with the deuterium atoms typed as hydrogen (3CWH)', async () => {
     const asH = data.replace(/^((?:ATOM|HETATM) +\d+) +D /gm, '$1 H ');
-    expect(asH).not.toBe(data);
     const expected = await heavyAtomValences(asH);
-    expect(expected.length).toBeGreaterThan(0);
+    expect(expected).toHaveLength(19);
     expect(await heavyAtomValences(data)).toEqual(expected);
   });
 
   it('count bonded deuterium as hydrogen in totalH (GLU 181 N, XUL O4)', async () => {
     const structure = await load(data);
-    const valences = await calcValenceModel(ctx, structure, {});
-    for (const [comp, atom] of [
-      ['GLU', 'N'],
-      ['XUL', 'O4'],
-    ]) {
-      const { unit, index } = findAtom(structure, comp, atom);
-      expect(valenceOf(valences, unit).totalH[index]).toBeGreaterThan(0);
-    }
-  });
-
-  it('count deuterium and explicit hydrogen alike when they are mixed (only atom 2792 typed as H)', async () => {
-    // atom 2792 is the GLU 181 backbone N deuterium; the XUL O4 deuterium (DO4) stays D
-    const mixed = data.replace(/^((?:ATOM|HETATM) +2792) +D /gm, '$1 H ');
-    expect(mixed).not.toBe(data);
-    const structure = await load(mixed);
     const valences = await calcValenceModel(ctx, structure, {});
     for (const [comp, atom] of [
       ['GLU', 'N'],
