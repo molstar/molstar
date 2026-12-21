@@ -4,10 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
- * @author Leonardo Castorina <293820770+leocastorina@users.noreply.github.com>
+ * @author Leonardo V Castorina <293820770+leocastorina@users.noreply.github.com>
  */
 
 import { Column, Table } from '@molstar/core/data/db';
+import { memoizeWeak } from '@molstar/core/util/memoize';
 import type { Model } from '@molstar/model/model/structure/model/model';
 import type { AtomicHierarchy } from '@molstar/model/model/structure/model/properties/atomic';
 import type {
@@ -187,21 +188,15 @@ export function getSaccharideComponentMap(data: BasicData): SaccharideComponentM
 }
 
 // Share the atom scan between the two component maps without keeping the input alive.
-const componentNames = new WeakMap<BasicData, Set<string>>();
-
-function getUniqueComponentNames(data: BasicData) {
-  const cached = componentNames.get(data);
-  if (cached) return cached;
-
+const getUniqueComponentNames = memoizeWeak((data: BasicData) => {
   const uniqueNames = new Set<string>();
   const { label_comp_id, auth_comp_id } = data.atom_site;
   const comp_id = label_comp_id.isDefined ? label_comp_id : auth_comp_id;
   for (let i = 0, il = comp_id.rowCount; i < il; ++i) {
     uniqueNames.add(comp_id.value(i));
   }
-  componentNames.set(data, uniqueNames);
   return uniqueNames;
-}
+});
 
 export function getStructAsymMap(atomic: AtomicHierarchy, data?: BasicData): Model['properties']['structAsymMap'] {
   const map = new Map<string, StructAsym>();

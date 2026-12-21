@@ -2,7 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
- * @author Leonardo Castorina <293820770+leocastorina@users.noreply.github.com>
+ * @author Leonardo V Castorina <293820770+leocastorina@users.noreply.github.com>
  */
 
 import { setFlagsFromString } from 'node:v8';
