@@ -16,7 +16,8 @@
    `forms/`, given to the manager by the app. Struct\* gives it.
 4. **No barrel of core** imported (`core/util`, `core/util/color`); a lint rule keeps it for this package.
 5. **A size bound** a door: icon, button, tree, commands, form. The bounds already red on the base are set by what is measured,
-   with their reason.
+   with their reason. Then the merge checks of ui, struct and seq run the size scripts (`merge` in each `check.json`), and a
+   planted breach fails there.
 
 **Files**: `packages/ui/core` (`package.json`, `icon`, `commands`, `forms`, `_measure`), the imports in Seq\* and Struct\*.
 **Checks**: touched tests; `check edit` for ui, seq, struct; `pnpm check:workspace`; `tools/measure.mjs` against the base's numbers.
