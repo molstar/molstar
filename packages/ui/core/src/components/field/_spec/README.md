@@ -31,9 +31,10 @@ drawn as a generated one, and the one edit of every field that a press or a drag
 - **A row's note may change** (a state: a check's answer): its line is there while it has words, takes no room without,
   and describes the controls throughout. `hidden` (a value or a state) takes the row out, its control kept. `data` is
   the app's handle on it for tests (`data-*`), never a class.
-- **A choice** (`ChoiceRow`): a label and a select, an option that is out greyed with why. **Facts** (`FactList`,
-  `FactRow`): a description list on the form's columns, each value cut to one line, whole in its tooltip. Why a list of
-  its own: what is read is not a form's control, and still lines up with one.
+- **A choice** (`ChoiceRow`): a label (its `help` in it) and a select; an option that is out greyed with why
+  (`unavailable`), the whole row out (`disabled`), `several` as a field's (§4). **Facts** (`FactList`, `FactRow`): a
+  description list on the form's columns, each value cut to one line, whole in its tooltip. Why a list of its own: what
+  is read is not a form's control, and still lines up with one.
 - **A row that wraps**: a row whose control holds three number fields (`data-wide` on the control: a vector's; an
   interval's pair and a slider are narrow enough to stay) is beside its label while the form is 300 px or more, under
   it, the label whole (no cap, never cut before it wraps), when narrower; a container query on the form
@@ -69,6 +70,15 @@ drawn as a generated one, and the one edit of every field that a press or a drag
   guessed its end with timers and missed the keys.
 - **One write a frame** (`frameInput`, dom §3), the last place written at the release. A press that moves nothing, or
   ends where it began, sets nothing.
+- **A host may answer late** (a run a value, an engine's frame): a field compares with, shows and goes on from the last
+  value it told, until the host has it (`FieldEdit.value`): there and back again, Escape before the first one landed and
+  quick arrow taps are each right, and a knob never jumps to an older value. A value of the host's that was never told
+  is somebody else's and wins at once; a host silent a moment after the release has refused, and the field shows the
+  host's again. In the edit, not in a host: any host may be late.
+- **An edit is one pointer's**: a second finger's press on the same edit (an `Interval`'s other knob) waits for its own
+  next press, its knob where it was.
+- **A throw of the host's lets go too**: at the last value, the edit still ends (its transaction, Escape's claim), and
+  the error goes on to the app.
 - **The host's side is a `FieldGesture`** (`FieldBinding.gesture`, a form's `gesture(path)`; a binding made from another
   passes its parent's on, `within`): a transaction, whose `cancel` puts the value back. Without one a cancel tells
   `onChange` the value before. `heldEdit` makes one of a transaction that is begun at the first change (a list's row, a

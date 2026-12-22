@@ -71,7 +71,7 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
             inset
             label="Method"
             options={methods.map(({ value, label }) => [value, label] as const)}
-            disabled={Object.fromEntries(methods.flatMap((m) => (m.disabled ? [[m.value, m.disabled]] : [])))}
+            unavailable={Object.fromEntries(methods.flatMap((m) => (m.disabled ? [[m.value, m.disabled]] : [])))}
             value={model.method}
             onChange={(v) => model.method.set(v as SuperposeMethod)}
           />

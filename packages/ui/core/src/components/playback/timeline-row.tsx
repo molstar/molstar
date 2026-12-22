@@ -23,10 +23,12 @@ import {
   setStyle,
   Show,
   uniqueId,
+  watch,
 } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Button } from '../button/button.js';
 import { fieldEdit, rangeEvents } from '../field/field-edit.js';
+import { setValue } from '../field/number-input.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { Select } from '../select/select.js';
 import { classes } from './_generated/playback.module.css.js';
@@ -206,13 +208,18 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
   const fraction = derive([at, end], (a, e) => (e > 0 ? Math.min(a, e) / e : 0));
   const progress = derive(fraction, (f) => `${100 * f}%`);
   // A drag seeks once a frame, and Escape goes back to where it was (field §3).
-  const seeking = fieldEdit<number>({ value: () => at.value, set: (v) => model.seek?.(v) });
+  // (a model that seeks a file answers late: the knob stays where it was put, a step goes on from the last one)
+  const seeking = fieldEdit<number>({
+    value: () => at.value,
+    set: (v) => model.seek?.(v),
+    show: () => show(),
+  });
   // One frame back or forth, past the end to the start when periodic.
   const step = (by: number) => {
     const n = length.value;
     if (n < 2) return;
-    const i = at.value + by;
-    model.seek?.(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
+    const i = seeking.value() + by;
+    seeking.change(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
   };
   const scrubber: HTMLInputElement = (
     <input
@@ -221,18 +228,15 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       min="0"
       max={max}
       step={timed ? derive(model.step ?? None, (s) => (s && s > 0 ? String(s) : 'any')) : '1'}
-      value={derive(at, String)}
       style={{ '--msui-progress': progress }}
       aria-label={timed ? labels.time : labels.frame}
       aria-valuetext={valueText}
       disabled={!model.seek}
-      {...rangeEvents(
-        seeking,
-        () => Number(scrubber.value),
-        () => void (scrubber.value = String(at.value)),
-      )}
+      {...rangeEvents(seeking, () => Number(scrubber.value))}
     />
   ) as HTMLInputElement;
+  const show = () => setValue(scrubber, String(seeking.value()));
+  watch([at, end], show);
   // With marks, the scrubber and its marks over it take its place in the row (the Tab order: the scrubber, the marks).
   const track =
     props.marks === undefined ? (

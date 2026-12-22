@@ -32,32 +32,44 @@ describe('ParamsFormModel', () => {
     expect(form.values.value).toMatchObject({ type: 'surface', alpha: 0.5 });
   });
 
-  it('`onCommit`: once an edit ended, at the release of a held one, at once for any other; never for a cancelled one', () => {
+  it('a cancel tells the owner the value before; written elsewhere while held, that is the one before', () => {
     const live: number[] = [];
-    const kept: number[] = [];
-    const form = new ParamsFormModel(params, undefined, {
-      onChange: (v) => live.push(v.alpha),
-      onCommit: (v) => kept.push(v.alpha),
-    });
+    const form = new ParamsFormModel(params, undefined, { onChange: (v) => live.push(v.alpha) });
     form.begin('alpha');
     form.set('alpha', 0.5);
-    form.set('alpha', 0.4);
-    expect([live, kept]).toEqual([[0.5, 0.4], []]);
-    form.commit('alpha');
-    expect(kept).toEqual([0.4]);
-    form.begin('alpha');
-    form.set('alpha', 0.2);
     form.cancel('alpha');
-    expect(form.values.value.alpha).toBe(0.4);
-    // a press that ends where it began
+    expect([form.values.value.alpha, live]).toEqual([1, [0.5, 1]]);
+    // an undo or an agent in mid-press: the owner has 0.3 now
     form.begin('alpha');
-    form.set('alpha', 0.2);
-    form.set('alpha', 0.4);
+    form.set('alpha', 0.6);
+    form.load({ ...form.values.value, alpha: 0.3 });
+    expect(form.values.value.alpha).toBe(0.6);
+    form.set('alpha', 0.7);
+    form.cancel('alpha');
+    expect([form.values.value.alpha, live.at(-1)]).toEqual([0.3, 0.3]);
+  });
+
+  it('written elsewhere after the press’s last value: the release shows that one; before it, the press’s own', () => {
+    const live: number[] = [];
+    const form = new ParamsFormModel(params, undefined, { onChange: (v) => live.push(v.alpha) });
+    form.begin('alpha');
+    form.set('alpha', 0.6);
+    form.load({ ...form.values.value, alpha: 0.3 });
     form.commit('alpha');
-    expect(kept).toEqual([0.4]);
-    form.set('alpha', 0.9);
-    expect(kept).toEqual([0.4, 0.9]);
-    expect(live).toEqual([0.5, 0.4, 0.2, 0.4, 0.2, 0.4, 0.9]);
+    expect([form.values.value.alpha, live]).toEqual([0.3, [0.6]]);
+    form.begin('alpha');
+    form.set('alpha', 0.6);
+    form.load({ ...form.values.value, alpha: 0.2 });
+    form.set('alpha', 0.7);
+    form.commit('alpha');
+    expect([form.values.value.alpha, live.at(-1)]).toEqual([0.7, 0.7]);
+    // its own values read back late are no writes from elsewhere
+    form.begin('alpha');
+    form.set('alpha', 0.4);
+    form.set('alpha', 0.5);
+    form.load({ ...form.values.value, alpha: 0.4 });
+    form.commit('alpha');
+    expect(form.values.value.alpha).toBe(0.5);
   });
 
   it('follows hideIf on the current values', () => {

@@ -19,10 +19,12 @@ import {
   Show,
   toStream,
   uniqueId,
+  watch,
 } from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { fieldEdit, rangeEvents } from '../field/field-edit.js';
+import { setValue } from '../field/number-input.js';
 import { Icon } from '../icon/icon.js';
 import { Popover } from '../popover/popover.js';
 import { captionName } from '../toolbar/caption-name.js';
@@ -261,6 +263,7 @@ function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: Playbac
   // A drag seeks once a frame, and Escape goes back to where it was (field §3).
   const seeking = fieldEdit<number>({
     value: index,
+    show: () => show(),
     // A drag takes over: what plays stops first (the stepper's `goTo` would only restart its interval).
     set: (v) => {
       if (sequence.playing.value) sequence.togglePlay();
@@ -275,6 +278,7 @@ function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: Playbac
     [sequence.index, sequence.count],
     (i, n) => `${n > 1 ? (100 * Math.max(0, i)) / (n - 1) : 0}%`,
   );
+  const show = () => setValue(scrubber, String(seeking.value()));
   return (
     <div class={classes.barGroup} data-grow="">
       <input
@@ -283,17 +287,15 @@ function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: Playbac
         min="0"
         max={derive(sequence.count, (n) => String(Math.max(0, n - 1)))}
         step="1"
-        value={derive(sequence.index, (i) => String(Math.max(0, i)))}
         style={{ '--msui-progress': progress }}
         aria-label={labels.frame}
         aria-valuetext={said}
         data-tip={said}
-        ref={(el: HTMLInputElement) => (scrubber = el)}
-        {...rangeEvents(
-          seeking,
-          () => Number(scrubber.value),
-          () => void (scrubber.value = String(index())),
-        )}
+        ref={(el: HTMLInputElement) => {
+          scrubber = el;
+          watch([sequence.index, sequence.count], show);
+        }}
+        {...rangeEvents(seeking, () => Number(scrubber.value))}
       />
     </div>
   );
@@ -315,7 +317,12 @@ function ClipGroup(props: {
   const action = derive([clip.playing, clip.time, clip.duration, clip.loop], () => clipAction(clip));
   const progress = derive([clip.time, clip.duration], (t, d) => `${d > 0 ? (100 * Math.min(t, d)) / d : 0}%`);
   const full = derive(props.layout, (l) => l === 'full');
-  const seeking = fieldEdit<number>({ value: () => clip.time.value, set: (v) => clip.seek(v) });
+  const seeking = fieldEdit<number>({
+    value: () => clip.time.value,
+    set: (v) => clip.seek(v),
+    show: () => show(),
+  });
+  const show = () => setValue(scrubber, String(seeking.value()));
   let scrubber!: HTMLInputElement;
   const open = fold?.open ?? new State(true);
   const part = () => (
@@ -344,7 +351,6 @@ function ClipGroup(props: {
         min="0"
         max={derive(clip.duration, (d) => String(Math.max(0, d)))}
         step={derive(clip.step ?? new State(0), (s) => (s > 0 ? String(s) : 'any'))}
-        value={derive(clip.time, String)}
         style={{ '--msui-progress': progress }}
         aria-label={labels.time}
         aria-valuetext={derive([clip.time, clip.duration, clip.loop], (t, d, l) => {
@@ -363,12 +369,11 @@ function ClipGroup(props: {
         )}
         aria-description={why}
         disabled={none}
-        ref={(el: HTMLInputElement) => (scrubber = el)}
-        {...rangeEvents(
-          seeking,
-          () => Number(scrubber.value),
-          () => void (scrubber.value = String(clip.time.value)),
-        )}
+        ref={(el: HTMLInputElement) => {
+          scrubber = el;
+          watch([clip.time, clip.duration], show);
+        }}
+        {...rangeEvents(seeking, () => Number(scrubber.value))}
       />
       <Show when={full}>
         {() => (

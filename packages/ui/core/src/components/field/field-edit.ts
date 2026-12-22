@@ -12,7 +12,7 @@ import type { FieldGesture } from './field-binding.js';
 
 /** What a field edits: its value, how to change it, and the host's own edit around the changes. */
 export interface EditedField<T> {
-  /** The value now. */
+  /** The host's value now: one that applies a change later still says the old one. */
   value(): T;
   /** Tells the host the new value. */
   set(value: T): void;
@@ -21,16 +21,25 @@ export interface EditedField<T> {
    * is the host's to undo. None: a cancel sets the value before again.
    */
   readonly gesture?: FieldGesture;
-  /** Whether the host holds a value already, so it is not set again (default: `Object.is`). */
-  holds?(value: T): boolean;
+  /** Default `Object.is`. */
+  equals?(a: T, b: T): boolean;
+  /** Draws `FieldEdit.value` again where the control moved without it (a native range's knob). */
+  show?(): void;
 }
+
+/** What holds an edit open. */
+export type EditHolder = 'pointer' | 'key';
 
 /** An edit from its press to its end (field §3). */
 export interface FieldEdit<T> {
   /** What holds it open: a pointer's press or a key's; undefined between edits. */
-  readonly by: 'pointer' | 'key' | undefined;
+  readonly by: EditHolder | undefined;
+  /** The pointer that holds it: another one's press, moves and release are not this edit's. */
+  readonly pointer: number | undefined;
+  /** The value as the field shows it: the last one told to a host that has not answered yet, else the host's. */
+  value(): T;
   /** A press begins one. A key begins none while something is held; a pointer's press ends what was open. */
-  begin(by: 'pointer' | 'key'): void;
+  begin(by: EditHolder, pointer?: number): void;
   /**
    * A new value: live in the edit that is open, an edit of its own when none is. False, and nothing set, in the rest of
    * a press that Escape ended: the caller draws the value that holds.
@@ -40,7 +49,12 @@ export interface FieldEdit<T> {
   commit(): void;
   /** The pointer lost, the field gone: the value before. */
   cancel(): void;
+  /** Draws the value again (`EditedField.show`). */
+  show(): void;
 }
+
+/** A host silent this long after a release has refused the value: the field shows the host's again. */
+const AnswerMs = 1500;
 
 /**
  * The edit of one field, for the current scope: Escape while it is held cancels it and reaches nothing else
@@ -50,70 +64,127 @@ export function fieldEdit<T>(field: EditedField<T>): FieldEdit<T> {
   const scope = requireScope('fieldEdit');
   const escape = dragEscape(document);
   const { gesture } = field;
-  const holds = field.holds ?? ((v: T) => Object.is(v, field.value()));
-  let by: 'pointer' | 'key' | undefined;
+  const equals = field.equals ?? Object.is;
+  let by: EditHolder | undefined;
+  let pointer: number | undefined;
   // Escape ended it, its press is still held: what it does until its release is no edit
   let spent = false;
   let before: T;
   let changed = false;
+  // told to the host and not yet its value, oldest first; `seen` the host's value they were told over
+  let told: T[] = [];
+  let seen: T;
+  let refused: ReturnType<typeof setTimeout> | undefined;
+
+  const value = (): T => {
+    const now = field.value();
+    if (!told.length) return now;
+    if (!equals(now, seen)) {
+      seen = now;
+      // one of those told: the older ones are past (a host may skip some); any other value is somebody else's
+      let i = told.length - 1;
+      while (i >= 0 && !equals(told[i], now)) i--;
+      told = i < 0 ? [] : told.slice(i + 1);
+    }
+    return told.length ? told[told.length - 1] : now;
+  };
+  const tell = (v: T) => {
+    if (!told.length) seen = field.value();
+    told.push(v);
+    // (a host that never answers in a long drag)
+    if (told.length > 64) told.shift();
+    field.set(v);
+    value();
+  };
+  const awaitAnswer = () => {
+    clearTimeout(refused);
+    refused = undefined;
+    value();
+    if (!told.length) return;
+    refused = setTimeout(() => {
+      if (by) return;
+      told = [];
+      field.show?.();
+    }, AnswerMs);
+  };
+
   const release = () => {
     by = undefined;
+    pointer = undefined;
     spent = false;
     escape.release();
   };
   const putBack = () => {
-    if (gesture) gesture.cancel();
-    else if (changed && !holds(before)) field.set(before);
+    if (gesture) {
+      told = [];
+      gesture.cancel();
+    } else if (changed && !equals(value(), before)) tell(before);
   };
   const cancel = () => {
     if (!by) return;
     const was = spent;
     release();
     if (!was) putBack();
+    awaitAnswer();
   };
   const commit = () => {
     if (!by) return;
     const was = spent;
     release();
     if (!was) gesture?.commit();
+    awaitAnswer();
   };
   scope.onActive((active) => {
     if (!active) cancel();
   });
-  scope.onCleanup(cancel);
+  scope.onCleanup(() => {
+    cancel();
+    clearTimeout(refused);
+  });
   return {
     get by() {
       return by;
     },
-    begin(next) {
+    get pointer() {
+      return pointer;
+    },
+    value,
+    begin(next, id) {
       if (by && next === 'key') return;
       // a pointer's press whose release never came is cancelled, a key still down has done its step
       if (by === 'key') commit();
       else cancel();
       by = next;
-      before = field.value();
+      pointer = id;
+      before = value();
       changed = false;
       escape.hold(() => {
         spent = true;
         escape.release();
         putBack();
+        field.show?.();
       });
       gesture?.begin();
     },
-    change(value) {
+    change(v) {
       if (spent) return false;
-      if (holds(value)) return true;
+      if (equals(v, value())) return true;
       changed = true;
-      if (by) field.set(value);
+      if (by) tell(v);
       else {
         gesture?.begin();
-        field.set(value);
-        gesture?.commit();
+        try {
+          tell(v);
+        } finally {
+          gesture?.commit();
+          awaitAnswer();
+        }
       }
       return true;
     },
     commit,
     cancel,
+    show: () => field.show?.(),
   };
 }
 
@@ -156,57 +227,87 @@ export function frameInput<T>(set: (v: T) => void): ((v: T) => void) & { flush()
 const RangeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 
 /**
- * A native range's events as an edit (spread on the `<input type="range">`): `read` its value as it stands, `show` puts
- * the value that holds back in it. The browser drags the knob whatever the edit says, so the knob is put back when the
- * edit is over. A press released outside the range sends it no `pointerup` in every browser: its `change` ends it.
+ * A native range's events as an edit (spread on the `<input type="range">`): `read` its value as it stands. The browser
+ * drags the knob whatever the edit says, so the field is drawn again (`EditedField.show`) when the edit is over, and at
+ * each move that is not the edit's: Escape ended it, or another finger holds it (two knobs on one track). A press
+ * released outside the range sends it no `pointerup` in every browser: its `change` ends it.
  */
-export function rangeEvents<T>(edit: FieldEdit<T>, read: () => T, show: () => void) {
+export function rangeEvents<T>(edit: FieldEdit<T>, read: () => T) {
   const lane = frameInput<T>((v) => {
-    if (!edit.change(v)) show();
+    if (!edit.change(v)) edit.show();
   });
+  // this range's own press (an edit may be shared by two), and whether it holds the edit still
+  let pressed = false;
+  let press: number | undefined;
+  const mine = () => pressed && edit.by === 'pointer' && edit.pointer === press;
+  let waits = false;
+  // the last value given and the edit let go whatever the host throws at it (the error goes on to the app)
   const commit = () => {
-    lane.flush();
-    edit.commit();
-    show();
+    pressed = false;
+    try {
+      lane.flush();
+    } finally {
+      edit.commit();
+      edit.show();
+    }
   };
   const cancel = () => {
+    pressed = false;
     lane.drop();
     edit.cancel();
-    show();
+    edit.show();
   };
-  // the pointer that holds it: another finger's press, moves and release are not this drag's
-  let pointer = -1;
-  const pointed = (e?: PointerEvent) => edit.by === 'pointer' && (!e || e.pointerId === pointer);
+  const isPress = (e: PointerEvent) => mine() && e.pointerId === press;
   const key = endKey(edit);
+  const endHeldKey = (e?: KeyboardEvent) => {
+    if (edit.by !== 'key') return;
+    try {
+      lane.flush();
+    } finally {
+      key(e);
+      edit.show();
+    }
+  };
   return {
     onPointerDown: (e: PointerEvent) => {
-      if (e.button > 0 || (pointed() && e.pointerId !== pointer && e.pointerType === 'touch')) return;
+      if (e.button > 0) return;
+      // another finger holds the edit: this one waits for its own next press
+      if (edit.by === 'pointer' && edit.pointer !== e.pointerId && e.pointerType === 'touch') {
+        waits = true;
+        return;
+      }
       lane.drop();
-      pointer = e.pointerId;
-      edit.begin('pointer');
+      waits = false;
+      pressed = true;
+      press = e.pointerId;
+      edit.begin('pointer', e.pointerId);
     },
     onPointerMove: (e: PointerEvent) => {
-      if (pointed(e) && e.buttons === 0 && e.pointerType !== 'touch') cancel();
+      if (isPress(e) && e.buttons === 0 && e.pointerType !== 'touch') cancel();
     },
-    onPointerUp: (e: PointerEvent) => void (pointed(e) && commit()),
-    onPointerCancel: (e: PointerEvent) => void (pointed(e) && cancel()),
+    onPointerUp: (e: PointerEvent) => {
+      if (isPress(e)) commit();
+      else if (waits && e.pointerId !== edit.pointer) edit.show();
+    },
+    onPointerCancel: (e: PointerEvent) => void (isPress(e) && cancel()),
     onKeyDown: (e: KeyboardEvent) => {
-      if (RangeKeys.has(e.key)) edit.begin('key');
+      if (RangeKeys.has(e.key)) {
+        waits = false;
+        edit.begin('key');
+      }
     },
     onKeyUp: (e: KeyboardEvent) => {
-      if (edit.by !== 'key' || !RangeKeys.has(e.key)) return;
-      lane.flush();
-      key(e);
-      show();
+      if (RangeKeys.has(e.key)) endHeldKey(e);
     },
-    onBlur: () => {
-      if (edit.by !== 'key') return;
-      lane.flush();
-      key();
-      show();
+    onBlur: () => endHeldKey(),
+    onInput: () => (waits ? edit.show() : lane(read())),
+    onChange: () => {
+      if (mine()) commit();
+      else if (waits) {
+        waits = false;
+        edit.show();
+      }
     },
-    onInput: () => lane(read()),
-    onChange: () => void (pointed() && commit()),
   };
 }
 
@@ -255,7 +356,7 @@ export function editDrag<K>(
       key = k;
       moved = !!options.snap;
       from = `${px},${py}`;
-      edit.begin('pointer');
+      edit.begin('pointer', e.pointerId);
       handlers.begun?.(k, at());
       if (options.snap) handlers.move(k, at());
       return k;
@@ -271,10 +372,16 @@ export function editDrag<K>(
       if (how === 'up' && e) {
         px = e.clientX;
         py = e.clientY;
-        if (moved || from !== `${px},${py}`) handlers.move(k, at());
-        edit.commit();
-      } else edit.cancel();
-      key = undefined;
+        key = undefined;
+        try {
+          if (moved || from !== `${px},${py}`) handlers.move(k, at());
+        } finally {
+          edit.commit();
+        }
+      } else {
+        key = undefined;
+        edit.cancel();
+      }
     },
   });
 }

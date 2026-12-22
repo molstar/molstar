@@ -174,7 +174,7 @@ export const Rows: StoryObj = {
                 ['both', 'Both'],
               ]}
               value={method}
-              disabled={{ both: 'Needs two structures' }}
+              unavailable={{ both: 'Needs two structures' }}
               onChange={(v) => method.set(v)}
             />
             <Row head="Copies" note={derive(copies, (n) => (n > 10 ? 'Many copies draw slowly' : undefined))}>

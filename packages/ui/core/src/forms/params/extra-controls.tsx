@@ -576,7 +576,7 @@ function LineGraphEditor(props: {
       // A point: dragged.
       if (t.tagName === 'circle') return Number((t as SVGElement).dataset.index);
       // Empty space: a point added there (no drag).
-      const pts = [...(points.value ?? [])];
+      const pts = [...(edit.value() ?? [])];
       const p = [fraction(at.x), fraction(at.y)] as const;
       const i = pts.findIndex(([x]) => x > p[0]);
       pts.splice(i < 0 ? pts.length : i, 0, p);
@@ -584,7 +584,7 @@ function LineGraphEditor(props: {
       return undefined;
     },
     move(dragging, at) {
-      const pts = [...(points.value ?? [])];
+      const pts = [...(edit.value() ?? [])];
       if (!pts[dragging]) return;
       // A point stays between its neighbours (the curve keeps its order).
       const lo = dragging > 0 ? pts[dragging - 1][0] : 0;

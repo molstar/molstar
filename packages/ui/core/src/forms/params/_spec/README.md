@@ -107,9 +107,12 @@ number field without a params model are the field spec's (field §1, §2), the r
   send refused, Undo) ignores the rest of its sets until the release: a drag's later frames are never edits of their
   own. Why per path: EC-42's hold of a whole form froze the rows beside the one dragged.
 
-- **`onCommit(values, changed)`**: told once an edit has ended and moved its value: at the release of a held one, at
-  once for any other, never for a cancelled one (`onChange` is told each value of a drag and, at a cancel, the one
-  before). For an owner that runs a costly command per edit. Why not a debounce: a pause in a drag is not its end.
+- **Without `transactions`** a cancel tells `onChange` the value before the press, or what the owner loaded from
+  elsewhere since; a load after the press's last value is shown at its release. Why: the form says what its owner has.
+- **A form inside a value's edit** (`gesture`: a list item's form, in its list's row): its presses are that edit's, so a
+  slider in an item is one step of the list.
+- **What is slow to make follows its slider all the same**: a live transaction has one send in flight and the latest
+  value next, never a queue; what makes much again waits in its `send` until the drag rests. No form option for it.
 
 ## 5. A form over values held elsewhere
 

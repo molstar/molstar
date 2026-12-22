@@ -43,11 +43,10 @@ export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
   onChange?(values: PD.Values<P>, changed: keyof P & string): void;
   /**
-   * Called once an edit ended, with the values it left (params §4): a drag's at its release, any other change at once;
-   * never for one cancelled or that left the value as it was. For what cannot follow a drag (a run that is a step of
-   * its own, a file read again).
+   * The edit this form is a part of (a list item's form in the list's row): a press held here holds it, and a cancel is
+   * its to undo. Without `transactions`.
    */
-  onCommit?(values: PD.Values<P>, changed: keyof P & string): void;
+  readonly gesture?: FieldGesture;
   /**
    * The edits as transactions (params §4, ui commands §4.8): `begin(path)` opens one on the value at a path (the area's
    * `edit`, which makes its key, its send and whether it is live). The form opens one per path at a press (`begin`) or
@@ -79,10 +78,10 @@ export function keepSame<T>(prev: unknown, next: T): T {
 interface Hold {
   readonly path: string;
   readonly tx?: FormTransaction;
-  /** Without one: the value at the press, which a cancel sets again. */
-  readonly before?: unknown;
+  /** Without one: the value a cancel sets again: at the press, or what was written elsewhere since. */
+  before?: unknown;
   /** The values this press set at its path (as JSON): a load of one of them is the press's own echo. */
-  readonly own?: Set<string>;
+  readonly own: Set<string>;
   /** The last value `load` brought for the path while held that was a write from elsewhere (params §4). */
   missed?: { value: unknown };
 }
@@ -163,7 +162,6 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     this.#values.set(next);
     this.#edited(name, next);
     this.options.onChange?.(next, name);
-    if (!this.#holdOver(name)) this.options.onCommit?.(next, name);
   }
 
   /**
@@ -180,7 +178,11 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
       // the owner's value at a held path: neither the press's base nor one of its own sends is a write from elsewhere
       const owned = valueAt(next, steps);
       const key = JSON.stringify(owned);
-      if (h.tx && !h.own?.has(key) && key !== JSON.stringify(h.tx.base)) h.missed = { value: owned };
+      if (h.own.has(key)) h.missed = undefined;
+      else if (key !== JSON.stringify(h.tx ? h.tx.base : h.before)) {
+        h.missed = { value: owned };
+        if (!h.tx) h.before = owned;
+      }
       next = steps.length ? withValueAt(next, steps, valueAt(current, steps)) : current;
     }
     this.#values.set(keepSame(current, next));
@@ -198,10 +200,14 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     const tx = this.options.transactions?.begin(path);
     const hold: Hold = {
       path,
-      ...(tx ? { tx, own: new Set<string>() } : { before: valueAt(this.#values.value, parsePath(path)) }),
+      own: new Set<string>(),
+      ...(tx ? { tx } : { before: valueAt(this.#values.value, parsePath(path)) }),
     };
     this.#holds.set(path, hold);
-    if (!tx) return;
+    if (!tx) {
+      this.options.gesture?.begin();
+      return;
+    }
     this.setError(path, undefined);
     // however it ends (a release, Escape, a send refused mid-drag, Undo): a rollback shown at once
     void tx.outcome.then((o) => this.#ended(path, tx, o, hold));
@@ -219,6 +225,13 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   cancel(path: string): void {
     const held = this.#holds.get(path);
     if (held && !held.tx) {
+      const { gesture } = this.options;
+      if (gesture) {
+        // (let go first: the value put back comes as a load)
+        this.#holds.delete(path);
+        gesture.cancel();
+        return;
+      }
       // (still held: put back, not an edit of its own)
       this.setAt(path, held.before);
       this.#holds.delete(path);
@@ -248,11 +261,13 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     if (!h) return;
     if (!h.tx) {
       this.#holds.delete(path);
-      const steps = parsePath(path);
-      const values = this.#values.value;
-      const param = paramAt(this.params, steps);
-      if (param && !PD.isParamEqual(param, h.before, valueAt(values, steps)))
-        this.options.onCommit?.(values, steps[0].name as keyof P & string);
+      // written elsewhere after the press's last value: the owner has that one
+      if (h.missed) {
+        const steps = parsePath(path);
+        const now = this.#values.value;
+        this.#values.set(withValueAt(now, steps, keepSame(valueAt(now, steps), h.missed.value)));
+      }
+      this.options.gesture?.commit();
       return;
     }
     void end(h.tx).then(() => {
@@ -300,10 +315,12 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   /** An edit at `path`: the held transaction over it takes the value at its own path, else a one-shot one. */
   #edited(path: string, next: PD.Values<P>): void {
     const hold = this.#holdOver(path);
-    if (hold?.tx) {
+    if (hold) {
       const value = valueAt(next, parsePath(hold.path));
-      hold.own?.add(JSON.stringify(value));
-      hold.tx.update(value);
+      hold.own.add(JSON.stringify(value));
+      // what was written elsewhere before it is written over
+      hold.missed = undefined;
+      hold.tx?.update(value);
       return;
     }
     const tx = this.options.transactions?.begin(path);
@@ -321,7 +338,6 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     for (const name of Object.keys(this.params)) {
       if (!PD.isParamEqual(this.params[name], current[name], next[name])) {
         this.options.onChange?.(next, name as keyof P & string);
-        this.options.onCommit?.(next, name as keyof P & string);
       }
     }
   }
@@ -382,9 +398,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     if (next === current) return;
     this.#values.set(next);
     this.#edited(path, next);
-    const changed = steps[0].name as keyof P & string;
-    this.options.onChange?.(next, changed);
-    if (!this.#holdOver(path)) this.options.onCommit?.(next, changed);
+    this.options.onChange?.(next, steps[0].name as keyof P & string);
   }
 
   /**

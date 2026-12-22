@@ -107,7 +107,7 @@ function IsoLevels(props: IsoLevelProps & { stats: ValueStats }) {
   const edit = fieldEdit<{ readonly id: string; readonly value: number | undefined }>({
     value: () => ({ id: moving, value: levels.value.find((l) => l.id === moving)?.value }),
     set: (v) => v.value !== undefined && props.onChange(v.id, v.value),
-    holds: (v) => levels.value.find((l) => l.id === v.id)?.value === v.value,
+    equals: (a, b) => a.id === b.id && a.value === b.value,
     ...(props.gesture ? { gesture: props.gesture } : {}),
   });
 
@@ -140,7 +140,10 @@ function IsoLevels(props: IsoLevelProps & { stats: ValueStats }) {
 
   const keyUp = endKey(edit);
   const onKey = (id: string) => (e: KeyboardEvent) => {
-    const level = levels.value.find((l) => l.id === id);
+    const at = levels.value.find((l) => l.id === id);
+    // (a host that answers late: from the last level told)
+    const last = edit.value();
+    const level = at && last.id === id && last.value !== undefined ? { value: last.value } : at;
     if (!level || e.altKey || e.ctrlKey || e.metaKey) return;
     const small = (e.shiftKey ? BigStep : Step) * (stats.sigma || axis.span / 100);
     const big = BigStep * (stats.sigma || axis.span / 10);

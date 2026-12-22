@@ -7,7 +7,7 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { type MaybeReactive, setAttr, setStyle, setText, watch } from '../../dom/index.js';
+import { type MaybeReactive, setAttr, setStyle, setText, uniqueId, watch } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { classes } from './_generated/field.module.css.js';
 import type { FieldGesture } from './field-binding.js';
@@ -98,9 +98,10 @@ export function Slider(props: SliderProps) {
     // (of several values there is no one value before: what a cancel puts back is the gesture's)
     value: current,
     set: (v) => v !== undefined && props.onChange(v),
+    show: () => show(),
     ...(props.gesture ? { gesture: props.gesture } : {}),
   });
-  const show = () => setValue(el, String(track.position(value.value ?? min)));
+  const show = () => setValue(el, String(track.position(edit.value() ?? value.value ?? min)));
   const el = (
     <input
       class={classes.range}
@@ -110,7 +111,7 @@ export function Slider(props: SliderProps) {
       min={String(track.min)}
       max={String(track.max)}
       step={String(track.step ?? (track.max - track.min) / 100)}
-      {...rangeEvents(edit, () => holdNumber(track.value(Number(el.value)), range), show)}
+      {...rangeEvents(edit, () => holdNumber(track.value(Number(el.value)), range))}
     />
   ) as HTMLInputElement;
   const number =
@@ -122,12 +123,14 @@ export function Slider(props: SliderProps) {
             aria-label={props['aria-label']}
             aria-labelledby={props['aria-labelledby']}
             range={range}
-            current={current}
+            current={edit.value}
             commit={(v) => edit.change(v)}
             onClear={props.onClear && (() => props.onClear?.())}
           />
         ) as HTMLInputElement);
   const words = props.severalText ?? SeveralText;
+  const unitId = unit && number ? uniqueId('msui-slider-unit') : undefined;
+  if (number) setAttr(number, 'aria-describedby', unitId);
   watch(unit ? [value, several, unit] : [value, several], () => {
     const v = value.value ?? min;
     const no = several.value;
@@ -161,7 +164,7 @@ export function Slider(props: SliderProps) {
     >
       {el}
       {number}
-      {unit && number ? <Unit unit={unit} /> : null}
+      {unit && number ? <Unit unit={unit} id={unitId} /> : null}
     </div>
   );
 }

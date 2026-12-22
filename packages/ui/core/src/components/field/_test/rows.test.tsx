@@ -65,7 +65,7 @@ describe('ChoiceRow', () => {
         ]}
         value={value}
         onChange={(v) => value.set(v)}
-        disabled={{ c: 'Needs two' }}
+        unavailable={{ c: 'Needs two' }}
       />
     ));
     const button = el.querySelector<HTMLButtonElement>('button[aria-label^=Method]')!;

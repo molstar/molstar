@@ -92,8 +92,6 @@ describe('several values', () => {
     expect(range.hasAttribute('data-several')).toBe(true);
     type(number, '5');
     expect(set).toEqual([5]);
-    slide(range, 5);
-    expect(set).toEqual([5, 5]);
     several.set(false);
     flush();
     expect([number.value, number.placeholder, range.hasAttribute('data-several')]).toEqual(['5', '', false]);

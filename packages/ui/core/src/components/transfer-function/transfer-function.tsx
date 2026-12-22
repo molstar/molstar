@@ -216,23 +216,15 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
   const points = held<readonly TransferPoint[]>(props.points, []);
   const histogram = held<Histogram | undefined>(props.histogram, undefined);
   const title = props.title ?? 'Transfer function';
-  // What the edit that is open last gave out: a point it added is dragged even when the caller applies `onChange` later
-  // (its own state commit), and never a neighbour that is still at that index in the points shown.
-  let given: readonly TransferPoint[] | undefined;
   const edit = fieldEdit<readonly TransferPoint[]>({
     value: () => points.value,
-    set: (list) => {
-      given = list;
-      props.onChange(list);
-    },
+    set: (list) => props.onChange(list),
     ...(props.gesture ? { gesture: props.gesture } : {}),
   });
   const change = (list: readonly TransferPoint[]) => void edit.change(list);
-  const latest = () => (edit.by && given) || points.value;
-  const begin = (by: 'pointer' | 'key') => {
-    if (!edit.by) given = undefined;
-    edit.begin(by);
-  };
+  // What was given out last: a point just added is dragged even when the caller applies `onChange` later, and never a
+  // neighbour that is still at that index in the points shown.
+  const latest = () => edit.value();
 
   // The opacity axis.
   const logMin = props.logMin;
@@ -282,7 +274,7 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
     change(list);
   };
   const remove = (i: number) => {
-    const list = [...points.value];
+    const list = [...latest()];
     // A curve keeps two points at least.
     if (list.length <= 2 || !list[i]) return;
     list.splice(i, 1);
@@ -313,7 +305,6 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
           index = points.value.findIndex((q) => q.x > axis.valueAt(at.x));
           if (index < 0) index = points.value.length;
         }
-        given = undefined;
         // the point takes the focus itself
         e.preventDefault();
         return { index, added: hit === undefined };
@@ -322,7 +313,7 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
         if (added) {
           // A new point where it was pressed, in the color the curve has there, then dragged from there.
           const x = axis.valueAt(at.x);
-          const list = [...points.value];
+          const list = [...latest()];
           list.splice(index, 0, { x, alpha: alphaAt(clamp(at.y, 0, 1)), color: transferColorAt(list, x) });
           change(list);
         }
@@ -364,7 +355,7 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
               : undefined;
     if (!next) return;
     e.preventDefault();
-    begin('key');
+    edit.begin('key');
     moveTo(i, next[0], next[1]);
   };
   // What a point's keys do (a slider in two directions): said once, for every point.

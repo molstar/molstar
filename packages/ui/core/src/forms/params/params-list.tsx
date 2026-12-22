@@ -168,6 +168,8 @@ function ObjectListItem(props: {
               shown = v;
               props.replace(index, v);
             },
+            // a drag in the item is one edit of the list's
+            ...(binding.gesture ? { gesture: binding.gesture } : {}),
           });
           effect(item, (v) => {
             if (v === shown || v === undefined) return;
