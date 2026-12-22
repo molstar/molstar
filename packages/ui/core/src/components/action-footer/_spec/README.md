@@ -22,7 +22,8 @@ rules the code relies on and why.
 
 ## 2. Disabled, and why
 
-- **`busy`**: a spinner, the action `disabled`.
+- **`busy`**: a spinner, the action `disabled`; the `secondary` one works still, its own `reason` alone saying when it
+  cannot. Why: Copy or Clear acts on what is there, not on the run; one that waits for the run says so.
 - **`disabled` with a `reason`**: the action says why, in its tooltip on hover and on keyboard focus (`data-tip`, the
   reason in place of `title`) and as its accessible description (`aria-describedby` a visually hidden node; ARIA's
   `aria-description` is not yet read everywhere); it is `aria-disabled`, not `disabled`, so it keeps the focus and the

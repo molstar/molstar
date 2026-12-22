@@ -21,6 +21,7 @@ import {
   requireScope,
   setAttr,
   setText,
+  Show,
   uniqueId,
   watch,
 } from '../../dom/index.js';
@@ -33,6 +34,7 @@ import {
   type CommandMenuFind,
   DefaultFindLabels,
   type FindAnswer,
+  type FindGroup,
   FindMostRows,
   type FindResult,
   type FindSource,
@@ -61,6 +63,8 @@ interface Shown {
   readonly title: string;
   readonly source: FindSource<any>;
   readonly answers: readonly FindAnswer[];
+  /** How many it found: more than `answers` when the source gives only the first. */
+  readonly count: number;
   readonly error?: string;
 }
 
@@ -71,7 +75,7 @@ type FindRow =
   | { kind: 'caption'; key: string; title: string; count: number }
   | { kind: 'error'; key: string; text: string }
   | { kind: 'answer'; answer: FindAnswer; source: FindSource<any>; index: number }
-  | { kind: 'all'; key: string; count: number; index: number };
+  | { kind: 'all'; key: string; given: number; count: number; index: number };
 
 const isPromise = (x: unknown): x is Promise<unknown> => !!x && typeof (x as Promise<unknown>).then === 'function';
 /** A failure's words: its `message` (an `Error`, a `DOMException`), else the value as text. */
@@ -93,8 +97,13 @@ export function FindMode(props: FindModeProps) {
   const highlight = state(0);
   // The line under the box: the source's hint, or the query's parse error.
   const note = state<{ text: string; error?: boolean }>({ text: labels.hint });
-  // What is said (the announcer: dom §7): "Searching…", then what was found.
-  const spoken = state('');
+  // Where this query's search is, and its words: said (the announcer: dom §7), and shown where the answers would be while
+  // it runs with none there, or found nothing.
+  type Status = { readonly at: 'idle' | 'searching' | 'found' | 'nothing' | 'failed'; readonly text: string };
+  const status = state<Status>({ at: 'idle', text: '' });
+  const seen = derive([status, groups], ({ at, text }, gs) =>
+    at === 'nothing' || (at === 'searching' && !gs.length) ? text : '',
+  );
   const listId = uniqueId('msui-find-list');
   const noteId = `${listId}-note`;
   const optionId = (i: number) => `${listId}-${i}`;
@@ -110,29 +119,32 @@ export function FindMode(props: FindModeProps) {
       const o = outcomes[i];
       // a source that failed: its error under its own caption, the others' answers kept
       if ('error' in o) {
-        out.push({ key: `${source.id}:`, title: source.title, source, answers: [], error: o.error });
+        out.push({ key: `${source.id}:`, title: source.title, source, answers: [], count: 0, error: o.error });
         return;
       }
       const r = o.result;
-      const list: readonly { id?: string; title?: string; answers: readonly FindAnswer[] }[] = Array.isArray(r)
-        ? r
-        : [r as Exclude<FindResult, readonly unknown[]>];
+      const list: readonly FindGroup[] = Array.isArray(r) ? r : [r as FindGroup];
       for (const g of list) {
-        if (!g.answers.length) continue;
-        out.push({ key: `${source.id}:${g.id ?? ''}`, title: g.title ?? source.title, source, answers: g.answers });
+        const { answers } = g;
+        if (!answers.length) continue;
+        const count = Math.max(answers.length, g.count ?? 0);
+        out.push({ key: `${source.id}:${g.id ?? ''}`, title: g.title ?? source.title, source, answers, count });
       }
     });
     expanded.set(new Set());
     highlight.set(0);
     groups.set(out);
-    const n = out.reduce((k, g) => k + g.answers.length, 0);
-    spoken.set(n ? labels.found(n) : labels.nothing);
+    const n = out.reduce((k, g) => k + g.count, 0);
+    // a source that failed shows why, under its caption: "Nothing found." is seen only where every one answered
+    if (n) status.set({ at: 'found', text: labels.found(n) });
+    else if (!out.length) status.set({ at: 'nothing', text: labels.nothing });
+    else status.set({ at: 'failed', text: out.map((g) => `${g.title}: ${g.error}`).join('. ') });
   };
   const fail = (e: unknown) => {
     groups.set([]);
     const message = messageOf(e);
     note.set({ text: message, error: true });
-    spoken.set(message);
+    status.set({ at: 'failed', text: message });
   };
   // A search for the published text: the one before aborted; a parse error searches nothing; each source on its own
   // (one failing shows its error, the others answer); sync answers land now, async ones after "Searching…", ignored
@@ -149,7 +161,7 @@ export function FindMode(props: FindModeProps) {
     if (!q) {
       groups.set([]);
       note.set({ text: own ?? labels.hint });
-      spoken.set('');
+      status.set({ at: 'idle', text: '' });
       return;
     }
     for (const s of from) {
@@ -173,7 +185,7 @@ export function FindMode(props: FindModeProps) {
       }
     });
     if (!outcomes.some(isPromise)) return land(from, outcomes as Outcome[]);
-    spoken.set(labels.searching);
+    status.set({ at: 'searching', text: labels.searching });
     pending = mine;
     // never rejects: each outcome holds its own failure
     void Promise.all(outcomes).then((r) => {
@@ -194,7 +206,7 @@ export function FindMode(props: FindModeProps) {
     const out: FindRow[] = [];
     let n = 0;
     for (const g of gs) {
-      out.push({ kind: 'caption', key: g.key, title: g.title, count: g.answers.length });
+      out.push({ kind: 'caption', key: g.key, title: g.title, count: g.count });
       if (g.error !== undefined) {
         out.push({ kind: 'error', key: g.key, text: g.error });
         continue;
@@ -202,7 +214,7 @@ export function FindMode(props: FindModeProps) {
       const all = open.has(g.key) || g.answers.length <= FindMostRows;
       for (const answer of all ? g.answers : g.answers.slice(0, FindMostRows))
         out.push({ kind: 'answer', answer, source: g.source, index: n++ });
-      if (!all) out.push({ kind: 'all', key: g.key, count: g.answers.length, index: n++ });
+      if (!all) out.push({ kind: 'all', key: g.key, given: g.answers.length, count: g.count, index: n++ });
     }
     return out;
   });
@@ -309,6 +321,7 @@ export function FindMode(props: FindModeProps) {
   });
   const owner = requireScope('FindMode');
   // from its box: heard inside the menu's modal (dom §7)
+  const spoken = derive(status, (s) => s.text);
   follow(spoken, (t, first) => !first && announce(t, { scope: owner, from: input }));
 
   return (
@@ -354,7 +367,9 @@ export function FindMode(props: FindModeProps) {
                   onPointerMove={() => highlight.set(i)}
                 >
                   <span class={classes.rowSlot} />
-                  <span class={classes.rowTitle}>{labels.showAll(row.count)}</span>
+                  <span class={classes.rowTitle}>
+                    {row.count > row.given ? labels.showAll(row.given, row.count) : labels.showAll(row.given)}
+                  </span>
                   <span />
                   <span />
                 </div>
@@ -378,6 +393,14 @@ export function FindMode(props: FindModeProps) {
           }}
         </For>
       </ScrollArea>
+      {/* beside the listbox, which holds options only; said by the announcer, so not read again here */}
+      <Show when={derive(seen, (t) => t !== '')}>
+        {() => (
+          <p class={classes.empty} data-find-status="">
+            {seen}
+          </p>
+        )}
+      </Show>
       <Footer
         hints={[['↑↓', 'move'], ['↵', 'pick'], ...(find.menu ? [['⇧F10', 'menu'] as const] : []), ['esc', 'clear']]}
       />

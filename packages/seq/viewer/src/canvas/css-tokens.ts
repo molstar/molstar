@@ -18,7 +18,7 @@ import {
 // The browser's token table (core _spec "Render", Tokens; viewer _spec "Canvas2D backend", Tokens): the custom
 // properties `--msui-*` (`@molstar/ui`'s theme) and `--seq-*` (a host's data colors) of a root's computed style, as
 // the core's `SeqTokens`. A token the CSS does not define, or whose value is no color, takes the built-in table's of
-// the theme the root shows.
+// the theme the root shows; the window's (`seq-window`) the accent read.
 
 export const ThemeAttribute = 'data-msui-theme';
 
@@ -160,8 +160,10 @@ export function readCssTokens(root: Element): SeqTokens {
   };
 
   const colors = {} as Record<SeqTokenName, string>;
-  for (const name of SeqTokenNames)
-    colors[name] = resolve(style.getPropertyValue(`--${name}`)) ?? colorHex(fallback.colors[name]);
+  const read = (name: SeqTokenName) => resolve(style.getPropertyValue(`--${name}`));
+  for (const name of SeqTokenNames) colors[name] = read(name) ?? colorHex(fallback.colors[name]);
+  // the window is the accent unless the host gives it a color of its own: every theme's, and a host's own accent
+  colors['seq-window'] = read('seq-window') ?? colors['msui-accent'];
   // under forced colors the system colors, resolved by the browser through the probe's `color`
   const system = forcedColorsActive(win) ? readSystemColors(root) : undefined;
   probe?.remove();

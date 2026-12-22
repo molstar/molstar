@@ -150,6 +150,26 @@ const menus = {
     closeContext?.();
     closeContext = openContextMenu(container, { x, y }, contextItems(), undefined, { pointer: true });
   },
+  /** A context menu of a short row and one of a long value: its box, each row's, its label's and its value's. */
+  openLong(): { menu: DOMRect; rows: { row: DOMRect; label: DOMRect; hint: DOMRect }[] } {
+    closeContext?.();
+    const value = 'The value is a sentence of its own, longer than a menu may be wide, so it goes on to another line';
+    const items: ContextMenuItem[] = [
+      { id: 'short', label: 'Opacity', hint: '50 %', run: () => {} },
+      { id: 'long', label: 'Color by confidence', hint: value, run: () => {} },
+    ];
+    closeContext = openContextMenu(container, { x: 20, y: 20 }, items, undefined, { pointer: true });
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    for (const a of menu.getAnimations()) a.finish();
+    return {
+      menu: menu.getBoundingClientRect(),
+      rows: [...menu.querySelectorAll<HTMLElement>('[data-menu-row]')].map((row) => ({
+        row: row.getBoundingClientRect(),
+        label: row.children[0].getBoundingClientRect(),
+        hint: row.children[1].getBoundingClientRect(),
+      })),
+    };
+  },
   /** Every menu closed (Escape until none is open). */
   async closeAll(): Promise<void> {
     closeContext?.();

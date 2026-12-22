@@ -65,6 +65,12 @@ export const WithIcons: StoryObj = {
           { id: 'hide', label: 'Hide', icon: 'eye-off', shortcut: 'H', run: () => ran('Hide') },
           { id: 'snapshot', label: 'Take a snapshot', icon: 'camera', run: () => ran('Snapshot') },
           { id: 'measure', label: 'Measure', run: () => ran('Measure') },
+          {
+            id: 'units',
+            label: 'Units',
+            hint: 'As the file says, else the ones the scale bar shows (a long value wraps)',
+            run: () => ran('Units'),
+          },
           { id: 'remove', label: 'Remove', icon: 'trash-2', disabled: 'Nothing selected', run: () => ran('Remove') },
         ]}
       />

@@ -226,6 +226,56 @@ describe('installMenuRoutes', () => {
     expect(menus()).toHaveLength(1);
   });
 
+  it('its UI removed while it is open, it closes: its keys are the page’s again', async () => {
+    const setPath = () => {
+      const s = setup();
+      const closed = vi.fn();
+      const model = new ContextMenus<Thing>({ kindOf: (t) => t.kind });
+      const file = { kind: 'file', id: 'a.txt' };
+      model.route('file', {
+        rows: () => [row('open')],
+        steps: () => ({
+          steps: [
+            { id: 'src', label: 'src', level: 'folder' },
+            { id: 'a.txt', label: 'a.txt', level: 'file' },
+          ],
+          at: 1,
+          target: () => file,
+        }),
+      });
+      openRouteMenu(s.root, model, file, { x: 0, y: 0 }, { onClose: closed });
+      expect(menus()).toHaveLength(1);
+      return { ...s, closed };
+    };
+    const widen = () => {
+      const e = new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    // the root removed (a viewer closed)
+    const gone = setPath();
+    gone.root.remove();
+    await Promise.resolve();
+    expect(gone.closed).toHaveBeenCalledTimes(1);
+    expect(widen()).toBe(false);
+    dispose?.();
+    // the root emptied, itself kept (a host clears its element)
+    const emptied = setPath();
+    emptied.root.innerHTML = '';
+    await Promise.resolve();
+    expect(emptied.closed).toHaveBeenCalledTimes(1);
+    expect(widen()).toBe(false);
+    dispose?.();
+    // in a shadow root whose host goes
+    const host = document.body.appendChild(document.createElement('div'));
+    const inner = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    const closed = vi.fn();
+    openRouteMenu(inner, setupMenus(), { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { onClose: closed });
+    host.remove();
+    await Promise.resolve();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
   it('a menu closing after another opened leaves the other', () => {
     const { root, menus: model, rowEl, ran } = setup();
     const closeA = openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 })!;

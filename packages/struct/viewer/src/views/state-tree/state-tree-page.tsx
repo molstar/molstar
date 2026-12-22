@@ -441,6 +441,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
                 title="Cancel"
                 aria-label="Cancel"
                 icon={<Icon name="x" />}
+                reason={adding.held}
                 onClick={() => model.cancelAdding()}
               />
             }
@@ -460,7 +461,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
                   label={adding.kind === 'action' ? 'Apply' : 'Add'}
                   busy={adding.busy}
                   onReset={() => form.reset()}
-                  secondary={{ label: 'Cancel', onClick: () => model.cancelAdding() }}
+                  secondary={{ label: 'Cancel', onClick: () => model.cancelAdding(), reason: adding.held }}
                   onApply={() => void model.applyAdding()}
                 />
               )}

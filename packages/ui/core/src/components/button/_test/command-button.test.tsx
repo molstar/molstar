@@ -11,6 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KeyPlatform } from '../../../commands/keys.js';
 import { CommandManager } from '../../../commands/manager.js';
+import type { KeyChord } from '../../../commands/types.js';
 import { flush, render } from '../../../dom/index.js';
 import { Button } from '../button.js';
 import { CommandButton } from '../command-button.js';
@@ -63,6 +64,23 @@ describe('CommandButton', () => {
     expect(button().getAttribute('aria-label')).toBe('Reset');
     expect(button().getAttribute('data-tip')).toBe('Reset (Ctrl+Shift+R)');
     expect(button().hasAttribute('aria-description')).toBe(false);
+  });
+
+  it('the plus key is `Plus` in its shortcut (`+` separates keys), Escape by its name', () => {
+    KeyPlatform.mac = false;
+    const m = new CommandManager<object>({ context: new State({}).asReadonly, formats: { get: () => undefined } });
+    const command = (id: string, shortcut: KeyChord) => ({
+      id,
+      title: id,
+      category: 'View',
+      shortcut,
+      run: () => ({}),
+    });
+    m.register([command('in', { key: '+', mod: true }), command('end', { key: 'esc' })]);
+    const keys = (id: string) =>
+      mount(() => <CommandButton manager={m} command={id} />)().getAttribute('aria-keyshortcuts');
+    expect(keys('in')).toBe('Control+Plus');
+    expect(keys('end')).toBe('Escape');
   });
 
   it('a labelled one is named by its label', () => {

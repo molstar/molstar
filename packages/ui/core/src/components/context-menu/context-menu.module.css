@@ -19,6 +19,8 @@
   z-index: var(--msui-z-overlay);
   display: grid;
   min-width: 180px;
+  /* A long value or label wraps rather than widen it across the window (context-menu, Its width). */
+  max-width: min(320px, calc(100vw - 2 * var(--msui-space-1)));
   padding: var(--msui-space-1) var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
@@ -58,11 +60,12 @@
 /* A list row (styles §4, §5): the label at the inset, or after an icon slot when the menu has icons; the key at its end. */
 .row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  /* the label's width first, the rest the end's: a long value wraps before the label does */
+  grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: var(--msui-icon-gap);
-  height: var(--msui-row);
-  padding-inline: var(--msui-inner);
+  min-height: var(--msui-row);
+  padding: calc((var(--msui-row) - var(--msui-leading-sm)) / 2) var(--msui-inner);
   border-radius: var(--msui-radius-md);
   /* A row that can run in the menu's ink, a refused one in the subtle ink below (styles §4): a muted row read as
      greyed. */
@@ -70,7 +73,12 @@
   text-align: left;
 
   [data-icons] > & {
-    grid-template-columns: var(--msui-icon-slot) 1fr auto;
+    grid-template-columns: var(--msui-icon-slot) auto 1fr;
+  }
+
+  /* a key, a value, a check: at the row's end */
+  & > :last-child {
+    justify-self: end;
   }
 
   &:hover:not([aria-disabled="true"]),
@@ -114,22 +122,24 @@
   height: var(--msui-icon);
 }
 
-/* A UI label: whole (styles §2), the menu as wide as its longest. */
+/* A UI label: whole (styles §2), the menu as wide as its longest, wrapped past the menu's greatest width. */
 .label {
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* A flyout narrowed to the room beside its menu (`data-narrow`, context-menu §2): its labels cut with an ellipsis. */
 .menu[data-narrow] > .row {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
 }
 
 .menu[data-narrow][data-icons] > .row {
-  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) fit-content(50%);
 }
 
 .menu[data-narrow] .label {
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 
@@ -140,6 +150,13 @@
   font-family: inherit;
   font-size: var(--msui-text-xs);
   padding-inline-start: var(--msui-space-2);
+  text-align: end;
+  overflow-wrap: break-word;
+
+  /* a key is one thing: never cut in two */
+  &:is(kbd) {
+    white-space: nowrap;
+  }
 }
 
 /* A choice's check, at the row's end: the chosen one's, the others' slot kept (the labels' column holds). */
@@ -149,6 +166,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: var(--msui-icon-slot);
   padding-inline-start: var(--msui-space-2);
 

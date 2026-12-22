@@ -1,3 +1,5 @@
+/** @vitest-environment jsdom */
+
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -5,7 +7,14 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { MeasureCacheMax, measuredCount, measureText, measureTextOnce, useMeasureContext } from '../measure.js';
+import {
+  forgetFonts,
+  MeasureCacheMax,
+  measuredCount,
+  measureText,
+  measureTextOnce,
+  useMeasureContext,
+} from '../measure.js';
 
 // Text measured without a layout (styles §10, A middle cut): headless (no canvas) a per-size average advance; with a
 // context (a counting stand-in here), measured once a string and kept, the least recently used dropped first.
@@ -63,6 +72,36 @@ describe('measureText', () => {
     expect(seen.length).toBe(before);
     measureText('dropped');
     expect(seen.length).toBe(before + 1);
+  });
+
+  it('in a shadow root, in the fonts its host has: the page’s own say nothing there', () => {
+    const fonts: string[] = [];
+    const ctx = {
+      font: '',
+      measureText(text: string) {
+        fonts.push(this.font);
+        return { width: text.length } as TextMetrics;
+      },
+    };
+    restore = useMeasureContext(ctx);
+    const host = document.body.appendChild(document.createElement('div'));
+    // what a sheet's `:host` rule gives the host (jsdom applies none from a shadow root)
+    host.style.setProperty('--msui-text-sm', '18px');
+    host.style.setProperty('--msui-font-sans', 'Tahoma');
+    const inner = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('span'));
+    measureText('abc', 'sm', inner);
+    // a theme set inside the shadow root is the nearer one
+    const themed = host.shadowRoot!.appendChild(document.createElement('div'));
+    themed.setAttribute('data-msui-theme', 'dark');
+    themed.style.setProperty('--msui-text-sm', '20px');
+    measureText('abc', 'sm', themed.appendChild(document.createElement('span')));
+    expect(fonts).toEqual(['18px Tahoma', expect.stringMatching(/^20px /)]);
+    // the host's fonts changed, and forgotten at an element in it: read again
+    host.style.setProperty('--msui-text-sm', '22px');
+    forgetFonts(inner);
+    measureText('abc', 'sm', inner);
+    expect(fonts[2]).toBe('22px Tahoma');
+    host.remove();
   });
 
   it('a string measured once is not kept', () => {

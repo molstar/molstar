@@ -25,10 +25,14 @@ const fonts = new WeakMap<object, Map<TypeSize, string>>();
 const NoRoot = {};
 let context: Pick<OffscreenCanvasRenderingContext2D, 'font' | 'measureText'> | null | undefined;
 
-/** The theme root `at` sits in (its tokens': `[data-msui-theme]`), else the page's root. */
+/**
+ * The root whose tokens `at` is drawn with: its theme root (`[data-msui-theme]`), in a shadow root without one the
+ * shadow root's host (its style sheets declare the tokens on `:host`, never on the page), else the page's root.
+ */
 function rootOf(at: Element | undefined): object {
   return (
     at?.closest('[data-msui-theme]') ??
+    (at?.getRootNode() as Partial<ShadowRoot> | undefined)?.host ??
     (typeof document === 'undefined' ? undefined : document.documentElement) ??
     NoRoot
   );

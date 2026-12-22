@@ -108,6 +108,16 @@ describe('the token reader', () => {
     expect(d.version).toBe(DarkTokens.version);
   });
 
+  it('the window and the rail in use are in the accent the root has: a theme’s, a host’s own; `--seq-window` over it', () => {
+    document.documentElement.dataset.msuiTheme = 'contrast';
+    css.contrast = { '--msui-accent': '#ffd60a' };
+    const t = readCssTokens(document.body);
+    expect(t.colors['msui-accent']).toBe(0xffd60aff);
+    expect(t.colors['seq-window']).toBe(0xffd60aff);
+    css.contrast = { '--msui-accent': '#ffd60a', '--seq-window': '#112233' };
+    expect(readCssTokens(document.body).colors['seq-window']).toBe(0x112233ff);
+  });
+
   it('takes the theme of the nearest ancestor over the document element', () => {
     document.documentElement.dataset.msuiTheme = 'light';
     const holder = document.createElement('section');

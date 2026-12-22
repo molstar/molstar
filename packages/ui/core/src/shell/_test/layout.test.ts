@@ -347,11 +347,10 @@ describe('one operation for every move (docking L2: moveTarget, moveGroup)', () 
     });
     expect(moveTarget(base(), 'layers', { kind: 'tab', group: 'nope' })).toEqual({ refused: 'nowhere' });
     expect(moveTarget(base(), 'layers', { kind: 'split', node: 'nope', side: 'left' })).toEqual({ refused: 'nowhere' });
-    // nor does one onto its own place that was not the open one, or was hidden (showing it is `show`'s)
+    // a hidden one onto its own place shows there: a change
     const hidden = setHidden(base(), 'layers', true);
-    expect(moveTarget(hidden, 'layers', { kind: 'tab', group: RightGroup, index: 1 })).toEqual({
-      refused: 'unchanged',
-    });
+    const shown = ok(moveTarget(hidden, 'layers', { kind: 'tab', group: RightGroup, index: 1 }));
+    expect(shown.hidden).not.toContain('layers');
   });
 
   it('never places a group outside an edge container: a split along the root row or an edge container is nowhere', () => {

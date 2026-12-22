@@ -28,6 +28,8 @@ export interface FindGroup<A extends FindAnswer = FindAnswer> {
   /** The caption; the source's title by default. */
   readonly title?: string;
   readonly answers: readonly A[];
+  /** How many there are when `answers` is only the first of them; its length by default. */
+  readonly count?: number;
 }
 
 /** What a search answers: one group, or several (a caption each). */
@@ -65,10 +67,10 @@ export interface FindLabels {
   searching: string;
   /** Said when a search answered. */
   found: (n: number) => string;
-  /** Said when nothing was found. */
+  /** Said when nothing was found, and shown where the answers would be. */
   nothing: string;
-  /** The row past `FindMostRows` that shows a group whole. */
-  showAll: (n: number) => string;
+  /** The row past `FindMostRows` that shows every answer given: `n`, of `of` when there are more than those. */
+  showAll: (n: number, of?: number) => string;
   /** A row's ⋯, by its label. */
   menuFor: (label: string) => string;
   /** The list's name. */
@@ -83,7 +85,7 @@ export const DefaultFindLabels: FindLabels = {
   searching: 'Searching…',
   found: (n) => (n === 1 ? '1 found' : `${n} found`),
   nothing: 'Nothing found.',
-  showAll: (n) => `Show all ${n}`,
+  showAll: (n, of) => (of === undefined ? `Show all ${n}` : `Show ${n} of ${of}`),
   menuFor: (label) => `Menu for ${label}`,
   answers: 'Answers',
 };

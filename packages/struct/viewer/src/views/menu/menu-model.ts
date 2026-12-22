@@ -10,7 +10,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandManager } from '@molstar/ui/commands/manager';
-import type { CommandDefinition } from '@molstar/ui/commands/types';
+import type { CommandDefinition, CommandValues } from '@molstar/ui/commands/types';
 import type { CommandFormView } from '@molstar/ui/components/command-menu/types';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { createStructMenu, type StructMenu } from '@molstar/struct-plugin/commands/menu';
@@ -152,7 +152,9 @@ export class CommandMenuModel {
     // open already: the menu goes first (its view closes what it showed), then opens where asked
     if (this.#opened.value) this.close();
     if (request.command) {
-      const r = this.commands.open(request.command);
+      // a command without params runs at once, with the values; a form takes them below
+      const plain = !this.commands.get(request.command)?.params;
+      const r = this.commands.open(request.command, undefined, plain ? (request.values as CommandValues) : undefined);
       if (r.kind === 'blocked') return { ok: false, reason: r.reason };
       if (r.kind === 'ran') return { ok: true };
       for (const [k, v] of Object.entries(request.values ?? {})) r.invocation.set(k, v, { stay: true });

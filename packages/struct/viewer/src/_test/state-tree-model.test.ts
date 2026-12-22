@@ -358,6 +358,26 @@ describe('what is added (F-TREE-1, v5’s actions)', () => {
   });
 });
 
+describe('Cancel while what is added is applied', () => {
+  it('is refused with why: the cell is added, and the form closes by itself', async () => {
+    const component = byKind('component');
+    const items = await model.menu(component.ref);
+    const repr = items.find((i) => i.id === 'add')!.items!.find((i) => i.id.endsWith('structure-representation-3d'))!;
+    repr.run();
+    const adding = model.adding.value!;
+    await until(() => !!adding.form.value);
+    expect(adding.held.value).toBeUndefined();
+    const applied = model.applyAdding();
+    expect(adding.held.value).toMatch(/being applied/);
+    model.cancelAdding();
+    expect(model.adding.value).toBe(adding);
+    expect(await applied).toBe(true);
+    expect(adding.held.value).toBeUndefined();
+    expect(model.adding.value).toBeUndefined();
+    expect(plugin.models.stateTree.get(model.picked.value!)!.kind).toBe('representation');
+  });
+});
+
 describe('a long tree (EC-205)', () => {
   it('10,000 cells: every one a row, the filter over all of them in one pass', () => {
     const host = fakeHost(10_000);

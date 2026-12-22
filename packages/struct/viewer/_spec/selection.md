@@ -366,16 +366,18 @@ device's rows are the preferences' groups (the same settings). Marking has one r
 engine's: Adapt the selection color (`marking.adaptive`, off by default: plugin › Selection › Marks). Each look section
 is the one form over the engine's params (`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a
 transaction on its section of the look (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row
-makes it: every reader of the look has it at once, a drag one step); a device row's on its setting
-(`setting:device/<key>`, `settings.set`, no step; Settings' rows of the same setting are the same key). The forms load
-in place when the look and the device change (an undo, another view); a row held by its press keeps what is being
-edited. The background's style carries the offered background styles (plugin › Canvas › Background styles) as its
-Presets: a flat group around the style (v5's Presets menu over it), none offered no group; followed (`sectionList`: a
-style offered or taken while the card is open makes the Background section again). Every v5 canvas setting is a row (a
-test reads v5's `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near
-beside Far, the engine's `cameraClipping.near`), their labels in sentence case where the engine's are not (Glow light,
-Tone mapping, Field of view: Struct\*'s labels over graphics' params, graphics untouched), the device's v5's groups; the
-trackball's spin is the device's (and the toolbar's Spin), the layout the shell's.
+makes it: every reader of the look has it at once, a drag one step), a background row's on its item alone; a device
+row's on its setting (`setting:device/<key>`, `settings.set`, no step; Settings' rows of the same setting are the same
+key). The forms load in place when the look and the device change (an undo, another view); a row held by its press keeps
+what is being edited. The background's color is the one the canvas shows (the shown background over the look's: the UI
+theme's), followed; Transparent or a style never sets it, so the background goes on following the theme. Why: "0, 0, 0"
+beside a white canvas is false. The background's style carries the offered background styles (plugin › Canvas ›
+Background styles) as its Presets: a flat group around the style (v5's Presets menu over it), none offered no group;
+followed (`sectionList`: a style offered or taken while the card is open makes the Background section again). Every v5
+canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its source): its look items are the engine's own
+params (Clipping's Near beside Far, the engine's `cameraClipping.near`), their labels in sentence case where the
+engine's are not (Glow light, Tone mapping, Field of view: Struct\*'s labels over graphics' params, graphics untouched),
+the device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's.
 
 **What the canvas draws** (`views/looks/canvas-drawn.ts`, over `models.canvas.drawn`, plugin › Canvas › Look and device;
 the classic UI's rule, its `limitCanvasSettings`): a row of what the canvas does not compose is hidden (an effect
