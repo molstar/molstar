@@ -7,7 +7,6 @@
   "packages/seq/storybook/src/_stories/features/legends/legends-root.ts undefined-token": 1,
   "packages/seq/storybook/src/_stories/support/toolbar.ts undefined-token": 1,
   "packages/seq/viewer/src/behaviors/keys-panel-dom.ts raw-control": 1,
-  "packages/seq/viewer/src/canvas/css-tokens.ts inline-look": 4,
   "packages/seq/viewer/src/header-parts-dom.ts accent": 2,
   "packages/seq/viewer/src/header-parts-dom.ts raw-control": 1,
   "packages/seq/viewer/src/mount-hidden-tracks.ts accent": 1,

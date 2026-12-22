@@ -399,22 +399,24 @@ the passes.
 - **Reused**: colors are strings kept per value, fonts per shorthand (`FontCache`, a role written as the token table's
   stack, written again when the tokens' stacks change), glyphs per code; nothing is allocated per frame once warm (a
   faded text makes a gradient; a dashed path an array).
-- **Tokens** (`canvas/css-tokens.ts`, `readCssTokens(root)`): a mounted viewer reads the token table from the computed
-  style of its container: `--msui-*` (`@molstar/ui`'s theme, the chrome tokens and `--msui-font-sans|mono`) and
-  `--seq-*` (data colors a host sets) as `createTokens` takes them. A custom property keeps its text (`color-mix(…)`),
-  so a value that is no hex or `rgb()` is resolved by the browser through a probe element's `color`. A token the CSS
-  does not define falls back to the built-in table of the theme the root shows (`data-msui-theme` on the nearest
-  ancestor or the document element, `light` by default; a theme whose `color-scheme` is dark takes the dark table); the
-  window's (`seq-window`: the navigators, a rail in use) to the accent read, so it is the accent in every theme and with
-  a host's own, unless the host sets `--seq-window`. Why: blue windows beside a yellow accent read as another state. Why
-  not the config's theme: a host's theme switch is CSS, and the viewer must follow it without being told. That is
-  `theme.source: root` (the default); `config` reads the core's `theme` item instead, and so does a headless viewer
-  always (it has no root). Why the choice: a host that sets the theme in its spec wants no CSS to override it.
-- **A theme switch**: a `MutationObserver` on `data-msui-theme` of the document element and of the nearest ancestor that
-  has it reads the table again; `viewer.setTokens` keeps the current one when its version is equal (no redraw, no new
-  layout key), else the renderer's tokens change, the base canvas is redrawn and `tokensVersion` moves (the SVG beside
-  the canvas redraws on it). `retire()` disconnects the observer. `viewer.renderSvg` draws with `viewer.tokens`, so the
-  SVG shows the theme the canvas shows.
+- **Tokens** (`canvas/theme-tokens.ts`, `readThemeTokens(root)`): a mounted viewer reads the token table from the
+  computed style of its container, by `@molstar/ui`'s reader (`styles/drawing`, ui styles §1.1): `--msui-*` (its theme:
+  the chrome tokens and `--msui-font-sans|mono`) and `--seq-*` (data colors a host sets) as `createTokens` takes them.
+  Every token the CSS does not define is the built-in table's, light or dark as the root shows (`themeKindOf`), and so
+  is the table's `theme`: what `light-dark()` and the color schemes pick by, in a dark theme by any name. The window
+  (the navigators, a rail in use) is the accent and the wash the page, unless the host sets the `--seq-*`. Why: blue
+  windows beside a yellow accent read as another state. A theme the tables are not drawn for (blue, high contrast, a
+  host's) also gives the wells (`seq-track`) its surface, the ruler and the grips its muted text. Why: a dark well tuned
+  for one page is wrong on another. Why not in light and dark: there a well is a step fainter than a surface, a ruler
+  than muted text. Why not the config's theme: a host's theme switch is CSS, and the viewer must follow it without being
+  told. That is `theme.source: root` (the default); `config` reads the core's `theme` item instead, and so does a
+  headless viewer always (it has no root). Why the choice: a host that sets the theme in its spec wants no CSS to
+  override it.
+- **A theme switch**: `watchTheme` (ui styles §1.1) reads the table again when the theme or a host's own colors around
+  the container change, the system's do, or the UI's styles arrive after the canvas; never per frame. `viewer.setTokens`
+  keeps the current one when its version is equal (no redraw, no new layout key), else the renderer's tokens change, the
+  base canvas is redrawn and `tokensVersion` moves (the SVG beside the canvas redraws on it). `retire()` ends the watch.
+  `viewer.renderSvg` draws with `viewer.tokens`, so the SVG shows the theme the canvas shows.
 - `Context2D` and `CanvasLike` are what the backend calls of a 2D context and a canvas: the tests record the calls with
   a fake context.
 - `canvasTextMetrics(ctx)`: the text metrics port over a context's `measureText`, the font set only when it changes; its

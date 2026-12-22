@@ -20,7 +20,7 @@ import { AnnouncerAttribute, flushAnnouncements } from '@molstar/ui/dom/announce
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';
 import { RecordingContext } from '../canvas/_test/recording.js';
-import { forcedColorTokens, readCssTokens } from '../canvas/index.js';
+import { forcedColorTokens, readThemeTokens } from '../canvas/index.js';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
@@ -443,10 +443,10 @@ describe('forced colors', () => {
         value: (media: string) => ({ media, matches: on && media === '(forced-colors: active)' }),
       });
     match(false);
-    const plain = readCssTokens(root);
+    const plain = readThemeTokens(root);
     expect(plain.version).toBe(builtInTokens('light').version);
     match(true);
-    const forced = readCssTokens(root);
+    const forced = readThemeTokens(root);
     expect(forced.version).not.toBe(plain.version);
     // the system colors the page could not resolve (no theme in a test DOM) are the platform's defaults
     expect(colorHex(forced.colors['msui-bg']).slice(0, 7)).toBe('#ffffff');

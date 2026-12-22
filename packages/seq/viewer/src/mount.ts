@@ -10,11 +10,12 @@ import {
   FontCache,
   forcedColorsActive,
   forcedColorTokens,
-  readCssTokens,
   readSystemColors,
-  ThemeAttribute,
+  readThemeTokens,
+  ThemeProperties,
 } from '@molstar/seq-viewer/canvas';
 import { announce } from '@molstar/ui/dom/announce';
+import { watchTheme } from '@molstar/ui/styles/theme-change';
 import { Announcer } from './announcer.js';
 import { BridgeView } from './models/bridge-hooks.js';
 import { createDragSession } from './drag-session.js';
@@ -52,7 +53,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   let fonts: FontCache;
   let backend: CanvasBackend;
   try {
-    if (fromRoot) viewer.setTokens(readCssTokens(container));
+    if (fromRoot) viewer.setTokens(readThemeTokens(container));
     fonts = new FontCache(viewer.tokens.fonts);
     backend = new CanvasBackend(
       base as unknown as CanvasLike,
@@ -82,18 +83,17 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
     void layerAria.then((m) => m.setLayerAria(container, viewer.frame?.layout));
   });
 
-  // the tokens read again when `data-msui-theme` changes on the document element or the nearest ancestor that has it;
-  // never for a container out of the page (its document gone, or a test's emptied: nothing to read there)
-  let themeObserver: MutationObserver | undefined;
-  if (fromRoot && typeof MutationObserver !== 'undefined') {
-    themeObserver = new MutationObserver(() => {
-      if (container.isConnected) viewer.setTokens(readCssTokens(container));
-    });
-    const options = { attributes: true, attributeFilter: [ThemeAttribute] };
-    const holder = target.closest(`[${ThemeAttribute}]`);
-    themeObserver.observe(doc.documentElement, options);
-    if (holder && holder !== doc.documentElement) themeObserver.observe(holder, options);
-  }
+  // the tokens read again when the theme around the container changes (a host's own colors and forced colors too), never
+  // for a container out of the page (its document gone, or a test's emptied: nothing to read there)
+  const stopTheme = fromRoot
+    ? watchTheme(
+        container,
+        () => {
+          if (container.isConnected) viewer.setTokens(readThemeTokens(container));
+        },
+        { tokens: ThemeProperties },
+      )
+    : undefined;
 
   const input = viewer.input;
   // the cursor over a window (a rail's grab zone, a ring's window): `grab`, `grabbing` while dragged
@@ -264,20 +264,13 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   onReduced();
   reduced?.addEventListener?.('change', onReduced);
 
-  // forced colors begin or end (the reader's platform setting): the table is read again, from the system colors or not
-  // whatever the theme source: the root's CSS (read again, forced inside `readCssTokens`) or the configured theme's
-  // table under the system colors
-  const forced = win?.matchMedia?.('(forced-colors: active)');
+  // forced colors begin or end (the reader's platform setting) under a configured theme: its table under the system
+  // colors, or itself again (the root's own table is read again by its watch)
+  const forced = fromRoot ? undefined : win?.matchMedia?.('(forced-colors: active)');
   const configured = viewer.tokens;
   const onForced = () =>
-    viewer.setTokens(
-      viewer.config.theme.source === 'root'
-        ? readCssTokens(container)
-        : forcedColorsActive(win)
-          ? forcedColorTokens(configured, readSystemColors(container))
-          : configured,
-    );
-  if (viewer.config.theme.source !== 'root' && forcedColorsActive(win)) onForced();
+    viewer.setTokens(forcedColorsActive(win) ? forcedColorTokens(configured, readSystemColors(container)) : configured);
+  if (!fromRoot && forcedColorsActive(win)) onForced();
   forced?.addEventListener?.('change', onForced);
 
   // a web font arrived: what was measured is measured again
@@ -298,7 +291,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
     for (const [type, fn, options] of listeners) container.removeEventListener(type, fn, options);
     drag.dispose();
     observer?.disconnect();
-    themeObserver?.disconnect();
+    stopTheme?.();
     query?.removeEventListener('change', onRatio);
     reduced?.removeEventListener?.('change', onReduced);
     forced?.removeEventListener?.('change', onForced);
