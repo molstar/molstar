@@ -41,7 +41,7 @@ const mark: CommandDefinition<Ctx> = {
   params: () => ({
     item: PD.Text('', { description: 'What to mark.' }),
     lineWidth: PD.Numeric(1, { min: 1, max: 5, step: 1 }),
-    note: PD.Optional(PD.Text('')),
+    note: PD.Optional(PD.Text('')) as PD.Any,
     style: PD.Select('solid', [
       ['solid', 'Solid'],
       ['dash', 'Dashed'],

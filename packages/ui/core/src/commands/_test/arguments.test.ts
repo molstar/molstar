@@ -67,7 +67,7 @@ function setup(more: Partial<CommandDefinition<Ctx>> = {}) {
       item: PD.Text(''),
       size: PD.Numeric(1, { min: 1, max: 10 }),
       mode: PD.Select('add', PD.arrayToOptions(['add', 'replace'])),
-      note: PD.Optional(PD.Text('')),
+      note: PD.Optional(PD.Text('')) as PD.Any,
       style: PD.Group({ width: PD.Numeric(2), dash: PD.Boolean(false) }),
       theme: PD.MappedStatic('flat', {
         flat: PD.Group({ value: PD.Numeric(5) }),

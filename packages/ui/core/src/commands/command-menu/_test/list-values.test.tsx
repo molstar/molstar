@@ -129,8 +129,10 @@ describe('listValues', () => {
       },
     });
     const m2 = manager([needs]);
-    const r = m2.open('view.place', undefined, m2.query('place below').matches.find((x) => x.preset)!.preset!.id);
-    expect(r.kind).toBe('form');
+    const r = m2.open('view.place', {
+      preset: m2.query('place below').matches.find((x) => x.preset)!.preset!.id,
+    });
+    expect(r.kind === 'form' && r.invocation.values()).toMatchObject({ where: 'below' });
     expect(ran).toEqual(['below']);
   });
 

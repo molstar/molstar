@@ -162,9 +162,10 @@ Written by the lanes that build it.
 | A run's arguments, one way for every way in | commands › 2.5 The arguments: one way in |
 | What a command takes, apart from whether the menu asks | commands › 2.1 How a command runs |
 | A preset's title, alone | commands › 4.3 Query |
-| Ranking in tiers | text › 1. Matching, commands › 4.3 Query |
+| Ranking in tiers | text › 1. Matching |
+| The query's order by those tiers | commands › 4.3 Query |
 | A toggle's state, on its command | commands › 2.6 A toggle's state |
 | Everything a program can run, as data | commands › 4.9 The catalogue |
 | A part not loaded registers stubs | commands › 4.2.1 Lazy runs |
 | A person's run is always told | commands › 4.10 Who is told |
-| The app's own ids for undo and redo | history › 1, 4 |
+| The app's own ids for undo and redo | history › 2. Undo and redo |
