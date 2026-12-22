@@ -64,8 +64,9 @@ export async function recordCanvas(
 ```
 
 `format`, `codec`, `quality` and `settings` choose the file; one the browser cannot encode at the size is refused before
-the first frame. H.264, the codec of an MP4 unless another is given, takes even sides. `openVideo` takes the frames from
-a loop of your own (`add`, `finish`, `dispose`).
+the first frame, and what its encoder has no equivalent for is named in the result's `unused`. H.264, the codec of an
+MP4 unless another is given, takes even sides. `openVideo` takes the frames from a loop of your own (`add`, `finish`,
+`dispose`).
 
 A `VideoFrame` is closed for you. An `ImageBitmap` is yours to close; with `closeFrames: true`, `encodeFrames` closes
 each once it is encoded, also when the video fails or is stopped.

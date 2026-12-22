@@ -16,7 +16,7 @@ export type VideoQuality = 'low' | 'medium' | 'high' | 'very-high' | 'bitrate';
 
 /** The rest of the encoder's settings, each the backend's own default where left out. */
 export interface VideoSettings {
-  /** Mbps, with the quality `'bitrate'`. */
+  /** Mbps, in the quality's place. */
   readonly bitrate?: number;
   readonly bitrateMode?: 'variable' | 'constant';
   /** Seconds. */
@@ -41,11 +41,13 @@ export interface VideoChoice {
 /** The quality presets as the H.264 WASM encoder's quantization (lower keeps more detail; 18 its default). */
 export const SoftwareQuantization = { low: 28, medium: 23, high: 18, 'very-high': 14 } as const;
 
+export type BackendKind = 'containers' | 'quantized' | 'plain';
+
 /**
  * A backend's kind by its params: `containers` (the WebCodecs one: formats and codecs), `quantized` (the H.264 WASM
  * encoder: its quantization in the quality's place, MP4 and H.264 only), or `plain` (a custom one: its own defaults).
  */
-export async function backendKind(backend: VideoRendererBackend, config: VideoRendererConfig) {
+export async function backendKind(backend: VideoRendererBackend, config: VideoRendererConfig): Promise<BackendKind> {
   const params = await backend.getParams(config, {});
   return 'container' in params ? 'containers' : 'quantization' in params ? 'quantized' : 'plain';
 }
@@ -66,17 +68,16 @@ export async function chosenValues(
   backend: VideoRendererBackend,
   config: VideoRendererConfig,
   choice: VideoChoice,
+  kind?: BackendKind,
 ): Promise<{ values: Record<string, unknown>; codec: VideoCodec; format: VideoFormat }> {
   const { format, quality, settings: s = {} } = choice;
-  const kind = await backendKind(backend, config);
+  kind ??= await backendKind(backend, config);
   if (kind === 'plain')
     return { values: await resolveVideoParams(backend, config, {}), codec: choice.codec ?? 'avc', format };
   if (kind === 'quantized') {
     if (format !== 'mp4' || (choice.codec && choice.codec !== 'avc'))
       throw new Error(`${backend.name} encodes MP4 (H.264) only`);
-    if (quality === 'bitrate' && s.quantization === undefined)
-      throw new Error(`${backend.name} takes no bitrate: give a quality or a quantization`);
-    const quantization = s.quantization ?? SoftwareQuantization[quality as keyof typeof SoftwareQuantization];
+    const quantization = s.quantization ?? SoftwareQuantization[quality === 'bitrate' ? 'high' : quality];
     return { values: await resolveVideoParams(backend, config, { quantization }), codec: 'avc', format };
   }
   const params = await backend.getParams(config, { container: format });
@@ -101,3 +102,31 @@ export async function chosenValues(
   });
   return { values, codec, format };
 }
+
+/** What was chosen that a backend of `kind` has no equivalent for, by name: said, never dropped silently. */
+export function unusedSettings(
+  kind: BackendKind,
+  codec: VideoCodec,
+  quality: VideoQuality | undefined,
+  s: VideoSettings = {},
+): string[] {
+  const has = (key: keyof VideoSettings) => s[key] !== undefined;
+  const containers = kind === 'containers';
+  const byBitrate = quality === 'bitrate' || has('bitrate');
+  const preset = quality !== undefined && quality !== 'bitrate';
+  const rows: [string, boolean][] = [
+    // a bitrate or a quantization given is meant over a preset
+    ['quality', preset && (kind === 'plain' || (containers ? byBitrate : has('quantization')))],
+    ['bitrate', byBitrate && !containers],
+    ['bitrate mode', has('bitrateMode') && !(containers && byBitrate)],
+    ['keyframe interval', has('keyFrameInterval') && (!containers || codec === 'prores')],
+    ['codec profile', !!s.profile && !containers],
+    // software is what the H.264 WASM encoder is; no preference is kept by any
+    ['hardware acceleration', !containers && isPreference(s, kind)],
+    ['transparency', kind === 'plain' && s.alpha === 'keep'],
+    ['quantization', has('quantization') && kind !== 'quantized'],
+  ];
+  return rows.filter(([, unused]) => unused).map(([name]) => name);
+}
+const isPreference = ({ hardwareAcceleration: h }: VideoSettings, kind: BackendKind) =>
+  h === 'prefer-hardware' || (h === 'prefer-software' && kind === 'plain');

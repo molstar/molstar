@@ -334,3 +334,84 @@ describe('whose a frame is', () => {
     await expect(adds[1]).rejects.toThrow(/encoder took/);
   });
 });
+
+/** The containers' schema as Mediabunny's: MP4 (H.264, VP9), WebM (VP8, VP9), transparency in WebM's VP9. */
+function containers(values: Record<string, any> = {}) {
+  const codec = (more: PD.Params = {}) =>
+    PD.Group<object>({
+      rate: PD.MappedStatic('high', {
+        low: PD.EmptyGroup(),
+        high: PD.EmptyGroup(),
+        bitrate: PD.Group({ bitrate: PD.Numeric(8), mode: PD.Text('variable') }),
+      }),
+      keyFrameInterval: PD.Numeric(2),
+      ...more,
+    });
+  const webm = values.container === 'webm';
+  return {
+    container: PD.Select(webm ? 'webm' : 'mp4', PD.arrayToOptions(['mp4', 'webm'])),
+    codec: webm
+      ? PD.MappedStatic('vp8', { vp8: codec(), vp9: codec({ alpha: PD.Text('discard') }) })
+      : PD.MappedStatic('avc', { avc: codec(), vp9: codec() }),
+  } as PD.Params;
+}
+function containersFixture() {
+  const f = fixture();
+  f.backend.getParams = async (_, values) => containers(values);
+  return f;
+}
+
+describe('settings that cannot be kept', () => {
+  const unused = async (options: object, backend: VideoRendererBackend) => {
+    const video = await openVideo({ ...Size, backend, ...options });
+    return [...video.unused];
+  };
+
+  it('a bitrate given is meant: the quality where none is said, over another one, said', async () => {
+    const f = containersFixture();
+    expect(await unused({ settings: { bitrate: 5 } }, f.backend)).toEqual([]);
+    expect(await unused({ quality: 'low', settings: { bitrate: 6 } }, f.backend)).toEqual(['quality']);
+    const rate = (i: number) => (f.created[i].values.codec as any).params.rate;
+    expect(rate(0)).toEqual({ name: 'bitrate', params: { bitrate: 5, mode: 'variable' } });
+    expect(rate(1).params.bitrate).toBe(6);
+    expect(await unused({ settings: { bitrateMode: 'constant', quantization: 20 } }, f.backend)).toEqual([
+      'bitrate mode',
+      'quantization',
+    ]);
+  });
+
+  it('the H.264 WASM encoder: what it has no equivalent for, in the result too', async () => {
+    vi.spyOn(H264WasmBackend, 'create').mockResolvedValue({
+      addFrame() {},
+      finalize: () => ({ data: new Uint8Array(), mimeType: '', extension: 'mp4' }),
+      dispose() {},
+    });
+    const settings = {
+      bitrate: 5,
+      keyFrameInterval: 1,
+      profile: 'avc1.42001f',
+      hardwareAcceleration: 'prefer-hardware',
+    } as const;
+    const all = ['bitrate', 'keyframe interval', 'codec profile', 'hardware acceleration'];
+    expect(await unused({ settings }, H264WasmBackend)).toEqual(all);
+    expect(await unused({ quality: 'low', settings: { quantization: 20 } }, H264WasmBackend)).toEqual(['quality']);
+    expect(await unused({ quality: 'low' }, H264WasmBackend)).toEqual([]);
+    const out = await encodeFrames({ ...Size, count: 1, settings, backend: H264WasmBackend, frame: () => rgba() });
+    expect(out.unused).toEqual(all);
+  });
+
+  it('a backend with no formats: the quality and settings said, a format or codec asked for refused', async () => {
+    const f = fixture();
+    expect(await unused({}, f.backend)).toEqual([]);
+    expect(await unused({ quality: 'low', settings: { bitrate: 5, alpha: 'keep' } }, f.backend)).toEqual([
+      'quality',
+      'bitrate',
+      'transparency',
+    ]);
+    await expect(openVideo({ ...Size, format: 'webm', backend: f.backend })).rejects.toThrow('Test takes no format');
+    await expect(openVideo({ ...Size, codec: 'av1', backend: f.backend })).rejects.toThrow('Test takes no codec');
+    await expect(openVideo({ ...Size, quality: 'low', backendParams: {}, backend: f.backend })).rejects.toThrow(
+      /backendParams/,
+    );
+  });
+});

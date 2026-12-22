@@ -29,9 +29,11 @@ declaration file that names an absent package does not type-check.
   `closeFrames` hands the frames over. Bytes may be transferred to the encoder (no copy); a buffer given again is
   refused with that cause, not copied: the copy would cost every caller.
 - **A refusal comes before any frame** (`chosenValues`): the encoder is asked with the settings at the size. MP4 is
-  H.264 unless another codec is chosen; an odd side, a bitrate for the H.264 WASM encoder and transparency outside VP9
-  are refused, never dropped silently. What is left out is the backend's own default. `backendParams` gives the
-  backend's values as they are, in the choices' place.
+  H.264 unless another codec is chosen; an odd side for it, transparency outside VP9 in WebM or MKV, and a format or
+  codec asked of a backend that has none (a custom one's own params) are refused. A bitrate given is meant, over a
+  preset. What else the encoder has no equivalent for is `unused`, at the open and in the result, never dropped
+  silently. What is left out is the backend's own default. `backendParams` gives the backend's values as they are, in
+  the choices' place.
 - Mediabunny is a chunk of its own, loaded by the first `openVideo` that is given no backend. The H.264 WASM encoder
   (`backends/h264-wasm`, about 1 MB) is the app's import.
 

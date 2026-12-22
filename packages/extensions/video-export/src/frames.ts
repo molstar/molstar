@@ -11,12 +11,15 @@
 import {
   resolveVideoParams,
   type VideoRendererBackend,
+  type VideoRendererConfig,
   type VideoRendererSession,
   type VideoResult,
 } from './backend.js';
 import {
+  backendKind,
   chosenValues,
   takesEvenSides,
+  unusedSettings,
   type VideoCodec,
   type VideoFormat,
   type VideoQuality,
@@ -52,23 +55,30 @@ export interface VideoOptions {
   readonly height: number;
   /** Frames a second (30). */
   readonly fps?: number;
-  /** The file (`'mp4'`). */
+  /** The file (`'mp4'`); refused where the backend cannot be asked for one. */
   readonly format?: VideoFormat;
   /** H.264 for MP4 where left out, else the format's first the backend encodes. */
   readonly codec?: VideoCodec;
-  /** (`'high'`) */
+  /** (`'high'`; `'bitrate'` where `settings.bitrate` is given.) */
   readonly quality?: VideoQuality;
   readonly settings?: VideoSettings;
   /** The encoder: Mediabunny's (WebCodecs) where left out, loaded at the first use. */
   readonly backend?: VideoBackendOption;
-  /** The backend's own values (its `getParams`), in place of the format, codec, quality and settings. */
+  /** The backend's own values (its `getParams`), in place of the format, codec, quality and settings (not both). */
   readonly backendParams?: Record<string, any>;
+}
+
+/** The file, and what was chosen that its encoder has no equivalent for (`VideoWriter.unused`), if anything. */
+export interface EncodedVideo extends VideoResult {
+  readonly unused?: readonly string[];
 }
 
 /** A video being made: its frames added one after another. */
 export interface VideoWriter {
   /** Whether a `VideoFrame` or a canvas goes to the encoder as it is; else it is read back. */
   readonly takesVideoFrames: boolean;
+  /** The chosen settings the encoder has no equivalent for, by name ("bitrate", "codec profile"). */
+  readonly unused: readonly string[];
   /**
    * The next frame, shown for `duration` seconds (1 / fps); the frame `i` is shown at `i / fps`, `i` counted at the
    * call. Await it to keep the encoder's pace; calls that overlap are encoded in their order, each frame held until its
@@ -76,7 +86,7 @@ export interface VideoWriter {
    */
   add(frame: FrameSource, duration?: number): Promise<void>;
   /** The file, once every frame added is encoded. */
-  finish(): Promise<VideoResult>;
+  finish(): Promise<EncodedVideo>;
   /** Frees the encoder, on every outcome: after `finish`, or in its place (nothing is kept then). */
   dispose(): Promise<void>;
 }
@@ -107,7 +117,7 @@ export interface EncodeFramesOptions extends VideoOptions {
 }
 
 /** Encodes `count` frames of the app's own as a video file. */
-export async function encodeFrames(options: EncodeFramesOptions): Promise<VideoResult> {
+export async function encodeFrames(options: EncodeFramesOptions): Promise<EncodedVideo> {
   const { count, frame, closeFrames, onProgress, signal } = options;
   if (!Number.isInteger(count) || count <= 0) throw new Error('The frame count must be a positive integer.');
   signal?.throwIfAborted();
@@ -145,10 +155,12 @@ export async function openVideo(options: VideoOptions): Promise<VideoWriter> {
   if (!Number.isFinite(fps) || fps <= 0) throw new Error('Frame rate must be positive.');
   const backend = await loadBackend(options.backend);
   const config = { width, height, fps };
-  const values = options.backendParams
-    ? await resolveVideoParams(backend, config, options.backendParams)
+  if (options.backendParams && (options.format || options.codec || options.quality || options.settings))
+    throw new Error('Give backendParams, or a format, codec, quality and settings, not both');
+  const { values, unused } = options.backendParams
+    ? { values: await resolveVideoParams(backend, config, options.backendParams), unused: [] }
     : await valuesOf(backend, config, options);
-  return writer(await backend.create(config, values), config);
+  return writer(await backend.create(config, values), config, unused);
 }
 
 async function loadBackend(option: VideoBackendOption | undefined): Promise<VideoRendererBackend> {
@@ -157,25 +169,33 @@ async function loadBackend(option: VideoBackendOption | undefined): Promise<Vide
   return typeof option === 'function' ? await option() : option;
 }
 
-async function valuesOf(
-  backend: VideoRendererBackend,
-  config: { width: number; height: number; fps: number },
-  options: VideoOptions,
-) {
-  const { format = 'mp4', codec, quality = 'high', settings } = options;
-  let chosen: Awaited<ReturnType<typeof chosenValues>>;
+async function valuesOf(backend: VideoRendererBackend, config: VideoRendererConfig, options: VideoOptions) {
+  const { format = 'mp4', codec, settings } = options;
+  const chosen = async () => {
+    const kind = await backendKind(backend, config);
+    // what the file is cannot be asked of a backend with no formats: refused, not found out at the end
+    if (kind === 'plain')
+      for (const key of ['format', 'codec'] as const)
+        if (options[key]) throw new Error(`${backend.name} takes no ${key}: give its own values (backendParams)`);
+    // a bitrate given is meant
+    const byBitrate = kind === 'containers' && settings?.bitrate !== undefined;
+    const quality = byBitrate ? 'bitrate' : (options.quality ?? 'high');
+    const r = await chosenValues(backend, config, { format, codec, quality, settings }, kind);
+    if (kind !== 'plain' && settings?.alpha === 'keep' && !(r.codec === 'vp9' && keepsAlpha(format)))
+      throw new Error('Transparency is kept by VP9 in WebM or MKV only');
+    return { values: r.values, unused: unusedSettings(kind, r.codec, options.quality, settings) };
+  };
   try {
-    chosen = await chosenValues(backend, config, { format, codec, quality, settings });
+    return await chosen();
   } catch (e) {
     const { width, height } = config;
     if ((width % 2 || height % 2) && takesEvenSides(codec ?? (format === 'mp4' ? 'avc' : undefined)))
       throw new Error(`H.264 and H.265 take even sides, not ${width} × ${height}`, { cause: e });
     throw e;
   }
-  if (settings?.alpha === 'keep' && (chosen.codec !== 'vp9' || (format !== 'webm' && format !== 'mkv')))
-    throw new Error('Transparency is kept by VP9 in WebM or MKV only');
-  return chosen.values;
 }
+
+const keepsAlpha = (format: VideoFormat) => format === 'webm' || format === 'mkv';
 
 const isBytes = (source: FrameSource): source is Uint8Array | Uint8ClampedArray => ArrayBuffer.isView(source);
 // by shape: the classes are not there in every environment (Node)
@@ -184,7 +204,7 @@ const isVideoFrame = (source: FrameSource): source is VideoFrame => 'displayWidt
 const sizeOf = (source: Exclude<FrameSource, Uint8Array | Uint8ClampedArray>): [number, number] =>
   isVideoFrame(source) ? [source.displayWidth, source.displayHeight] : [source.width, source.height];
 
-function writer(session: VideoRendererSession, config: { width: number; height: number; fps: number }): VideoWriter {
+function writer(session: VideoRendererSession, config: VideoRendererConfig, unused: readonly string[]): VideoWriter {
   const { width, height, fps } = config;
   let index = 0;
   let finished = false;
@@ -269,6 +289,7 @@ function writer(session: VideoRendererSession, config: { width: number; height: 
 
   return {
     takesVideoFrames: !!session.addVideoFrame,
+    unused,
     async add(source, duration = 1 / fps) {
       try {
         if (finished) throw new Error('The video is finished: it takes no more frames');
@@ -283,7 +304,7 @@ function writer(session: VideoRendererSession, config: { width: number; height: 
     async finish() {
       finished = true;
       await last;
-      return session.finalize();
+      return { ...(await session.finalize()), ...(unused.length ? { unused } : {}) };
     },
     async dispose() {
       if (disposed) return;
