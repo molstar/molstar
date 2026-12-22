@@ -17,7 +17,8 @@ const Digits = /^-?\d+$/;
 type Reviver = (key: string, value: unknown, context?: { readonly source?: string }) => unknown;
 
 const exact: Reviver = (_key, value, context) => {
-  if (typeof value !== 'number' || !Number.isInteger(value) || Number.isSafeInteger(value)) return value;
+  // past the exact range a double is whole or infinite (400 digits): its own text says which it was
+  if (typeof value !== 'number' || Math.abs(value) <= Number.MAX_SAFE_INTEGER) return value;
   const source = context?.source;
   if (source === undefined) throw new InexactJsonError('This engine cannot read an integer past 2^53 - 1 exactly');
   return Digits.test(source) ? BigInt(source) : value;

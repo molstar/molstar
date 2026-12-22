@@ -8,6 +8,8 @@
 // case a row of the table, and never rounded where it is an id.
 
 import { describe, expect, it } from 'vitest';
+import { parseJson, printJson } from '../../codecs/json/index.js';
+import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
 import { applyPatch, patchFromNode, patchToNode } from '../../patch.js';
 import { type Node, quantity, sym, type Value } from '../../tree/index.js';
 import {
@@ -105,6 +107,59 @@ describe('repr/schema: a long integer by the type of its slot', () => {
     admits({ type: 'union', of: [number, long] }, Long, Long);
     admits({ type: 'union', of: [number, { type: 'any' }] }, Long, Long);
     refuses({ type: 'union', of: [string, integer] }, Long, type);
+  });
+
+  it('union: as exact at any depth, in a column, a list, a map, a record, a table and a union', () => {
+    const number: ParamType = { type: 'number' };
+    const long: ParamType = { type: 'integer', long: true };
+    const list = (of: ParamType): ParamType => ({ type: 'list', of });
+    const either = (...of: ParamType[]): ParamType => ({ type: 'union', of });
+    const float: ParamType = { type: 'column', of: 'float64' };
+    const ids: ParamType = { type: 'column', of: 'uint64' };
+    admits(either(float, ids), [Long, 5], BigUint64Array.of(Long, 5n));
+    admits(either(float, ids), BigUint64Array.of(Long), BigUint64Array.of(Long));
+    admits(either(float, list({ type: 'any' })), [Long, 5], [Long, 5]);
+    admits(either(list(number), list(long)), [5, Long], [5, Long]);
+    admits(either(list(list(number)), list(list(long))), [[5], [Long]], [[5], [Long]]);
+    admits(either(list(either(number)), list(either(number, long))), [Long], [Long]);
+    admits(either({ type: 'map', of: number }, { type: 'map', of: long }), { a: Long }, { a: Long });
+    const record = (t: ParamType): ParamType => ({ type: 'record', fields: { a: { ...t, doc: '' } } });
+    admits(either(record(number), record(long)), { a: Long }, { a: Long });
+    const table = (t: ParamType) => ({ type: 'table', columns: { a: { ...t, doc: '' } } }) as ParamType;
+    admits(either(table(float), table(ids)), { a: [Long], b: [Long] }, { a: BigUint64Array.of(Long), b: [Long] });
+    // nothing past the exact range: the first that fits, as ever
+    admits(either(float, ids), [1, 5], Float64Array.of(1, 5));
+    admits(either(list(number), list(long)), [1, 5n], [1, 5]);
+    // no member keeps it: the first that takes it
+    admits(either(list(long), float), [Long, 1.5], Float64Array.of(Near, 1.5));
+  });
+
+  it('union: a column of ids comes back from JSON and an S-expression as itself', () => {
+    const type: ParamType = {
+      type: 'union',
+      of: [
+        { type: 'column', of: 'float64' },
+        { type: 'column', of: 'uint64' },
+      ],
+    };
+    const U = defineLanguage({
+      id: 'u',
+      version: '1',
+      root: 'doc',
+      doc: '',
+      kinds: { doc: { doc: '', parents: [], params: { ids: { ...type, doc: '' } } } },
+    });
+    const node: Node = { kind: 'doc', params: { ids: BigUint64Array.of(Long, 5n) } };
+    for (const read of [
+      parseJson(printJson(node, { language: U })),
+      parseSexpr(printSexpr(node, { language: U })),
+      parseJson(printJson(node)),
+      parseSexpr(printSexpr(node)),
+    ]) {
+      expect(read.issues).toEqual([]);
+      expect(validate(U, read.node!)).toEqual([]);
+      expect(normalize(U, read.node!)).toEqual(node);
+    }
   });
 
   it('column: a float column the nearest number, any other refused', () => {

@@ -6,6 +6,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConformanceLanguage, checkCodec } from '../../../codec/index.js';
+import { parseSexpr } from '../../sexpr/index.js';
 import { Mini } from '../../../schema/_test/fixtures.js';
 import {
   address,
@@ -200,6 +201,13 @@ describe('long integers', () => {
     });
     expect(params(`{"s":"${A}","t":"x ${A} y","n":1}`)).toEqual({ s: `${A}`, t: `x ${A} y`, n: 1 });
     expect(params(`{"q":{"$q":[${A},"nm"]}}`)).toEqual({ q: quantity(Number(A), 'nm') });
+  });
+
+  it('digits past a double’s range are the bigint they say, as in text; an exponent is out of range', () => {
+    const digits = `7${'0'.repeat(399)}`;
+    expect(params(`{"a":${digits},"b":[-${digits}]}`)).toEqual({ a: BigInt(digits), b: [-BigInt(digits)] });
+    expect(params(`{"a":${digits}}`)).toEqual(parseSexpr(`(doc :a ${digits})`).node?.params);
+    expect(params(`{"a":1e400,"b":${A}}`)).toEqual({ a: Number.POSITIVE_INFINITY, b: A });
   });
 
   it('a whole number past it is written tagged, in one spelling, and comes back a number', () => {

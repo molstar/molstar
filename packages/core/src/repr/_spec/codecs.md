@@ -105,11 +105,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   in an object is `repr.codec.json.duplicate_key` (JSON.parse would keep the last silently), every issue with its path;
   a byte order mark skipped.
 - **Long integers in JSON** (`codecs/json/integers.ts`, `parseJsonExact`): bare digits past 2^53 − 1 are read as a
-  bigint, from the number's own text (a reviver's `context.source`), so a whole number past it is written tagged. Only a
-  text with a run of 16 or more digits pays for the reviver (tens of times `JSON.parse`'s time). An engine that gives no
-  source is `repr.codec.json.long_integer`, never a rounded value; a text nested past the reviver's stack is
-  `repr.tree.depth_exceeded`. `fromJson` takes a bigint as one. A `uint64` column's values are numbers while exact, else
-  `$bigint`. Why: any tool may write an id as digits, and `JSON.parse` would round it with no message.
+  bigint, from the number's own text (a reviver's `context.source`), so a whole number past it is written tagged; digits
+  past a double's range too, as text reads them. Only a text with a run of 16 or more digits pays for the reviver (tens
+  of times `JSON.parse`'s time). An engine that gives no source is `repr.codec.json.long_integer`, never a rounded
+  value; a text nested past the reviver's stack is `repr.tree.depth_exceeded`. `fromJson` takes a bigint as one. A
+  `uint64` column's values are numbers while exact, else `$bigint`. Why: any tool may write an id as digits, and
+  `JSON.parse` would round it with no message.
 - **Remarks in JSON, MessagePack and CBOR** (`codec/remarks.ts`): a node's `remarks` key, after `args`, a list of
   `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: "custom" }` (a params key without
   `where`: an anchor has one spelling, `anchorOf`) or `{ "arg": … }`; `data` a record encoded with no language (its
