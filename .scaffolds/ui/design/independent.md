@@ -162,3 +162,4 @@ Written by the lanes that build it.
 | A run's arguments, one way for every way in | commands › 2.5 The arguments: one way in |
 | What a command takes, apart from whether the menu asks | commands › 2.1 How a command runs |
 | A preset's title, alone | commands › 4.3 Query |
+| Ranking in tiers | text › 1. Matching, commands › 4.3 Query |

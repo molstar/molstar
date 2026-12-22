@@ -274,10 +274,12 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 ### 4.3 Query
 
 `query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases, by
-how well the text's words fit, text §1; equal whole scores: a title before an alias, then by priority, then categories
-together, then by title), `direct` (an alias followed by more text: that command with the rest as its `tail`; the
-longest alias, one that can run first; none while the text is still the start of a title or alias). A preset is listed
-only when the text says more than the command alone. A blocked direct match lists what the whole text matches after it.
+how well the text's words fit, text §1: the title itself first, then its tier, then its score within it; of those that
+fit alike, a title before another name, then by priority, then categories together, then in the order registered;
+letters scattered over a title only when nothing fits better), `direct` (an alias followed by more text: that command
+with the rest as its `tail`; the longest alias, one that can run first; none while the text is still the start of a
+title or alias). A preset is listed only when the text says more than the command alone. A blocked direct match lists
+what the whole text matches after it.
 
 - **A preset's title** (`rowTitle`) follows its command's ("Download sample from Model DB"), or stands by itself
   (`alone`: "Side view" of "Set the camera"); either way both are searched, so the command's words still find it. Why: a

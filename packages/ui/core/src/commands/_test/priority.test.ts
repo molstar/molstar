@@ -82,20 +82,18 @@ describe('how well a search fits (commands §4.3)', () => {
       .m.query(text)
       .matches.map((x) => x.command.title);
 
-  it('a whole word, then a word’s start, then letters together, then scattered ones, whatever their letters score', () => {
-    expect(titles('settle', ['Set the pick level', 'Settle copies apart'])).toEqual([
-      'Settle copies apart',
-      'Set the pick level',
-    ]);
+  it('a whole word, then a word’s start, then letters together, scattered ones only alone', () => {
+    expect(titles('settle', ['Set the pick level', 'Settle copies apart'])).toEqual(['Settle copies apart']);
+    expect(titles('settle', ['Set the pick level'])).toEqual(['Set the pick level']);
     const map = ['Move all parts', 'Remap the colors', 'Mapping', 'Show the density of the map'];
-    expect(titles('map', map)).toEqual([...map].reverse());
+    expect(titles('map', map)).toEqual([...map.slice(1)].reverse());
     // the words of a query each: the worst one says
     expect(titles('color ch', ['Color and touch', 'Color by chain'])).toEqual(['Color by chain', 'Color and touch']);
     // one letter is a word's start, never the word "a"
     expect(titles('a', ['Show a layer', 'Animate'])).toEqual(['Animate', 'Show a layer']);
     // what matters now does not lift a scattered match over a word
     const { m } = setup([cmd('a', 'Set the pick level', { priority: () => 90 }), cmd('b', 'Settle copies apart')]);
-    expect(m.query('settle').matches.map((x) => x.command.id)).toEqual(['b', 'a']);
+    expect(m.query('settle').matches.map((x) => x.command.id)).toEqual(['b']);
   });
 });
 

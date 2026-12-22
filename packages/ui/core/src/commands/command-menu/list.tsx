@@ -11,7 +11,7 @@
 import { derive, KeyedSelector, type ReadonlyState } from '@molstar/core/reactive';
 import { formatChord } from '../../keys/keys.js';
 import type { CommandManager } from '../manager.js';
-import { fuzzyScore } from '../../text/match.js';
+import { fitOf } from '../../text/match.js';
 import type { CommandMatch } from '../query.js';
 import type { CommandArgs, CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../types.js';
 import {
@@ -501,7 +501,9 @@ function listRows(
   const within = (m: CommandMatch<any>) => g === undefined || manager.inGroup(m.command, g);
   if (q.direct && within(q.direct)) add({ kind: 'match', match: q.direct, tail: q.direct.tail, index: 0 });
   for (const gr of manager.groups.value) {
-    if (gr.id === g || (fuzzyScore(gr.title, t) ?? -1) < 0) continue;
+    // by scattered letters only when nothing else is found (text §1)
+    const fit = gr.id === g ? undefined : fitOf(gr.title, t);
+    if (!fit || (fit.tier === 0 && q.matches.length)) continue;
     if (g !== undefined && !manager.groupPath(gr.id).some((x) => x.id === g)) continue;
     add({ kind: 'group', group: gr, index: 0 });
   }

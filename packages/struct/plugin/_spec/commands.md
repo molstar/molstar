@@ -145,8 +145,11 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   structure, Open files, Download file, Download density, in that order; then 0. Their aliases: "fetch", "load", "open",
   "download" (Download structure; Export no longer takes "download"), "upload" (Open files), "url" (Download file),
   "map", "emdb" (Download density). An extension's stub declares them as its loaded commands do (the listing's fields).
-  Why declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again
-  as the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
+  Show as has a way in per representation type, registered or loaded on first use ("Show as Spacefill", its `presets`),
+  found by the type's name and what else it is called ("cpk"): it opens the sentence with the type set; with no
+  structure loaded it is greyed with the reason. Why: a person types what they want to see, not the command's name. Why
+  declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again as
+  the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
 
 ### Icons
 
