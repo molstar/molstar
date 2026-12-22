@@ -146,8 +146,8 @@ describe('openVideo', () => {
   });
 
   it("the format, codec, quality and settings are the backend's values; what is left out is its default", async () => {
-    const codec = (name: string) =>
-      PD.Group({
+    const codec = (more: PD.Params = {}) =>
+      PD.Group<object>({
         rate: PD.MappedStatic('high', {
           low: PD.EmptyGroup(),
           high: PD.EmptyGroup(),
@@ -156,11 +156,11 @@ describe('openVideo', () => {
         hardwareAcceleration: PD.Text('auto'),
         keyFrameInterval: PD.Numeric(2),
         fullCodecString: PD.Text(''),
-        ...(name === 'vp9' ? { alpha: PD.Text('discard') } : {}),
+        ...more,
       });
     const params = {
       container: PD.Select('mp4', PD.arrayToOptions(['mp4', 'webm'])),
-      codec: PD.MappedStatic('avc', { avc: codec('avc'), vp9: codec('vp9') }),
+      codec: PD.MappedStatic('avc', { avc: codec(), vp9: codec({ alpha: PD.Text('discard') }) }),
     };
     const f = fixture({ params });
     await openVideo({ ...Size, backend: f.backend });

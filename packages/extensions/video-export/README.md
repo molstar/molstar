@@ -3,8 +3,8 @@
 Mol* extension that renders an animation frame by frame and encodes it as a video
 
 Renders an animation frame by frame and encodes it as a video file, with a WebCodecs encoder and an H.264 WASM one.
-Entries: `@molstar/video-export-extension` for the classic plugin, `/ui`, and `/struct-plugin`, `/struct-viewer` for
-Struct*.
+Entries: `@molstar/video-export-extension` for the classic plugin, `/ui`, `/struct-plugin` and `/struct-viewer` for
+Struct*, and `/frames` for an app with frames of its own, which needs no viewer.
 
 ## Install
 
@@ -23,6 +23,68 @@ The packages an entry uses are peers: install them at the same version, so the a
 | `.`, `/ui`, `/controls`, `/encoder`  | `@molstar/core`, `@molstar/graphics`, `@molstar/engine`, `@molstar/plugin-ui-v5`                        |
 | `/headless`                          | those and `@molstar/engine-headless`                                                                    |
 | `/struct-plugin`, `/struct-viewer`   | `@molstar/core`, `@molstar/graphics`, `@molstar/struct-plugin`, `@molstar/struct-viewer`, `@molstar/ui` |
+
+## Frames of your own
+
+`@molstar/video-export-extension/frames` needs `@molstar/core` only:
+
+```sh
+npm install @molstar/video-export-extension@dev @molstar/core@dev
+```
+
+`encodeFrames` asks for each frame at its time: a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's
+size. A canvas goes to the encoder without a copy to the CPU where the encoder takes it so. A WebGL or WebGPU canvas is
+returned in the task that drew it.
+
+```ts
+import { encodeFrames } from '@molstar/video-export-extension/frames';
+
+/** Four seconds of a canvas the app draws itself, as an MP4 file. */
+export async function recordCanvas(
+  canvas: HTMLCanvasElement,
+  draw: (seconds: number) => void,
+  onProgress?: (done: number, count: number) => void,
+  signal?: AbortSignal,
+) {
+  const video = await encodeFrames({
+    width: canvas.width,
+    height: canvas.height,
+    fps: 30,
+    count: 120,
+    quality: 'high',
+    frame: ({ time }) => {
+      draw(time);
+      return canvas;
+    },
+    onProgress,
+    signal,
+  });
+  return new File([video.data], `turn.${video.extension}`, { type: video.mimeType });
+}
+```
+
+`format`, `codec`, `quality` and `settings` choose the file; one the browser cannot encode at the size is refused before
+the first frame. H.264, the codec of an MP4 unless another is given, takes even sides. `openVideo` takes the frames from
+a loop of your own (`add`, `finish`, `dispose`).
+
+Without WebCodecs, give the H.264 WASM encoder and the frames as bytes:
+
+```ts
+import { H264WasmBackend } from '@molstar/video-export-extension/backends/h264-wasm';
+import { encodeFrames } from '@molstar/video-export-extension/frames';
+
+/** Frames as RGBA bytes, encoded where there is no WebCodecs (Node): H.264 in WebAssembly. */
+export function encodePixels(frames: Uint8Array[], width: number, height: number) {
+  return encodeFrames({
+    width,
+    height,
+    fps: 10,
+    count: frames.length,
+    backend: H264WasmBackend,
+    frame: ({ index }) => frames[index],
+  });
+}
+```
 
 ## About
 
