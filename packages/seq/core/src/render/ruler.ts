@@ -251,9 +251,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
       );
     // a block's ruler in a row of many (a genome's chromosomes, _spec/render-tracks.md "Render", Blocks): ticks as close as half
     // its width, so a block a few labels wide still counts its own positions (its labels still clear each other)
-    const gap = ctx.section.blocks
-      ? Math.min(config.ruler.labelGap, Math.max((axis.width * shrink) / 2, 24))
-      : config.ruler.labelGap;
+    const gap = ctx.section.blocks ? blockTickGap(axis.width * shrink, config.ruler.labelGap) : config.ruler.labelGap;
     // positions are whole: a short system wide on screen (a 5-residue chain) steps by 1, never 0.2 (1.2, 1.79999…)
     const step = Math.max(1, labelStep(axis.scale * shrink, gap));
     const ranges = axis.visible([]);
@@ -340,12 +338,23 @@ export function ringRulerHeight(width: number): number {
   return Math.ceil(MajorHeight + LabelClear + Math.hypot(width, 2 * HalfFigure * fontSize(RulerFont)));
 }
 
-/** The width of a ruler's label for position `n`, its widest (`bases`: in bp, kb or Mb, as a tenth of `n` a step writes it). */
-export function rulerLabelWidth(text: TextMetrics, n: number, bases: boolean): number {
-  return text.measure(
-    RulerFont,
-    bases ? genomicLabel(n, 10 ** Math.max(0, Math.floor(Math.log10(n / 10)))) : String(n),
+/**
+ * The width of a ruler's widest label up to position `n`. In `bases` a label's digits are its step's: `scale` px a
+ * position and ticks `gap` px apart at the largest the ruler is drawn, and ten times the step, a smaller one's.
+ */
+export function rulerLabelWidth(text: TextMetrics, n: number, bases: boolean, scale: number, gap: number): number {
+  if (!bases) return text.measure(RulerFont, String(n));
+  const step = Math.max(1, labelStep(scale, gap));
+  return Math.max(
+    text.measure(RulerFont, genomicLabel(n, step)),
+    // a coarser step writes some small numbers longer (`60 kb`, `0.06 Mb`); one past `n` labels nothing
+    10 * step <= n ? text.measure(RulerFont, genomicLabel(n, 10 * step)) : 0,
   );
+}
+
+/** The least px between two ticks of a block's ruler `width` px wide: half its width, at least 24, at most `gap`. */
+export function blockTickGap(width: number, gap: number): number {
+  return Math.min(gap, Math.max(width / 2, 24));
 }
 
 /** The least step of 1, 2, 5 × 10ⁿ whose ticks are at least `gap` px apart at `scale` px a position. */
