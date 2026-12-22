@@ -42,6 +42,7 @@ import {
   type ImageFormat,
   outputsTitle,
   pngDataUrl,
+  saying,
 } from './export-model.js';
 
 // The preview and the camera's facts (layout only, viewer › Visual language): the preview at the panel's width in the
@@ -410,7 +411,7 @@ function SharedFrame(props: { model: ExportImageModel }) {
 function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
   const { model } = props;
   effect(model.request, () => void model.check());
-  const run = (f: () => Promise<string>) => () => void f().then(props.say, (e: unknown) => props.say(String(e)));
+  const run = (f: () => Promise<string>) => () => void saying(props.say, f);
   return (
     <ViewStack>
       <Show when={model.copyFallback}>
@@ -489,7 +490,7 @@ function Action(props: {
       label={props.label}
       disabled={derive(reason, (r) => r !== undefined)}
       reason={reason}
-      onApply={() => void props.run().then(props.say, (e: unknown) => props.say(String(e)))}
+      onApply={() => void saying(props.say, props.run)}
       {...(props.secondary ? { secondary: props.secondary } : {})}
       {...(props.info ? { info: props.info } : {})}
     />
@@ -562,7 +563,7 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
             label="Save session"
             run={() => files.saveSession('archive')}
             say={say}
-            secondary={{ label: 'Save state', onClick: () => void files.saveSession('tree').then(say) }}
+            secondary={{ label: 'Save state', onClick: () => void saying(say, () => files.saveSession('tree')) }}
           />
         )}
       >

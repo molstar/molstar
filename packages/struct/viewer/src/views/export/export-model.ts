@@ -676,7 +676,7 @@ export class ExportImageModel {
   /** Renders through `export.image` (the one image path). */
   async render(request: ImageRequest = this.request.value): Promise<Uint8Array> {
     const r = await this.plugin.commands.run('export.image', request, { origin: 'person' });
-    if (!r.ok) throw new Error(r.message);
+    if (!r.ok) throw new RunRefused(r.message);
     const data = r.value as Blob | Uint8Array;
     return data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer());
   }
@@ -709,6 +709,21 @@ export class ExportImageModel {
       () => png.then(byHand),
     );
   }
+}
+
+/** A person's run that did not do it: the status line says why (ui's commands §4.10), so no view says it again. */
+export class RunRefused extends Error {}
+
+/** Runs an action and says what it did, or why it failed, but not a refused run's. */
+export function saying(say: (text: string) => void, action: () => Promise<string>): Promise<void> {
+  return action().then(
+    (text) => {
+      if (text) say(text);
+    },
+    (e: unknown) => {
+      if (!(e instanceof RunRefused)) say(String(e));
+    },
+  );
 }
 
 // the Camera, Session, Models and Geometry sections' models, from their own module

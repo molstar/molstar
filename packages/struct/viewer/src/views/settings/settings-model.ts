@@ -466,11 +466,14 @@ export class SettingsViewModel {
     return `Forgot ${item.name.toLowerCase()}`;
   }
 
-  /** Forget one store, or one item of it (`storage.forget`): no question asked. */
+  /**
+   * Forget one store, or one item of it (`storage.forget`): no question asked. What it did; nothing when it was refused
+   * (the status line says that: a person's run).
+   */
   async forget(row: StoredRow): Promise<string> {
     const r = await this.#run('storage.forget', { store: row.store, ...(row.id ? { id: row.id } : {}) });
     await this.refreshStorage();
-    return r.ok ? (r.message ?? 'Forgot') : r.message;
+    return r.ok ? (r.message ?? 'Forgot') : '';
   }
 
   /** Forget everything: the first press asks (inline, once), the second forgets (`storage.clear { confirm }`). */
@@ -494,7 +497,7 @@ export class SettingsViewModel {
       }
       const r = await this.#run('storage.clear', { confirm: true });
       await this.refreshStorage();
-      return r.ok ? (r.message ?? 'Forgot everything') : r.message;
+      return r.ok ? (r.message ?? 'Forgot everything') : '';
     } finally {
       this.#clearing = false;
     }

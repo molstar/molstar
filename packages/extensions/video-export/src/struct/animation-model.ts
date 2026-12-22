@@ -529,7 +529,8 @@ export class AnimationModel {
         this.plugin.models.export.setRegion(undefined);
         this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
       }
-      return cancelled ? 'Cancelled · nothing saved' : r.message;
+      // the footer shows it here, the status line says a person's run (ui's commands §4.10)
+      return '';
     }
     // the run's result is the plugin's (`video.last`): saved even when the view went meanwhile, shown by the next one
     const result = r.value as VideoResult;

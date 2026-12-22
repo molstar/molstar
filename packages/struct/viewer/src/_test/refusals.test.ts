@@ -7,6 +7,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { statusBridge } from '../status.js';
+import { ExportFilesModel, ExportImageModel, saying } from '../views/export/export-model.js';
+import { SettingsViewModel } from '../views/settings/settings-model.js';
 import { defaultPlugin } from './fixture.js';
 
 // The status line says a person's refused run once, whatever started it (ui's commands §4.10).
@@ -48,4 +50,40 @@ it('a pick the menu refuses on its own row is not said twice; a key’s is said'
   expect(bridge.status.current.value).toBeUndefined();
   plugin.commands.open('trajectory.play');
   expect(bridge.status.current.value).toMatchObject({ kind: 'warning' });
+});
+
+it('each control whose run is refused says so once: the view leaves it to the status line (ui’s commands §4.10)', async () => {
+  const posted: string[] = [];
+  const say = (text: string) => {
+    posted.push(text);
+    bridge.status.post(text);
+  };
+  const post = bridge.status.post.bind(bridge.status);
+  const lines: string[] = [];
+  bridge.status.post = (...args: Parameters<typeof post>) => {
+    lines.push(args[0]);
+    return post(...args);
+  };
+  const ports = { save: () => {}, copyText: async () => {} };
+  const image = new ExportImageModel(plugin, ports);
+  const files = new ExportFilesModel(plugin, ports);
+  const settings = new SettingsViewModel(plugin, {});
+  // nothing is loaded and no view is attached: each is refused
+  const controls: [string, () => Promise<string>][] = [
+    ['Export › Download', () => image.download()],
+    ['Export › Copy', () => image.copy()],
+    ['Export › Models', () => files.exportModels()],
+    ['Settings › Forget', () => settings.forget({ store: 'nope' } as never)],
+  ];
+  try {
+    for (const [name, press] of controls) {
+      lines.length = 0;
+      await saying(say, press);
+      expect(lines.length, `${name}: ${lines.join(' | ')}`).toBe(1);
+      expect(posted, name).toEqual([]);
+    }
+  } finally {
+    settings.dispose();
+    image.dispose();
+  }
 });
