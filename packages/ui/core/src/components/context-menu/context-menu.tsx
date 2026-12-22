@@ -6,7 +6,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Child, createRoot, DomHost, on, onCleanup, rememberFocus } from '../../dom/index.js';
+import {
+  type Child,
+  createRoot,
+  DomHost,
+  getScope,
+  on,
+  onCleanup,
+  onRemoved,
+  rememberFocus,
+  runInScope,
+} from '../../dom/index.js';
 import { dismissable } from '../popover/dismiss.js';
 import { scaleOf } from '../popover/scale.js';
 import { classes as level } from './_generated/context-menu.module.css.js';
@@ -208,8 +218,10 @@ function openMenu(
 
   let levels!: ReturnType<typeof menuLevels>;
   let menu!: HTMLElement;
+  let scope!: ReturnType<typeof getScope>;
   createRoot((d) => {
     dispose = d;
+    scope = getScope();
     levels = menuLevels(items, {
       swatch: classes.swatch,
       ...(options.title ? { header: titleRow(options.title, options.titleTools), label: options.title } : {}),
@@ -255,6 +267,12 @@ function openMenu(
       );
   });
   mount.append(menu);
+  // The UI it was opened in goes while it is open (a viewer closed, its page's view changed): it goes too, and its
+  // listeners on the page with it; its mount emptied under it, the same.
+  runInScope(scope, () => {
+    onRemoved(root, close);
+    onRemoved(menu, close);
+  });
   // Measured once, now: the flip at the window's edges. Under a scaled root (`mountFor`) in the wrapper's frame: the
   // point and the window divided by the scale, the menu's own sizes as laid out.
   const w = menu.offsetWidth;

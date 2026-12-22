@@ -320,8 +320,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   }
 
   /** What a command without params runs with: its defaults and its groups' shared values. */
-  #argsFor(command: CommandDefinition<Ctx>, ctx: Ctx): Record<string, unknown> {
-    return { ...(command.defaults?.(ctx) ?? {}), ...this.#sharedFor(command) };
+  #argsFor(command: CommandDefinition<Ctx>, ctx: Ctx, given?: object): Record<string, unknown> {
+    return { ...(command.defaults?.(ctx) ?? {}), ...this.#sharedFor(command), ...given };
   }
 
   // --- Finding (commands §4.3) ----------------------------------------------------------------------
@@ -408,7 +408,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /**
    * Opens a command: its invocation (with a preset's values when one is named, or the values given: a row it is for),
-   * or runs it at once when it has no params. Refused while the open invocation runs, for a lane command while the lane
+   * or runs it at once, with those values, when it has no params. Refused while the open invocation runs, for a lane command while the lane
    * is busy (commands §4.7), and when the command cannot run; never throws.
    */
   open(id: string, tail?: string, preset?: string | CommandValues): OpenResult<Ctx> {
@@ -428,7 +428,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (blocked) return { kind: 'blocked', reason: blocked };
     this.#browser.end();
     this.close();
-    if (!command.params) return { kind: 'ran', result: this.#runNow(command) };
+    if (!command.params) return { kind: 'ran', result: this.#runNow(command, values) };
     const options = this.#options;
     const start = this.#sharedStart(command, values);
     let invocation: CommandInvocation<Ctx>;
@@ -644,7 +644,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
         const shared = Object.entries(this.#sharedFor(command)).filter(([k]) => k in params);
         args = mergeArgs(params, { ...argsFor(params, {}), ...Object.fromEntries(shared) }, given);
       } else {
-        args = { ...this.#argsFor(command, ctx), ...given };
+        args = this.#argsFor(command, ctx, given);
       }
     } catch (e) {
       return failure(e);
@@ -745,13 +745,13 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (browsed && gone.has(browsed)) this.#browser.end();
   }
 
-  /** A command without params, picked: its check, then its run in the lane or beside it. */
-  async #runNow(command: CommandDefinition<Ctx>): Promise<CommandResult | undefined> {
+  /** A command without params, picked: its check, then its run in the lane or beside it; `values` over its defaults. */
+  async #runNow(command: CommandDefinition<Ctx>, values?: CommandValues): Promise<CommandResult | undefined> {
     const ctx = this.#options.context.value;
     let args: CommandArgs = {};
     let problem: string | undefined;
     try {
-      args = this.#argsFor(command, ctx);
+      args = this.#argsFor(command, ctx, values);
       problem = refusalOf(command.check?.(args, ctx))?.message;
     } catch (e) {
       problem = errorMessage(e);

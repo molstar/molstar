@@ -41,6 +41,12 @@ condition resolves packages to their TypeScript sources, so tests and app builds
 package goes into `scripts/workspace/inventory.json` and the root `tsconfig.json` references; `pnpm check:workspace`
 checks the boundaries, the exports and the inventory.
 
+A prebuilt WebAssembly binary comes from an npm package of its own, which the package or app that uses it depends on:
+none is committed here, and the build compiles none. That package says what the binary is built from (the source and its
+version), the command that builds it and its licence, so anyone can build it again and compare. An app copies the
+`.wasm` beside its entries with `molstar.copy` in its `package.json`; the build adds the package's licence to the app's
+`THIRD-PARTY-LICENSES.txt`.
+
 ## Everyday commands
 
 ```sh

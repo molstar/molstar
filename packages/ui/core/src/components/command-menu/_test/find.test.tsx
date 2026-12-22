@@ -132,6 +132,66 @@ describe('find in the command menu', () => {
     expect(t.status()).toBe('Nothing found.');
   });
 
+  it('nothing found is shown where the answers would be, until the query changes; not beside a source’s failure', async () => {
+    const t = open();
+    const nothing = () => t.container.querySelector('[data-find-status]')?.textContent;
+    t.type('/a');
+    expect(nothing()).toBeUndefined();
+    t.type('/zzzz');
+    expect(nothing()).toBe('Nothing found.');
+    // neither once something is found, nor for an empty query or one that does not parse
+    t.type('/a');
+    expect(nothing()).toBeUndefined();
+    t.type('/zzzz');
+    t.type('/');
+    expect(nothing()).toBeUndefined();
+    t.type('/zzzz');
+    t.type('/(');
+    expect(nothing()).toBeUndefined();
+    document.body.innerHTML = '';
+    const down: FindSource = { id: 'down', title: 'Down', search: () => Promise.reject(new Error('Offline')) };
+    const failed = open({ sources: [down] }, { findMode: true, initial: 'a' });
+    await vi.advanceTimersByTimeAsync(20);
+    flush();
+    expect(failed.container.querySelector('[data-find-error]')?.textContent).toBe('Offline');
+    expect(failed.container.querySelector('[data-find-status]')).toBeNull();
+    // and it is what is said
+    expect(failed.status()).toBe('Down: Offline');
+  });
+
+  it('what is seen is what is said: "Searching…" takes the place of "Nothing found." while the next search runs', async () => {
+    const t = open();
+    const seen = () => t.container.querySelector('[data-find-status]')?.textContent;
+    t.type('@zzzz');
+    await vi.advanceTimersByTimeAsync(120);
+    flush();
+    expect([seen(), t.status()]).toEqual(['Nothing found.', 'Nothing found.']);
+    t.type('@eta');
+    expect([seen(), t.status()]).toEqual(['Searching…', 'Searching…']);
+    await vi.advanceTimersByTimeAsync(120);
+    flush();
+    expect(t.captions()).toEqual(['Functions4', 'Types2']);
+    expect(seen()).toBeUndefined();
+    // the answers before stay while the next search runs: nothing is written under them
+    t.type('@et');
+    expect(t.status()).toBe('Searching…');
+    expect(t.captions()).toEqual(['Functions4', 'Types2']);
+    expect(seen()).toBeUndefined();
+  });
+
+  it('a source giving the first of many says how many there are: the caption, aloud, and its Show row', () => {
+    const many: FindSource = {
+      id: 'many',
+      title: 'Many',
+      search: () => ({ answers: answers('', 'many'), count: 1234 }),
+    };
+    const t = open({ sources: [many] }, { findMode: true });
+    t.type('a');
+    expect(t.captions()).toEqual(['Many1234']);
+    expect(t.container.querySelector('[data-show-all]')?.textContent).toBe('Show 10 of 1234');
+    expect(t.status()).toBe('1234 found');
+  });
+
   it('find’s own hint ("Type to find.") only under an empty query; a source without one leaves the line empty', () => {
     const t = open({}, { findMode: true });
     expect(t.note()?.textContent).toBe('Type to find.');

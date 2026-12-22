@@ -46,6 +46,30 @@ describe('Toolbar: the menu button pattern', () => {
     flush();
   });
 
+  it('the open menu follows its button when it moves with nothing scrolled or resized', async () => {
+    const t = mount({ groups: groups() });
+    const select = t.button('Select');
+    let left = 40;
+    select.getBoundingClientRect = () => new DOMRect(left, 20, 28, 28);
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    const layer = t.menu()!.closest<HTMLElement>('[popover]')!;
+    const before = Number.parseFloat(layer.style.left);
+    // what the menu ran put a button before it
+    left = 140;
+    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(Number.parseFloat(layer.style.left)).toBe(before + 100);
+    // at rest it is not written again
+    const written = vi.spyOn(layer.style, 'left', 'set');
+    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(written).not.toHaveBeenCalled();
+    key(document.activeElement!, 'Escape');
+    flush();
+  });
+
   it('↓ opens the menu at its first item; Esc closes it and the focus goes back to the button', async () => {
     const t = mount({ groups: groups() });
     const select = t.button('Select');
@@ -917,6 +941,8 @@ describe('Toolbar fixtures', () => {
     out(t.button('Select'), document.body);
     expect(vi.getTimerCount()).toBeGreaterThan(0);
     disposeMounts();
+    // the page's one frame tick, asked for by the open menu and empty now, runs out
+    vi.advanceTimersByTime(20);
     expect(vi.getTimerCount()).toBe(0);
     expect(t.menu()).toBeNull();
   });

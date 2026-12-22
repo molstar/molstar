@@ -325,6 +325,30 @@ describe('the cell’s column (F-TREE-1)', () => {
 });
 
 describe('over a fake tree', () => {
+  it('Cancel, in the header and the footer, says why it cannot run while what is added is applied', async () => {
+    const { host, model, el } = body(12);
+    let done!: (r: { ok: true; result: object }) => void;
+    host.run = () => new Promise((r) => (done = r as never));
+    model.startAdding('c0', 'transformer', { id: 't', name: 'A transformer' } as never);
+    await until(() => !!model.adding.value!.form.value);
+    flush();
+    const cancels = () =>
+      [...el.querySelectorAll<HTMLButtonElement>('button')].filter(
+        (b) => b.getAttribute('aria-label') === 'Cancel' || b.textContent?.trim() === 'Cancel',
+      );
+    expect(cancels().map((b) => b.getAttribute('aria-disabled'))).toEqual([null, null]);
+    button(el.querySelector('[data-state-tree-cell]')!, 'Add')!.click();
+    flush();
+    expect(cancels().map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    for (const b of cancels()) b.click();
+    flush();
+    expect(model.adding.value).toBeDefined();
+    done({ ok: true, result: {} });
+    await microtasks();
+    flush();
+    expect(model.adding.value).toBeUndefined();
+  });
+
   function body(n: number) {
     const host = fakeHost(n);
     const model = new StateTreePageModel(host);

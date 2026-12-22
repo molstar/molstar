@@ -7,9 +7,9 @@
  */
 
 import { derive } from '@molstar/core/reactive';
-import { formatChord, isMac } from '../../commands/keys.js';
+import { ariaKeyShortcut, formatChord } from '../../commands/keys.js';
 import type { CommandManager } from '../../commands/manager.js';
-import type { CommandDefinition, CommandValues, KeyChord } from '../../commands/types.js';
+import type { CommandDefinition, CommandValues } from '../../commands/types.js';
 import { type Child, onCleanup, Show } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { Button, type ButtonProps } from './button.js';
@@ -49,7 +49,7 @@ export function CommandButton(
             return {
               blocked,
               tip: blocked ?? (chord ? `${title} (${formatChord(chord)})` : title),
-              keys: chord ? ariaChord(chord, isMac()) : undefined,
+              keys: chord ? ariaKeyShortcut(chord) : undefined,
             };
           },
           (a, b) => a.blocked === b.blocked && a.tip === b.tip && a.keys === b.keys,
@@ -80,17 +80,4 @@ export function CommandButton(
       }}
     </Show>
   );
-}
-
-const AriaKeys: Readonly<Record<string, string>> = { ' ': 'Space', esc: 'Escape' };
-
-/** A chord in `aria-keyshortcuts`' syntax (modifiers first, DOM key names): `Control+Shift+K`, `Meta+K`. */
-function ariaChord(chord: KeyChord, mac: boolean): string {
-  const keys: string[] = [];
-  if (chord.mod) keys.push(mac ? 'Meta' : 'Control');
-  if (chord.alt) keys.push('Alt');
-  if (chord.shift) keys.push('Shift');
-  const key = chord.key;
-  keys.push(AriaKeys[key.toLowerCase()] ?? (key.length === 1 ? key.toUpperCase() : key));
-  return keys.join('+');
 }

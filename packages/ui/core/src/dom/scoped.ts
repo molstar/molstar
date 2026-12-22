@@ -70,6 +70,27 @@ export function observeIntersection(
 }
 
 /**
+ * Runs `fn` once `el` is out of the document (its UI closed under what floats over it), within a microtask of its
+ * removal, unless the current scope ends first; moved within the document, it is still there. For what is open a moment
+ * (a menu): every change of the document's tree is told to it. Nothing where there is no MutationObserver.
+ */
+export function onRemoved(el: Node, fn: () => void): void {
+  const scope = requireScope('onRemoved');
+  if (typeof MutationObserver === 'undefined') return;
+  const observer = new MutationObserver(() => {
+    if (el.isConnected) return;
+    observer.disconnect();
+    fn();
+  });
+  // its own tree and each one a shadow root's host is in: a removal is told only within its tree
+  for (let root: Node | undefined = el.getRootNode(); root; ) {
+    observer.observe(root, { childList: true, subtree: true });
+    root = (root as Partial<ShadowRoot>).host?.getRootNode();
+  }
+  scope.onCleanup(() => observer.disconnect());
+}
+
+/**
  * Runs `fn` in the next frame (the page's one frame tick, `requestFrameCallback`), unless the current scope ends first;
  * paused then, in the first frame after it resumes (hidden UI does nothing). Returns its cancel.
  */

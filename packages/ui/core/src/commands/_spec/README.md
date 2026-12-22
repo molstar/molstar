@@ -248,11 +248,13 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 
 ### 4.3 Query
 
-`query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases; equal
-whole scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias
-followed by more text: that command with the rest as its `tail`; the longest alias, one that can run first; none while
-the text is still the start of a title or alias). A preset is listed only when the text says more than the command
-alone. A blocked direct match lists what the whole text matches after it.
+`query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases, by
+how well the text's words fit: whole words, then words' starts, then letters together, then scattered ones, a letter
+score only within one of these, so a title with the word comes before one with its letters here and there; equal whole
+scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias followed
+by more text: that command with the rest as its `tail`; the longest alias, one that can run first; none while the text
+is still the start of a title or alias). A preset is listed only when the text says more than the command alone. A
+blocked direct match lists what the whole text matches after it.
 
 - **Priority** (`priority?(ctx)`, `manager.priority(command)`): how much a command matters now, read from the context;
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
@@ -270,13 +272,14 @@ alone. A blocked direct match lists what the whole text matches after it.
 
 ### 4.4 Open, close, cancel
 
-`open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params), or `blocked` with a reason
-(the open invocation running; a lane command while the lane is busy, "X is still running.", §4.7; `when`, an unknown
-preset, params that throw). A person sees the lane busy; a host's `run` waits in it. A form opened while the lane was
-free and confirmed after a lane run started waits for its turn (`onRun` returns the turn; its status stays `running`).
-`close()` (false while its run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open
-invocation's, else the one holding the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7),
-`outcomes`, `recents`.
+`open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params: with the preset's or the
+given values over its defaults and its groups' shared ones, as a host's run, §4.6), or `blocked` with a reason (the open
+invocation running; a lane command while the lane is busy, "X is still running.", §4.7; `when`, an unknown preset,
+params that throw). A person sees the lane busy; a host's `run` waits in it. A form opened while the lane was free and
+confirmed after a lane run started waits for its turn (`onRun` returns the turn; its status stays `running`). `close()`
+(false while its run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open invocation's, else
+the one holding the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7), `outcomes`,
+`recents`.
 
 ### 4.5 Browsing
 
@@ -547,9 +550,9 @@ The keys for what is active (the list's, or the sentence's), as caps.
 
 - **Find sources** (`find?: CommandMenuFind`: `sources`, `pick(answer, source)`, `menu?(answer, anchor, source)`,
   `labels?`): a `FindSource` is `{ id, title, prefix?, hint?, check?(query), search(query, signal) }`; the search is the
-  app's and answers one `FindGroup` (`{ id?, title?, answers }`) or several, sync or a promise; a `FindAnswer` is
-  `{ id, label, detail?, icon? }`. Why the app's: what a thing is and how a query reads (a name, a query language) are
-  its.
+  app's and answers one `FindGroup` (`{ id?, title?, answers, count? }`; `count`: how many there are when `answers` is
+  only the first of them) or several, sync or a promise; a `FindAnswer` is `{ id, label, detail?, icon? }`. Why the
+  app's: what a thing is and how a query reads (a name, a query language) are its.
 - **A find mode**, by a source's prefix typed in the list (that source alone; the prefix removed, back to the list with
   the text), or opened for it (`findMode`: `true` every source, or a source's id; `initial` its query; a prefix typed
   still narrows to its source). The query in its own box (the head; its name `labels.find`, its placeholder the
@@ -569,8 +572,11 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **Each source on its own**: a search that throws or rejects shows its message under that source's caption, in the
   danger ink, and the other sources' answers stay. Why: one source down (offline, not built) must not blank the others.
 - **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each
-  with its count; a group shows `FindMostRows` (8) rows, then a **Show all N** row that shows it whole, the highlight
-  staying at its place. Rows are the list's (`option`s of the box's `listbox`, the box names the highlighted one;
+  with its count (the group's `count` when it gives one, in what is said too); a group shows `FindMostRows` (8) rows,
+  then a **Show all N** row that shows every answer given ("Show 50 of 1234" when there are more), the highlight staying
+  at its place. None: `labels.nothing` where they would be (not beside a source's error), `labels.searching` there while
+  a search runs with none shown; what is seen and what is said are one state. Why: a box that only goes empty reads as a
+  search still running. Rows are the list's (`option`s of the box's `listbox`, the box names the highlighted one;
   captions `presentation`); ↑↓ move, Enter or a click picks (`pick`, then the menu closes); an Enter while this query's
   search runs waits for it and picks its first answer (none: nothing), never an answer to the query before. A row's menu
   (`menu`): its ⋯ (shown on hover and highlight; not a button inside the option, so a reader meets one control a row), a
@@ -578,9 +584,10 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **Searching**: the query is a frame state (§5.1's filter): keys faster than frames search once; each search aborts the
   one before through its `signal`, and what an aborted one answers is dropped (only when the menu aborted it: a source's
   own `AbortError`, a timeout, is that source's failure). While a promise runs the announcer says `labels.searching`,
-  then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept (still in find, whichever way
-  it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the list (not when opened
-  for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
+  then `labels.found(n)`, `labels.nothing` or, no source answering, their errors. Escape with a query clears it, a
+  prefix kept (still in find, whichever way it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty
+  box goes back to the list (not when opened for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels`
+  English).
 
 ## 6. Keys
 

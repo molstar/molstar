@@ -125,6 +125,7 @@ const AriaNamed: Readonly<Record<string, string>> = {
   arrowleft: 'ArrowLeft',
   arrowright: 'ArrowRight',
   escape: 'Escape',
+  esc: 'Escape',
   enter: 'Enter',
   backspace: 'Backspace',
   delete: 'Delete',
@@ -133,7 +134,7 @@ const AriaNamed: Readonly<Record<string, string>> = {
 
 /**
  * A chord in `aria-keyshortcuts`' syntax for this platform: `Meta+Shift+Z` on macOS, `Control+Shift+Z` elsewhere
- * (modifiers first, the key last; the plus key `Plus`, as `+` separates keys).
+ * (modifiers first, the key last; the plus key `Plus`, as `+` separates keys). Every control with a chord writes it so.
  */
 export function ariaKeyShortcut(chord: KeyChord, mac = isMac()): string {
   const keys: string[] = [];

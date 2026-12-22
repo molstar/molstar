@@ -5,6 +5,46 @@
   `long: true` takes ids, and a union picks the member that keeps them exact
 - A column of 64-bit ids (`uint64`) in the tree's typed columns, read and written by every codec
 
+## IO
+
+- [Breaking] `parseCryoEtDataPortalNdjson` returns an error with the line's number for a line that is not JSON, where it
+  threw a `SyntaxError`
+
+### Migration
+
+Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's `isError`.
+
+## Model
+
+- Particle lists of an mmCIF or PetWorld assembly read without their targets skip the targets' sites (1M atoms: 113 → 79
+  ms)
+
+## Workspace and tooling
+
+- `version:check` refuses a dependency cycle of any kind, dev dependencies included; the headless engine no longer
+  depends on the geometry export extension
+
 ## Seq\*
 
 - Long integer ids are compared, filtered, ordered and shown by their digits
+- The navigator's window and the rail take the theme's or the host's accent
+
+## Struct\*
+
+- A background color picked in Settings is kept, black in a light theme included: undone, redone and saved with the
+  session; a session saved with a background color of its own opens with it, instead of the theme's
+- Settings shows the canvas's true background color
+- Stop pressed while an animation is starting stops it; the state tree's Cancel says why it cannot run while a cell is
+  being added
+
+## UI
+
+- Compact layout: the first tap on a tab opens its sheet
+- A hidden view placed at its own place shows
+- A command preset's values reach commands without a form
+- Command search puts whole words first, then a word's start, letters together, scattered letters
+- Find shows "Nothing found." and a group's true count
+- An open menu follows its button, wraps long values and closes with its viewer
+- An action footer's second action works while the first is busy
+- Screen readers get the right names of shortcuts with plus and Escape
+- Text is measured in its own font inside a shadow root

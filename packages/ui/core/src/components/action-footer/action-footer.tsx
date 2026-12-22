@@ -34,7 +34,8 @@ export interface ActionFooterProps {
   info?: MaybeReactive<string>;
   /**
    * A second, lesser action before the main one (Copy, Clear): in the muted text color; `reason` while it cannot run
-   * (Clear all with nothing to clear): `aria-disabled`, said as its tooltip and description, a press does nothing.
+   * (Clear all with nothing to clear): `aria-disabled`, said as its tooltip and description, a press does nothing. The
+   * main one busy, it works still (Copy a result while the next one is made): one that cannot then gives its `reason`.
    */
   secondary?: {
     label: string;
@@ -136,7 +137,6 @@ export function ActionFooter(props: ActionFooterProps) {
               <button
                 type="button"
                 class={classes.secondary}
-                disabled={busy}
                 aria-disabled={derive(why, (r) => (r ? 'true' : undefined))}
                 aria-description={derive(why, (r) => r || undefined)}
                 data-tip={derive(why, (r) => r || undefined)}

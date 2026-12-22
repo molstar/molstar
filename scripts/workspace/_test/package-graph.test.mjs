@@ -103,6 +103,16 @@ describe('release rules', () => {
     expect(errors).toContain('viewer: publishConfig.tag should be dev');
   });
 
+  it('refuses a dependency cycle of any kind, one closed by a dev dependency too', () => {
+    const cyclic = (field) =>
+      graphOf([
+        ['a', 'library', { [field]: { b: InternalRange } }],
+        ['b', 'library', { dependencies: { a: InternalRange } }],
+      ]);
+    expect(check(cyclic('dependencies'))).toEqual(['package dependency cycle: a -> b -> a']);
+    expect(check(cyclic('devDependencies'))).toEqual(['package dependency cycle: a -> b -> a']);
+  });
+
   it('leaves optional peers to the dependent', () => {
     const graph = graphOf([
       core,

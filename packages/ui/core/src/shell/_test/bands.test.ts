@@ -54,6 +54,21 @@ describe('the band placement', () => {
     expect(findGroup(s.layout.value, 'right')?.group.views).not.toContain('notes');
   });
 
+  it('a hidden one placed again at its edge shows', () => {
+    const s = shell();
+    s.place('scale', 'band', 'left');
+    s.close('scale');
+    expect(s.shows('scale')).toBe(false);
+    expect(s.placements.placed('scale').placement).toBe('off');
+    expect(s.place('scale', 'band', 'left')).toEqual({ ok: true, changed: true });
+    expect(s.shows('scale')).toBe(true);
+    expect(s.placements.placed('scale')).toEqual({ placement: 'band', side: 'left' });
+    // taken off and moved by an app's own call: the same
+    s.place('scale', 'off');
+    expect(s.move('scale', { kind: 'band', edge: 'left' })).toBeUndefined();
+    expect(s.shows('scale')).toBe(true);
+  });
+
   it('takes the first of its edges by default: the top and the bottom unless it names them', () => {
     const s = shell();
     expect(s.place('track', 'band').ok).toBe(true);

@@ -34,6 +34,11 @@ export interface CanvasLook {
   readonly background: {
     readonly color: number;
     readonly transparent: boolean;
+    /**
+     * Whether a person set the color (`models.canvas.backgroundSet`): the theme's background never shows over it. Absent
+     * in a look saved before it: judged by the color when restored (the defaults' is unset). No Canvas3D prop.
+     */
+    readonly own?: boolean;
     /** off, horizontal gradient, radial gradient, image, skybox: `postprocessing.background.variant`. */
     readonly style: { readonly name: string; readonly params?: Readonly<Record<string, unknown>> };
   };

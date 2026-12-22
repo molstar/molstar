@@ -46,7 +46,6 @@
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/geo-export-extension": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/model": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",

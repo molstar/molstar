@@ -8,6 +8,8 @@
 | PICS | 2026-12-22 (outside the repository) | 1 ✓ 2 ✓ 89 pictures; 3 ✓ two runs equal but one named scale-bar pixel, a planted pixel caught; 4 ✓; 5 ✓ | 0 | 0 | what looks wrong on the base, below; WebGPU and network loads not pictured |
 | IDS | 2026-12-22 (`1a1d4772c`) | 1 ✓ 14 red id tests, one spec over every open door; 2 ✓ 3 red, 300,000 numbers 4.2 → 88.7 ms only with a long run of digits; 3 ✓ conformance over each codec; 4 ✓ | 5, by the review: ids rounded in a union's column, a list mixing short and long, 400 digits read as Infinity, a numbering named by digits, a helper written four times; all red, then fixed | 0 | `uint64` in Seq\* files refused until a source needs it; small ids of such a column are text in a rule |
 | IDS, again | 2026-12-22 | a union tries the later members only when one rounded (depth 18: 64 ms → 0.01); an integer meets text by its digits, `:id` still tells `1` from `"1"`; the types of Seq\*'s tests and stories green | 71 types: 2 its own, 69 older; two were real faults (a track drawn with "content" for its height, a harness reader without `validators`) | 0 | two `*.quick.ts` performance files only type-checked |
+| CORESMALL | 2026-12-22 | 1 ✓ the real cycle refused before, a planted dev-only one; 2 ✓ 1M atoms 113 → 79 ms; 3 ✓; 4 ✓ Struct\*'s viewer files 11 to 20% faster, ui's none, so the helper lies in Struct\*'s fixture; 5 ✓ | 0 | 1: a moved test drew at another size, put back | on this Mac's Dawn 15 tests of `webgpu-merged-arena-surfaces` and the smoothed colours' export fail, on the base too: graphics', CI is green |
+| BUGS | 2026-12-22 | 1 to 9, 11 to 13 ✓ each red on the old source; 10 is FIELDS's | 4, by the review: black not picked in a light theme (then lost by undo and a session), Cancel that did not cancel, Stop lost at a start, a stale "Nothing found."; fixed | 0 | `openMenuBelow` and its kin measure once: FLOAT |
 
 ## Open items
 
@@ -17,7 +19,6 @@
 - **failure**: size bounds already red on the base: ui's headless models and commands alone, struct's engine default and
   plugin minimal. Done when: DOORS and CMD bring them under, or a bound is raised with its cause.
 - Seen on the base's pictures, each for the lane named; done when its after picture is right:
-  - **failure**: settings show the background as "0, 0, 0" on a white canvas (BUGS).
   - **failure**: a log row's details run into "Retry"; a text band's bar covers the last letter; the command menu's last row
     is cut (FIND, TEXT).
   - **failure**: tab labels run together at 390 px (SHELL); the selection bar covers the scale bar (TOOLS).
@@ -26,5 +27,8 @@
     (BUGS 11, THEME).
 - **failure**: a ribbon's card shows a whole number to 4 digits, so an id `12345678` reads 12350000
   (`packages/seq/ext-rondo/src/words.ts:41`), before this work. Done when: whole numbers are whole there (SEQOWN).
+- **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
+  base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
+  one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
 
 ## Questions for the next gate

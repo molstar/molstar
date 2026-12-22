@@ -402,7 +402,9 @@ the passes.
   `--seq-*` (data colors a host sets) as `createTokens` takes them. A custom property keeps its text (`color-mix(…)`),
   so a value that is no hex or `rgb()` is resolved by the browser through a probe element's `color`. A token the CSS
   does not define falls back to the built-in table of the theme the root shows (`data-msui-theme` on the nearest
-  ancestor or the document element, `light` by default; a theme whose `color-scheme` is dark takes the dark table). Why
+  ancestor or the document element, `light` by default; a theme whose `color-scheme` is dark takes the dark table); the
+  window's (`seq-window`: the navigators, a rail in use) to the accent read, so it is the accent in every theme and with
+  a host's own, unless the host sets `--seq-window`. Why: blue windows beside a yellow accent read as another state. Why
   not the config's theme: a host's theme switch is CSS, and the viewer must follow it without being told. That is
   `theme.source: root` (the default); `config` reads the core's `theme` item instead, and so does a headless viewer
   always (it has no root). Why the choice: a host that sets the theme in its spec wants no CSS to override it.

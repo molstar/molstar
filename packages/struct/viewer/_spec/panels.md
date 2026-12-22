@@ -32,7 +32,8 @@ command run as the person's.
   `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
   nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column
   (`state.read-params`, at its defaults): Apply (`state.run-action`) or Add (`state.apply`, the new cell picked),
-  Cancel. Why: v5's state actions stay usable here (the author: "details should be accessible").
+  Cancel, greyed with why while it is applied. Why: v5's state actions stay usable here (the author: "details should be
+  accessible"); a run of the engine's state is not cut short, so a Cancel then would close the form and add the cell.
 - **The cell** (the part below): a pinned header (the kind's icon, the label, the kind in a word, the eye, "…"), the
   error with **Retry** (`state.update { ref, force: true }`, no step) when failed, Parameters, Details (transformer,
   reference, tags, flags). **Parameters are a draft** (`CellDraft`, `state.read-params`): edits stay in the form;
@@ -58,8 +59,8 @@ command run as the person's.
   with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with v5's
   trajectory options (mode, direction, timing and its rate), `trajectory.set-options` then `trajectory.play`, with the
   trajectory feature; Snapshots, `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop
-  stops everything that plays, the camera's and the frames alike, started here or elsewhere; Play stops the others
-  first); the footer says what plays.
+  stops everything that plays, the camera's and the frames alike, started here or elsewhere, and what Play is starting;
+  Play stops the others first); the footer says what plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
 - **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the

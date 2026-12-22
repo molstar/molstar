@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import * as fs from 'node:fs';
@@ -11,7 +12,7 @@ import { Structure } from '../../../model/structure.js';
 import { ParticleSiteTrace } from '../../../model/particles/particle-list.js';
 import { trajectoryFromMmCIF } from '../../structure/mmcif.js';
 import { createStructureSiteTrace } from '../site-trace.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CIF, CifBlock } from '@molstar/io/reader/cif';
 import { toDatabase } from '@molstar/io/reader/cif/schema';
 import { mmCIF_Schema } from '@molstar/io/reader/cif/schema/mmcif';
@@ -550,5 +551,46 @@ describe('mmCIF particle targets', () => {
       resolveTargets: false,
     });
     expect(list.targetMapping).toBeUndefined();
+  });
+
+  it('do not change the poses and radii, and are not made where not resolved: no array a target', async () => {
+    for (const [text, variant, targets] of [
+      [placementCif, 'standard', 1],
+      [cellpackFiberCif, 'cellpack', 3],
+      [petworldCif('label_asym_id'), 'petworld', 2],
+    ] as const) {
+      const parsed = await CIF.parseText(text).run();
+      if (parsed.isError) throw new Error(parsed.message);
+      const read = async (resolveTargets: boolean) => {
+        let made = 0;
+        vi.stubGlobal(
+          'Float32Array',
+          new Proxy(Float32Array, {
+            construct(target, args, newTarget) {
+              made++;
+              return Reflect.construct(target, args, newTarget);
+            },
+          }),
+        );
+        try {
+          const list = await createParticleListFromMmcifAssembly(RuntimeContext.Synchronous, parsed.result, {
+            assemblyId: '1',
+            variant,
+            resolveTargets,
+          });
+          return { list, made };
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      };
+      const { list: resolved, made } = await read(true);
+      const { list, made: madeWithout } = await read(false);
+      expect(resolved.targetMapping!.size).toBe(targets);
+      expect(list.targetMapping).toBeUndefined();
+      // a target's positions and radii
+      expect(made - madeWithout).toBe(2 * targets);
+      for (const k of ['count', 'targets', 'coordinates', 'rotations', 'radii', 'entities', 'fibers'] as const)
+        expect(list[k]).toEqual(resolved[k]);
+    }
   });
 });

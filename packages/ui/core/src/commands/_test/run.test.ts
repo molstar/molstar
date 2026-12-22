@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
+import { commandItem } from '../items.js';
 import { CommandManager } from '../manager.js';
 import type {
   CommandDefinition,
@@ -100,6 +101,41 @@ describe('run(id, args, options)', () => {
     expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'Loaded s-103' } }]);
     // A host's run is not the person's pick: the recents stay.
     expect(manager.recents.value).toEqual([]);
+  });
+
+  it('a command without params runs with the values it is opened with, however it is opened', async () => {
+    const got: object[] = [];
+    const checked: object[] = [];
+    const { manager } = make([
+      {
+        id: 't.size',
+        title: 'Set the size',
+        category: 'T',
+        defaults: () => ({ size: 1, unit: 'px' }),
+        presets: () => [{ id: 'large', title: 'large', values: { size: 9 } }],
+        check: (args) => {
+          checked.push(args);
+          return undefined;
+        },
+        run: (args) => {
+          got.push(args);
+          return {};
+        },
+      },
+    ]);
+    const ran = async (r: ReturnType<typeof manager.open>) => {
+      expect(r.kind).toBe('ran');
+      if (r.kind === 'ran') await r.result;
+    };
+    // a preset's row, a button's or a menu entry's values, plain, a host's
+    await ran(manager.open('t.size', undefined, 'large'));
+    await ran(manager.open('t.size', undefined, { size: 5 }));
+    commandItem(manager, 't.size', { values: { size: 7 } })!.run();
+    await tick();
+    await ran(manager.open('t.size'));
+    await manager.run('t.size', { size: 3 });
+    expect(got).toEqual([9, 5, 7, 1, 3].map((size) => ({ size, unit: 'px' })));
+    expect(checked).toEqual(got);
   });
 
   it("a result's data is the value; a throw is failed, with the code it carried", async () => {

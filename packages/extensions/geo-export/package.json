@@ -54,6 +54,8 @@
     "@molstar/graphics": "workspace:^",
     "@molstar/io": "workspace:^",
     "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
+    "@molstar/model": "workspace:^",
     "@molstar/plugin-ui-v5": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@types/node": "catalog:",

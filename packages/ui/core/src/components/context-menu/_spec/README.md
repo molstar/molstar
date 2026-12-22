@@ -21,6 +21,10 @@ separator (`heading`), a reason or none for a greyed row (`disabled: true`), and
 diagonal move). A greyed row's reason is its tip beside the menu (`data-tip-side="right"`, to the other side where there
 is no room), whole (a tip wraps, styles §10). Why: below the row it covered the next rows and was cut at one line.
 
+**Its width** is its longest label's, up to 320 px: past that a row's quiet text (a value, `hint`) wraps first, at its
+end, then its label; a key (`kbd`) never does. A row grows with its lines. Why: a value of a sentence made a menu as
+wide as the window.
+
 ## 1. Checked rows
 
 - **A choice** (`checked` set on every item of it): `menuitemradio` rows, the chosen one in the accent with a check at
@@ -100,6 +104,9 @@ is no room), whole (a tip wraps, styles §10). Why: below the row it covered the
   `openRouteMenu` opens at a point, under an element (`{ below }`) or over it (`{ above }`: the selection bar's ⋯ in a
   bottom row). One route menu is open at a time (`openRouteMenu`): a menu closing after another opened leaves the other
   (a token), and a target with no menu leaves the open one.
+- **A menu ends with its UI**: the root it was opened in removed, or emptied, while it is open closes it (`onRemoved`),
+  its listeners on the page (Alt+↑ ↓, the presses, the window's scroll) with it. Why: a viewer closed with its menu open
+  left a key of the page's taken, and a menu over nothing.
 - **The title row**: the route's `title` (the app's words). With `steps` (the target's place on a path, selection §2's
   `steps` and `at`, and the thing at another step), widen and narrow buttons at its end, each named with the level it
   goes to and its key (an empty slot at the path's end); they and Alt+↑ ↓ re-open the menu for the thing one step up or

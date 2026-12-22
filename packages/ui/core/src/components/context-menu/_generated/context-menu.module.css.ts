@@ -24,6 +24,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   --msui-icon-size: var(--msui-icon-sm);
   z-index: var(--msui-z-overlay);
   min-width: 180px;
+  max-width: min(320px, calc(100vw - 2 * var(--msui-space-1)));
   padding: var(--msui-space-1) var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
@@ -60,16 +61,20 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 .msui-context-menu-row {
   align-items: center;
   column-gap: var(--msui-icon-gap);
-  height: var(--msui-row);
-  padding-inline: var(--msui-inner);
+  min-height: var(--msui-row);
+  padding: calc((var(--msui-row) - var(--msui-leading-sm)) / 2) var(--msui-inner);
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
   text-align: left;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr;
   display: grid;
 
   [data-icons] > & {
-    grid-template-columns: var(--msui-icon-slot) 1fr auto;
+    grid-template-columns: var(--msui-icon-slot) auto 1fr;
+  }
+
+  & > :last-child {
+    justify-self: end;
   }
 
   &:hover:not([aria-disabled="true"]), &[aria-expanded="true"], &:focus-visible {
@@ -107,18 +112,20 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 }
 
 .msui-context-menu-label {
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 
 .msui-context-menu-menu[data-narrow] > .msui-context-menu-row {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
 }
 
 .msui-context-menu-menu[data-narrow][data-icons] > .msui-context-menu-row {
-  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) fit-content(50%);
 }
 
 .msui-context-menu-menu[data-narrow] .msui-context-menu-label {
+  white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
@@ -127,12 +134,19 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   color: var(--msui-text-subtle);
   font-family: inherit;
   font-size: var(--msui-text-xs);
+  text-align: end;
+  overflow-wrap: break-word;
   padding-inline-start: var(--msui-space-2);
+
+  &:is(kbd) {
+    white-space: nowrap;
+  }
 }
 
 .msui-context-menu-check {
   --msui-icon-size: var(--msui-icon-sm);
   width: var(--msui-icon-slot);
+  flex: none;
   justify-content: center;
   align-items: center;
   padding-inline-start: var(--msui-space-2);

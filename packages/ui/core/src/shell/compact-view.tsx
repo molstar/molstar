@@ -143,8 +143,9 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                     {...changedProps(shell, ref, def.title, true)}
                     aria-selected={derive(shown, (s) => String(s?.kind !== 'card' && s?.ref === ref))}
                     onClick={() => {
-                      // The picked one again: the sheet closes; another: it shows.
-                      if (picked.value === ref && shown.value?.kind !== 'card') return picked.set(undefined);
+                      // The one the sheet shows again: it closes; another (also one picked before its group folded):
+                      // it shows.
+                      if (shown.value?.ref === ref && shown.value.kind !== 'card') return picked.set(undefined);
                       shell.show(viewIdOf(ref), { key: keyOf(ref) });
                       picked.set(ref);
                     }}

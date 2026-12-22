@@ -5,7 +5,7 @@ work folder and a design, and the checks every scaffold runs on itself. It is le
 fold-backs hold the evidence, a rule here keeps a one-line why. A scaffold adapts a template where its work differs, and
 says so in its loop.
 
-**Last collected**: 2026-12-22, `loop.md` at 1500 words (3365 before); since then 0 fold-backs merged,
+**Last collected**: 2026-12-22, `loop.md` at 1500 words (3365 before); since then 1 fold-back merged,
 0 defects found ([The method is collected](#the-method-is-collected)).
 
 The rules behind it are the principles package's ([`_core`](../principles/_core/README.md), the work-folder files in

@@ -39,7 +39,7 @@ function same(a: ShellLayout, b: ShellLayout): boolean {
 /**
  * `ref` moved to `target` (docking L2): the layout it makes (normalized), or why not: the rules refuse it (the lock, a
  * view not chosen, its `moves`, a join refused), the target is not there, or it changes nothing (a view onto its own
- * place, whether or not it showed there). A view not placed yet is placed there.
+ * place, whether or not it was its group's active one). A view not placed yet is placed there; a hidden one shows.
  */
 export function moveTarget(
   layout: ShellLayout,
@@ -51,8 +51,8 @@ export function moveTarget(
   if (refused) return refused;
   if (!targetThere(layout, target)) return { refused: 'nowhere' };
   const next = moveView(layout, ref, target);
-  // onto its own place: the same layout but for the view shown (made active, its group open)
-  const placed = findView(layout, ref) ? selectView(layout, ref) : layout;
+  // onto its own place: the same layout but for the view made active, its group open; a hidden one shows again, a change
+  const placed = findView(layout, ref) && !layout.hidden.includes(ref) ? selectView(layout, ref) : layout;
   return same(next, placed) ? { refused: 'unchanged' } : next;
 }
 

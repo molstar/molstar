@@ -104,6 +104,7 @@ export {
   observeIntersection,
   observeResize,
   on,
+  onRemoved,
   type Restartable,
   restartable,
   timeout,
