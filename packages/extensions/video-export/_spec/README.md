@@ -18,14 +18,17 @@ declaration file that names an absent package does not type-check.
 
 - **`encodeFrames({ width, height, fps?, count, frame, format?, codec?, quality?, settings?, onProgress?, signal? })`**
   asks for each frame in order (`frame({ index, time, takesVideoFrames })`), the next once the last is encoded; the file
-  is the encoder's `VideoResult`. `signal` stops between frames; no file, the encoder disposed, on every failure too.
+  is the encoder's `VideoResult`. `signal` stops at any time, a wait for a frame or for an encoder that no longer
+  answers too (`dispose` does the same for `openVideo`): no file, the encoder disposed, on every failure too.
 - **`openVideo(options)`** is the same video with the loop the caller's: `add(frame, duration?)`, `finish()`,
   `dispose()`. Why both: a run that steps a held clock and puts a scene back has a loop of its own. The classic export
   (`encoder.ts`) and Struct\*'s run (`struct/run.ts`) are such runs, on the same writer. Calls of `add` that overlap are
   queued in their order (a backend's session takes one frame at a time), each with its own time, counted at the call; a
   frame that fails to encode ends the video.
 - **A frame** is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size (another is refused,
-  never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back.
+  never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back. A canvas is
+  read in the call of `add`, before any wait and whatever is queued: a WebGPU canvas on the page is empty once the task
+  that drew it ends. One whose device was lost is refused with the device's message: it draws blank with no error.
 - **Whose a frame is**: a `VideoFrame` is closed on every outcome; a canvas stays the app's, an `ImageBitmap` too unless
   `closeFrames` hands the frames over. Bytes may be transferred to the encoder (no copy); a buffer given again is
   refused with that cause, not copied: the copy would cost every caller.

@@ -73,6 +73,7 @@
     "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
+    "react": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
@@ -83,7 +84,8 @@
     "@molstar/plugin-ui-v5": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
-    "@molstar/ui": "workspace:^"
+    "@molstar/ui": "workspace:^",
+    "react": ">=16.14.0"
   },
   "homepage": "https://molstar.org",
   "bugs": {
@@ -113,6 +115,9 @@
       "optional": true
     },
     "@molstar/ui": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   }

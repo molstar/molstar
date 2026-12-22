@@ -87,7 +87,7 @@ export interface VideoWriter {
   add(frame: FrameSource, duration?: number): Promise<void>;
   /** The file, once every frame added is encoded. */
   finish(): Promise<EncodedVideo>;
-  /** Frees the encoder, on every outcome: after `finish`, or in its place (nothing is kept then). */
+  /** Frees the encoder, on every outcome: after `finish`, or in its place (nothing is kept, what waits is refused). */
   dispose(): Promise<void>;
 }
 
@@ -112,7 +112,7 @@ export interface EncodeFramesOptions extends VideoOptions {
   readonly closeFrames?: boolean;
   /** After each frame, and before the first (0); awaited, so it may let the page paint. */
   readonly onProgress?: (done: number, count: number) => void | Promise<void>;
-  /** Stops between frames, with the signal's reason; no file. */
+  /** Stops it at any time, a wait for a frame or the encoder too, with the signal's reason; no file. */
   readonly signal?: AbortSignal;
 }
 
@@ -121,28 +121,64 @@ export async function encodeFrames(options: EncodeFramesOptions): Promise<Encode
   const { count, frame, closeFrames, onProgress, signal } = options;
   if (!Number.isInteger(count) || count <= 0) throw new Error('The frame count must be a positive integer.');
   signal?.throwIfAborted();
-  const video = await openVideo(options);
   const fps = options.fps ?? DefaultFps;
+  const stop = ending();
+  const onAbort = () => stop.end(signal!.reason);
+  signal?.addEventListener('abort', onAbort, { once: true });
+  const release = (source: FrameSource) => {
+    if ((closeFrames || isVideoFrame(source)) && 'close' in source) source.close();
+  };
+  let video: VideoWriter | undefined;
   try {
-    await onProgress?.(0, count);
+    video = await stop.orEnd(openVideo(options), (late) => void late.dispose());
+    await stop.orEnd(onProgress?.(0, count));
     for (let index = 0; index < count; index++) {
       signal?.throwIfAborted();
-      const source = await frame({ index, time: index / fps, takesVideoFrames: video.takesVideoFrames });
+      const at = { index, time: index / fps, takesVideoFrames: video.takesVideoFrames };
+      // one that comes after the stop is let go
+      const source = await stop.orEnd(frame(at), release);
       try {
-        if (signal?.aborted && isVideoFrame(source)) source.close();
-        signal?.throwIfAborted();
-        await video.add(source);
+        await stop.orEnd(video.add(source));
       } finally {
-        // an `ImageBitmap`: a canvas and bytes have nothing to close, a `VideoFrame` is closed already
-        if (closeFrames && 'close' in source) source.close();
+        // an `ImageBitmap` handed over: a canvas and bytes have nothing to close, `add` closed a `VideoFrame`
+        if (!isVideoFrame(source)) release(source);
       }
-      await onProgress?.(index + 1, count);
+      await stop.orEnd(onProgress?.(index + 1, count));
     }
     signal?.throwIfAborted();
-    return await video.finish();
+    return await stop.orEnd(video.finish());
   } finally {
-    await video.dispose();
+    signal?.removeEventListener('abort', onAbort);
+    const closing = video?.dispose();
+    // an encoder that no longer answers may not close either: a stop does not wait for it
+    if (signal?.aborted) closing?.catch(() => {});
+    else await closing;
   }
+}
+
+/** Waits that something else may end: `orEnd` gives `wait`'s result, or fails once `end` is called. */
+function ending() {
+  let ended = false;
+  let end!: (reason: unknown) => void;
+  const over = new Promise<never>((_, reject) => {
+    end = (reason) => {
+      ended = true;
+      reject(reason);
+    };
+  });
+  over.catch(() => {});
+  return {
+    end,
+    /** `late` gets a result that comes after the end. */
+    async orEnd<T>(wait: T | PromiseLike<T>, late?: (result: Awaited<T>) => void): Promise<Awaited<T>> {
+      const result = Promise.resolve(wait).then((r) => {
+        if (ended) late?.(r as Awaited<T>);
+        return r as Awaited<T>;
+      });
+      result.catch(() => {});
+      return Promise.race([result, over]);
+    },
+  };
 }
 
 const DefaultFps = 30;
@@ -214,12 +250,36 @@ const isVideoFrame = (source: FrameSource): source is VideoFrame => 'displayWidt
 const sizeOf = (source: Exclude<FrameSource, Uint8Array | Uint8ClampedArray>): [number, number] =>
   isVideoFrame(source) ? [source.displayWidth, source.displayHeight] : [source.width, source.height];
 
+/**
+ * Refuses a WebGPU canvas whose device was lost: it is blank from then on, with no error of its own. The loss is known
+ * a moment after it happens.
+ */
+function deviceCheck() {
+  type Device = { lost: Promise<{ message: string }> };
+  type Context = { getConfiguration?(): { device?: Device } | null } | null;
+  const devices = new Map<Device, string | undefined>();
+  return (source: FrameSource) => {
+    if (!('getContext' in source)) return;
+    // the canvas's own context where it is a WebGPU one, null where it is another
+    const device = (source.getContext('webgpu' as '2d') as unknown as Context)?.getConfiguration?.()?.device;
+    if (!device) return;
+    if (!devices.has(device)) {
+      devices.set(device, undefined);
+      device.lost.then(({ message }) => devices.set(device, message || 'no reason given'));
+    }
+    const lost = devices.get(device);
+    if (lost !== undefined) throw new Error(`The canvas's WebGPU device was lost: ${lost}`);
+  };
+}
+
 function writer(session: VideoRendererSession, config: VideoRendererConfig, unused: readonly string[]): VideoWriter {
   const { width, height, fps } = config;
   let index = 0;
   let finished = false;
   let disposed = false;
   let reader: OffscreenCanvasRenderingContext2D | undefined;
+  const gone = ending();
+  const checkDevice = deviceCheck();
 
   const checkSize = (w: number, h: number) => {
     if (w !== width || h !== height) throw new Error(`A frame is ${w} × ${h}, the video ${width} × ${height}`);
@@ -272,7 +332,10 @@ function writer(session: VideoRendererSession, config: VideoRendererConfig, unus
         return session.addFrame(source, time, duration);
       });
     }
+    // a closed one has no size
+    if (isVideoFrame(source) && !source.displayWidth) throw new Error('A frame was closed before it was given');
     checkSize(...sizeOf(source));
+    checkDevice(source);
     // the picture is taken now, not at its turn: a canvas is drawn again for the next frame
     let frame: VideoFrame | undefined;
     if (isVideoFrame(source)) frame = source;
@@ -304,7 +367,7 @@ function writer(session: VideoRendererSession, config: VideoRendererConfig, unus
       try {
         if (finished) throw new Error('The video is finished: it takes no more frames');
         if (disposed) throw new Error('The video was disposed');
-        await add(source, duration);
+        await gone.orEnd(add(source, duration));
       } catch (e) {
         // refused, or failed: closed as one encoded is (closing twice is nothing)
         if (isVideoFrame(source)) source.close();
@@ -313,12 +376,13 @@ function writer(session: VideoRendererSession, config: VideoRendererConfig, unus
     },
     async finish() {
       finished = true;
-      await last;
-      return { ...(await session.finalize()), ...(unused.length ? { unused } : {}) };
+      await gone.orEnd(last);
+      return { ...(await gone.orEnd(session.finalize())), ...(unused.length ? { unused } : {}) };
     },
     async dispose() {
       if (disposed) return;
       disposed = true;
+      gone.end(new Error('The video was disposed'));
       await session.dispose();
     },
   };
