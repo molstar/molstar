@@ -18,9 +18,11 @@ import {
   type LayerContent,
   type SizedTrack,
 } from './sizing.js';
+import { isRulerTrack } from './layout/strips.js';
 import { TracksLayout } from './layout/tracks.js';
 import type { SectionLayoutType } from './layout/types.js';
 import { RowHeight } from './rows-model.js';
+import { ringRulerHeight, rulerLabelWidth } from './ruler.js';
 import type { LayoutInput, LayoutState, SizedHeights } from './tracks-types.js';
 import { ownPieces } from './tracks-axes.js';
 import { titleRowOf } from './tracks-columns.js';
@@ -95,7 +97,11 @@ function sizeTracks(
   fit: number,
 ): SizedHeights {
   const byType = layout.heights?.(config) ?? config.heights;
-  const fixed = tracks.map((t) => trackHeight(t, config, byType));
+  const ring = layout.name === 'rings';
+  const fixed = tracks.map((t) => {
+    const h = trackHeight(t, config, byType);
+    return ring && t.height === undefined && isRulerTrack(t) ? Math.max(h, ringRuler(input, section, t)) : h;
+  });
   const base = {
     tracks: [...tracks],
     fit,
@@ -107,7 +113,6 @@ function sizeTracks(
     known: knownVersion(types),
   };
   if (layout.heights || !tracks.length) return { ...base, heights: fixed, contents: [], empties: [] };
-  const ring = layout.name === 'rings';
   const cap = ring ? config.rings.trackMaxPx : config.track.maxPx;
   const cctx = { config, text: input.text, fit, labelLane: layout === TracksLayout && !input.picture };
   const sized: SizedTrack[] = [];
@@ -211,6 +216,18 @@ function trackHeight(track: ResolvedTrack, config: RenderConfig, heights: Render
   let h = 0;
   for (const l of track.layers) h = Math.max(h, heights[l.type as keyof RenderConfig['heights']] ?? 0);
   return h || heights.ranges;
+}
+
+/** The height of a ruler's ring: what the label of its section's last position needs beside the ring's middle. */
+function ringRuler(input: LayoutInput, section: ResolvedSection, track: ResolvedTrack): number {
+  let end = 0;
+  const last = (pieces: readonly number[] | undefined) => {
+    if (pieces) for (let i = 1; i < pieces.length; i += 2) end = Math.max(end, pieces[i]);
+  };
+  if (section.blocks) for (const b of section.blocks) last(b.axis.ranges);
+  else last(ownPieces(section, input.model, input.data));
+  const bases = track.layers.some((l) => l.type === 'ruler' && l.params.units === 'bases');
+  return end ? ringRulerHeight(rulerLabelWidth(input.text, end, bases)) : 0;
 }
 
 /** A layer's type: the first of its fallbacks drawn here (a loop: no array made a layer a frame). */
