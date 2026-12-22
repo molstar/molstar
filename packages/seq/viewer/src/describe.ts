@@ -7,7 +7,7 @@
 import type { RangesList } from '@molstar/seq-core/data';
 import type { Key, Location } from '@molstar/seq-core/query';
 import { DefaultNumbering, findNumbering, numberingIds } from '@molstar/seq-core/query';
-import { extentText } from '@molstar/seq-core/render/accessibility';
+import { extentText, systemName } from '@molstar/seq-core/render/accessibility';
 import {
   type GridLay,
   layerSource,
@@ -261,7 +261,8 @@ class Words implements CardReads {
   // ---- what the sections read ----
 
   systemName(system: string): string {
-    return this._src.view.model.value.systems.get(system)?.name ?? system;
+    const model = this._src.view.model.value;
+    return systemName(model, system, this._src.store.currentOverlay(model));
   }
 
   /** An item's places through a map read by region, when several (`describe-lift.ts`). */

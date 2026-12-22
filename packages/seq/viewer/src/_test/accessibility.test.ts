@@ -10,9 +10,11 @@
 // colors read the system colors into the tokens; the rows' order is reachable from the keyboard.
 
 import { uiHistory } from '../ui-history.js';
+import { seqToValue } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { builtInTokens, colorHex } from '@molstar/seq-core/render';
 import { rangesLocation } from '@molstar/seq-core/query';
+import { itemAddress, nodeAddress } from '@molstar/seq-core/resolve';
 import { DomHost } from '@molstar/ui/dom';
 import { AnnouncerAttribute, flushAnnouncements } from '@molstar/ui/dom/announce';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -237,6 +239,50 @@ describe('the announcer', () => {
     await v.execute('cursor.up', { section: Section });
     expect(said.map((m) => m.text)).toEqual(['s, p 1, letter M', 's, p 1, letter M']);
     expect(said[1].id).toBeGreaterThan(said[0].id);
+    a.dispose();
+  });
+
+  it('says a sequence a source’s node brought (a transcript’s protein) by its name, never its address', async () => {
+    const b = createSeqSpec({ title: 'transcript' });
+    const transcript = {
+      kind: 'ranges',
+      params: { target: '/data/gene', map: 'codon', rows: { start: [10], end: [40], id: ['T1'], strand: ['+'] } },
+    };
+    const genes = b.data.source('genes', {
+      format: 'seq',
+      value: seqToValue({
+        coverage: { systems: [{ name: 'g', length: 100 }], shapes: [{ system: 'g', shape: 'letters' }], levels: [1] },
+        pairs: [
+          {
+            request: { system: 'g', start: 0, end: 100, level: 1, shapes: ['letters'] },
+            answer: {
+              ok: true,
+              tables: { letters: { form: 'letters', start: 0, letters: 'A'.repeat(100) } },
+              nodes: [{ key: 'T1', node: transcript }],
+            },
+          },
+        ],
+      }),
+    });
+    const gene = b.data.sequence('gene', { alphabet: 'dna', source: genes, name: 'g' });
+    b.views.view('v', (v) => {
+      v.section('s', { of: gene }).track('l').layer('l', { type: 'letters' });
+    });
+    const v = createSeqViewer({ ...DefaultSeqViewerSpec(), ui: undefined });
+    viewers.push(v);
+    await v.load(b.build());
+    v.resize(600);
+    await v.settle();
+    frames.flush();
+    const a = new Announcer(v, { minGapMs: 0 });
+    const said: string[] = [];
+    a.message.listen((m) => said.push(m.text));
+    const protein = itemAddress(nodeAddress('/data/genes', 'T1'), 'T1');
+    const loc = rangesLocation(protein, [2, 8]);
+    v.selection.set({ elements: v.selection.value.value.elements, location: loc, shown: loc });
+    expect(said).toEqual(['Selected 6 positions, T1 3–8']);
+    // the card's words too
+    expect(a.placeText('/views/v/s', protein, 2)).toMatch(/T1 3/);
     a.dispose();
   });
 

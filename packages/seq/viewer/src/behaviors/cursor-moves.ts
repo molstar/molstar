@@ -30,7 +30,7 @@ import {
   rangesLocation,
   unionLocations,
 } from '@molstar/seq-core/query';
-import { collapsedSection, type GridLay, type RowsLay, type ViewLayout } from '@molstar/seq-core/render';
+import { collapsedSection, type GridLay, type RowsLay, systemName, type ViewLayout } from '@molstar/seq-core/render';
 import { type Axis, blockSpan, placesOf, projectOntoView, type ResolvedSection } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { ViewerConfig } from '@molstar/seq-viewer/config';
@@ -372,7 +372,7 @@ export function createCursor(
       a.system !== b.system ||
       (!!s?.blocks && onBlock.has(b) && (onBlock.get(a) ?? placeOf(s, a)?.block) !== onBlock.get(b));
     if (other && axis.pieces === 'blocks')
-      return `, ${spec.model.value.systems.get(b.system)?.name ?? b.system}, ${(b.position + 1).toLocaleString('en-US')}`;
+      return `, ${systemName(view.model.value, b.system)}, ${(b.position + 1).toLocaleString('en-US')}`;
     const oa = cellOffset(axis, a.position);
     const ob = cellOffset(axis, b.position);
     if (oa === undefined || ob === undefined) return '';

@@ -172,8 +172,9 @@ export class Announcer {
 
   private sayOfSelection(): void {
     const shown = this._viewer.selection.value.value.shown;
+    const model = this._viewer.spec.model.value;
     const text = shown.parts.length
-      ? `Selected ${locationText(this._viewer.spec.model.value, shown)}`
+      ? `Selected ${locationText(model, shown, this._viewer.store.currentOverlay(model))}`
       : this._selected
         ? 'Selection cleared'
         : '';
