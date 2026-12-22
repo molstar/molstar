@@ -28,6 +28,12 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 - Long integer ids are compared, filtered, ordered and shown by their digits
 - The navigator's window and the rail take the theme's or the host's accent
+- A ring's ruler labels stand clear of its ticks and of the rings; where a ring is too small for them, the data has the
+  room
+- A ligand's name on the ruler stays in its pill
+- A sequence that came from a source is said by its name, in what is read aloud, on cards and in exports, not by its id
+- A header's menu is titled with what it is about
+- A whole number on a ribbon's card is shown whole
 
 ## Struct\*
 

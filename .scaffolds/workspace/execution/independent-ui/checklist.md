@@ -31,7 +31,7 @@ Stage 4: the parts that carry others
 - [ ] **EXPORT** (normal) item 16: picture and video export as parts
 
 Stage 5: Seq\*
-- [ ] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
+- [x] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
 - [ ] **SEQDOM** (normal) item 18: keys panel, hover card, badge; the legend if measured as fast
 - [ ] **SEQCMD** (normal) item 19: the command layer, by its measured weight
 

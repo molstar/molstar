@@ -11,6 +11,7 @@
 | CORESMALL | 2026-12-22 | 1 ✓ the real cycle refused before, a planted dev-only one; 2 ✓ 1M atoms 113 → 79 ms; 3 ✓; 4 ✓ Struct\*'s viewer files 11 to 20% faster, ui's none, so the helper lies in Struct\*'s fixture; 5 ✓ | 0 | 1: a moved test drew at another size, put back | on this Mac's Dawn 15 tests of `webgpu-merged-arena-surfaces` and the smoothed colours' export fail, on the base too: graphics', CI is green |
 | BUGS | 2026-12-22 | 1 to 9, 11 to 13 ✓ each red on the old source; 10 is FIELDS's | 4, by the review: black not picked in a light theme (then lost by undo and a session), Cancel that did not cancel, Stop lost at a start, a stale "Nothing found."; fixed | 0 | `openMenuBelow` and its kin measure once: FLOAT |
 | CUT | 2026-12-22 | 1 ✓ 2 ✓ 3 ✓ 7 commits; 85 of 89 pictures the same, 3 by a spot of 4 × 2 px, the base's own on two retakes | 4, by the review: tests of what still exists gone with removed ones (rings and Shift in lists, a form's search; two more found by a second look), a host without Home given a plain icon, a design naming a parser that is gone, stale citations; fixed | 0 | pictures not taken again after the fixes: LAYERS takes them |
+| SEQOWN | 2026-12-22 | 1 ✓ to 5 ✓ red first; the plasmid's ring looked at in a browser from 340 to 1000 px, before and after | 4, by the review: rings jumping at one size, labels sized from the wrong digits over a far range, "REA" where no pill is drawn, a nameless item said by its row's number; fixed | 1: at 340 px the ring's title lies over its rings, not compared with the base | a legend's eye menu has no title: SEQDOM |
 
 ## Open items
 
@@ -23,11 +24,9 @@
   - **failure**: a log row's details run into "Retry"; a text band's bar covers the last letter; the command menu's last row
     is cut (FIND, TEXT).
   - **failure**: tab labels run together at 390 px (SHELL); the selection bar covers the scale bar (TOOLS).
-  - **failure**: "REA" overlaps the ruler's last tick and the fold button (SEQOWN).
+  - **failure**: the fold button lies over the end of Struct\*'s band, where the ruler ends (SHELL).
   - **failure**: Seq\*'s canvas stays light in blue and contrast; Struct\*'s band and toolbar keep a blue accent in contrast
     (BUGS 11, THEME).
-- **failure**: a ribbon's card shows a whole number to 4 digits, so an id `12345678` reads 12350000
-  (`packages/seq/ext-rondo/src/words.ts:41`), before this work. Done when: whole numbers are whole there (SEQOWN).
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.

@@ -12,12 +12,12 @@ orchestrator.
 ## In progress
 
 - LAYERS, `upstream/layers`, `.claude/worktrees/iui-layers`.
-- SEQOWN, `upstream/seqown`, `.claude/worktrees/iui-seqown`.
+- IDKEYS, `upstream/idkeys`, `.claude/worktrees/iui-idkeys`.
 
 ## Next
 
 1. LAYERS reviewed, reviewed again and merged; then CMD and FIELDS (two agents that test at most).
-2. SEQOWN reviewed and merged; then IDKEYS.
+2. IDKEYS merged.
 
 ## Blocked
 
