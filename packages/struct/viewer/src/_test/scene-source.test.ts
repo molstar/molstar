@@ -45,7 +45,7 @@ function make() {
   model = new SceneInspectorModel(
     {
       plugin,
-      run: (id, args = {}) => {
+      run: (id, args = {}, options) => {
         ran.push({ id, args: args as Record<string, unknown> });
         if (id === 'structure.list-properties' && listed) {
           const value = listed;
@@ -54,6 +54,7 @@ function make() {
           return (wait ?? Promise.resolve()).then(() => ({ ok: true, value }) as never);
         }
         return (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<never> }).run(id, args, {
+          ...options,
           origin: 'person',
         });
       },
@@ -80,6 +81,12 @@ const typeParams = (ref: string) =>
     }
   ).type;
 const typeOf = (ref: string) => typeParams(ref).name;
+
+/** The structure's frame as the plugin says it. */
+async function frameOf() {
+  const r = await plugin.commands.run('trajectory.get', { structure: structureId() });
+  return (r as { value?: { frame: number } }).value?.frame;
+}
 
 async function inspectStructure() {
   const m = make();
@@ -212,18 +219,57 @@ describe("a structure's source (v5's Source panel)", () => {
     expect(ran.find((x) => x.id === 'structure.set-model')).toMatchObject({ args: { model: 1 } });
     expect(source.model.value!.values.value.model).toBe(2);
 
-    // its slider dragged there and back again, then to 1: one run, at the release (each is a step)
+    // its slider dragged: the scene follows, the latest while a run goes on, one step at the release
     const slider = source.model.value!;
-    ran = [];
-    const steps = plugin.models.history.steps.value.length;
+    const steps = () => plugin.models.history.steps.value.length;
+    const before = steps();
     slider.begin('model');
-    for (const v of [1, 2, 1]) slider.set('model', v as never);
+    slider.set('model', 1 as never);
     await read();
-    expect(ran.filter((x) => x.id === 'structure.set-model')).toEqual([]);
+    expect(await frameOf()).toBe(0);
+    expect(source.model.value).toBe(slider);
     slider.commit('model');
     await read();
-    expect(ran.filter((x) => x.id === 'structure.set-model')).toHaveLength(1);
-    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect([await frameOf(), steps()]).toEqual([0, before + 1]);
+    // many values while one is applied: never a queue
+    ran = [];
+    slider.begin('model');
+    for (const v of [2, 1, 2, 1, 2]) slider.set('model', v as never);
+    await read();
+    expect(ran.filter((x) => x.id === 'structure.set-model').length).toBeLessThanOrEqual(2);
+    expect(await frameOf()).toBe(1);
+    // cancelled: the scene has the model before, no step
+    slider.cancel('model');
+    await read();
+    expect([await frameOf(), slider.values.value.model, steps()]).toEqual([0, 1, before + 1]);
+  });
+
+  it('a radius of the type dragged: the structure follows, one step; cancelled, the one before', async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    const form = source.type!;
+    form.set('type', { name: 'symmetry-mates', params: { radius: 3 } } as never);
+    await read();
+    const steps = () => plugin.models.history.steps.value.length;
+    const before = steps();
+    const path = 'type:symmetry-mates/radius';
+    form.begin(path);
+    form.setAt(path, 4);
+    await read();
+    expect(typeParams(structureId()).params.radius).toBe(4);
+    form.setAt(path, 5);
+    await read();
+    expect(typeParams(structureId()).params.radius).toBe(5);
+    form.commit(path);
+    await read();
+    expect([typeParams(structureId()).params.radius, steps()]).toEqual([5, before + 1]);
+    form.begin(path);
+    form.setAt(path, 8);
+    await read();
+    form.cancel(path);
+    await read();
+    expect([typeParams(structureId()).params.radius, steps()]).toEqual([5, before + 1]);
+    expect((form.values.value.type as any).params.radius).toBe(5);
   });
 
   it('the custom properties that apply, each computed on a press with its own params: structure.compute-properties', async () => {

@@ -6,7 +6,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
+import type { Transaction, Transactions, TxSent, TxSpec } from '@molstar/ui/commands/transactions';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 
@@ -39,6 +39,83 @@ export function through<T, U>(tx: Transaction<T>, to: (u: U) => T, from: (t: T) 
     cancel: (reason) => tx.cancel(reason),
     outcome: tx.outcome,
   };
+}
+
+/** How long a drag rests before what is slow to make follows it (ms). */
+const RestMs = 150;
+
+/**
+ * A live transaction whose sends wait until its value rests: the views show each value at once, the engine takes one
+ * once a drag pauses, and the last at the release. For what is made again at each send and cannot follow a drag.
+ */
+export function restingEdit<T>(transactions: Transactions, spec: TxSpec<T>, ms = RestMs): Transaction<T> {
+  const equals = spec.equals ?? Object.is;
+  let last = 0;
+  let released = false;
+  let dropped = false;
+  let made = false;
+  let wake: (() => void) | undefined;
+  const rest = async () => {
+    for (;;) {
+      const left = last + ms - performance.now();
+      if (released || left <= 0) return;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, left);
+        wake = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      wake = undefined;
+    }
+  };
+  const tx = transactions.begin<T>({
+    ...spec,
+    live: true,
+    send: async (value, options) => {
+      // (the value before: what a cancel puts back, once anything was sent)
+      if (equals(value, tx.base)) {
+        if (!made) return { ok: true };
+      } else {
+        await rest();
+        // a newer one is next, or none is wanted any more
+        if (dropped || !equals(value, tx.value)) return { ok: true };
+      }
+      made = true;
+      return spec.send(value, options);
+    },
+  });
+  const release = () => {
+    released = true;
+    wake?.();
+  };
+  const same = through<T, T>(
+    tx,
+    (v) => v,
+    (v) => v,
+  );
+  return Object.defineProperties({} as Transaction<T>, {
+    ...Object.getOwnPropertyDescriptors(same),
+    update: {
+      value: (v: T) => {
+        last = performance.now();
+        tx.update(v);
+      },
+    },
+    commit: {
+      value: () => {
+        release();
+        return tx.commit();
+      },
+    },
+    cancel: {
+      value: (reason?: string) => {
+        dropped = true;
+        release();
+        return tx.cancel(reason);
+      },
+    },
+  });
 }
 
 /** The plugin's commands as a transaction's send runs them (as the person's, with the transaction's gesture). */

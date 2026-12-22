@@ -42,6 +42,6 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
 - **Line**: "30.2 Å thick" while shown, "Off · 30.2 Å thick" once placed and hidden, "Show computes it here" before.
 - **Eye**: `anvil.show` with `visible`.
 - **Body**: hidden, Show and a note that it is computed here; shown, one form (Planes, Rims, Dashed rims, Opacity: each
-  edit one `anvil.look`, debounced to one step at release), Fit… (`anvil.fit`'s form in the command menu, the membrane's
+  edit one transaction of `anvil.look`, live, one step), Fit… (`anvil.fit`'s form in the command menu, the membrane's
   settings as its values), Select embedded residues, and the note. The rest of v5's representation params (color, radius
   factor, line size, mesh params) are the membrane node's inspector form (`anvil.set`).

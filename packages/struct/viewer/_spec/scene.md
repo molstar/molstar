@@ -104,9 +104,10 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 Preset and Styles run `view.open-commands { group, values: { target? } }` (`preset`, `styles`, the look's groups): the
 command menu at its group (Command menu), each sentence opened from it on the picked node's structure (`@<structure>`),
 or all when none is picked. Component options (F-LOOK-1) is the look's params (`LookParams`) as the one form in a
-popover under the toolbar, read by `look.get` and again after any other run while open (an undo), each change one
-`look.set` with its key. Why `LookParams` is exported rather than `look.set` taking a group: a group param fills the
-keys left out with their defaults (the manager's `mergeArgs`), and `look.set` changes only the keys it is given.
+popover under the toolbar, read by `look.get` and again after any other run while open (an undo), each edit a
+transaction on its key (`look:<key>`), run as `look.set`: a drag live, one step. Why `LookParams` is exported rather
+than `look.set` taking a group: a group param fills the keys left out with their defaults (the manager's `mergeArgs`),
+and `look.set` changes only the keys it is given.
 
 ### Focus
 
@@ -250,9 +251,9 @@ row has them.
   (Apply once computed) with them. A read overtaken by a newer one is dropped. A type runs `structure.set-assembly` (the
   model, an assembly: the first when none is given) or `structure.set-symmetry`; a model `structure.set-model`; Compute
   `structure.compute-properties`, all as the person's; the node read again follows. A slider among them (the model, a
-  symmetry's radius) runs once, at its release (the form's `onCommit`): each makes the structure again. v5's hierarchy
-  preset is a select of the engine's presets with Apply (`structure.apply-hierarchy`, one step): the structure is made
-  again, so the inspector closes on the old one (EC-37).
+  symmetry's radius) is a transaction (ui params §4): the structure follows it, the latest value while one is made, one
+  step, the one before at a cancel. v5's hierarchy preset is a select of the engine's presets with Apply
+  (`structure.apply-hierarchy`, one step): the structure is made again, so the inspector closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface, labelled by the definition, which lists the catalog; the
   surfaces are offered before they are registered, and `representation.update` / `.set` register them on first use: the
@@ -357,10 +358,10 @@ person's.
   control's `gesture`, one step), cancelled by Escape or a lost pointer (no step); the Position slider's press to
   release one on the node's `dimension`; a typed level, an axis one-shot. The map read again after each run hands the
   control a copy of the same statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag
-  under the pointer. A curve is one transaction on its own key (`volume-curve:<ref>`), shown at once, not live (a direct
-  volume is made again for a curve): sent once at its release (each drag, press or color picked its step), refused it
-  rolls back with its reason; its points inline and its colors the Volume Value theme over the map's range (custom
-  domain), so they color the volume.
+  under the pointer. A curve is one transaction on its own key (`volume-curve:<ref>`), shown at once, sent once the drag
+  rests (150 ms, `restingEdit`: a direct volume is made again for a curve) and at its release, one step a drag, press or
+  color; a cancel puts the node's own curve and theme back; refused it rolls back with its reason; its points inline and
+  its colors the Volume Value theme over the map's range (custom domain), so they color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 
@@ -375,10 +376,11 @@ person's.
   no node does), then a level row per channel (the map's: its color tile, name, level in the other unit, a field in the
   unit shown that moves with its marker; a typed value one run, written in σ), and each channel's v5 params (Shown,
   Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is read by its number, not its marker's place.
-  The view's params run once an edit ends (a slider at its release), a channel's color and opacity live, one step a
-  drag. A level, color or eye edit asks the server nothing: the behavior's query cache answers the same box and detail
-  and the visuals are made again locally (v5's); only a new view, box, radius or detail reads a region. Its defaults are
-  the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
+  The view's params (a radius) and a channel's color and opacity are live, one step a drag: each new radius reads a
+  region, the latest while one is on its way. A level, color or eye edit asks the server nothing: the behavior's query
+  cache answers the same box and detail and the visuals are made again locally (v5's); only a new view, box, radius or
+  detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
+  σ, Fo-Fc at ±3 σ).
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
   the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
   permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.

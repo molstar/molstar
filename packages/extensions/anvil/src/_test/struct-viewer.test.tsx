@@ -14,8 +14,8 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
 import { loadSceneOther } from '@molstar/struct-viewer/views/scene/scene-other';
-import { flush } from '@molstar/ui/dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flush, flushFrame } from '@molstar/ui/dom';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Anvil, type MembraneModel } from '../struct-plugin.js';
 import { AnvilViews, MembraneRowId } from '../struct-viewer.js';
 
@@ -34,7 +34,7 @@ afterEach(async () => {
 
 const settle = async () => {
   await viewer!.settle();
-  await setImmediate(); // node's: the fake timers below never hold it
+  await setImmediate();
   flush();
 };
 
@@ -97,23 +97,44 @@ describe("ANVIL's Scene other row", () => {
     expect(body()!.textContent).toContain('computed here with ANVIL');
     await click(button(body()!, 'Show'));
     expect(membraneRow()!.textContent).toMatch(/\d+(\.\d)? Å thick/);
-    // the look: Planes, Rims, Dashed rims, Opacity; a switch is one command (debounced: one step at release)
+    // the look: Planes, Rims, Dashed rims, Opacity; a switch is one command
     const dashed = control(body()!, 'Dashed rims');
     expect(dashed.getAttribute('aria-checked')).toBe('false');
     expect(control(body()!, 'Opacity')).toBeDefined();
-    // a body's edit waits 300 ms after the last change (one step at release): faked, not waited
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     dashed.click();
     flush();
-    // a second field within the wait: both kept (the edit carries the whole form)
+    // a second field while the first one's run goes on: both kept
     control(body()!, 'Rims').click();
     flush();
-    vi.advanceTimersByTime(300);
-    vi.useRealTimers();
     await settle();
     expect(control(body()!, 'Dashed rims').getAttribute('aria-checked')).toBe('true');
     const look = (plugin!.models.ext.anvil as { membrane: MembraneModel }).membrane.row(structure()).value.look;
     expect(look).toMatchObject({ dashed: true, planes: true, rims: false });
+    // Opacity dragged: the membrane follows, one step; Escape puts the one before back
+    const opacity = [...body()!.querySelectorAll<HTMLInputElement>('input[type=range]')].at(-1)!;
+    const membrane = (plugin!.models.ext.anvil as { membrane: MembraneModel }).membrane;
+    const alpha = () => (membrane.row(structure()).value.look as { opacity: number }).opacity;
+    const steps = () => plugin!.models.history.steps.value.length;
+    const press = (type: string) => opacity.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons: 1 }));
+    const [was, before] = [alpha(), steps()];
+    const to = async (v: number) => {
+      opacity.value = String(v);
+      opacity.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      await settle();
+    };
+    press('pointerdown');
+    await to(0.2);
+    expect(alpha()).toBe(0.2);
+    opacity.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    press('pointerup');
+    await settle();
+    expect([alpha(), Number(opacity.value), steps()]).toEqual([was, was, before]);
+    press('pointerdown');
+    for (const v of [0.2, 0.3, 0.4]) await to(v);
+    press('pointerup');
+    await settle();
+    expect([alpha(), steps()]).toEqual([0.4, before + 1]);
     // Fit… opens `anvil.fit`'s form in the command menu, its values the membrane's settings
     expect(button(body()!, 'Fit…')).toBeDefined();
     // the eye hides it: Off, its thickness kept

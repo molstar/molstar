@@ -243,24 +243,39 @@ describe('Density streaming in Scene', () => {
     expect(((await channel('2fo-fc')) as unknown as { opacity: number }).opacity).toBeCloseTo(0.7, 5);
   });
 
-  it('the Radius scrubbed: one run and one step at the release; a color dragged in a channel’s picker: one step', async () => {
+  it('the Radius scrubbed: the stream follows, one step, Escape the one before; a channel’s color dragged: one step', async () => {
     await pickDensity();
     const radius = [...inspector().querySelectorAll<HTMLInputElement>('input[type=range]')].find(
       (r) => r.max === '50',
     )!;
-    let before = steps();
-    radius.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    for (const v of ['6', '7', '8']) {
-      radius.value = v;
+    const structure = plugin.models.scene.roots.value[0].id;
+    const streamed = async () =>
+      (
+        (await plugin.commands.run('volume.get-streaming' as never, { structure } as never)) as unknown as {
+          value: { radius: number };
+        }
+      ).value.radius;
+    const was = await streamed();
+    const to = async (v: number) => {
+      radius.value = String(v);
       radius.dispatchEvent(new Event('input', { bubbles: true }));
       flushFrame();
-      await microtasks();
-    }
-    radius.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      await settle();
+    };
+    let before = steps();
+    radius.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+    await to(was + 3);
+    expect(await streamed()).toBe(was + 3);
+    radius.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await settle();
-    await until(() => steps() > before);
+    expect([await streamed(), Number(radius.value), steps()]).toEqual([was, was, before]);
+    radius.dispatchEvent(pointer('pointerup', { x: 0, y: 0 }));
+    radius.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+    for (const d of [1, 2, 3]) await to(was + d);
+    expect(await streamed()).toBe(was + 3);
+    radius.dispatchEvent(pointer('pointerup', { x: 0, y: 0 }));
     await settle();
-    expect(steps()).toBe(before + 1);
+    expect([await streamed(), steps()]).toEqual([was + 3, before + 1]);
 
     before = steps();
     const tile = inspector().querySelector<HTMLElement>('[data-density-level="2fo-fc"] button[aria-haspopup=dialog]')!;

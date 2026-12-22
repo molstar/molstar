@@ -129,6 +129,8 @@ export function lookCommands(engine: PluginContext, initial: Options): StructCom
     title: 'Set the look',
     category: 'Look',
     effect: 'commit',
+    // a slider's drag with a `gesture` is one step
+    coalesce: 'look.set',
     params: () => ({ values: PD.Value<Partial<LookValues>>({}), reset: optional(PD.Value<readonly LookKey[]>([])) }),
     async run(args) {
       const problem = checkArgs(LookParams, args.values ?? {});
