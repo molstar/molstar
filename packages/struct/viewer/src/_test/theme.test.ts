@@ -121,6 +121,77 @@ describe('UI themes', () => {
     }
   });
 
+  it("Settings' Background row: black, the look's own color, is picked over the theme's white; white and black after it", async () => {
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'light' });
+    const card = new CanvasCardModel(fresh);
+    const canvas = fresh.models.canvas;
+    const form = card.form('background');
+    /** What the canvas draws, and what the row says. */
+    const both = () => [
+      canvas.shownBackground().value ?? canvas.committedLook().value.background.color,
+      (form.values.value as { color: number }).color,
+    ];
+    const pick = async (color: number) => {
+      form.set('color', Color(color));
+      await fresh.settle();
+    };
+    try {
+      await fresh.settle();
+      const standard = canvas.committedLook().value.background.color as number;
+      expect(both()).toEqual([0xffffff, 0xffffff]);
+      await pick(standard);
+      expect(canvas.backgroundSet().value).toBe(true);
+      expect(both()).toEqual([standard, standard]);
+      // the theme's own white, on purpose: it stays in a dark theme
+      await pick(0xffffff);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } });
+      await fresh.settle();
+      expect(both()).toEqual([0xffffff, 0xffffff]);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'light' } });
+      // undone: the black picked first, then the look no person set, the theme's again; black is picked once more
+      await fresh.commands.run('history.undo', {});
+      await fresh.settle();
+      expect(both()).toEqual([standard, standard]);
+      await fresh.commands.run('history.undo', {});
+      await fresh.settle();
+      expect(canvas.backgroundSet().value).toBe(false);
+      expect(both()).toEqual([0xffffff, 0xffffff]);
+      await pick(standard);
+      expect(both()).toEqual([standard, standard]);
+    } finally {
+      card.dispose();
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
+  it("Settings' Background row dragged and cancelled: the theme's background again, followed", async () => {
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'light' });
+    const card = new CanvasCardModel(fresh);
+    const canvas = fresh.models.canvas;
+    const form = card.form('background');
+    try {
+      await fresh.settle();
+      const before = canvas.committedLook().value.background.color;
+      form.begin('color');
+      form.set('color', Color(0x336699));
+      await fresh.settle();
+      form.cancel('color');
+      await fresh.commands.transactions.idle();
+      await fresh.settle();
+      expect(canvas.committedLook().value.background.color).toBe(before);
+      expect(canvas.backgroundSet().value).toBe(false);
+      expect(canvas.shownBackground().value).toBe(0xffffff);
+      expect((form.values.value as { color: number }).color).toBe(0xffffff);
+    } finally {
+      card.dispose();
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
   it("Settings' Background row is the person's: its color shows in either theme, the theme's no longer over it", async () => {
     const fresh = await defaultPlugin();
     const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'dark' });

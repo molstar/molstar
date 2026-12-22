@@ -154,10 +154,12 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
   it. A second view starts with a copy of the first's.
 - **The session keeps the look per view, never the device**: the `scene` level's `look` nodes (`params.props`: the look
-  by section). The canvas feature gives them (`provideLooks`, `session/looks.ts`, apart from the session's lazy code);
-  an engine props object (a v5 session's) is read as its look items, the device's dropped. A snapshot step keeps the
-  look as the engine's custom state (`struct:canvas-look`), never Canvas3D's props or its context; showing a step
-  restores its look through the model. Without the canvas feature nothing of the canvas is saved.
+  by section, with `background.own`, whether a person set the background's color: optional, a look without it judged by
+  its color; an engine props object's leaves it as it was). The canvas feature gives them (`provideLooks`,
+  `session/looks.ts`, apart from the session's lazy code); an engine props object (a v5 session's) is read as its look
+  items, the device's dropped. A snapshot step keeps the look as the engine's custom state (`struct:canvas-look`), never
+  Canvas3D's props or its context; showing a step restores its look through the model. Without the canvas feature
+  nothing of the canvas is saved.
 - **The shown mark** (`models.canvas.shownMark`, the selection's reaction's, plugin › Selection › Marks): the selection
   color, edge and strength drawn over the look's, never saved, no undo step, never read back into the look. While one is
   shown, an engine-side write of the view's props keeps the look's `marking` as it was (the engine's own `marking`
@@ -166,11 +168,14 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
   `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
   (`models.canvas.backgroundSet`: a `canvas.set` of a person's origin with a background color, any color: the origin as
-  the runner reads it, `runOrigin`, so a run with none is a person's, as a look row's transaction is; a look restored by
-  undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's shows
-  again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer: the
-  picture is of the background shown. Why: what the person sees is what they export, and the look's would need the
-  engine's pass to honour `renderer.backgroundColor`.
+  the runner reads it, `runOrigin`, so a run with none is a person's, as a look row's transaction is; undone, redone and
+  saved with the look, `background.own`; a look saved without it says it by its color, the defaults' unset): the look's
+  shows; switched off, the look's shows again. Black picked over the theme's white is an undo step, though the look's
+  color is the same. The color's edit (`models.canvas.edit(view, 'background.color')`) starts from the color shown and
+  counts whose it is: the look's own color picked under the theme's is a change, cancelled the theme's shows again. Why:
+  black, the look's default, could not be picked in a light theme. An image asks for the look's background, but the
+  engine's image pass draws with the canvas's renderer: the picture is of the background shown. Why: what the person
+  sees is what they export, and the look's would need the engine's pass to honour `renderer.backgroundColor`.
 - **Background styles** (`models.canvas.backgroundStyles`, `addBackgroundStyles` from an extension's `init`, undone with
   it): named values of the look's `background.style` (v5's `PluginConfig.Background.Styles`: an image, a skybox), drawn
   by the canvas settings as the style's Presets; a pick is an ordinary `canvas.set`. An id offered twice is refused. Why

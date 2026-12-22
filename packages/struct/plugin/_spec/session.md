@@ -28,7 +28,9 @@ v5's `image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at
   `struct.session.unknown-kind` issue each on open. `camera-views` (the camera's named views, with `camera`),
   `sequence-bands` (the bands of the loaded structures, with `sequences`, ids the structures') and `palette` (the
   scene's, with `scene`; Themes › Palette). The looks stay on their own provider (`session/looks.ts`: TODO, a level like
-  these).
+  these); a look's `background.own` says whether a person set its background's color, and one saved without it is judged
+  by the color, the defaults' unset (Canvas › The shown background). Why: black picked in a light theme is the default
+  color too, and opened again it must stay black.
 
 ### Summary
 
