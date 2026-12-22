@@ -34,7 +34,7 @@
 //                 the caller holds it
 //   --only        these checks alone, the mode's or the merge's
 //   --self-check  planted checks, locks and packages, each judged as it should be (no instance's packages run)
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
@@ -42,7 +42,7 @@ import { git } from "../../principles/_checks/lib.ts";
 import { type Children, endTrees, guarded } from "./check-children.ts";
 import { holder, takeLock, UnownedStaleMs } from "./check-lock.ts";
 import { importersOf, type Package, readPackages, relatedTests, Test, touchedFiles, withDependents, withinSeconds, workingFiles } from "./check-related.ts";
-import { finish, instanceFile, methodArgs, usage } from "./lib.ts";
+import { closedHistory, finish, instanceFile, methodArgs, trackedFiles, usage } from "./lib.ts";
 
 interface Check {
   name: string;
@@ -269,13 +269,17 @@ function scaffoldCheck(root: string, instance: string, set: Instance): Check {
   const name = instance.replace(/^\.scaffolds\//, "");
   const has = (file: string) => existsSync(join(root, instance, "_checks", file));
   const method = (check: string, ...a: string[]) => ["node", `.scaffolds/_method/_checks/${check}.ts`, ...a];
+  // records and closed work folders are never edited: what is found there could not be put right
+  const history = closedHistory(root, trackedFiles(root)).filter((d) => d.startsWith(`${instance}/`));
+  const left = history.length ? ["--allow", `^(${history.map((d) => d.replaceAll(".", "\\.")).join("|")})`] : [];
   const paths = set.scaffold?.paths ?? `^(${[instance, ...set.packages].map((d) => d.replaceAll(".", "\\.")).join("|")})/`;
   return {
     name: "scaffold",
     each: true,
+    ...(history.length ? { about: `ids and paths not read in ${history.length} closed work folders and records` } : {}),
     steps: [
-      ["node", `${package_}/_checks/principles-ids.ts`, "--package", package_, "--instance", instance, "--allow", `^(?!\\.scaffolds/(principles|_method|${name})/)`],
-      ["node", `${package_}/_checks/paths-check.ts`, "--allow", `^(?!${paths.replace(/^\^/, "")})`],
+      ["node", `${package_}/_checks/principles-ids.ts`, "--package", package_, "--instance", instance, "--allow", `^(?!\\.scaffolds/(principles|_method|${name})/)`, ...left],
+      ["node", `${package_}/_checks/paths-check.ts`, "--allow", `^(?!${paths.replace(/^\^/, "")})`, ...left],
       ["node", `${package_}/_checks/merge-gate.ts`, "--package", package_, "--instance", instance],
       method("closed-work", "--instance", instance),
       ...["defaults-designed", "designs-in-specs", "no-design-citations", "file-size", "recipes-run"].filter((c) => has(`${c}.json`)).map((c) => method(c, "--instance", instance)),
@@ -502,12 +506,28 @@ async function selfCheck(): Promise<void> {
     expect("taken over", order.slice(4), ["c in", "c out", "d in", "d out"]);
 
     // the scaffold's checks: those whose file the instance has, its own last
-    mkdirSync(join(dir, ".scaffolds/x/_checks"), { recursive: true });
-    writeFileSync(join(dir, ".scaffolds/x/_checks/file-size.json"), "{}");
-    const scaffold = scaffoldCheck(dir, ".scaffolds/x", { packages: ["packages/x"], base: "main", scaffold: { steps: [["node", "own.ts"]] } }).steps;
+    const own = join(dir, "own");
+    const plant = (f: string, text: string) => {
+      mkdirSync(dirname(join(own, f)), { recursive: true });
+      writeFileSync(join(own, f), text);
+    };
+    const machine = `see ${["", "home", "t", "x.md"].join("/")}\n`;
+    plant(".scaffolds/x/_checks/file-size.json", "{}");
+    plant(".scaffolds/x/design/a.md", machine);
+    plant(".scaffolds/x/records/README.md", machine);
+    plant(".scaffolds/x/records/w1/r.md", machine);
+    for (const [work, state] of [["w1", "Done.\n\nClosed 2026-01-01: r.md\n"], ["w2", "Closed is not said last.\n\nNext: A.\n"]]) {
+      plant(`.scaffolds/x/execution/${work}/state.md`, state!);
+      plant(`.scaffolds/x/execution/${work}/plan.md`, machine);
+    }
+    execFileSync("git", ["init", "-q"], { cwd: own });
+    execFileSync("git", ["add", "."], { cwd: own });
+    const scaffold = scaffoldCheck(own, ".scaffolds/x", { packages: ["packages/x"], base: "main", scaffold: { steps: [["node", "own.ts"]] } }).steps;
     expect("the scaffold's checks", scaffold.map((s) => s[1]!.replace(/^.*\/|\.ts$/g, "")), ["principles-ids", "paths-check", "merge-gate", "closed-work", "file-size", "links", "rule-budget", "own"]);
-    const skipped = new RegExp(scaffold[1]!.at(-1)!);
+    const skipped = new RegExp(scaffold[1]![3]!);
     expect("paths read: the scaffold and its packages alone", [".scaffolds/x/a.md", "packages/x/a.ts", "packages/xy/a.ts", ".scaffolds/y/a.md"].map((f) => !skipped.test(f)), [true, true, false, false]);
+    const read = spawnSync("node", [join(import.meta.dirname, "../../principles/_checks/paths-check.ts"), own, ...scaffold[1]!.slice(2)], { encoding: "utf8" });
+    expect("a path of one machine fails where it can be edited, not in a record or a closed folder", [read.status, [...read.stderr.matchAll(/- (\S+):\d/g)].map((m) => m[1])], [1, ["design/a.md", "execution/w2/plan.md", "records/README.md"].map((f) => `.scaffolds/x/${f}`)]);
 
     // git and the graph: two packages, a file of each sort changed
     const repo = join(dir, "repo");

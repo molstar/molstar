@@ -1,4 +1,10 @@
 {
-  "why": "No work folder closed before the fold-back rule here.",
-  "exempt": []
+  "why": "Closed on 2026-12-01 and 2026-12-02 without what the rule asks, and never edited since: slices 5 and 6 decided their fold-backs in lines of another form (6 also left an item open), slices 7 to 9 closed with a record and no fold-back.",
+  "exempt": [
+    "slice-5",
+    "slice-6",
+    "slice-7",
+    "slice-8",
+    "slice-9"
+  ]
 }

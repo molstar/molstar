@@ -20,7 +20,8 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 - `slice-8` built and merged, at its last gate (the author's end review) (`execution/slice-8/plan.md`): a task's words that shrink, the stage compact by the
   area beside a docked column, a tip's words spaced (from the graphics scaffold's needs); at its Gate 0.
-- `slice-9`, at its Gate 0 (`execution/slice-9/plan.md`): small gaps of shared parts (N32–N39).
+- `slice-9` built and merged, at its last gate (`execution/slice-9/plan.md`): small gaps of shared parts (N32–N39), the
+  stage's (N40–N45).
 - `slice-10`, built on its lane (`execution/slice-10/plan.md`): small gaps of a canvas app's shell parts (N48–N57);
   N58 moved out (a design first).
 - `slice-11`, on its lane (`execution/slice-11/plan.md`): a tool's drag with every sample (N59, built); a pane beside
@@ -41,4 +42,4 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 `slice-8`'s last gate: the author's end review (its look in the stories and the struct viewer).
 
-`slice-9`'s Gate 0. After it the stage's work (N40–N45, [sources](sources/README.md)): designs and mocks first.
+`slice-9`'s last gate: the stage in the Struct\* app by eye; then its Finalize.

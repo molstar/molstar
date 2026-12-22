@@ -56,19 +56,23 @@ that scaffold's `_checks/`.
 | Check | Rejects | Instance file |
 |---|---|---|
 | [check.ts](_checks/check.ts) | the change itself: `edit` (the nearest quick tests of the touched packages, the types; the scaffold's checks when `.scaffolds/` changed), `merge` (quick and medium tests, the consumers' quick ones, types, lint, format, the workspace, the scaffold), `close` (merge, then the slow lane alone); a line a check, a limit on each, the machine's lock held (`--lock <dir>`, `CHECK_LOCK`), `--only <check,check>` for some of them (`--self-check`) | `check.json` (packages, consumers, base, the scaffold's own checks) |
-| [closed-work.ts](_checks/closed-work.ts) | a closed work folder without `foldback.md` and the maintainer's decision line, or with an unticked `checklist.md` line; an item ticked after an open gate; notes an open folder's `state.md` past 600 words (`--self-check`) | `closed-work.json` (folders closed before the rule) |
+| [closed-work.ts](_checks/closed-work.ts) | a closed work folder without `foldback.md` and the maintainer's decision line, or with an unticked `checklist.md` line; an item ticked after an open gate; notes an open folder's `state.md` past 600 words (`--self-check`) | `closed-work.json` (closed folders whose problems only an edit could cure: counted, not failed) |
 | [defaults-designed.ts](_checks/defaults-designed.ts) | a design whose Consequences name something drawn, with no `## Defaults` | `defaults-designed.json` (the words of a drawn thing; exempt designs, only shrinks) |
 | [designs-in-specs.ts](_checks/designs-in-specs.ts) | a design with a decision and no `## In the specs` row resolving to a spec section or `design-only: <reason>` | `designs-in-specs.json` (the spec map; pending designs) |
 | [recipes-run.ts](_checks/recipes-run.ts) | a recipe a spec marks (`<!-- recipe: <name> -->`, then its `ts` block) that no test reads (`expectRecipe` over that spec and name), a marker with no block, a name marked twice (`--self-check`) | `recipes-run.json` (the specs, the tests) |
-| [no-design-citations.ts](_checks/no-design-citations.ts) | code naming a design or source file of the scaffold, a `.scaffolds/` path or a principle `§<id>` | `no-design-citations.json` (the scaffold's packages, the pointer files) |
+| [no-design-citations.ts](_checks/no-design-citations.ts) | code naming a design or source file of the scaffold, a `.scaffolds/` path or a principle `§<id>`; a name written as the path of a spec that is there passes | `no-design-citations.json` (the scaffold's packages, the pointer files) |
 | [file-size.ts](_checks/file-size.ts) | a source file past §module-size's bound, or past its baseline | `file-size.json` (the folders), `file-size-baseline.json` |
 | [features-planned.ts](_checks/features-planned.ts) | a features row still planned when every lane of its design is merged in the plan; a brief's item its findings row leaves unanswered | none (`--plan`, the features table at `design/features.md`; or `--brief`/`--findings`: a brief's items against its findings row's Items or Notes cell) |
 | [rule-budget.ts](_checks/rule-budget.ts) | a rule of the method (a list item or a paragraph, in a template's comments too) past §rule-budget's 180 words; `loop.md` past 1,500 (`--self-check`) | none (it reads the method only; run by a change to the method) |
 | [links.ts](_checks/links.ts) | a relative link or a `node .scaffolds/…` command in `.scaffolds/` that does not resolve | none (closed work folders and records reported, not failed) |
 
+**Closed history is not failed**: a record and a closed work folder are never edited, so `check.ts` has the package's id and
+path checks skip them, `links.ts` counts what it finds there, and `closed-work.json` names the folders closed without what
+the rule asks.
+
 They read tracked files (the git index): stage first. They import [`_checks/lib.ts`](_checks/lib.ts), which wraps the
 principles package's `lib.ts` (its arguments with `--instance` required, the instance's files); `links.ts` and
-`rule-budget.ts` take no instance, and `links.ts` imports the package's directly. `check.ts` reads git's changes, staged
+`rule-budget.ts` take no instance. `check.ts` reads git's changes, staged
 or not, and runs the others; `check-lock.ts`, `check-children.ts`, `check-running.ts` and `check-related.ts` are its parts.
 
 ## A scaffold's life

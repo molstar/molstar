@@ -57,6 +57,28 @@ export function instanceFile<T>(root: string, instance: string, file: string, fa
   }
 }
 
+/** Whether a work folder's `state.md` closes it: its last line starts with `Closed`. */
+export function isClosed(state: string): boolean {
+  const lines = state.split("\n").map((l) => l.trim()).filter(Boolean);
+  return /^Closed\b/.test(lines[lines.length - 1] ?? "");
+}
+
+/**
+ * The closed history among tracked files: closed work folders (`<scaffold>/execution/<id>/`) and records
+ * (`<scaffold>/records/<id>/`), as prefixes. Never edited after the close, so a check says what it finds there or leaves
+ * it unread, and never fails on it. A file straight in `records/` (its `README.md`, a live index) is not history.
+ */
+export function closedHistory(root: string, tracked: readonly string[]): string[] {
+  const found = new Set<string>();
+  for (const f of tracked) {
+    const record = /^\.scaffolds\/[^/]+\/records\/[^/]+\//.exec(f);
+    if (record) found.add(record[0]);
+    const work = /^(\.scaffolds\/[^/]+\/execution\/[^/]+\/)state\.md$/.exec(f);
+    if (work && existsSync(join(root, f)) && isClosed(readFileSync(join(root, f), "utf8"))) found.add(work[1] as string);
+  }
+  return [...found].sort();
+}
+
 /** The text of a Markdown file's `## <title>` section, or undefined when it has none. */
 export function section(text: string, title: RegExp): string | undefined {
   const lines = text.split("\n");

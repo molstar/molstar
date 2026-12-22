@@ -6,13 +6,13 @@
 
 <!-- Stage 1 -->
 - [x] **PARTS** (`briefs/parts.md`, fast) the command fields; the fields, rows and lists; the status line and its row
-- [ ] GATE 1: merged; the workspace's quick lane
+- [x] GATE 1: merged (`482c92183`, on the main line with #2107); the quick tests of ui, struct and seq (`state.md`)
 
 <!-- Stage 2 -->
 - [x] the stage's draft and mocks, and its review by a fresh agent before the build
 - [x] GATE 2: the draft agreed, its mocks played, questions 1–4 as recommended, a tool's menu by its icon alone (the
       author, 2026-12-14: "ok for the mocks")
-- [ ] **PARTS** (`briefs/stage.md`, strong) N40–N45
+- [x] **PARTS** (`briefs/stage.md`, strong) N40–N45 (on the main line with #2107)
 
 <!-- Last stage -->
 - [ ] GATE: last
