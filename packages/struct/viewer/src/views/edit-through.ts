@@ -44,9 +44,13 @@ export function through<T, U>(tx: Transaction<T>, to: (u: U) => T, from: (t: T) 
 /** How long a drag rests before what is slow to make follows it (ms). */
 const RestMs = 150;
 
+/** The resting edits open, by key: another begun on the key commits it (ui commands §4.8), so it is let go first. */
+const Resting = new WeakMap<Transactions, Map<string, () => void>>();
+
 /**
  * A live transaction whose sends wait until its value rests: the views show each value at once, the engine takes one
- * once a drag pauses, and the last at the release. For what is made again at each send and cannot follow a drag.
+ * once a drag pauses, and the last at the release; ended from outside (Undo), it waits no more and sends nothing. For
+ * what is made again at each send and cannot follow a drag.
  */
 export function restingEdit<T>(transactions: Transactions, spec: TxSpec<T>, ms = RestMs): Transaction<T> {
   const equals = spec.equals ?? Object.is;
@@ -55,18 +59,26 @@ export function restingEdit<T>(transactions: Transactions, spec: TxSpec<T>, ms =
   let dropped = false;
   let made = false;
   let wake: (() => void) | undefined;
+  let resting = Resting.get(transactions);
+  if (!resting) Resting.set(transactions, (resting = new Map()));
+  const open = resting;
+  open.get(spec.key)?.();
   const rest = async () => {
     for (;;) {
+      // ended by somebody else (Undo, the plugin gone): a cancel
+      if (!released && tx.phase !== 'open') dropped = released = true;
       const left = last + ms - performance.now();
       if (released || left <= 0) return;
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, left);
+        const timer = setTimeout(() => wake?.(), left);
+        const off = transactions.state(spec.key).listen(() => tx.phase !== 'open' && wake?.());
         wake = () => {
+          wake = undefined;
           clearTimeout(timer);
+          off();
           resolve();
         };
       });
-      wake = undefined;
     }
   };
   const tx = transactions.begin<T>({
@@ -89,6 +101,8 @@ export function restingEdit<T>(transactions: Transactions, spec: TxSpec<T>, ms =
     released = true;
     wake?.();
   };
+  open.set(spec.key, release);
+  void tx.outcome.then(() => open.get(spec.key) === release && open.delete(spec.key));
   const same = through<T, T>(
     tx,
     (v) => v,

@@ -125,7 +125,9 @@ export class CommandRunner {
     number,
     { readonly frame: RunFrame; readonly stop: AbortController; done: Promise<unknown> }
   >();
-  #gesture: { readonly key: string; readonly end: (discard?: boolean) => void; changed: boolean } | undefined;
+  #gesture:
+    | { readonly id: string; readonly key: string; readonly end: (discard?: boolean) => void; changed: boolean }
+    | undefined;
   /** Aborts the open group's finish work when the runner stops (plugin › Lifecycle): a stop does not wait on it. */
   #groupAbort: AbortController | undefined;
   #group: { readonly finish: (failed: boolean) => void; readonly done: Promise<unknown> } | undefined;
@@ -488,6 +490,7 @@ export class CommandRunner {
       origin: frame.scope.origin,
       ...(frame.quiet ? { quiet: true as const } : {}),
       ...(gesture !== undefined ? { gesture } : {}),
+      ...(gesture !== undefined && this.#gesture?.id === gesture ? { gestureOpen: true as const } : {}),
       result: result(),
       durationMs: performance.now() - started,
     };
@@ -505,9 +508,10 @@ export class CommandRunner {
   }
 
   /** A step recorded: a `history` occurrence. */
-  #committed(label: string, scope: RunScope) {
+  #committed(label: string, scope: RunScope, gesture?: string) {
     const o = this.observer;
-    if (o?.wants('history')) o.emit('history', { kind: 'committed', label }, scope);
+    if (o?.wants('history'))
+      o.emit('history', { kind: 'committed', label, ...(gesture !== undefined ? { gesture } : {}) }, scope);
   }
 
   /** Undo, redo, a move: its steps as a `history` occurrence. */
@@ -555,13 +559,17 @@ export class CommandRunner {
         historyOrigin = { kind: origin.kind, turn: key };
         if (!this.#gesture) {
           const end = this.history.beginGroup(def.title, historyOrigin);
+          // the selection and the focus, which a structure made again may take: a cancel gives them back
+          const held = def.reshapesScene ? this.levels.list.map((l) => l.hold?.()) : [];
           // a gesture's runs are one step, told once when it ends (a slider's drag), when any of them changed something
           const gesture = {
+            id: options.gesture!,
             key,
             changed: false,
             end: (discard = false) => {
               end({ discard });
-              if (gesture.changed && !discard) this.#committed(def.title, frame.scope);
+              if (discard) for (const back of held) back?.();
+              else if (gesture.changed) this.#committed(def.title, frame.scope, gesture.id);
             },
           };
           this.#gesture = gesture;

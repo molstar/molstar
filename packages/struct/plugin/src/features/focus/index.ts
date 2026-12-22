@@ -361,6 +361,27 @@ export function focusStillThere(ctx: StructFeatureContext): () => void {
   };
 }
 
+/**
+ * The focus before a gesture that makes its structure again; the returned function focuses it again if that cleared it
+ * (the camera left alone), unless something else is focused since.
+ */
+function holdFocus(ctx: StructFeatureContext): () => void {
+  const { focus } = ctx.models;
+  const was = focus.state;
+  return () => {
+    if (!was || focus.state || focus.lost?.target !== was.target) return;
+    const { loci } = ctx.targets.resolveLoci({ structures: was.structures, select: was.target.select });
+    const all = was.structures.flatMap((ref) => loci.get(ref) ?? []);
+    if (all.length !== was.structures.length) return;
+    focus.set({ ...was, versions: all.map((l) => l.structure) }, (t) => ctx.targets.key(t));
+    ctx.engine.managers.structure.focus.set({
+      loci: all[0],
+      label: was.label,
+      ...(all.length > 1 ? { more: all.slice(1) } : {}),
+    });
+  };
+}
+
 /** The commands that switch what a structure shows: a focus on it is cleared, and focused again when this is on. */
 const Switches = new Set(['structure.set-assembly', 'structure.set-model', 'structure.set-symmetry']);
 
@@ -422,6 +443,7 @@ export const Focus: StructFeature = {
         checkpoint: () => null,
         restore: () => {},
         reset: () => focus.forget(),
+        hold: () => holdFocus(ctx),
       }),
     );
     const surroundings = followSurroundings(ctx);

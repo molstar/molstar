@@ -171,8 +171,17 @@ export function statusBridge(
   const run = (id: string, args: object = {}) =>
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
-  // a gesture's runs (a drag's sends) say one line: the same words again in the same gesture are not posted again
+  // a gesture's runs (a drag's sends) say one line, the last value's, once their step is made; one put back (a cancel)
+  // says nothing
+  let open: { readonly gesture: string; say(): void } | undefined;
+  // a gesture whose runs are steps of their own: the same words again are not posted again
   let said: { gesture: string; text: string } | undefined;
+  const ended = plugin.events.history.subscribe((e) => {
+    if (e.kind !== 'committed' || !open || e.gesture !== open.gesture) return;
+    const { say } = open;
+    open = undefined;
+    say();
+  });
   // a gesture with words of its own where a run failed: its later successes say nothing (the failure stays the line)
   const failed = new Set<string>();
   const heard = plugin.events.command.subscribe((e) => {
@@ -198,9 +207,13 @@ export function statusBridge(
         const words = e.gesture !== undefined ? gestureWords(plugin, e.gesture) : undefined;
         if (e.gesture !== undefined && words !== undefined && failed.has(e.gesture)) return;
         const text = words ?? r.message;
-        if (e.gesture !== undefined && said?.gesture === e.gesture && said.text === text) return;
+        if (e.gesture !== undefined && !e.gestureOpen) {
+          if (said?.gesture === e.gesture && said.text === text) return;
+        }
         said = e.gesture !== undefined ? { gesture: e.gesture, text } : undefined;
         const undo = effect === 'commit' && r.result.changed !== false;
+        // (it is there already: what the gesture did is said, and nothing when it did nothing)
+        if (e.gestureOpen && !undo) return;
         // a load that skipped what is loaded already offers a copy of those (EC-50), beside Undo when others committed
         const skipped = loadedAlready(r.value);
         const actions = [
@@ -218,13 +231,17 @@ export function statusBridge(
             : []),
         ];
         // a load or a removal is costly to redo: its message stays longer (ui's status §1)
-        status.post(text, undo ? 'success' : skipped.length ? 'info' : 'success', {
-          actions,
-          ...(Costly.test(e.id) ? { costly: true } : {}),
-        });
+        const say = () =>
+          status.post(text, undo ? 'success' : skipped.length ? 'info' : 'success', {
+            actions,
+            ...(Costly.test(e.id) ? { costly: true } : {}),
+          });
+        if (e.gestureOpen) open = { gesture: e.gesture!, say };
+        else say();
       }
       return;
     }
+    if (e.gesture !== undefined && open?.gesture === e.gesture) open = undefined;
     if (e.gesture !== undefined && gestureWords(plugin, e.gesture) !== undefined) failed.add(e.gesture);
     if (r.code === 'aborted') {
       // said, not logged: nothing happened
@@ -358,6 +375,7 @@ export function statusBridge(
     status,
     busy,
     dispose() {
+      ended.unsubscribe();
       heard.unsubscribe();
       watched.unsubscribe();
       holding.unsubscribe();

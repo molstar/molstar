@@ -26,6 +26,11 @@ export interface CommandRunEvent {
   readonly quiet?: true;
   /** The gesture it ran in (a transaction's sends: a drag's runs share one), none for a run of its own. */
   readonly gesture?: string;
+  /**
+   * Its step ends with the gesture: `history`'s `committed` with this gesture tells it then, and a gesture put back (a
+   * cancelled drag) tells nothing.
+   */
+  readonly gestureOpen?: true;
   readonly result: StructResult;
   readonly durationMs: number;
 }
@@ -34,6 +39,8 @@ export interface CommandRunEvent {
 export interface HistoryEvent {
   readonly kind: 'committed' | 'undone' | 'redone';
   readonly label: string;
+  /** The gesture whose step it is (`committed`), none for a run's own. */
+  readonly gesture?: string;
 }
 
 /**

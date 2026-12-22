@@ -359,9 +359,10 @@ person's.
   release one on the node's `dimension`; a typed level, an axis one-shot. The map read again after each run hands the
   control a copy of the same statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag
   under the pointer. A curve is one transaction on its own key (`volume-curve:<ref>`), shown at once, sent once the drag
-  rests (150 ms, `restingEdit`: a direct volume is made again for a curve) and at its release, one step a drag, press or
-  color; a cancel puts the node's own curve and theme back; refused it rolls back with its reason; its points inline and
-  its colors the Volume Value theme over the map's range (custom domain), so they color the volume.
+  rests (150 ms, `restingEdit`: a direct volume is made again for a curve; an Undo meanwhile drops it and runs at once)
+  and at its release, one step a drag, press or color; a cancel puts the node's own curve and theme back; refused it
+  rolls back with its reason; its points inline and its colors the Volume Value theme over the map's range (custom
+  domain), so they color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 

@@ -178,13 +178,14 @@ switches and replaces every reaction the same way; nothing the plugin does on it
 
 The occurrences an `event` trigger hears (`StructEventTable`, extended by the areas that emit theirs): `command` (every
 run the runner ran: id, args, origin, outcome, duration; a run refused before it starts is none) and `history`
-(`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends; `undone`,
-`redone`), `loaded` (a load that made something: its origin, whether the scene was empty, whether it set the camera
-itself, what it made, skipped and its issues; plugin › Loading), and `snapshot` (`applied`, its key: a step shown, once
-whichever path showed it: `snapshot.*`, playback, or the engine applying its list's current entry's own snapshot (its
-keys, a loaded story's first: the bridge's `snapshotApplied`); an edit of the list (an add, a retake, a move) shows
-nothing and is none; emitted before the step's on-load commands run; plugin › Session › Snapshots). An event object is
-made only when something hears it.
+(`committed` for a step a lane run or a group recorded, a gesture's coalesced runs once when the gesture ends, with its
+`gesture`: a run of one carries `gestureOpen`, so a listener can wait for it; `undone`, `redone`), `loaded` (a load that
+made something: its origin, whether the scene was empty, whether it set the camera itself, what it made, skipped and its
+issues; plugin › Loading), and `snapshot` (`applied`, its key: a step shown, once whichever path showed it:
+`snapshot.*`, playback, or the engine applying its list's current entry's own snapshot (its keys, a loaded story's
+first: the bridge's `snapshotApplied`); an edit of the list (an add, a retake, a move) shows nothing and is none;
+emitted before the step's on-load commands run; plugin › Session › Snapshots). An event object is made only when
+something hears it.
 
 - **A feature's occurrence** (`StructFeatureContext.events.emit`, after `wants`): one emitted in a group's run is held
   with the group's; one emitted in any other lane run goes out once that run's step is recorded, heard through its
