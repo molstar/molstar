@@ -20,7 +20,7 @@ The packages an entry uses are peers: install them at the same version, so the a
 | Entry                                | Packages                                                                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | `/frames`, `/backend`, `/backends/*` | `@molstar/core`                                                                                         |
-| `.`, `/ui`, `/controls`, `/encoder`  | `@molstar/core`, `@molstar/graphics`, `@molstar/engine`, `@molstar/plugin-ui-v5`                        |
+| `.`, `/ui`, `/controls`, `/encoder`  | `@molstar/core`, `@molstar/graphics`, `@molstar/engine`, `@molstar/plugin-ui-v5`, `react`               |
 | `/headless`                          | those and `@molstar/engine-headless`                                                                    |
 | `/struct-plugin`, `/struct-viewer`   | `@molstar/core`, `@molstar/graphics`, `@molstar/struct-plugin`, `@molstar/struct-viewer`, `@molstar/ui` |
 
