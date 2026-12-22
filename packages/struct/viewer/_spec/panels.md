@@ -59,8 +59,8 @@ command run as the person's.
   with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with v5's
   trajectory options (mode, direction, timing and its rate), `trajectory.set-options` then `trajectory.play`, with the
   trajectory feature; Snapshots, `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop
-  stops everything that plays, the camera's and the frames alike, started here or elsewhere; Play stops the others
-  first); the footer says what plays.
+  stops everything that plays, the camera's and the frames alike, started here or elsewhere, and what Play is starting;
+  Play stops the others first); the footer says what plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
 - **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the

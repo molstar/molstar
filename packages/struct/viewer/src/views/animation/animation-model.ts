@@ -222,41 +222,62 @@ export class AnimationModel {
     }
   }
 
-  /** Plays the picked animation with its params (what played before stops: one at a time). */
+  /** The starts under way: a Stop ends each before its next command. */
+  readonly #starts = new Set<{ stopped: boolean; done?: Promise<unknown> }>();
+
+  /** Plays the picked animation with its params (what played before stops: one at a time); a Stop meanwhile wins. */
   play(): Promise<StructResult | undefined> {
     const c = this.choice();
     const values = c.form.values.value as Record<string, unknown>;
-    return this.#busy(async () => {
+    const start: { stopped: boolean; done?: Promise<unknown> } = { stopped: false };
+    const played = this.#busy(async () => {
       for (const now of this.allPlaying.value) if (now !== c.id) await this.#stop(now);
+      if (start.stopped) return undefined;
       switch (c.id) {
         case 'spin':
         case 'rock':
           return this.#run('settings.set', { area: 'device', values: { animate: { name: c.id, params: values } } });
         case 'frames': {
           const set = await this.#run('trajectory.set-options', values);
-          return set.ok ? this.#run('trajectory.play', {}) : set;
+          return set.ok && !start.stopped ? this.#run('trajectory.play', {}) : set;
         }
         case 'snapshots':
           return this.#run('snapshot.play', { restart: !!values.restart });
         default:
           return this.#run('animation.play', stateArgs(c.id, values));
       }
+    }).finally(() => this.#starts.delete(start));
+    start.done = played;
+    this.#starts.add(start);
+    return played;
+  }
+
+  /**
+   * Stops everything that plays (the camera's and the frames alike) and what Play is starting: the start sends nothing
+   * more, and what its command in flight started is stopped once it ends. The first refusal, else the last result.
+   */
+  stop(): Promise<StructResult | undefined> {
+    const starts = [...this.#starts];
+    if (!starts.length && !this.allPlaying.value.length) return Promise.resolve(undefined);
+    for (const s of starts) s.stopped = true;
+    return this.#busy(async () => {
+      const now = await this.#stopAll();
+      if (!starts.length) return now;
+      // its failure is Play's to say
+      await Promise.allSettled(starts.map((s) => s.done));
+      const then = await this.#stopAll();
+      return now && !now.ok ? now : (then ?? now);
     });
   }
 
-  /** Stops everything that plays (the camera's and the frames alike); the first refusal, else the last result. */
-  stop(): Promise<StructResult | undefined> {
-    const all = this.allPlaying.value;
-    if (!all.length) return Promise.resolve(undefined);
-    return this.#busy(async () => {
-      let last: StructResult | undefined;
-      for (const id of all) {
-        const r = await this.#stop(id);
-        if (!r.ok) return r;
-        last = r;
-      }
-      return last;
-    });
+  async #stopAll(): Promise<StructResult | undefined> {
+    let last: StructResult | undefined;
+    for (const id of this.allPlaying.value) {
+      const r = await this.#stop(id);
+      if (!r.ok) return r;
+      last = r;
+    }
+    return last;
   }
 
   #stop(id: AnimationId): Promise<StructResult> {
