@@ -9,9 +9,12 @@
 
 import { isPastExact } from '@molstar/core/repr/tree';
 
+/** Whether a value is a long integer: one in a field makes the whole field text, its short ids too. */
+export const isLongId = (v: unknown): v is bigint => typeof v === 'bigint' && isPastExact(v);
+
 /** A value as a field holds it: a bigint its number while exact, else its digits; anything else as it is. */
 export const heldAtom = <T>(v: T): Exclude<T, bigint> | number | string =>
-  typeof v === 'bigint' ? (isPastExact(v) ? String(v) : Number(v)) : (v as Exclude<T, bigint>);
+  typeof v === 'bigint' ? (isLongId(v) ? String(v) : Number(v)) : (v as Exclude<T, bigint>);
 
 /** A measured value: a bigint its nearest number; anything else as it is. */
 export const measured = <T>(v: T): Exclude<T, bigint> | number =>
@@ -30,3 +33,7 @@ export function orderValue(v: string | number | bigint): number | bigint | undef
   const n = Number(v);
   return Number.isSafeInteger(n) || !DigitsText.test(v) ? n : BigInt(v.trim());
 }
+
+/** A value as JSON text, a bigint its digits (JSON lacks one): to measure, compare or say, never to read back. */
+export const jsonText = (v: unknown): string =>
+  JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? String(x) : ArrayBuffer.isView(x) ? Array.from(x as never) : x));

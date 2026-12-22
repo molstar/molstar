@@ -104,7 +104,13 @@ const UnitAuth = offsetNumbering('auth', 8, 1);
 const Ab = system('/data/ab', 12, [AbKabat, AbImgt, AbAuth]);
 
 export const Systems = {
-  p53: system('/data/p53', 393, [offsetNumbering('uniprot', 393, 1), labelsNumbering('dup', ['1', '2', '2', '3'])]),
+  p53: system('/data/p53', 393, [
+    offsetNumbering('uniprot', 393, 1),
+    labelsNumbering('dup', ['1', '2', '2', '3']),
+    // named by ids past 2^53, two neighbours
+    offsetNumbering('720575940623626000', 393, 50),
+    offsetNumbering('720575940623626001', 393, 100),
+  ]),
   // `gapped`: 1-based, with no label at positions 5 and 96
   plasmid: system(
     '/data/plasmid',

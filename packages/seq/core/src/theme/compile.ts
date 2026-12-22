@@ -6,7 +6,7 @@
 
 import { isAddressAtom, printAtom } from '@molstar/core/repr/tree';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
-import { heldAtom, measured } from './ids.js';
+import { heldAtom, jsonText, measured } from './ids.js';
 import { contrastRgba, fromRgb, resolveColor, type TokenTable, toRgb } from './colors.js';
 import {
   type ChannelName,
@@ -535,8 +535,7 @@ function toNumber(v: string | number | undefined): number {
 }
 
 /** A value in a message: a bigint its digits, anything else as JSON. */
-const said = (v: unknown) =>
-  typeof v === 'bigint' ? printAtom(v) : JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? String(x) : x));
+const said = (v: unknown) => (typeof v === 'bigint' ? printAtom(v) : jsonText(v));
 
 const ClauseWords: Readonly<Record<string, string>> = {
   eq: '=',

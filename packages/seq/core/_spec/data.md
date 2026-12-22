@@ -177,7 +177,8 @@ Part of the specification indexed in [README.md](README.md).
   digits.
 - **Ordered exactly** (`orderValue`, compared with `<`): values that read as numbers order by value, long ids among them
   as bigints; a row column that holds one shows text, never a number.
-- **A column holding one is text**: an undeclared field of records with a long integer in any row (the first row alone
+- **A column holding one is text**, its short ids too (`isLongId`), so no reader takes it for numbers to color by value,
+  sum or size by: an undeclared field of records or a pairs column with a long integer in any row (the first row alone
   does not decide), and every `uint64` column, whatever its values (to a theme's check, the pairs' extra columns, inline
   ranges and records). Seq data (a file or a runtime's table) refuses a `uint64` field by name: it gives ids as text.
 - **Records in JSON** are read by `parseJsonExact` ([codecs.md](../../../core/src/repr/_spec/codecs.md) "Codecs", Long

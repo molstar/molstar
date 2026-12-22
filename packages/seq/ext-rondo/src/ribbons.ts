@@ -5,7 +5,7 @@
  */
 
 import type { Emphasis, LayerType, Location, PassName, PassWriter } from '@molstar/seq-core/extension';
-import { PairsReader } from '@molstar/seq-core/extension';
+import { jsonText, PairsReader } from '@molstar/seq-core/extension';
 import { DefaultRondoConfig, type RondoConfig } from './config.js';
 import { Kind, layoutRondo, RondoLay, type RondoPrep, stemAt } from './lay.js';
 import { hueOf, polygonAt } from './shapes.js';
@@ -245,8 +245,8 @@ export function ribbonsType(config: RondoConfig = DefaultRondoConfig): LayerType
     ownHover: true,
     prepare(layer, model) {
       const p = layer.params;
-      // read for the hues' name alone; a rule may compare with a long id, which JSON lacks
-      const theme = JSON.stringify(layer.theme.color ?? '', (_, v) => (typeof v === 'bigint' ? String(v) : v));
+      // read for the hues' name alone; a rule may compare with a long id
+      const theme = jsonText(layer.theme.color ?? '');
       const source = PairsReader.source(layer, model);
       return {
         source,

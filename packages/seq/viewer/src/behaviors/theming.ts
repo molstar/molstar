@@ -66,6 +66,7 @@ import {
   type SchemeRegistry,
   TokenLists,
 } from '@molstar/seq-core/theme/index';
+import { jsonText } from '@molstar/seq-core/theme/ids';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandArgs, CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { AddressModel, EditOutcome, SpecModel } from '@molstar/seq-viewer/models';
@@ -205,9 +206,7 @@ export function themingBehavior(
     if (!isNode(c) || c.kind !== 'field' || !isNode(c.params?.palette)) return undefined;
     const bare = (p: Node) =>
       // a stop may be a long integer, which JSON lacks
-      JSON.stringify({ ...p, params: { ...p.params, values: undefined } }, (_, v) =>
-        typeof v === 'bigint' ? String(v) : v,
-      );
+      jsonText({ ...p, params: { ...p.params, values: undefined } });
     const have = bare(c.params.palette);
     return fit.find((s) => {
       const f = s.expand({ field: typeof c.params?.name === 'string' ? c.params.name : 'category' });

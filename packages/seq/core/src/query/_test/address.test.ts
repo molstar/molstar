@@ -174,6 +174,13 @@ describe('the address of what is named', () => {
     );
   });
 
+  it('names a numbering whose name is digits past 2^53 exactly', () => {
+    const numbering = '720575940623626001';
+    expect(back({ type: 'location', location: rangesLocation('/data/p53', [1, 4]) }, { numbering })).toBe(
+      `/data/p53/(range :from 101 :numbering ${numbering} :to 103)`,
+    );
+  });
+
   it('wraps a cyclic system’s range over the origin, and joins several under `or`', () => {
     expect(at(rangesLocation('/data/plasmid', [0, 5, 90, 100]))).toBe('/data/plasmid/(range :from 91 :to 5)');
     expect(at(rangesLocation('/data/plasmid', [0, 100]))).toBe('/data/plasmid/(all)');

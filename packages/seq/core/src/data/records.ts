@@ -19,6 +19,7 @@ import {
   issueOf,
   type Value,
 } from '@molstar/core/repr/tree';
+import { isLongId } from '../theme/ids.js';
 import { SourceIssues } from './issues.js';
 import type {
   FieldInfo,
@@ -603,8 +604,9 @@ function fieldType(records: Records, cells: Cells, declared: RecordsFieldType | 
   let numbers = false;
   for (let i = 0; i < records.count; i++) {
     const v = cells.get(i);
-    if (v === null || v === undefined || (numbers && typeof v !== 'bigint')) continue;
-    if (typeof v !== 'number') return 'category';
+    if (isLongId(v)) return 'category';
+    if (v === null || v === undefined || numbers) continue;
+    if (typeof v !== 'number' && typeof v !== 'bigint') return 'category';
     numbers = true;
   }
   return numbers ? 'float64' : 'category';

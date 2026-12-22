@@ -29,6 +29,7 @@ import { templateNodes } from '@molstar/seq-core/view/templates';
 import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { LightTokens, type RangesLay } from '../index.js';
+import { pairEnv } from '../pairs-lay.js';
 import { numericValues, orderValues } from '../rows-model.js';
 import { settle } from './helpers.js';
 import { letters, pairRows } from './pairs-fixtures.js';
@@ -133,6 +134,32 @@ describe('a long id', () => {
       params: { rows: { ...typedPairs([[2, 40]]), cell: [A], weight: [5n] } as unknown as Value },
     });
     expect(d.extra).toMatchObject({ cell: [`${A}`], weight: [5] });
+  });
+
+  it('among short ones makes a pairs field text whole: never a number to color, sum or size by', () => {
+    const ends: [number, number][] = [
+      [2, 40],
+      [5, 30],
+      [7, 20],
+    ];
+    const read = (cell: Value) =>
+      readPairs({
+        kind: 'pairs',
+        params: { rows: { ...typedPairs(ends), cell, weight: [1, 2, 3] } as unknown as Value },
+      });
+    const d = read([5, A, B]);
+    expect(d.extra).toMatchObject({ cell: ['5', `${A}`, `${B}`], weight: [1, 2, 3] });
+    expect(read([null, 5n, A]).extra).toMatchObject({ cell: [null, '5', `${A}`] });
+    expect(read([5, 5n, null]).extra).toMatchObject({ cell: [5, 5, null] });
+    expect([pairEnv(d).numeric('cell'), pairEnv(d).numeric('weight')]).toEqual([false, true]);
+    const c = compileChannel('color', theme.field('cell') as unknown as ThemeBody, 'token:range', {
+      tokens: LightTokens,
+      schemes: builtInSchemes(),
+      numeric: pairEnv(d).numeric,
+    } as never);
+    const at = (k: number) =>
+      c.at({ value: Number.NaN, letter: '', start: 0, end: 1, field: () => d.extra!.cell[k] } as unknown as ThemeDatum);
+    expect(at(1)).not.toBe(at(2));
   });
 
   it('in inline records makes its field text, wherever it stands; a measured value is its nearest number', () => {
