@@ -10,6 +10,9 @@
   the plugin's keymap (`models.keys`), or ui takes several keys per command (slice-2).
 - **`@molstar/ui`'s `LogEntry` gains `code`, `context`, `action`, `count`**: then the plugin's extras map goes
   (slice-2).
+- **The app's extension stubs say what they take**: 41 of their 43 commands declare no `params` (nor the `when` of the
+  loaded one), so before the part loads a pick runs at once and `catalogue` tells no arguments. Each part's params move
+  beside its stub; `apps/struct-viewer/src/_test/stubs.test.ts` names the parts left.
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
 - **Per-args `coalesce` keys** (`representation.update`: one undo step per ref and path).
 - **`@molstar/ui`'s commands pull 72 kB of `@molstar/core`** (linear algebra, color, zip) through `param-definition`: a

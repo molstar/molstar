@@ -108,26 +108,15 @@ export function loadFailed(r: { code: string; message: string }): Error {
 /**
  * A stub command that declares no `effect`: run beside the lane (what it runs is not known yet), it loads the
  * extension, then replays the call through the manager with the caller's own signal (a group's run joins the group, a
- * host's is the host's). A cancel while it loads (its own signal) ends it before the replay. Listed and keyed from the
- * stub, its declared `params` checked and shown as a loaded one's.
+ * host's is the host's). A cancel while it loads (its own signal) ends it before the replay. All else is the stub's.
  */
 export function replayDefinition(
-  command: NonNullable<LazyStructExtension['stub']['commands']>[number],
+  command: Omit<Def, 'run' | 'effect'>,
   load: Load,
   replay: (id: string, args: object, options: object) => Promise<{ ok: boolean; message?: string; result?: object }>,
 ): Def {
   return {
-    id: command.id,
-    title: command.title,
-    category: command.category,
-    ...(command.group !== undefined ? { group: command.group } : {}),
-    ...(command.shortcut !== undefined ? { shortcut: command.shortcut } : {}),
-    ...(command.scope !== undefined ? { scope: command.scope } : {}),
-    ...(command.icon !== undefined ? { icon: command.icon } : {}),
-    ...(command.description !== undefined ? { description: command.description } : {}),
-    ...(command.alias !== undefined ? { alias: command.alias } : {}),
-    ...(command.priority ? { priority: command.priority } : {}),
-    ...(command.params ? { params: command.params as Def['params'] } : {}),
+    ...command,
     effect: 'view',
     async run(args, _ctx, signal, options) {
       const r = await load();

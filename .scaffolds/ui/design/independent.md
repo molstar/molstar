@@ -165,3 +165,4 @@ Written by the lanes that build it.
 | Ranking in tiers | text › 1. Matching, commands › 4.3 Query |
 | A toggle's state, on its command | commands › 2.6 A toggle's state |
 | Everything a program can run, as data | commands › 4.9 The catalogue |
+| A part not loaded registers stubs | commands › 4.2.1 Lazy runs |

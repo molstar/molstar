@@ -254,6 +254,22 @@ describe('lazy extensions', () => {
     expect(loads).toBe(0);
   });
 
+  it('a stub is the whole definition but the run: greyed, asked for and told as the loaded command would be', async () => {
+    const stub = standStub(async () => standIn(standLog()));
+    const commands = stub.stub.commands!.map((c) =>
+      c.id === 'stand.set' ? { ...c, ask: false, when: () => 'Not yet.', on: () => true } : c,
+    );
+    plugin = await testStructPlugin({ extensions: [{ ...stub, stub: { ...stub.stub, commands } }] });
+    expect(plugin.commands.catalogue().find((c) => c.id === 'stand.set')).toMatchObject({
+      asks: false,
+      reason: 'Not yet.',
+      on: true,
+      arguments: [{ name: 'value' }],
+    });
+    expect(plugin.commands.open('stand.set')).toEqual({ kind: 'blocked', reason: 'Not yet.' });
+    expect(stateOf(plugin)).toBe('stub');
+  });
+
   it('a menu or key run of a stub command with its effect declared is one run: one outcome, the loaded command’s', async () => {
     const ext = standIn(standLog());
     const stub = standStub(async () => ext);

@@ -330,13 +330,9 @@ export class ExtensionHost implements StructExtensions {
     }
     const listed = p.define({ ...c, effect: 'view', run: async () => ({}) } as StructCommand, stub.id);
     if (!listed) return [];
-    return [
-      replayDefinition(
-        { ...c, title: listed.title, ...(listed.shortcut !== undefined ? { shortcut: listed.shortcut } : {}) },
-        load,
-        (id, args, options) => p.run(id, args, options),
-      ),
-    ];
+    // as defined (an override's title and key, its needs in its `when`), but its run
+    const { run: _, ...whole } = listed;
+    return [replayDefinition(whole, load, (id, args, options) => p.run(id, args, options))];
   }
 
   async #load(e: Entry): Promise<ExtensionLoadResult> {

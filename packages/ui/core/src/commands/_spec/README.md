@@ -271,6 +271,10 @@ tries again. An unbound key makes nothing (`handleKey` runs at every keystroke).
 params, `when`, `check`, a host's own fields: the one definition, listed, keyed and checked before anything loads), and
 a chunk that gives the runs by id. Generic over the definition (`CommandDefinition` or a host's own with a `run`).
 
+- **The rule for every part not loaded**: it registers stubs, each the whole definition but the run. So a command is
+  found, keyed, asked for, greyed with its reason and told by the catalogue before its part loads as after, and only a
+  run loads it. A stub that leaves something out (its `params`) says less until then. Why: what is not listed is not
+  there, to a person and to a program.
 - **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
   loads again. `make(chunk)` gives the runs once.
 - **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed` (each waiting run's error
