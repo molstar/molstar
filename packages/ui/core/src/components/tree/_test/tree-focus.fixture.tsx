@@ -11,6 +11,7 @@
 // virtual list with a selection in a short box (Shift+↓ held through it). The tree takes a move (its drops recorded, the rows kept). `window.fixture` measures in the page.
 
 import '../../../styles/base.js';
+import { focusRing } from '../../../_test/focus-ring.js';
 import { domView, render } from '../../../dom/index.js';
 import { ShellModel } from '../../../shell/shell-model.js';
 import { ShellView } from '../../../shell/shell-view.js';
@@ -211,6 +212,7 @@ function treeViewport(): HTMLElement {
 const fixture = {
   lineState,
   frame,
+  ring: focusRing,
   moves: () => [...moves],
   treeView(): { scrollTop: number; top: number; bottom: number } {
     const v = treeViewport();

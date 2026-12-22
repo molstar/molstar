@@ -6,15 +6,16 @@
 
 // A tree in Chromium (tree §1, styles §10, selection §1), by hand (`pnpm -C packages/ui/core test:browser`): a row's
 // focus to the frame drawn at most a plain button's plus 4 ms (the medians of 20); a cut row's whole text on hover, an
-// uncut one's none; Shift+↓ held through a virtual list keeps
-// the focused row in view and ranges over the rows scrolled in; a row dragged to the tree's bottom edge scrolls the rows
-// under it (tree §5), its release one move past the first window. The page is `tree-focus.fixture.tsx` (`openFixture`:
-// built with Vite, loaded from `file://` in an installed Chromium). `tsconfig.browser.json` type-checks this tier (the
-// package's excludes `_test`); `test:browser` runs it first.
+// uncut one's none; a row focused by the keyboard draws its ring whole (styles §8.5); Shift+↓ held through a virtual
+// list keeps the focused row in view and ranges over the rows scrolled in; a row dragged to the tree's bottom edge
+// scrolls the rows under it (tree §5), its release one move past the first window. The page is `tree-focus.fixture.tsx`
+// (`openFixture`: built with Vite, loaded from `file://` in an installed Chromium). `tsconfig.browser.json` type-checks
+// this tier (the package's excludes `_test`); `test:browser` runs it first.
 
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FixturePage, openFixture } from '../../../_test/browser-page.js';
+import { expectWholeRing } from '../../../_test/expect-ring.js';
 
 let fixture: FixturePage;
 let page: Page;
@@ -54,6 +55,16 @@ describe('a tree in Chromium', () => {
     expect(await scrollTop()).toBe(2000);
     await page.evaluate(() => window.fixture.resetTree());
     await page.evaluate(() => window.fixture.frame());
+  });
+
+  it('a row focused by the keyboard draws its ring whole, inset in the row', async () => {
+    await page.focus('[data-tree-key="r1"] [role="treeitem"]');
+    await page.keyboard.press('ArrowDown');
+    await page.evaluate(() => window.fixture.frame());
+    await page.evaluate(() => window.fixture.frame());
+    const r = await page.evaluate(() => window.fixture.ring());
+    expect(r.on).toMatch(/^Item 2/);
+    expectWholeRing('a tree', r);
   });
 
   it('a cut row shows its whole text on hover; an uncut one shows none', async () => {
