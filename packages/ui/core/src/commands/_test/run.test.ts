@@ -128,8 +128,8 @@ describe('run(id, args, options)', () => {
       if (r.kind === 'ran') await r.result;
     };
     // a preset's row, a button's or a menu entry's values, plain, a host's
-    await ran(manager.open('t.size', undefined, 'large'));
-    await ran(manager.open('t.size', undefined, { size: 5 }));
+    await ran(manager.open('t.size', { preset: 'large' }));
+    await ran(manager.open('t.size', { values: { size: 5 } }));
     commandItem(manager, 't.size', { values: { size: 7 } })!.run();
     await tick();
     await ran(manager.open('t.size'));
@@ -227,7 +227,7 @@ describe('run(id, args, options)', () => {
     await r;
     expect(manager.runs.value).toEqual([]);
     // The menu's run reports to `runs` too.
-    const opened = manager.open('t.export', undefined, { tiles: 4 });
+    const opened = manager.open('t.export', { values: { tiles: 4 } });
     if (opened.kind !== 'form') throw new Error('expected a form');
     const confirmed = opened.invocation.confirm();
     await tick();
@@ -334,7 +334,7 @@ describe('run(id, args, options)', () => {
     expect(manager.query('image').matches[0]).toMatchObject({ blocked: 'Needs a canvas.' });
     expect(manager.open('t.image')).toEqual({ kind: 'blocked', reason: 'Needs a canvas.' });
     // The invocation shows check's message.
-    const opened = manager.open('t.clear', undefined, { confirm: false });
+    const opened = manager.open('t.clear', { values: { confirm: false } });
     if (opened.kind !== 'form') throw new Error('expected a form');
     await opened.invocation.confirm();
     expect(opened.invocation.state.value.error?.message).toBe('Clearing loses 3 steps.');

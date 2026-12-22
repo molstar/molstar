@@ -45,6 +45,15 @@ function conventionFields(def: Omit<StructCommand, 'run'>): CommandDefinition<St
   };
 }
 
+/** Whether a command's param may be left out; what its `params` cannot say without a context counts as needed. */
+function isOptional(params: NonNullable<StructCommand['params']>, name: string): boolean {
+  try {
+    return !!params(undefined as never, {})[name]?.isOptional;
+  } catch {
+    return false;
+  }
+}
+
 /** The need of a command that acts on a loaded structure (plugin › Commands, The adapter): read at run time. */
 export const LoadedStructure = 'loaded-structure';
 /**
@@ -75,11 +84,11 @@ function structureLoaded(
   any = false,
 ): NonNullable<CommandDefinition<StructCommandContext>['when']> {
   const code = 'struct.command.nothing-loaded';
-  return (ctx) => {
+  return (ctx, given) => {
     const roots = rootsOf(ctx);
     if (roots && !roots.some((n) => any || n.kind === 'structure'))
       return { message: roots.length ? 'No structure is loaded.' : codeMessage(code), code };
-    return when ? when(ctx) : true;
+    return when ? when(ctx, given) : true;
   };
 }
 
@@ -130,11 +139,15 @@ export function toDefinition(
   };
   if (base.params) {
     Object.defineProperty(out, 'fields', { get: fieldsOf, enumerable: true });
-    // a `structure` field starts at the one loaded structure, when one is (the menu's start; a host names its own)
+    // a command that needs a `structure` starts at the one loaded, when one is, however it is started (ui's commands §2.5);
+    // where it may be left out, the command's own rule says which (the current ones, the one shown)
     const own = base.defaults;
+    let needed: boolean | undefined;
+    const needsStructure = () =>
+      (needed ??= fieldsOf()?.structure?.format === 'structure' && !isOptional(base.params!, 'structure'));
     out.defaults = (ctx) => {
       const values = own?.(ctx) ?? {};
-      if (values.structure !== undefined || fieldsOf()?.structure?.format !== 'structure') return values;
+      if (values.structure !== undefined || !needsStructure()) return values;
       const sole = soleStructure(ctx);
       return sole === undefined ? values : { ...values, structure: sole };
     };

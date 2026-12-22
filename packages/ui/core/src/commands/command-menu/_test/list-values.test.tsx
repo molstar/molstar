@@ -52,7 +52,7 @@ describe('listValues', () => {
   it('a row opens the command with its value', () => {
     const m = manager([place('where')]);
     const hit = m.query('place below').matches.find((x) => x.preset);
-    const r = m.open('view.place', undefined, hit!.preset!.id);
+    const r = m.open('view.place', { preset: hit!.preset!.id });
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(r.invocation.state.value.values).toMatchObject({ where: 'below' });
   });
@@ -75,7 +75,7 @@ describe('listValues', () => {
     ]);
     const all = m2.query('place beside').matches.filter((x) => x.preset);
     expect(new Set(all.map((x) => x.preset!.id)).size).toBe(all.length);
-    expect(m2.open('view.place', undefined, 'where=beside').kind).toBe('form');
+    expect(m2.open('view.place', { preset: 'where=beside' }).kind).toBe('form');
   });
 
   it('reads the options once per context, not per query', () => {

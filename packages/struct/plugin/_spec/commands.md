@@ -127,10 +127,11 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
 - **A `structure` param that is text** (a structure's ref) reads as the `structure` format likewise: a loaded structure
   by its name as the scene's rows show it ("1CBS", "1CBS (2)") or its ref, its value the ref, its choices the loaded
   ones, its value read as the name in the sentence (ui's format `label`); empty is the command's own default; a name not
-  loaded is `not-found`, naming the loaded ones (a ref removed since its choice: by the name it was shown by). The menu
-  starts it at the one loaded structure when one is (the adapter's `defaults`); a host's or an agent's run gets the name
-  resolved to its ref, before any menu exists too (`commands/structure-format.ts`, the formats port's base). Why: a ref
-  is never what a person types.
+  loaded is `not-found`, naming the loaded ones (a ref removed since its choice: by the name it was shown by). A command
+  that needs one starts at the one loaded, when one is, in the menu and in a host's run alike (the adapter's `defaults`,
+  ui's commands §2.5); where it may be left out, the command's own rule says which. A host's or an agent's run gets the
+  name resolved to its ref, before any menu exists too (`commands/structure-format.ts`, the formats port's base). Why: a
+  ref is never what a person types.
 - **A command that acts on a loaded structure says so**: `needs: ['loaded-structure']` (`LoadedStructure`), a need read
   at run time, never a composition one: while no structure is loaded it is `blocked`, "Nothing is loaded." (or "No
   structure is loaded." beside a volume; `struct.command.nothing-loaded`, EC-6), before its own `when`; the menu greys

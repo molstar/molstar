@@ -41,7 +41,7 @@ function make(
 }
 
 function form(manager: CommandManager<Ctx>, id: string, tail?: string) {
-  const r = manager.open(id, tail);
+  const r = manager.open(id, tail ? { tail } : {});
   if (r.kind !== 'form')
     throw new Error(`expected a form, got ${r.kind}${r.kind === 'blocked' ? `: ${r.reason}` : ''}`);
   return r.invocation;

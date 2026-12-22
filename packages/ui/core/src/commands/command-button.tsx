@@ -9,7 +9,7 @@
 import { derive } from '@molstar/core/reactive';
 import { ariaKeyShortcut, formatChord } from '../keys/keys.js';
 import type { CommandManager } from './manager.js';
-import type { CommandDefinition, CommandValues } from './types.js';
+import type { CommandArgs, CommandDefinition } from './types.js';
 import { type Child, onCleanup, Show } from '../dom/index.js';
 import { Icon } from '../components/icon/icon.js';
 import { Button, type ButtonProps } from '../components/button/button.js';
@@ -25,7 +25,7 @@ export function CommandButton(
     manager: CommandManager<any>;
     command: string;
     /** Values it opens with (the row it is for). */
-    values?: CommandValues;
+    values?: CommandArgs;
     /** A label beside the icon: the command's title (`true`) or other words; icon only without. */
     label?: true | Child;
     /** Told when the command refused to open (a run in flight, `when`). */
@@ -43,7 +43,7 @@ export function CommandButton(
         const look = derive(
           [manager.context, manager.keymap.layers],
           () => {
-            const blocked = manager.blocked(c);
+            const blocked = manager.blocked(c, props.values);
             const chord = manager.shortcut(c);
             const title = c.title.replace(/…$/, '');
             return {
@@ -70,7 +70,7 @@ export function CommandButton(
             aria-keyshortcuts={derive(look, (s) => s.keys)}
             disabled={derive(look, (s) => !!s.blocked)}
             onClick={() => {
-              const r = manager.open(c.id, undefined, props.values);
+              const r = manager.open(c.id, props.values ? { values: props.values } : {});
               if (r.kind === 'blocked') props.onBlocked?.(r.reason);
             }}
           >

@@ -42,7 +42,11 @@ function Stage(props: Setup) {
   const { manager, log } = sampleManager({ loaded: props.loaded ?? true });
   const open = state(true);
   const start = () => {
-    if (props.open) manager.open(props.open[0], props.open[2], props.open[1]);
+    if (props.open)
+      manager.open(props.open[0], {
+        ...(props.open[1] ? { values: props.open[1] } : {}),
+        ...(props.open[2] ? { tail: props.open[2] } : {}),
+      });
   };
   start();
   return (
@@ -130,6 +134,12 @@ export const AssistantNotSetUp = make({ menu: { assistant: fakeAssistant(false) 
  * the command with that value, its form since a field is still required.
  */
 export const ValuesAsRows = make({ menu: { initial: 'download sample archive' } });
+
+/**
+ * Opened for an item (strand B): its rows act on it. "Label the strand" runs at once on B, "Cut the strand" says why B
+ * cannot be cut; for strand A its sentence starts with A.
+ */
+export const OpenedForAnItem = make({ menu: { group: 'strand', values: { strand: 'B' } } });
 
 /** Opened for one command from elsewhere: Esc closes the menu. */
 export const Direct = make({ open: ['file.download'], menu: { direct: true } });

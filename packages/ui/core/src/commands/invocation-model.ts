@@ -10,7 +10,8 @@
 import { derive, type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
 import { sameShallow, shallowEqualArrays } from '@molstar/core/util/object';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { argsFor, type FieldValue, type FormFieldView, keptValues, readValue } from './flat-fields.js';
+import { completeArgs, readFormats, startArgs } from './arguments.js';
+import { type FieldValue, type FormFieldView, keptValues, readValue } from './flat-fields.js';
 import type { InvocationInit, InvocationState } from './invocation-state.js';
 import {
   type Built,
@@ -26,6 +27,7 @@ import {
   optionsOf,
   type SentenceField,
   sentenceFields,
+  split,
 } from './sentence.js';
 import { readTail } from './tail.js';
 import { refusalOf } from './validate.js';
@@ -72,10 +74,22 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     const { command, context } = init;
     this.command = command;
     this.init = init;
-    // Defaults first, then a preset's values; those that fit, then the tail: typed words win.
-    const seed = { ...command.defaults?.(context.value), ...init.preset };
-    let built = build(command, context.value, seed);
-    const initial = keptValues(built.fields, seed);
+    // What every way in starts with (commands §2.5), what does not fit left for the person to say; then the tail: typed
+    // words win.
+    const start = startArgs(command, {
+      ctx: context.value,
+      ...(init.offered ? { offered: init.offered } : {}),
+      ...(init.given ? { given: init.given } : {}),
+    });
+    readFormats(command, init.formats, start.values, context.value);
+    let built = split(command, start.params);
+    const initial = keptValues(built.fields, start.values as CommandValues);
+    // the rest are options set: no sentence holds them (commands §3.4)
+    const optionsOver = (b: Built) =>
+      Object.fromEntries(
+        Object.entries(start.values).filter(([k]) => k in b.params && !b.fields.some((f) => f.id === k)),
+      );
+    this.#options = optionsOver(built);
     const tail = readTail({
       fields: built.fields,
       tail: init.tail ?? '',
@@ -87,7 +101,8 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     Object.assign(initial, tail.values);
     // The tail set a field that reshapes the params ("from an archive"): the params the values make.
     if (command.reshapes?.some((k) => tail.values[k] !== undefined)) {
-      built = build(command, context.value, initial);
+      built = build(command, context.value, { ...this.#options, ...initial });
+      this.#options = optionsOver(built);
       const kept = keptValues(built.fields, initial);
       for (const k of Object.keys(initial)) if (!(k in kept)) delete initial[k];
     }
@@ -107,7 +122,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
         formOnly: built.formOnly,
         action: command.action ?? 'Run',
         values: initial,
-        optionValues: {},
+        optionValues: this.#options,
         controls: {},
         ...(field ? { field } : {}),
         text: '',
@@ -172,7 +187,16 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       if (blocked !== this.#state.value.blocked) this.patch({ blocked });
       this.updatePreview();
     });
-    this.listenPermanently(this.#state, () => this.updatePreview());
+    let judged = [this.#values, this.#options];
+    this.listenPermanently(this.#state, () => {
+      // whether it can run may be about the values it has now
+      if (judged[0] !== this.#values || judged[1] !== this.#options) {
+        judged = [this.#values, this.#options];
+        const blocked = this.blockedReason();
+        if (blocked !== this.#state.value.blocked) this.patch({ blocked });
+      }
+      this.updatePreview();
+    });
   }
 
   get state(): ReadonlyState<InvocationState> {
@@ -191,7 +215,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
 
   /** What a run would get now: the sentence's values, the options set, the params' defaults for the rest. */
   args(): CommandArgs {
-    return { ...argsFor(this.#built.params, this.#values), ...this.#options };
+    return completeArgs(this.#built.params, { ...this.#values, ...this.#options });
   }
 
   // --- Moving between fields (commands §3.2) ------------------------------------------------------
@@ -326,7 +350,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
 
   protected blockedReason(): string | undefined {
     try {
-      return refusalOf(this.command.when?.(this.init.context.value))?.message;
+      return refusalOf(this.command.when?.(this.init.context.value, this.args()))?.message;
     } catch (e) {
       return errorMessage(e);
     }
@@ -393,7 +417,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       return;
     }
     try {
-      sink.set(this.command.preview({ ...argsFor(this.#built.params, values), ...this.#options }, ctx));
+      sink.set(this.command.preview(completeArgs(this.#built.params, { ...values, ...this.#options }), ctx));
     } catch {
       // A preview that fails shows nothing.
       this.#previewKey = undefined;
@@ -406,7 +430,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     if (!this.command.reshapes?.includes(changed)) return;
     let built: Built;
     try {
-      built = build(this.command, this.init.context.value, this.#primitiveValues());
+      built = build(this.command, this.init.context.value, { ...this.#values, ...this.#options });
     } catch (e) {
       // The params as they were stay: only a field's error says what went wrong.
       this.fail(changed, errorMessage(e));
@@ -428,14 +452,6 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       text: '',
       pick: -1,
     });
-  }
-
-  /** What `params` is built from: the sentence's values and the options that are primitive. */
-  #primitiveValues(): CommandValues {
-    const out: Record<string, FieldValue> = { ...this.#values };
-    for (const [k, v] of Object.entries(this.#options))
-      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') out[k] = v;
-    return out;
   }
 }
 

@@ -283,7 +283,7 @@ describe('lazy extensions', () => {
     const run = plugin.commands.run('stand.set', { value: 5 });
     await until(() => g.calls.length > 0);
     // the menu's path: the stub's own run, cancelled by the manager
-    const opened = plugin.commands.open('stand.set', undefined, { value: 6 });
+    const opened = plugin.commands.open('stand.set', { values: { value: 6 } });
     expect(opened.kind).toBe('form');
     if (opened.kind !== 'form') return;
     const confirming = opened.invocation.confirm();

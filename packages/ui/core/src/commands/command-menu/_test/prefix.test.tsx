@@ -139,7 +139,7 @@ describe('a menu opened for one command', () => {
         run: () => ({}),
       },
     ]);
-    m.open('look.show', undefined, { type: 'surface' });
+    m.open('look.show', { values: { type: 'surface' } });
     const t = mount({ manager: m, direct });
     await tick();
     return { m, t };

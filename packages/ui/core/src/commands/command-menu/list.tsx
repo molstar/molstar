@@ -13,7 +13,7 @@ import { formatChord } from '../../keys/keys.js';
 import type { CommandManager } from '../manager.js';
 import { fuzzyScore } from '../../text/match.js';
 import type { CommandMatch } from '../query.js';
-import type { CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../types.js';
+import type { CommandArgs, CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../types.js';
 import {
   announce,
   effect,
@@ -54,6 +54,8 @@ export function ListMode(
   },
 ) {
   const { manager } = props;
+  // what every command picked here is offered (commands §5.1)
+  const offer = props.values ? { offered: props.values } : {};
   const text = state(props.initial ?? '');
   // What the list is filtered by: the typed text, once a frame (dom §3); the input shows each key.
   const query = frameState(text.value);
@@ -88,7 +90,7 @@ export function ListMode(
   ];
   const rows = derive(
     [query, group, manager.commands, manager.groups, manager.context, ...changed],
-    (t, g) => keepSame(listRows(manager, prefixOf, t, g)),
+    (t, g) => keepSame(listRows(manager, prefixOf, t, g, props.values)),
     (a, b) => a.length === b.length && a.every((x, i) => x === b[i]),
   );
   let current: readonly Row[] = [];
@@ -131,7 +133,7 @@ export function ListMode(
         ? row.match.command.id
         : undefined;
     }),
-    (id) => manager.browse(id),
+    (id) => manager.browse(id, props.values),
   );
   onCleanup(() => manager.browse(undefined));
   // The highlighted row's description whole, in the menu's own line under the list (commands §5.1), while its row does
@@ -207,7 +209,7 @@ export function ListMode(
     if (proposal) {
       props.onPropose(words);
       // Proposed: the sentence opens filled in, and nothing runs until Enter.
-      const r = manager.open(proposal.command, proposal.tail);
+      const r = manager.open(proposal.command, { ...offer, ...(proposal.tail ? { tail: proposal.tail } : {}) });
       if (r.kind === 'blocked') message.set(r.reason);
       else if (r.kind === 'ran') props.onClose();
       return;
@@ -226,7 +228,11 @@ export function ListMode(
       return;
     }
     if (row.match.blocked) return message.set(row.match.blocked);
-    const r = manager.open(row.match.command.id, row.tail, row.match.preset?.id);
+    const r = manager.open(row.match.command.id, {
+      ...offer,
+      ...(row.tail ? { tail: row.tail } : {}),
+      ...(row.match.preset ? { preset: row.match.preset.id } : {}),
+    });
     if (r.kind === 'blocked') message.set(r.reason);
     else if (r.kind === 'ran') props.onClose();
     // a value's row (`listValues`) runs the command when nothing required is left, else its form is open with it
@@ -432,6 +438,7 @@ function listRows(
   prefixOf: (t: string) => CommandMenuPrefix | undefined,
   t: string,
   g: string | undefined,
+  offered: CommandArgs | undefined,
 ): Row[] {
   const out: Row[] = [];
   let n = 0;
@@ -448,8 +455,8 @@ function listRows(
     // Browsing: a group's subgroups and commands; at the top, the suggested ones first (a priority above 0 now:
     // loading while nothing is loaded, commands §4.3), the recent ones, then the groups, then the ungrouped commands
     // by category.
-    const { groups, commands } = manager.children(g);
-    const top = g === undefined ? manager.query('') : undefined;
+    const { groups, commands } = manager.children(g, offered);
+    const top = g === undefined ? manager.query('', offered) : undefined;
     const suggested = top?.suggested ?? [];
     const recent = top?.recent ?? [];
     if (suggested.length) {
@@ -490,7 +497,7 @@ function listRows(
     return out;
   }
   // Searching: everything at any depth (inside a group, its subtree), a direct alias first, then matching groups.
-  const q = manager.query(t);
+  const q = manager.query(t, offered);
   const within = (m: CommandMatch<any>) => g === undefined || manager.inGroup(m.command, g);
   if (q.direct && within(q.direct)) add({ kind: 'match', match: q.direct, tail: q.direct.tail, index: 0 });
   for (const gr of manager.groups.value) {
@@ -622,7 +629,7 @@ function helpPrefix(props: CommandMenuProps, type: (text: string) => void): Comm
           detail: chords.map((k) => formatChord(k)).join(' or '),
           icon: c.icon ?? 'keyboard',
           run: () => {
-            const r = props.manager.open(c.id);
+            const r = props.manager.open(c.id, props.values ? { offered: props.values } : {});
             return r.kind === 'form';
           },
         });

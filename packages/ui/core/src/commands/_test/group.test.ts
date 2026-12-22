@@ -450,7 +450,7 @@ describe('the nested-run rule', () => {
     const slow = gated('t.slow', write);
     manager.register([slow.command]);
     // The menu's form opens before the lane is busy; a host's run takes the lane; the group and the form queue.
-    const opened = manager.open('t.form', undefined, { name: 'y' });
+    const opened = manager.open('t.form', { values: { name: 'y' } });
     if (opened.kind !== 'form') throw new Error('expected a form');
     const host = manager.run('t.slow');
     const group = manager.group('G', async ({ run }) => run('t.a'), hooks(write));

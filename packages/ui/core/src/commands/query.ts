@@ -8,13 +8,14 @@
 // priority), a direct alias with its tail.
 
 import { fuzzyScore } from '../text/match.js';
+import { runsAtOnce } from './arguments.js';
 import type { CommandDefinition, CommandPreset } from './types.js';
 
 export interface CommandMatch<Ctx> {
   command: CommandDefinition<Ctx>;
   /** Why it cannot run now, if it cannot. */
   blocked?: string;
-  /** The way in it was found by, if one: opened with `open(id, tail, preset.id)`. */
+  /** The way in it was found by, if one: opened with `open(id, { preset: preset.id })`. */
   preset?: CommandPreset;
 }
 
@@ -113,7 +114,8 @@ function directAlias<Ctx>(
   let best: { command: CommandDefinition<Ctx>; alias: string } | undefined;
   let bestRuns = false;
   for (const c of all) {
-    if (!c.params) continue;
+    // one that runs at once reads no words
+    if (runsAtOnce(c)) continue;
     for (const alias of aliases(c)) {
       const a = alias.toLowerCase();
       if (!lower.startsWith(`${a} `) || typed.length <= a.length) continue;

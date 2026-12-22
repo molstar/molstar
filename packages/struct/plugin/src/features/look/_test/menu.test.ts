@@ -17,7 +17,6 @@ import {
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
 import { Look } from '../index.js';
-import { setMenuValues } from '../../../commands/menu-values.js';
 import { LookMenu, loadThumbnails, presetPreviewOf } from '../menu.js';
 import { appliedQuality, coarseQuality, partOf, type PresetPreviewModel, type PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
@@ -65,7 +64,6 @@ beforeEach(async () => {
   one = await load1cbs(p.engine);
 });
 afterEach(async () => {
-  setMenuValues(p.plugin.commands, undefined);
   await clearScene(p.engine);
 });
 
@@ -171,12 +169,11 @@ describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
     commands().browse(undefined);
   });
 
-  it('a row applies its preset in the mode the group holds: one step, the menu scope its target', async () => {
+  it('a row applies its preset in the mode the group holds: one step, on the target it is given', async () => {
     const before = tree();
     await p.run('component.add', { target: 'water', label: 'Mine' });
     const steps = p.models.history.steps.value.length;
-    setMenuValues(p.plugin.commands, { target: `@${one.structure}` });
-    const r = await p.run('structure.apply-preset.polymer-cartoon');
+    const r = await p.run('structure.apply-preset.polymer-cartoon', { target: `@${one.structure}` });
     expect(r.message).toBe('Preset: Polymer cartoon');
     expect(p.models.history.steps.value.length).toBe(steps + 1);
     expect(labels()).toEqual(['Mine', 'Polymer']);

@@ -292,10 +292,9 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
 - **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
   always (a group's shared argument is static), not only while the structure has the person's components.
-- **The target**: the menu's values (`StructMenu.setValues`, `commands/menu-values.ts`): the viewer opens a family's
-  group with its target (the picked structure) and gives it to the menu's model; the rows read it as their `defaults`;
-  none, the current structures. Why the menu's: the scope is navigation, the app's; no view writes a plugin model, and a
-  row without params runs at once and previews on its rest, so it takes no sentence.
+- **The target** is a row's own param, with `ask: false` (ui's commands §2.1): picked, it runs at once, on what the menu
+  was opened for (a family's target, offered to every row: ui's commands §2.5), else on the current structures. A script
+  gives it as it gives any argument. Why the menu's: the scope is navigation, the app's; no view writes a plugin model.
 - **The preview** (`preview.ts`, pure presets only, `config.presets.preview`, **off by default**: the author found the
   live preview confusing, so the menu is a plain command bar, a preset run on pick; the code stays behind the flag): on
   a row's rest the result is built (a dry run), its empty components dropped, and shown as a transient overlay: the

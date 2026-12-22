@@ -9,6 +9,7 @@ that draws it is §5.
 | `types.ts`            | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
 | `registry.ts`         | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
 | `lazy-runs.ts`        | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
+| `arguments.ts`        | `startArgs`, `completeArgs`, `readFormats`: a run's arguments, for every way in (§2.5)      |
 | `query.ts`            | what typed text matches (§4.3; its fit: text §1)                                            |
 | `manager.ts`          | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
 | `run-queue.ts`        | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
@@ -41,9 +42,10 @@ that draws it is §5.
 
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `repeats?` (§6.1), `scope?`,
-`when?(ctx): true | string | CommandRefusal` (a reason greys it and says why), `params?(ctx, values)`, `fields?`,
-`primary?` (§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded),
-`defaults?`, `preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
+`when?(ctx, given?): true | string | CommandRefusal` (a reason greys it and says why; `given`: the values it would run
+with, as far as they are set), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?` (§2.2), `action?`,
+`reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded), `defaults?`, `preview?`,
+`count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
 `dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
@@ -66,8 +68,12 @@ that draws it is §5.
 
 ### 2.1 How a command runs
 
-- **Right away**: no `params`; it runs with its `defaults` and its groups' shared values.
+- **Right away**: no `params`, or `ask: false`; picked, it runs with what §2.5 builds.
 - **As a sentence**: with `params`, `open` gives a `CommandInvocation` (§3).
+- **What it takes is apart from whether it asks**: `params` says it for every way in; `ask: false` says the menu runs it
+  as it is. Why: a row that acts on what the menu was opened for takes a target, and a person who picked it has nothing
+  to say; without `params` neither a script nor a catalogue could know. A key held (`repeats`), a preview at rest and a
+  count (§4.5) are for a command that runs right away; words typed after an alias are for one that asks.
 - **In its place in the UI**: `view` (a card, a tab) for what needs a panel (picking in 3D, several steps).
 
 ### 2.2 Fields and formats
@@ -106,8 +112,8 @@ that draws it is §5.
   commands by their own `order` (lower first, registration order otherwise). Why: a group's everyday rows (quick styles,
   presets) lead whenever they were registered (a lazy source registers late).
 - **A shared argument** (`shared`: `name`, `title`, `options`, `default`) is set once for a group (`setShared`,
-  `sharedValue`) and goes to whichever command in it runs, at any depth: in the args of one without params, as the start
-  of an invocation whose params have that name. Why: a few mode buttons, not a copy of the list per mode.
+  `sharedValue`) and is offered to whichever command in it runs, at any depth (§2.5). Why: a few mode buttons, not a
+  copy of the list per mode.
 
 ### 2.4 Effect
 
@@ -115,6 +121,25 @@ that draws it is §5.
 default), `view` (what is looked at), `transient` (previews, highlight), `read` (nothing; returns data), `output`
 (nothing; returns a file), `history` (undo, redo). Why the default is `commit`: a command written before effects keeps
 one lane run at a time, as it had. The effect decides concurrency, never `when`: `when` says only whether it can run.
+
+### 2.5 The arguments: one way in
+
+`arguments.ts` builds them, whatever started the run: a menu's row, a key, a button, a preset, a form, a host's `run`, a
+script, a preview.
+
+- **`startArgs`**, later over earlier: the command's `defaults(ctx)`; what is **offered** (its groups' shared values,
+  then `offered`: what the menu was opened for), meant for whichever command takes them; what is **given** (a preset's,
+  a button's, a host's), meant for this one. A value `undefined` is not given. `params(ctx, values)` is built from all
+  of them, so params that follow a value follow it from anywhere.
+- **What does not fit** (no such param, or not of its kind) of the defaults and the offered is left out. Of the given: a
+  run fails, `invalid` on the field; a form leaves the field for the person to say. Why apart: an offer is not a claim
+  about the command, a given value is.
+- **`readFormats`**: a text a format reads becomes what the format makes of it (an item's name its ref).
+- **`completeArgs`**: the params' defaults under the values, part by part (a group given one value keeps the rest, a
+  mapped option its own), optional ones left out unless given.
+- A command without `params` gets the values as they are.
+- Why one place: a button and a script that name the same values get the same run, and an app keeps no store of its own
+  to carry them.
 
 ## 3. The invocation
 
@@ -126,8 +151,8 @@ assistant reads, `running`, `cancelling`, `done`, `closed`; a failed run goes ba
 active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message, hint? }`), `canAssist`, `note`,
 `escalated`, `blocked`, `result`.
 
-- **Values start** from `defaults`, then a preset's (or a shared argument's) values, then the typed tail (§3.6); those
-  that do not fit their field are dropped, not thrown.
+- **Values start** as every run's do (§2.5), then the typed tail (§3.6); those that do not fit are left out, not thrown.
+  What the sentence does not hold starts as an option set (§3.4).
 - **The views are derived** from narrow slices of the state (`sentence`, `choices`, `options`): typing tells the
   choices, not the sentence or the options. Why: the menu redraws only what changed (reactive §4).
 - **Edits are refused unless `editing`**: while the assistant resolves or a run is in flight, `set`, `type`, `focus` do
@@ -173,8 +198,8 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
 - **`invocation.options`** (`InvocationOptions`): `params` (the form-only params, for a params form), `values` (set over
   the defaults), `changed` (`{ name, label, value }` in order: what differs from the default, the fold's summary).
 - **Reshaping**: a param in `reshapes`, set or cleared (a field or an option), builds the params again from the
-  sentence's values and the primitive options, keeping what still fits; a build that throws keeps the params and says
-  why on the field.
+  sentence's values and the options, keeping what still fits; a build that throws keeps the params and says why on the
+  field.
 
 ### 3.5 Running
 
@@ -189,8 +214,8 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
   one, so the caret is where the problem is (`runError`). The last check reads each field's text as typed (with its
   control), not the value a format rewrote it into; a host's run checks the value it gives, so a format's value must
   read back as itself (its output is text it accepts).
-- `args()` = the params' defaults, the sentence's values, the options set (`argsFor`). Optional fields left empty are
-  absent.
+- `args()` = the sentence's values and the options set, completed (§2.5). Optional fields left empty are absent.
+- `blocked` is asked with `args()`, again as they change: a target picked may be what it cannot run on.
 - **The assistant** (`CommandAssistant`, with `assist` on the command): words a field cannot read set `canAssist`; Tab
   asks `propose` (values marked proposed, an answer that is `done`, or `escalate` with the words kept).
 
@@ -367,7 +392,7 @@ by id narrows it.
 
 ### 4.7 The lane: concurrency by effect
 
-Every run (the menu's invocation, a command without params, a key, a host's `run`) goes through one `RunQueue`:
+Every run (the menu's invocation, a command that does not ask, a key, a host's `run`) goes through one `RunQueue`:
 
 - **Beside the lane**: `view`, `transient` and `read` runs start at once, beside anything (a click, a camera move during
   a load).
@@ -437,8 +462,8 @@ the host and an agent reach it.
 `commands/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
 `sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
 `find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
-`anchor?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`, `findMode?`.
-`CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
+`anchor?`, `values?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`,
+`findMode?`. `CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
 
 ### 5.1 The shell and the list
 
@@ -455,6 +480,8 @@ the host and an agent reach it.
   (its button), kept inside the container and locked to `group` (⌫ does not go up past it). Why centred by default: a
   menu anchored to its button ends up too small. Which groups exist is the host's (a host shows a group only past a
   minimum of commands).
+- **What it was opened for** (`values`: `{ target: id }`) is offered to every command picked in it (§2.5), and its rows
+  are judged with it (`when`'s `given`), so an app that opens the menu for an item writes nothing else.
 - **Closing gives the focus back** to what opened it, else (it went: a run removed it) to the host's `returnFocus()`, so
   the host's keys still reach it. **An IME's keys** (`isComposing`) are never the menu's: Enter takes the composition,
   not a row or the run.

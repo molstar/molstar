@@ -204,6 +204,28 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       when: (ctx) => (ctx.loaded ? true : 'Nothing is loaded.'),
       run: () => done('Removed.'),
     },
+    {
+      id: 'strand.label',
+      title: 'Label the strand',
+      category: 'Strand',
+      icon: 'tag',
+      group: 'strand',
+      params: () => ({ strand: PD.Text('A') }),
+      ask: false,
+      run: (args) => done(`Labelled strand ${args.strand}.`),
+    },
+    {
+      id: 'strand.cut',
+      title: 'Cut the strand…',
+      category: 'Strand',
+      icon: 'scissors',
+      group: 'strand',
+      params: () => ({ strand: PD.Text(''), at: PD.Numeric(10, { min: 1, max: 40, step: 1 }) }),
+      fields: { at: { before: 'at' } },
+      when: (_ctx, given) => (given?.strand === 'B' ? 'Strand B is locked.' : true),
+      action: 'Cut',
+      run: (args) => done(`Cut strand ${args.strand} at ${args.at}.`),
+    },
     ...['Clusters', 'Haze', 'Body', 'Strand A', 'Strand B'].map(
       (title, i): CommandDefinition<SampleContext> => ({
         id: `select.${title.toLowerCase().replace(' ', '-')}`,
@@ -244,6 +266,7 @@ export function sampleManager(options: { loaded?: boolean } = {}) {
         default: 'set',
       },
     },
+    { id: 'strand', title: 'Strand', icon: 'link' },
   ]);
   manager.register(commands((s) => log.set([s, ...log.value].slice(0, 4))));
   return { manager, context, log };

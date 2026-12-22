@@ -159,3 +159,5 @@ Written by the lanes that build it.
 | Help's scope names, the app's | commands › 6.6 Help and changing keys |
 | History's origins, the app's | history › 4. The view |
 | The tests' helpers open to the workspace, unpublished | dom › Tests |
+| A run's arguments, one way for every way in | commands › 2.5 The arguments: one way in |
+| What a command takes, apart from whether the menu asks | commands › 2.1 How a command runs |

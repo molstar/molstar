@@ -10,6 +10,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { FormFieldView } from './flat-fields.js';
 import type {
+  CommandArgs,
   CommandAssistant,
   CommandDefinition,
   CommandFormats,
@@ -77,8 +78,10 @@ export interface InvocationInit<Ctx> {
   assistant?: CommandAssistant<Ctx>;
   /** Text typed after the command's alias: "lines red". */
   tail?: string;
-  /** Values it opens with, over the defaults (a preset's, a shared argument's). */
-  preset?: CommandValues;
+  /** Values offered to it, taken where they fit (its groups' shared ones, the menu's), over its defaults (commands §2.5). */
+  offered?: CommandArgs;
+  /** Values meant for it, over those (a preset's, a button's). */
+  given?: CommandArgs;
   /** What in the context the preview reads; compared item by item. */
   previewDeps?: (ctx: Ctx) => readonly unknown[];
   /**
