@@ -5,7 +5,7 @@
  */
 
 import type { Location } from '@molstar/seq-core/query';
-import type { Overlay, StaticModel } from '@molstar/seq-core/resolve';
+import { itemWords, type Overlay, type StaticModel } from '@molstar/seq-core/resolve';
 import type { ItemDescription } from './layer-type.js';
 import type { SvgAccessible } from './svg.js';
 import type { EmphasisHighlight } from './layer-type.js';
@@ -41,10 +41,16 @@ export function rangesText(ranges: ArrayLike<number>, max = 3): string {
 
 /**
  * A system's name, as every word about it says it: a spec's own, else that of one a source's node brought (a
- * transcript's protein: the overlay's), else its address.
+ * transcript's protein: `itemWords`, told apart from another of its id, one with none by what and where it is), else
+ * its address. For people only: nothing is looked up by it.
  */
 export function systemName(model: StaticModel, system: string, overlay?: Overlay): string {
-  return (model.systems.get(system) ?? overlay?.system(system))?.name ?? system;
+  const own = model.systems.get(system);
+  if (own) return own.name;
+  if (!overlay) return system;
+  const place = (target: string, start: number, end: number) =>
+    `${systemName(model, target, overlay)} ${spanText(start, end)}`;
+  return itemWords(model, overlay, system, place) ?? overlay.system(system)?.name ?? system;
 }
 
 /** How many positions a location holds on its first system, and where, as `3 positions, p53 12–14`. */

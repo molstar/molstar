@@ -111,6 +111,7 @@ export {
   type OverlayNode,
   type OverlayOptions,
 } from './overlay.js';
+export { itemWords } from './overlay-names.js';
 export { openedModel } from './opened.js';
 export { overlayQueryModel, type RowsSource } from './query-model.js';
 export {

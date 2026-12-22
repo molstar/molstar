@@ -8,7 +8,7 @@
 // of each other, and inside the ruler's own ring; its ring's depth comes from the hole before the data's rings.
 
 import { describe, expect, it } from 'vitest';
-import { type Frame, recordDrawLists, type RingPlacement, type RulerLay } from '../index.js';
+import { type Frame, recordDrawLists, renderConfig, type RingPlacement, type RulerLay } from '../index.js';
 import { settle } from './helpers.js';
 import { plasmidRingSpec } from './rings-fixtures.js';
 
@@ -68,5 +68,35 @@ describe('a ring’s ruler', () => {
     }
     // numbered all the way round from a ring of 230 px on
     for (const n of counts.slice(3)) expect(n).toBeGreaterThanOrEqual(5);
+  });
+
+  it('every ring’s height follows the radius with no step, and a ruler with no label soon gives its room back', async () => {
+    const s = await settle(plasmidRingSpec(), []);
+    let before: { r: number; heights: number[] } | undefined;
+    // the radii whose ruler has a label, and those with a ring deeper than a line's ruler and none
+    const labelled: number[] = [];
+    const wasted: number[] = [];
+    for (let width = 340; width <= 1000; width += 2) {
+      const f = await s.frame({ size: { width, height: 1200 } });
+      const section = f.layout.sections[0];
+      const p = section.placement as RingPlacement;
+      const heights = Array.from(p.strips.bandH.slice(0, p.strips.bands));
+      const ruler = section.tracks.findIndex((t) => t.track.layers.some((l) => l.type === 'ruler'));
+      if (before) {
+        // a px of radius moves a ring of data by less than one, and the ruler's (its labels' room given back) by few
+        const dr = p.r - before.r;
+        for (let j = 0; j < heights.length; j++)
+          expect(Math.abs(heights[j] - before.heights[j]), `ring ${j} at ${width}`).toBeLessThanOrEqual(
+            (j === ruler ? 2.5 : 1) * dr + 1e-6,
+          );
+      }
+      before = { r: p.r, heights };
+      if (drawn(f).length) labelled.push(p.r);
+      else if (heights[ruler] > renderConfig({}).heights.ruler) wasted.push(p.r);
+    }
+    // numbered under 480 px too (a radius of 116), down to where its ring is whole; below, few radii waste room
+    expect(labelled[0]).toBeLessThan(95);
+    expect(new Set(labelled).size).toBe(360 - labelled[0] + 1);
+    expect(wasted.length).toBeLessThanOrEqual(10);
   });
 });

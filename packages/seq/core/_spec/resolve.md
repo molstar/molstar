@@ -370,7 +370,11 @@ of it (`buildOverlay(model, reader)`; `OverlayBuilder` keeps one a node version 
 - **Item systems** (EC-177): an item of a ranges node with `map: 'codon'` (its rows by `id`, else by row; genomic order,
   the first row's strand) gets `<node>/(item :id <id>)` (`itemAddress`): protein, `floor(coding / 3)` residues (a stop
   counts as one), named by its id, with a codon map onto the target (`resolveMapNode`, so its issues are the static
-  ones). Made when something names it or a path is first asked for, never before.
+  ones). Made when something names it or a path is first asked for, never before. Its `name` is for lookup (what a
+  nested source's coverage calls it); a person reads `itemWords` (`overlay-names.ts`), nowhere an address: the id, with
+  its source's name where another held item or a spec's sequence has the same one (`T1 (genes)`; of one source, its
+  place), and with no id its row's `label`, else what it is and where (`protein (chr17 101–900)`), never its row's
+  index. By place and not a count: nodes come and go with the region read, and a count would move with them.
 - **Paths**: between spec systems the static model's own; with a dynamic end, a search over `edgesFrom` and the
   overlay's item maps with the same bounds, kept per overlay. Why per overlay: an arrival may add a shorter path; one
   search per version, never on hover. `Overlay.edgesFrom(system)` lists what such a search reads from a system (the
