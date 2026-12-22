@@ -125,7 +125,9 @@ const Fields: Record<string, Field> = {
   },
   'TimelineRow, frames': {
     initial: 5,
-    view: (h) => <TimelineRow model={{ playing: state(false), index: h.value, count: state(20), seek: h.set }} />,
+    view: (h) => (
+      <TimelineRow model={{ playing: state(false), index: h.value, count: state(20), seek: h.set, togglePlay() {} }} />
+    ),
     target: range(),
     move: slide((i) => 5 + i),
     at: (i) => 5 + i,
