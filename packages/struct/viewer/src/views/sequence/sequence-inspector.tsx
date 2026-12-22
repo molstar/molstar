@@ -27,7 +27,7 @@ import { ViewRow } from '@molstar/ui/components/view/row';
 import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SequenceChain } from '@molstar/struct-plugin/default';
-import { Choice } from '../field-row.js';
+import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { Eye } from '../scene/scene-eye.js';
 import { type ChainsMode, SequenceInspectorModel, type TrackRow } from './sequence-inspector-model.js';
 import {
@@ -145,7 +145,8 @@ export function SequenceInspector(props: {
           </Show>
           {/* a scheme picked once, of long names: a select (ui styles §5, when a strip fits) */}
           <FormGroup>
-            <Choice
+            <ChoiceRow
+              inset
               label="Letters"
               options={LetterSchemes}
               value={model.colors}

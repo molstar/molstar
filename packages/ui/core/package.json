@@ -123,6 +123,16 @@
       "types": "./lib/components/expandable/expandable.d.ts",
       "import": "./lib/components/expandable/expandable.js"
     },
+    "./components/field/choice-row": {
+      "molstar-src": "./src/components/field/choice-row.tsx",
+      "types": "./lib/components/field/choice-row.d.ts",
+      "import": "./lib/components/field/choice-row.js"
+    },
+    "./components/field/fact-row": {
+      "molstar-src": "./src/components/field/fact-row.tsx",
+      "types": "./lib/components/field/fact-row.d.ts",
+      "import": "./lib/components/field/fact-row.js"
+    },
     "./components/field/number-field": {
       "molstar-src": "./src/components/field/number-field.tsx",
       "types": "./lib/components/field/number-field.d.ts",

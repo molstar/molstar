@@ -19,7 +19,8 @@ import { Select } from '@molstar/ui/components/select/select';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewHeading } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
-import { Choice, FieldRow } from '../field-row.js';
+import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
+import { Row } from '@molstar/ui/components/field/row';
 import {
   SuperposeListed,
   type SuperposeMethod,
@@ -38,7 +39,7 @@ function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }
       <ViewRow icon="box" label={row.label} description={part(row)} data-superpose="" />
       <Show when={row.options.length ? row : undefined}>
         {(r) => (
-          <FieldRow label="Contributes">
+          <Row inset head="Contributes">
             <Select
               size="sm"
               options={r.options.map(([value, label]) => [value, label] as [string, string])}
@@ -48,7 +49,7 @@ function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }
               // a long pick ("Selection · 1 residue (22 atoms)") may be cut in the column: its whole text is the tooltip
               title={r.options.find(([value]) => value === r.choice)?.[1]}
             />
-          </FieldRow>
+          </Row>
         )}
       </Show>
     </>
@@ -66,7 +67,8 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
     <FormGroup>
       <Show when={model.methods}>
         {(methods) => (
-          <Choice
+          <ChoiceRow
+            inset
             label="Method"
             options={methods.map(({ value, label }) => [value, label] as const)}
             disabled={Object.fromEntries(methods.flatMap((m) => (m.disabled ? [[m.value, m.disabled]] : [])))}
@@ -77,7 +79,8 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
       </Show>
       <Show when={derive(model.referenceOptions, (o) => (o.length > 1 ? o : undefined))}>
         {(options) => (
-          <Choice
+          <ChoiceRow
+            inset
             label="Reference"
             title="the others move onto it"
             options={options}
@@ -148,7 +151,8 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
               <FormGroup>
                 <Show when={byChains}>
                   {() => (
-                    <Choice
+                    <ChoiceRow
+                      inset
                       label="Pair residues by"
                       options={[
                         ['sequence', 'Sequence alignment'],
@@ -161,7 +165,8 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
                 </Show>
                 <Show when={atomsOption}>
                   {() => (
-                    <Choice
+                    <ChoiceRow
+                      inset
                       label="Atoms"
                       options={[
                         ['trace', 'C-alpha trace'],
