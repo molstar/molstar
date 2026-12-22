@@ -1,0 +1,225 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Frames to a video file (the package's `_spec`, Frames), for an app that has frames of its own: no plugin, no viewer,
+// no engine. `encodeFrames` asks for each frame; `openVideo` takes them from a loop that is the caller's (the classic
+// export's and the Struct* run's).
+
+import {
+  resolveVideoParams,
+  type VideoRendererBackend,
+  type VideoRendererSession,
+  type VideoResult,
+} from './backend.js';
+import {
+  chosenValues,
+  takesEvenSides,
+  type VideoCodec,
+  type VideoFormat,
+  type VideoQuality,
+  type VideoSettings,
+} from './settings.js';
+
+export type { VideoRendererBackend, VideoResult } from './backend.js';
+export type { VideoCodec, VideoFormat, VideoQuality, VideoSettings } from './settings.js';
+
+/** A backend, or its loader (kept lazy: `() => import(…).then((m) => m.H264WasmBackend)`). */
+export type VideoBackendOption = VideoRendererBackend | (() => Promise<VideoRendererBackend>);
+
+/**
+ * A frame, of the video's size:
+ * - a canvas or an `ImageBitmap`, read when it is given (a WebGL or WebGPU canvas is given in the task that drew it);
+ *   it stays the caller's
+ * - a `VideoFrame`, which is closed
+ * - bytes: RGBA, rows top to bottom, straight alpha. The encoder may take their buffer (transferred, the array detached)
+ */
+export type FrameSource =
+  | HTMLCanvasElement
+  | OffscreenCanvas
+  | ImageBitmap
+  | VideoFrame
+  | Uint8Array
+  | Uint8ClampedArray;
+
+export interface VideoOptions {
+  /** Pixels; H.264 and H.265 take even sides. */
+  readonly width: number;
+  readonly height: number;
+  /** Frames a second (30). */
+  readonly fps?: number;
+  /** The file (`'mp4'`). */
+  readonly format?: VideoFormat;
+  /** H.264 for MP4 where left out, else the format's first the backend encodes. */
+  readonly codec?: VideoCodec;
+  /** (`'high'`) */
+  readonly quality?: VideoQuality;
+  readonly settings?: VideoSettings;
+  /** The encoder: Mediabunny's (WebCodecs) where left out, loaded at the first use. */
+  readonly backend?: VideoBackendOption;
+  /** The backend's own values (its `getParams`), in place of the format, codec, quality and settings. */
+  readonly backendParams?: Record<string, any>;
+}
+
+/** A video being made: its frames added one after another, each `add` awaited (the encoder's pace). */
+export interface VideoWriter {
+  /** Whether a `VideoFrame` or a canvas goes to the encoder as it is; else it is read back. */
+  readonly takesVideoFrames: boolean;
+  /** The next frame, shown for `duration` seconds (1 / fps); the frame `i` is shown at `i / fps`. */
+  add(frame: FrameSource, duration?: number): Promise<void>;
+  /** The file, once every frame is added. */
+  finish(): Promise<VideoResult>;
+  /** Frees the encoder, on every outcome: after `finish`, or in its place (nothing is kept then). */
+  dispose(): Promise<void>;
+}
+
+/** The frame asked for. */
+export interface FrameRequest {
+  readonly index: number;
+  /** Seconds from the video's start. */
+  readonly time: number;
+  /** Whether a `VideoFrame` or a canvas goes to the encoder as it is (`VideoWriter`): bytes else save a copy. */
+  readonly takesVideoFrames: boolean;
+}
+
+export interface EncodeFramesOptions extends VideoOptions {
+  /** How many frames. */
+  readonly count: number;
+  /** Draws a frame; asked in order, the next once the last is encoded. */
+  readonly frame: (at: FrameRequest) => FrameSource | Promise<FrameSource>;
+  /** After each frame, and before the first (0); awaited, so it may let the page paint. */
+  readonly onProgress?: (done: number, count: number) => void | Promise<void>;
+  /** Stops between frames, with the signal's reason; no file. */
+  readonly signal?: AbortSignal;
+}
+
+/** Encodes `count` frames of the app's own as a video file. */
+export async function encodeFrames(options: EncodeFramesOptions): Promise<VideoResult> {
+  const { count, frame, onProgress, signal } = options;
+  if (!Number.isInteger(count) || count <= 0) throw new Error('The frame count must be a positive integer.');
+  signal?.throwIfAborted();
+  const video = await openVideo(options);
+  const fps = options.fps ?? DefaultFps;
+  try {
+    await onProgress?.(0, count);
+    for (let index = 0; index < count; index++) {
+      signal?.throwIfAborted();
+      const source = await frame({ index, time: index / fps, takesVideoFrames: video.takesVideoFrames });
+      if (signal?.aborted) {
+        if (isVideoFrame(source)) source.close();
+        signal.throwIfAborted();
+      }
+      await video.add(source);
+      await onProgress?.(index + 1, count);
+    }
+    signal?.throwIfAborted();
+    return await video.finish();
+  } finally {
+    await video.dispose();
+  }
+}
+
+const DefaultFps = 30;
+
+/** A video to add frames to, its settings checked: a refusal comes before any frame. */
+export async function openVideo(options: VideoOptions): Promise<VideoWriter> {
+  const { width, height, fps = DefaultFps } = options;
+  if (![width, height].every((v) => Number.isInteger(v) && v > 0))
+    throw new Error('Video dimensions must be positive integers.');
+  if (!Number.isFinite(fps) || fps <= 0) throw new Error('Frame rate must be positive.');
+  const backend = await loadBackend(options.backend);
+  const config = { width, height, fps };
+  const values = options.backendParams
+    ? await resolveVideoParams(backend, config, options.backendParams)
+    : await valuesOf(backend, config, options);
+  return writer(await backend.create(config, values), config);
+}
+
+async function loadBackend(option: VideoBackendOption | undefined): Promise<VideoRendererBackend> {
+  // a chunk of its own: an app's start carries no encoder
+  if (!option) return (await import('./backends/mediabunny.js')).MediabunnyBackend;
+  return typeof option === 'function' ? await option() : option;
+}
+
+async function valuesOf(
+  backend: VideoRendererBackend,
+  config: { width: number; height: number; fps: number },
+  options: VideoOptions,
+) {
+  const { format = 'mp4', codec, quality = 'high', settings } = options;
+  let chosen: Awaited<ReturnType<typeof chosenValues>>;
+  try {
+    chosen = await chosenValues(backend, config, { format, codec, quality, settings });
+  } catch (e) {
+    const { width, height } = config;
+    if ((width % 2 || height % 2) && takesEvenSides(codec ?? (format === 'mp4' ? 'avc' : undefined)))
+      throw new Error(`H.264 and H.265 take even sides, not ${width} × ${height}`, { cause: e });
+    throw e;
+  }
+  if (settings?.alpha === 'keep' && (chosen.codec !== 'vp9' || (format !== 'webm' && format !== 'mkv')))
+    throw new Error('Transparency is kept by VP9 in WebM or MKV only');
+  return chosen.values;
+}
+
+const isBytes = (source: FrameSource): source is Uint8Array | Uint8ClampedArray => ArrayBuffer.isView(source);
+// by shape: the classes are not there in every environment (Node)
+const isVideoFrame = (source: FrameSource): source is VideoFrame => 'displayWidth' in source;
+
+function writer(session: VideoRendererSession, config: { width: number; height: number; fps: number }): VideoWriter {
+  const { width, height, fps } = config;
+  let index = 0;
+  let disposed = false;
+  let reader: OffscreenCanvasRenderingContext2D | undefined;
+
+  const checkSize = (w: number, h: number) => {
+    if (w !== width || h !== height) throw new Error(`A frame is ${w} × ${h}, the video ${width} × ${height}`);
+  };
+  /** The image's RGBA, straight alpha, for an encoder that takes bytes only. */
+  const readBack = (image: CanvasImageSource) => {
+    if (typeof OffscreenCanvas === 'undefined')
+      throw new Error('This environment cannot read an image back: give the frames as bytes');
+    reader ??= new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
+    reader.clearRect(0, 0, width, height);
+    reader.drawImage(image, 0, 0);
+    return reader.getImageData(0, 0, width, height).data;
+  };
+
+  return {
+    takesVideoFrames: !!session.addVideoFrame,
+    async add(source, duration = 1 / fps) {
+      const time = index / fps;
+      if (isBytes(source)) {
+        if (source.length !== width * height * 4)
+          throw new Error(`A frame is ${source.length} bytes, not ${width} × ${height} RGBA`);
+        await session.addFrame(source, time, duration);
+      } else if (isVideoFrame(source)) {
+        let taken = false;
+        try {
+          checkSize(source.displayWidth, source.displayHeight);
+          if (session.addVideoFrame) {
+            // the session closes it
+            taken = true;
+            await session.addVideoFrame(source, time, duration);
+          } else await session.addFrame(readBack(source), time, duration);
+        } finally {
+          if (!taken) source.close();
+        }
+      } else {
+        checkSize(source.width, source.height);
+        if (session.addVideoFrame && typeof VideoFrame !== 'undefined') {
+          const init = { timestamp: Math.trunc(time * 1e6), duration: Math.trunc(duration * 1e6) || undefined };
+          await session.addVideoFrame(new VideoFrame(source, init), time, duration);
+        } else await session.addFrame(readBack(source), time, duration);
+      }
+      index++;
+    },
+    finish: async () => session.finalize(),
+    async dispose() {
+      if (disposed) return;
+      disposed = true;
+      await session.dispose();
+    },
+  };
+}

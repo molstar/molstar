@@ -23,6 +23,11 @@
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
     },
+    "./frames": {
+      "molstar-src": "./src/frames.ts",
+      "types": "./lib/frames.d.ts",
+      "import": "./lib/frames.js"
+    },
     "./struct-plugin": {
       "molstar-src": "./src/struct-plugin.ts",
       "types": "./lib/struct-plugin.d.ts",

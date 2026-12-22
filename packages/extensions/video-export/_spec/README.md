@@ -6,6 +6,29 @@ one) are the package's own; the v5 entries (`index.ts`, `ui.tsx`, `controls.ts`,
 they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`,
 `src/struct/`); code comments cite its sections.
 
+The frames entry is this spec's too (Frames).
+
+## Frames
+
+`./frames` (`src/frames.ts`, `src/settings.ts`): an app that has frames of its own makes a video, with no plugin and no
+state tree. It and the encoders (`backend.ts`, `backends/`) import `@molstar/core` and the encoders' libraries only,
+types too (`_test/frames-imports.test.ts`): an app installs neither the engine, the graphics, a viewer nor a UI, and a
+declaration file that names an absent package does not type-check.
+
+- **`encodeFrames({ width, height, fps?, count, frame, format?, codec?, quality?, settings?, onProgress?, signal? })`**
+  asks for each frame in order (`frame({ index, time, takesVideoFrames })`), the next once the last is encoded; the file
+  is the encoder's `VideoResult`. `signal` stops between frames; no file, the encoder disposed, on every failure too.
+- **`openVideo(options)`** is the same video with the loop the caller's: `add(frame, duration?)`, `finish()`,
+  `dispose()`. Why both: a run that steps a held clock and puts a scene back has a loop of its own.
+- **A frame** is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size (another is refused,
+  never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back.
+- **A refusal comes before any frame** (`chosenValues`): the encoder is asked with the settings at the size. MP4 is
+  H.264 unless another codec is chosen; an odd side, a bitrate for the H.264 WASM encoder and transparency outside VP9
+  are refused, never dropped silently. What is left out is the backend's own default. `backendParams` gives the
+  backend's values as they are, in the choices' place.
+- Mediabunny is a chunk of its own, loaded by the first `openVideo` that is given no backend. The H.264 WASM encoder
+  (`backends/h264-wasm`, about 1 MB) is the app's import.
+
 ## Lazy
 
 - `./struct-plugin` exports `videoExport({ backend?, fallback? })` and `VideoExport` (a `LazyStructExtension`: the
