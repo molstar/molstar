@@ -13,6 +13,7 @@
 // mark when empty (F-SHELL-13), shown for the sequence band's pointer too (the shell's band relays it, ui shell §2.1 Bands). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { stageCanvas } from '@molstar/ui/stage/stage-canvas';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/keys/keys';
 import { type Child, Show } from '@molstar/ui/dom';
@@ -265,7 +266,11 @@ export function StructStage(props: StructStageProps) {
       canvasScope="canvas"
       canvasKeys={canvasKeys(plugin)}
       lead={lead}
-      status={column(at('bottom-left'), <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />, false)}
+      status={column(
+        at('bottom-left'),
+        <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} returnFocus={stageCanvas} />,
+        false,
+      )}
       corner={column(
         at('bottom-right'),
         <Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>,

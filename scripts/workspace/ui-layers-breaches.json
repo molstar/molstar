@@ -1,5 +1,0 @@
-[
-  "commands/command-menu/options-fold.tsx -> forms/params-form.ts",
-  "commands/command-menu/options-fold.tsx -> forms/params/params-form.tsx",
-  "components/transfer-function/transfer-function.tsx -> forms/params/presets.tsx"
-]

@@ -7,6 +7,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import type { IconName } from '../../components/icon/icon.js';
 import { Note, page, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
@@ -22,6 +23,9 @@ export default meta;
 const person: HistoryOrigin = { kind: 'person' };
 const agent: HistoryOrigin = { kind: 'agent', turn: 'turn-1' };
 const script: HistoryOrigin = { kind: 'script' };
+/** Who ran a step, in the app's icons and words. */
+const OriginIcons: Readonly<Record<string, IconName>> = { person: 'user', agent: 'bot', script: 'file-code' };
+const OriginNames: Readonly<Record<string, string>> = { person: 'You', agent: 'The assistant', script: 'A script' };
 
 /** A session's history: the person's steps, an agent's turn grouped, a script's group, a change outside it. */
 async function session(history: HistoryModel<Record<string, string>>, scene: { value: Record<string, string> }) {
@@ -76,6 +80,8 @@ export const Steps: StoryObj = {
           >
             <HistoryView
               history={history}
+              originIcons={OriginIcons}
+              labels={{ origin: (kind) => OriginNames[kind] ?? kind }}
               onResult={(r) => {
                 if (!r.ok) status.post(r.reason, 'warning');
               }}

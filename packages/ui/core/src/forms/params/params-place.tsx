@@ -12,7 +12,7 @@ import { nameToLabel } from '../../text/labels.js';
 import type { Child } from '../../dom/index.js';
 import type { ParamsFormModel } from '../params-form.js';
 import { classes as field } from '../../components/field/_generated/field.module.css.js';
-import type { HostHelp } from './help.js';
+import type { HostHelp, LegendDrawer } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
 import type { ParamsEditors } from './params-editors.js';
 import type { ParamsSearch } from './params-search.js';
@@ -60,6 +60,8 @@ export interface FormOptions {
    * toggle); none: the param's own help.
    */
   help?: (path: string, param: PD.Any) => HostHelp | undefined;
+  /** What draws a help's legend; none: a help shows no legend. */
+  legend?: LegendDrawer;
 }
 
 export const at = (place: Place, path: string, deeper = false): Place => ({

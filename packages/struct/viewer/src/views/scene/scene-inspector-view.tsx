@@ -10,6 +10,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { Button, passFocus } from '@molstar/ui/components/button/button';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
@@ -212,7 +213,7 @@ function NodeView(props: {
         }
       </For>
       <For each={derive(i.quick, (q) => (q ? [q] : []))} by={(q) => q}>
-        {(q) => <ParamsForm form={q} units={{ opacity: '%', size: '×' }} />}
+        {(q) => <ParamsForm form={q} units={{ opacity: '%', size: '×' }} legend={LegendView} />}
       </For>
     </ViewStack>
   ) : null;
@@ -228,6 +229,7 @@ function NodeView(props: {
         return param.type === 'mapped' && kind && name ? { provider: `${kind}:${name}` } : undefined;
       }}
       help={(path) => (path === 'colorTheme' ? colorHelp : undefined)}
+      legend={LegendView}
     />
   ) : null;
   // the forms' rows edit by transactions of their own (params §2–4: a slider's drag one step, a held row never

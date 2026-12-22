@@ -177,7 +177,7 @@ describe('HistoryView', () => {
     expect(labels(el)).toEqual(['Start', 'Set a to 1', 'Set a to 2', 'Set a to 3']);
     expect(states(el)).toEqual(['done', 'done', 'done', 'current']);
     expect(rows(el)[3].getAttribute('aria-current')).toBe('step');
-    expect(rows(el)[1].textContent).toContain('You · ');
+    expect(rows(el)[1].textContent).toContain('person · ');
     expect(el.textContent).toContain('3 steps');
   });
 
@@ -379,8 +379,8 @@ describe('HistoryView', () => {
     dispose = render(() => <HistoryView history={history} onOpenLog={onOpenLog} />, el);
     flush();
     expect(history.steps.value.map((x) => x.target)).toEqual(['haze', 'Strand A']);
-    expect(rows(el)[1].textContent).toContain('Strand A · You · ');
-    expect(rows(el)[2].textContent).toContain('haze · You · ');
+    expect(rows(el)[1].textContent).toContain('Strand A · person · ');
+    expect(rows(el)[2].textContent).toContain('haze · person · ');
     button(el, 'Log').click();
     expect(onOpenLog).toHaveBeenCalledTimes(1);
   });

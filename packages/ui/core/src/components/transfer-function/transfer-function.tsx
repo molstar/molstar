@@ -9,7 +9,17 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { clamp } from '@molstar/core/math/interpolate';
 import { Color } from '@molstar/core/util/color/color';
-import { For, type MaybeReactive, Show, setAttr, setClass, setStyle, uniqueId, watch } from '../../dom/index.js';
+import {
+  type Child,
+  For,
+  type MaybeReactive,
+  Show,
+  setAttr,
+  setClass,
+  setStyle,
+  uniqueId,
+  watch,
+} from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex } from '../color/color-picker.js';
@@ -31,7 +41,6 @@ import {
   valueUnits,
 } from '../histogram/histogram.js';
 import { Icon } from '../icon/icon.js';
-import { PresetsButton } from '../../forms/params/presets.js';
 import { Popover } from '../popover/popover.js';
 import { classes } from './_generated/transfer-function.module.css.js';
 
@@ -58,6 +67,15 @@ export interface TransferPalette {
   readonly sequential?: boolean;
 }
 
+/** Draws the button of a curve's presets: named by `label`, the one the points match marked, a pick applied. */
+export type TransferPresetsButton = (props: {
+  label: string;
+  presets: () => readonly (readonly [TransferPreset, string])[];
+  /** The preset the points match, by index; undefined: none. */
+  current: ReadonlyState<number | undefined>;
+  onPick(preset: TransferPreset): void;
+}) => Child;
+
 export interface TransferFunctionProps<Unit extends string = string> extends ValueUnitProps<Unit> {
   /** The header's title (default "Transfer function"); also names the section. */
   title?: string;
@@ -76,8 +94,8 @@ export interface TransferFunctionProps<Unit extends string = string> extends Val
    * none: linear from 0 to 1.
    */
   logMin?: number;
-  /** Curves to start from (the Presets menu; none: no button). */
-  presets?: readonly TransferPreset[];
+  /** Curves to start from, and what draws their button in the header (`PresetsButton` of `forms/params/presets`). */
+  presets?: { readonly list: readonly TransferPreset[]; readonly button: TransferPresetsButton };
   /** Palettes to color the points with (the palette button; none: no button). */
   palettes?: readonly TransferPalette[];
   /** The points changed (pointer rate: once a frame while dragged; a key; a color picked). */
@@ -435,20 +453,20 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
   return (
     <section class={controlClass} aria-label={title}>
       <PlotHeader title={title}>
-        {presets?.length ? (
-          <PresetsButton
-            label="Curve"
-            presets={() => presets.map((p) => [p, p.label] as const)}
-            current={derive(points, (list) => {
-              const i = presets.findIndex((p) => samePoints(p.points, list, axis.span));
-              return i < 0 ? undefined : i;
-            })}
-            onPick={(p) => {
-              change(presetPoints(p, points.value));
-              commit();
-            }}
-          />
-        ) : null}
+        {presets?.list.length
+          ? presets.button({
+              label: 'Curve',
+              presets: () => presets.list.map((p) => [p, p.label] as const),
+              current: derive(points, (list) => {
+                const i = presets.list.findIndex((p) => samePoints(p.points, list, axis.span));
+                return i < 0 ? undefined : i;
+              }),
+              onPick: (p) => {
+                change(presetPoints(p, points.value));
+                commit();
+              },
+            })
+          : null}
         {palettes?.length ? (
           <span ref={(el: HTMLElement) => (paletteAnchor = el)} style="display: inline-flex;">
             <Button

@@ -8,6 +8,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { stageCanvas } from '../stage-canvas.js';
 import { StandInBackground, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
 import { PlaybackDeck, StepperRow } from '../../components/playback/playback.js';
@@ -51,7 +52,7 @@ export const Loaded: StoryObj = {
             model={stage}
             canvasLabel="Stand-in view"
             canvas={<DemoCanvas stage={stage} />}
-            status={<StatusLine status={status} />}
+            status={<StatusLine status={status} returnFocus={stageCanvas} />}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
           />
         </StageBox>
@@ -254,7 +255,7 @@ export const StatusAndChips: StoryObj = {
                 </Button>
               </div>
             }
-            status={<StatusLine status={status} />}
+            status={<StatusLine status={status} returnFocus={stageCanvas} />}
             chips={<DemoChips chips={chips.asReadonly} clear={() => chips.set([])} />}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
           />

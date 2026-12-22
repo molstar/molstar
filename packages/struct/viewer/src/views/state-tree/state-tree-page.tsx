@@ -14,6 +14,7 @@
 // state is `StateTreePageModel`'s; every action a command. A chunk of its own (`state-tree-view.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
@@ -321,6 +322,7 @@ function ParamsWell(props: {
                 <ParamsForm
                   form={form}
                   editors={editors}
+                  legend={LegendView}
                   describe={(path, param) => {
                     // a representation's choice: an extension's editor claims its params by its provider
                     const kind = Providers[path];
@@ -464,7 +466,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
               {() =>
                 Object.keys(form.params).length ? (
                   <div style="display: grid;" data-state-tree-form="">
-                    <ParamsForm form={form} />
+                    <ParamsForm form={form} legend={LegendView} />
                   </div>
                 ) : (
                   <ViewRow label="No parameters" description="It takes none." />

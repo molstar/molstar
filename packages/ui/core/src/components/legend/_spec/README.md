@@ -3,10 +3,11 @@
 `packages/ui/core/src/components/legend/`: a key to the marks a view draws (a color per class, a ramp per scale) that
 acts on what it lists when the app asks it to. Code comments cite its sections (`legend §1`).
 
-| File                | What                                                             |
-| ------------------- | ---------------------------------------------------------------- |
-| `legend.tsx`        | `Legend`, `LegendItem`, `LegendRamp`, `LegendMenuOpen` (§1, §2)  |
-| `legend.module.css` | its look: entries on one label column, the glyphs, its size (§2) |
+| File                | What                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `legend.tsx`        | `Legend`, `LegendItem`, `LegendRamp`, `LegendMenuOpen` (§1, §2)                                                          |
+| `color-legend.tsx`  | `LegendView`, `legendRamp`: a Mol\* table or scale legend as these entries and ramps (a form's help draws it: params §1) |
+| `legend.module.css` | its look: entries on one label column, the glyphs, its size (§2)                                                         |
 
 ## 1. Entries
 

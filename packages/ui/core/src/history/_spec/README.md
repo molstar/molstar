@@ -6,7 +6,7 @@ cite its sections (`history §3`).
 | File                  | What                                                                                          |
 | --------------------- | --------------------------------------------------------------------------------------------- |
 | `history-model.ts`    | `HistoryModel`, `HistoryPort`, `HistoryStep`, `HistoryOrigin`, limits, labels (§1–§3, §5, §6) |
-| `history-view.tsx`    | `HistoryView`, `createHistoryRows`, `DefaultHistoryOriginIcons` (§4)                          |
+| `history-view.tsx`    | `HistoryView`, `createHistoryRows` (§4)                                                       |
 | `history-commands.ts` | `historyCommands`: `edit.undo` (⌘Z), `edit.redo` (⇧⌘Z) (§2)                                   |
 
 ## 1. Steps
@@ -118,8 +118,9 @@ cite its sections (`history §3`).
   keeps its row objects; a changed one keeps its rows that are the same. Why: each run of a long turn publishes its step
   again; listing every run as rows was R² (12.5M rows for 5,000 runs), and rebuilding every step's rows per run was
   capacity × `runs` objects per run; guarded (`_test/history-view.scaling.test.tsx`, heavy lane, mounted). A
-  `VirtualList` of `ViewRow`s: the label, the origin's icon (`originIcons`, by kind), its target, its origin's name and
-  its time as the description (labels' `origin` and `description`).
+  `VirtualList` of `ViewRow`s: the label, the origin's icon (`originIcons`, by kind; none: `history`), its target, its
+  origin's name and its time as the description (labels' `origin` and `description`). Who can run a step is the app's:
+  it gives the icons and the names; a kind without a name is shown as itself.
 - On a row (shown on hover or focus): "Undo to <step>" before the position, "Redo to <step>" after it (named after their
   step: a list of "Undo to here" told a screen reader nothing), "Undo every step" on Start: all `moveTo`. A move past an
   unsafe step is greyed (`reachable` false: `undoTo` would refuse it). An unsafe step shows a warning icon whose tooltip

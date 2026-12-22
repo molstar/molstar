@@ -12,6 +12,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Material } from '@molstar/core/util/material';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { derive } from '@molstar/core/reactive';
+import { LegendView } from '../../../components/legend/color-legend.js';
 import { observeResize } from '../../../dom/index.js';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, story, ThemePair } from '../../../_stories/support.js';
@@ -65,6 +66,7 @@ function Surfaces(props: { params: PD.Params; width?: number; filter?: boolean }
             </div>
           ) : null}
           <ParamsForm
+            legend={LegendView}
             form={form}
             search={
               props.filter

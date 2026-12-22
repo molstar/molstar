@@ -7,6 +7,7 @@
  */
 
 import { State } from '@molstar/core/reactive';
+import { OptionsForm } from '../../../forms/params/options-form.js';
 import { CommandManager, type CommandManagerOptions } from '../../manager.js';
 import type { CommandDefinition } from '../../types.js';
 import { flush, flushFrame, render } from '../../../dom/index.js';
@@ -38,7 +39,7 @@ export function mount(props: Omit<CommandMenuProps, 'onClose'> & { onClose?: () 
     closed++;
     props.onClose?.();
   };
-  dispose = render(() => <CommandMenu {...props} onClose={onClose} />, container);
+  dispose = render(() => <CommandMenu options={OptionsForm} {...props} onClose={onClose} />, container);
   const input = () => container.querySelector<HTMLInputElement>('input[role=combobox]')!;
   const key = (k: string, init: KeyboardEventInit = {}, target: Element = input()) => {
     const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });

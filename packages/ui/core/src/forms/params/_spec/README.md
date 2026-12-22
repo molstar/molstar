@@ -13,10 +13,13 @@ number field without a params model are the field spec's (field §1, §2), the r
   a `HostHelp`, a function of the row's value as a state giving a state of `ParamHelp`, or none to keep the param's own.
   A state, so the host follows what else it reads (the data drawn), not only the value. Why: the engine's help knows the
   theme, not what the host draws (a legend over what one layer draws, an app's viewer).
-- **`ParamHelp`**: `description`, `legend` (a Mol\* table or scale, drawn two entries to a line), and `more`: the host's
-  controls under them (a "Show on canvas" button), drawn while the help is open. A help with none of the three is none
-  (no ?). Two helps are the same when the three are (the legend by value, `more` by identity): a host keeps `more` one
-  function for the row's life, so an unchanged help draws nothing again.
+- **A legend is drawn by what the form is given** (`legend`: `LegendView` of `components/legend/color-legend`, or the
+  app's own): without it a help shows no legend, and a help of a legend alone is none. Why: most forms hold no theme,
+  and a form's start then carries no legend.
+- **`ParamHelp`**: `description`, `legend` (a Mol\* table or scale, a table's entries on the form's two columns), and
+  `more`: the host's controls under them (a "Show on canvas" button), drawn while the help is open. A help with none of
+  the three is none (no ?). Two helps are the same when the three are (the legend by value, `more` by identity): a host
+  keeps `more` one function for the row's life, so an unchanged help draws nothing again.
 
 ## 2. A row's control
 
@@ -103,3 +106,10 @@ number field without a params model are the field spec's (field §1, §2), the r
   `onChange` as before, the hold still kept from press to release. A press whose transaction ended before its release (a
   send refused, Undo) ignores the rest of its sets until the release: a drag's later frames are never edits of their
   own. Why per path: EC-42's hold of a whole form froze the rows beside the one dragged.
+
+## 5. A form over values held elsewhere
+
+- **`OptionsForm`** (`options-form.tsx`): params, their `values` as a state and `set(name, value)`; an edit goes to
+  `set`, a value changed elsewhere loads in place, its own edit coming back does not. It draws the command menu's
+  Options fold (`CommandMenu`'s `options`, commands §5.3). Why here: the menu imports no form, and an app whose commands
+  take a field or two loads none.

@@ -521,8 +521,10 @@ the footer says which.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`): the concise `Expandable` (styles
   §8.5), closed by default; after its label how many differ from the defaults ("2 changed", `options.changed`), what
   differs on that text's tooltip. Its open state outlives a reshape (the form made again), and the control that had the
-  focus has it again. Open, a `ParamsForm` whose edits go to `set` (so the run, the preview and `check` see them); made
-  again only when the command reshapes, and told of values set elsewhere.
+  focus has it again. Open, the form the app gives draws them (`CommandMenuProps.options`: `CommandOptions`, their
+  params, values and `set`; `OptionsForm`, params §5, or its own): its edits go to `set` (so the run, the preview and
+  `check` see them); made again only when the command reshapes. None given: no fold. Why given: the menu then loads no
+  form.
 - **Outcomes**: done closes the menu; a failure keeps the sentence with its error.
 
 ### 5.4 Custom UIs
@@ -689,18 +691,18 @@ built over the app's manager with its `KeysLabels`, so what a change says is rel
 first, the app's `intro` (shown while the search is blank, or as `introMatches` says), its bindings as tables by mode
 (`InputBindingTable`: an input per row, a column per mode, a dash where it does nothing; a gesture whose meaning follows
 the mode is one row) and as groups (`InputBindingGroup`), the keys that work everywhere, then the commands under their
-area's caption with its scope ("Camera · on the canvas") or its context ("Recording · in Recording"), each key a cap,
-"or" between several; a global command's row names the contexts' commands on its key ("Play · in Recording: Mark the
-take"), the shared key named when the row has others (none of them implied to work in the context), each context by
-`manager.contexts.contextTitle(id)` (its registered title, else its id). The contexts an app registers
-(`contexts.register([{ id, title, caption? }])`) are listed with their captions; none registered, none. Tables and
-groups may be states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear
-the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it
-leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` by the announcer (dom §7).
-"Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder again after a key is
-taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a
-view's body is the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to
-`keys.query`).
+area's caption with its scope ("Camera · on the canvas": the app's words, the labels' `scope`; default "in <id>") or its
+context ("Recording · in Recording"), each key a cap, "or" between several; a global command's row names the contexts'
+commands on its key ("Play · in Recording: Mark the take"), the shared key named when the row has others (none of them
+implied to work in the context), each context by `manager.contexts.contextTitle(id)` (its registered title, else its
+id). The contexts an app registers (`contexts.register([{ id, title, caption? }])`) are listed with their captions; none
+registered, none. Tables and groups may be states (a behavior replaced draws again). The search narrows every part;
+nothing taken says so, with Clear the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder
+takes every key but Tab (no chord: it leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels
+too), `said` by the announcer (dom §7). "Give a key to…" is controlled: it names the keyless command while it is
+recorded, its placeholder again after a key is taken or the recording is cancelled. Every word is `HelpLabels`'
+(`DefaultHelpLabels`). It has no scroll of its own (a view's body is the one, styles §8.4); the search field is the
+app's (a `ViewToolbar` over the scroll, bound to `keys.query`).
 
 ## 7. Menus and buttons by command id
 

@@ -7,6 +7,7 @@
 // What the command menu takes (commands §5): its props, a command's own form, a field editor by format, the assistant.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager } from '../manager.js';
 import type { FieldChoices } from '../sentence.js';
@@ -62,6 +63,11 @@ export interface CommandMenuProps {
   direct?: boolean;
   /** Commands' own forms, by command id (commands §5.4). */
   forms?: Readonly<Record<string, CommandFormView>>;
+  /**
+   * Draws the params a sentence does not hold (commands §5.3, the Options fold): `OptionsForm` of `forms/params`, or the
+   * host's own. None: no fold, and no form's code is loaded.
+   */
+  options?: CommandOptionsView;
   /** Field editors by format name (commands §5.4): drawn in place of the choices while a field of that format is active. */
   fieldViews?: Readonly<Record<string, CommandFieldView>>;
   /** Find sources and what their rows do (commands §5.6): a find mode by a source's prefix, or `findMode`. */
@@ -69,6 +75,14 @@ export interface CommandMenuProps {
   /** Opens in find mode (needs `find`): every source (`true`), or one by id; `initial` its query. */
   findMode?: true | string;
 }
+
+/** The options of a sentence as a form takes them: their params, their values as they are now, and the setter. */
+export interface CommandOptions {
+  readonly params: PD.Params;
+  readonly values: ReadonlyState<Readonly<Record<string, unknown>>>;
+  set(name: string, value: unknown): void;
+}
+export type CommandOptionsView = (options: CommandOptions) => Child;
 
 /** What a command's own form and a field editor get: the invocation to edit, and the input's keys first. */
 export interface CommandViewProps {

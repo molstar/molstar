@@ -17,10 +17,9 @@
 import { derive } from '@molstar/core/reactive';
 import { openRouteMenu } from '@molstar/ui/components/context-menu/menu-routes';
 import { ContextMenus } from '@molstar/ui/components/context-menu/routes';
-import type { IconName } from '@molstar/ui/components/icon/icon';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import type { CommandItem } from '@molstar/ui/commands/items';
 import { type Child, deepActiveElement, longPress, Show } from '@molstar/ui/dom';
-import { Icon } from '@molstar/ui/components/icon/icon';
 import { SelectionBar } from '@molstar/ui/status/selection-bar';
 import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
@@ -75,6 +74,8 @@ function Bar(props: { model: SelectionBarModel; root: HTMLElement; canvas: () =>
       focus={() => void model.focus()}
       clear={() => void model.clear()}
       actions={actions}
+      // it lies in the stage's bottom row
+      menuSide="above"
       // its menu over ⋯ in the stage's bottom row (`side`), the first row ringed from the keyboard (status §2)
       onMore={(anchor, { side, keyboard }) =>
         void openRouteMenu(root, barMenus, BarTarget, side === 'above' ? { above: anchor } : { below: anchor }, {

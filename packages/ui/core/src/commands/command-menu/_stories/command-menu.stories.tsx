@@ -7,6 +7,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { OptionsForm } from '../../../forms/params/options-form.js';
 import { story } from '../../../_stories/support.js';
 import type { CommandValues } from '../../types.js';
 import { For, onCleanup, Show } from '../../../dom/index.js';
@@ -58,7 +59,14 @@ function Stage(props: Setup) {
         Open the command menu
       </button>
       <Show when={open}>
-        {() => <CommandMenu manager={manager} onClose={() => open.set(false)} {...(props.menu ?? {})} />}
+        {() => (
+          <CommandMenu
+            manager={manager}
+            options={OptionsForm}
+            onClose={() => open.set(false)}
+            {...(props.menu ?? {})}
+          />
+        )}
       </Show>
       <p style={logStyle}>
         <For each={log}>{(l) => <span style="display: block;">{l}</span>}</For>

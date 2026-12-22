@@ -12,6 +12,7 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
@@ -252,7 +253,7 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
         }
       />
       <Show when={derive(model.on, (on) => on === true)}>
-        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>}
+        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} legend={LegendView} />}</Show>}
       </Show>
     </FormGroupSection>
   );

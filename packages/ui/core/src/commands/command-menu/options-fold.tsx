@@ -7,22 +7,25 @@
  */
 
 // The params the sentence does not hold (commands §5.3): the concise fold (`Expandable`, styles §8.5), closed by
-// default, "2 changed" muted after its label; open, a params form whose edits go to the invocation (`set`), so the
-// run, the preview and `check` see them.
+// default, "2 changed" muted after its label; open, the host's form of them (`options`), whose edits go to the invocation
+// (`set`), so the run, the preview and `check` see them.
 
 import { derive } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandInvocation } from '../invocation.js';
 import type { ChangedOption } from '../sentence.js';
-import { deepActiveElement, effect, focusables, onCleanup, Show, setAttr, setText, watch } from '../../dom/index.js';
+import type { CommandOptionsView } from './types.js';
+import { deepActiveElement, focusables, onCleanup, setAttr, setText, Show, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
-import { ParamsFormModel } from '../../forms/params-form.js';
 import { Expandable } from '../../components/expandable/expandable.js';
-import { ParamsForm } from '../../forms/params/params-form.js';
 import { classes } from './_generated/options-fold.module.css.js';
 
-export function OptionsFold(props: { invocation: CommandInvocation<any> }) {
+export function OptionsFold(props: {
+  invocation: CommandInvocation<any>;
+  /** The form's drawing (`CommandMenuProps.options`). */
+  draw: CommandOptionsView;
+}) {
   const { invocation } = props;
   // The form's params change only when the command reshapes (not at each edit): the form is made again then.
   const shape = derive(
@@ -64,19 +67,11 @@ export function OptionsFold(props: { invocation: CommandInvocation<any> }) {
               {() => {
                 const own: PD.Params = {};
                 for (const name of x.formOnly) own[name] = x.params[name];
-                const form = new ParamsFormModel(own, invocation.options.value.values as PD.Values<PD.Params>, {
-                  onChange: (values, name) => invocation.set(name, values[name]),
+                return props.draw({
+                  params: own,
+                  values: derive(invocation.options, (o) => o.values as Readonly<Record<string, unknown>>),
+                  set: (name, value) => invocation.set(name, value as never),
                 });
-                // Set from elsewhere (a command's own form, the assistant): the form shows it. Its own edits come back
-                // as the values it holds already, key by key: no reload.
-                effect(
-                  derive(invocation.options, (o) => o.values),
-                  (v) => {
-                    const shown = form.values.value as Record<string, unknown>;
-                    if (x.formOnly.some((k) => !Object.is(v[k], shown[k]))) form.load(v as PD.Values<PD.Params>);
-                  },
-                );
-                return <ParamsForm form={form} />;
               }}
             </Expandable>
           </div>

@@ -15,6 +15,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 | `toolbar-line.tsx`          | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
 | `toolbar-line-types.ts`     | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
 | `stage-card.tsx`            | `StageCard`, the lead's card (§2)                                                                               |
+| `stage-canvas.ts`           | `stageCanvas`: the canvas box of the stage an element is in, to give the focus to (§2)                          |
 | `stage-tools.ts`            | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
 | `toolbar-line-subject.tsx`  | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
 | `toolbar-line-parts.ts`     | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)    |

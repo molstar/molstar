@@ -9,6 +9,7 @@
 
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stageCanvas } from '../../stage/stage-canvas.js';
 import { type Child, flush, onCleanup, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
@@ -531,11 +532,16 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     status.retire();
   });
 
-  it("in a stage, with no returnFocus: the ✕ gives the focus to the stage's canvas box", async () => {
+  it("in a stage, by `stageCanvas`: the ✕ gives the focus to the stage's canvas box", async () => {
     const status = new StatusModel();
     const stage = new StageModel({ empty: false });
     const host = mount(() => (
-      <Stage model={stage} canvas={<div />} canvasLabel="Stand-in view" status={<StatusLine status={status} />} />
+      <Stage
+        model={stage}
+        canvas={<div />}
+        canvasLabel="Stand-in view"
+        status={<StatusLine status={status} returnFocus={stageCanvas} />}
+      />
     ));
     status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
     flush();

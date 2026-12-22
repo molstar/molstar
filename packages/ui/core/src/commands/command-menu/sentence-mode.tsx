@@ -36,6 +36,8 @@ export function SentenceMode(props: {
   form?: CommandFormView;
   /** Where a command lives (⌥↵), over its own `view`. */
   openIn?: CommandMenuProps['openIn'];
+  /** Draws the params the sentence does not hold; none: no fold. */
+  options?: CommandMenuProps['options'];
   fieldViews?: Readonly<Record<string, CommandFieldView>>;
 }) {
   const { manager, invocation } = props;
@@ -245,7 +247,9 @@ export function SentenceMode(props: {
         onKeyDown={outOfBelow}
       >
         {props.form ? <div class={classes.form}>{props.form.render(viewProps)}</div> : null}
-        {props.form?.options === false ? null : <OptionsFold invocation={invocation} />}
+        {props.options && props.form?.options !== false ? (
+          <OptionsFold invocation={invocation} draw={props.options} />
+        ) : null}
       </div>
       <Footer
         hints={[

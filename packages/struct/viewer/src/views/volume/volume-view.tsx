@@ -14,6 +14,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ColorLists } from '@molstar/core/util/color/lists';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { PresetsButton } from '@molstar/ui/forms/params/presets';
 import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker } from '@molstar/ui/components/color/color-picker';
 import { type LevelUnit, LevelUnits } from '../../parts/iso-level/units.js';
@@ -239,7 +240,7 @@ function Transfer(props: { m: VolumeReprModel }) {
           units={LevelUnits}
           unit={m.unit}
           logMin={1e-3}
-          presets={m.presets}
+          presets={{ list: m.presets, button: PresetsButton }}
           palettes={Palettes}
           onChange={(points) => m.changePoints(points)}
           onCommit={() => void m.commitPoints()}

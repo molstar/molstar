@@ -8,8 +8,6 @@
 // below, so an app that takes one part gets what the part is made of and nothing else. Every import of
 // `packages/ui/core/src` is read, types and `import()` too: a type that points down ties the two folders as a value does.
 // Tests, stories and `testing/` compose what they show and are not read. A folder the table does not name is an error.
-// The breaches still in the sources are listed in `ui-layers-breaches.json`: one not listed fails, and so does a listed
-// one that is gone, so the list only shrinks.
 //
 // Usage: node scripts/workspace/ui-layers.mjs
 
@@ -108,11 +106,9 @@ export function breaches(edges) {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const known = new Set(JSON.parse(fs.readFileSync(path.join(here, 'ui-layers-breaches.json'), 'utf8')));
-  const found = breaches(importsOf(path.join(here, '../../packages/ui/core/src')));
-  const errors = found.filter((b) => !known.has(`${b.from} -> ${b.to}`)).map((b) => `${b.from} -> ${b.to}: ${b.why}`);
-  for (const b of found) known.delete(`${b.from} -> ${b.to}`);
-  for (const k of known) errors.push(`ui-layers-breaches.json: gone, remove it: ${k}`);
+  const errors = breaches(importsOf(path.join(here, '../../packages/ui/core/src'))).map(
+    (b) => `${b.from} -> ${b.to}: ${b.why}`,
+  );
   if (errors.length) {
     console.error(`@molstar/ui's layers (scripts/workspace/ui-layers.mjs):\n  ${errors.join('\n  ')}`);
     process.exitCode = 1;

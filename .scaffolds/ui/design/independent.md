@@ -147,3 +147,11 @@ Written by the lanes that build it.
 | What is under the pointer, drawn over any drawing | hover-label › 1. The label |
 | A corner's contributed parts, over any content | corner-stack › 1. The stack |
 | A form's row and number field without a params model | field › 1. A row |
+| A form draws a legend with what it is given | params › 1. A row's help |
+| A command's options drawn by the app's form | commands › 5.3 The sentence is the editor |
+| The form over values held elsewhere, as those options | params › 5. A form over values held elsewhere |
+| The focus's return, the app's | status › 1. The model |
+| The side a selection's menu opens on, the app's | status › 2. The views |
+| A pane's menu, given | shell › 2.1 The main area's region: the split stage |
+| Help's scope names, the app's | commands › 6.6 Help and changing keys |
+| History's origins, the app's | history › 4. The view |

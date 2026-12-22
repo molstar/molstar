@@ -153,6 +153,11 @@
       "types": "./lib/components/hover-label/hover-label.d.ts",
       "import": "./lib/components/hover-label/hover-label.js"
     },
+    "./components/legend/color-legend": {
+      "molstar-src": "./src/components/legend/color-legend.tsx",
+      "types": "./lib/components/legend/color-legend.d.ts",
+      "import": "./lib/components/legend/color-legend.js"
+    },
     "./components/legend/legend": {
       "molstar-src": "./src/components/legend/legend.tsx",
       "types": "./lib/components/legend/legend.d.ts",
@@ -312,6 +317,11 @@
       "molstar-src": "./src/forms/params/help.tsx",
       "types": "./lib/forms/params/help.d.ts",
       "import": "./lib/forms/params/help.js"
+    },
+    "./forms/params/options-form": {
+      "molstar-src": "./src/forms/params/options-form.tsx",
+      "types": "./lib/forms/params/options-form.d.ts",
+      "import": "./lib/forms/params/options-form.js"
     },
     "./forms/params/params-form": {
       "molstar-src": "./src/forms/params/params-form.tsx",

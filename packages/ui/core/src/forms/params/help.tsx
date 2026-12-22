@@ -9,11 +9,9 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Legend as MolLegend } from '@molstar/core/util/legend';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, Show, setAttr, watch } from '../../dom/index.js';
+import { type Child, Show, setAttr, setClass, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
-import { colorToHex } from '../../components/color/color-picker.js';
 import { Icon } from '../../components/icon/icon.js';
-import { Legend, type LegendItem, type LegendRamp } from '../../components/legend/legend.js';
 import { classes } from './_generated/help.module.css.js';
 
 /** What a param says about itself: a description and a legend (a color theme's table or scale). */
@@ -23,6 +21,9 @@ export interface ParamHelp {
   /** The host's controls under them (a theme's Show on canvas): drawn while the help is open. */
   more?: () => Child;
 }
+
+/** Draws a legend in a row's help (`LegendView` of `components/legend/color-legend`, or the app's own). */
+export type LegendDrawer = (props: { legend: MolLegend }) => Child;
 
 /** A row's help from its host: of the row's value as a state, so the host may follow what else it reads. */
 export type HostHelp = (value: ReadonlyState<any>) => ReadonlyState<ParamHelp | undefined>;
@@ -37,8 +38,10 @@ export function helpOf(
   param: PD.Any,
   value: ReadonlyState<any>,
   host?: HostHelp,
+  /** Whether a legend is drawn: without, a help with nothing else is none. */
+  legends = true,
 ): ReadonlyState<ParamHelp | undefined> | undefined {
-  const has = (h: ParamHelp | undefined) => (h && (h.description || h.legend || h.more) ? h : undefined);
+  const has = (h: ParamHelp | undefined) => (h && (h.description || (legends && h.legend) || h.more) ? h : undefined);
   const same = (a: ParamHelp | undefined, b: ParamHelp | undefined) =>
     a?.description === b?.description &&
     a?.more === b?.more &&
@@ -73,6 +76,8 @@ export function withHelp(
   help: ReadonlyState<ParamHelp | undefined> | undefined,
   id: string,
   about: (label: string) => string,
+  /** What draws a help's legend; none: no legend. */
+  legend?: LegendDrawer,
 ): { head: Child; block: Child } {
   if (!help) {
     const head = (
@@ -124,10 +129,16 @@ export function withHelp(
     </>
   );
   watch([has], () => setAttr(text, 'data-help', has.value));
-  return { head, block: <HelpBlock help={help} open={open} /> };
+  return { head, block: <HelpBlock help={help} open={open} legend={legend} /> };
 }
 
-function HelpBlock(props: { help: ReadonlyState<ParamHelp | undefined>; open: State<boolean> }) {
+function HelpBlock(props: { help: ReadonlyState<ParamHelp | undefined>; open: State<boolean>; legend?: LegendDrawer }) {
+  const drawn = (legend: MolLegend) => {
+    const el = props.legend?.({ legend });
+    // a table's entries sit on the form's two columns
+    if (el instanceof Element && legend.kind === 'table-legend') setClass(el, classes.table, true);
+    return el;
+  };
   return (
     <Show when={props.open} reveal>
       {() => (
@@ -135,7 +146,7 @@ function HelpBlock(props: { help: ReadonlyState<ParamHelp | undefined>; open: St
           {(h) => (
             <div class={classes.help}>
               {h.description ? <p class={classes.description}>{described(h.description)}</p> : null}
-              {h.legend ? <LegendView legend={h.legend} /> : null}
+              {h.legend ? drawn(h.legend) : null}
               {h.more ? h.more() : null}
             </div>
           )}
@@ -152,28 +163,4 @@ function described(text: string): Child[] {
     .map((part) =>
       part.startsWith('`') && part.endsWith('`') && part.length > 1 ? <code>{part.slice(1, -1)}</code> : part,
     );
-}
-
-/** A Mol* legend as the UI's `Legend`: a table's entries as swatches, a scale as a ramp with its ends. */
-export function LegendView(props: { legend: MolLegend }) {
-  const { legend } = props;
-  if (legend.kind === 'table-legend') {
-    const items: LegendItem[] = legend.table.map(([label, color]) => ({ label, color: colorToHex(color) }));
-    return <Legend class={classes.table} items={items} />;
-  }
-  return <Legend ramps={[legendRamp(legend.minLabel, legend.maxLabel, legend.colors)]} />;
-}
-
-/** A color list (plain colors spread evenly, or `[color, position]` pairs) as a ramp's stops. */
-export function legendRamp(lo: string, hi: string, colors: readonly unknown[]): LegendRamp {
-  const n = colors.length;
-  return {
-    lo,
-    hi,
-    stops: colors.map((c, i) =>
-      Array.isArray(c)
-        ? { t: c[1] as number, color: colorToHex(c[0] as number) }
-        : { t: n === 1 ? 0 : i / (n - 1), color: colorToHex(c as number) },
-    ),
-  };
 }

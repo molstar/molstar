@@ -12,6 +12,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color/color';
+import { LegendView } from '../../../components/legend/color-legend.js';
 import { render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../params-form.js';
 import { fieldNamed } from './named.js';
@@ -351,6 +352,20 @@ describe('ParamsForm', () => {
     expect(help()).toBe(false);
   });
 
+  it('a help with a legend alone is none without what draws it (`legend`), so no ? stands over nothing', async () => {
+    const legend = { kind: 'table-legend' as const, table: [['A', Color(0xff0000)] as [string, Color]] };
+    const form = new ParamsFormModel({ on: PD.Boolean(true, { legend }) });
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(() => [<ParamsForm form={form} />, <ParamsForm form={form} legend={LegendView} />], container);
+    await flush();
+    const texts = [...container.querySelectorAll<HTMLElement>(`.${helpClasses.text}`)];
+    expect(texts.map((t) => t.hasAttribute('data-help'))).toEqual([false, true]);
+    texts[1].click();
+    await flush();
+    expect(container.querySelector(`.${helpClasses.help}`)?.textContent).toContain('A');
+  });
+
   it("the host's help over a param's own: for its value, a description, a legend and the host's controls", async () => {
     const theme = PD.Select('strand', [
       ['strand', 'Strand'],
@@ -365,6 +380,7 @@ describe('ParamsForm', () => {
       () => (
         <ParamsForm
           form={form}
+          legend={LegendView}
           help={(path) => {
             asked.push(path);
             return path === 'theme'

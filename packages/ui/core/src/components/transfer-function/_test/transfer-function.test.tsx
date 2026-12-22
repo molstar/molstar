@@ -8,6 +8,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PresetsButton } from '../../../forms/params/presets.js';
 import { flush, flushFrame, pendingFrameCallbacks, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
@@ -59,7 +60,7 @@ function mount(opts: { presets?: TransferPreset[] } = {}) {
         histogram={{ min: -2, max: 8, counts: [1, 4, 9, 4, 1] }}
         points={points}
         logMin={1e-3}
-        presets={opts.presets}
+        presets={opts.presets && { list: opts.presets, button: PresetsButton }}
         palettes={[{ label: 'Greens', colors: [0x00ff00, 0x008800] }]}
         onChange={(p) => {
           changes.push(p);

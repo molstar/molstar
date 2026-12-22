@@ -11,6 +11,7 @@
 // labelled first button, icon buttons at the end, a search that swaps in as the toolbar's own child).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { OptionsForm } from '@molstar/ui/forms/params/options-form';
 import { Button } from '@molstar/ui/components/button/button';
 import { CommandMenu } from '@molstar/ui/commands/command-menu/command-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
@@ -340,7 +341,7 @@ export function SceneToolbar(props: {
       <Show when={menu}>
         {() => (
           <Portal target={props.stage}>
-            <CommandMenu manager={manager} group="preset" onClose={() => menu.set(false)} />
+            <CommandMenu manager={manager} options={OptionsForm} group="preset" onClose={() => menu.set(false)} />
           </Portal>
         )}
       </Show>

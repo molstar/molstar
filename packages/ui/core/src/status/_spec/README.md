@@ -40,12 +40,11 @@ standalone.
   message with no action has none and fades. Why: an offer the person read and does not want goes at once. **The message
   gone with the focus in it** (its ✕, an action that dismissed it) gives the focus to the message that replaced it, if
   one did (a Retry failing anew: its button of the same words, else its first action), else to the line's
-  `returnFocus()`, else to the canvas box of the stage the line is in when it takes the focus (`data-msui-stage-canvas`,
-  a stage given a `canvasLabel`: stage §2), else to the line's next focusable part (a task's Cancel); with none of them
-  the browser's. A focus already moved elsewhere stays. Why: a keyboard ✕ left the person on the body, Tab starting over
-  from the page's top; a stage's line needs no wiring from its app. The detail (`detail`) is what to do (the hint) or
-  how long it took. Why: a command's failure is posted here, never inline in the form it came from (the form keeps its
-  height), so what to do about it must be here too.
+  `returnFocus(line)` (in a stage, `stageCanvas`: its canvas, stage §2), else to the line's next focusable part (a
+  task's Cancel); with none of them the browser's. A focus already moved elsewhere stays. Why: a keyboard ✕ left the
+  person on the body, Tab starting over from the page's top. The detail (`detail`) is what to do (the hint) or how long
+  it took. Why: a command's failure is posted here, never inline in the form it came from (the form keeps its height),
+  so what to do about it must be here too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
@@ -118,20 +117,20 @@ standalone.
   reason that clears keeps the button and its focus; an action's sentence, its reason while blocked, else its `hint`, is
   its accessible description, the tip kept); ⋯ (`onMore(anchor, { side, keyboard })`) for the selection's menu, which
   the app opens through its menu routes (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side`
-  (`menuSide`; default by the slot: `above` in a stage's bottom row, `data-msui-stage-row`, else `below`), its first row
-  ringed when `keyboard` (a key's click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping;
-  Home, End; `rovingFocus`, dom §7), the stop kept while the bar is hidden; a press that removes its own button (a
-  Narrow to leaving one kind, an action gone) gives the focus to the next, else the previous (`keepFocus`); the bar gone
-  with the focus (its ✕) gives it to the app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so
-  the stage's row holds no bar and the status keeps its line. **One line**: a raised surface a header high that never
-  wraps; short of room, its actions drop their words first (icon only, `data-compact`: the label still its accessible
-  name and its tip; an action without an icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words
-  before its count, clipped: never over the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words
-  whole and nothing past the bar's width, with the actions' words): again when what it shows changes (a microtask), and
-  when the room it has does, once a frame (every box it sits in up to the page's is observed: a stage's row sizes to its
-  content and never sees the room it gains); one forced layout while its actions show their words, two while icon only.
-  Why: the shell's slots yield by cutting, never by wrapping or overlapping; the words carry the count (a count cut to
-  "49 fi…" while the actions kept their labels), and an action's icon and tip still say what it does.
+  (`menuSide`: `above` in a stage's bottom row; default `below`), its first row ringed when `keyboard` (a key's click,
+  `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7), the
+  stop kept while the bar is hidden; a press that removes its own button (a Narrow to leaving one kind, an action gone)
+  gives the focus to the next, else the previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to the
+  app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so the stage's row holds no bar and the
+  status keeps its line. **One line**: a raised surface a header high that never wraps; short of room, its actions drop
+  their words first (icon only, `data-compact`: the label still its accessible name and its tip; an action without an
+  icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words before its count, clipped: never over
+  the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words whole and nothing past the bar's width,
+  with the actions' words): again when what it shows changes (a microtask), and when the room it has does, once a frame
+  (every box it sits in up to the page's is observed: a stage's row sizes to its content and never sees the room it
+  gains); one forced layout while its actions show their words, two while icon only. Why: the shell's slots yield by
+  cutting, never by wrapping or overlapping; the words carry the count (a count cut to "49 fi…" while the actions kept
+  their labels), and an action's icon and tip still say what it does.
 - **SelectionSummary** (`selection-summary.tsx`): the selection bar's content with no surface of its own (its host's):
   the same words, ✕, Narrow to, actions and ⋯, the same keys and one line; its buttons take the host's button height
   (`--msui-button-height`, a row without one: the bar's a row, the toolbar line's 28, stage §3.2). Its words cut at

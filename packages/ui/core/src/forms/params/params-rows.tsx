@@ -224,7 +224,13 @@ function ParamRow(props: {
   // A row's label with its help, and its changed mark while the form shows them (a group's fold says it in its head).
   const rowHead = (text: string, id: string) => {
     const host = place.options.help?.(place.path.slice(1), param);
-    const { head, block } = withHelp(text, helpOf(param, binding.value, host), id, place.labels.about);
+    const { head, block } = withHelp(
+      text,
+      helpOf(param, binding.value, host, !!place.options.legend),
+      id,
+      place.labels.about,
+      place.options.legend,
+    );
     return {
       head: place.options.changes ? (
         <>

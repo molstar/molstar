@@ -7,6 +7,8 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { paneMenu } from '../view-menu.js';
+import { stageCanvas } from '../../stage/stage-canvas.js';
 import { CommandManager } from '../../commands/manager.js';
 import { shellCommands } from '../shell-commands.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -416,7 +418,7 @@ function DemoStage(props: {
           {() => <StagePlaceholder empty />}
         </Show>
       }
-      status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} />}
+      status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} returnFocus={stageCanvas} />}
       corner={groups.length ? <StageToolbar groups={groups} stage={stage} /> : undefined}
       toolbarShown={
         props.label
@@ -446,6 +448,7 @@ function DemoLabel(props: { shell: ShellModel; port: PanePort; name: string }) {
       rows={() =>
         Shows.map((s) => ({ id: `shows:${s}`, label: s, checked: shows.value === s, run: () => shows.set(s) }))
       }
+      menu={() => paneMenu(props.shell, props.port.id)}
     />
   );
 }
@@ -678,7 +681,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
           toolbars === 'pane'
             ? undefined
             : {
-                status: () => <StatusLine status={status} scope={{ rest: true }} />,
+                status: () => <StatusLine status={status} scope={{ rest: true }} returnFocus={stageCanvas} />,
                 corner: () => (
                   <StageToolbar
                     groups={[...(toolbars === 'shared' ? [cameraGroup(activeTarget, status)] : []), viewGroup(shell)]}

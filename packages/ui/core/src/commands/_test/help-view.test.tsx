@@ -264,7 +264,7 @@ describe('the help view', () => {
     ]);
     const areas = () =>
       [...container.querySelectorAll('[data-help-area]')].map((a) => a.querySelector('p')?.textContent);
-    expect(areas()).toEqual(['History', 'Camera · on the canvas']);
+    expect(areas()).toEqual(['History', 'Camera · in canvas']);
     // several keys per command, "or" between
     expect(container.querySelector('[data-help-command="frame"] dd')?.textContent).toBe('ForHome');
     keys.query.set('select');
@@ -305,7 +305,7 @@ describe('the help view', () => {
     ]);
     flush();
     const note = p.container.querySelector('[aria-label="Shortcut conflicts"] [data-help-shadow]');
-    expect(note?.textContent).toBe('→ runs Frame on the canvas, Next step elsewhere.');
+    expect(note?.textContent).toBe('→ runs Frame in canvas, Next step elsewhere.');
   });
 
   it('lists a key once with each context’s command under it, and the registered contexts’ captions', async () => {

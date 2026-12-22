@@ -59,6 +59,10 @@ function Basic(props: { model: HelpModel; basic: HelpBasic }) {
   );
 }
 
+/** A key scope in the viewer's words: the canvas, a panel by its id. */
+const keyScope = (scope: string) =>
+  scope === 'global' ? undefined : scope === 'canvas' ? 'on the canvas' : `in ${scope.replace(/^panel:/, '')}`;
+
 /** The panel over the engine's and the plugin's readers (`help-tab.ts` hands them in). */
 export const helpPanel = (readers: HelpReaders) =>
   domView<StructViewContext>(({ ctx }) => {
@@ -93,6 +97,7 @@ export const helpPanel = (readers: HelpReaders) =>
             tables={model.clicks}
             bindings={[model.camera]}
             global={Everywhere}
+            labels={{ scope: keyScope }}
             introMatches={derive(model.basics, (b) => b.length > 0)}
             intro={() => (
               <section aria-label="Basics">

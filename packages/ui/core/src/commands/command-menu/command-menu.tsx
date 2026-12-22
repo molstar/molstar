@@ -206,6 +206,7 @@ export function CommandMenu(props: CommandMenuProps) {
               {...(props.direct ? { direct: true } : {})}
               {...(props.openIn ? { openIn: props.openIn } : {})}
               {...(props.forms?.[invocation.command.id] ? { form: props.forms[invocation.command.id] } : {})}
+              {...(props.options ? { options: props.options } : {})}
               {...(props.fieldViews ? { fieldViews: props.fieldViews } : {})}
             />
           )}

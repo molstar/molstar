@@ -85,6 +85,11 @@ export function ParamsForm(props: {
    * the host's controls under them (a color theme's legend over what is drawn). None: the param's own help.
    */
   help?: FormOptions['help'];
+  /**
+   * What draws the legend of a row's help (a color theme's table or scale): `LegendView` of
+   * `components/legend/color-legend`, or the app's own. None: a help shows no legend, and no legend's code is loaded.
+   */
+  legend?: FormOptions['legend'];
 }) {
   const labels = props.labels ? { ...DefaultParamsFormLabels, ...props.labels } : DefaultParamsFormLabels;
   const options: FormOptions = {
@@ -96,6 +101,7 @@ export function ParamsForm(props: {
     clearToDefault: props.clearToDefault,
     choiceWhen: props.choiceWhen,
     help: props.help,
+    legend: props.legend,
     formId: uniqueId('msui-form'),
   };
   const search = props.search;

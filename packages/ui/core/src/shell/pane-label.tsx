@@ -14,7 +14,6 @@ import { onCleanup } from '../dom/index.js';
 import { StageBlock, StageBlockWords } from '../components/stage-block/stage-block.js';
 import type { ShellModel } from './shell-model.js';
 import { menuRoot } from './view-helpers.js';
-import { paneMenu } from './view-menu.js';
 
 export interface PaneLabelProps {
   shell: ShellModel;
@@ -22,13 +21,15 @@ export interface PaneLabelProps {
   pane: string;
   /** What it shows, as an icon: its button's face. */
   icon: IconRef;
-  /** The app's rows, first in its menu (what the pane shows, as choices); the shell's pane menu follows. */
+  /** The app's rows, first in its menu (what the pane shows, as choices). */
   rows?: () => readonly ContextMenuItem[];
+  /** The pane's rows after them (`paneMenu(shell, pane)`, `view-menu`); none given: its Maximize alone. */
+  menu?: () => readonly ContextMenuItem[];
 }
 
 /**
  * A pane's label (shell §2.1, The pane's label), for the lead of the pane's stage: its title (`paneTitle`), a button
- * whose menu is the app's rows and the pane's menu, and a double click on the block beside the button to fill the area
+ * whose menu is the app's rows and the pane's (`menu`), and a double click on the block beside the button to fill the area
  * with the pane and back (`toggleMaximize`). Drawn as the toolbar line's block.
  */
 export function PaneLabel(props: PaneLabelProps) {
@@ -41,10 +42,10 @@ export function PaneLabel(props: PaneLabelProps) {
   const filled = derive(shell.maximized, (m) => m === pane);
   const rows = (): ContextMenuItem[] => {
     const own = props.rows?.() ?? [];
-    const shells = paneMenu(shell, pane);
+    const shells = props.menu?.() ?? [];
     // the pane's own menu has no row for the content: its Maximize is the label's
     const panes: readonly ContextMenuItem[] =
-      shells.length > 0 || pane !== 'content'
+      shells.length > 0 || (props.menu && pane !== 'content')
         ? shells
         : [
             filled.value
