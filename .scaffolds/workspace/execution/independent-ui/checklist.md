@@ -1,7 +1,7 @@
 # Checklist: independent-ui
 
 Stage 0: before anything moves
-- [ ] **SCAF** (`briefs/scaf.md`, normal) the scaffold checks green in ui, core, seq, struct; the guides' commands; public mentions removed
+- [x] **SCAF** (`briefs/scaf.md`, normal) the scaffold checks green in ui, core, seq, struct; the guides' commands; public mentions removed (`8a723696d`)
 - [ ] **PICS** (`briefs/pics.md`, normal) both apps built from the base, pictures and measures before
 - [ ] **BUGS** (`briefs/bugs.md`, normal) a failing test, then the fix, for each bug found by reading
 

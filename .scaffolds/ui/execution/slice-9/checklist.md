@@ -6,7 +6,8 @@
 
 <!-- Stage 1 -->
 - [x] **PARTS** (`briefs/parts.md`, fast) the command fields; the fields, rows and lists; the status line and its row
-- [x] GATE 1: merged (`482c92183`, on the main line with #2107); the quick tests of ui, struct and seq (`state.md`)
+- [x] GATE 1: merged (`482c92183`, squashed into `e6918d9ee` with #2107); the workspace's quick lane, its four shards green in
+      CI on `e6918d9ee`
 
 <!-- Stage 2 -->
 - [x] the stage's draft and mocks, and its review by a fresh agent before the build
