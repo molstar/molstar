@@ -21,6 +21,7 @@ import {
   requireScope,
   setAttr,
   setText,
+  Show,
   uniqueId,
   watch,
 } from '../../dom/index.js';
@@ -33,6 +34,7 @@ import {
   type CommandMenuFind,
   DefaultFindLabels,
   type FindAnswer,
+  type FindGroup,
   FindMostRows,
   type FindResult,
   type FindSource,
@@ -61,6 +63,8 @@ interface Shown {
   readonly title: string;
   readonly source: FindSource<any>;
   readonly answers: readonly FindAnswer[];
+  /** How many it found: more than `answers` when the source gives only the first. */
+  readonly count: number;
   readonly error?: string;
 }
 
@@ -71,7 +75,7 @@ type FindRow =
   | { kind: 'caption'; key: string; title: string; count: number }
   | { kind: 'error'; key: string; text: string }
   | { kind: 'answer'; answer: FindAnswer; source: FindSource<any>; index: number }
-  | { kind: 'all'; key: string; count: number; index: number };
+  | { kind: 'all'; key: string; given: number; count: number; index: number };
 
 const isPromise = (x: unknown): x is Promise<unknown> => !!x && typeof (x as Promise<unknown>).then === 'function';
 /** A failure's words: its `message` (an `Error`, a `DOMException`), else the value as text. */
@@ -90,6 +94,8 @@ export function FindMode(props: FindModeProps) {
   const groups = state<readonly Shown[]>([]);
   // a set has no own keys: compared by identity (the shallow default would call every set equal)
   const expanded = state<ReadonlySet<string>>(new Set(), Object.is);
+  // This query's search answered nothing: said where the answers would be.
+  const nothing = state(false);
   const highlight = state(0);
   // The line under the box: the source's hint, or the query's parse error.
   const note = state<{ text: string; error?: boolean }>({ text: labels.hint });
@@ -110,26 +116,29 @@ export function FindMode(props: FindModeProps) {
       const o = outcomes[i];
       // a source that failed: its error under its own caption, the others' answers kept
       if ('error' in o) {
-        out.push({ key: `${source.id}:`, title: source.title, source, answers: [], error: o.error });
+        out.push({ key: `${source.id}:`, title: source.title, source, answers: [], count: 0, error: o.error });
         return;
       }
       const r = o.result;
-      const list: readonly { id?: string; title?: string; answers: readonly FindAnswer[] }[] = Array.isArray(r)
-        ? r
-        : [r as Exclude<FindResult, readonly unknown[]>];
+      const list: readonly FindGroup[] = Array.isArray(r) ? r : [r as FindGroup];
       for (const g of list) {
-        if (!g.answers.length) continue;
-        out.push({ key: `${source.id}:${g.id ?? ''}`, title: g.title ?? source.title, source, answers: g.answers });
+        const { answers } = g;
+        if (!answers.length) continue;
+        const count = Math.max(answers.length, g.count ?? 0);
+        out.push({ key: `${source.id}:${g.id ?? ''}`, title: g.title ?? source.title, source, answers, count });
       }
     });
     expanded.set(new Set());
     highlight.set(0);
     groups.set(out);
-    const n = out.reduce((k, g) => k + g.answers.length, 0);
+    const n = out.reduce((k, g) => k + g.count, 0);
     spoken.set(n ? labels.found(n) : labels.nothing);
+    // a source that failed shows why: "Nothing found." only where every one answered
+    nothing.set(!out.length);
   };
   const fail = (e: unknown) => {
     groups.set([]);
+    nothing.set(false);
     const message = messageOf(e);
     note.set({ text: message, error: true });
     spoken.set(message);
@@ -148,6 +157,7 @@ export function FindMode(props: FindModeProps) {
     const own = from.length === 1 ? from[0].hint : undefined;
     if (!q) {
       groups.set([]);
+      nothing.set(false);
       note.set({ text: own ?? labels.hint });
       spoken.set('');
       return;
@@ -194,7 +204,7 @@ export function FindMode(props: FindModeProps) {
     const out: FindRow[] = [];
     let n = 0;
     for (const g of gs) {
-      out.push({ kind: 'caption', key: g.key, title: g.title, count: g.answers.length });
+      out.push({ kind: 'caption', key: g.key, title: g.title, count: g.count });
       if (g.error !== undefined) {
         out.push({ kind: 'error', key: g.key, text: g.error });
         continue;
@@ -202,7 +212,7 @@ export function FindMode(props: FindModeProps) {
       const all = open.has(g.key) || g.answers.length <= FindMostRows;
       for (const answer of all ? g.answers : g.answers.slice(0, FindMostRows))
         out.push({ kind: 'answer', answer, source: g.source, index: n++ });
-      if (!all) out.push({ kind: 'all', key: g.key, count: g.answers.length, index: n++ });
+      if (!all) out.push({ kind: 'all', key: g.key, given: g.answers.length, count: g.count, index: n++ });
     }
     return out;
   });
@@ -354,7 +364,9 @@ export function FindMode(props: FindModeProps) {
                   onPointerMove={() => highlight.set(i)}
                 >
                   <span class={classes.rowSlot} />
-                  <span class={classes.rowTitle}>{labels.showAll(row.count)}</span>
+                  <span class={classes.rowTitle}>
+                    {row.count > row.given ? labels.showAll(row.given, row.count) : labels.showAll(row.given)}
+                  </span>
                   <span />
                   <span />
                 </div>
@@ -378,6 +390,14 @@ export function FindMode(props: FindModeProps) {
           }}
         </For>
       </ScrollArea>
+      {/* beside the listbox, which holds options only; said by the announcer, so not read again here */}
+      <Show when={nothing}>
+        {() => (
+          <p class={classes.empty} data-find-nothing="">
+            {labels.nothing}
+          </p>
+        )}
+      </Show>
       <Footer
         hints={[['↑↓', 'move'], ['↵', 'pick'], ...(find.menu ? [['⇧F10', 'menu'] as const] : []), ['esc', 'clear']]}
       />
