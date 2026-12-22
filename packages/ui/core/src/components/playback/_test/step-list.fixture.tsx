@@ -14,7 +14,7 @@ import '../../../styles/base.js';
 import { focusRing, nextFrame } from '../../../_test/focus-ring.js';
 import { render } from '../../../dom/index.js';
 import { adoptStyles } from '../../../styles/registry.js';
-import { StepperRow } from '../playback.js';
+import { StepperRow } from '../stepper.js';
 import { Stepper } from '../stepper-model.js';
 
 const stepper = new Stepper({

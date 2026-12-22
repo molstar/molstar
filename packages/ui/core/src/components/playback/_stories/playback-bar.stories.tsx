@@ -19,7 +19,7 @@ import { StatusLine } from '../../../status/status-line.js';
 import { StatusModel } from '../../../status/status-model.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { ReferenceStory, type StoryOptions, type StoryStep } from '../bar-model.js';
-import { PlaybackBar, type PlaybackBarLayout } from '../playback.js';
+import { PlaybackBar, type PlaybackBarLayout } from '../playback-bar.js';
 import { Stepper } from '../stepper-model.js';
 
 // The playback bar over the reference story (playback §4): folded (the steps and the animation's control) and unfolded,

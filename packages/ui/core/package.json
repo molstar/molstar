@@ -168,10 +168,25 @@
       "types": "./lib/components/meter/meter.d.ts",
       "import": "./lib/components/meter/meter.js"
     },
-    "./components/playback/playback": {
-      "molstar-src": "./src/components/playback/playback.tsx",
-      "types": "./lib/components/playback/playback.d.ts",
-      "import": "./lib/components/playback/playback.js"
+    "./components/playback/playback-bar": {
+      "molstar-src": "./src/components/playback/playback-bar.tsx",
+      "types": "./lib/components/playback/playback-bar.d.ts",
+      "import": "./lib/components/playback/playback-bar.js"
+    },
+    "./components/playback/playback-parts": {
+      "molstar-src": "./src/components/playback/playback-parts.tsx",
+      "types": "./lib/components/playback/playback-parts.d.ts",
+      "import": "./lib/components/playback/playback-parts.js"
+    },
+    "./components/playback/step-card": {
+      "molstar-src": "./src/components/playback/step-card.tsx",
+      "types": "./lib/components/playback/step-card.d.ts",
+      "import": "./lib/components/playback/step-card.js"
+    },
+    "./components/playback/stepper": {
+      "molstar-src": "./src/components/playback/stepper.tsx",
+      "types": "./lib/components/playback/stepper.d.ts",
+      "import": "./lib/components/playback/stepper.js"
     },
     "./components/playback/timeline-row": {
       "molstar-src": "./src/components/playback/timeline-row.tsx",

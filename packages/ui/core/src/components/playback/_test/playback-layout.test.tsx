@@ -15,7 +15,7 @@ import { render } from '../../../dom/index.js';
 import { ViewRow } from '../../view/row.js';
 import { styleText } from '../../../styles/registry.js';
 import '../../../styles/base.js';
-import { PlaybackBar } from '../playback.js';
+import { PlaybackBar } from '../playback-bar.js';
 import { ReferenceStory } from '../bar-model.js';
 import { Durationless, type PositionFormat, Timeline, type TimelineModel } from '../timeline-model.js';
 import { TimelineRow } from '../timeline-row.js';

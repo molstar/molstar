@@ -31,7 +31,7 @@ import { Icon, type IconName } from '../icon/icon.js';
 import { Select } from '../select/select.js';
 import { classes } from './_generated/playback.module.css.js';
 import type { PlaybackLabels } from './labels.js';
-import { Lead, labelsOf, None, PlayButton } from './playback.js';
+import { Lead, labelsOf, None, PlayButton } from './playback-parts.js';
 import {
   clamped,
   type LaneInstant,

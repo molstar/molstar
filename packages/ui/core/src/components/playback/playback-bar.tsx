@@ -6,15 +6,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The playback views (playback §3, §4): rows over the DOM-free models, a deck holding them, a step's card, the playback
-// bar. Views render the models' state; the ticking is the models' (or the app's).
+// The playback bar (playback §4): one line over a sequence and its clip.
 
-import { derive, isState, KeyedSelector, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
   announce,
   type Child,
   effect,
-  For,
   follow,
   frameState,
   type MaybeReactive,
@@ -25,10 +23,8 @@ import {
 } from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
-import { Icon, type IconName } from '../icon/icon.js';
-import { Markdown } from '../markdown/markdown.js';
+import { Icon } from '../icon/icon.js';
 import { Popover } from '../popover/popover.js';
-import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { captionName } from '../toolbar/caption-name.js';
 import { classes } from './_generated/playback.module.css.js';
 import {
@@ -39,306 +35,10 @@ import {
   playbackBarShown,
   pressClip,
 } from './bar-model.js';
-import { DefaultPlaybackLabels, type PlaybackLabels } from './labels.js';
+import { type PlaybackLabels } from './labels.js';
 import { StepList } from './step-list.js';
-import { headingRepeatsTitle, type StepperModel } from './stepper-model.js';
 import { clamped, formatPosition, type PositionFormat } from './timeline-model.js';
-
-/** Up to this many steps, the position is dots; past it, "i / N" opening the list of their titles. */
-export const MaxDots = 7;
-
-/** No value (a model's missing optional state): shared with the timeline row. */
-export const None: ReadonlyState<undefined> = new State(undefined);
-
-/** The labels given over the defaults. */
-export const labelsOf = (labels: Partial<PlaybackLabels> | undefined): PlaybackLabels =>
-  labels ? { ...DefaultPlaybackLabels, ...labels } : DefaultPlaybackLabels;
-
-/**
- * The playback controls in one surface, a row each (`StepperRow`, `TimelineRow`, rows of the app's own with
- * `data-row`), a hairline between them; named `labels.deck`. With no row to show, it is not there.
- */
-export function PlaybackDeck(props: { children?: Child; labels?: Partial<PlaybackLabels>; class?: string }) {
-  return (
-    <section
-      class={props.class ? `${classes.deck} ${props.class}` : classes.deck}
-      aria-label={labelsOf(props.labels).deck}
-    >
-      {props.children}
-    </section>
-  );
-}
-
-/**
- * A stepped model's row (from two steps on): where it is (a dot a step, up to `MaxDots`; past it "i / N", which opens
- * a filterable list of the titles), previous, play, next, then `actions` (a mute).
- */
-export function StepperRow(props: {
-  model: StepperModel;
-  /** What the steps are ("Scenes"): the row's name (default `labels.steps`). */
-  label?: string | ReadonlyState<string>;
-  icon?: IconName;
-  /** At the row's end, after next. */
-  actions?: () => Child;
-  labels?: Partial<PlaybackLabels>;
-}) {
-  return (
-    <Show when={derive(props.model.count, (c) => c > 1)}>
-      {() => (
-        <div class={classes.rowWrap} data-row="">
-          <StepperBar {...props} lead />
-        </div>
-      )}
-    </Show>
-  );
-}
-
-/**
- * A step's card (playback §4): its title, where it is and the controls (from two steps on), then its description. Its
- * slots: `step`, a row of the host's own in place of the controls under the title (a playback bar); `footer`, a row
- * under the description (an audio bar). `title: false` leaves the title to the card's frame (a shell card's header).
- */
-export function StepCard(props: {
-  model: StepperModel;
-  /** What the steps are ("Tour"): the card's name (default `labels.steps`). */
-  label?: string | ReadonlyState<string>;
-  labels?: Partial<PlaybackLabels>;
-  /** In a surface already (a card's): no surface of its own. */
-  bare?: boolean;
-  class?: string;
-  /** The title in the card (default); off: the frame around it says it. */
-  title?: boolean;
-  /** The host's step row in place of the card's controls (a playback bar), under the title. */
-  step?: () => Child;
-  /** The host's row under the description (an audio bar). */
-  footer?: () => Child;
-  /** The description's images at most this high (px), a click to see one whole (`Markdown`'s `maxImageHeight`). */
-  maxImageHeight?: number;
-  /**
-   * The description's text size (styles §2): `sm`, the UI's 12/16 (default, a card beside the work), or `md`, reading
-   * text at 14/20 (a card read for itself: a tour, a story); its headings a step up (`Markdown`'s `size`).
-   */
-  textSize?: 'sm' | 'md';
-}) {
-  const { model } = props;
-  const label = held(props.label, labelsOf(props.labels).steps);
-  const description = model.description ?? None;
-  // A first heading that repeats the title: the title goes, the heading stays (the description's words).
-  const repeated = derive([description, model.title], headingRepeatsTitle);
-  const titled = props.title !== false;
-  return (
-    <Show when={derive(model.count, (c) => c > 0)}>
-      {() => (
-        <section
-          class={[props.bare ? classes.bare : classes.card, props.class ?? ''].join(' ').trim()}
-          aria-label={label}
-        >
-          {props.step ? (
-            <>
-              {titled ? (
-                <div class={classes.bar}>
-                  <span class={classes.title}>{derive([model.title, repeated], (t, r) => (r ? '' : (t ?? '')))}</span>
-                </div>
-              ) : null}
-              <div class={classes.stepRow} data-step-row="">
-                {props.step()}
-              </div>
-            </>
-          ) : (
-            <StepperBar model={model} label={label} labels={props.labels} title={titled} repeated={repeated} />
-          )}
-          <Show when={description}>
-            {(source) => (
-              <ScrollArea class={classes.description} contentClass={classes.descriptionContent}>
-                <Show
-                  when={model.plainText ?? false}
-                  fallback={() => (
-                    <Markdown
-                      source={source}
-                      onLink={(href) => model.openLink?.(href)}
-                      host={model.markdown}
-                      size={props.textSize ?? 'sm'}
-                      {...(props.maxImageHeight ? { maxImageHeight: props.maxImageHeight } : {})}
-                    />
-                  )}
-                >
-                  {() => (
-                    <p class={classes.plain} data-size={props.textSize ?? 'sm'}>
-                      {source}
-                    </p>
-                  )}
-                </Show>
-              </ScrollArea>
-            )}
-          </Show>
-          {props.footer ? (
-            <div class={classes.stepFooter} data-step-footer="">
-              {props.footer()}
-            </div>
-          ) : null}
-        </section>
-      )}
-    </Show>
-  );
-}
-
-/** The stepper's bar: a lead icon or the title, the position, the buttons; the list under it when open. */
-function StepperBar(props: {
-  model: StepperModel;
-  label?: string | ReadonlyState<string>;
-  icon?: IconName;
-  actions?: () => Child;
-  labels?: Partial<PlaybackLabels>;
-  /** The current title at its start (a card), else a lead icon (a row). */
-  title?: boolean;
-  /** The description's heading repeats the title: the title's place stays, empty. */
-  repeated?: ReadonlyState<boolean>;
-  lead?: boolean;
-}) {
-  const { model } = props;
-  const labels = labelsOf(props.labels);
-  const label = held(props.label, labels.steps);
-  const listOpen = state(false);
-  let position: HTMLElement | undefined;
-  const close = () => {
-    listOpen.set(false);
-    position?.focus();
-  };
-  const several = derive(model.count, (c) => c > 1);
-  const shown = derive([model.index, model.count], (i, c) => `${i < 0 ? '–' : i + 1} / ${c}`);
-  // the position's name: the words it shows, then the step (styles §10, a name holds the visible words)
-  const named = derive([label, model.title, shown], (l, t, p) => captionName(labels.stepPosition(l, t), p).name);
-  return (
-    <>
-      <div class={classes.bar} role="group" aria-label={label}>
-        {props.lead ? <Lead icon={props.icon ?? 'list'} /> : null}
-        {props.title ? (
-          <span class={classes.title}>
-            {props.repeated ? derive([model.title, props.repeated], (t, r) => (r ? '' : (t ?? ''))) : model.title}
-          </span>
-        ) : null}
-        <Show when={several}>
-          {() => (
-            <>
-              <Show
-                when={derive(model.count, (c) => c > MaxDots)}
-                fallback={() => <Dots model={model} label={label} />}
-              >
-                {() => (
-                  <button
-                    type="button"
-                    class={classes.position}
-                    aria-expanded={listOpen}
-                    aria-label={named}
-                    data-tip={derive([label, model.title], (l, t) => t ?? labels.noStep(l))}
-                    ref={(el: HTMLElement) => {
-                      position = el;
-                    }}
-                    onClick={() => listOpen.set(!listOpen.value)}
-                  >
-                    {shown}
-                  </button>
-                )}
-              </Show>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon name="chevron-left" />}
-                title={labels.previous}
-                onClick={() => model.previous()}
-              />
-              <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon name="chevron-right" />}
-                title={labels.next}
-                onClick={() => model.next()}
-              />
-              {props.actions?.()}
-            </>
-          )}
-        </Show>
-      </div>
-      <Show when={listOpen}>{() => <StepList model={model} label={label} labels={labels} onClose={close} />}</Show>
-    </>
-  );
-}
-
-/** One dot a step, the current one filled (`aria-current`); each goes to its step, its title its name. */
-function Dots(props: { model: StepperModel; label: ReadonlyState<string> }) {
-  const { model } = props;
-  const current = new KeyedSelector(model.index);
-  const dots = derive(model.titles, (titles) => titles.map((title, index) => ({ title, index })));
-  return (
-    <span class={classes.dots} role="group" aria-label={props.label}>
-      <For each={dots} by={(d) => d.index}>
-        {(d) => (
-          <button
-            type="button"
-            class={classes.dot}
-            data-tip={d.title}
-            aria-label={d.title}
-            aria-current={derive(current.key(d.index), (c) => (c ? 'step' : undefined))}
-            onClick={() => model.goTo(d.index)}
-          />
-        )}
-      </For>
-    </span>
-  );
-}
-
-/** A mute button: the speaker, struck through while muted (pressed). */
-export function MuteButton(props: {
-  muted: ReadonlyState<boolean>;
-  onClick(): void;
-  labels?: Partial<PlaybackLabels>;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      icon={
-        <Show when={props.muted} fallback={() => <Icon name="volume-2" />}>
-          {() => <Icon name="volume-x" />}
-        </Show>
-      }
-      title={labelsOf(props.labels).mute}
-      pressed={props.muted}
-      onClick={() => props.onClick()}
-    />
-  );
-}
-
-/** Play and pause in one button: its name says what a press does. */
-export function PlayButton(props: { playing: ReadonlyState<boolean>; labels: PlaybackLabels; onClick(): void }) {
-  const { labels } = props;
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      icon={
-        <Show when={props.playing} fallback={() => <Icon name="play" />}>
-          {() => <Icon name="pause" />}
-        </Show>
-      }
-      title={derive(props.playing, (p) => (p ? labels.pause : labels.play))}
-      data-play=""
-      onClick={() => props.onClick()}
-    />
-  );
-}
-
-/** A row's leading icon, in a button's slot. */
-export function Lead(props: { icon: IconName }) {
-  return (
-    <span class={classes.lead} aria-hidden="true">
-      <Icon name={props.icon} />
-    </span>
-  );
-}
-
-// --- The playback bar (playback §4) -------------------------------------------------------------------------------
+import { None, labelsOf } from './playback-parts.js';
 
 export type PlaybackBarLayout = 'full' | 'compact';
 

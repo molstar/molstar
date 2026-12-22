@@ -152,6 +152,6 @@ Written by the lanes that build it.
 | The form over values held elsewhere, as those options | params › 5. A form over values held elsewhere |
 | The focus's return, the app's | status › 1. The model |
 | The side a selection's menu opens on, the app's | status › 2. The views |
-| A pane's menu, given | shell › 2.1 The main area's region: the split stage |
+| A pane's menu, given | shell/model › 2.1 The main area's region |
 | Help's scope names, the app's | commands › 6.6 Help and changing keys |
 | History's origins, the app's | history › 4. The view |

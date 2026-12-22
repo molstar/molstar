@@ -17,7 +17,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { formatElapsed } from '@molstar/ui/components/playback/labels';
-import { StepCard } from '@molstar/ui/components/playback/playback';
+import { StepCard } from '@molstar/ui/components/playback/step-card';
 import type { StepperModel } from '@molstar/ui/components/playback/stepper-model';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewEmpty } from '@molstar/ui/components/view/blocks';
