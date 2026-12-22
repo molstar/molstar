@@ -143,7 +143,7 @@ summarized under [New packages](#new-packages), not listed change by change.
   table; coded issues with severity. `repr/schema` adds `column` and `table` params, validation reporting every issue,
   normalization on read, defaults and docs. `repr/builder` is a typed builder engine whose methods return addresses;
   `repr/codec` a codec interface with a conformance suite; `repr/codecs/json` and `repr/codecs/sexpr` the JSON and
-  S-expression codecs (undeclared columns tagged, long columns elided in printing). Written from meso\*'s tree core.
+  S-expression codecs (undeclared columns tagged, long columns elided in printing).
 - `@molstar/core/repr/patch`: git's model for repr trees. A patch of six ops (set, unset, insert, remove, move with
   rename, replace) is applied to an immutable root by `applyPatch`, which normalizes and validates what changed, keeps
   refs following a move, and refuses a dangling or silently retargeted ref unless the patch allows it. It returns the
