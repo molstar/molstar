@@ -15,6 +15,7 @@
 | IDKEYS | 2026-12-22 | 1 to 5 ✓ 36 of 115 red on the old source; links, marks, bookmarks, a template's track reached | 3, by the review, all from the brief's own rule (a key of its written form): the answer still hung on other rows, saved addresses missed, `#3` could be a real id; the rule replaced by one without a list, less code than before | 0 | pairs read by region: `:id` finds none, as on the base; a numbered row beside an id of its digits has no address |
 | VIDEO | 2026-12-22 | 1 ✓ to 4 ✓ videos decoded frame by frame; Struct\*'s export the base's to the byte (MP4, WebM, WebM at 2 Mbps), the classic one decoded, both cancelled midway | 6, by the review, all on the new entry: frames sharing a time, settings dropped unsaid, a refusal naming the wrong cause, transparency refused by default, bitmaps left open, a reused buffer; fixed | 0 | the classic export not compared with the base's; both exports look for a stop between frames only |
 | VIDEO, again | 2026-12-22 | a WebGPU canvas: 40 of 40 frames right in Chrome each way it is handed over, blank a task late, said in the README; the packed package with core alone type-checks, bundles and encodes in a browser (`smoke/run.mjs frames`, by hand, not in CI) | 2, found by a hung script: a stop did not end a wait for a frame or the encoder, a lost device gave blank frames; fixed. The hang itself was not seen again | 0 | without a `signal` an encoder that never answers is waited for |
+| UNDO | 2026-12-22 | the first undo after a load, 8 each, builds alternated: hide 6 ms on the base, 307 before, 7 after; colour 6, 19, 6; an added representation 5, 19, 5. The checkpoint held a changed copy of the canvas's look (BUGS), so each restore wrote it again; held by a count of the writes | read by the orchestrator, no separate review | 0 | software GL only, not a real GPU; heavy lane at the close |
 
 ## Open items
 
@@ -33,7 +34,5 @@
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
-- **failure**: an undo in Struct\* passes its 500 ms in most runs of the history picture since the merges before LAYERS, never on
-  the base; its label in the log is empty. Done when: measured side by side, its cause named and fixed (UNDO).
 
 ## Questions for the next gate

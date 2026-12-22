@@ -43,6 +43,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Settings shows the canvas's true background color
 - Stop pressed while an animation is starting stops it; the state tree's Cancel says why it cannot run while a cell is
   being added
+- The log's line about a slow undo names the step undone
 
 ## UI
 

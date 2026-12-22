@@ -12,7 +12,6 @@ orchestrator.
 ## In progress
 
 - LAYERS, `upstream/layers`, `.claude/worktrees/iui-layers`: in review.
-- UNDO, `upstream/undo`, `.claude/worktrees/iui-undo`: what slowed an undo in Struct\*.
 
 ## Next
 
