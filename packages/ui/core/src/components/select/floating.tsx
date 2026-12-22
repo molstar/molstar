@@ -9,7 +9,7 @@
 // The floating layer, apart from the select that most uses it: a part that only floats (a popover, a toolbar's menu)
 // loads it without the select's list and field.
 
-import { type Child, isInside, observeResize, on } from '../../dom/index.js';
+import { type Child, frames, isInside, observeResize, on } from '../../dom/index.js';
 import { scaleOf } from '../popover/scale.js';
 import { classes } from './_generated/select.module.css.js';
 
@@ -23,7 +23,8 @@ const LeastRoom = 80;
 
 /**
  * What floats over the layout in the top layer (a manual popover), so no panel's clipping or fade cuts it, at least as
- * wide as its anchor; it follows the anchor as things scroll or resize. `below` (default): under the anchor (above it
+ * wide as its anchor; it follows the anchor as things scroll or resize, or as it moves by itself (its bar laid out
+ * again by what the menu ran). `below` (default): under the anchor (above it
  * when there is no room below). `over`: a select's options over their field, the current option (`aria-selected`)
  * centered on the anchor so its text lies on the field's (the option rows write at the control inset, as the field);
  * set once, when it opens: it then keeps that place by the anchor (a fold opened in it grows it downward). `above`:
@@ -85,8 +86,13 @@ export function Floating(props: {
   let chosenWindow = 0;
   // `over`: its top from the anchor's, measured once on opening.
   let overOffset: number | undefined;
+  // Where the anchor was when it was placed last.
+  let placedX = 0;
+  let placedY = 0;
   const place = () => {
     const r = props.anchor.getBoundingClientRect();
+    placedX = r.left;
+    placedY = r.top;
     // Under a scaled root (styles §10): drawn at its scale from its corner, so its box as laid out is `k` times that on
     // screen: the places below use the drawn size, and a width given is the layout's.
     const ui = props.anchor.closest<HTMLElement>('.msui-root');
@@ -183,6 +189,15 @@ export function Floating(props: {
   });
   on(window, 'scroll', onScroll, { capture: true });
   on(window, 'resize', place);
+  // The anchor moved with nothing scrolled or resized (its bar laid out again by what the menu ran, a panel sliding): no
+  // event tells it, so its place is read once a frame, only while this is open and shown.
+  const follow = frames(() => {
+    follow.request();
+    if (!el.isConnected || !props.anchor.isConnected) return;
+    const r = props.anchor.getBoundingClientRect();
+    if (r.left !== placedX || r.top !== placedY) place();
+  });
+  follow.request();
   // Its content grew or shrank (a menu's entry opened its sub-entries), or its anchor or column did (a panel resized: it
   // is never wider than its column): placed again, after that layout.
   const resized = observeResize(el, () => {

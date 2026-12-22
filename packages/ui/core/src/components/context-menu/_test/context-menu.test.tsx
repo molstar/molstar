@@ -7,9 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush } from '../../../dom/index.js';
+import { jsdomSheetText } from '../../../testing/sheet.js';
 import {
   AimStopMs,
   aimsAt,
@@ -32,6 +34,23 @@ afterEach(() => {
 });
 
 describe('openContextMenu', () => {
+  it('has a greatest width, past which a value wraps, never a key (measured in `menu-aim.browser.ts`)', () => {
+    const css = jsdomSheetText(path.resolve(import.meta.dirname, '../_generated/context-menu.module.css.ts'));
+    expect(css).toMatch(/\.[\w-]*menu[\w-]*\s*\{[^}]*max-width:\s*min\(320px/);
+    const rule = (name: string) =>
+      [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].includes(name)).map((m) => m[0]);
+    expect(
+      rule('hint')
+        .filter((r) => r.includes('nowrap'))
+        .every((r) => r.includes('kbd')),
+    ).toBe(true);
+    expect(
+      rule('label')
+        .filter((r) => r.includes('nowrap'))
+        .every((r) => r.includes('data-narrow')),
+    ).toBe(true);
+  });
+
   const setup = () => {
     const root = document.createElement('div');
     document.body.append(root);
