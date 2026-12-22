@@ -257,7 +257,8 @@ describe('lazy extensions', () => {
   it('a stub is the whole definition but the run: greyed, asked for and told as the loaded command would be', async () => {
     const stub = standStub(async () => standIn(standLog()));
     const commands = stub.stub.commands!.map((c) =>
-      c.id === 'stand.set' ? { ...c, ask: false, when: () => 'Not yet.', on: () => true } : c,
+      // no effect declared: its first run replays, the rest is still the stub's
+      c.id === 'stand.set' ? { ...c, effect: undefined, ask: false, when: () => 'Not yet.', on: () => true } : c,
     );
     plugin = await testStructPlugin({ extensions: [{ ...stub, stub: { ...stub.stub, commands } }] });
     expect(plugin.commands.catalogue().find((c) => c.id === 'stand.set')).toMatchObject({
