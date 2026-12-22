@@ -97,6 +97,12 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
     literal is its address); the addresses nested in its forms are part of it;
   - **bytes** `Bytes { data }` (`bytes(data)`): a byte string the tree owns as it owns a column, apart from a `uint8`
     column (a value a row).
+- **Integer ids** (`tree/ids.ts`): an id is a name, compared, looked up, sorted with `<` and printed; never added,
+  averaged or used as a size, and never `a - b` (a bigint minus a number throws). Its range is 0 to 2^64 − 1 and it has
+  one form, `integerId`'s: a number to 2^53 − 1, a bigint past it, so 2^53 is a bigint and `5` and `5n` are never two
+  ids. `integerId` refuses a number past 2^53 − 1. The tree itself keeps the atom it was given (`5` and `5n` differ by
+  hash and equality): a slot that holds ids gives them their one form. Why: a double is exact to 2^53 − 1, and past it
+  two neighbouring ids become one with no message, so such a number may be another id already.
 - **Each atom object is a frozen object of a private class** (`isSym`, `isQuantity`, `isAddressAtom`, `isBytes`), one
   base class for the four, so every generic object walker checks them first with one `instanceof` (`isNode` and
   `isRecord`, the hash, `valuesEqual`, a patch's path write, a value's height, normalization, validation, the encoders):
@@ -105,8 +111,13 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   `postMessage` drop the classes (a clone is plain records, which no check can tell), and interning is per realm. The
   classes carry a registered brand (`Symbol.for('molstar.repr.atom')`): an object with it that is not of this copy's
   classes (a second copy of the module, another bundle) makes the walkers throw, never read as a record.
-- **Typed columns** (`tree/column.ts`): `Int8Array` … `Float64Array` (not `Uint8ClampedArray`, whose writes clamp), and
-  `CategoryColumn` (`{ dict, codes: Int32Array }`, `-1` missing). Why: real data without a per-value cost.
+- **Typed columns** (`tree/column.ts`): `Int8Array` … `Float64Array` (not `Uint8ClampedArray`, whose writes clamp),
+  `BigUint64Array` (`uint64`: ids) and `CategoryColumn` (`{ dict, codes: Int32Array }`, `-1` missing). Why: real data
+  without a per-value cost.
+- **A `uint64` column holds ids**, apart from `NumericColumn`: `columnItem` and `columnValues` give each in its one
+  form, its range is an id's, and nothing in it is missing. A signed 64-bit array is no column. Why apart: code over
+  numeric columns does arithmetic, and a bigint times a number throws.
+- **An element type's place in `ColumnTypes` is part of its columns' hash**: a new type goes last.
 - **A category is canonical**: made by `categoryColumn` / `categoryFromCodes` only, its dictionary in the order of first
   use with no unused entry. Why: its identity is then the sequence of its values, so an encoding that writes the values
   (JSON's plain array) gives the same bytes back. `categoryFromCodes` keeps codes already canonical (one scan; an

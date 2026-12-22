@@ -60,10 +60,11 @@ host's own panel read one value.
   (another tool's) gets a new ref. Step keys use it too.
 - **What JSON lacks**: an absent value is left out (opening completes it: a session round-trips by value, never bytes);
   a value reference is `{ ref }` (the engine binds `getValue` on build); an asset is `{ _asset: <id> }`; a record key
-  `kind`, a reserved one or one starting with `_` gets one more `_`; a function is dropped
-  (`struct.session.param-dropped`, an engine bug where it is a default). Raw data is always a held asset, deduplicated
-  by its hash; inputs the engine marks not serializable (`read-file`, `import-string`, `import-json`) follow
-  `config.session.unsavedInputs`.
+  `kind`, a reserved one or one starting with `_` gets one more `_`; a function or a bigint is dropped
+  (`struct.session.param-dropped`, an engine bug where it is a default). JSON is read by `JSON.parse`, never repr's
+  exact reader: an engine param is a number, and the language types no param (`any`), so digits past 2^53 − 1 read as a
+  bigint would reach the engine as one. Raw data is always a held asset, deduplicated by its hash; inputs the engine
+  marks not serializable (`read-file`, `import-string`, `import-json`) follow `config.session.unsavedInputs`.
 
 ### Runtime
 

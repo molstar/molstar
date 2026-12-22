@@ -11,6 +11,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 | Word                                                               | `strings` (the default) | `typed`                        |
 | ------------------------------------------------------------------ | ----------------------- | ------------------------------ |
 | `true false nil nan +inf -inf`, `123n`, a decimal number           | its atom                | its atom                       |
+| `720575940623626001` (digits past 2^53 − 1)                        | a bigint                | a bigint                       |
 | `cytoplasm`, `GO:0005737`, `0x10`                                  | a string                | a symbol                       |
 | `7.1uM`, `2eV`, `0.05um3` (the longest decimal, then a unit)       | a string                | a quantity                     |
 | `0.01/h`, `2/nm2` (a unit opening with `/` then a letter: a rate)  | a string                | a quantity                     |
@@ -28,6 +29,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **A decimal number** is a word JavaScript reads as one (`-1`, `1e5`, `.5`); a zero then a radix letter (`0x10`, `0b1`,
   `0o7`, the prefix in either case) is never a quantity. Why: residue labels and quantities need no quotes under
   `strings`, and no units table is needed to read them under either.
+- **Digits past 2^53 − 1 are a bigint**, with a sign or none; a point or an exponent means a number. So a bigint prints
+  as its digits past the exact range and with `n` inside it, and a whole number past it with an exponent
+  (`1.152921504606847e+18`), in a column and a quantity too. A quantity's number is always a number. Why: an id written
+  by a tool that knows no `n` is read whole, and the digits of one value never read as another.
 - **The printer writes a bare word only where its dialect reads the atom back**, else a quoted string or the tagged
   form: a string prints bare under `strings` when it reads back as itself and holds no `/` (else quoted:
   `"HBA_HUMAN/1-141"`), except a canonical address; under `typed` every string is quoted. A symbol is tagged under
@@ -90,14 +95,21 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   among the uses with equal keys, and a printing by object identity would depend on how a tree was built, never on what
   it is. A stored text holding a shared object prints as its copy does; its hashes read the tree, never the bytes.
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args?, remarks? }`; atoms JSON lacks as
-  `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
-  `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` (relative text too: `"../a"`),
-  `{ "$bytes": "<base-64>" }` (malformed: `repr.tree.value.tag`; an address that does not parse, its own
-  `repr.tree.address.*` issue with the offset into it); a plain column a plain array, a float column's NaN `null` (its
-  infinities and -0 tagged), a category's values strings and `null`; a tagged column
-  `{ "$column": "int32", "values": […] }` or `{ "$column": "category", "dict": […], "codes": […] }` (malformed:
-  `repr.tree.value.tag`). Strict: a key given twice in an object is `repr.codec.json.duplicate_key` (JSON.parse would
-  keep the last silently), every issue with its path; a byte order mark skipped.
+  `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`, and a whole number past 2^53 − 1 as
+  `{ "$number": "1e+20" }` (one spelling, `toExponential`); the atom objects `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }`
+  (the number by the `$number` rule), `{ "$addr": "/a/b" }` (relative text too: `"../a"`), `{ "$bytes": "<base-64>" }`
+  (malformed: `repr.tree.value.tag`; an address that does not parse, its own `repr.tree.address.*` issue with the offset
+  into it); a plain column a plain array, a float column's NaN `null` (its infinities and -0 tagged), a category's
+  values strings and `null`; a tagged column `{ "$column": "int32", "values": […] }` or
+  `{ "$column": "category", "dict": […], "codes": […] }` (malformed: `repr.tree.value.tag`). Strict: a key given twice
+  in an object is `repr.codec.json.duplicate_key` (JSON.parse would keep the last silently), every issue with its path;
+  a byte order mark skipped.
+- **Long integers in JSON** (`codecs/json/integers.ts`, `parseJsonExact`): bare digits past 2^53 − 1 are read as a
+  bigint, from the number's own text (a reviver's `context.source`), so a whole number past it is written tagged. Only a
+  text with a run of 16 or more digits pays for the reviver (tens of times `JSON.parse`'s time). An engine that gives no
+  source is `repr.codec.json.long_integer`, never a rounded value; a text nested past the reviver's stack is
+  `repr.tree.depth_exceeded`. `fromJson` takes a bigint as one. A `uint64` column's values are numbers while exact, else
+  `$bigint`. Why: any tool may write an id as digits, and `JSON.parse` would round it with no message.
 - **Remarks in JSON, MessagePack and CBOR** (`codec/remarks.ts`): a node's `remarks` key, after `args`, a list of
   `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: "custom" }` (a params key without
   `where`: an anchor has one spelling, `anchorOf`) or `{ "arg": … }`; `data` a record encoded with no language (its
@@ -176,8 +188,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   int16, uint16, int32, uint32, float32, float64); `0x19` a category column (u32 dictionary size; each entry a u32 byte
   length and its UTF-8; the int32 codes); `0x1a` a bigint (its decimal digits); `0x1b` a symbol (its name, UTF-8),
   `0x1c` a quantity (its float64, little-endian, then its unit, UTF-8), `0x1d` an address (its canonical text, UTF-8,
-  relative or not); bytes are MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0,
-  and has no bigint; the specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
+  relative or not), `0x1e` a column of 64-bit ids (`uint64`, little-endian); bytes are MessagePack's `bin`. Why:
+  `encodeMsgPack` writes a non-finite number as nil and -0 as 0, and has no bigint; the specials are one byte, being
+  rare. A column is always tagged (`typedColumns: true`).
   - **Zero copy**: the encoder writes a column's bytes where they are; the wire is little-endian, a big-endian host
     byte-swaps a copy on both sides (`swapBytes`). The decoder gives columns as views into its input by CBOR's rule
     (Aligned columns); its writer does not pad, so a column is a view where it happens to lie aligned. A tree decoded in
@@ -190,9 +203,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     malformed extension is `repr.tree.value.tag`). Strings are read as values (a leading U+FEFF kept), the extensions'
     UTF-8 strict; encoding refuses a lone surrogate (it throws): UTF-8 cannot hold it.
   - **The column extensions for a plain value** (`msgPackColumnDecoder`, a `MsgPackExtDecoder`): `0x10` and
-    `0x11`–`0x19` read as above, a payload that does not read throws, any other type (the bigint and the atom objects'
-    `0x1a`–`0x1d` among them) is the decoder's `{ type, data }`; maps stay maps, never nodes. Why: a reader of records
-    (a table as MessagePack) keeps typed columns without the tree's meaning of `kind`.
+    `0x11`–`0x19` and `0x1e` read as above, a payload that does not read throws, any other type (the bigint and the atom
+    objects' `0x1a`–`0x1d` among them) is the decoder's `{ type, data }`; maps stay maps, never nodes. Why: a reader of
+    records (a table as MessagePack) keeps typed columns without the tree's meaning of `kind`.
 - **CBOR** (`codecs/cbor`, `cborCodec(options)`, `CborCodec` its defaults, a `Codec<Uint8Array>`), on `data/cbor`'s
   `encodeCbor` and `decodeCbor` and their tag hooks. The shape is MessagePack's: a node is a map
   `{ kind, id?, params?, custom?, children?, args?, remarks? }` (keys in that order) under the **node tag**, a record a
