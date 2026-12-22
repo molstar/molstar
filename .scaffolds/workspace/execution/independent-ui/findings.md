@@ -32,5 +32,7 @@
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
+- **failure** until shown otherwise: the video encoder's frames from a WebGPU canvas, whose picture lasts to the end of its task,
+  and a packed install without the optional peers. Done when: both are tried and the README says when a frame is handed over.
 
 ## Questions for the next gate
