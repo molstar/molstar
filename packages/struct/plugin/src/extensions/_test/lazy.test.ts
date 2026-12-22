@@ -11,8 +11,8 @@ import type { StructExtension } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
 import { standIn, standLog, standStub } from './stand-in.js';
 
-// plugin › Extensions › Lazy (F-COMPOSE-5, EC-220): a stub composes; first use loads, checks against the stub and
-// replays; a failure restores the stub and a later use retries.
+// plugin › Extensions › Lazy (F-COMPOSE-5, EC-220): a stub composes; first use loads and checks against the
+// stub, then goes on as the loaded command; a failure restores the stub and a later use retries.
 
 let plugin: StructPlugin | undefined;
 // a load is a task, whose runner is its own chunk: loaded once here, so a load starts within microtasks
@@ -257,7 +257,6 @@ describe('lazy extensions', () => {
   it('a stub is the whole definition but the run: greyed, asked for and told as the loaded command would be', async () => {
     const stub = standStub(async () => standIn(standLog()));
     const commands = stub.stub.commands!.map((c) =>
-      // no effect declared: its first run replays, the rest is still the stub's
       c.id === 'stand.set' ? { ...c, effect: undefined, ask: false, when: () => 'Not yet.', on: () => true } : c,
     );
     plugin = await testStructPlugin({ extensions: [{ ...stub, stub: { ...stub.stub, commands } }] });
@@ -271,24 +270,42 @@ describe('lazy extensions', () => {
     expect(stateOf(plugin)).toBe('stub');
   });
 
-  it('a menu or key run of a stub command with its effect declared is one run: one outcome, the loaded command’s', async () => {
-    const ext = standIn(standLog());
-    const stub = standStub(async () => ext);
-    const declared = {
-      ...stub,
-      stub: {
-        ...stub.stub,
-        commands: stub.stub.commands!.map((c) => (c.id === 'stand.info' ? { ...c, effect: 'output' as const } : c)),
-      },
+  it('a menu or key run of a stub command is one run: one outcome, the loaded command’s, its effect declared or not', async () => {
+    for (const effect of [undefined, 'output'] as const) {
+      const stub = standStub(async () => standIn(standLog()));
+      const commands = stub.stub.commands!.map((c) => (c.id === 'stand.info' && effect ? { ...c, effect } : c));
+      plugin = await testStructPlugin({ extensions: [{ ...stub, stub: { ...stub.stub, commands } }] });
+      const seen: string[] = [];
+      const sub = plugin.commands.outcomes.subscribe((o) => seen.push(`${o.command.id}:${o.kind}`));
+      const opened = plugin.commands.open('stand.info');
+      if (opened.kind !== 'loading') throw new Error(opened.kind);
+      const then = await opened.result;
+      if (then.kind !== 'ran') throw new Error(then.kind);
+      expect(await then.result).toMatchObject({ data: { value: 0 } });
+      sub.unsubscribe();
+      expect(seen).toEqual(['stand.info:done']);
+      await plugin.dispose();
+      plugin = undefined;
+    }
+  });
+
+  it('a stub that does not say what it takes: its first pick asks as its second, a run’s args are checked', async () => {
+    const make = () => {
+      const stub = standStub(async () => standIn(standLog()));
+      const commands = stub.stub.commands!.map(({ params: _p, effect: _e, ...c }) => c);
+      return testStructPlugin({ extensions: [{ ...stub, stub: { ...stub.stub, commands } }] });
     };
-    plugin = await testStructPlugin({ extensions: [declared] });
-    const seen: string[] = [];
-    const sub = plugin.commands.outcomes.subscribe((o) => seen.push(`${o.command.id}:${o.kind}`));
-    const opened = plugin.commands.open('stand.info');
-    expect(opened.kind).toBe('ran');
-    if (opened.kind === 'ran') expect(await opened.result).toMatchObject({ data: { value: 0 } });
-    sub.unsubscribe();
-    expect(seen).toEqual(['stand.info:done']);
+    plugin = await make();
+    const entry = () => plugin!.commands.catalogue().find((c) => c.id === 'stand.set');
+    expect(entry()).toMatchObject({ unloaded: true, arguments: [] });
+    const opened = plugin.commands.open('stand.set');
+    expect(opened.kind).toBe('loading');
+    if (opened.kind === 'loading') expect((await opened.result).kind).toBe('form');
+    expect(plugin.commands.open('stand.set').kind).toBe('form');
+    expect(entry()).toMatchObject({ arguments: [{ name: 'value', kind: 'number' }] });
+    await plugin.dispose();
+    plugin = await make();
+    expect(await plugin.commands.run('stand.set', { value: 'four' } as never)).toMatchObject({ code: 'invalid' });
   });
 
   it('a cancel while a stub command’s part loads reaches it: nothing runs once it lands', async () => {
@@ -299,12 +316,12 @@ describe('lazy extensions', () => {
     const sub = plugin.commands.outcomes.subscribe((o) => seen.push(`${o.command.id}:${o.kind}`));
     const run = plugin.commands.run('stand.set', { value: 5 });
     await until(() => g.calls.length > 0);
-    // the menu's path: the stub's own run, cancelled by the manager
+    // the menu's path: its form's run, cancelled by the manager
     const opened = plugin.commands.open('stand.set', { values: { value: 6 } });
     expect(opened.kind).toBe('form');
     if (opened.kind !== 'form') return;
     const confirming = opened.invocation.confirm();
-    await until(() => plugin!.commands.runs.value.some((r) => r.command.id === 'stand.set'));
+    await until(() => opened.invocation.state.value.status === 'running');
     expect(plugin.commands.cancel()).toBe(true);
     g.calls[0].resolve(ext);
     await confirming;

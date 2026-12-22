@@ -35,11 +35,14 @@ interface Setup {
   /** Opens this command's sentence first, with these values. */
   open?: [id: string, values?: CommandValues, tail?: string];
   menu?: Partial<Omit<CommandMenuProps, 'manager' | 'onClose'>>;
+  /** With a command whose part is not loaded (`stub`). */
+  stub?: boolean;
 }
 
 /** The menu over a stage; it reopens from a button once closed, and the stage logs what ran. */
 function Stage(props: Setup) {
   const { manager, log } = sampleManager({ loaded: props.loaded ?? true });
+  if (props.stub) manager.register([stub()]);
   const open = state(true);
   const start = () => {
     if (props.open)
@@ -147,10 +150,16 @@ export const ValuesAsRows = make({ menu: { initial: 'download sample archive' } 
  */
 export const OpenedForAnItem = make({ menu: { group: 'strand', values: { strand: 'B' } } });
 
+/**
+ * A command whose part is not loaded and that does not say what it takes ("Show the envelope"): picked, the menu says that
+ * it loads (a second here), then asks, as the next pick does at once.
+ */
+export const NotLoaded = make({ stub: true, menu: { initial: 'envelope' } });
+
 /** Opened for one command from elsewhere: Esc closes the menu. */
 export const Direct = make({ open: ['file.download'], menu: { direct: true } });
 
-/** Buttons by command id: the tooltip with the key; disabled with the reason; a label or the icon alone. */
+/** Buttons by command id: the tooltip with the key; disabled with the reason; a label or the icon alone; a toggle's pressed while on. */
 export const CommandButtons: StoryObj = {
   render: () =>
     story(() => {
@@ -164,6 +173,7 @@ export const CommandButtons: StoryObj = {
           <CommandButton manager={manager} command="edit.remove" label />
           <CommandButton manager={manager} command="file.open" />
           <CommandButton manager={manager} command="view.reset" size="sm" variant="ghost" />
+          <CommandButton manager={manager} command="view.grid" label />
           <button
             type="button"
             class="msui-control"

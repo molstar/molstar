@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { isState } from '@molstar/core/reactive';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defaultPlugin, load1cbs, mountViewer } from './fixture.js';
@@ -42,4 +43,16 @@ it('what plays or shows elsewhere is off until it does; a command that does some
   for (const id of ['view.fullscreen', 'view.xr', 'snapshot.toggle-play', 'audio.toggle'])
     expect(on(id), id).toBe(false);
   expect(on('camera.reset')).toBeUndefined();
+});
+
+it('each is a state an open menu follows, the same at each reading', () => {
+  const ctx = {} as never;
+  const toggles = plugin.commands.commands.value.filter((c) => c.on);
+  expect(toggles.length).toBeGreaterThan(7);
+  for (const c of toggles) {
+    if (c.id === 'view.xr') continue; // none without an XR host: a plain `false`
+    const state = c.on!(ctx);
+    expect(isState(state), c.id).toBe(true);
+    expect(c.on!(ctx), c.id).toBe(state);
+  }
 });

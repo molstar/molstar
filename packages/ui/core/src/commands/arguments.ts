@@ -39,7 +39,7 @@ export interface ArgsStart {
 /**
  * What a command starts with: its `defaults`, then what is offered, then what is given; a value left `undefined` is not
  * given. A default or an offered value that does not fit is left out, as nobody asked for it by name. Without params
- * there is nothing to check by: the values are taken as they are.
+ * there is nothing to check by: the values are taken as they are (the manager offers it its groups' only, §2.5).
  */
 export function startArgs<Ctx>(command: CommandDefinition<Ctx>, source: StartSource<Ctx>): ArgsStart {
   const set = (values: object | undefined) => Object.entries(values ?? {}).filter(([, v]) => v !== undefined);

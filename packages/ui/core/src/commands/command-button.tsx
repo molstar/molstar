@@ -6,9 +6,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { ariaKeyShortcut, formatChord } from '../keys/keys.js';
 import type { CommandManager } from './manager.js';
+import { onRefused } from './refused.js';
+import { followOn } from './toggle.js';
 import type { CommandArgs, CommandDefinition } from './types.js';
 import { type Child, onCleanup, Show } from '../dom/index.js';
 import { Icon } from '../components/icon/icon.js';
@@ -17,7 +19,7 @@ import { Button, type ButtonProps } from '../components/button/button.js';
 /**
  * A button that runs a command by id (commands §7): its icon, its title and key (after the keymap) in the tooltip,
  * greyed with the reason while it cannot run (`when`), gone while no such command is registered (an override removed
- * it). It opens the command through the manager: one without params runs, one with params opens its invocation (the
+ * it), pressed while what it turns is on (commands §2.6). It opens the command through the manager: one without params runs, one with params opens its invocation (the
  * host shows it in the command menu).
  */
 export function CommandButton(
@@ -54,6 +56,8 @@ export function CommandButton(
           },
           (a, b) => a.blocked === b.blocked && a.tip === b.tip && a.keys === b.keys,
         );
+        const on = new State(manager.on(c, props.values));
+        onCleanup(followOn(c, manager.context, props.values, (v) => on.set(v)));
         // The tooltip is the reason or the title with its key; the accessible name is the title alone (when there is
         // no label to name it), the reason its description, the key `aria-keyshortcuts`.
         const name = props.label === undefined ? c.title.replace(/…$/, '') : undefined;
@@ -69,12 +73,13 @@ export function CommandButton(
             aria-description={derive(look, (s) => s.blocked)}
             aria-keyshortcuts={derive(look, (s) => s.keys)}
             disabled={derive(look, (s) => !!s.blocked)}
+            {...(c.on ? { pressed: on } : {})}
             onClick={() => {
               const r = manager.open(c.id, {
                 ...(props.values ? { values: props.values } : {}),
                 ...(props.onBlocked ? { shows: true } : {}),
               });
-              if (r.kind === 'blocked') props.onBlocked?.(r.reason);
+              onRefused(r, (reason) => props.onBlocked?.(reason));
             }}
           >
             {props.label === true ? c.title : props.label}

@@ -147,6 +147,11 @@ export class CommandMenuModel {
       const r = this.commands.open(request.command, request.values ? { values: request.values } : {});
       if (r.kind === 'blocked') return { ok: false, reason: r.reason };
       if (r.kind === 'ran') return { ok: true };
+      if (r.kind === 'loading') {
+        // its part loads first (ui's commands §4.2.1): its form shows once it asks; opened elsewhere meanwhile, it does not
+        void r.result.then((then) => then.kind === 'form' && this.#opened.set({ direct: true, ...anchor }));
+        return { ok: true };
+      }
       this.#opened.set({ direct: true, ...anchor });
       return { ok: true };
     }

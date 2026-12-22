@@ -24,6 +24,7 @@ import {
 import { isFolded } from '../folds.js';
 import { shellCommands } from '../shell-commands.js';
 import { DefaultShellLabels } from '../shell-labels.js';
+import { isOn } from '../../commands/toggle.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -702,9 +703,9 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     const s = undoing();
     for (const id of ['view.expand', 'view.toggle-rail']) {
       const c = shellCommands(s).find((x) => x.id === id)!;
-      const before = c.on!(undefined);
+      const before = isOn(c, undefined);
       c.run({}, undefined, new AbortController().signal);
-      expect(c.on!(undefined), id).toBe(!before);
+      expect(isOn(c, undefined), id).toBe(!before);
     }
   });
 

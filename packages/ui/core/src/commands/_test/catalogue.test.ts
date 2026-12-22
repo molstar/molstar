@@ -106,8 +106,20 @@ describe('the catalogue (commands §4.9)', () => {
               ramp: [{ name: 'steps', label: 'Steps', kind: 'number', value: 3 }],
             },
           },
-          { name: 'file', label: 'File', kind: 'file' },
-          { name: 'data', label: 'Data', kind: 'value', hidden: true },
+          {
+            name: 'file',
+            label: 'File',
+            kind: 'file',
+            required: true,
+            note: 'A file: given by code that has it, not as data.',
+          },
+          {
+            name: 'data',
+            label: 'Data',
+            kind: 'value',
+            hidden: true,
+            note: 'Any value the command knows: its description says which.',
+          },
         ],
       },
       {
@@ -150,6 +162,58 @@ describe('the catalogue (commands §4.9)', () => {
       ['draw.mark', 'no', 0, undefined],
       ['b', undefined, 0, undefined],
     ]);
+  });
+
+  it('every kind of param says how to give it', () => {
+    const color = PD.ColorList({ kind: 'set', colors: [0xff0000, 0x00ff00] as never });
+    const { manager } = setup([
+      {
+        ...mark,
+        when: undefined,
+        defaults: undefined,
+        fields: {},
+        params: () => ({
+          name: PD.Text(''),
+          size: PD.Conditioned(
+            2,
+            { fixed: PD.Numeric(2), named: PD.Text('') } as never,
+            (v: unknown) => (typeof v === 'number' ? 'fixed' : 'named') as never,
+            () => 1 as never,
+          ) as PD.Any,
+          same: PD.Converted(
+            (v: number) => v,
+            (v: number) => v,
+            PD.Numeric(4, { min: 1, max: 9 }),
+          ) as PD.Any,
+          other: PD.Converted(
+            (v: number) => `${v}`,
+            (v: string) => +v,
+            PD.Text('4'),
+          ) as PD.Any,
+          at: PD.ValueRef(
+            () => [],
+            () => undefined,
+          ) as PD.Any,
+          colors: color,
+          how: PD.MappedStatic('one', { one: PD.Numeric(1, { min: 0, max: 5 }), many: PD.Group({ n: PD.Numeric(2) }) }),
+        }),
+      },
+    ]);
+    const [entry] = manager.catalogue();
+    expect(JSON.parse(JSON.stringify(entry))).toEqual(entry);
+    const by = Object.fromEntries(entry.arguments.map((a) => [a.name, a]));
+    expect(by.name).toEqual({ name: 'name', label: 'Name', kind: 'text', required: true });
+    expect(by.size.variants).toMatchObject({ fixed: { kind: 'number', value: 2 }, named: { kind: 'text' } });
+    expect(by.same).toMatchObject({ kind: 'number', value: 4, min: 1, max: 9 });
+    expect(by.other).toMatchObject({ kind: 'converted', note: expect.any(String) });
+    expect(by.at).toMatchObject({ required: true, arguments: [{ name: 'ref', kind: 'text' }] });
+    expect(by.colors.arguments!.map((a) => a.name)).toEqual(['kind', 'colors']);
+    expect(by.how.variants).toMatchObject({ one: { kind: 'number', min: 0, max: 5 }, many: [{ name: 'n' }] });
+  });
+
+  it('a toggle is on for the values its `when` is asked with', () => {
+    const { manager } = setup([{ ...mark, on: (_c, given) => given?.item === 'ref:a' }]);
+    expect(manager.catalogue()[0].on).toBe(true);
   });
 
   it('making it changes no state', () => {

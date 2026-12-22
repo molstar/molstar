@@ -43,7 +43,6 @@ import type { ImageResult } from './features/export/plan.js';
 import { StructTargetReader } from './selection/reader.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import type { ExtensionHost, ExtensionHostPorts } from './extensions/host.js';
-import { runLoadingStubs } from './extensions/stub-run.js';
 import { previewPort } from './features/look/preview-port.js';
 import type { ExtensionInfo } from './extensions/types.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
@@ -255,10 +254,6 @@ export async function createStructPlugin(
     const group = manager.group.bind(manager);
     manager.group = (label, fn, hooks, options = {}) =>
       group(label, fn, hooks, { ...options, scope: options.scope ?? { origin: options.origin ?? 'person' } });
-    // A stub command's run loads its extension first, then runs (plugin › Extensions › Lazy): one outcome, the loaded
-    // command's. The stub's own definition replays the same way for what runs it from inside (keys, the menu, a group).
-    const run = manager.run.bind(manager);
-    manager.run = runLoadingStubs(manager, context, () => extHost);
     const commands = manager as unknown as StructCommandManager;
     // Generated commands (plugin › Commands › Generated): an owner's override applied as each is made; their groups
     // join the parts' in the menu's groups.
@@ -503,7 +498,6 @@ export async function createStructPlugin(
         ext,
         commands,
         list: extensionList,
-        run: (id, args, o) => run(id, args, o),
         patch,
         define: (command, owner) => {
           const def = patch(command, owner);

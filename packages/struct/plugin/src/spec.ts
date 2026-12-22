@@ -311,8 +311,8 @@ export interface LazyStructExtension {
   readonly stub: {
     /**
      * Its commands, whole but their runs (ui's commands §4.2.1): found, keyed, asked for and judged before it loads as
-     * after. With an `effect` the first run is the loaded command's own, in its lane (one outcome); `params` open the
-     * menu's form and check a host's args.
+     * after. Without `params` it does not say what it takes: picked, its part loads before it asks. An `effect` declared
+     * must be the loaded command's.
      */
     readonly commands?: readonly (Omit<StructCommand, 'run' | 'dryRun' | 'effect'> &
       Partial<Pick<StructCommand, 'effect'>>)[];

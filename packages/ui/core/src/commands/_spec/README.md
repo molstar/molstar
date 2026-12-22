@@ -138,17 +138,22 @@ script, a preview.
 - **`readFormats`**: a text a format reads becomes what the format makes of it (an item's name its ref).
 - **`completeArgs`**: the params' defaults under the values, part by part (a group given one value keeps the rest, a
   mapped option its own), optional ones left out unless given.
-- A command without `params` gets the values as they are.
+- A command without `params` gets what is given to it as it is, and its groups' shared values (its group says that its
+  commands take them); what is offered besides fits nothing of it, so it is left out.
 - Why one place: a button and a script that name the same values get the same run, and an app keeps no store of its own
   to carry them.
 
 ### 2.6 A toggle's state
 
-`on?(ctx, given?)`: whether what the command turns is on now, for the values it would run with;
-`manager.on(command, given?)` reads it (a throw reads as none), and every listing carries it (`CommandMatch.on`). The
-menu's row has a check after its title and `aria-checked` (§5.1). Undefined: the command has no state (it does something
-each time). Why on the command: its button, its row and a program say the same of it, and none keeps a copy; why not in
-the title ("Hide the legends"): a title that turns is not found by the word a person knows.
+`on?(ctx, given?)`: whether what the command turns is on now, for the values it would run with: the state it lives in
+(the same at each reading, never made there), or a plain value, which only a change of the context reads again.
+`manager.on(command, given?)` reads it (a throw reads as none), and every listing carries it (`CommandMatch.on`). **What
+shows it follows it** (`followOn`), while it is shown: the menu's row has a check after its title and `aria-checked`
+(§5.1), `CommandButton` is pressed (`aria-pressed`). A row not drawn and a closed menu follow nothing. Why a state: what
+a command turns changes without the context (a shell's, a player's), and a check in an open menu must not go stale.
+Undefined: the command has no state (it does something each time). Why on the command: its button, its row and a program
+say the same of it, and none keeps a copy; why not in the title ("Hide the legends"): a title that turns is not found by
+the word a person knows.
 
 ## 3. The invocation
 
@@ -273,8 +278,19 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 
 - **The rule for every part not loaded**: it registers stubs, each the whole definition but the run. So a command is
   found, keyed, asked for, greyed with its reason and told by the catalogue before its part loads as after, and only a
-  run loads it. A stub that leaves something out (its `params`) says less until then. Why: what is not listed is not
-  there, to a person and to a program.
+  run loads it. Why: what is not listed is not there, to a person and to a program.
+- **`load`** on a definition: its part is not loaded; it loads it, and is gone from the command once that is whole.
+  **Every way in waits for it, then goes on with the whole command** through the one way of §2.5 (the defaults, what is
+  offered, the checks), so the first pick does what the second does: a `run`; a form's run (its `when` and `check` asked
+  again, the whole command's); one outcome, whichever. What the stub refuses already (`when`, its declared params) loads
+  nothing.
+- **A stub without `params` does not say what it takes**: `open` gives `loading` with the `result` to come (`form`,
+  `ran`, `blocked`), as its part loads before it is opened. The menu stays and says that it loads. The last one picked
+  is waited for: `close`, `cancel` or another form drops it (`cancelled`, nothing opens). The catalogue tells it
+  `unloaded`, and `manager.load(id)` loads the part, so a program asks again (§4.9). Why not run at once: the first pick
+  would do something else than the next.
+- **A part that does not load** is the run's failure (`failed`, `detail.code` the loader's), told to a person as any
+  refusal (§4.10).
 - **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
   loads again. `make(chunk)` gives the runs once.
 - **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed` (each waiting run's error
@@ -286,14 +302,16 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 
 ### 4.3 Query
 
-`query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases, by
-how well the text's words fit, text §1: the title itself first, then its tier, then its score within it; of those that
-fit alike, a title before another name, then by priority, then categories together, then in the order registered;
-letters scattered over a title only when nothing fits better), `direct` (an alias followed by more text: that command
-with the rest as its `tail`; the longest alias, one that can run first; none while the text is still the start of a
-title or alias). A preset is listed only when the text says more than the command alone. A blocked direct match lists
-what the whole text matches after it.
+`query(text, offered?, group?)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and
+the aliases, by how well the text's words fit, text §1: the title itself first, then its tier, then its score within it;
+of those that fit alike, a title before another name, then by priority, then categories together, then in the order
+registered; letters scattered over a title only when nothing fits better), `direct` (an alias followed by more text:
+that command with the rest as its `tail`; the longest alias, one that can run first; none while the text is still the
+start of a title or alias). A preset is listed only when the text says more than the command alone. A blocked direct
+match lists what the whole text matches after it.
 
+- **In a `group`** the search is over its commands alone, at any depth, as if there were no other: what is left out as a
+  worse fit is compared inside it. Why: a better fit elsewhere is no reason to say that nothing matches here.
 - **A preset's title** (`rowTitle`) follows its command's ("Download sample from Model DB"), or stands by itself
   (`alone`: "Side view" of "Set the camera"); either way both are searched, so the command's words still find it. Why: a
   way in may have a name of its own, and its command's before it reads as noise.
@@ -314,13 +332,13 @@ what the whole text matches after it.
 ### 4.4 Open, close, cancel
 
 `open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params: with the preset's or the
-given values over its defaults and its groups' shared ones, as a host's run, §4.6), or `blocked` with a reason (the open
-invocation running; a lane command while the lane is busy, "X is still running.", §4.7; `when`, an unknown preset,
-params that throw). A person sees the lane busy; a host's `run` waits in it. A form opened while the lane was free and
-confirmed after a lane run started waits for its turn (`onRun` returns the turn; its status stays `running`). `close()`
-(false while its run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open invocation's, else
-the one holding the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7), `outcomes`,
-`recents`.
+given values over its defaults and its groups' shared ones, as a host's run, §4.6), `loading` (a stub that does not say
+what it takes, §4.2.1), or `blocked` with a reason (the open invocation running; a lane command while the lane is busy,
+"X is still running.", §4.7; `when`, an unknown preset, params that throw). A person sees the lane busy; a host's `run`
+waits in it. A form opened while the lane was free and confirmed after a lane run started waits for its turn (`onRun`
+returns the turn; its status stays `running`). `close()` (false while its run is in flight, queued or not),
+`cancel(id?)` (the run with that id, else the open invocation's, else the one holding the lane), `running` (the run
+holding the lane), `runs` (every run in flight, §4.7), `outcomes`, `recents`.
 
 ### 4.5 Browsing
 
@@ -478,14 +496,17 @@ the host and an agent reach it.
 
 `catalogue(ctx?)`: every command as plain JSON (`CatalogueEntry`), listed or not, in the order registered: `id`,
 `title`, `description` (its sentence), `category`, `effect`, `asks` (§2.1), `arguments`, `on` (§2.6), `reason` (why it
-cannot run now), `listed`.
+cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `load(id)`, then ask again, §4.2.1).
 
 - **An argument** (`CatalogueArgument`): `name`, `label`, `description`, `kind` (the param's type), `value` (what a run
   left without it uses: the start of §2.5, else its default), `optional`, `hidden`, `format`, and what its type adds:
-  `options`, a range, a group's or a list item's own `arguments`, a mapped one's `variants` by name. What is no data (a
-  file, a function) has no `value`.
+  `options`, a range, a group's or a list item's own `arguments`, a mapped or conditioned one's `variants` by name.
+  `required`: it has no default to go on (an empty text, a reference to nothing), and then no `value`. **`note`**: what
+  the kind does not say, how to give it (a list of colors, a reference, an expression) or why it cannot be given as data
+  (a file). So every argument can be filled, or says why not.
 - **Making it changes no state**: nothing opens, runs, previews, loads or enters the recents. Lists of commands made
   from data are made first, as a search makes them (§4.2); a part not loaded is told by its stubs (§4.2.1).
+- **It builds every command's params**: for a program that asks, once a question; no view calls it.
 - A command whose `params` or `when` throws is told with the error as its reason; one whose `on` throws has no `on`.
 - Why one list: an assistant, a script and a page elsewhere each need what can be run, with what, and whether now; a
   list of one's own disagrees with the menu the day after. Why data: it crosses to a model or another window as it is.
@@ -494,8 +515,9 @@ cannot run now), `listed`.
 
 - **A person's run is always told on `outcomes`**, once, whatever started it: the menu, a key, a button, or a view's own
   `run` or `group` with `origin: 'person'`; however it ended: `done`, `failed`, `cancelled`, `blocked`, one refused
-  before it started included (`failed` with its `code`, `invalid` or `not-found`, for values that do not fit). Why: a
-  press that does nothing and says nothing is a fault, and which control was pressed is no reason for silence.
+  before it started included (`failed` with its `code`: `invalid` or `not-found` for values that do not fit, `failed`
+  for a part that did not load). A view that runs one says what it did, never why it was refused: that is told already.
+  Why: a press that does nothing and says nothing is a fault, and which control was pressed is no reason for silence.
 - **A host's or a script's run is not**: its outcome is what the call returns, and only that. Why: who asked is there to
   read it; a page that runs a hundred commands is not a hundred messages to the person.
 - **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row, a button with `onBlocked`), so a

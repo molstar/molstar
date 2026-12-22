@@ -10,7 +10,8 @@
 
 import { derive, KeyedSelector, type ReadonlyState } from '@molstar/core/reactive';
 import { formatChord } from '../../keys/keys.js';
-import type { CommandManager } from '../manager.js';
+import type { CommandInvocation } from '../invocation.js';
+import type { CommandManager, OpenResult } from '../manager.js';
 import { fitOf } from '../../text/match.js';
 import type { CommandMatch } from '../query.js';
 import type { CommandArgs, CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../types.js';
@@ -195,6 +196,22 @@ export function ListMode(
     group.set(id);
     setText('');
   };
+  /**
+   * What came of a pick: refused, the reason; running, the menu closes; asking, its sentence shows (the shell's). While
+   * the command's part loads the menu stays and says so (commands §4.2.1): closed meanwhile, nothing opens.
+   */
+  let loading: object | undefined;
+  const opened = (r: OpenResult<any>, asks?: (form: CommandInvocation<any>) => void) => {
+    loading = r;
+    if (r.kind === 'blocked') message.set(r.reason);
+    else if (r.kind === 'ran') props.onClose();
+    else if (r.kind === 'form') asks?.(r.invocation);
+    else {
+      message.set('Loading…');
+      // picked something else meanwhile: that says what came of it
+      void r.result.then((then) => loading === r && opened(then, asks));
+    }
+  };
   const ask = () => {
     const assistant = props.assistant;
     if (!assistant) return;
@@ -210,8 +227,7 @@ export function ListMode(
       props.onPropose(words);
       // Proposed: the sentence opens filled in, and nothing runs until Enter.
       const r = manager.open(proposal.command, { ...offer, ...(proposal.tail ? { tail: proposal.tail } : {}) });
-      if (r.kind === 'blocked') message.set(r.reason);
-      else if (r.kind === 'ran') props.onClose();
+      opened(r);
       return;
     }
     assistant.ask(words);
@@ -233,10 +249,8 @@ export function ListMode(
       ...(row.tail ? { tail: row.tail } : {}),
       ...(row.match.preset ? { preset: row.match.preset.id } : {}),
     });
-    if (r.kind === 'blocked') message.set(r.reason);
-    else if (r.kind === 'ran') props.onClose();
     // a value's row (`listValues`) runs the command when nothing required is left, else its form is open with it
-    else if (row.match.preset?.joined) void r.invocation.enter();
+    opened(r, (form) => row.match.preset?.joined && void form.enter());
   };
   // Anchored to a group's button, the menu stays in that group (commands §5.1).
   const floor = props.placement === 'anchored' ? props.group : undefined;
@@ -388,6 +402,7 @@ export function ListMode(
                 path={relativePath(manager, row.match.command.group, group.value)}
                 inGroup={group.value !== undefined || !query.value.trim()}
                 query={query}
+                {...(props.values ? { offered: props.values } : {})}
               />
             );
           }}
@@ -497,9 +512,8 @@ function listRows(
     return out;
   }
   // Searching: everything at any depth (inside a group, its subtree), a direct alias first, then matching groups.
-  const q = manager.query(t, offered);
-  const within = (m: CommandMatch<any>) => g === undefined || manager.inGroup(m.command, g);
-  if (q.direct && within(q.direct)) add({ kind: 'match', match: q.direct, tail: q.direct.tail, index: 0 });
+  const q = manager.query(t, offered, g);
+  if (q.direct) add({ kind: 'match', match: q.direct, tail: q.direct.tail, index: 0 });
   for (const gr of manager.groups.value) {
     // by scattered letters only when nothing else is found (text §1)
     const fit = gr.id === g ? undefined : fitOf(gr.title, t);
@@ -507,8 +521,7 @@ function listRows(
     if (g !== undefined && !manager.groupPath(gr.id).some((x) => x.id === g)) continue;
     add({ kind: 'group', group: gr, index: 0 });
   }
-  for (const m of q.matches)
-    if (m.command !== q.direct?.command && within(m)) add({ kind: 'match', match: m, index: 0 });
+  for (const m of q.matches) if (m.command !== q.direct?.command) add({ kind: 'match', match: m, index: 0 });
   return out;
 }
 
@@ -632,7 +645,9 @@ function helpPrefix(props: CommandMenuProps, type: (text: string) => void): Comm
           icon: c.icon ?? 'keyboard',
           run: () => {
             const r = props.manager.open(c.id, props.values ? { offered: props.values } : {});
-            return r.kind === 'form';
+            // still loading: the menu stays for what it asks, and goes when it runs
+            if (r.kind === 'loading') void r.result.then((then) => then.kind === 'ran' && props.onClose());
+            return r.kind === 'form' || r.kind === 'loading';
           },
         });
       }

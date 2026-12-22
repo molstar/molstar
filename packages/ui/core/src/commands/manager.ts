@@ -23,6 +23,7 @@ import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGrou
 import { type CommandRun, inLane, type RunEntry, RunQueue, waitTurn } from './run-queue.js';
 import { Transactions } from './transactions.js';
 import { refusalOf } from './validate.js';
+import { isOn } from './toggle.js';
 import type {
   CommandArgs,
   CommandAssistant,
@@ -86,7 +87,12 @@ export interface OpenOptions {
 export type OpenResult<Ctx> =
   | { kind: 'form'; invocation: CommandInvocation<Ctx> }
   | { kind: 'ran'; result: Promise<CommandResult | undefined> }
-  | { kind: 'blocked'; reason: string };
+  | { kind: 'blocked'; reason: string }
+  /** A stub that does not say what it takes: its part loads, then it is opened (commands §4.2.1), as `result` says. */
+  | { kind: 'loading'; result: Promise<OpenedResult<Ctx>> };
+
+/** What came of an open once nothing loads. */
+export type OpenedResult<Ctx> = Exclude<OpenResult<Ctx>, { kind: 'loading' }>;
 
 /** Who a settled run reports to: its command and the registration it ran under. */
 type Reporter<Ctx> = Pick<RunEntry<Ctx>, 'command' | 'owner'>;
@@ -96,6 +102,8 @@ const titleOf = <Ctx>(c: CommandDefinition<Ctx>) => c.title.replace(/…$/, '');
 type Failure = Extract<RunOutcome, { ok: false }>;
 /** Whether `outcomes` tells of a run: a person's (commands §4.10). */
 const isTold = (o: CommandRunOptions) => o.origin === 'person' && !o.quiet && !o.dryRun;
+/** Whether the definition says what the command takes: not a stub without `params` (commands §4.2.1). */
+const saysAll = (c: CommandDefinition<any>) => !c.load || !!c.params;
 const aborted: Failure = { ok: false, code: 'aborted', message: 'Aborted.' };
 
 /** A run's throw as a failure: its message, its `code` and `data`, and its `hint` and `field` when it carries them. */
@@ -288,39 +296,32 @@ export class CommandManager<Ctx> extends ReactiveModel {
     }
   }
 
-  /** Its `when`'s refusal with its `detail` (commands §4.6), or the error it threw. */
   /** A toggle's state now (commands §2.6); undefined for a command that has none, or whose `on` threw. */
   on(command: CommandDefinition<Ctx>, given?: CommandArgs): boolean | undefined {
-    try {
-      return command.on?.(this.#options.context.value, given);
-    } catch {
-      return undefined;
-    }
+    return isOn(command, this.#options.context.value, given);
   }
 
   /**
    * Every command as data (commands §4.9), listed or not, in the order registered: what an assistant, a script or a
    * page elsewhere can run by id, with what each takes and whether it can run now. `ctx`: judged in it instead of the
-   * manager's. Nothing opens, runs, loads or is remembered by it. A command that throws is told without what threw.
+   * manager's. Nothing opens, runs, loads or is remembered by it. A command that throws is told without what threw. It
+   * builds every command's params: for a program that asks, never for a view.
    */
   catalogue(ctx: Ctx = this.#options.context.value): CatalogueEntry[] {
     this.#registry.fresh();
     return this.#registry.commands.value.map((command) => {
       let args: readonly CatalogueArgument[] = [];
       let reason: string | undefined;
-      let on: boolean | undefined;
+      let given: CommandArgs | undefined;
       try {
         const { params, values } = startArgs(command, { ctx, offered: this.#sharedFor(command) });
+        given = values;
         if (params) args = describeParams(params, values, command.fields);
         reason = refusalOf(command.when?.(ctx, values))?.message;
       } catch (e) {
         reason = errorMessage(e);
       }
-      try {
-        on = command.on?.(ctx);
-      } catch {
-        // no state to tell
-      }
+      const on = isOn(command, ctx, given);
       return {
         id: command.id,
         title: command.title,
@@ -329,6 +330,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
         effect: effectOf(command),
         asks: !runsAtOnce(command),
         arguments: args,
+        ...(saysAll(command) ? {} : { unloaded: true as const }),
         ...(on === undefined ? {} : { on }),
         ...(reason ? { reason } : {}),
         listed: isListed(command),
@@ -336,6 +338,30 @@ export class CommandManager<Ctx> extends ReactiveModel {
     });
   }
 
+  /**
+   * Loads the part a command comes from (commands §4.2.1), if it is not: `catalogue` then tells what the command takes.
+   * Never throws.
+   */
+  async load(id: string): Promise<{ ok: true } | Failure> {
+    const command = this.get(id);
+    if (!command) return { ok: false, code: 'not-found', message: `No command "${id}".` };
+    return (await this.#load(command)) ?? { ok: true };
+  }
+
+  /** Why a stub's part did not load; none once it is there, the command whole. */
+  async #load(command: CommandDefinition<Ctx>): Promise<Failure | undefined> {
+    if (!command.load) return undefined;
+    try {
+      await command.load();
+    } catch (e) {
+      return failure(e);
+    }
+    // loaded, it says no more that it loads; gone meanwhile (its owner removed), there is nothing to run
+    if (this.get(command.id) === command && !('load' in command && command.load)) return undefined;
+    return { ok: false, code: 'failed', message: `${titleOf(command)} did not load.` };
+  }
+
+  /** Its `when`'s refusal with its `detail` (commands §4.6), or the error it threw. */
   #refusal(command: CommandDefinition<Ctx>, given?: CommandArgs): ReturnType<typeof refusalOf> {
     try {
       return refusalOf(command.when?.(this.#options.context.value, given));
@@ -384,18 +410,21 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return out;
   }
 
-  /** What a command is offered: its groups' shared values, and what the caller offers over them. */
+  /**
+   * What a command is offered: its groups' shared values, and what the caller offers over them; not to one that takes no
+   * `params` (commands §2.5): nothing says that it knows them.
+   */
   #offeredTo(command: CommandDefinition<Ctx>, offered: CommandArgs | undefined): CommandArgs {
-    return { ...this.#sharedFor(command), ...offered };
+    return { ...this.#sharedFor(command), ...(command.params ? offered : undefined) };
   }
 
   // --- Finding (commands §4.3) ----------------------------------------------------------------------
 
   /**
    * What the typed text matches: recent commands (nothing typed), matches with presets, a direct alias. `offered`: as
-   * for `children`.
+   * for `children`; `group`: among the commands in it, at any depth, as if there were no other.
    */
-  query(text: string, offered?: CommandArgs): CommandQuery<Ctx> {
+  query(text: string, offered?: CommandArgs, group?: string): CommandQuery<Ctx> {
     this.#registry.fresh();
     return queryCommands(this.#registry.commands.value, text, {
       recents: this.#recents.value,
@@ -403,6 +432,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
       match: (c, preset) => this.#match(c, preset, offered),
       presets: (c) => this.#presets(c),
       priority: (c) => this.priority(c),
+      ...(group === undefined ? {} : { within: (c) => this.inGroup(c, group) }),
     });
   }
 
@@ -485,7 +515,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   /**
    * Opens a command: its invocation, or its run at once when it does not ask (commands §2.1), each with the same
    * arguments (§2.5). Refused while the open invocation runs, for a lane command while the lane is busy (commands §4.7),
-   * and when the command cannot run: told to `outcomes` too (§4.10). Never throws.
+   * and when the command cannot run: told to `outcomes` too (§4.10). A stub that does not say what it takes is loaded
+   * first (§4.2.1). Never throws.
    */
   open(id: string, how: OpenOptions = {}): OpenResult<Ctx> {
     const command = this.get(id);
@@ -500,13 +531,17 @@ export class CommandManager<Ctx> extends ReactiveModel {
     const way = preset === undefined ? undefined : this.#presets(command).find((p) => p.id === preset);
     if (preset !== undefined && !way) return { kind: 'blocked', reason: `${command.title} has no "${preset}".` };
     const given = { ...way?.values, ...how.values };
-    const busy = this.#inFlight() ?? (inLane(effectOf(command)) ? this.#queue.laneHead : undefined);
+    // the lane is asked of a whole command: a stub loads beside it
+    const busy = this.#inFlight() ?? (saysAll(command) && inLane(effectOf(command)) ? this.#queue.laneHead : undefined);
     if (busy) return { kind: 'blocked', reason: `${titleOf(busy.command)} is still running.` };
     const blocked = this.blocked(command, { ...how.offered, ...given });
     if (blocked) return { kind: 'blocked', reason: blocked };
+    if (!saysAll(command)) return { kind: 'loading', result: this.#openLoaded(command, how) };
     this.#browser.end();
-    this.close();
+    this.#closeActive();
     if (runsAtOnce(command)) return { kind: 'ran', result: this.#runNow(command, given, how.offered) };
+    // one form at a time: what still loads to open one gives way
+    this.#dropLoading();
     const options = this.#options;
     let invocation: CommandInvocation<Ctx>;
     try {
@@ -521,12 +556,17 @@ export class CommandManager<Ctx> extends ReactiveModel {
         offered: this.#offeredTo(command, how.offered),
         given,
         onRun: (signal) => {
-          const first = this.#beforeRun(command);
+          const stub = command.load !== undefined;
+          const first = stub ? this.#loaded(command) : this.#beforeRun(command);
           if (!first) return enter(signal);
           return first.then(() => {
             if (signal.aborted) throw new Error('Aborted.');
-            const blocked = this.blocked(command, invocation.args());
+            const args = invocation.args();
+            const blocked = this.blocked(command, args);
             if (blocked) throw new Error(blocked);
+            // the loaded command's own check: the stub may have had none
+            const problem = stub ? refusalOf(command.check?.(args, options.context.value)) : undefined;
+            if (problem) throw new Error(problem.message);
             return enter(signal);
           });
         },
@@ -560,8 +600,45 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return { kind: 'form', invocation };
   }
 
-  /** Closes the open invocation. False while it runs: cancel it instead. */
+  /** What was picked and still loads (§4.2.1), the last: closing the menu, or another form, drops it. */
+  #loading: { dropped: boolean } | undefined;
+
+  #dropLoading(): void {
+    if (this.#loading) this.#loading.dropped = true;
+    this.#loading = undefined;
+  }
+
+  /** Loads the part, then opens the command, whole now, as any (§4.2.1): it asks, fills in and checks as it will next. */
+  async #openLoaded(command: CommandDefinition<Ctx>, how: OpenOptions): Promise<OpenedResult<Ctx>> {
+    this.#dropLoading();
+    const mine = { dropped: false };
+    this.#loading = mine;
+    const failed = await this.#load(command);
+    if (this.#loading === mine) this.#loading = undefined;
+    const refused = mine.dropped ? aborted : failed;
+    if (refused) {
+      this.#refused(command, refused, how.shows);
+      return { kind: 'blocked', reason: refused.message };
+    }
+    const r = this.#open(command, how) as OpenedResult<Ctx>;
+    if (r.kind === 'blocked') this.#refused(command, { code: 'blocked', message: r.reason }, how.shows);
+    return r;
+  }
+
+  /** Loads the part for a form's run, then waits for what waits before the whole command; rejects saying why not. */
+  async #loaded(command: CommandDefinition<Ctx>): Promise<void> {
+    const failed = await this.#load(command);
+    if (failed) throw new Error(failed.message);
+    await this.#beforeRun(command);
+  }
+
+  /** Closes the open invocation, and drops what still loads to open. False while it runs: cancel it instead. */
   close(): boolean {
+    this.#dropLoading();
+    return this.#closeActive();
+  }
+
+  #closeActive(): boolean {
     const active = this.#active.value;
     if (!active) return true;
     if (this.#inFlight()) return false;
@@ -578,8 +655,15 @@ export class CommandManager<Ctx> extends ReactiveModel {
     const entries = this.#queue.entries;
     const entry =
       id !== undefined ? entries.find((e) => e.id === id) : (this.#entryOf(this.#active.value) ?? this.#queue.laneHead);
-    // a form's run that still waits for the edits before it (commands §4.8) is not in the queue yet
-    if (!entry) return id === undefined && this.#inFlight()?.cancel() === true;
+    // a form's run that still waits for the edits before it (commands §4.8), or a pick for its part (§4.2.1), is not in
+    // the queue yet
+    if (!entry) {
+      if (id !== undefined) return false;
+      if (this.#inFlight()?.cancel()) return true;
+      const loading = this.#loading !== undefined;
+      this.#dropLoading();
+      return loading;
+    }
     this.#queue.cancelling(entry);
     entry.cancel();
     return true;
@@ -661,6 +745,19 @@ export class CommandManager<Ctx> extends ReactiveModel {
       return r;
     };
     if (signal?.aborted) return refuse(aborted);
+    if (command.load) {
+      // what the stub refuses already loads nothing (§4.2.1); then the whole command goes on as any
+      if (saysAll(command)) {
+        const early = this.#prepare(command, given, how.offered, this.#options.context.value);
+        if (!('args' in early)) return refuse(early);
+      } else {
+        const early = this.#refusal(command, given as CommandArgs);
+        if (early) return refuse({ ok: false, code: 'blocked', ...early });
+      }
+      const failed = await this.#load(command);
+      if (failed) return refuse(failed);
+      if (signal?.aborted) return refuse(aborted);
+    }
     const first = dryRun ? undefined : this.#beforeRun(command);
     if (first) await first;
     const ctx = this.#options.context.value;
@@ -800,9 +897,9 @@ export class CommandManager<Ctx> extends ReactiveModel {
       this.#pressedId = command.id;
     }
     const r = this.#open(command, {});
-    // A refusal is said at the press, not again at each repeat.
+    // A refusal is said at the press, not again at each repeat (one that loads first says its own).
     if (r.kind === 'blocked' && !e.repeat) this.#refused(command, { code: 'blocked', message: r.reason });
-    if (r.kind === 'ran' && repeats) {
+    if ((r.kind === 'ran' || r.kind === 'loading') && repeats) {
       this.#held.set(command.id, r.result);
       void r.result.finally(() => {
         if (this.#held.get(command.id) === r.result) this.#held.delete(command.id);
@@ -959,7 +1056,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
         ? { kind: 'cancelled', command }
         : code === 'blocked'
           ? { kind: 'blocked', command, message, ...open }
-          : { kind: 'failed', command, message, ...(code === 'failed' ? {} : { code }), ...open },
+          : { kind: 'failed', command, message, code, ...open },
     );
   }
 
@@ -999,6 +1096,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
   /** Retired for good: the open invocation closes, a run is cancelled, browsing ends, `outcomes` completes. */
   protected override onRetire(): void {
     this.transactions.retire();
+    this.#dropLoading();
     for (const entry of this.#queue.entries) {
       entry.cancel();
       this.#queue.remove(entry);

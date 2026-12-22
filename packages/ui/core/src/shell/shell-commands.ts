@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandDefinition, CommandResult, CommandRunOptions } from '../commands/types.js';
 import { findView, mainNode, placedViews, type Refusal } from './layout.js';
@@ -32,6 +33,7 @@ export function shellCommands<Ctx = unknown>(
   // manager's menu, palette and keys pass `origin: 'person'`), else the app (no origin: its own call).
   const by = (options: CommandRunOptions | undefined): 'person' | 'app' =>
     options?.origin === 'person' ? 'person' : 'app';
+  const maximized = derive(shell.maximized, (m) => !!m);
   // The layout commands (docking L1, Locks): the person's run is refused while the layout is locked; the app's runs.
   const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
   // What a refused layout operation says (a refusal's reason in the shell's words), and that nothing changed.
@@ -76,7 +78,7 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'maximize-2',
       alias: ['expand', 'focus mode'],
-      on: () => shell.expanded.value,
+      on: () => shell.expanded,
       run: () => {
         shell.toggleExpanded();
         return { message: shell.expanded.value ? t.expandedMessage : t.notExpandedMessage };
@@ -89,7 +91,7 @@ export function shellCommands<Ctx = unknown>(
       icon: 'fullscreen',
       alias: ['full screen'],
       when: () => shell.fullscreenAvailable.value,
-      on: () => shell.fullscreen.value,
+      on: () => shell.fullscreen,
       run: () => {
         shell.requestFullscreen();
         return {};
@@ -100,7 +102,7 @@ export function shellCommands<Ctx = unknown>(
       title: t.toggleRailTitle,
       category,
       icon: 'chevrons-right',
-      on: () => shell.railShown.value,
+      on: () => shell.railShown,
       run: () => {
         shell.toggleRail();
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
@@ -114,7 +116,7 @@ export function shellCommands<Ctx = unknown>(
       alias: ['maximize', 'zoom pane'],
       // Only with several panes (shell §2.1), or the active pane in a window.
       when: panes,
-      on: () => !!shell.maximized.value,
+      on: () => maximized,
       run: () => {
         shell.toggleMaximize(shell.activePane.value);
         return { message: shell.maximized.value ? t.maximizedMessage : t.allPanesMessage };

@@ -21,8 +21,13 @@ export interface CatalogueEntry {
   effect: CommandEffect;
   /** Picked in the menu, it asks for its arguments first (commands §2.1). */
   asks: boolean;
-  /** What `run` takes; none for a command that takes nothing or does not say. */
+  /** What `run` takes; none for a command that takes nothing, or is `unloaded`. */
   arguments: readonly CatalogueArgument[];
+  /**
+   * The part it comes from is not loaded and its stub does not say what it takes (commands §4.2.1): `manager.load(id)`,
+   * then ask the catalogue again. A run by id works before that too: it loads the part first.
+   */
+  unloaded?: true;
   /** A toggle's state; absent for a command that has none. */
   on?: boolean;
   /** Why it cannot run now; absent when it can. */
@@ -36,8 +41,18 @@ export interface CatalogueArgument {
   name: string;
   label: string;
   description?: string;
-  /** The param's type: `text`, `number`, `boolean`, `select`, `group`, `mapped`, … */
+  /**
+   * What it takes: `text`; `number`; `boolean`; `select` (one of `options`), `multi-select` (a list of them); `color` (a
+   * number, 0x000000–0xFFFFFF); `interval`, `vec3`, `mat4` (a list of 2, 3, 16 numbers); `line-graph` (a list of
+   * `[x, y]`); `url`; `group` (an object of its `arguments`); `object-list` (a list of such objects); `mapped`
+   * (`{ name, params }`, `variants` by name); `conditioned` (a value of one of its `variants`, as it is). Any other says
+   * in `note` how to give it.
+   */
   kind: string;
+  /** A run without it has nothing to go on: it has no default, or an empty one. */
+  required?: true;
+  /** What `kind` does not say: how to give it, or why it cannot be given as data. */
+  note?: string;
   /** What a run left without it uses; absent when there is none, or when it is no plain data. */
   value?: unknown;
   /** It may be left out and then stands for nothing (another argument's value is its default). */
@@ -53,8 +68,11 @@ export interface CatalogueArgument {
   step?: number;
   /** A group's own arguments, or one item's of a list. */
   arguments?: readonly CatalogueArgument[];
-  /** A `mapped` one's arguments by name (`{ name, params }`). */
-  variants?: Readonly<Record<string, readonly CatalogueArgument[]>>;
+  /**
+   * What each name of a `mapped` one takes as its `params`: an object of these arguments, or, for one that is no list,
+   * that value itself. Of a `conditioned` one: the value it takes in each case.
+   */
+  variants?: Readonly<Record<string, readonly CatalogueArgument[] | CatalogueArgument>>;
 }
 
 /** Params as data; `values`: what a run starts with, over their defaults. */
@@ -65,24 +83,120 @@ export function describeParams(
 ): CatalogueArgument[] {
   return Object.entries(params).map(([name, p]) => {
     const format = fields?.[name]?.format;
-    const value = plain(name in values ? values[name] : p.isOptional ? undefined : p.defaultValue);
-    return {
-      name,
-      label: p.label ?? nameToLabel(name),
-      ...(p.description ? { description: p.description } : {}),
-      kind: p.type,
-      ...(value !== undefined ? { value } : {}),
-      ...(p.isOptional ? { optional: true as const } : {}),
-      ...(p.isHidden ? { hidden: true as const } : {}),
-      ...(format ? { format } : {}),
-      ...shapeOf(p),
-    };
+    const starts = name in values ? values[name] : p.isOptional ? undefined : p.defaultValue;
+    return describeParam(name, p, starts, format ? { format } : {});
   });
 }
 
-/** What its type adds: the choices, the range, what is inside. */
-function shapeOf(p: PD.Any): Partial<CatalogueArgument> {
+function describeParam(
+  name: string,
+  p: PD.Any,
+  starts: unknown,
+  more: Pick<CatalogueArgument, 'format'> = {},
+): CatalogueArgument {
+  const required = !p.isOptional && !p.isHidden && isBlank(starts);
+  const value = required ? undefined : plain(starts);
+  return {
+    name,
+    label: p.label ?? nameToLabel(name),
+    ...(p.description ? { description: p.description } : {}),
+    kind: p.type,
+    ...(value !== undefined ? { value } : {}),
+    ...(required ? { required: true as const } : {}),
+    ...(p.isOptional ? { optional: true as const } : {}),
+    ...(p.isHidden ? { hidden: true as const } : {}),
+    ...more,
+    ...shapeOf(p, more.format),
+  };
+}
+
+/** Nothing to go on: no value, an empty text, a reference to nothing. */
+function isBlank(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') return true;
+  return typeof value === 'object' && 'getValue' in value && !(value as { ref?: unknown }).ref;
+}
+
+const RefShape: Partial<CatalogueArgument> = {
+  note: 'A reference to a node: an object with its id as `ref`.',
+  arguments: [{ name: 'ref', label: 'Ref', kind: 'text', required: true }],
+};
+
+/** What its type adds: the choices, the range, what is inside, how to give what its kind does not say. */
+function shapeOf(p: PD.Any, format?: string): Partial<CatalogueArgument> {
   switch (p.type) {
+    case 'text':
+    case 'boolean':
+    case 'mat4':
+    case 'line-graph':
+    case 'url':
+      return {};
+    case 'color':
+      return { min: 0, max: 0xffffff };
+    case 'color-list':
+      return {
+        note: 'An object: how its colors are read, and the colors.',
+        arguments: [
+          {
+            name: 'kind',
+            label: 'Kind',
+            kind: 'select',
+            value: p.defaultValue.kind,
+            options: [
+              { value: 'interpolate', label: 'Interpolate', description: 'A scale: what is between two is mixed.' },
+              { value: 'set', label: 'Set', description: 'Each color as it is.' },
+            ],
+          },
+          {
+            name: 'colors',
+            label: 'Colors',
+            kind: 'colors',
+            value: plain(p.defaultValue.colors),
+            note: 'A list of colors (numbers, 0x000000–0xFFFFFF), each alone or as [color, offset], the offset from 0 to 1.',
+          },
+        ],
+      };
+    case 'conditioned': {
+      const variants: Record<string, CatalogueArgument> = {};
+      for (const [name, inner] of Object.entries(p.conditionParams as Record<string, PD.Any>))
+        variants[name] = describeParam(name, inner, inner.defaultValue);
+      return { options: optionsOf(p.select.options), variants };
+    }
+    case 'converted': {
+      // a form edits the converted value; a run takes the other, which only the default shows, unless they are one
+      const inner = p.converted as PD.Any;
+      if (isSame(p)) {
+        const { name: _n, label: _l, description: _d, value: _v, required: _r, ...shown } = describeParam('', inner, 0);
+        return shown;
+      }
+      return { note: 'Shaped as its default value; a form edits it in another form.' };
+    }
+    case 'value-ref':
+    case 'data-ref':
+      return RefShape;
+    case 'script':
+      return {
+        note: 'An expression: its language and its text.',
+        arguments: [
+          {
+            name: 'language',
+            label: 'Language',
+            kind: 'select',
+            value: p.defaultValue.language,
+            options: ['mol-script', 'pymol', 'vmd', 'jmol'].map((value) => ({ value, label: value })),
+          },
+          { name: 'expression', label: 'Expression', kind: 'text', value: p.defaultValue.expression },
+        ],
+      };
+    case 'file':
+      return { note: 'A file: given by code that has it, not as data.' };
+    case 'file-list':
+      return { note: 'A list of files: given by code that has them, not as data.' };
+    case 'value':
+      return {
+        note: format
+          ? `A text of its format ("${format}"), or the value that format reads.`
+          : 'Any value the command knows: its description says which.',
+      };
     case 'select':
     case 'multi-select':
       return { options: optionsOf(p.options) };
@@ -99,15 +213,28 @@ function shapeOf(p: PD.Any): Partial<CatalogueArgument> {
     case 'object-list':
       return { arguments: describeParams(p.element) };
     case 'mapped': {
-      const variants: Record<string, readonly CatalogueArgument[]> = {};
+      const variants: Record<string, readonly CatalogueArgument[] | CatalogueArgument> = {};
       for (const [name] of p.select.options) {
         const inner = p.map(name);
-        if (inner.type === 'group') variants[name] = describeParams(inner.params);
+        variants[name] =
+          inner.type === 'group' ? describeParams(inner.params) : describeParam('params', inner, inner.defaultValue);
       }
       return { options: optionsOf(p.select.options), variants };
     }
-    default:
-      return {};
+  }
+}
+
+/** Whether what a run takes and what a form edits are the same: its default goes through as it is. */
+function isSame(p: PD.Converted<any, any>): boolean {
+  try {
+    // (an empty one says nothing: 0 is 0 in any unit)
+    const text = JSON.stringify(p.defaultValue);
+    return (
+      !['0', '""', 'false', '[]', '{}', undefined].includes(text) &&
+      JSON.stringify(p.fromValue(p.defaultValue)) === text
+    );
+  } catch {
+    return false;
   }
 }
 

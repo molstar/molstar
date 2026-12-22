@@ -40,6 +40,8 @@ export interface QuerySource<Ctx> {
   presets(command: CommandDefinition<Ctx>): readonly CommandPreset[];
   /** The command's priority now (commands §4.3; 0 when it declares none). */
   priority(command: CommandDefinition<Ctx>): number;
+  /** Which it is asked of (a group's), before anything is ranked or left out; every listed one without. */
+  within?(command: CommandDefinition<Ctx>): boolean;
 }
 
 export function aliases(c: { alias?: string | readonly string[] }): readonly string[] {
@@ -62,7 +64,8 @@ export function queryCommands<Ctx>(
   text: string,
   source: QuerySource<Ctx>,
 ): CommandQuery<Ctx> {
-  const all = commands.filter(isListed);
+  const { within } = source;
+  const all = commands.filter((c) => isListed(c) && (!within || within(c)));
   const q = text.trim();
   const lower = text.toLowerCase().trimStart().replace(/\s+/g, ' ');
   const direct = directAlias(all, lower, source);

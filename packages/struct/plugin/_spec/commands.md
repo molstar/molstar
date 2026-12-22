@@ -154,8 +154,9 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
 ### Toggles
 
 - **A command that turns something says its state** (`on`, ui's commands §2.6): Expand, Fullscreen, Show or hide the
-  views, XR, Show or hide legends, Spin, Play or pause the story and the audio. A command that sets a node's visibility
-  has none: which node is its argument. Why: the menu's row and a program read what the button shows.
+  views, XR, Show or hide legends, Spin, Play or pause the story and the audio; each the state it lives in, made once,
+  so an open menu's check follows it. A command that sets a node's visibility has none: which node is its argument. Why:
+  the menu's row and a program read what the button shows.
 
 ### Icons
 

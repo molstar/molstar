@@ -48,8 +48,8 @@ export type CommandOutcome<Ctx> =
       kind: 'failed';
       command: CommandDefinition<Ctx>;
       message: string;
-      /** Refused before it ran (`invalid`, `not-found`); absent: it ran. */
-      code?: 'invalid' | 'not-found';
+      /** Refused before it ran, with the outcome's code (`failed`: its part did not load); absent: it ran. */
+      code?: 'invalid' | 'not-found' | 'failed';
       /** What it was asked from (the open sentence) shows the error itself. */
       open?: boolean;
     }
@@ -234,9 +234,16 @@ export interface CommandDefinition<Ctx> {
   when?(ctx: Ctx, given?: CommandArgs): true | string | CommandRefusal;
   /**
    * A toggle's state now, for the values it would run with: the menu checks its row, a button is pressed, a program
-   * reads it (commands §2.6). Undefined, or none: it has no state.
+   * reads it (commands §2.6). A state where it lives in one (not made at each call), so what shows it follows it; a
+   * plain value is read again when the context changes, and only then. Undefined, or none: it has no state.
    */
-  on?(ctx: Ctx, given?: CommandArgs): boolean | undefined;
+  on?(ctx: Ctx, given?: CommandArgs): ReadonlyState<boolean | undefined> | boolean | undefined;
+  /**
+   * Set on a stub while the part the command comes from is not loaded, gone once it is (commands §4.2.1): loads it, or
+   * rejects saying why. Every way in waits for it, then goes on with the whole command. A stub without `params` does not
+   * say what it takes: it is loaded before it is opened, so it asks as any.
+   */
+  load?(): Promise<unknown>;
   /**
    * What it takes, as params (commands §2.1): the menu asks for them unless `ask` says not to. Text, string selects,
    * booleans and numbers read inline as a sentence; the rest are its options (commands §3.4). They may follow the

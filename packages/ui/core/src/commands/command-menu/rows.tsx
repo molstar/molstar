@@ -9,12 +9,13 @@
 // The list's rows (commands §5.1): a group to open, a command (or one of its ways in), a prefix's item. Each is made
 // once; a `watch` writes what changes while it shows (the highlight, a count, the query's marks).
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandManager } from '../manager.js';
 import { matchPositions } from '../../text/match.js';
 import { type CommandMatch, rowTitle } from '../query.js';
-import type { CommandGroup, CommandMenuItem } from '../types.js';
-import { setAttr, setText, type WatchSource, watch } from '../../dom/index.js';
+import { followOn } from '../toggle.js';
+import type { CommandArgs, CommandGroup, CommandMenuItem } from '../types.js';
+import { onCleanup, setAttr, setText, Show, type WatchSource, watch } from '../../dom/index.js';
 import { Icon } from '../../components/icon/icon.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { formatChord } from '../../keys/keys.js';
@@ -57,7 +58,6 @@ export function sameRow(a: Row, b: Row): boolean {
     a.match.command === m.match.command &&
     a.match.preset === m.match.preset &&
     a.match.blocked === m.match.blocked &&
-    a.match.on === m.match.on &&
     a.tail === m.tail
   );
 }
@@ -135,7 +135,7 @@ export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
 /**
  * A command's row: icon, title with the query's letters marked (and the typed tail after a direct alias), the reason
  * it cannot run or its path or category (highlighted: how much it would do, its count), its key after the keymap. A
- * toggle that is on is checked (commands §2.6).
+ * toggle that is on is checked (commands §2.6): the row follows it itself, while it is shown.
  */
 export function CommandRow(
   props: OptionProps & {
@@ -146,6 +146,8 @@ export function CommandRow(
     /** Browsing (not searching): the captions say the categories, so a row without a deeper path shows nothing more. */
     inGroup?: boolean;
     query: ReadonlyState<string>;
+    /** What the menu offers (commands §5.1): a toggle is on for them. */
+    offered?: CommandArgs;
   },
 ) {
   const { manager, query } = props;
@@ -160,6 +162,12 @@ export function CommandRow(
   const description = match.preset ? (match.preset.description ?? c.description) : c.description;
   const meta =
     match.blocked ?? (props.path.length ? props.path.join(' › ') : (description ?? (props.inGroup ? '' : c.category)));
+  const given = match.preset ? { ...props.offered, ...match.preset.values } : props.offered;
+  // what it says now, not what it said when the list was made: a row further down is drawn later
+  const on = c.on ? new State(manager.on(c, given)) : undefined;
+  if (on) {
+    onCleanup(followOn(c, manager.context, given, (v) => on.set(v)));
+  }
   const titleText = document.createElement('span');
   const metaText = document.createTextNode(meta);
   const el = (
@@ -168,7 +176,7 @@ export function CommandRow(
       class={classes.row}
       role="option"
       aria-disabled={match.blocked ? 'true' : undefined}
-      aria-checked={match.on === undefined ? undefined : String(match.on)}
+      aria-checked={on && derive(on, (v) => (v === undefined ? undefined : String(v)))}
       aria-description={description}
       data-thumbnail={thumbnail ? '' : undefined}
       onClick={() => props.onPick()}
@@ -180,10 +188,14 @@ export function CommandRow(
       <span class={classes.rowTitle}>
         {titleText}
         {tail ? <span class={classes.tail}>{tail}</span> : null}
-        {match.on ? (
-          <span class={classes.rowOn}>
-            <Icon name="check" />
-          </span>
+        {on ? (
+          <Show when={on}>
+            {() => (
+              <span class={classes.rowOn}>
+                <Icon name="check" />
+              </span>
+            )}
+          </Show>
         ) : null}
       </span>
       <span class={classes.rowMeta} title={meta || undefined}>

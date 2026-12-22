@@ -463,7 +463,7 @@ export async function createStructViewer(
         popOut: (id) => panes.popOut(id),
         dock: (id) => panes.dock(id),
         forgetPlaces: (before) => keeper.forget(before),
-        legendsOn: () => legendsOn.value,
+        legendsOn,
         async legends(show) {
           const next = show ?? !legendsOn.value;
           await setLegendsShown(plugin, next);

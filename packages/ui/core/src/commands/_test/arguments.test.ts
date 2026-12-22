@@ -237,6 +237,16 @@ describe('what a menu was opened for is offered to every command in it (commands
     ]);
   });
 
+  it('one that takes nothing is offered nothing; what is given to it is its own', async () => {
+    const { manager, ran } = setup({ ask: false, params: undefined, defaults: undefined });
+    for (const how of [{ offered: { item: 'ref:c' } }, { offered: { item: 'ref:c' }, values: { size: 2 } }]) {
+      const r = manager.open('draw.mark', how);
+      if (r.kind === 'ran') await r.result;
+    }
+    // its group's shared value is its own
+    expect(ran).toEqual([{ mode: 'replace' }, { mode: 'replace', size: 2 }]);
+  });
+
   it('one that does not fit leaves the default', async () => {
     const { manager, ran } = setup({ ask: false });
     const r = manager.open('draw.mark', { offered: { item: 5, style: undefined } as never });

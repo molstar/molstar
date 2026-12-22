@@ -9,6 +9,7 @@
 // (plugin › Ports); with none (headless) every `audio.*` is blocked as `struct.audio.unsupported` (EC-366). The player
 // is a lazy chunk, loaded at the first run. Its behavior: `audio.behavior.stop-on-step` (off).
 
+import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd, NoArgs } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -75,11 +76,12 @@ export function audioCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ src: PD.Text('') }),
     run: async (args, _ctx, signal) => (await player()).play(args.src, signal),
   };
+  const playing = derive(part.model.state, (s) => s === 'playing');
   const toggle: StructCommand<{ src?: string }> = {
     ...base,
     id: 'audio.toggle',
     title: 'Play or pause audio',
-    on: () => part.model.state.value === 'playing',
+    on: () => playing,
     params: () => ({ src: optional(PD.Text('')) }),
     run: async (args, _ctx, signal) => (await player()).toggle(args.src, signal),
   };

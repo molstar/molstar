@@ -337,6 +337,24 @@ export function fakeAssistant(ready = true): CommandMenuAssistant {
   };
 }
 
+/** A command whose part is not loaded (commands §4.2.1): it says what it takes once it is, a second after it is wanted. */
+export function stub(): CommandDefinition<SampleContext> {
+  const command: CommandDefinition<SampleContext> = {
+    id: 'look.envelope',
+    title: 'Show the envelope…',
+    category: 'Look',
+    icon: 'layout-grid',
+    run: () => ({}),
+    load: async () => {
+      await new Promise((r) => setTimeout(r, 1000));
+      delete command.load;
+      command.params = () => ({ thickness: PD.Numeric(2, { min: 1, max: 9, step: 1 }) });
+      command.run = (args) => ({ message: `Showed the envelope, ${args.thickness} thick.` });
+    },
+  };
+  return command;
+}
+
 /** A swatch grid for every field of the `color` format: the arrows move, a click takes. */
 export const colorSwatches: CommandFieldView = {
   render: (p) => {

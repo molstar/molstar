@@ -11,6 +11,7 @@
 import type { IconName } from '../components/icon/icon.js';
 import { formatChord, isMac } from '../keys/keys.js';
 import type { CommandManager } from './manager.js';
+import { onRefused } from './refused.js';
 import type { CommandArgs } from './types.js';
 
 /**
@@ -69,7 +70,7 @@ export function commandItem<Ctx>(
         ...(options.values ? { values: options.values } : {}),
         ...(options.onBlocked ? { shows: true } : {}),
       });
-      if (r.kind === 'blocked') options.onBlocked?.(r.reason);
+      onRefused(r, (reason) => options.onBlocked?.(reason));
     },
   };
 }

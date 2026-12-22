@@ -7,6 +7,7 @@
 // The order of what a search finds (commands §4.3): the fit's tier, its score, then what is known of the command.
 
 import { State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it } from 'vitest';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
@@ -54,6 +55,33 @@ describe('the order of what is found (commands §4.3)', () => {
     const all = [{ title: 'Clear the connection inspections' }, { title: 'Polymer cartoon' }];
     expect(found('cartoon', all)).toEqual(['Polymer cartoon']);
     expect(found('cartoon', all.slice(0, 1))).toEqual(['Clear the connection inspections']);
+  });
+
+  it('in a group, scattered letters are left out only for what fits better in it', () => {
+    const manager = new CommandManager<object>({
+      context: new State<object>({}).asReadonly,
+      formats: { get: () => undefined },
+    });
+    manager.registerGroups([
+      { id: 'a', title: 'A' },
+      { id: 'b', title: 'B' },
+    ]);
+    const c = (id: string, title: string, group: string, more = {}) => ({
+      ...{ id, title, group, category: 'All', run: () => ({}) },
+      ...more,
+    });
+    manager.register([
+      c('a.map', 'Load a map', 'a', { alias: ['fetch'], params: () => ({ id: PD.Text('') }) }),
+      c('b.parts', 'Move all parts', 'b'),
+    ]);
+    const inside = (text: string, group?: string) => {
+      const q = manager.query(text, undefined, group);
+      return [q.direct?.command.id, ...q.matches.map((m) => m.command.id)];
+    };
+    expect(inside('map')).toEqual([undefined, 'a.map']);
+    expect(inside('map', 'b')).toEqual([undefined, 'b.parts']);
+    expect(inside('fetch x')[0]).toBe('a.map');
+    expect(inside('fetch x', 'b')[0]).toBeUndefined();
   });
 
   it('a long title keeps its place, and is found', () => {
