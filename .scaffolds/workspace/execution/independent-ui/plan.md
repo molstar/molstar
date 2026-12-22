@@ -82,7 +82,8 @@ Seq\*: the theme's accent; the shared keys help and card. Anything else that sho
 
 Added, each a fault put right: Seq\*, and the strip in Struct\*: a ligand's name on the ruler is in its pill, not over the
 numbers; a header's menu has a title that says what it is about; ring labels stand clear. Struct\*: Settings shows the
-canvas's true background color; a command search puts a whole word above scattered letters.
+canvas's true background color; a command search puts a whole word above scattered letters; Escape in
+mid-drag gives the value back.
 
 ## Cut first, if it grows too large
 
