@@ -2,9 +2,41 @@
 
 `@molstar/video-export-extension`'s Struct\* entries: an animation rendered frame by frame and encoded as a video file,
 Export's Animation output. The encoders (`backend.ts`, `backends/`: the WebCodecs one over Mediabunny, the H.264 WASM
-one) are the package's own; the v5 entries (`index.ts`, `ui.tsx`, `controls.ts`, `encoder.ts`, `headless.ts`) stay as
-they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`,
-`src/struct/`); code comments cite its sections.
+one) are the package's own. The classic plugin's entries (`index.ts`, `ui.tsx`, `controls.ts`, `encoder.ts`,
+`headless.ts`) keep their names, options and output; `encoder.ts` encodes through the frames entry (Frames). This spec
+is for working on the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite
+its sections.
+
+The frames entry is this spec's too (Frames).
+
+## Frames
+
+`./frames` (`src/frames.ts`, `src/settings.ts`): an app that has frames of its own makes a video, with no plugin and no
+state tree. It and the encoders (`backend.ts`, `backends/`) import `@molstar/core` and the encoders' libraries only,
+types too (`_test/frames-imports.test.ts`): an app installs neither the engine, the graphics, a viewer nor a UI, and a
+declaration file that names an absent package does not type-check.
+
+- **`encodeFrames({ width, height, fps?, count, frame, format?, codec?, quality?, settings?, onProgress?, signal? })`**
+  asks for each frame in order (`frame({ index, time, takesVideoFrames })`), the next once the last is encoded; the file
+  is the encoder's `VideoResult`. `signal` stops between frames; no file, the encoder disposed, on every failure too.
+- **`openVideo(options)`** is the same video with the loop the caller's: `add(frame, duration?)`, `finish()`,
+  `dispose()`. Why both: a run that steps a held clock and puts a scene back has a loop of its own. The classic export
+  (`encoder.ts`) and Struct\*'s run (`struct/run.ts`) are such runs, on the same writer. Calls of `add` that overlap are
+  queued in their order (a backend's session takes one frame at a time), each with its own time, counted at the call; a
+  frame that fails to encode ends the video.
+- **A frame** is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size (another is refused,
+  never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back.
+- **Whose a frame is**: a `VideoFrame` is closed on every outcome; a canvas stays the app's, an `ImageBitmap` too unless
+  `closeFrames` hands the frames over. Bytes may be transferred to the encoder (no copy); a buffer given again is
+  refused with that cause, not copied: the copy would cost every caller.
+- **A refusal comes before any frame** (`chosenValues`): the encoder is asked with the settings at the size. MP4 is
+  H.264 unless another codec is chosen; an odd side for it, transparency outside VP9 in WebM or MKV, and a format or
+  codec asked of a backend that has none (a custom one's own params) are refused. A bitrate given is meant, over a
+  preset. What else the encoder has no equivalent for is `unused`, at the open and in the result, never dropped
+  silently. What is left out is the backend's own default. `backendParams` gives the backend's values as they are, in
+  the choices' place.
+- Mediabunny is a chunk of its own, loaded by the first `openVideo` that is given no backend. The H.264 WASM encoder
+  (`backends/h264-wasm`, about 1 MB) is the app's import.
 
 ## Lazy
 
@@ -120,12 +152,13 @@ another holder, `struct.video.busy` before anything is prepared.
 
 ## Encoders
 
-`encoders.ts`: the composed backend (`videoExport({ backend })`: one or its loader; default the WebCodecs one) by its
-params: `containers` (Mediabunny: Format → `container`, Encoding › Codec → `codec.name`, Quality → `rate`, Custom
-bitrate → `rate.bitrate` in Mbps with its mode, Advanced → hardware acceleration, `fullCodecString`, keyframe interval,
-VP9's alpha in WebM or MKV), `quantized` (the H.264 WASM encoder: MP4 and H.264 only, Encoding's `quantization`, 18), or
-`plain` (a custom one: its defaults). The frames are opaque on the look's background unless VP9 keeps alpha (EC-395):
-v5's `customBackground` is the look's.
+`encoders.ts`, over the frames entry's `chosenValues` with Struct\*'s defaults: the composed backend
+(`videoExport({ backend })`: one or its loader; default the WebCodecs one) by its params: `containers` (Mediabunny:
+Format → `container`, Encoding › Codec → `codec.name`, Quality → `rate`, Custom bitrate → `rate.bitrate` in Mbps with
+its mode, Advanced → hardware acceleration, `fullCodecString`, keyframe interval, VP9's alpha in WebM or MKV),
+`quantized` (the H.264 WASM encoder: MP4 and H.264 only, Encoding's `quantization`, 18), or `plain` (a custom one: its
+defaults). The frames are opaque on the look's background unless VP9 keeps alpha (EC-395): v5's `customBackground` is
+the look's.
 
 - **MP4 is H.264** unless another codec is chosen (Encoding › Codec, `encoding.codec`): the sides rounded to even, then
   H.264 asked; where it cannot encode at that size, a refusal (`struct.video.no-encoder`), never the format's next

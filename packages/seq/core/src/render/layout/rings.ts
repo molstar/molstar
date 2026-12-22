@@ -36,7 +36,7 @@ import {
   runLabel,
   shortBlockLabel,
 } from './blocks.js';
-import { PlacePoint, Strips, WarpKind } from './strips.js';
+import { isRulerTrack, PlacePoint, Strips, WarpKind } from './strips.js';
 import { clampWindow, TracksNav } from './tracks.js';
 import type { NavContext, Placement, PlaceContext, SectionLayoutType, SectionNav } from './types.js';
 import { PolarWarp } from './warp.js';
@@ -54,6 +54,13 @@ const TwoPi = 2 * Math.PI;
  * margin a ring keeps when it has no labels.
  */
 export const RingMetrics = { labelRoom: 96, rim: 12, margin: 4, groupBand: 16 } as const;
+
+/** The most of the hole's radius a ruler's ring takes for its labels. */
+const HoleGive = 0.25;
+/** The least share of their heights the other rings keep beside a ruler's ring kept whole. */
+const DataShare = 1 / 3;
+/** The share of the depth over which, on a smaller ring, a ruler's ring gives its labels' room back. */
+const GiveBack = 0.15;
 
 /** A rings section's params as the spec writes them (_spec/resolve.md "Resolved view"), with their defaults. */
 export interface RingParams {
@@ -625,11 +632,36 @@ export const RingsLayout: SectionLayoutType<RingPlacement> = {
     // (a ring's padding is radial: its well is its height plus its padding, scaled with it)
     const pads = ctx.pads;
     let depth = 0;
-    for (let j = 0; j < nb; j++)
+    let rulers = 0;
+    let lines = 0;
+    for (let j = 0; j < nb; j++) {
       depth += (j ? config.trackGap : 0) + ctx.heights[j] + (pads ? pads[2 * j] + pads[2 * j + 1] : 0);
-    const room = r * (1 - Math.min(Math.max(rc.hole, 0), 0.95));
-    const k = depth > room ? room / depth : 1;
-    p.depth = depth * k;
+      if (!isRulerTrack(ctx.bands[j])) continue;
+      rulers += ctx.heights[j];
+      lines += Math.min(ctx.heights[j], config.heights.ruler);
+    }
+    const hole = r * Math.min(Math.max(rc.hole, 0), 0.95);
+    const room = r - hole;
+    // a ruler's ring is whole (scaled it has no room for its labels): what it takes past a line's ruler comes from the
+    // hole first, `HoleGive` of it, then from the others down to `DataShare` of their heights; on a smaller ring it
+    // turns into a line's ruler scaled with the others over `GiveBack` of the depth (part of its labels' room holds no
+    // label, so it goes back to the data soon, and by no step: every height is continuous in the radius)
+    const others = depth - rulers;
+    const fair = Math.min(1, room / (others + lines));
+    let k = fair;
+    // a ruler's height: `rulerWhole` of its own and `rulerLine` of a line's ruler
+    let rulerWhole = 0;
+    let rulerLine = fair;
+    if (rulers > 0) {
+      const deepest = room + HoleGive * hole;
+      const held = others ? Math.max(Math.min(fair, (deepest - rulers) / others), 0) : 1;
+      const least = DataShare * others + rulers;
+      const t = Math.min(1, Math.max(0, (deepest / least - (1 - GiveBack)) / GiveBack));
+      k = t * held + (1 - t) * fair;
+      rulerWhole = t * Math.min(1, deepest / rulers);
+      rulerLine = (1 - t) * fair;
+    }
+    p.depth = others * k + rulers * rulerWhole + lines * rulerLine;
     // the blocks: arcs of the circle less their gaps (a whole cyclic block alone has none)
     const blocks = section.blocks;
     const nBlocks = blocks?.length ?? 1;
@@ -743,8 +775,12 @@ export const RingsLayout: SectionLayoutType<RingPlacement> = {
         strips.padT[i * nb + j] = pt;
         strips.padB[i * nb + j] = pb;
         strips.bandY[i * nb + j] = y + pt;
-        strips.bandH[i * nb + j] = ctx.heights[j] * k;
-        y += pt + ctx.heights[j] * k + pb;
+        const own = ctx.heights[j];
+        const h = isRulerTrack(ctx.bands[j])
+          ? own * rulerWhole + Math.min(own, config.heights.ruler) * rulerLine
+          : own * k;
+        strips.bandH[i * nb + j] = h;
+        y += pt + h + pb;
       }
       x += width + after * r;
       first += len;

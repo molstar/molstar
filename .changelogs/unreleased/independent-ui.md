@@ -27,7 +27,14 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 ## Seq\*
 
 - Long integer ids are compared, filtered, ordered and shown by their digits
+- `(item :id 7)` finds a row whose id is 7 or `"7"`, also in a list that holds longer ids
 - The navigator's window and the rail take the theme's or the host's accent
+- A ring's ruler labels stand clear of its ticks and of the rings; where a ring is too small for them, the data has the
+  room
+- A ligand's name on the ruler stays in its pill
+- A sequence that came from a source is said by its name, in what is read aloud, on cards and in exports, not by its id
+- A header's menu is titled with what it is about
+- A whole number on a ribbon's card is shown whole
 
 ## Struct\*
 
@@ -48,3 +55,10 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape
 - Text is measured in its own font inside a shadow root
+
+## Extensions: Video Export
+
+- `@molstar/video-export-extension/frames` encodes an app's own frames (a canvas, an `ImageBitmap`, a `VideoFrame`,
+  bytes) as a video with no viewer (`encodeFrames`, `openVideo`); it says which settings it could not use (`unused`) and
+  closes the frames given to it when asked (`closeFrames`)
+- Every peer but `@molstar/core` is optional; the README lists what each entry needs

@@ -356,12 +356,12 @@ describe('an integer operand and a text field', () => {
     for (const [v, k] of operands) expect(templated({ filter: { 'lab:cell': v } }), `${v}`).toEqual([k]);
   });
 
-  it('a key is an identity: 7 and "7" are two elements', () => {
+  it('a key is met as a field is: 7 finds 7 and "7", text finds text only', () => {
     const keyed = (v: Value) => {
       const f = compileRowFilter({ kind: 'item', params: { id: v } })!;
       return [7, '7', `${A}`].filter((key) => f({ key, field: () => undefined }));
     };
-    expect([keyed(7), keyed('7'), keyed(A), keyed([7n, A])]).toEqual([[7], ['7'], [`${A}`], [7, `${A}`]]);
+    expect([keyed(7), keyed('7'), keyed(A), keyed([7n, A])]).toEqual([[7, '7'], ['7'], [`${A}`], [7, '7', `${A}`]]);
   });
 
   it('a text or number field keeps its own comparisons', () => {

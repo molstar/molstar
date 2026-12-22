@@ -28,7 +28,7 @@ import {
   selectAddress,
   type Value,
 } from '@molstar/core/repr/tree';
-import { keyFits, operandFits } from '@molstar/seq-core/theme/ids';
+import { operandFits } from '@molstar/seq-core/theme/ids';
 import { type Key, keySet, subtractKeys } from './keys.js';
 import {
   annotationsOf,
@@ -292,7 +292,7 @@ const item: Resolve = (ctx, form, prefix) => {
         hint: `params: ${['id', ...new Set(anns.flatMap((a) => a.fields))].join(', ')}`,
       });
   const { id, ...fields } = params;
-  const key = id === undefined ? undefined : keyFits(id);
+  const key = id === undefined ? undefined : operandFits(id);
   const fits = Object.keys(fields).map((k) => [k, operandFits(fields[k])] as const);
   const out: Key[] = [];
   for (const a of anns) {

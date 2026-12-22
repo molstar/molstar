@@ -8,7 +8,7 @@ Stage 0: before anything moves
 Stage 1: core and the build
 - [x] **IDS** (`briefs/ids.md`, core) long integers exact in text, schema, JSON; Seq\*'s readers; the `uint64` column with its guards
 - [x] **CORESMALL** (`briefs/coresmall.md`, normal) no dependency cycle; assembly without targets; NDJSON line; sheets in DOM tests; the WebAssembly rule
-- [ ] **IDKEYS** (`briefs/idkeys.md`, normal) a short id found by its number in a list that also holds a long one
+- [x] **IDKEYS** (`briefs/idkeys.md`, normal) a short id found by its number in a list that also holds a long one
 
 Stage 2: remove, move, one way
 - [x] **CUT** (normal) items 1 and 2: removed parts, what is an app's to Struct\*
@@ -28,10 +28,11 @@ Stage 4: the parts that carry others
 - [ ] **FIND** (normal) item 13: one search box; status and log finished
 - [ ] **SHELL** (core) item 14: the shell as a core with parts, holds, the main area as a frame, a view's place, 24 px
 - [ ] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
-- [ ] **EXPORT** (normal) item 16: picture and video export as parts
+- [x] **VIDEO** (`briefs/video.md`, normal) item 16: the video encoder without a viewer
+- [ ] **EXPORT** (normal) item 16: picture export as parts
 
 Stage 5: Seq\*
-- [ ] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
+- [x] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
 - [ ] **SEQDOM** (normal) item 18: keys panel, hover card, badge; the legend if measured as fast
 - [ ] **SEQCMD** (normal) item 19: the command layer, by its measured weight
 

@@ -22,7 +22,7 @@ import {
   type SectionLayout,
   type ViewLayout,
 } from '@molstar/seq-core/render';
-import { hiddenTracksOf, layerName, sectionName } from '@molstar/seq-core/render/headers';
+import { hiddenTrackName, hiddenTracksOf, layerName, sectionName } from '@molstar/seq-core/render/headers';
 import { actionsShown } from '@molstar/seq-core/render/headers-draw';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedSection, type ResolvedTrack, splitDataForms } from '@molstar/seq-core/view';
@@ -406,6 +406,23 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
     ];
   };
 
+  /**
+   * What a menu is about (`HeaderMenu.title`): its element by its entries' `title`, else its track or folded group (one
+   * that draws no name, a ruler's, as the list of hidden tracks says it), else the block it was opened on, else its section.
+   */
+  const titleOf = (target: HeaderTarget): string => {
+    const f = factsOf(target);
+    if (!f) return '';
+    for (const e of target.element ? applying(f, 'element') : []) {
+      const own = e.title?.(f);
+      if (own) return own;
+    }
+    if (target.track === undefined) return f.block?.label || f.label;
+    if (f.label.trim()) return f.label;
+    const node = resolveAddress(inner.context.spec.root.value, target.track.split('/').filter(Boolean));
+    return node ? hiddenTrackName(node) : '';
+  };
+
   const menuOf = (target: HeaderTarget, only?: string): HeaderMenu | undefined => {
     if (only !== undefined) {
       const f = factsOf(target);
@@ -415,21 +432,22 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
       // a chip's list: each thing it hides, then the entry itself ("Show all"); a slot's submenu: its items
       const own =
         it.kind === 'state' ? [...(it.items ?? []), { ...it, items: undefined } as HeaderMenuItem] : (it.items ?? [it]);
-      return { target, groups: [own.map(({ items: _, ...x }) => x)] };
+      return { target, title: titleOf(target), groups: [own.map(({ items: _, ...x }) => x)] };
     }
     const groups: HeaderMenuItem[][] = [];
     const f = target.element ? factsOf(target) : undefined;
     // an element whose entries ask for it (`alone`: a ring's stem) is their menu alone: the track's and the section's
     // actions are their headers' (a stem's menu offered "Move up" and "Hide track")
     const own = f ? itemsOf(f, 'element') : [];
-    if (own.length && applying(f!, 'element').some((e) => e.alone)) return { target, groups: [own] };
+    if (own.length && applying(f!, 'element').some((e) => e.alone))
+      return { target, title: titleOf(target), groups: [own] };
     if (own.length) groups.push(own);
     const tf = target.track !== undefined ? factsOf({ section: target.section, track: target.track }) : undefined;
     if (tf) groups.push(itemsOf(tf, 'track'));
     const sf = factsOf({ section: target.section });
     if (sf) groups.push(itemsOf(sf, 'section'));
     const out = groups.filter((g) => g.length);
-    return out.length ? { target, groups: out } : undefined;
+    return out.length ? { target, title: titleOf(target), groups: out } : undefined;
   };
 
   const openMenu = (target: HeaderTarget, place: HeaderMenuPlace, only?: string): boolean => {

@@ -179,6 +179,8 @@ export interface HeaderEntry {
    * stay in their headers' menus (a ring's stem: "Move up" and "Hide track" are not the stem's). Absent: after them.
    */
   readonly alone?: boolean;
+  /** An `element` entry's name for its element: its menu's title (absent: the track's name). */
+  readonly title?: (f: HeaderFacts) => string | undefined;
 }
 
 /** A registry entry of the viewer: a header entry (`SeqViewerSpec.registry`, beside the core's kinds). */
@@ -232,6 +234,11 @@ export interface HeaderMenuItem {
 /** A header's menu: its target, and its groups (the element's entries, the track's, the section's), each non-empty. */
 export interface HeaderMenu {
   readonly target: HeaderTarget;
+  /**
+   * What it is about, as its header reads: the element's (its entries' `title`), else its track's or folded group's
+   * name, else its section's.
+   */
+  readonly title: string;
   readonly groups: readonly (readonly HeaderMenuItem[])[];
 }
 

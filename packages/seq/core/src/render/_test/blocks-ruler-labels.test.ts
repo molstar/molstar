@@ -8,6 +8,7 @@
 // the first track's ruler, the ruler's numbers clear of it; the default keeps the label row; a row whose first track
 // draws no ruler keeps it too.
 
+import { SeqRuntime, seqToValue } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type BlockPlacement, type Frame, recordDrawLists, type RulerLay } from '../index.js';
@@ -99,6 +100,96 @@ describe('block labels on the ruler line', () => {
     expect(numbers[0][2]).toMatch(/^10px /);
     const before = row.layout.sections[0].placement as BlockPlacement;
     expect(p.contentHeight).toBeLessThan(before.contentHeight);
+  });
+
+  it('a chip’s label: in its pill at any slot, else on the line over its tick, no number under it', async () => {
+    const chips = (letters: boolean) => {
+      const b = createSeqSpec({ title: 'ligand' });
+      const a = b.data.sequence('a', { alphabet: 'protein', letters: 'ACDEFGHIKL'.repeat(13) });
+      const l = b.data.sequence('l', { alphabet: 'protein', letters: 'X' });
+      b.views.view('v', (v) => {
+        const s = v.section('complex', {});
+        s.block('a', { of: a, label: 'A' });
+        s.block('l', { of: l, label: 'REA' });
+        s.track('ruler').layer('ruler', { type: 'ruler' });
+        if (letters) s.track('letters').layer('letters', { type: 'letters' });
+      });
+      return settle(b.build(), [], { blocks: { labels: 'ruler' }, labelWidth: 0 });
+    };
+    const pills = await chips(true);
+    const lines = await chips(false);
+    // every width: a slot is its label's width and its pads, taken apart again to a rounding
+    for (let width = 700; width < 1400; width += 23) {
+      const size = { width, height: 400 };
+      const names = (f: Frame) => texts(f).filter(([t]) => t === 'REA');
+      const f = await pills.frame({ size });
+      expect(names(f), `in the pill at ${width}`).toEqual([]);
+      const g = await lines.frame({ size });
+      expect(names(g)).toHaveLength(1);
+      const p = g.layout.sections[0].placement as BlockPlacement;
+      const chip = p.strips.axes[1];
+      const [x0, x1] = [p.rulerLabels[2], p.rulerLabels[3]];
+      const lay = rulerLays(g)[1];
+      expect((x0 + x1) / 2).toBeCloseTo(lay.x[0], 3);
+      expect(x0).toBeGreaterThanOrEqual(chip.x0);
+      expect(x1).toBeLessThanOrEqual(chip.x0 + chip.width);
+      expect(tickLabels(lay)).toEqual([]);
+    }
+  });
+
+  it('a chip with a letters track and no letter (none, or its tile pending): on the line, no number under it', async () => {
+    const chips = (source: 'none' | 'pending') => {
+      const b = createSeqSpec({ title: 'ligand' });
+      const a = b.data.sequence('a', { alphabet: 'protein', letters: 'ACDEFGHIKL'.repeat(13) });
+      // a source that serves no letters, or one whose letters are read by region
+      const letters = source === 'pending';
+      const file = b.data.source('s', {
+        format: 'seq',
+        value: seqToValue({
+          coverage: {
+            systems: [{ name: 'l', length: 1 }],
+            shapes: letters ? [{ system: 'l', shape: 'letters' }] : [],
+            levels: [1],
+          },
+          pairs: letters
+            ? [
+                {
+                  request: { system: 'l', start: 0, end: 1, level: 1, shapes: ['letters'] },
+                  answer: { ok: true, tables: { letters: { form: 'letters', start: 0, letters: 'X' } } },
+                },
+              ]
+            : [],
+        }),
+      });
+      const l = b.data.sequence('l', { alphabet: 'protein', name: 'l', source: file });
+      b.views.view('v', (v) => {
+        const s = v.section('complex', {});
+        s.block('a', { of: a, label: 'A' });
+        s.block('l', { of: l, label: 'REA' });
+        s.track('ruler').layer('ruler', { type: 'ruler' });
+        s.track('letters').layer('letters', { type: 'letters' });
+      });
+      return settle(b.build(), [SeqRuntime], { blocks: { labels: 'ruler' }, labelWidth: 0 });
+    };
+    const size = { width: 800, height: 400 };
+    const onLine = (f: Frame) => {
+      const p = f.layout.sections[0].placement as BlockPlacement;
+      const slot = p.strips.axes[1];
+      const drawn = recordDrawLists(f.lists, ['labels'])
+        .split('\n')
+        .filter((l) => l.startsWith('text "REA" '));
+      expect(drawn).toHaveLength(1);
+      const width = p.rulerLabels[3] - p.rulerLabels[2];
+      expect(Number(drawn[0].split(' ')[2])).toBeCloseTo(slot.x0 + (slot.width - width) / 2, 1);
+      expect(tickLabels(rulerLays(f)[1])).toEqual([]);
+    };
+    onLine(await (await chips('none')).frame({ size }));
+    const s = await chips('pending');
+    // the first frame, its tiles not asked for yet; then held: in the pill, not on the line too
+    onLine(s.renderer.frame({ size }));
+    const held = await s.frame({ size });
+    expect(texts(held).filter(([t]) => t === 'REA')).toEqual([]);
+    expect((held.layout.sections[0].placement as BlockPlacement).rulerLabelN).toBe(1);
   });
 
   it('`ruler` with a first track that draws no ruler: the label row kept', async () => {

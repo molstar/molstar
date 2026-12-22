@@ -157,16 +157,16 @@ waiting; its entries `StemMenu` in `viewer.ts`).
 - **The card names the kind** (`describe`): a ribbon at the item level lists the fields its links share (one link: its
   own), its `type`, its ends' strands (`Strands: + −`; none for unstranded ends, `.`: a contact's), then every other
   field its data carries (`q`, gene names where the file has them): a shared value, a number's range where they differ
-  (`q: 0.001–0.04`), absent values and differing text left out; a ribbon wide by a field says its sum (`Width: q 0.07`).
-  A bin's ribbon lists, when the section has more than one `rondo:ribbons` layer, each layer's links between its two
-  stems (`Contacts: 140 links`, `Translocations: 3 links`); a stem each layer's links on its chromosome, under a heading
-  `chr22, all links` (a line with no value); read from each layer's own stems and ribbons as laid out (their links
-  counted at layout, those meeting the ranges, a ribbon with both ends in the range once): bounded by what the layers
-  drew, no row read again on a hover, so a kind under another is never lost under its ribbons; a hidden layer is no peer
-  (laid out no more). The layers of a section know each other by its resolved section (a new resolve, a new list). These
-  lines are a chunk (`card.ts`) `rondoViewer` loads once composed, as the stem menu's: the headless entry pays nothing
-  for them (no card there); a card shown before they land is made again when they do (`cardLanded`: the hover-card
-  behavior's `framed`).
+  (`q: 0.001–0.04`; a whole number whole, for it may be an id, a fraction to 4 significant digits), absent values and
+  differing text left out; a ribbon wide by a field says its sum (`Width: q 0.07`). A bin's ribbon lists, when the
+  section has more than one `rondo:ribbons` layer, each layer's links between its two stems (`Contacts: 140 links`,
+  `Translocations: 3 links`); a stem each layer's links on its chromosome, under a heading `chr22, all links` (a line
+  with no value); read from each layer's own stems and ribbons as laid out (their links counted at layout, those meeting
+  the ranges, a ribbon with both ends in the range once): bounded by what the layers drew, no row read again on a hover,
+  so a kind under another is never lost under its ribbons; a hidden layer is no peer (laid out no more). The layers of a
+  section know each other by its resolved section (a new resolve, a new list). These lines are a chunk (`card.ts`)
+  `rondoViewer` loads once composed, as the stem menu's: the headless entry pays nothing for them (no card there); a
+  card shown before they land is made again when they do (`cardLanded`: the hover-card behavior's `framed`).
 - **`rondoRing`'s `kinds`** (`{ type, label?, color?, opacity?, width? }[]`) writes those layers, the colour the
   chromosomes' hues when a kind names none; absent, one layer of every link. Which kinds, their order and colours are
   the application's (the showcase: faint contacts in the hues, translocations in one accent over them).
@@ -199,12 +199,13 @@ waiting; its entries `StemMenu` in `viewer.ts`).
   `chr9 · 65 links` said nothing of what parted them; a level lists at most 8 rows, past them `n more` with the rest in
   the same order, `capped`, so the pointer reaches every partner the keys do), "Select the stem and its partners"
   (`rondo:select-partners` with the element: one selection), "Show only chr4"; only these: the entries are `alone`, so
-  the track's actions (Move up, Reverse, Hide track) stay in its header's menu. The entries find the stem in the lays of
-  the viewer the menu is in (`HeaderFacts.viewer`: no state of their own, two viewers of one spec each their own). **Its
-  route**: a secondary click on a stem opens it at the pointer; on a ring's empty space (no hit) the browser's menu
-  opens (the viewer's rule for rings whose hole a section layer draws); the menu key and Shift+F10 with the keyboard
-  cursor on a placed stem's range (the topmost layer's) open it at the stem's mouth (`atCursor` on its first entry,
-  `stemAtCursor`). Why: a menu a reader cannot reach is none.
+  the track's actions (Move up, Reverse, Hide track) stay in its header's menu. Its title is the stem (`stemTitle`:
+  "chr4: q13.2–q22.1", its span with no band drawn). The entries find the stem in the lays of the viewer the menu is in
+  (`HeaderFacts.viewer`: no state of their own, two viewers of one spec each their own). **Its route**: a secondary
+  click on a stem opens it at the pointer; on a ring's empty space (no hit) the browser's menu opens (the viewer's rule
+  for rings whose hole a section layer draws); the menu key and Shift+F10 with the keyboard cursor on a placed stem's
+  range (the topmost layer's) open it at the stem's mouth (`atCursor` on its first entry, `stemAtCursor`). Why: a menu a
+  reader cannot reach is none.
 - **The keys**: `.` (`rondo:partner`) and `,` (`rondo:partner-back`), the commands' shortcuts on the canvas: the cursor
   to the next or the previous partner stem of its stem in the stem menu's order (its rows' pieces in turn: one list, two
   readers), said by the announcer (the command moved the cursor: "chr17, 40,000,000 · 140 links, reversed").

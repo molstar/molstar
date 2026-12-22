@@ -91,6 +91,7 @@ export const StemMenu: readonly HeaderEntry[] = [
     on: 'element',
     alone: true,
     label: 'Show with a partner',
+    title: (f) => Menu?.stemTitle(f),
     order: 1,
     when: (f) => !!Menu?.stemOfFacts(f),
     items: (f) => Menu?.partnerItems(f) ?? [],

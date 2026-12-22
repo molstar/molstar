@@ -271,10 +271,11 @@ mark, as data; the viewer's `seq:tooltips` provider and an export's titles read 
   `role="group"` a track (`aria-label` and `<title>`: its label, its item count and its section) and in it a
   `role="img"` a named item (`LayerType.items`, which the ranges, secondary, variants, rows (a row an item: its label; a
   folded clade's summary row by its summary label, `HBA +12`) and pairs (a pair an item) layers have: the label, else
-  the key, with its extent, 1-based and inclusive: `DNA-binding, p53 94–292`), then a `role="img"` a highlight
-  (`Highlight 1: 10 positions, p53 11–20`). A track names at most `MaxNamedItemsPerTrack` (200) items and a figure
-  `MaxNamedItems` (2,000), saying "n more not named" on the track and in the description (a figure of 2,000 named items
-  adds about 190 bytes each: roughly the size of the picture itself for dense ranges). Each box is
+  the key, with its extent, 1-based and inclusive: `DNA-binding, p53 94–292`, its system by its name, one a source's
+  node brought too, `systemName`: a transcript's protein, never its address nor its row's index, `itemWords`), then a
+  `role="img"` a highlight (`Highlight 1: 10 positions, p53 11–20`). A track names at most `MaxNamedItemsPerTrack` (200)
+  items and a figure `MaxNamedItems` (2,000), saying "n more not named" on the track and in the description (a figure of
+  2,000 named items adds about 190 bytes each: roughly the size of the picture itself for dense ranges). Each box is
   `fill="none" pointer-events="none"`: the layer never takes a pointer from the picture beneath. Why boxes over the
   picture and not marks with names: the draw lists carry no semantics, and a layer's items are already what the hit test
   names. **Ids**: the default `idPrefix` is a hash of the spec, the title, the size, the token table, the view, the

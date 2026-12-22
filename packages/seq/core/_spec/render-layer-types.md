@@ -223,7 +223,13 @@ in page coordinates: what crosses strips; `bridge`, internal, once a bridge with
   `fallback`, a `fallbackNumbering` the system lacks is `seq.render.numbering.fallback` and `mark` is used. Why: a blank
   reads as a bug, and a fallback numbering is the writer's choice, never a silent default (its numbers are not the
   scheme's). Canvas and SVG alike (one draw list). A hit is the position under the pointer; the hover card and the live
-  region say its position and `not numbered by <id>` there. Fallback: none (omitted).
+  region say its position and `not numbered by <id>` there. **On a ring** the step is taken at the ruler's own radius
+  (`labelGap` px there), and a label, upright, stands out from its tick's end along its angle by its own box
+  (`placeOnRing`: half its height at the top, half its width at the side), so it covers no tick; one that would leave
+  the ruler's ring is skipped as any that does not fit, and its room along the ring is its box's extent there. In bases
+  the ring is sized for the digits its ticks read at the largest ring (`117.65 Mb` over a range far along a chromosome,
+  not `118 Mb`), one height at every size. Why: laid on one baseline and bent, an upright label ran back over the ticks
+  everywhere but at the top. Fallback: none (omitted).
 - `secondary`: the items of a `ranges` layer (the class from the `kind` field, else `category`; an inline table cannot
   name a column `kind`, the builder's key for a node's kind and reserved by the S-expression codec, so it writes
   `category`, while a source table's `kind` column reads: DSSP codes or words: helix, strand, UniProt's `Helix`,

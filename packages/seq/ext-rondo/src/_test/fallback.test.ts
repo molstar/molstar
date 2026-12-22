@@ -14,6 +14,7 @@ import { createSeqContext } from '@molstar/seq-core/context/default';
 import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer';
 import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { headerMenu } from '@molstar/seq-viewer/header-entries';
 import { afterEach, describe, expect, it } from 'vitest';
 import { rondo } from '../index.js';
 import type { RondoLay } from '../lay.js';
@@ -202,5 +203,13 @@ describe('the viewer', () => {
     const b = partnerChromosomes(l, a)[0].pieces.find((p) => p.stem !== a)!.stem;
     expect([c.system, c.position]).toEqual([l.systems[l.stemSystem[b]], l.stemStart[b]]);
     expect(said).toMatch(/^chr\d, [\d,]+ · [\d,]+ links/);
+    // the stem's menu is titled with the stem, the ribbons' track's name nowhere on it
+    const track = v.view.resolved.value!.sections[0].tracks.find((t) =>
+      t.layers.some((x) => x.type === 'rondo:ribbons'),
+    )!;
+    const layer = track.layers.find((x) => x.type === 'rondo:ribbons')!.address!;
+    const element = { layer, key: l.stemKey[a], type: 'rondo:ribbons' };
+    const menu = headerMenu(v, { section: l.section, track: track.address, element })!;
+    expect(menu.title).toMatch(new RegExp(`^${l.names[l.stemSystem[a]]}: \\S`));
   });
 });

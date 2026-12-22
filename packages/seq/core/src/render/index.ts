@@ -230,6 +230,7 @@ export {
   MaxNamedItemsPerTrack,
   rangesText,
   spanText,
+  systemName,
 } from './accessibility.js';
 export { bundledTextMetrics, bundledWidth, createTextMetrics, parseFont, type TextMetrics } from './text.js';
 export {

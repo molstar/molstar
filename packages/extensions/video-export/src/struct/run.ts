@@ -17,7 +17,9 @@ import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { type DrawnCrop, drawnCrop, type ImageRequest, isAutoCrop } from '@molstar/struct-plugin/features/export/plan';
 import type {} from '@molstar/struct-plugin/features/snapshots/index';
 import { autoRegion, drawnBox, frameRegion, turnBox } from '@molstar/struct-plugin/features/export/render';
-import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
+import type { VideoRendererBackend } from '../backend.js';
+import { openVideo, type VideoWriter } from '../frames.js';
+import { SoftwareQuantization } from '../settings.js';
 import { alignmentOf, backendValues, type ComposedEncoders } from './encoders.js';
 import { defaultAnimation, playingTask, type TaskHost } from './tasks.js';
 import {
@@ -341,9 +343,6 @@ async function fittedCrop(
   return asCrop(autoRegion(box, w, h, r.frame.crop, ctx.config.export.crop), w, h);
 }
 
-/** Quality's presets as the WASM encoder's quantization, in the fallback (lower keeps more detail; 18 its default). */
-export const SoftwareQuantization = { low: 28, medium: 23, high: 18, 'very-high': 14 } as const;
-
 /**
  * The args for the MP4 fallback (the package's `_spec`, Encoders): Quality's preset as a quantization (a Custom
  * bitrate: 18), and what has no software equivalent, said (`unused`), never dropped silently: a Custom bitrate, a
@@ -466,7 +465,7 @@ export async function runVideo(
   if (ctx.clock.held) throw codedError('struct.video.busy', 'Another run is rendering frame by frame');
   const stepper = ctx.clock.hold();
   let restore: ((final?: boolean) => Promise<void>) | undefined;
-  let encoder: VideoRendererSession | undefined;
+  let video: VideoWriter | undefined;
   // each frame's wait for its scene bounded (`config.video.frameTimeoutMs`), never settle's 30 s default silently
   const timeoutMs = ctx.config.video?.frameTimeoutMs ?? VideoDefaults.frameTimeoutMs;
   let frameCrop: ImageRequest['crop'] = crop;
@@ -498,10 +497,9 @@ export async function runVideo(
     });
     if (renderer.width !== config.width || renderer.height !== config.height)
       throw codedError('struct.video.failed', `The frames are ${renderer.width} × ${renderer.height}, not the plan's`);
-    encoder = await backend.create(config, values);
+    video = await openVideo({ ...config, backend, backendParams: values });
     progress(0, r.frames, `Rendering frame 1 of ${r.frames}`);
     await r.task.start();
-    const dt = 1000 / r.fps;
     // the held clock starts at a whole millisecond; each frame's time from the start (never a sum of steps), to the
     // microsecond: the same times on every run (EC-309)
     const t0 = stepper.time;
@@ -512,11 +510,11 @@ export async function runVideo(
       await stepper.step(time - stepper.time, signal, { timeoutMs });
       if (!engine.canvas3d) throw codedError('struct.video.context-lost', 'The view was lost while rendering');
       const px = await renderer.frame(signal);
-      await encoder.addFrame(px, i / r.fps, Math.min(dt, (r.frames - i) * dt) / 1000);
+      await video.add(px);
       progress(i + 1, r.frames, `Rendering frame ${Math.min(i + 2, r.frames)} of ${r.frames}`);
     }
     progress(r.frames, r.frames, 'Finishing the file');
-    const out = await encoder.finalize();
+    const out = await video.finish();
     const name = plan.name.replace(/\.[^.]+$/, `.${out.extension}`);
     return {
       file: { name, bytes: out.data, type: out.mimeType },
@@ -541,7 +539,7 @@ export async function runVideo(
     // every outcome: what plays stopped, the encoder disposed (nothing saved), the clock released, the scene restored
     const steps: (() => unknown)[] = [
       () => r.task.stop(),
-      () => encoder?.dispose(),
+      () => video?.dispose(),
       () => stepper.release(),
       () => restore?.(),
     ];

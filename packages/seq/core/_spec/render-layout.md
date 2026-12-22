@@ -409,7 +409,13 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   keep a hole of at least `rings.hole` of the radius), round the section's whole axis; the diameter fits the box's width
   less the labels' room (`height` when the section has one), capped at `rings.maxDiameter`; the origin at `rotation`
   (degrees clockwise from the top, a spec param, 0), display units clockwise (a reversed section's positions run
-  counterclockwise).
+  counterclockwise). **A ruler's ring** is deep enough for its widest label lying along the radius (`ringRulerHeight`; a
+  track's `height` wins) and is not scaled (it would have no room for its labels): what it takes past a line's ruler
+  comes from the hole first (`HoleGive`, a quarter of its radius), then from the other rings down to a third of their
+  heights (`DataShare`); on a smaller ring it gives its labels' room back over the next 15% of the depth (`GiveBack`),
+  to a line's ruler scaled with the others, the labels that do not fit skipped. Every ring's height is continuous in the
+  radius: a resize moves no ring by a step. Why the hole first: a ring of data a few px thinner drops a lane, and its
+  items' names.
 - **A strip a block, one warp**: the unrolled frame is the outer circumference wide (so a layer reduces per angular
   column at the outer ring; inner rings are finer than their pixels, never coarser), x the arc length from the origin,
   so every strip shares one `PolarWarp`. Blocks are arcs with gaps between them by the share rule (Blocks: at most
