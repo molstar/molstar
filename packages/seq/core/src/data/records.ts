@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { parseJsonExact } from '@molstar/core/repr/codecs/json';
 import { decodeMsgPack } from '@molstar/core/data/msgpack';
 import { readDelimited } from '@molstar/core/data/text/delimited';
 import { msgPackColumnDecoder } from '@molstar/core/repr/codecs/msgpack';
@@ -427,7 +428,8 @@ function parseDocument(input: RecordsInput): unknown {
   try {
     if ('value' in input) return input.value;
     if (input.format === 'msgpack') return decodeMsgPack(input.bytes, msgPackColumnDecoder);
-    return JSON.parse(input.text);
+    // an id past 2^53 - 1 keeps its digits
+    return parseJsonExact(input.text);
   } catch (e) {
     // both parsers recurse: a document deeper than the stack is malformed, never a crash
     const deep = e instanceof RangeError && /call stack/i.test(e.message);

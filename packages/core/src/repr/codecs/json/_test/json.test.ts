@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConformanceLanguage, checkCodec } from '../../../codec/index.js';
 import { Mini } from '../../../schema/_test/fixtures.js';
 import {
@@ -20,7 +20,7 @@ import {
   sym,
   TreeIssues,
 } from '../../../tree/index.js';
-import { fromJson, JsonCodec, jsonCodec, parseJson, printJson } from '../index.js';
+import { fromJson, JsonCodec, jsonCodec, parseJson, parseJsonExact, printJson } from '../index.js';
 
 describe('repr/codecs/json', () => {
   it('conforms to the codec interface, with and without the language', () => {
@@ -178,5 +178,60 @@ describe('repr/codecs/json', () => {
     let v: unknown = 1;
     for (let i = 0; i < 600; i++) v = [v];
     expect(fromJson({ kind: 'x', params: { v } }).issues.map((i) => i.code)).toEqual(['repr.tree.depth_exceeded']);
+  });
+});
+
+describe('long integers', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const A = 720575940623626001n;
+  const params = (text: string) => parseJson(`{"kind":"doc","params":${text}}`).node?.params;
+
+  it('digits past 2^53 - 1 are a bigint, a point or an exponent a number', () => {
+    expect(params(`{"a":${A},"b":[-${A},${A + 1n}],"c":9007199254740991,"d":9007199254740992}`)).toEqual({
+      a: A,
+      b: [-A, A + 1n],
+      c: 2 ** 53 - 1,
+      d: 2n ** 53n,
+    });
+    expect(params('{"a":720575940623626001.0,"b":1e20,"c":12345678901234567890}')).toEqual({
+      a: Number(A),
+      b: 1e20,
+      c: 12345678901234567890n,
+    });
+    expect(params(`{"s":"${A}","t":"x ${A} y","n":1}`)).toEqual({ s: `${A}`, t: `x ${A} y`, n: 1 });
+    expect(params(`{"q":{"$q":[${A},"nm"]}}`)).toEqual({ q: quantity(Number(A), 'nm') });
+  });
+
+  it('a whole number past it is written tagged, in one spelling, and comes back a number', () => {
+    const node: Node = { kind: 'doc', params: { a: 1e20, c: new Float64Array([2 ** 60, 5]), q: quantity(1e20, 'nm') } };
+    const text = printJson(node);
+    expect(text).toBe(
+      '{"kind":"doc","params":{"a":{"$number":"1e+20"},"c":{"$column":"float64","values":' +
+        '[{"$number":"1.152921504606847e+18"},5]},"q":{"$q":[{"$number":"1e+20"},"nm"]}}}',
+    );
+    expect(parseJson(text).node).toEqual(node);
+    for (const bad of ['1e20', '5', '1.5', '1e+400', '', 'x'])
+      expect(parseJson(`{"kind":"doc","params":{"a":{"$number":"${bad}"}}}`).issues[0].code).toBe(
+        'repr.tree.value.tag',
+      );
+  });
+
+  it('deep nesting beside one is an issue of depth, not of syntax', () => {
+    const deep = `${'['.repeat(20000)}${A}${']'.repeat(20000)}`;
+    expect(parseJson(`{"kind":"doc","params":{"a":${deep}}}`).issues.map((i) => i.code)).toEqual([
+      'repr.tree.depth_exceeded',
+    ]);
+  });
+
+  it('an engine that gives the reviver no source: an issue, never a rounded value', () => {
+    const parse = JSON.parse;
+    vi.spyOn(JSON, 'parse').mockImplementation((text, reviver) =>
+      parse(text, reviver && ((k, v) => (reviver as (k: string, v: unknown) => unknown)(k, v))),
+    );
+    expect(parseJson(`{"kind":"doc","params":{"a":${A}}}`).issues.map((i) => i.code)).toEqual([
+      'repr.codec.json.long_integer',
+    ]);
+    // no long integer: nothing to say
+    expect(parseJsonExact('{"a":[1,2.5]}')).toEqual({ a: [1, 2.5] });
   });
 });
