@@ -266,7 +266,7 @@ export function installTooltips(root: HTMLElement): () => void {
     // contains check on the one anchor, only while a tip is pending or shown.
     if (target && (!target.isConnected || (byPointer && !target.contains(e.target as Node)))) hide();
   };
-  // Scoped (rendering.md §2.4): detached while the scope is paused, gone with it (or with the returned function).
+  // Scoped (dom/_spec §6): detached while the scope is paused, gone with it (or with the returned function).
   const offs = [
     on(root, 'pointerover', onOver),
     on(root, 'pointermove', onMove, { passive: true }),

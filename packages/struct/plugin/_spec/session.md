@@ -346,8 +346,8 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
 (`ThemeInfo`: name, label, category, params, applies, legend, description, needs). The look registers chain, entity,
 element and uniform beside what the representations bring; residue name, sequence, secondary structure and uncertainty
 load on first use (`lazy.ts`), listed before by name, label and category (applying, previewing or listing annotations
-loads them). A late part reads the state as it is and a picker lists the catalog, never only what has loaded
-(§late-parts-read-now, ui dom §7): see Catalog.
+loads them). A late part reads the state as it is and a picker lists the catalog, never only what has loaded (ui dom
+§7): see Catalog.
 
 - **Applies** per structure, by the provider's `isApplicable` (a lazy extension's theme before it loads: its stub's
   `applies`, so the pickers offer it): `all`, `{ some: n }` or `none`. `choices(target)` is a form's list (a choice's
@@ -392,8 +392,8 @@ charges, several frames; a lazy extension's theme by its stub's `applies`, model
 test holds each to its provider on the fixtures). A pick no cheap read ruled out that does not apply is refused in words
 ("Carbohydrate Symbol doesn't apply to this structure"), one whose chunk failed says it could not load
 (`struct.representation.bad-value`). Why: a form built from the engine's definition listed only what was registered
-then, so v5's types and most themes were never offered (§late-parts-read-now); offering what does not apply
-("none-structure ones absent") made a pick fail and vanish.
+then, so v5's types and most themes were never offered; offering what does not apply ("none-structure ones absent") made
+a pick fail and vanish.
 
 ### Look
 

@@ -115,12 +115,11 @@
   not offered: a format of the built-in's or an extension's section, the author's call.
 - **PDB in model export** (the author, 2026-12-01: "we don't need now; maybe later"): the design lists it; v5's export
   offers mmCIF and BinaryCIF only.
-- **Edge cases not built, with no owner** (MEASURE, slice-6; `design/edge-cases.md` › Outcome): EC-3, 34, 41, 76, 122,
-  144, 161, 170, 186, 187, 208, 227, 247, 254, 255, 269, 311, 316, 317, 322, 325, 351, 353, 360, 367, 379, 381; and the
-  doubtful ones: EC-332/333 swapped in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their
-  rows. EC-247's events are emitted (`canvas`: `resized`, `context-lost`, `context-restored`); a node that cannot draw
-  is not reported. EC-316 is built (`config.themes.palette.legacy` at an open without a palette). Slice-8's review sorts
-  them: built, owned or dropped.
+- **Edge cases not built, with no owner** (MEASURE, slice-6): EC-3, 34, 41, 76, 122, 144, 161, 170, 186, 187, 208, 227,
+  247, 254, 255, 269, 311, 316, 317, 322, 325, 351, 353, 360, 367, 379, 381; and the doubtful ones: EC-332/333 swapped
+  in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their rows. EC-247's events are emitted
+  (`canvas`: `resized`, `context-lost`, `context-restored`); a node that cannot draw is not reported. EC-316 is built
+  (`config.themes.palette.legacy` at an open without a palette). Slice-8's review sorts them: built, owned or dropped.
 - **Config dropped until read** (PLUGIN-FIXES, slice-8: declared, read by nothing; a key comes back with what reads it):
   `reporting.toast.minSeverity` and `holdMs` (the viewer's toasts); `interaction.touch.holdMs` and `hover` (EC-325: a
   tap the click, a hold the label); `interaction.plot.click` (a plot's cell selects or marks);

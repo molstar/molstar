@@ -4,7 +4,8 @@
 // principle id (`§<id>` where `<id>` is defined by a `{#<id>}` in `.scaffolds/principles/` or the instance's
 // `principles/`; the repository's own numbered section signs (`harness.md`, section 6) are not ids and pass); a decision is cited by the
 // spec section that holds it. A file name passes only in a file of a package that holds a file of that
-// name itself (its own `_spec/` documents), never because some other package has one.
+// name itself (its own `_spec/` documents), never because some other package has one; or written as the path, from the
+// repository's root, of a tracked file outside `.scaffolds/` (`packages/<name>/_spec/security.md`): it is that file's name.
 // The method's, not an instance's: every scaffold is kept and never cited. The instance's part is
 // `<instance>/_checks/no-design-citations.json`, required:
 //   { "code": "<regex: the paths checked, e.g. the packages>", "own": "<regex: the scaffold's own packages>",
@@ -14,7 +15,7 @@
 // orchestrator's hot files) and only shrinks; a file leaves it when it is clean (the check then says so).
 // Usage: no-design-citations.ts [root] --instance .scaffolds/<name> [--self-check] (self-check: a planted design file
 // name in a comment of the scaffold's own package must fail, one in a package that holds that name itself must pass,
-// and a planted principle id must fail anywhere in the code).
+// by its whole path must pass and by a path that is no file must fail, and a planted principle id must fail anywhere in the code).
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { finish, instanceFile, methodArgs, trackedFiles, usage } from "./lib.ts";
@@ -70,12 +71,17 @@ for (const f of files) {
 }
 const ID = /§([a-z][a-z0-9-]*)/g;
 
+const present = new Set(files.filter((f) => !f.startsWith(".scaffolds/")));
+/** Whether the name found at `at` in a line ends the path of a tracked file outside the scaffolds. */
+const isPath = (line: string, at: number, name: string): boolean =>
+  present.has(`${/[\w@./-]*$/.exec(line.slice(0, at))?.[0] ?? ""}${name}`);
+
 const outside = new Set(files.filter((f) => !f.startsWith(".scaffolds/") && !OWN.test(f)).map((f) => basename(f)));
 
 /** What a line of the file `f` names of the scaffold, if anything. */
 function names(f: string, line: string): string | undefined {
   const own = OWN.test(f) ? held.get(packageOf(f)) : outside;
-  if (NAMED) for (const m of line.matchAll(NAMED)) if (!own?.has(m[1] as string)) return m[0];
+  if (NAMED) for (const m of line.matchAll(NAMED)) if (!own?.has(m[1] as string) && !isPath(line, m.index, m[1] as string)) return m[0];
   for (const m of line.matchAll(ID)) if (ids.has(m[1] as string)) return m[0];
   return PATH.exec(line)?.[0];
 }
@@ -95,6 +101,12 @@ if (SELF) {
   const holder = [...held].find(([p, n]) => n.has(name) && !OWN.test(`${p}/x`));
   if (holder && names(`${holder[0]}/src/x.ts`, planted) !== undefined)
     problems.push(`${holder[0]} holds a ${name} of its own and the citation failed there`);
+  // the name by the whole path of a file that is there, and by one that is not, from a package that holds no such name
+  const named = [...present].find((f) => scaffold.has(basename(f)) && !held.get(ownPackage)?.has(basename(f)));
+  if (named) {
+    if (names(`${ownPackage}/src/x.ts`, `Spec: \`${named}\``) !== undefined) problems.push(`the path ${named} failed in ${ownPackage}`);
+    if (names(`${ownPackage}/src/x.ts`, `Spec: \`no/such/${basename(named)}\``) === undefined) problems.push(`a planted no/such/${basename(named)} passed`);
+  }
   const id = [...ids].sort()[0];
   if (id === undefined) problems.push("no principle ids found");
   else if (names(`${ownPackage}/src/x.ts`, `// as the rule says (§${id})`) === undefined)

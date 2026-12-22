@@ -230,7 +230,7 @@ row has them.
   the node removed: EC-37) or its view unmounts is cancelled, never committed. Why: a replaced or abandoned press
   orphaned its transactions (`editing` stuck, `transactions.idle()` never resolved). The full form's Type, Color theme
   and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first.
-  Why: a form kept from the first inspection never offered what loaded after (§late-parts-read-now).
+  Why: a form kept from the first inspection never offered what loaded after.
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
