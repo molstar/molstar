@@ -12,6 +12,7 @@ orchestrator.
 ## In progress
 
 - CUT, `upstream/cut`, `.claude/worktrees/iui-cut`.
+- SEQOWN, `upstream/seqown`, `.claude/worktrees/iui-seqown`.
 
 ## Next
 
