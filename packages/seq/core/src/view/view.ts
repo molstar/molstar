@@ -35,6 +35,7 @@ import {
   viaList,
   withTooltips,
 } from '@molstar/seq-core/resolve';
+import { isIntegerOperand } from '@molstar/seq-core/theme/ids';
 import { viaUnusedIssue } from '@molstar/seq-core/resolve/maps-via';
 import { wholePieces } from './axis.js';
 import {
@@ -227,8 +228,8 @@ export interface TrackTemplate {
   readonly depth: number;
   /** `key`, or a param of the nodes; descending with a leading `-`. */
   readonly order: string;
-  /** Params a node must have, each the value given (compared as written). */
-  readonly filter: Readonly<Record<string, string>>;
+  /** Params a node must have, each the value given (compared as written, an integer by its digits). */
+  readonly filter: Readonly<Record<string, string | number | bigint>>;
 }
 
 export interface ResolvedTrack {
@@ -1321,9 +1322,10 @@ function templateOf(v: Value | undefined): TrackTemplate | undefined {
   const r = v as Record<string, Value>;
   const source = exactAddress(r.source);
   if (source === undefined || typeof r.node_kind !== 'string') return undefined;
-  const filter: Record<string, string> = {};
+  const filter: Record<string, string | number | bigint> = {};
   if (r.filter && typeof r.filter === 'object' && !Array.isArray(r.filter))
-    for (const [k, x] of Object.entries(r.filter as Record<string, Value>)) if (typeof x === 'string') filter[k] = x;
+    for (const [k, x] of Object.entries(r.filter as Record<string, Value>))
+      if (typeof x === 'string' || isIntegerOperand(x)) filter[k] = x;
   return {
     source,
     kind: r.node_kind,

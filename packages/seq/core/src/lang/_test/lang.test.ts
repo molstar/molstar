@@ -158,7 +158,7 @@ const Misuses: Record<keyof typeof LangIssues.codes, () => Node> = {
   'seq.lang.theme.form': () => themed(theme.continuous({ colors: 'viridis' })),
   'seq.lang.theme.color': () => themed('reddish'),
   'seq.lang.theme.channel': () => themed('#ff0000', 'size'),
-  'seq.lang.theme.type': () => themed(theme.rules([theme.rule([theme.eq('category', 3)], '#ff0000')])),
+  'seq.lang.theme.type': () => themed(theme.rules([theme.rule([theme.eq('category', 3.5)], '#ff0000')])),
   'seq.lang.theme.stops': () => themed(theme.field('start', { domain: [5, 1] })),
   'seq.lang.theme.scale': () => themed(theme.field('start', { scale: '/views/none' }), 'color', true),
   'seq.lang.theme.depth': () => {

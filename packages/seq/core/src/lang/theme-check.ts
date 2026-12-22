@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { heldAtom, measured } from '@molstar/seq-core/theme/ids';
+import { heldAtom, isIntegerOperand, measured } from '@molstar/seq-core/theme/ids';
 import { refText } from './refs.js';
 import { CategoryColumn, isColumn, isNode, type Node, type Value } from '@molstar/core/repr/tree';
 import { isColorSpelling } from '@molstar/seq-core/theme/spelling';
@@ -170,7 +170,9 @@ export function checkLayerThemes(
         // a long id is compared as text, by its digits; a bound is a measured value
         const y = numeric ? measured(x) : heldAtom(x);
         const t = typeof y === 'number' ? 'number' : typeof y === 'string' ? 'text' : undefined;
-        if ((numeric && t !== 'number') || (declared && t && t !== declared))
+        // an integer meets a text field by its digits (`operandFits`)
+        const digits = !numeric && declared === 'text' && isIntegerOperand(x);
+        if ((numeric && t !== 'number') || (declared && t && t !== declared && !digits))
           report(
             'seq.lang.theme.type',
             `The clause compares ${declared ?? 'a number'} with ${t ?? 'a value'}`,

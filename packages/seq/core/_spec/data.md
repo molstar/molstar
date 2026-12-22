@@ -172,9 +172,14 @@ Part of the specification indexed in [README.md](README.md).
   **measured value** (a number role, a matrix cell, a domain's end, a bound of `lt`, `le`, `gt`, `ge`, a stop) is its
   nearest number (`measured`). Why: a field's readers (rules, filters, tooltips, legends) know numbers and text, and
   digits as text keep two neighbouring ids apart.
-- **Compared by its digits** in a theme's `eq`, `ne` and `one-of`, a filter, `(item …)`, a word property and a
-  template's filter, whichever side holds the bigint; an integer property refuses it. Labels and messages show the
-  digits.
+- **An integer operand meets a text field by its digits**, short or long, in every place an operand meets a field: a
+  theme's `eq`, `ne` and `one-of`, a filter, `(item …)` by a field, a template's filter (`operandFits`, `theme/ids.ts`,
+  the one rule) and a word property; the checks say no mismatch there. So `5` and `"5"` both find the 5 of a field that
+  is text for one long id in it. Text against a number field, a fraction against text, and another spelling (`05`) do
+  not match; a number past 2^53 − 1 with an exponent is no integer (it may be an id rounded); an integer property
+  refuses a long one. An element's key (`:id`) is an identity, no field (`keyFits`): 1 and `"1"` are two elements, a
+  long id is met by its digits. Labels and messages show the digits. Why: whether a column is text depends on its other
+  rows, which an operand's author does not see.
 - **Ordered exactly** (`orderValue`, compared with `<`): values that read as numbers order by value, long ids among them
   as bigints; a row column that holds one shows text, never a number.
 - **A column holding one is text**, its short ids too (`isLongId`), so no reader takes it for numbers to color by value,

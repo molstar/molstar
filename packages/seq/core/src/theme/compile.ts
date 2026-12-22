@@ -6,7 +6,7 @@
 
 import { isAddressAtom, printAtom } from '@molstar/core/repr/tree';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
-import { heldAtom, jsonText, measured } from './ids.js';
+import { heldAtom, jsonText, measured, operandDiffers, operandFits } from './ids.js';
 import { contrastRgba, fromRgb, resolveColor, type TokenTable, toRgb } from './colors.js';
 import {
   type ChannelName,
@@ -352,28 +352,20 @@ export function compileChannel(
     }
     const m = measure(args[0]);
     if (!m) return () => false;
-    // a long id is compared as a field holds it, by its digits
-    const rest = args.slice(1).map(heldAtom);
-    const x = rest[0];
-    // a comparison across types is false; NaN fails every clause (a measure that does not apply)
-    const same = (v: unknown, w: unknown) =>
-      typeof v === typeof w && v === w && !(typeof v === 'number' && Number.isNaN(v));
+    // a comparison across types is false (an integer and text by its digits, `operandFits`); NaN fails every clause (a
+    // measure that does not apply)
     const num = (v: unknown) => (typeof v === 'number' && !Number.isNaN(v) ? v : undefined);
     switch (c.kind) {
       case 'eq':
-        return (d) => same(m(d), x);
-      case 'ne': {
+      case 'ne':
+      case 'one-of': {
+        const holds =
+          c.kind === 'one-of' ? operandFits(args.slice(1)) : (c.kind === 'eq' ? operandFits : operandDiffers)(args[1]);
         return (d) => {
           const v = m(d);
-          return typeof v === typeof x && !(typeof v === 'number' && Number.isNaN(v)) && v !== x;
+          return !Number.isNaN(v) && holds(v);
         };
       }
-      case 'one-of':
-        return (d) => {
-          const v = m(d);
-          for (const r of rest) if (same(v, r)) return true;
-          return false;
-        };
       case 'lt':
       case 'le':
       case 'gt':
