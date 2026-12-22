@@ -96,6 +96,8 @@ export interface ViewCommandHost {
    */
   forgetPlaces(before: ShellLayout): void;
   nextTheme(): Promise<UiTheme>;
+  /** Whether the legends show now. */
+  legendsOn(): boolean;
   /** Shows or hides the legends (toggles without `show`); whether they show now. */
   legends(show?: boolean): Promise<boolean>;
   /** The command menu: opened (at a group, on one command) or closed; why not, when it cannot open. */
@@ -265,6 +267,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'maximize-2',
       alias: ['expand', 'focus mode'],
+      on: () => shell.expanded.value,
       async run(args) {
         shell.toggleExpanded(args.on);
         return { message: shell.expanded.value ? t.expandedMessage : t.notExpandedMessage };
@@ -277,6 +280,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'fullscreen',
       when: () => shell.fullscreenAvailable.value,
+      on: () => shell.fullscreen.value,
       async run(args) {
         if (args.on === undefined || args.on !== shell.fullscreen.value) shell.requestFullscreen(args.on);
         return {};
@@ -297,6 +301,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: t.toggleRailTitle,
       category: Category,
       effect: 'view',
+      on: () => shell.railShown.value,
       async run(args) {
         shell.toggleRail(args.on);
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
@@ -337,6 +342,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       icon: 'glasses',
       alias: ['vr', 'ar', 'virtual reality', 'augmented reality', 'headset'],
       when: () => (host.xr?.supported.value ? true : 'This browser offers no XR session here'),
+      on: () => host.xr?.presenting.value === true,
       async run(args) {
         const xr = host.xr;
         if (!xr?.supported.value)
@@ -368,6 +374,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'swatch-book',
       alias: ['legends', 'legend', 'hide legends', 'show legends'],
+      on: () => host.legendsOn(),
       async run(args) {
         const show = await host.legends(args.show);
         return { data: { show }, message: show ? 'Legends shown' : 'Legends hidden' };

@@ -284,6 +284,15 @@ export class CommandManager<Ctx> extends ReactiveModel {
   }
 
   /** Its `when`'s refusal with its `detail` (commands §4.6), or the error it threw. */
+  /** A toggle's state now (commands §2.6); undefined for a command that has none, or whose `on` threw. */
+  on(command: CommandDefinition<Ctx>, given?: CommandArgs): boolean | undefined {
+    try {
+      return command.on?.(this.#options.context.value, given);
+    } catch {
+      return undefined;
+    }
+  }
+
   #refusal(command: CommandDefinition<Ctx>, given?: CommandArgs): ReturnType<typeof refusalOf> {
     try {
       return refusalOf(command.when?.(this.#options.context.value, given));
@@ -366,8 +375,15 @@ export class CommandManager<Ctx> extends ReactiveModel {
   }
 
   #match(command: CommandDefinition<Ctx>, preset?: CommandPreset, offered?: CommandArgs): CommandMatch<Ctx> {
-    const blocked = this.blocked(command, preset ? { ...offered, ...preset.values } : offered);
-    return { command, ...(blocked ? { blocked } : {}), ...(preset ? { preset } : {}) };
+    const given = preset ? { ...offered, ...preset.values } : offered;
+    const blocked = this.blocked(command, given);
+    const on = this.on(command, given);
+    return {
+      command,
+      ...(blocked ? { blocked } : {}),
+      ...(on === undefined ? {} : { on }),
+      ...(preset ? { preset } : {}),
+    };
   }
 
   /** A command's `listValues` rows, read once per context (the options of its select). */

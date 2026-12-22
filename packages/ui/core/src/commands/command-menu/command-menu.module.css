@@ -249,6 +249,14 @@
   color: var(--msui-text-muted);
 }
 
+/* A toggle that is on: its check beside its title, the slot staying its icon's. */
+.rowOn {
+  display: inline-flex;
+  margin-inline-start: var(--msui-space-1);
+  vertical-align: middle;
+  color: var(--msui-accent);
+}
+
 /* Variable content (a path, a count, a reason, a description): in its own cell, never past it (the label keeps its
    width, `.row`'s columns), at the end while it fits, cut with an ellipsis when it does not; the whole text is its
    title. Why not `justify-self: end`: a box at the end wider than its cell spills over the label from the left. */

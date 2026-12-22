@@ -151,6 +151,12 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again as
   the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
 
+### Toggles
+
+- **A command that turns something says its state** (`on`, ui's commands §2.6): Expand, Fullscreen, Show or hide the
+  views, XR, Show or hide legends, Spin, Play or pause the story and the audio. A command that sets a node's visibility
+  has none: which node is its argument. Why: the menu's row and a program read what the button shows.
+
 ### Icons
 
 - **Struct\*'s glyphs are its own** (`commands/icons.ts`, `StructIcons`): the molecular concepts no generic set covers

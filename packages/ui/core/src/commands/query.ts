@@ -15,6 +15,8 @@ export interface CommandMatch<Ctx> {
   command: CommandDefinition<Ctx>;
   /** Why it cannot run now, if it cannot. */
   blocked?: string;
+  /** A toggle's state now (commands §2.6); absent for a command that has none. */
+  on?: boolean;
   /** The way in it was found by, if one: opened with `open(id, { preset: preset.id })`. */
   preset?: CommandPreset;
 }

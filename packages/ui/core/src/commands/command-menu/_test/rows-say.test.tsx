@@ -7,11 +7,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandDefinition } from '../../types.js';
+import { flush } from '../../../dom/index.js';
 import { manager, mount } from './fixture.js';
 
-// What a row says of a way in (commands §4.3).
+// What a row says of a way in (commands §4.3) and of a toggle (§2.6).
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -44,6 +46,39 @@ describe('a preset’s row', () => {
     // still found by its command's words with its own
     t.type('camera side');
     expect(title(t, 'Side view')).toBe('Side view');
+    t.dispose();
+  });
+});
+
+describe('a toggle’s row', () => {
+  it('is checked while on, and follows the context', () => {
+    const context = new State<{ on?: boolean }>({ on: true });
+    const m = manager([], { context: context.asReadonly });
+    m.register([
+      { id: 'grid', title: 'Grid', category: 'View', on: (c: { on?: boolean }) => c.on, run: () => ({}) },
+      { id: 'reset', title: 'Reset', category: 'View', run: () => ({}) },
+      {
+        id: 'broken',
+        title: 'Broken',
+        category: 'View',
+        on: () => {
+          throw new Error('no');
+        },
+        run: () => ({}),
+      },
+    ] as CommandDefinition<object>[]);
+    const t = mount({ manager: m });
+    const row = (title: string) => t.options().find((r) => r.textContent!.includes(title))!;
+    const says = (title: string) => [
+      row(title).getAttribute('aria-checked'),
+      row(title).querySelectorAll('svg').length,
+    ];
+    expect(says('Grid')).toEqual(['true', 1]);
+    expect(says('Reset')).toEqual([null, 0]);
+    expect(says('Broken')).toEqual([null, 0]);
+    context.set({ on: false });
+    flush();
+    expect(says('Grid')).toEqual(['false', 0]);
     t.dispose();
   });
 });

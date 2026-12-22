@@ -79,6 +79,7 @@ export function audioCommands(ctx: StructFeatureContext): StructCommand[] {
     ...base,
     id: 'audio.toggle',
     title: 'Play or pause audio',
+    on: () => part.model.state.value === 'playing',
     params: () => ({ src: optional(PD.Text('')) }),
     run: async (args, _ctx, signal) => (await player()).toggle(args.src, signal),
   };

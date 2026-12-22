@@ -698,6 +698,16 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     expect(await cmd.run({ ref: 'nothing' }, undefined, signal)).toMatchObject({ changed: false });
   });
 
+  it('a toggle’s command says whether it is on', () => {
+    const s = undoing();
+    for (const id of ['view.expand', 'view.toggle-rail']) {
+      const c = shellCommands(s).find((x) => x.id === id)!;
+      const before = c.on!(undefined);
+      c.run({}, undefined, new AbortController().signal);
+      expect(c.on!(undefined), id).toBe(!before);
+    }
+  });
+
   it('view.undo-layout: mod+alt+z, refused when empty or locked, one step a run (no step of its own)', () => {
     const s = undoing();
     const undo = shellCommands(s).find((c) => c.id === 'view.undo-layout')!;

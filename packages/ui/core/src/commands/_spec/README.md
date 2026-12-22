@@ -43,9 +43,9 @@ that draws it is §5.
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `repeats?` (§6.1), `scope?`,
 `when?(ctx, given?): true | string | CommandRefusal` (a reason greys it and says why; `given`: the values it would run
-with, as far as they are set), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?` (§2.2), `action?`,
-`reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded), `defaults?`, `preview?`,
-`count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
+with, as far as they are set), `on?(ctx, given?)` (§2.6), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?`
+(§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded), `defaults?`,
+`preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
 `dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
@@ -140,6 +140,14 @@ script, a preview.
 - A command without `params` gets the values as they are.
 - Why one place: a button and a script that name the same values get the same run, and an app keeps no store of its own
   to carry them.
+
+### 2.6 A toggle's state
+
+`on?(ctx, given?)`: whether what the command turns is on now, for the values it would run with;
+`manager.on(command, given?)` reads it (a throw reads as none), and every listing carries it (`CommandMatch.on`). The
+menu's row has a check after its title and `aria-checked` (§5.1). Undefined: the command has no state (it does something
+each time). Why on the command: its button, its row and a program say the same of it, and none keeps a copy; why not in
+the title ("Hide the legends"): a title that turns is not found by the word a person knows.
 
 ## 3. The invocation
 
@@ -510,6 +518,8 @@ the host and an agent reach it.
   row's tooltip covered it. Picking a blocked row says why above the list. Rows are made again when the context changes,
   so a row's reason it cannot run follows the app while the menu is open; rows that stay the same keep their objects
   (and their nodes), and the same rows are the same list.
+- **A toggle that is on** has a check after its title, in the accent, and `aria-checked` (§2.6). Why not in the slot:
+  the icon there is how the row is known.
 - **The highlighted row** goes to `manager.browse` (§4.5) once the person moved through the list (an arrow key, the
   pointer) since it was made (opened, a group entered, text typed): its count replaces its meta. Why: a list that opens
   is not a choice; a group's first row (a preset) previewed at once covered what the person was looking at. A group's

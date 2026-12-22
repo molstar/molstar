@@ -221,6 +221,11 @@ export interface CommandDefinition<Ctx> {
    */
   when?(ctx: Ctx, given?: CommandArgs): true | string | CommandRefusal;
   /**
+   * A toggle's state now, for the values it would run with: the menu checks its row, a button is pressed, a program
+   * reads it (commands §2.6). Undefined, or none: it has no state.
+   */
+  on?(ctx: Ctx, given?: CommandArgs): boolean | undefined;
+  /**
    * What it takes, as params (commands §2.1): the menu asks for them unless `ask` says not to. Text, string selects,
    * booleans and numbers read inline as a sentence; the rest are its options (commands §3.4). They may follow the
    * values: see `reshapes`.

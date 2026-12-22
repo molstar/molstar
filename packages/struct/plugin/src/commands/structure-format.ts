@@ -8,7 +8,7 @@
 // Apart from the menu's chunk: a host's run reads it before any menu exists (a name resolved to its ref).
 
 import { rankBy } from '@molstar/ui/text/match';
-import type { CommandFormat, FormatCompletion } from '@molstar/ui/commands/types';
+import type { CommandFormat } from '@molstar/ui/commands/types';
 import { sceneDisplayLabels } from '../models/scene-labels.js';
 import type { SceneNode } from '../models/scene-types.js';
 import type { StructCommandContext } from './types.js';

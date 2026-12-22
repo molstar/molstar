@@ -163,3 +163,4 @@ Written by the lanes that build it.
 | What a command takes, apart from whether the menu asks | commands › 2.1 How a command runs |
 | A preset's title, alone | commands › 4.3 Query |
 | Ranking in tiers | text › 1. Matching, commands › 4.3 Query |
+| A toggle's state, on its command | commands › 2.6 A toggle's state |

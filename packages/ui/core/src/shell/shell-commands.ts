@@ -76,6 +76,7 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'maximize-2',
       alias: ['expand', 'focus mode'],
+      on: () => shell.expanded.value,
       run: () => {
         shell.toggleExpanded();
         return { message: shell.expanded.value ? t.expandedMessage : t.notExpandedMessage };
@@ -88,6 +89,7 @@ export function shellCommands<Ctx = unknown>(
       icon: 'fullscreen',
       alias: ['full screen'],
       when: () => shell.fullscreenAvailable.value,
+      on: () => shell.fullscreen.value,
       run: () => {
         shell.requestFullscreen();
         return {};
@@ -98,6 +100,7 @@ export function shellCommands<Ctx = unknown>(
       title: t.toggleRailTitle,
       category,
       icon: 'chevrons-right',
+      on: () => shell.railShown.value,
       run: () => {
         shell.toggleRail();
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
@@ -111,6 +114,7 @@ export function shellCommands<Ctx = unknown>(
       alias: ['maximize', 'zoom pane'],
       // Only with several panes (shell §2.1), or the active pane in a window.
       when: panes,
+      on: () => !!shell.maximized.value,
       run: () => {
         shell.toggleMaximize(shell.activePane.value);
         return { message: shell.maximized.value ? t.maximizedMessage : t.allPanesMessage };

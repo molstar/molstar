@@ -30,6 +30,7 @@ export const classes = {
   'row': 'msui-command-menu-row',
   'rowEnd': 'msui-command-menu-rowEnd',
   'rowMeta': 'msui-command-menu-rowMeta',
+  'rowOn': 'msui-command-menu-rowOn',
   'rowSlot': 'msui-command-menu-rowSlot',
   'rowThumb': 'msui-command-menu-rowThumb',
   'rowTitle': 'msui-command-menu-rowTitle',
@@ -254,6 +255,13 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
 .msui-command-menu-tail {
   color: var(--msui-text-muted);
   margin-inline-start: var(--msui-space-1);
+}
+
+.msui-command-menu-rowOn {
+  vertical-align: middle;
+  color: var(--msui-accent);
+  margin-inline-start: var(--msui-space-1);
+  display: inline-flex;
 }
 
 .msui-command-menu-rowMeta {

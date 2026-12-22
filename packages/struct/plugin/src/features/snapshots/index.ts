@@ -430,6 +430,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     id: 'snapshot.toggle-play',
     title: 'Play or pause the story',
     safe: true,
+    on: () => model.playing.value || model.transitionPlaying.value,
     when: () => {
       const has = some();
       if (has !== true) return has;

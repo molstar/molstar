@@ -20,6 +20,8 @@ export interface SampleContext {
   loaded: boolean;
   strands: readonly string[];
   selection: string;
+  /** The grid's toggle, on or off. */
+  grid: boolean;
 }
 
 const Colors: readonly (readonly [name: string, hex: string])[] = [
@@ -74,7 +76,7 @@ export const formats = {
   get: (name: string) => ({ selection, color })[name] as CommandFormat<SampleContext> | undefined,
 };
 
-function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] {
+function commands(log: (s: string) => void, context: State<SampleContext>): CommandDefinition<SampleContext>[] {
   const done = (message: string) => {
     log(message);
     return { message };
@@ -117,6 +119,20 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       icon: 'rotate-ccw',
       shortcut: { key: 'r' },
       run: () => done('Camera reset.'),
+    },
+    {
+      id: 'view.grid',
+      title: 'Grid',
+      category: 'View',
+      icon: 'layout-grid',
+      params: () => ({ on: PD.Boolean(true) }),
+      ask: false,
+      on: (ctx) => ctx.grid,
+      run: () => {
+        const grid = !context.value.grid;
+        context.set({ ...context.value, grid });
+        return done(grid ? 'Grid shown.' : 'Grid hidden.');
+      },
     },
     {
       id: 'view.from',
@@ -257,7 +273,12 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
 /** A manager over the sample context, the log of what ran. */
 export function sampleManager(options: { loaded?: boolean } = {}) {
   const log = new State<readonly string[]>([]);
-  const context = new State<SampleContext>({ loaded: options.loaded ?? true, strands: ['A', 'B'], selection: '' });
+  const context = new State<SampleContext>({
+    loaded: options.loaded ?? true,
+    strands: ['A', 'B'],
+    selection: '',
+    grid: true,
+  });
   const manager = new CommandManager<SampleContext>({
     context: context.asReadonly,
     formats,
@@ -281,7 +302,7 @@ export function sampleManager(options: { loaded?: boolean } = {}) {
     },
     { id: 'strand', title: 'Strand', icon: 'link' },
   ]);
-  manager.register(commands((s) => log.set([s, ...log.value].slice(0, 4))));
+  manager.register(commands((s) => log.set([s, ...log.value].slice(0, 4)), context));
   return { manager, context, log };
 }
 

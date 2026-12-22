@@ -57,6 +57,7 @@ export function sameRow(a: Row, b: Row): boolean {
     a.match.command === m.match.command &&
     a.match.preset === m.match.preset &&
     a.match.blocked === m.match.blocked &&
+    a.match.on === m.match.on &&
     a.tail === m.tail
   );
 }
@@ -133,7 +134,8 @@ export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
 
 /**
  * A command's row: icon, title with the query's letters marked (and the typed tail after a direct alias), the reason
- * it cannot run or its path or category (highlighted: how much it would do, its count), its key after the keymap.
+ * it cannot run or its path or category (highlighted: how much it would do, its count), its key after the keymap. A
+ * toggle that is on is checked (commands §2.6).
  */
 export function CommandRow(
   props: OptionProps & {
@@ -166,6 +168,7 @@ export function CommandRow(
       class={classes.row}
       role="option"
       aria-disabled={match.blocked ? 'true' : undefined}
+      aria-checked={match.on === undefined ? undefined : String(match.on)}
       aria-description={description}
       data-thumbnail={thumbnail ? '' : undefined}
       onClick={() => props.onPick()}
@@ -177,6 +180,11 @@ export function CommandRow(
       <span class={classes.rowTitle}>
         {titleText}
         {tail ? <span class={classes.tail}>{tail}</span> : null}
+        {match.on ? (
+          <span class={classes.rowOn}>
+            <Icon name="check" />
+          </span>
+        ) : null}
       </span>
       <span class={classes.rowMeta} title={meta || undefined}>
         {metaText}

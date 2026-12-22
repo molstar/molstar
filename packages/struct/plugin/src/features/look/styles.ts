@@ -262,16 +262,18 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  const spinning = () =>
+    ((ctx.models.settings.device.value.animate as { name: string } | undefined)?.name ?? 'off') !== 'off';
   const spin: StructCommand<{ on?: boolean }> = {
     id: 'camera.spin',
     title: 'Spin',
     category: 'Camera',
     effect: 'view',
     params: () => ({ on: optional(PD.Boolean(true)) }),
+    on: () => spinning(),
     async run(args) {
-      const now = (ctx.models.settings.device.value.animate as { name: string } | undefined)?.name ?? 'off';
-      const on = args.on ?? now === 'off';
-      if ((now !== 'off') === on) return Unchanged(on ? 'Spinning already' : 'Not spinning');
+      const on = args.on ?? !spinning();
+      if (spinning() === on) return Unchanged(on ? 'Spinning already' : 'Not spinning');
       const animate = on ? { name: 'spin', params: { speed: 0.1, axis: [0, -1, 0] } } : { name: 'off', params: {} };
       failed(await ctx.commands.run('settings.set', { area: 'device', values: { animate } }));
       return { changed: true, message: on ? 'Spinning' : 'Spin stopped' };

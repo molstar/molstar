@@ -87,6 +87,9 @@ export const Browsing = make({ menu: { prefixes } });
 /** Typed: every command at any depth, the matched letters marked; a direct alias ("show surface") first. */
 export const Search = make({ menu: { initial: 'col', prefixes } });
 
+/** A toggle that is on has a check after its title ("Grid"); run, it turns off and the menu opens without it. */
+export const Toggle = make({ menu: { initial: 'grid' } });
+
 /** Ways into a command with names of their own: "Side view", "Top view" of "Set the camera"; picked, they run. */
 export const PresetsByName = make({ menu: { initial: 'view' } });
 
