@@ -19,7 +19,9 @@ import {
   columnType,
   columnValues,
   hashColumn,
+  integerId,
   isColumn,
+  matchesForm,
   type Node,
   toColumn,
 } from '../index.js';
@@ -107,6 +109,19 @@ describe('a uint64 column', () => {
       ops: [{ op: 'set-rows', at: [], key: 'ids', rows: { from: 0, count: 2 }, values: BigUint64Array.of(1n, 2n) }],
     });
     expect(range.ok && columnItem(range.root.params!.ids as BigUint64Array, 1)).toBe(2);
+  });
+
+  it('a list no schema types keeps each atom as given: an id is looked up in it by `integerId`', () => {
+    const list = [A, 7n, 9];
+    const at = (id: unknown) => list.findIndex((v) => integerId(v) === integerId(id));
+    expect([at(7), at(7n), at(A), at(9n), at(8)]).toEqual([1, 1, 0, 2, -1]);
+    // as it stands, 7 is not in it; the column the same list makes reads each in its one form
+    expect(list.includes(7)).toBe(false);
+    expect(columnValues(toColumn('uint64', list)!).includes(7)).toBe(true);
+    // a child's selection compares atoms as written: a slot that holds ids is declared (`long`), and normalized
+    const child = (id: unknown) => ({ kind: 'doc', params: { id } }) as unknown as Node;
+    expect(matchesForm(child(7), child(7n))).toBe(false);
+    expect(matchesForm(child(7), child(integerId(7n)))).toBe(true);
   });
 
   it('read from bytes at an odd offset', () => {
