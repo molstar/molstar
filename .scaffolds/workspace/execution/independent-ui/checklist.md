@@ -28,7 +28,7 @@ Stage 4: the parts that carry others
 - [ ] **FIND** (normal) item 13: one search box; status and log finished
 - [ ] **SHELL** (core) item 14: the shell as a core with parts, holds, the main area as a frame, a view's place, 24 px
 - [ ] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
-- [ ] **VIDEO** (`briefs/video.md`, normal) item 16: the video encoder without a viewer
+- [x] **VIDEO** (`briefs/video.md`, normal) item 16: the video encoder without a viewer
 - [ ] **EXPORT** (normal) item 16: picture export as parts
 
 Stage 5: Seq\*

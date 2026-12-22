@@ -12,12 +12,10 @@ orchestrator.
 ## In progress
 
 - LAYERS, `upstream/layers`, `.claude/worktrees/iui-layers`.
-- VIDEO, `upstream/video`, `.claude/worktrees/iui-video`.
 
 ## Next
 
 1. LAYERS reviewed, reviewed again and merged; then CMD and FIELDS (two agents that test at most).
-2. VIDEO reviewed and merged.
 
 ## Blocked
 

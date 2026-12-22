@@ -55,3 +55,10 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape
 - Text is measured in its own font inside a shadow root
+
+## Extensions
+
+- Video export: `@molstar/video-export-extension/frames` encodes an app's own frames (a canvas, an `ImageBitmap`, a
+  `VideoFrame`, bytes) as a video with no viewer (`encodeFrames`, `openVideo`); it says which settings it could not use
+  (`unused`) and closes the frames given to it when asked (`closeFrames`)
+- Video export: every peer but `@molstar/core` is optional; the README lists what each entry needs
