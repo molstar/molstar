@@ -11,6 +11,7 @@ import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geom
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flush } from '@molstar/ui/dom';
+import { adoptStyles, releaseStyles } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -20,6 +21,7 @@ import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadSceneOther } from '../views/scene/scene-other.js';
 import { loadFocusView } from '../views/scene/scene-inspector-view.js';
 import { setImmediate } from 'node:timers/promises';
+import { afterAll, beforeAll } from 'vitest';
 import { loadSequenceBand } from '../views/sequence/sequence-band.js';
 import { createStructViewer, type StructViewer, type StructViewerOptions, type StructViewerSpec } from '../index.js';
 
@@ -51,6 +53,16 @@ export const viewerChunks = () =>
     loadFocusView(),
     loadSequenceBand(),
   ]));
+
+/**
+ * Keeps the UI's styles in the document for the whole file, called at its top: they go with their last user, so jsdom
+ * parses every sheet again at each viewer a test mounts (about 15 ms). For a file that mounts many and gains by it (the
+ * first four: 11 to 20 % of their tests' time), not one that checks that the styles go.
+ */
+export function holdStyles() {
+  beforeAll(() => adoptStyles(document));
+  afterAll(() => releaseStyles(document));
+}
 
 /** A viewer in a fresh host element, its chunks loaded; `close` disposes it and removes the element. */
 export async function mountViewer(

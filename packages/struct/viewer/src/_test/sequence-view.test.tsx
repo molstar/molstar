@@ -21,11 +21,13 @@ import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../vie
 import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { crowdedCif, defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { crowdedCif, defaultPlugin, holdStyles, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The sequence band and the Sequence node's inspector in the viewer (viewer › Sequence): the band a pane of the split
 // stage above the canvas (no header), Seq*'s canvas in it, gone with no band to show (EC-124); the Sequence row's
 // inspector in Scene, its chains' checklist virtual over 1,000 chains, searched by chain id; `mountSequenceBand`.
+
+holdStyles();
 
 let plugin: StructPlugin;
 beforeAll(async () => {

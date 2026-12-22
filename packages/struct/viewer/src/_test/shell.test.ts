@@ -15,9 +15,11 @@ import { viewMenu } from '@molstar/ui/shell/view-menu';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
 import { loadExportPanel } from '../views/export/export-view.js';
-import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, holdStyles, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The shell (viewer › Layout): a test per F-SHELL row, over a real plugin, every move a command.
+
+holdStyles();
 
 let plugin: StructPlugin;
 beforeAll(async () => {
