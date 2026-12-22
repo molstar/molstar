@@ -104,6 +104,9 @@ is no room), whole (a tip wraps, styles §10). Why: below the row it covered the
   `steps` and `at`, and the thing at another step), widen and narrow buttons at its end, each named with the level it
   goes to and its key (an empty slot at the path's end); they and Alt+↑ ↓ re-open the menu for the thing one step up or
   down, at the same point, along the same path (narrowing goes back down it). A step whose thing has no menu (no route,
+- **A menu ends with its UI**: the root it was opened in removed, or emptied, while it is open closes it (`onRemoved`),
+  its listeners on the page (Alt+↑ ↓, the presses, the window's scroll) with it. Why: a viewer closed with its menu open
+  left a key of the page's taken, and a menu over nothing.
   no rows) is greyed. Alt+↑ ↓ are taken in the capture phase, before the menu's arrows, only while a menu with a path is
   open and only where a step opens a menu. The buttons are menu items above the rows, reached by ↑ from the first row
   only (Home, End and ↓'s wrap keep to the rows), never the row a menu opens on. Why: depth is a choice made after the

@@ -149,10 +149,11 @@ its sections (`dom §2.2`). The code is the truth for how.
 ## 6. Scoped attachments and gestures
 
 - What a component attaches imperatively is released by construction: `on` (detached while paused, removed at the end),
-  `observeResize`, `observeIntersection` (disconnected at the end), `frame` (the next tick; after a resume when paused),
-  `frames` (a request from anywhere, once a frame, put off while paused), `timeout`, `restartable` (one wait at a time,
-  held while paused; a start after the end does nothing), `workQueue` (paused with the scope), `latest` (aborted at the
-  end). Each asks for its scope before it makes anything (outside one it throws, and leaks nothing); so does `held`.
+  `observeResize`, `observeIntersection` (disconnected at the end), `onRemoved` (an element out of the document: what
+  floats over a UI ends with it), `frame` (the next tick; after a resume when paused), `frames` (a request from
+  anywhere, once a frame, put off while paused), `timeout`, `restartable` (one wait at a time, held while paused; a
+  start after the end does nothing), `workQueue` (paused with the scope), `latest` (aborted at the end). Each asks for
+  its scope before it makes anything (outside one it throws, and leaks nothing); so does `held`.
 - **`drag(target, { start, move, end })`**: listeners attached once with the scope; the pointer captured at the press.
   It follows the pointer that started it. It ends on a release (`up`, the only commit), and as a cancel on
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost
