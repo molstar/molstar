@@ -291,7 +291,8 @@ export function chipText(text: TextMetrics, config: RenderConfig, label: string,
 
 /** A label in `w` px by the rule of a label inside a mark: whole, cut keeping `labels.minChars` letters, or ''. */
 function fitLabel(text: TextMetrics, config: RenderConfig, label: string, w: number): string {
-  if (text.measure(config.labelFont, label) <= w) return label;
+  // a chip's slot is its label's width and its pads: the sum taken apart again may fall a rounding short of it
+  if (text.measure(config.labelFont, label) <= w + 1e-3) return label;
   const minChars = config.labels.minChars;
   if (label.length <= minChars) return '';
   const cut = longestCut(text, config.labelFont, label, w, Math.max(1, minChars));
@@ -573,6 +574,8 @@ export class BlockPlacement extends StripPlacement {
   shown: string[] = [];
   /** Each strip's label's room (px from its x: its block's width, or to the next label shown when the stride shows it). */
   labelRoom = new Float64Array(4);
+  /** On the ruler's line: a chip's label's px from its slot's start (it stands in the middle), by strip. */
+  chipInset = new Float64Array(4);
   /** Whether a strip's label may be shown past its block by the stride (1: not a chip's, not in a run). */
   strideable = new Uint8Array(4);
   /** A stack's bands left out of a block's row (`blocks * bands`, 1: out), and those every chip leaves out. */
@@ -764,19 +767,33 @@ export const RulerNameFont = 'bold 10px sans';
 
 /**
  * The labels on the first track's ruler line (`blocks.labels: ruler`): that band's top and each shown label's x span,
- * which the ruler's numbers clear (layer `ruler`, `fit`).
+ * which the ruler's numbers clear (layer `ruler`, `fit`). A chip's is in its letters' pill where its slot holds it
+ * (`pilled`: letters are drawn), else on the line in the middle of its slot, over its one tick, no number under it.
  */
-function rulerLabelSpans(p: BlockPlacement, text: TextMetrics): void {
+function rulerLabelSpans(p: BlockPlacement, ctx: PlaceContext, blocks: readonly ResolvedBlock[]): void {
+  const { text, config } = ctx;
   const strips = p.strips;
+  const pilled = ctx.bands.some(
+    (t, j) => ctx.heights[j] > 0 && t.layers.some((l) => l.type === 'letters' && l.placed && l.params.hidden !== true),
+  );
   if (p.rulerLabels.length < 2 * strips.n) p.rulerLabels = new Float64Array(2 * strips.n);
+  p.chipInset = grown(p.chipInset, strips.n);
+  p.chipInset.fill(0, 0, strips.n);
   let n = 0;
   for (let i = 0; i < strips.n; i++) {
     const label = p.shown[i];
-    // a chip's label is in its pill, never on the line
-    if (!label || strips.chip[i]) continue;
-    const x = strips.axes[i].x0 + p.rulerInset;
+    if (!label) continue;
+    const a = strips.axes[i];
+    const w = text.measure(RulerNameFont, label);
+    let x = a.x0 + p.rulerInset;
+    if (strips.chip[i]) {
+      const block = blocks[strips.block[i]];
+      if (pilled && chipText(text, config, block.label, a.scale * blockLength(block))) continue;
+      x = a.x0 + Math.max(0, (a.width - w) / 2);
+      p.chipInset[i] = x - a.x0;
+    }
     p.rulerLabels[2 * n] = x;
-    p.rulerLabels[2 * n + 1] = x + text.measure(RulerNameFont, label);
+    p.rulerLabels[2 * n + 1] = x + w;
     n++;
   }
   p.rulerLabelN = n;
@@ -979,7 +996,7 @@ export function placeBlocks(
       onRuler ? p.rulerInset : 0,
       onRuler ? RulerNameFont : config.labelFont,
     );
-  if (onRuler && strips.n) rulerLabelSpans(p, ctx.text);
+  if (onRuler && strips.n) rulerLabelSpans(p, ctx, blocks);
   // past its cap its tracks scroll (_spec/render-layout.md "Render", Section scroll): a row's below its label row and ruler,
   // its foot kept below the box; a stack's rows whole
   const fixed = p.stacked ? 0 : headOf(ctx.bands, ctx.heights);
@@ -1126,14 +1143,16 @@ export function blockChrome(
     if (!label) continue;
     const a = strips.axes[i];
     // on the ruler's line: at the numbers' baseline, in the text's ink (a name, the numbers muted beside it)
-    g[0] = onRuler ? a.x0 + p.rulerInset : a.x0;
+    // (a chip's in the middle of its slot, over its tick)
+    const inset = !onRuler ? 0 : strips.chip[i] ? p.chipInset[i] : p.rulerInset;
+    g[0] = a.x0 + inset;
     g[1] = onRuler
       ? rulerBaseline(strips.bandY[i * strips.bands], strips.bandH[i * strips.bands])
       : strips.top[i] + size;
     g[2] = 0;
-    g[3] = Math.max(0, p.labelRoom[i] - (onRuler && !strips.chip[i] ? p.rulerInset : 0));
+    g[3] = Math.max(0, p.labelRoom[i] - inset);
     g[4] = s.tokens.colors[onRuler ? 'msui-text' : 'msui-text-muted'];
-    out.textArgs(label, AnchorStart, onRuler && !strips.chip[i] ? RulerNameFont : s.config.labelFont);
+    out.textArgs(label, AnchorStart, onRuler ? RulerNameFont : s.config.labelFont);
   }
 }
 
