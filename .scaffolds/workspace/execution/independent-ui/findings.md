@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|
 | SCAF | 2026-12-22 (`8a723696d`) | 1 ✓ planted cases, self-checks; 2 ✓; 3 ✓ test types; 4 ✓; 5 ✓ | 1: a gate's tick said less than the gate asked; its evidence found in CI and written | 0 | struct slices 5 to 9 exempt by name: closed without a fold-back |
 | PICS | 2026-12-22 (outside the repository) | 1 ✓ 2 ✓ 89 pictures; 3 ✓ two runs equal but one named scale-bar pixel, a planted pixel caught; 4 ✓; 5 ✓ | 0 | 0 | what looks wrong on the base, below; WebGPU and network loads not pictured |
+| IDS | 2026-12-22 (`1a1d4772c`) | 1 ✓ 14 red id tests, one spec over every open door; 2 ✓ 3 red, 300,000 numbers 4.2 → 88.7 ms only with a long run of digits; 3 ✓ conformance over each codec; 4 ✓ | 5, by the review: ids rounded in a union's column, a list mixing short and long, 400 digits read as Infinity, a numbering named by digits, a helper written four times; all red, then fixed | 0 | `uint64` in Seq\* files refused until a source needs it; small ids of such a column are text in a rule |
 
 ## Open items
 
@@ -22,5 +23,7 @@
   - **failure**: "REA" overlaps the ruler's last tick and the fold button (SEQOWN).
   - **failure**: Seq\*'s canvas stays light in blue and contrast; Struct\*'s band and toolbar keep a blue accent in contrast
     (BUGS 11, THEME).
+- **failure**: a ribbon's card shows a whole number to 4 digits, so an id `12345678` reads 12350000
+  (`packages/seq/ext-rondo/src/words.ts:41`), before this work. Done when: whole numbers are whole there (SEQOWN).
 
 ## Questions for the next gate
