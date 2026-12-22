@@ -18,7 +18,8 @@
 // Not seen: a class or an attribute set by script (`className`, `setAttribute`); an ancestor's part of a selector (a
 // pair no page can have is reported all the same: `Apart` says why it cannot); two rules that both name no class and
 // reach their elements as descendants (`.a th`, `.b th`); a pair whose conditions (`@container`) exclude each other is
-// reported.
+// reported; a sheet written in a script (`defineStyles` with its rules inline, in the Struct* viewer and the console):
+// only `.css` files are read.
 //
 // Usage: node scripts/workspace/ui-sheet-ties.mjs
 
@@ -47,7 +48,14 @@ const Longhands = {
   flex: ['flex-grow', 'flex-shrink', 'flex-basis'],
   'flex-flow': ['flex-direction', 'flex-wrap'],
   background: ['background-color', 'background-image', 'background-size', 'background-position', 'background-repeat'],
-  font: ['font-size', 'font-family', 'font-weight', 'font-style', 'line-height'],
+  font: ['font-size', 'font-family', 'font-weight', 'font-style', 'line-height', 'font-variant-numeric'],
+  'border-radius': ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((x) => `border-${x}-radius`),
+  animation: ['name', 'duration', 'delay', 'timing-function', 'iteration-count', 'fill-mode'].map(
+    (x) => `animation-${x}`,
+  ),
+  transition: ['property', 'duration', 'delay', 'timing-function'].map((x) => `transition-${x}`),
+  mask: ['mask-image', 'mask-size', 'mask-position', 'mask-repeat'],
+  'list-style': ['list-style-type', 'list-style-position', 'list-style-image'],
   outline: ['outline-width', 'outline-style', 'outline-color'],
   container: ['container-name', 'container-type'],
   'grid-column': ['grid-column-start', 'grid-column-end'],

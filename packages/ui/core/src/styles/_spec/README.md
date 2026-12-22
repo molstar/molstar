@@ -603,8 +603,8 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
   can match one element and set one property differ in layer or specificity: what a place gives whatever is put in it is
   a default (`:where(.slot) > *`: the part's class wins) or stands over the part's class (`&& > *`, the part named:
   `.run.msui-button-button`); a value a host sets is a property the part defaults in `:where`. A check reads every pair
-  (`scripts/workspace/ui-sheet-ties.mjs`, a test beside it; its header says what it cannot see). Why: a form's labels
-  stood a level too far left in an app that loaded a list before its first form.
+  of `.css` sheets (`scripts/workspace/ui-sheet-ties.mjs`, a test beside it; its header says what it cannot see). Why: a
+  form's labels stood a level too far left in an app that loaded a list before its first form.
 - **A class named is a class defined.** Every `msui-*` class the package's code, stories and tests name in a class
   context is defined by one of its stylesheets (`styles/_test/classes.test.ts`). Why: an undefined class draws nothing,
   silently: a secondary-text class read by ten callers once drew them all at full ink.
