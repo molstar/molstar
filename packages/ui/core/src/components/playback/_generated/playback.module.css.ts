@@ -142,7 +142,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 .msui-playback-bar {
   min-width: 0;
-  height: var(--msui-header);
+  height: var(--msui-bar-height, var(--msui-header));
   padding-inline: var(--msui-surface-pad);
   align-items: center;
   gap: 0;
