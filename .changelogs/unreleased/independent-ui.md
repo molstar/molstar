@@ -19,6 +19,10 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Particle lists of an mmCIF or PetWorld assembly read without their targets skip the targets' sites (1M atoms: 113 → 79
   ms)
 
+## Engine
+
+- [5.x] Fix an error when a focused structure changes in a plugin without a canvas
+
 ## Workspace and tooling
 
 - `version:check` refuses a dependency cycle of any kind, dev dependencies included; the headless engine no longer
@@ -44,9 +48,16 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Stop pressed while an animation is starting stops it; the state tree's Cancel says why it cannot run while a cell is
   being added
 - The log's line about a slow undo names the step undone
+- A drag on any field is one undo step; Escape in mid-drag gives the value back, in the scene and the selection too. The
+  model, a symmetry's radius, the density's radius, component options and a membrane's opacity follow the drag; a
+  transfer function follows when it rests
+- A drag through models says one line in the log, at its end
 
 ## UI
 
+- Fields: `Slider`, `Interval`, `ChoiceRow`, `FactList` and `FactRow`; a unit and "several values" on number and color
+  fields; one edit (`fieldEdit`) for everything a drag changes: one step, taken back by Escape or a lost pointer, right
+  with an app that applies values late. Escape gives back a half-typed number
 - Compact layout: the first tap on a tab opens its sheet
 - A hidden view placed at its own place shows
 - A command preset's values reach commands without a form

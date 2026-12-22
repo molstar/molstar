@@ -28,4 +28,10 @@ describe('playback CSS', () => {
       /@container msui-row-content \(width < 150px\) \{\s*\.msui-playback-bar > \.msui-playback-counter \{\s*display: none/,
     );
   });
+
+  it('a row is a header high, and as high as the row it is in inside a view’s row (nothing cut)', () => {
+    const row = readFileSync(path.resolve(import.meta.dirname, '../../view/_generated/row.module.css.ts'), 'utf8');
+    expect(rule(playback, '.msui-playback-bar')).toContain('height: var(--msui-bar-height, var(--msui-header))');
+    expect(rule(row, '.msui-view-row-rowContent')).toContain('--msui-bar-height: 100%');
+  });
 });

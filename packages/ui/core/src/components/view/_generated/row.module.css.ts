@@ -106,6 +106,7 @@ defineStyles('components/view/row.module.css', `@layer msui.components {
 }
 
 .msui-view-row-rowContent {
+  --msui-bar-height: 100%;
   align-items: center;
   min-width: 0;
   height: 100%;

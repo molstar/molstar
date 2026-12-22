@@ -700,6 +700,7 @@ export const Selection: StructFeature = {
         revision: () => selection.namedRevision,
         checkpoint: () => selection.named.value,
         restore: (saved) => selection.setNamed(saved as readonly NamedSelection[]),
+        hold: () => selection.hold(),
       }),
       selectionFollowsStructures(selection, ctx.engineData),
       selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations, ctx.views),

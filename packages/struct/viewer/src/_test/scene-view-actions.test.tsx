@@ -10,7 +10,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DomProbe, flush, render } from '@molstar/ui/dom';
+import { DomProbe, flush, flushFrame, render } from '@molstar/ui/dom';
+import { pointer } from '@molstar/ui/testing/gestures';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -435,6 +436,44 @@ describe('Scene', () => {
     S.plugin.commands.open('structure.apply-preset');
     expect(S.plugin.commands.active.value?.state.value.values.target).toBe(target);
     S.m!.viewer.menu.close();
+  });
+
+  it('Component options: a slider dragged is live and one step, Escape puts the look back with none', async () => {
+    await open();
+    await click(button(scene(), 'Component options'));
+    // the material's numbers are in its folded group
+    for (const fold of popover('Component options')!.querySelectorAll<HTMLElement>('[aria-expanded=false]')) {
+      if (/material/i.test(fold.textContent ?? '')) await click(fold);
+    }
+    const range = popover('Component options')!.querySelector<HTMLInputElement>('input[type=range]')!;
+    const look = async () => JSON.stringify((await S.plugin.api.look!.get()).value);
+    const steps = () => S.plugin.models.history.steps.value.length;
+    const [was, before] = [await look(), steps()];
+    const from = range.value;
+    const press = (type: string) => range.dispatchEvent(pointer(type, { x: 0, y: 0 }));
+    const to = async (v: string) => {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      await settle();
+    };
+    const places = [0.25, 0.5, 0.75].map((t) => {
+      const [min, max, step] = [Number(range.min), Number(range.max), Number(range.step)];
+      return String(min + Math.round(((max - min) * t) / step) * step);
+    });
+    press('pointerdown');
+    for (const v of places) await to(v);
+    expect(await look()).not.toBe(was);
+    range.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    press('pointerup');
+    await settle();
+    expect([await look(), range.value, steps()]).toEqual([was, from, before]);
+    press('pointerdown');
+    for (const v of places) await to(v);
+    press('pointerup');
+    await settle();
+    expect(await look()).not.toBe(was);
+    expect(steps()).toBe(before + 1);
   });
 
   it('Component options follows an undo while open', async () => {

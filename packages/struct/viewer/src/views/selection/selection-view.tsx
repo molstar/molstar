@@ -30,7 +30,8 @@ import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { RepresentationsWords } from './clipping-model.js';
 import { ClippingBody } from './clipping-view.js';
-import { Choice, FieldRow } from '../field-row.js';
+import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
+import { Row } from '@molstar/ui/components/field/row';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
 import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
@@ -399,7 +400,8 @@ function Sections(props: { model: SelectionPanelModel }) {
             <FormGroup>
               <Show when={derive(model.showAction, (a) => (a === 'component' ? 'none' : 'types'))}>
                 {(which) => (
-                  <Choice
+                  <ChoiceRow
+                    inset
                     label="Type"
                     options={which === 'none' ? [['none', 'None'], ...ShowTypes] : ShowTypes}
                     value={model.showType}
@@ -407,7 +409,8 @@ function Sections(props: { model: SelectionPanelModel }) {
                   />
                 )}
               </Show>
-              <Choice
+              <ChoiceRow
+                inset
                 label="Action"
                 options={ShowActions}
                 value={model.showAction}
@@ -415,14 +418,14 @@ function Sections(props: { model: SelectionPanelModel }) {
               />
               <Show when={derive(model.showAction, (a) => a === 'component' || undefined)}>
                 {() => (
-                  <FieldRow label="Name">
+                  <Row inset head="Name">
                     <TextInput
                       value={model.componentName}
                       placeholder={model.componentPlaceholder}
                       aria-label="Name"
                       onInput={(v) => model.typeName(v)}
                     />
-                  </FieldRow>
+                  </Row>
                 )}
               </Show>
             </FormGroup>

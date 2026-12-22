@@ -10,14 +10,14 @@ import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { For, type MaybeReactive, Show, setAttr, setClass, setStyle, watch } from '@molstar/ui/dom';
 import { held } from '@molstar/ui/state';
 import { colorToHex } from '@molstar/ui/components/color/color-picker';
+import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
+import { editDrag, endKey, fieldEdit } from '@molstar/ui/components/field/field-edit';
 import {
   AxisLabels,
   controlClass,
   type Histogram,
   HistogramPlot,
-  keySteps,
   PlotHeader,
-  plotGesture,
   statsState,
   UnitSwitch,
   type ValueStats,
@@ -58,10 +58,12 @@ export interface IsoLevelProps {
   unit?: State<LevelUnit>;
   /** A level moved (pointer rate: once a frame while dragged; a key). The value is within [min, max]. */
   onChange(id: string, value: number): void;
-  /** The end of a gesture (a drag let go, a key released): the changes since are one step. */
-  onCommit?(): void;
-  /** A drag that ended without a release (a pointercancel): nothing kept. Without it, `onCommit`. */
-  onCancel?(): void;
+  /**
+   * The host's edit (field §3): each move comes between its `begin` and its `commit` (a drag let go, a key released: one
+   * step) or its `cancel` (Escape, a lost pointer, the control gone), which is the host's to undo. None: a cancel tells
+   * `onChange` the value before.
+   */
+  gesture?: FieldGesture;
 }
 
 /** Arrow-key steps in σ (Shift, PageUp/PageDown: the big one); without σ, a hundredth and a tenth of the range. */
@@ -74,7 +76,8 @@ const BigStep = 1;
  * below one under the mean); the axis' ends under it in the unit. Drag anywhere on the plot: the marker under the
  * pointer, else the nearest, follows it, once a frame (`drag`, the moves a frame state). A marker is a slider (WAI-ARIA):
  * the arrows step it by 0.1 σ (Shift: 1 σ), PageUp/PageDown by 1 σ, Home and End to the ends; its value is read in the
- * unit. Model-free: the levels come in as data, a move goes out through `onChange`, the end of a gesture `onCommit`.
+ * unit. Model-free: the levels come in as data, a move goes out through `onChange`, a drag or a held key one edit of the host's
+ * `gesture` (field §3).
  */
 export function IsoLevelControl(props: IsoLevelProps) {
   const stats = statsState(props.stats);
@@ -99,12 +102,20 @@ function IsoLevels(props: IsoLevelProps & { stats: ValueStats }) {
     let last = levels.value.find((l) => l.id === id) as IsoLevel;
     return derive(levels, (ls) => (last = ls.find((l) => l.id === id) ?? last));
   };
-  const commit = () => props.onCommit?.();
+  // The level a press or a key moves.
+  let moving = '';
+  const edit = fieldEdit<{ readonly id: string; readonly value: number | undefined }>({
+    value: () => ({ id: moving, value: levels.value.find((l) => l.id === moving)?.value }),
+    set: (v) => v.value !== undefined && props.onChange(v.id, v.value),
+    equals: (a, b) => a.id === b.id && a.value === b.value,
+    ...(props.gesture ? { gesture: props.gesture } : {}),
+  });
 
-  // Dragging (the shared plot gesture): the marker under the pointer, else the nearest, follows it, once a frame.
+  // Dragging (`editDrag`): the marker under the pointer, else the nearest, follows it, once a frame.
   const plotDrag = (el: HTMLElement) =>
-    plotGesture<string>(
+    editDrag<string>(
       el,
+      edit,
       {
         start: (e, at) => {
           const hit = (e.target as Element).closest?.<HTMLElement>('[data-level]')?.dataset.level;
@@ -117,18 +128,22 @@ function IsoLevels(props: IsoLevelProps & { stats: ValueStats }) {
           for (const m of el.querySelectorAll<HTMLElement>('[data-level]')) {
             if (m.dataset.level === id) m.focus({ preventScroll: true });
           }
+          // the marker takes the focus itself
+          e.preventDefault();
+          moving = id;
           return id;
         },
-        move: (id, at) => props.onChange(id, axis.valueAt(at.x)),
-        end: commit,
-        cancel: () => (props.onCancel ? props.onCancel() : commit()),
+        move: (id, at) => void edit.change({ id, value: axis.valueAt(at.x) }),
       },
       { snap: true },
     );
 
-  const keys = keySteps(commit);
+  const keyUp = endKey(edit);
   const onKey = (id: string) => (e: KeyboardEvent) => {
-    const level = levels.value.find((l) => l.id === id);
+    const at = levels.value.find((l) => l.id === id);
+    // (a host that answers late: from the last level told)
+    const last = edit.value();
+    const level = at && last.id === id && last.value !== undefined ? { value: last.value } : at;
     if (!level || e.altKey || e.ctrlKey || e.metaKey) return;
     const small = (e.shiftKey ? BigStep : Step) * (stats.sigma || axis.span / 100);
     const big = BigStep * (stats.sigma || axis.span / 10);
@@ -148,15 +163,24 @@ function IsoLevels(props: IsoLevelProps & { stats: ValueStats }) {
                   : undefined;
     if (to === undefined) return;
     e.preventDefault();
-    keys.stepped();
-    props.onChange(id, axis.clamp(to));
+    if (!edit.by) moving = id;
+    edit.begin('key');
+    edit.change({ id, value: axis.clamp(to) });
   };
 
   const marker = (id: string) => {
     const level = levelOf(id);
     const inside = (<span class={classes.inside} aria-hidden="true" />) as HTMLElement;
     const handle = (
-      <span class={classes.marker} data-level={id} role="slider" tabIndex={0} onKeyDown={onKey(id)} onKeyUp={keys.up} />
+      <span
+        class={classes.marker}
+        data-level={id}
+        role="slider"
+        tabIndex={0}
+        onKeyDown={onKey(id)}
+        onKeyUp={keyUp}
+        onBlur={() => keyUp()}
+      />
     ) as HTMLElement;
     const track = (<span class={classes.track}>{handle}</span>) as HTMLElement;
     // The marker's own properties: one watch for the level and the unit.

@@ -11,12 +11,13 @@ orchestrator.
 
 ## In progress
 
-- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`.
-- FIELDS, `upstream/fields`, `.claude/worktrees/iui-fields`.
+- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`: fixed, in its second review.
+- THEME, `upstream/theme`, `.claude/worktrees/iui-theme`: in its fix round.
+- SEQALLOC, `upstream/seqalloc`, `.claude/worktrees/iui-seqalloc`: what Seq\* allocates a pan more than the base.
 
 ## Next
 
-1. LAYERS reviewed, reviewed again and merged; then CMD and FIELDS (two agents that test at most).
+1. FIELDS and CMD reviewed, fixed, reviewed again (core) and merged; then INPUT and DOORS.
 
 ## Blocked
 

@@ -39,6 +39,8 @@ export interface SelectProps {
   onChange?(value: string): void;
   /** As `Button`'s sizes: `md` (default) a row's height (24px), on its own; `sm` a control (20px), in a form row. */
   size?: 'sm' | 'md';
+  /** Shown while the value is none of the options (several values, none picked). */
+  placeholder?: MaybeReactive<string>;
   class?: string;
   /** Tooltip (`data-tip`); the accessible name when there is no `aria-label`. */
   title?: string;
@@ -80,7 +82,10 @@ export function Select(props: SelectProps) {
       ? undefined
       : state<string | undefined>(props.value as string | undefined);
   const value = local ?? held<string | undefined>(props.value, undefined);
-  const label = derive(value, (v) => props.options.find((o) => o[0] === v)?.[1] ?? '');
+  const label = derive(
+    [value, held(props.placeholder, '')],
+    (v, none) => props.options.find((o) => o[0] === v)?.[1] ?? none,
+  );
   let anchor!: HTMLElement;
   const button = (
     <SelectButton

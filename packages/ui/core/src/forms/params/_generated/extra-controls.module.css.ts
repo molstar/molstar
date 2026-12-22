@@ -22,13 +22,8 @@ export const classes = {
   'graphFoot': 'msui-params-extra-controls-graphFoot',
   'graphHint': 'msui-params-extra-controls-graphHint',
   'grid': 'msui-params-extra-controls-grid',
-  'interval': 'msui-params-extra-controls-interval',
-  'intervalRange': 'msui-params-extra-controls-intervalRange',
-  'intervalTrack': 'msui-params-extra-controls-intervalTrack',
-  'intervalValue': 'msui-params-extra-controls-intervalValue',
   'matrix': 'msui-params-extra-controls-matrix',
   'optionContent': 'msui-params-extra-controls-optionContent',
-  'pair': 'msui-params-extra-controls-pair',
   'panel': 'msui-params-extra-controls-panel',
   'point': 'msui-params-extra-controls-point',
   'spark': 'msui-params-extra-controls-spark',
@@ -138,98 +133,6 @@ defineStyles('forms/params/extra-controls.module.css', `@layer msui.components {
   display: grid;
 }
 
-.msui-params-extra-controls-interval {
-  align-items: center;
-  gap: var(--msui-space-2);
-  grid-template-columns: minmax(0, 1fr) 72px;
-  width: 100%;
-  display: grid;
-}
-
-.msui-params-extra-controls-intervalTrack {
-  height: var(--msui-control-height);
-  margin-inline-start: var(--msui-control-inset);
-  position: relative;
-
-  &:before {
-    content: "";
-    border-radius: var(--msui-radius-sm);
-    background: linear-gradient(90deg,
-      var(--msui-control-active) var(--msui-params-from),
-      color-mix(in oklab, var(--msui-text-muted), transparent 45%) var(--msui-params-from) var(--msui-params-to),
-      var(--msui-control-active) var(--msui-params-to));
-    height: 4px;
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    translate: 0 -50%;
-  }
-}
-
-.msui-params-extra-controls-intervalRange {
-  -webkit-appearance: none;
-  appearance: none;
-  pointer-events: none;
-  background: none;
-  width: 100%;
-  margin: 0;
-  position: absolute;
-  inset: 0;
-
-  &::-webkit-slider-runnable-track {
-    background: none;
-    height: 4px;
-  }
-
-  &::-webkit-slider-thumb {
-    background: var(--msui-text-muted);
-    -webkit-appearance: none;
-    appearance: none;
-    pointer-events: auto;
-    cursor: pointer;
-    border-radius: 50%;
-    width: 12px;
-    height: 12px;
-    margin-top: -4px;
-  }
-
-  &::-moz-range-track {
-    background: none;
-  }
-
-  &::-moz-range-thumb {
-    background: var(--msui-text-muted);
-    pointer-events: auto;
-    cursor: pointer;
-    border: 0;
-    border-radius: 50%;
-    width: 12px;
-    height: 12px;
-  }
-
-  &:focus-visible {
-    outline: none;
-  }
-
-  &:focus-visible::-webkit-slider-thumb {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: 2px;
-  }
-}
-
-.msui-params-extra-controls-intervalValue {
-  height: var(--msui-control-height);
-  padding: 0 var(--msui-control-inset);
-  border-radius: var(--msui-radius-md);
-  background: var(--msui-control);
-  color: var(--msui-text);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--msui-control-height);
-  text-align: end;
-  white-space: nowrap;
-}
-
 .msui-params-extra-controls-strip {
   border-radius: var(--msui-radius-sm);
   width: 48px;
@@ -318,13 +221,6 @@ defineStyles('forms/params/extra-controls.module.css', `@layer msui.components {
   line-height: var(--msui-leading-xs);
   flex: 1;
   margin: 0;
-}
-
-.msui-params-extra-controls-pair {
-  gap: var(--msui-space-1);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 100%;
-  display: grid;
 }
 }
 `);

@@ -352,7 +352,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.representation.clearLayers({});
   });
 
-  it('the layer list edits in place through the commands: update with a gesture is one step, move reorders, remove', async () => {
+  it('the layer list edits in place through the commands: a value’s drag is one step, move reorders, remove', async () => {
     await plugin.api.selection.set({ target: 'A:10-17' });
     await model.applyLayer();
     await plugin.api.selection.set({ target: 'A:20-25' });
@@ -364,16 +364,14 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect([color.kind, transparency.kind]).toEqual(['color', 'transparency']);
     expect(color.group).toBe(transparency.group);
     const steps = plugin.models.history.steps.value.length;
-    model.layerList.beginGesture();
-    model.layerList.setAmount(transparency.ref, 0.6);
+    const edit = model.layerList.edit(transparency.ref);
+    edit.gesture.begin();
+    edit.setAmount(0.6);
     await plugin.settle();
-    model.layerList.setAmount(transparency.ref, 0.8);
+    edit.setAmount(0.8);
     await plugin.settle();
-    model.layerList.endGesture();
-    expect(runs.filter((r) => r.id === 'representation.update-layer').map((r) => r.args)).toEqual([
-      { ref: transparency.ref, value: 0.6 },
-      { ref: transparency.ref, value: 0.8 },
-    ]);
+    edit.gesture.commit();
+    await plugin.commands.transactions.idle();
     expect(model.layers.value[1].value).toBe(0.8);
     model.layerList.move(transparency.ref, 0);
     await plugin.settle();

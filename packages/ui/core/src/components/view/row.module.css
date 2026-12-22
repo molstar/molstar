@@ -107,6 +107,9 @@
 .rowContent {
   /* A container, so what is in it can drop its least needed parts where the column is narrow (a playback bar). */
   container: msui-row-content / inline-size;
+  /* what is a header high on its own is the row's height here */
+  --msui-bar-height: 100%;
+
   display: flex;
   align-items: center;
   min-width: 0;

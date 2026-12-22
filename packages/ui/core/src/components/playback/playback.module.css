@@ -99,13 +99,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A row: a header high, the surface's pad at its sides, its parts a unit apart at most. */
+/* A row: a header high (in a view's row, the row's height: `--msui-bar-height`), the surface's pad at its sides, its
+   parts a unit apart at most. */
 .bar {
   display: flex;
   align-items: center;
   gap: 0;
   min-width: 0;
-  height: var(--msui-header);
+  height: var(--msui-bar-height, var(--msui-header));
   padding-inline: var(--msui-surface-pad);
 
   /* Quiet over content: muted until hovered. */

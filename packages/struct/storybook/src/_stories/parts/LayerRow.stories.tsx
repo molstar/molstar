@@ -36,7 +36,11 @@ const initial: LayerItem[] = [
 function Demo() {
   const items = state<readonly LayerItem[]>(initial);
   const model = new LayerListModel(items.asReadonly, {
-    update: (ref, value) => items.set(items.value.map((i) => (i.ref === ref ? { ...i, value } : i))),
+    edit: (ref) => {
+      const set = (value: unknown) => items.set(items.value.map((i) => (i.ref === ref ? { ...i, value } : i)));
+      const before = items.value.find((i) => i.ref === ref)?.value;
+      return { phase: 'open', update: set, commit: () => {}, cancel: () => set(before) };
+    },
     move: (ref, to) => {
       const list = items.value.filter((i) => i.ref !== ref);
       list.splice(to, 0, items.value.find((i) => i.ref === ref)!);

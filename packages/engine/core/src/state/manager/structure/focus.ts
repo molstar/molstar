@@ -240,7 +240,8 @@ export class StructureFocusManager extends StatefulPluginComponent<StructureFocu
           this.behaviors.current.next(this.state.current);
 
           Loci.getBoundingSphere(loci, sphere);
-          const camera = this.plugin.canvas3d?.camera!;
+          const camera = this.plugin.canvas3d?.camera;
+          if (!camera) return; // headless: nothing to frame
           const d = camera.getTargetDistance(sphere.radius + 4); // default extraRadius
           if (
             Vec3.distance(camera.target, sphere.center) > sphere.radius ||

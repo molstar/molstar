@@ -9,7 +9,8 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { DoubleClickMs } from '../views/scene/scene-pick.js';
-import { flush } from '@molstar/ui/dom';
+import { flush, flushFrame } from '@molstar/ui/dom';
+import { pointer } from '@molstar/ui/testing/gestures';
 import { key } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
 import { hemeCif } from '@molstar/struct-plugin/testing';
@@ -329,6 +330,51 @@ describe('Scene', () => {
     });
     expect(S.plugin.models.history.steps.value).toHaveLength(steps + 1);
     expect(uniform().getAttribute('style')).toMatch(/#e5484d/);
+  });
+
+  it('a drag across the Uniform picker is one step on the history; Escape in it puts the color back, no step', async () => {
+    await open();
+    await pick(nodeOf('representation').id);
+    const uniform = () => inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
+    await click(uniform());
+    await click(uniform());
+    const steps = () => S.plugin.models.history.steps.value.length;
+    const strip = popover()!.querySelector<HTMLElement>('[aria-hidden=true]:has(> span)')!;
+    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const drag = async () => {
+      strip.dispatchEvent(pointer('pointerdown', { x: 10, y: 50 }));
+      await settle();
+      for (const x of [20, 30, 40]) {
+        strip.dispatchEvent(pointer('pointermove', { x, y: 50 }));
+        flushFrame();
+        await settle();
+      }
+    };
+    const first = steps();
+    await drag();
+    strip.dispatchEvent(pointer('pointerup', { x: 40, y: 50 }));
+    await S.plugin.commands.transactions.idle();
+    await settle();
+    expect(steps()).toBe(first + 1);
+    const color = uniform().getAttribute('style');
+    expect(color).not.toMatch(/#cccccc/);
+
+    await drag();
+    expect(uniform().getAttribute('style')).toBe(color); // it ends where the first one did
+    strip.dispatchEvent(pointer('pointermove', { x: 70, y: 50 }));
+    flushFrame();
+    await settle();
+    expect(uniform().getAttribute('style')).not.toBe(color);
+    strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    strip.dispatchEvent(pointer('pointermove', { x: 80, y: 50 }));
+    flushFrame();
+    strip.dispatchEvent(pointer('pointerup', { x: 80, y: 50 }));
+    await S.plugin.commands.transactions.idle();
+    await settle();
+    expect(uniform().getAttribute('style')).toBe(color);
+    expect(steps()).toBe(first + 1);
+    // the key was the drag's: the picker stays open
+    expect(popover()).not.toBeNull();
   });
 
   it('F-REPR-1, EC-38: a type from the strip runs representation.update at type.name, in place', async () => {

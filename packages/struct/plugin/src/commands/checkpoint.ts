@@ -51,6 +51,12 @@ export interface CheckpointLevel {
   /** Its state now, as a value nothing later changes. */
   checkpoint(): unknown;
   restore(saved: unknown): void | Promise<void>;
+  /**
+   * What it keeps of the view that no step undoes and a structure made again may take (the selection, the focus): asked
+   * before a gesture's first run that reshapes the scene; the returned function gives back what the gesture's runs
+   * took, once a cancelled one has put its values back (plugin › History, Gestures).
+   */
+  hold?(): () => void;
   /** How a saved session keeps it, when it does. */
   readonly session?: CheckpointSession;
   /** A cleared session (`session.clear`) puts it back to empty: for what a level holds that is neither undone nor saved. */

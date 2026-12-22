@@ -11,6 +11,7 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { Transactions } from '@molstar/ui/commands/transactions';
 import type { LevelUnit } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { DensityStreams, StreamingState } from '@molstar/struct-plugin/default';
@@ -63,6 +64,10 @@ export class DensityRows {
 
   get streamState(): ReadonlyState<ReadonlyMap<Ref, StreamingState>> {
     return this.#streams;
+  }
+
+  get transactions(): Transactions {
+    return this.host.plugin.commands.transactions;
   }
 
   get failures(): ReadonlyState<ReadonlyMap<Ref, string>> {
@@ -137,8 +142,8 @@ export class DensityRows {
   }
 
   /** A `volume.set-streaming` run; a failed turn-on kept for the row, the state read again. */
-  async setStreaming(args: { structure: Ref } & Record<string, unknown>): Promise<StructResult> {
-    const r = await this.host.run('volume.set-streaming', args);
+  async setStreaming(args: { structure: Ref } & Record<string, unknown>, gesture?: string): Promise<StructResult> {
+    const r = await this.host.run('volume.set-streaming', args, gesture === undefined ? undefined : { gesture });
     const now = await this.read(args.structure);
     const failed = new Map(this.#failed.value);
     // a failed edit of a live stream is the run's failure (the status line's), not the row's

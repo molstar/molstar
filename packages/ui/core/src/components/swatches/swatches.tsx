@@ -12,6 +12,7 @@ import { held } from '../../state.js';
 import { Caption } from '../caption/caption.js';
 import { radioGroup } from '../choices/radio-group.js';
 import { ColorPicker, colorToHex } from '../color/color-picker.js';
+import { type DraggedFieldProps, SeveralText } from '../field/slider.js';
 import { Popover } from '../popover/popover.js';
 import { classes } from './_generated/swatches.module.css.js';
 
@@ -51,6 +52,13 @@ export interface SwatchesProps<T> {
   label?: string;
   /** The caption's value when the options do not name it (a value without a shortcut); default the picked label. */
   valueLabel?: MaybeReactive<string | undefined>;
+  /**
+   * The strip stands for several values that differ (field §4): no tile is picked, the caption says so; the first pick is
+   * for all of them.
+   */
+  several?: MaybeReactive<boolean | undefined>;
+  /** What is said of several values; default "Several values". */
+  severalText?: string;
   /** The group's accessible name when it has no `label`. */
   'aria-label'?: string;
   /**
@@ -63,7 +71,8 @@ export interface SwatchesProps<T> {
   class?: string;
 }
 
-export interface SwatchColor {
+/** (A drag across the picker is one edit of its `gesture`, field §3.) */
+export interface SwatchColor extends Omit<DraggedFieldProps, 'unit'> {
   /** The color in effect (`0xRRGGBB`). */
   value: MaybeReactive<number>;
   /** Told the color picked in the picker. */
@@ -119,6 +128,13 @@ export function Swatches<T>(props: SwatchesProps<T>) {
         ? new State(props.value as T | undefined)
         : undefined;
   const value = own ?? held<T | undefined>(props.value as MaybeReactive<T | undefined>, undefined);
+  const several = held(props.several, false);
+  const picked = derive([value, several], (v, no) => (no ? undefined : v));
+  const words = props.severalText ?? SeveralText;
+  const valueLabel =
+    props.valueLabel !== undefined
+      ? held(props.valueLabel, undefined)
+      : derive(value, (v) => options.find((o) => Object.is(o.value, v))?.label ?? '');
   const labelId = props.label ? uniqueId('msui-swatches') : undefined;
   const buttons: HTMLButtonElement[] = [];
   const color = props.color;
@@ -148,16 +164,17 @@ export function Swatches<T>(props: SwatchesProps<T>) {
         style={
           sets
             ? derive(
-                held(color!.value, 0),
-                (c) => `background: ${swatchPaint({ colors: [colorToHex(c)], dot: true })};`,
+                [held(color!.value, 0), held(color!.several, false)],
+                (c, no) =>
+                  `background: ${swatchPaint({ colors: [no ? 'var(--msui-control-active)' : colorToHex(c)], dot: true })};`,
               )
             : { background: swatchPaint(o) }
         }
         onClick={() => {
           // the dot tile: the first press picks it; a press on it picked opens its picker (or closes it)
-          const picked = Object.is(value.value, o.value);
+          const was = Object.is(picked.value, o.value);
           pick(i);
-          if (sets && !o.disabled && picked) picking.set(picking.value === i ? undefined : i);
+          if (sets && !o.disabled && was) picking.set(picking.value === i ? undefined : i);
         }}
       />
     ) as HTMLButtonElement;
@@ -169,22 +186,14 @@ export function Swatches<T>(props: SwatchesProps<T>) {
     keys: options.map((o) => o.value),
     buttons,
     disabled: (i) => !!options[i].disabled,
-    active: value,
+    active: picked,
     pick,
   });
 
   return (
     <div class={props.class ? `${classes.swatches} ${props.class}` : classes.swatches} data-strip="">
       {props.label ? (
-        <Caption
-          label={props.label}
-          id={labelId}
-          value={
-            props.valueLabel !== undefined
-              ? props.valueLabel
-              : derive(value, (v) => options.find((o) => Object.is(o.value, v))?.label ?? '')
-          }
-        />
+        <Caption label={props.label} id={labelId} value={derive([valueLabel, several], (v, no) => (no ? words : v))} />
       ) : null}
       <div
         ref={(el: HTMLElement) => {
@@ -202,6 +211,7 @@ export function Swatches<T>(props: SwatchesProps<T>) {
         role="radiogroup"
         aria-labelledby={labelId}
         aria-label={labelId ? undefined : props['aria-label']}
+        aria-description={derive(several, (no) => (no ? words : undefined))}
         onKeyDown={(e: KeyboardEvent) => onKey(e)}
       >
         {tiles}
@@ -220,7 +230,13 @@ export function Swatches<T>(props: SwatchesProps<T>) {
               }}
             >
               <div class={`msui-block ${classes.picker}`}>
-                <ColorPicker value={color.value} onChange={(c) => color.onChange(c)} />
+                <ColorPicker
+                  value={color.value}
+                  onChange={(c) => color.onChange(c)}
+                  gesture={color.gesture}
+                  several={color.several}
+                  severalText={color.severalText}
+                />
               </div>
             </Popover>
           )}
