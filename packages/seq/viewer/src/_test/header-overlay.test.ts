@@ -110,6 +110,9 @@ describe('the header menu’s overlay', () => {
     // the menu's DOM (its chunk asked for at the first open)
     await v.settle();
     const menu = container.querySelector('[role="menu"]')!;
+    // titled with the track it is about, no item of it
+    const title = menu.querySelector('[role="presentation"] [title]')!;
+    expect([title.textContent, menu.getAttribute('aria-label')]).toEqual(['Domains', 'Domains']);
     const labels = [...menu.querySelectorAll('[role^="menuitem"]')].map((b) => b.textContent);
     // the track's items, then the section's (a key quiet at the row's end)
     expect(labels.map((l) => l!.replace(/Shift\+\w$/, ''))).toEqual([

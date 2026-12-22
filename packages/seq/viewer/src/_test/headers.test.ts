@@ -362,6 +362,37 @@ describe('the menu', () => {
     expect(item(v, undefined, 'seq:reverse')).toMatchObject({ key: expect.stringMatching(/R/), enabled: true });
   });
 
+  it('its title: what it is about, as its header reads: the element’s, the track’s, a nameless one’s type, the section’s', async () => {
+    const v = await make();
+    const title = (t: object) => headerMenu(v, { section: Section, ...t })!.title;
+    expect(title({})).toBe('p');
+    expect(title({ track: Domains })).toBe('Domains');
+    const element = { layer: `${Domains}/d`, key: 'A' };
+    expect(title({ track: Domains, element })).toBe('Domains');
+    headers(v).register({
+      name: 'myapp:stem',
+      on: 'element',
+      alone: true,
+      label: 'Stem things',
+      title: (f) => `Stem ${f.element!.key}`,
+      command: 'address.focus',
+      args: (f) => ({ address: `${f.element!.layer}` }),
+    });
+    expect(title({ track: Domains, element })).toBe('Stem A');
+    // a submenu opened from a slot: its header's too
+    headers(v).openMenu({ section: Section, track: Domains }, { x: 0, y: 0 }, 'seq:layers');
+    expect(headers(v).menu.value!.menu.title).toBe('Domains');
+    // a header that draws no name (a ruler's): its layer's type, as the list of hidden tracks says it
+    const b = createSeqSpec({ title: 'ruler' });
+    const p = b.data.sequence('p', { alphabet: 'protein', letters: 'MEEPQSDPSV' });
+    b.views.view('main', (m) => {
+      m.section('protein', { of: p }).track('r', { label: '' }).layer('r', { type: 'ruler' });
+    });
+    expect(headerMenu(await make(undefined, b.build()), { section: Section, track: `${Section}/r` })!.title).toBe(
+      'Ruler',
+    );
+  });
+
   it('an element entry `alone`: the element’s entries are its menu, the track’s and the section’s in their headers', async () => {
     const v = await make();
     headers(v).register({

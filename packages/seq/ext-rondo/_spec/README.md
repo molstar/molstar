@@ -199,12 +199,13 @@ waiting; its entries `StemMenu` in `viewer.ts`).
   `chr9 · 65 links` said nothing of what parted them; a level lists at most 8 rows, past them `n more` with the rest in
   the same order, `capped`, so the pointer reaches every partner the keys do), "Select the stem and its partners"
   (`rondo:select-partners` with the element: one selection), "Show only chr4"; only these: the entries are `alone`, so
-  the track's actions (Move up, Reverse, Hide track) stay in its header's menu. The entries find the stem in the lays of
-  the viewer the menu is in (`HeaderFacts.viewer`: no state of their own, two viewers of one spec each their own). **Its
-  route**: a secondary click on a stem opens it at the pointer; on a ring's empty space (no hit) the browser's menu
-  opens (the viewer's rule for rings whose hole a section layer draws); the menu key and Shift+F10 with the keyboard
-  cursor on a placed stem's range (the topmost layer's) open it at the stem's mouth (`atCursor` on its first entry,
-  `stemAtCursor`). Why: a menu a reader cannot reach is none.
+  the track's actions (Move up, Reverse, Hide track) stay in its header's menu. Its title is the stem (`stemTitle`:
+  "chr4: q13.2–q22.1", its span with no band drawn). The entries find the stem in the lays of the viewer the menu is in
+  (`HeaderFacts.viewer`: no state of their own, two viewers of one spec each their own). **Its route**: a secondary
+  click on a stem opens it at the pointer; on a ring's empty space (no hit) the browser's menu opens (the viewer's rule
+  for rings whose hole a section layer draws); the menu key and Shift+F10 with the keyboard cursor on a placed stem's
+  range (the topmost layer's) open it at the stem's mouth (`atCursor` on its first entry, `stemAtCursor`). Why: a menu a
+  reader cannot reach is none.
 - **The keys**: `.` (`rondo:partner`) and `,` (`rondo:partner-back`), the commands' shortcuts on the canvas: the cursor
   to the next or the previous partner stem of its stem in the stem menu's order (its rows' pieces in turn: one list, two
   readers), said by the announcer (the command moved the cursor: "chr17, 40,000,000 · 140 links, reversed").
