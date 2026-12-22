@@ -11,12 +11,12 @@ orchestrator.
 
 ## In progress
 
-- CUT, `upstream/cut`, `.claude/worktrees/iui-cut`.
+- LAYERS, `upstream/layers`, `.claude/worktrees/iui-layers`.
 - SEQOWN, `upstream/seqown`, `.claude/worktrees/iui-seqown`.
 
 ## Next
 
-1. CUT reviewed and merged; then LAYERS (two agents that test at most).
+1. LAYERS reviewed, reviewed again and merged; then CMD and FIELDS (two agents that test at most).
 2. SEQOWN reviewed and merged; then IDKEYS.
 
 ## Blocked
