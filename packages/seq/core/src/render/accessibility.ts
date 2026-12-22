@@ -5,7 +5,7 @@
  */
 
 import type { Location } from '@molstar/seq-core/query';
-import type { StaticModel } from '@molstar/seq-core/resolve';
+import { itemWords, type Overlay, type StaticModel } from '@molstar/seq-core/resolve';
 import type { ItemDescription } from './layer-type.js';
 import type { SvgAccessible } from './svg.js';
 import type { EmphasisHighlight } from './layer-type.js';
@@ -39,14 +39,27 @@ export function rangesText(ranges: ArrayLike<number>, max = 3): string {
   return out.join(', ');
 }
 
+/**
+ * A system's name, as every word about it says it: a spec's own, else that of one a source's node brought (a
+ * transcript's protein: `itemWords`, told apart from another of its id, one with none by what and where it is), else
+ * its address. For people only: nothing is looked up by it.
+ */
+export function systemName(model: StaticModel, system: string, overlay?: Overlay): string {
+  const own = model.systems.get(system);
+  if (own) return own.name;
+  if (!overlay) return system;
+  const place = (target: string, start: number, end: number) =>
+    `${systemName(model, target, overlay)} ${spanText(start, end)}`;
+  return itemWords(model, overlay, system, place) ?? overlay.system(system)?.name ?? system;
+}
+
 /** How many positions a location holds on its first system, and where, as `3 positions, p53 12–14`. */
-export function locationText(model: StaticModel, loc: Location | undefined): string {
+export function locationText(model: StaticModel, loc: Location | undefined, overlay?: Overlay): string {
   if (!loc || !loc.parts.length) return 'nothing';
   const part = loc.parts[0];
   let n = 0;
   for (let i = 0; i + 1 < part.ranges.length; i += 2) n += part.ranges[i + 1] - part.ranges[i];
-  const name = model.systems.get(part.system)?.name ?? part.system;
-  return `${count(n)} position${n === 1 ? '' : 's'}, ${name} ${rangesText(part.ranges)}`;
+  return `${count(n)} position${n === 1 ? '' : 's'}, ${systemName(model, part.system, overlay)} ${rangesText(part.ranges)}`;
 }
 
 /**
@@ -80,13 +93,15 @@ export function accessibleOf(
   highlights: readonly EmphasisHighlight[] = [],
   /** `card` titles: an item's composed card as text (absent: its name, the default). */
   titleOf?: ItemTitle,
+  /** The nodes held (`FrameInput.overlay`): their systems by name. */
+  overlay?: Overlay,
 ): SvgAccessible {
   const tracks: SvgAccessible['tracks'][number][] = [];
   const sections: string[] = [];
   let named = 0;
   let unnamed = 0;
   for (const s of layout.sections) {
-    const system = model.systems.get(s.section.axis.system)?.name ?? s.section.axis.system;
+    const system = systemName(model, s.section.axis.system, overlay);
     sections.push(`${s.id} (${system}, ${s.tracks.length} track${s.tracks.length === 1 ? '' : 's'})`);
     for (const t of s.tracks) {
       const items: SvgAccessible['tracks'][number]['items'][number][] = [];
@@ -95,12 +110,12 @@ export function accessibleOf(
       for (const l of [...t.layers, ...s.sectionLays.filter((x) => t.track.layers.includes(x.layer))]) {
         const described = l.type.items?.(l.lay);
         if (!described) continue;
-        const dataSystem = (l.layer.data?.system && model.systems.get(l.layer.data.system)?.name) || system;
+        const dataSystem = l.layer.data?.system ? systemName(model, l.layer.data.system, overlay) : system;
         for (const it of described) {
           total++;
           if (items.length >= MaxNamedItemsPerTrack || named >= MaxNamedItems) continue;
           named++;
-          const name = itemText((it.system && model.systems.get(it.system)?.name) || dataSystem, it);
+          const name = itemText(it.system ? systemName(model, it.system, overlay) : dataSystem, it);
           items.push({
             title: (titleOf && titleOf(s, l, it, name)) || name,
             x: it.x0,
@@ -129,6 +144,6 @@ export function accessibleOf(
         ? `${sections.length} section${sections.length === 1 ? '' : 's'}: ${sections.join('; ')}`
         : 'An empty view') + (unnamed ? `. ${count(unnamed)} more items not named` : ''),
     tracks,
-    highlights: highlights.map((h, i) => `Highlight ${i + 1}: ${locationText(model, h.location)}`),
+    highlights: highlights.map((h, i) => `Highlight ${i + 1}: ${locationText(model, h.location, overlay)}`),
   };
 }

@@ -52,8 +52,8 @@ export function contextMenuPort(): HeaderMenuPortFactory {
             close = undefined;
             behavior.closeMenu();
           },
-          // a flyout closed alone ends its preview; the rest of the menu stays
-          { restMs: behavior.submenuRestMs, onSubmenuClose: () => behavior.cancelPreview() },
+          // titled with what it is about; a flyout closed alone ends its preview, the rest of the menu stays
+          { title: menu.title, restMs: behavior.submenuRestMs, onSubmenuClose: () => behavior.cancelPreview() },
         );
       },
       hide() {

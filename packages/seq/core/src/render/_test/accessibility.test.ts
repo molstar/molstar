@@ -11,10 +11,13 @@
 
 import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
+import { SeqRuntime } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
+import { itemAddress, nodeAddress } from '@molstar/seq-core/resolve';
 import { rangesText, spanText } from '../index.js';
 import { renderSvg } from '../render-svg.js';
 import { p53TracksSpec } from './fixtures.js';
+import { Genes, transcriptsSpec } from './transcripts.js';
 
 const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml');
 
@@ -67,6 +70,21 @@ describe('the exported SVG’s names', () => {
     }
     const highlights = [...doc.querySelectorAll('[data-seq-highlight] > title')].map((t) => t.textContent);
     expect(highlights).toEqual(['Highlight 1: 10 positions, p53 11–20']);
+  });
+});
+
+describe('a system a source’s node brought', () => {
+  it('is said by its name, never its address: an item’s title, a highlight’s', async () => {
+    const protein = itemAddress(nodeAddress(Genes, 'T1'), 'T1');
+    const r = await renderSvg(transcriptsSpec({ domains: true }), {
+      size: { width: 640, height: 240 },
+      runtimes: [SeqRuntime],
+      emphasis: { highlights: [{ location: rangesLocation(protein, [10, 20]), color: 0xff0000ff }] },
+    });
+    const titles = [...parse(r.svg).querySelectorAll('title')].map((t) => t.textContent!);
+    expect(titles).toContain('Highlight 1: 10 positions, T1 11–20');
+    expect(titles.filter((t) => t.includes(Genes))).toEqual([]);
+    expect(titles.some((t) => / T1 1–60$/.test(t))).toBe(true);
   });
 });
 

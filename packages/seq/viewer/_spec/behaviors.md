@@ -494,24 +494,24 @@ rows' commands) reads the last frame's rows layers through the behavior context'
     `element`, `kind` `action` or `state`, `icon` `@molstar/ui`'s, `label`, `when`, `command`, `args`, `text`,
     `pressed`, `order`, `slot`, `items` a submenu of other commands or args: a layer's checkboxes, a chip's list, an
     item's own `items` a flyout of the flyout; on `element` only: `alone`, its element's menu its entries without the
-    track's and the section's, and `atCursor(viewer)`, the element at the keyboard cursor the menu key opens: Gestures),
-    listed in the registry as `{ kind: 'header-action', entry }` (`SeqViewerRegistryEntry`) or registered at run time
-    (`register(...entries)`, returning its undo). Registration is atomic: every problem in one error before anything
-    changes (a name twice, no namespace, a command the viewer lacks, `seq.viewer.header.command`); the registry's are
-    checked once every behavior is made (`BehaviorHandle.composed`). The label and icon default to the command's. **A
-    command whose one param is a select is a submenu** of its options (an entry with no `items`): each item the entry's
-    args with the choice under the param's name, the param's default checked, previewed while hovered through the
-    command's `preview`; a command reads the choice from its args (a palette's) or its context (`viewer.execute`'s).
-    Why: the command owns its choices, so the menu, a palette and an agent offer the same. Why entries: one list for a
-    slot, a menu item, a DOM part, a key and an agent; the registry's rules (atomic, undoable, namespaced) for free.
-    **`pressed`** (an action that is on now: the track the structure is colored by) makes its item `pressed` and a DOM
-    part's `aria-pressed`; a pressed part is drawn where it is also when the other slots go with the hover (a canvas
-    header's too: the part's `pressed`, its icon in the accent over an underline, hit at rest by a finger), and the
-    parts are made again after a run, so one at a time follows the source (its label says what it is: the tooltip). Why:
-    a host's state is told where the reader looks for the action, not in a line of its own. The state is read when the
-    parts are made (a layout, a change of the hovered header, a run of a header entry): a host whose coloring changes
-    outside a command is not seen until the next of those, and no call asks the headers to refresh (a followup, not API
-    yet).
+    track's and the section's, and `atCursor(viewer)`, the element at the keyboard cursor the menu key opens: Gestures,
+    and `title`, its menu's title), listed in the registry as `{ kind: 'header-action', entry }`
+    (`SeqViewerRegistryEntry`) or registered at run time (`register(...entries)`, returning its undo). Registration is
+    atomic: every problem in one error before anything changes (a name twice, no namespace, a command the viewer lacks,
+    `seq.viewer.header.command`); the registry's are checked once every behavior is made (`BehaviorHandle.composed`).
+    The label and icon default to the command's. **A command whose one param is a select is a submenu** of its options
+    (an entry with no `items`): each item the entry's args with the choice under the param's name, the param's default
+    checked, previewed while hovered through the command's `preview`; a command reads the choice from its args (a
+    palette's) or its context (`viewer.execute`'s). Why: the command owns its choices, so the menu, a palette and an
+    agent offer the same. Why entries: one list for a slot, a menu item, a DOM part, a key and an agent; the registry's
+    rules (atomic, undoable, namespaced) for free. **`pressed`** (an action that is on now: the track the structure is
+    colored by) makes its item `pressed` and a DOM part's `aria-pressed`; a pressed part is drawn where it is also when
+    the other slots go with the hover (a canvas header's too: the part's `pressed`, its icon in the accent over an
+    underline, hit at rest by a finger), and the parts are made again after a run, so one at a time follows the source
+    (its label says what it is: the tooltip). Why: a host's state is told where the reader looks for the action, not in
+    a line of its own. The state is read when the parts are made (a layout, a change of the hovered header, a run of a
+    header entry): a host whose coloring changes outside a command is not seen until the next of those, and no call asks
+    the headers to refresh (a followup, not API yet).
   - **Built-ins** (`BuiltInHeaderEntries`, in the default spec's registry; a host leaves one out to remove it):
     `seq:hide` (`eye-off`, `track.hide`), `seq:color` (menu only, "Color ▸": one place, never also a slot; the first
     shown layer with more than one fitting scheme: `layer.channel`'s choices a submenu, previewed while focused or

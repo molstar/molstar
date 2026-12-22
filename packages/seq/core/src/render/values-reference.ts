@@ -277,7 +277,9 @@ export function referenceWords(lay: Pick<Held, 'ref'>): string | undefined {
   for (let i = 0; i < r.lines.length; i++) {
     if (!r.shown[i]) continue;
     const l = r.lines[i];
-    words.push(`reference line at ${Number(l.at.toPrecision(6))}${l.label ? ` (${l.label})` : ''}`);
+    words.push(
+      `reference line at ${Number.isInteger(l.at) ? l.at : Number(l.at.toPrecision(6))}${l.label ? ` (${l.label})` : ''}`,
+    );
   }
   return words.length ? words.join(', ') : undefined;
 }

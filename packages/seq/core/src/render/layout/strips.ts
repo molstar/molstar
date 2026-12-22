@@ -252,6 +252,18 @@ export function capScroll(
   return cap;
 }
 
+/** Whether a track's layers drawn are rulers alone (one at least). */
+export function isRulerTrack(track: ResolvedTrack): boolean {
+  const ls = track.layers;
+  let any = false;
+  for (let k = 0; k < ls.length; k++) {
+    if (!ls[k].placed || ls[k].params.hidden === true) continue;
+    if (ls[k].type !== 'ruler') return false;
+    any = true;
+  }
+  return any;
+}
+
 /**
  * The tracks a scrolled section keeps fixed above its scrolled area: its leading ruler tracks (a track of ruler layers
  * alone, or of none shown), so the ruler stays while the tracks below it scroll.
@@ -260,16 +272,9 @@ export function headOf(bands: readonly ResolvedTrack[], heights: readonly number
   let n = 0;
   let ruler = false;
   for (let j = 0; j < bands.length; j++) {
-    const ls = bands[j].layers;
-    let any = false;
-    let all = true;
-    for (let k = 0; k < ls.length; k++) {
-      if (!ls[k].placed || ls[k].params.hidden === true) continue;
-      any = true;
-      if (ls[k].type !== 'ruler') all = false;
-    }
-    if (heights[j] > 0 && !(any && all)) break;
-    if (any && all) ruler = true;
+    const own = isRulerTrack(bands[j]);
+    if (heights[j] > 0 && !own) break;
+    if (own) ruler = true;
     n = j + 1;
   }
   return ruler ? n : 0;

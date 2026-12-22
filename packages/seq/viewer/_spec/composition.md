@@ -324,25 +324,27 @@ param (`port`, a `HoverCardPortFactory` given the canvas's element, none headles
 The `headers` behavior's params, as the hover card's port is its behavior's.
 
 - **The menu** (`menu`, a `HeaderMenuPortFactory` given the canvas's element, none headless; made at the first menu
-  headless, given up at the mount): `show(menu, place, behavior)` (`HeaderMenu`: its target and groups of
+  headless, given up at the mount): `show(menu, place, behavior)` (`HeaderMenu`: its target, its `title` and groups of
   `HeaderMenuItem`s: name, kind, label, icon, chip text, key, enabled or `why`, checked, slot, command and args, a
   submenu), `hide()`. A choice runs `behavior.runItem(item)` (`viewer.execute`), a hovered scheme `behavior.preview`, a
   menu closed without a choice `behavior.closeMenu()` (a preview ends in nothing); `loaded()`, its DOM's chunk while
   pending (`settle` waits for it). `headerMenu(viewer, target)` is the data, DOM-free. The default adapter,
   `headerMenuOverlay()` (`mount-header-menu.ts`; its DOM, `header-menu-dom.ts`, a lazy chunk loaded at the first open),
-  is `@molstar/ui`'s context menu at the place. An item with a submenu opens a **flyout beside its row** (right of it,
-  left of the menu where there is no room, inside the window), the parent staying open and its row `aria-expanded`:
-  never in the parent's place. A click, →, Enter, Space or the pointer resting on the row (`submenuRestMs`,
-  Configuration) opens it; the same rest on another row closes it, arriving in the flyout cancels that (a diagonal move
-  keeps it: the tolerance is that time window, not a geometric triangle; leaving the menu stops any rest); Tab in a
-  flyout closes the whole menu; the row `aria-controls` its flyout, the flyout is `aria-labelledby` its row and scrolls
-  inside the window; ← or Esc in it closes it alone, the focus on its row (a preview ends: `behavior.cancelPreview`),
-  Esc again the menu; a choice closes all, a press outside closes all. The flyouts are `@molstar/ui`'s
-  `ContextMenuItem.items` (`openContextMenu`), each a dismiss layer of its own; its keyboard is the menu's, and closed
-  the focus goes back to the canvas. The view resolving again (a source's answer, an edit, a scheme previewed in the
-  menu, an undo) keeps the menu while its header is shown, and closes it when its section or track is gone or hidden.
-  Why: a load landing just after the menu opened, or its own preview, closed it at once (the menu opened nothing, a
-  submenu closed at its first hovered row).
+  is `@molstar/ui`'s context menu at the place, titled with the menu's `title`: what it is about, as its header reads
+  (the element's by its entries' `title`; else the track's or folded group's name, a nameless one's as the list of
+  hidden tracks says it; else the block's it was opened on; else the section's). Why: a menu opened over a mark covers
+  the row it acts on. An item with a submenu opens a **flyout beside its row** (right of it, left of the menu where
+  there is no room, inside the window), the parent staying open and its row `aria-expanded`: never in the parent's
+  place. A click, →, Enter, Space or the pointer resting on the row (`submenuRestMs`, Configuration) opens it; the same
+  rest on another row closes it, arriving in the flyout cancels that (a diagonal move keeps it: the tolerance is that
+  time window, not a geometric triangle; leaving the menu stops any rest); Tab in a flyout closes the whole menu; the
+  row `aria-controls` its flyout, the flyout is `aria-labelledby` its row and scrolls inside the window; ← or Esc in it
+  closes it alone, the focus on its row (a preview ends: `behavior.cancelPreview`), Esc again the menu; a choice closes
+  all, a press outside closes all. The flyouts are `@molstar/ui`'s `ContextMenuItem.items` (`openContextMenu`), each a
+  dismiss layer of its own; its keyboard is the menu's, and closed the focus goes back to the canvas. The view resolving
+  again (a source's answer, an edit, a scheme previewed in the menu, an undo) keeps the menu while its header is shown,
+  and closes it when its section or track is gone or hidden. Why: a load landing just after the menu opened, or its own
+  preview, closed it at once (the menu opened nothing, a submenu closed at its first hovered row).
 - **The parts** (`parts`: `canvas`, the default, or a `HeaderPartsPortFactory` given the canvas's element and the
   behavior): the layout lays out every header as the canvas's (the same boxes); once the port's `loaded()` resolves (the
   DOM in place) the lines are `hosted` and the canvas draws nothing in their slot, "⋯" and chip boxes (until then it

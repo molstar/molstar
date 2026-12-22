@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { LayerPlace, Legend } from '@molstar/seq-core/extension';
+import { formatValue, type LayerPlace, type Legend } from '@molstar/seq-core/extension';
 import { foldedOf, Kind, type RondoLay, stemAt } from './lay.js';
 
 // What the ribbons say (_spec/README.md, Hover, the keyboard): the card's lines for a hit (core's `LayerType.describe`:
@@ -37,8 +37,8 @@ function rangeText(lay: RondoLay, s: number): string {
 
 export const links = (n: number) => `${Math.round(n).toLocaleString('en-US')} link${Math.round(n) === 1 ? '' : 's'}`;
 
-/** A field's value as the card says it: a number to 4 significant digits, a strand's sign as a minus. */
-export const valueText = (v: string | number) => (typeof v === 'number' ? String(Number(v.toPrecision(4))) : v);
+/** A field's value as the card says it: a whole number whole (it may be an id), a fraction to 4 significant digits. */
+export const valueText = (v: string | number) => (typeof v === 'number' ? formatValue(v) : v);
 
 /**
  * The card's lines on kinds of links (_spec/README.md, Kinds of links, The card): a ribbon's links' shared fields and a

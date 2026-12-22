@@ -176,6 +176,15 @@ export function capped(rows: HeaderSubEntry[], max = MenuPartners): HeaderSubEnt
   ];
 }
 
+/** A stem's menu's title: its chromosome and its band range (its span with no band drawn), "chr4: q13.2–q22.1". */
+export function stemTitle(f: HeaderFacts): string | undefined {
+  const s = stemOfFacts(f);
+  if (!s || !f.viewer) return undefined;
+  const { lay, stem } = s;
+  const system = lay.stemSystem[stem];
+  return `${lay.names[system]}: ${bandRange(f.viewer, lay, lay.systems[system], lay.stemStart[stem], lay.stemEnd[stem])}`;
+}
+
 /** "Show only chr4": its stem's chromosome alone, in the section the layer opens (else its own). */
 export function onlyStem(f: HeaderFacts): { label: string; args: { address: string; include: string[] } } | undefined {
   const s = stemOfFacts(f);
