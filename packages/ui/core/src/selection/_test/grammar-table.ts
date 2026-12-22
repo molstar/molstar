@@ -9,7 +9,7 @@
 // (`GrammarList.optOut`); nothing else skips a row.
 
 import { expect } from 'vitest';
-import { KeyPlatform } from '../../commands/keys.js';
+import { KeyPlatform } from '../../keys/keys.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
 

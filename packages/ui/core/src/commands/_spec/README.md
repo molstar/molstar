@@ -20,7 +20,7 @@ that draws it is §5.
 | `invocation.ts`        | `CommandInvocation`: typing, choosing, Enter/Tab, the run, the assistant (§3.3, §3.5)       |
 | `sentence.ts`          | pure: building the params, the sentence's fields, the choices, the options (§3.2–3.4)       |
 | `tail.ts`              | reading the words typed after an alias (§3.6)                                               |
-| `keys.ts`, `keymap.ts` | chords, the keymap's layers, the per-key index (§6)                                         |
+| `keymap.ts`            | the keymap's layers, the per-key index (§6)                                                 |
 | `contexts.ts`          | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
 | `escape.ts`            | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
 | `items.ts`             | `commandItem`, `commandItems` (§7)                                                          |
@@ -598,10 +598,10 @@ Runs a command's key from a keydown the host forwards while the menu is closed; 
 - Ignored: IME composition, handled events, and a held key's repeats unless its command `repeats`. In a text field only
   ⌘/Ctrl chords without Alt run, and the field keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS,
   Mod+A, C, X, V, Mod+Shift+V: paste as plain text, no other modifier; a `<select>` keeps none:
-  `fieldKeepsChord(event)`, exported from `commands/keys` for a host that forwards keys itself); a control that steps
-  with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or digit
-  (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why
-  public: two apps had copies of the field rule.
+  `fieldKeepsChord(event)`, exported from `keys/keys` for a host that forwards keys itself); a control that steps with
+  arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or digit (⌥T is
+  "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why public:
+  two apps had copies of the field rule.
 - **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
   before is in flight is taken and dropped, and a refusal is said at the press, never at a repeat. A command with
   `params` never repeats: its key opens its form. **A repeat is its press's**: only the command that took the press (run
@@ -657,16 +657,7 @@ it").
 
 ### 6.5 Chords
 
-Written once with `mod` (⌘ on macOS, Ctrl elsewhere); `chordKeys` (one cap per `kbd`) and `formatChord` show them per
-platform, `chordId` compares them (a symbol's Shift is part of it). **The platform** is `KeyPlatform.mac`, detected once
-from the browser by core's `isApplePlatform` (false outside a browser) and settable by a host (tests, a forced
-platform); every default `mac` reads it. Why: one detection for the whole UI, in core with the other browser checks.
-`ariaKeyShortcut` writes a chord in `aria-keyshortcuts`' syntax (`Meta+Z` on macOS, `Control+Z` elsewhere; the plus key
-`Plus`, as `+` separates keys: `Control+Plus`). `keyShortcutOf` reads a key hint as shown (`⇧⌘Z`, `Ctrl+Shift+Z`) back
-in that syntax, undefined for text that is no chord with a modifier: a caption that is a key becomes its button's
-shortcut, drawn as a hint, its name the action's (styles §10, a name holds the visible words). `parseChord(id)` is
-`chordId`'s inverse (`mod+shift+z`, `mod++`): an app storing keys by id reads them back with it. Why public: two apps
-had copies.
+A command's key is a `KeyChord`: how one is written, shown, compared and read back is keys §1.
 
 ### 6.6 Help and changing keys
 

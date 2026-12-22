@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { flush, render } from '../../../dom/index.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { ViewRow } from '../../../shell/view-frame.js';

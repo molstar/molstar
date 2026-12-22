@@ -9,7 +9,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { flush } from '../../../dom/index.js';
 import type { CommandMenuAssistant } from '../command-menu.js';
 import { manager, mount, tick } from './fixture.js';

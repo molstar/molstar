@@ -9,7 +9,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { flush, render } from '../../../dom/index.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { RowMore } from '../../../shell/view-frame.js';

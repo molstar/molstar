@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { isMenuKey } from '../keys/keys.js';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
@@ -768,7 +769,7 @@ export function Tabs(props: {
               openContextMenu(menuRoot(e.currentTarget as Element), { x: e.clientX, y: e.clientY }, props.menu(ref));
             }}
             onKeyDown={(e: KeyboardEvent) => {
-              if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+              if (isMenuKey(e)) {
                 e.preventDefault();
                 const r = (e.currentTarget as Element).getBoundingClientRect();
                 openContextMenu(menuRoot(e.currentTarget as Element), { x: r.left, y: r.bottom }, props.menu(ref));

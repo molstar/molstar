@@ -6,7 +6,7 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
-import { chordId, KeyPlatform } from '../keys.js';
+import { chordId, KeyPlatform } from '../../keys/keys.js';
 import { KeysModel } from '../keys-model.js';
 import type { KeyConflict } from '../keymap.js';
 import { CommandManager } from '../manager.js';

@@ -9,7 +9,7 @@
 // logic and a removed command takes its entries with it. DOM-free.
 
 import type { IconName } from '../components/icon/icon.js';
-import { formatChord, isMac } from './keys.js';
+import { formatChord, isMac } from '../keys/keys.js';
 import type { CommandManager } from './manager.js';
 import type { CommandValues } from './types.js';
 

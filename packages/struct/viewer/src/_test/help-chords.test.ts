@@ -7,7 +7,7 @@
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { chordId, KeyPlatform } from '@molstar/ui/commands/keys';
+import { chordId, KeyPlatform } from '@molstar/ui/keys/keys';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canvasKeys } from '../stage.js';
 import { HelpModel } from '../views/help/help-model.js';

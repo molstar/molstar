@@ -14,7 +14,7 @@ import { announcerRegion } from '../../../testing/announcer.js';
 import { axeViolations } from '../../../testing/axe.js';
 import type { CommandMenuFind, FindAnswer, FindGroup, FindSource } from '../command-menu.js';
 import { manager, mount } from './fixture.js';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { FindStage } from '../_stories/find-stage.js';
 
 // Find in the command menu (commands §5.6): a mode by a prefix or opened for it; the query in its own box, its hint or

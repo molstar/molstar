@@ -7,7 +7,7 @@
  */
 
 import { derive } from '@molstar/core/reactive';
-import { ariaKeyShortcut, formatChord } from '../../commands/keys.js';
+import { ariaKeyShortcut, formatChord } from '../../keys/keys.js';
 import type { CommandManager } from '../../commands/manager.js';
 import type { CommandDefinition, CommandValues } from '../../commands/types.js';
 import { type Child, onCleanup, Show } from '../../dom/index.js';

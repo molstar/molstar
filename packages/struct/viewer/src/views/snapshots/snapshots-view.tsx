@@ -17,6 +17,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { EasingParamDefinition } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
@@ -171,7 +172,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           void model.pick(key);
-        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+        } else if (isMenuKey(e)) {
           e.preventDefault();
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           menu(e.currentTarget as HTMLElement, { x: r.left, y: r.bottom });

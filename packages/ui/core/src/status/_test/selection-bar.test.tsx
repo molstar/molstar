@@ -17,7 +17,7 @@ import { type Child, flush, render } from '../../dom/index.js';
 import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
 import { Icon } from '../../components/icon/icon.js';
-import { KeyPlatform } from '../../commands/keys.js';
+import { KeyPlatform } from '../../keys/keys.js';
 import { axeViolations } from '../../testing/axe.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { SelectionBench } from '../_stories/selection-bench.js';

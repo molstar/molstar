@@ -12,7 +12,8 @@ import { quickCase } from '@molstar/test-harness/quick';
 import { State } from '@molstar/core/reactive';
 import { expect, it } from 'vitest';
 import { CommandManager } from '../manager.js';
-import type { CommandDefinition, KeyChord } from '../types.js';
+import type { CommandDefinition } from '../types.js';
+import type { KeyChord } from '../../keys/keys.js';
 
 let told = 0;
 

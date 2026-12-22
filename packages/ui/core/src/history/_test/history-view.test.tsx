@@ -9,7 +9,7 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KeyPlatform } from '../../commands/keys.js';
+import { KeyPlatform } from '../../keys/keys.js';
 import { CommandManager } from '../../commands/manager.js';
 import { flush, render } from '../../dom/index.js';
 import { shownInOrder } from '../../testing/virtual-list.js';

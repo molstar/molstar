@@ -13,9 +13,9 @@ import { Select } from '../components/select/select.js';
 import { announce, type Child, For, follow, requireScope, Show, timeout } from '../dom/index.js';
 import { ViewEmpty, ViewHeading, ViewStack } from '../shell/view-frame.js';
 import { classes } from './_generated/help-view.module.css.js';
-import { chordFromEvent, chordId, chordKeys } from './keys.js';
+import { chordFromEvent, chordId, chordKeys, type KeyChord } from '../keys/keys.js';
 import type { InputBinding, InputBindingGroup, InputBindingTable, KeyArea, KeysModel } from './keys-model.js';
-import type { CommandDefinition, KeyChord } from './types.js';
+import type { CommandDefinition } from './types.js';
 
 export type { InputBinding, InputBindingGroup, InputBindingTable } from './keys-model.js';
 

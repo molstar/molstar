@@ -51,7 +51,7 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   path's first item across a shadow root), an IME's (composing, `Process`), a repeat and a key another handler took
   (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
   select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
-  the keymap's (commands §6.1), repeated until `commands/keys` exports it.
+  `keys`' (keys §2, commands §6.1).
 - **A range's count is said**: a Shift+Home or Shift+End (`extendFrom(from, to, true)`: the list tells an end from a
   step) and Mod+A (`fromKey`) say how many rows the range asked the port for (its `set`: the app's port may land
   another, a member of its own kept), once a gesture, through the announcer (dom §7), from the focused element (a key's

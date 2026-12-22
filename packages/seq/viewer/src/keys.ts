@@ -4,8 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { formatChord, isMac } from '@molstar/ui/commands/keys';
-import type { KeyChord } from '@molstar/ui/commands/types';
+import { formatChord, isMac, type KeyChord } from '@molstar/ui/keys/keys';
 import { type GestureBinding, parseChord } from './bindings.js';
 import { changeKindOf } from './commands.js';
 import type { SeqViewer } from './viewer.js';

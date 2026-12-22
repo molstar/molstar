@@ -14,7 +14,7 @@ export * from '../src/commands/invocation.js';
 export * from '../src/commands/invocation-model.js';
 export * from '../src/commands/items.js';
 export * from '../src/commands/keymap.js';
-export * from '../src/commands/keys.js';
+export * from '../src/keys/keys.js';
 export * from '../src/commands/keys-model.js';
 export * from '../src/commands/lazy-runs.js';
 export * from '../src/commands/manager.js';

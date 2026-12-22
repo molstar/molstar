@@ -8,6 +8,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
+import { isMenuKey } from '../../keys/keys.js';
 import {
   type Child,
   DomHost,
@@ -202,7 +203,7 @@ export function Legend(props: LegendProps) {
     } else if (e.key === ' ' && eye) {
       e.preventDefault();
       props.toggle!(id);
-    } else if (props.menu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+    } else if (props.menu && isMenuKey(e)) {
       e.preventDefault();
       openMenu(item, e.currentTarget as HTMLElement, true);
     }

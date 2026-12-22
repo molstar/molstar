@@ -7,6 +7,7 @@
  */
 
 import { derive } from '@molstar/core/reactive';
+import { isMenuKey } from '../../keys/keys.js';
 import { deepActiveElement } from '../../dom/index.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { held } from '../../state.js';
@@ -98,7 +99,7 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
       if (v.busy) return;
       if (props.onShowHide && props.onShowHide(item) !== false) return;
       pick(item, e);
-    } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e, row);
+    } else if (isMenuKey(e)) menu(e, row);
   });
   return (
     <ViewRow

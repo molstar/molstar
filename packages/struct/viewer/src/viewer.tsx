@@ -14,7 +14,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { escapeLadder } from '@molstar/ui/commands/escape';
-import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/commands/keys';
+import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/keys/keys';
 import { domView, type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';

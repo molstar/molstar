@@ -6,7 +6,7 @@
 
 // A captioned button's name (styles §10, a name holds the visible words; WCAG 2.5.3): a toolbar's and the rail's.
 
-import { keyShortcutOf } from '../../commands/keys.js';
+import { keyShortcutOf } from '../../keys/keys.js';
 
 /** A captioned button's accessible name and the shortcut its caption shows, if it shows one. */
 export interface CaptionName {

@@ -8,6 +8,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { KeyChord } from '../keys/keys.js';
 import type { IconName } from '../components/icon/icon.js';
 import type { FieldHint, FieldValue, FieldValues } from '../forms/flat-fields.js';
 
@@ -145,15 +146,6 @@ export interface CommandRefusal {
   data?: unknown;
   /** The param it is about: a `check`'s outcome (`invalid`) and the invocation's form name it (`field`). */
   field?: string;
-}
-
-/** A key chord that runs a command without the menu, e.g. { key: 't', alt: true }. */
-export interface KeyChord {
-  key: string;
-  alt?: boolean;
-  shift?: boolean;
-  /** ⌘ on macOS, Ctrl elsewhere. */
-  mod?: boolean;
 }
 
 /** How a param reads inline (commands §2.2): a before-word and a format, and for a number the values it offers. */

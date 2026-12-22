@@ -9,7 +9,7 @@
 // The menu's list (commands §5.1–5.2): browsing, searching, prefixes and help, the Ask row.
 
 import { derive, KeyedSelector, type ReadonlyState } from '@molstar/core/reactive';
-import { formatChord } from '../../commands/keys.js';
+import { formatChord } from '../../keys/keys.js';
 import type { CommandManager } from '../../commands/manager.js';
 import { fuzzyScore } from '../../commands/match.js';
 import type { CommandMatch } from '../../commands/query.js';

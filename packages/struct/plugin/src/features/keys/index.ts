@@ -16,7 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { BehaviorParams, BehaviorsModel, KeyTable, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommandManager } from '../../commands/table.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { isMac, parseChord } from '@molstar/ui/commands/keys';
+import { isMac, parseChord } from '@molstar/ui/keys/keys';
 import type { KeyBindings } from '@molstar/ui/commands/types';
 import type { StructFeature } from '../../spec.js';
 import { keyInputOf } from './key-event.js';

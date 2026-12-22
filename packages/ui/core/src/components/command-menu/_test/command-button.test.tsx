@@ -10,7 +10,7 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandManager } from '../../../commands/manager.js';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { flush, render } from '../../../dom/index.js';
 import { CommandButton } from '../../button/command-button.js';
 

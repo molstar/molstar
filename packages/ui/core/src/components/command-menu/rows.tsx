@@ -17,7 +17,7 @@ import type { CommandGroup, CommandMenuItem } from '../../commands/types.js';
 import { setAttr, setText, type WatchSource, watch } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/command-menu.module.css.js';
-import { formatChord } from '../../commands/keys.js';
+import { formatChord } from '../../keys/keys.js';
 import { Keys } from './footer.js';
 
 export type Row =

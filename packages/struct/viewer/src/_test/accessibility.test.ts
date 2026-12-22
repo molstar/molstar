@@ -8,7 +8,7 @@
 
 import axe from 'axe-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isMac } from '@molstar/ui/commands/keys';
+import { isMac } from '@molstar/ui/keys/keys';
 import { flush } from '@molstar/ui/dom';
 import { AnnouncerAttribute, flushAnnouncements } from '@molstar/ui/dom/announce';
 import type { StructPlugin } from '@molstar/struct-plugin';

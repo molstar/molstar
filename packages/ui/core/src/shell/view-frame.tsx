@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { isMenuKey } from '../keys/keys.js';
 import { Button } from '../components/button/button.js';
 import { changedProps } from './badge.js';
 import { type ContextMenuItem, menuPressActive, openContextMenu } from '../components/context-menu/context-menu.js';
@@ -258,7 +259,7 @@ export function ViewFrame(props: ViewFrameProps) {
             openMenu({ x: e.clientX, y: e.clientY }, e.currentTarget as Element);
           }}
           onKeyDown={(e: KeyboardEvent) => {
-            if (!props.menu || !((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+            if (!props.menu || !isMenuKey(e)) return;
             if ((e.target as Element).closest('[role="tab"]')) return;
             e.preventDefault();
             openMenu(undefined, e.target as Element);

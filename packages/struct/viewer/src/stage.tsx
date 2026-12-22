@@ -14,7 +14,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/commands/keys';
+import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/keys/keys';
 import { type Child, Show } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
@@ -24,7 +24,6 @@ import type { StageModel } from '@molstar/ui/stage/stage-model';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
-import type {} from '@molstar/struct-plugin/default';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';

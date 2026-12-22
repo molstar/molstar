@@ -15,7 +15,7 @@ import { announcerRegion } from '../../testing/announcer.js';
 import { axeViolations } from '../../testing/axe.js';
 import { HelpView } from '../help-view.js';
 import { KeysModel } from '../keys-model.js';
-import { KeyPlatform } from '../keys.js';
+import { KeyPlatform } from '../../keys/keys.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, KeyBindings } from '../types.js';
 

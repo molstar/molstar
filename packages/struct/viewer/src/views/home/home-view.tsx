@@ -13,7 +13,7 @@
 import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { ariaKeyShortcut, formatChord } from '@molstar/ui/commands/keys';
+import { ariaKeyShortcut, formatChord } from '@molstar/ui/keys/keys';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';

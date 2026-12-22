@@ -9,9 +9,8 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { type KeyChord, KeyPlatform } from '../../../keys/keys.js';
 import { CommandManager } from '../../../commands/manager.js';
-import type { KeyChord } from '../../../commands/types.js';
 import { flush, render } from '../../../dom/index.js';
 import { Button } from '../button.js';
 import { CommandButton } from '../command-button.js';

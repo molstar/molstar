@@ -9,8 +9,7 @@
 // from the focused element (a key's gesture: the list has the focus), which says nothing without a document.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { chordMatches, isMac, type KeyEventLike, typesText } from '../commands/keys.js';
-import type { KeyChord } from '../commands/types.js';
+import { chordMatches, isMac, type KeyChord, type KeyEventLike, typesText } from '../keys/keys.js';
 import { announce } from '../dom/announce.js';
 import { deepActiveElement } from '../dom/focus.js';
 

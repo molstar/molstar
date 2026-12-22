@@ -10,6 +10,7 @@
 // under a caption per source or group with their counts, Show all past `FindMostRows`; a row picks or opens its menu.
 
 import { derive, KeyedSelector } from '@molstar/core/reactive';
+import { isMenuKey } from '../../keys/keys.js';
 import {
   announce,
   effect,
@@ -280,7 +281,7 @@ export function FindMode(props: FindModeProps) {
           }
           const row = all[highlight.value];
           if (row) pick(row);
-        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+        } else if (isMenuKey(e)) {
           const row = all[highlight.value];
           if (row?.kind !== 'answer' || !find.menu) return;
           e.preventDefault();

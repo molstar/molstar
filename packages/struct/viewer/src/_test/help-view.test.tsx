@@ -7,7 +7,7 @@
  */
 
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { KeyPlatform } from '@molstar/ui/commands/keys';
+import { KeyPlatform } from '@molstar/ui/keys/keys';
 import { flush } from '@molstar/ui/dom';
 import { AnnouncerAttribute, flushAnnouncements } from '@molstar/ui/dom/announce';
 import { personKeys } from '@molstar/struct-plugin/features/keys/remap';

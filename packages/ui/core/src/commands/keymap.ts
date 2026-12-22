@@ -16,12 +16,13 @@ import {
   editsText,
   isFieldChord,
   isPlainChord,
+  type KeyChord,
   type KeyEventLike,
   modifiersMatch,
   typesNothing,
   typesText,
-} from './keys.js';
-import type { CommandDefinition, KeyBindings, KeyChord, KeymapStore } from './types.js';
+} from '../keys/keys.js';
+import type { CommandDefinition, KeyBindings, KeymapStore } from './types.js';
 
 /** The attribute that names a key scope on an element around the focus (commands §6.2). */
 export const ScopeAttribute = 'data-msui-scope';

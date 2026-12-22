@@ -7,9 +7,8 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { ariaKeyShortcut, formatChord, keyHint } from '../commands/keys.js';
+import { ariaKeyShortcut, formatChord, type KeyChord, keyHint } from '../keys/keys.js';
 import type { CommandManager } from '../commands/manager.js';
-import type { KeyChord } from '../commands/types.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { VirtualList, type VirtualListHandle } from '../components/virtual-list/virtual-list.js';

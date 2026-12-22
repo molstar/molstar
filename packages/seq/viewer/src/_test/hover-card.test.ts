@@ -14,7 +14,7 @@
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import type { Hit as RenderHit } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom';
-import { formatChord } from '@molstar/ui/commands/keys';
+import { formatChord } from '@molstar/ui/keys/keys';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';
 import { parseChord } from '../bindings.js';

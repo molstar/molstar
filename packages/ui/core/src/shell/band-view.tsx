@@ -11,6 +11,7 @@
 // pointer) or pushing it (a pane at that edge, its hairline; the region's tree inset by the pushing bands).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { isMenuKey } from '../keys/keys.js';
 import {
   bind,
   drag,
@@ -178,7 +179,7 @@ function FoldedBand(props: { shell: ShellModel; ref: ViewRef }) {
     openBandMenu(shell, ref, el, { x: e.clientX, y: e.clientY });
   });
   on<KeyboardEvent>(el, 'keydown', (e) => {
-    if (!((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+    if (!isMenuKey(e)) return;
     e.preventDefault();
     const r = el.getBoundingClientRect();
     openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });
@@ -254,7 +255,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
     openBandMenu(shell, ref, el, { x: e.clientX, y: e.clientY });
   });
   on<KeyboardEvent>(el, 'keydown', (e) => {
-    if (e.defaultPrevented || !((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+    if (e.defaultPrevented || !isMenuKey(e)) return;
     e.preventDefault();
     const r = (e.target as Element).getBoundingClientRect();
     openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });

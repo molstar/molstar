@@ -9,7 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomHost, flush, render } from '../../../dom/index.js';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { openContextMenu } from '../../context-menu/context-menu.js';

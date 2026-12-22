@@ -4,11 +4,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Chords (commands §6.5): written once with `mod`, shown per platform, compared by id, matched against key events,
+// Chords (keys §1): written once with `mod`, shown per platform, compared by id, matched against key events,
 // recorded from them. DOM-free: an event is anything with the fields read.
 
 import { isApplePlatform } from '@molstar/core/util/browser';
-import type { KeyChord } from './types.js';
+
+/** A key with its modifiers, e.g. `{ key: 't', alt: true }`. */
+export interface KeyChord {
+  key: string;
+  alt?: boolean;
+  shift?: boolean;
+  /** ⌘ on macOS, Ctrl elsewhere. */
+  mod?: boolean;
+}
 
 /** The fields of a keydown the key layer reads. */
 export interface KeyEventLike {
@@ -29,7 +37,7 @@ export interface KeyEventLike {
 }
 
 /**
- * The platform the keys are for (commands §6.5): `mac` (⌘ is `mod`) or not (Ctrl is). Detected once from the browser
+ * The platform the keys are for (keys §1): `mac` (⌘ is `mod`) or not (Ctrl is). Detected once from the browser
  * (core's `isApplePlatform`, false outside one); a host may set it (tests, a forced platform). Every default of `mac`
  * below reads it.
  */
@@ -81,7 +89,7 @@ export function formatChord(chord: KeyChord, mac = isMac()): string {
 /**
  * A key hint written as text (`mod+S`, `Alt+↑`, `Shift+mod+Z`, ARIA's `Control+Shift+Z`) as this platform shows it
  * (`⌘S`, `⌥↑`, `⇧⌘Z`, `⌃⇧Z` on macOS; `Ctrl+S`, `Alt+↑`, `Ctrl+Shift+Z` elsewhere): every shown key goes through here or
- * `formatChord`, so "mod" is never shown (commands §6.5). `mod` is ⌘ on macOS and Ctrl elsewhere; Control is ⌃ on
+ * `formatChord`, so "mod" is never shown (keys §1). `mod` is ⌘ on macOS and Ctrl elsewhere; Control is ⌃ on
  * macOS, Meta ⌘ (a real Control chord never shows as ⌘). The key `+` is written last (`mod++`). Text that is no chord is
  * kept (`F2`, `⌘K`), a named key as its symbol (`ArrowUp`: `↑`). Only key hints come here: a value is shown as it is.
  */
@@ -210,7 +218,7 @@ export function chordId(chord: KeyChord): string {
 }
 
 /**
- * A chord id back as its chord (commands §6.5): the inverse of `chordId` (`mod+shift+z`, `alt+arrowleft`, `mod++`), the
+ * A chord id back as its chord (keys §1): the inverse of `chordId` (`mod+shift+z`, `alt+arrowleft`, `mod++`), the
  * key in lower case as the id has it; `chordId(parseChord(id)) === id` for every id `chordId` writes.
  */
 export function parseChord(id: string): KeyChord {
@@ -332,6 +340,11 @@ export function modifiersMatch(chord: KeyChord, e: KeyEventLike, mac: boolean): 
   if (!!chord.mod !== mod || other || !!chord.alt !== !!e.altKey) return false;
   // A symbol (`?` is Shift+/ on most layouts) already implies its modifiers; letters and digits match Shift strictly.
   return !(!!chord.shift !== !!e.shiftKey && (chord.shift || !isSymbolKey(chord.key)));
+}
+
+/** Does the event ask for the menu of what has the focus: the menu key, or Shift+F10 with no other modifier? */
+export function isMenuKey(e: KeyEventLike): boolean {
+  return e.key === 'ContextMenu' || (e.key === 'F10' && !!e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey);
 }
 
 /** Keys that are only modifiers, or that a chord cannot be (Tab moves the focus). */

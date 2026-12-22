@@ -11,6 +11,7 @@
 // draw no control of their own.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
@@ -104,7 +105,7 @@ export function Targets(props: { i: ParticleListInspector }) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           i.pick(t.id);
-        } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && reset(t)) {
+        } else if (isMenuKey(e) && reset(t)) {
           e.preventDefault();
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           menu(e.currentTarget as HTMLElement, t, { x: r.left, y: r.bottom });

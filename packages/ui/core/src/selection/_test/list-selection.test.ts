@@ -356,7 +356,7 @@ describe('fromPointer and fromKey', () => {
   }
 
   it('reads the platform from KeyPlatform when not given', async () => {
-    const { KeyPlatform } = await import('../../commands/keys.js');
+    const { KeyPlatform } = await import('../../keys/keys.js');
     const was = KeyPlatform.mac;
     try {
       const { list, sel } = app();

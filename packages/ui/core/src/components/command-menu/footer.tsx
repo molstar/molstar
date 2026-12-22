@@ -6,8 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { chordKeys } from '../../commands/keys.js';
-import type { KeyChord } from '../../commands/types.js';
+import { chordKeys, type KeyChord } from '../../keys/keys.js';
 import { classes } from './_generated/footer.module.css.js';
 
 /**

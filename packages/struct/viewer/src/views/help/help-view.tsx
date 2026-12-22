@@ -13,7 +13,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { HelpView } from '@molstar/ui/commands/help-view';
-import { formatChord } from '@molstar/ui/commands/keys';
+import { formatChord } from '@molstar/ui/keys/keys';
 import type { InputBinding } from '@molstar/ui/commands/keys-model';
 import { Button } from '@molstar/ui/components/button/button';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
