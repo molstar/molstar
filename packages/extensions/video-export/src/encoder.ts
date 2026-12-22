@@ -6,7 +6,8 @@
  */
 
 import { MediabunnyBackend } from './backends/mediabunny.js';
-import { resolveVideoParams, type VideoRendererBackend, type VideoResult } from './backend.js';
+import type { VideoRendererBackend, VideoResult } from './backend.js';
+import { openVideo } from './frames.js';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { PluginStateAnimation } from '@molstar/engine/state/animation/model';
 import { PluginContext } from '@molstar/engine/context';
@@ -108,9 +109,7 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
   const vh = Math.floor(params.viewport.height / alignment) * alignment;
   if (vw <= 0 || vh <= 0) throw new Error('Video dimensions must be positive.');
   const normalizedViewport: Viewport = { ...params.viewport, width: vw, height: vh };
-  const config = { width: vw, height: vh, fps };
-  const values = await resolveVideoParams(backend, config, params.backendParams);
-  const encoder = await backend.create(config, values);
+  const video = await openVideo({ width: vw, height: vh, fps, backend, backendParams: params.backendParams ?? {} });
 
   const loop = plugin.animationLoop;
   const canvasProps = plugin.canvas3d?.props;
@@ -151,7 +150,7 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
     await plugin.managers.animation.play(params.animation.definition, params.animation.params);
     // frames on the GPU where the pass gives them and the encoder takes them (WebGPU, opaque), else read back; once one
     // can't be, the rest read back too
-    let onGpu = !!pass.getVideoFrame && !!encoder.addVideoFrame;
+    let onGpu = !!pass.getVideoFrame && video.takesVideoFrames;
     // the frames' pace so far, for the time left in the progress message
     const start = now();
     for (let i = 0; i < N; i++) {
@@ -171,7 +170,7 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
           duration: Math.trunc(duration * 1e6) || undefined,
         });
         if (frame) {
-          await encoder.addVideoFrame!(frame, timestamp, duration);
+          await video.add(frame, duration);
           if (ctx.shouldUpdate)
             await ctx.update({ message: renderingMessage(i + 1, N, now() - start), current: i + 1 });
           continue;
@@ -179,7 +178,7 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
         onGpu = false;
       }
       const image = await params.pass.getImageData(ctx, width, height, normalizedViewport);
-      await encoder.addFrame(image.data, timestamp, duration);
+      await video.add(image.data, duration);
 
       if (ctx.shouldUpdate) {
         await ctx.update({ message: renderingMessage(i + 1, N, now() - start), current: i + 1 });
@@ -188,10 +187,10 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
     await ctx.update({ message: 'Applying finishing touches...', isIndeterminate: true });
     await plugin.managers.animation.stop();
     stoppedAnimation = true;
-    return await encoder.finalize();
+    return await video.finish();
   } finally {
     try {
-      await encoder.dispose();
+      await video.dispose();
     } finally {
       pass.time = undefined;
       if (multiSample) pass.setProps!({ multiSample });

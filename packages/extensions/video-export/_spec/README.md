@@ -19,7 +19,8 @@ declaration file that names an absent package does not type-check.
   asks for each frame in order (`frame({ index, time, takesVideoFrames })`), the next once the last is encoded; the file
   is the encoder's `VideoResult`. `signal` stops between frames; no file, the encoder disposed, on every failure too.
 - **`openVideo(options)`** is the same video with the loop the caller's: `add(frame, duration?)`, `finish()`,
-  `dispose()`. Why both: a run that steps a held clock and puts a scene back has a loop of its own.
+  `dispose()`. Why both: a run that steps a held clock and puts a scene back has a loop of its own. The classic export
+  (`encoder.ts`) and Struct\*'s run (`struct/run.ts`) are such runs, on the same writer.
 - **A frame** is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size (another is refused,
   never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back.
 - **A refusal comes before any frame** (`chosenValues`): the encoder is asked with the settings at the size. MP4 is
@@ -143,12 +144,13 @@ another holder, `struct.video.busy` before anything is prepared.
 
 ## Encoders
 
-`encoders.ts`: the composed backend (`videoExport({ backend })`: one or its loader; default the WebCodecs one) by its
-params: `containers` (Mediabunny: Format → `container`, Encoding › Codec → `codec.name`, Quality → `rate`, Custom
-bitrate → `rate.bitrate` in Mbps with its mode, Advanced → hardware acceleration, `fullCodecString`, keyframe interval,
-VP9's alpha in WebM or MKV), `quantized` (the H.264 WASM encoder: MP4 and H.264 only, Encoding's `quantization`, 18), or
-`plain` (a custom one: its defaults). The frames are opaque on the look's background unless VP9 keeps alpha (EC-395):
-v5's `customBackground` is the look's.
+`encoders.ts`, over the frames entry's `chosenValues` with Struct\*'s defaults: the composed backend
+(`videoExport({ backend })`: one or its loader; default the WebCodecs one) by its params: `containers` (Mediabunny:
+Format → `container`, Encoding › Codec → `codec.name`, Quality → `rate`, Custom bitrate → `rate.bitrate` in Mbps with
+its mode, Advanced → hardware acceleration, `fullCodecString`, keyframe interval, VP9's alpha in WebM or MKV),
+`quantized` (the H.264 WASM encoder: MP4 and H.264 only, Encoding's `quantization`, 18), or `plain` (a custom one: its
+defaults). The frames are opaque on the look's background unless VP9 keeps alpha (EC-395): v5's `customBackground` is
+the look's.
 
 - **MP4 is H.264** unless another codec is chosen (Encoding › Codec, `encoding.codec`): the sides rounded to even, then
   H.264 asked; where it cannot encode at that size, a refusal (`struct.video.no-encoder`), never the format's next
