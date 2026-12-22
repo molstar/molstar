@@ -38,8 +38,9 @@ export interface CommandResult {
 }
 
 /**
- * What happened to a command: one event per settled run, never replayed. `blocked` is a keybinding the manager refused
- * (it has no caller to tell), or a host's queued run whose `when` refused it at its turn (commands §4.7).
+ * What happened to a person's run (commands §4.10): one event per run, however it was started, never replayed. A run of
+ * a host or a script tells its caller only. `blocked`: it could not run now; `failed`: it ran and failed, or its values
+ * did not fit (`code` says which).
  */
 export type CommandOutcome<Ctx> =
   | { kind: 'done'; command: CommandDefinition<Ctx>; result: CommandResult }
@@ -47,11 +48,19 @@ export type CommandOutcome<Ctx> =
       kind: 'failed';
       command: CommandDefinition<Ctx>;
       message: string;
-      /** The invocation stays open and shows the error itself. */
+      /** Refused before it ran (`invalid`, `not-found`); absent: it ran. */
+      code?: 'invalid' | 'not-found';
+      /** What it was asked from (the open sentence) shows the error itself. */
       open?: boolean;
     }
   | { kind: 'cancelled'; command: CommandDefinition<Ctx> }
-  | { kind: 'blocked'; command: CommandDefinition<Ctx>; message: string };
+  | {
+      kind: 'blocked';
+      command: CommandDefinition<Ctx>;
+      message: string;
+      /** What it was asked from (the menu's row, a button) says why itself. */
+      open?: boolean;
+    };
 
 /**
  * What a run may change (commands §2.4): decides concurrency. `view`, `transient` and `read` runs go beside the rest;
@@ -69,10 +78,13 @@ export interface CommandRunOptions {
   /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
   dryRun?: boolean;
   /**
-   * Who asked (a host's names: a link, a script); the command reads it, the manager does not. Absent: the menu's or a
-   * key's run, a person's.
+   * Who asked: `person` for one a person made (the menu's, a key's and a button's runs have it; a view's own `run`
+   * gives it), whose outcome is told to `outcomes` (commands §4.10); any other name (a link, a script) or none: its
+   * caller's only. The command reads it too.
    */
   origin?: string;
+  /** A person's run nobody waits on (a view's preview): not told to `outcomes`. */
+  quiet?: boolean;
   /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
   gesture?: string;
   /**

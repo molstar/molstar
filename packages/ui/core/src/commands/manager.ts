@@ -77,6 +77,8 @@ export interface OpenOptions {
   preset?: string;
   /** Values meant for it (the row it is for): a form starts with those that fit, a run with one that does not fails. */
   values?: CommandArgs;
+  /** The caller says a refusal itself (a menu's row, a button): `outcomes` tells it with `open` (commands §4.10). */
+  shows?: boolean;
   /** Values for whichever command takes them (the item the menu was opened for): left out where it does not. */
   offered?: CommandArgs;
 }
@@ -92,6 +94,8 @@ type Reporter<Ctx> = Pick<RunEntry<Ctx>, 'command' | 'owner'>;
 const effectOf = <Ctx>(c: CommandDefinition<Ctx>) => c.effect ?? 'commit';
 const titleOf = <Ctx>(c: CommandDefinition<Ctx>) => c.title.replace(/…$/, '');
 type Failure = Extract<RunOutcome, { ok: false }>;
+/** Whether `outcomes` tells of a run: a person's (commands §4.10). */
+const isTold = (o: CommandRunOptions) => o.origin === 'person' && !o.quiet && !o.dryRun;
 const aborted: Failure = { ok: false, code: 'aborted', message: 'Aborted.' };
 
 /** A run's throw as a failure: its message, its `code` and `data`, and its `hint` and `field` when it carries them. */
@@ -481,11 +485,17 @@ export class CommandManager<Ctx> extends ReactiveModel {
   /**
    * Opens a command: its invocation, or its run at once when it does not ask (commands §2.1), each with the same
    * arguments (§2.5). Refused while the open invocation runs, for a lane command while the lane is busy (commands §4.7),
-   * and when the command cannot run; never throws.
+   * and when the command cannot run: told to `outcomes` too (§4.10). Never throws.
    */
   open(id: string, how: OpenOptions = {}): OpenResult<Ctx> {
     const command = this.get(id);
     if (!command) return { kind: 'blocked', reason: `No command "${id}".` };
+    const r = this.#open(command, how);
+    if (r.kind === 'blocked') this.#refused(command, { code: 'blocked', message: r.reason }, how.shows);
+    return r;
+  }
+
+  #open(command: CommandDefinition<Ctx>, how: OpenOptions): OpenResult<Ctx> {
     const { tail, preset } = how;
     const way = preset === undefined ? undefined : this.#presets(command).find((p) => p.id === preset);
     if (preset !== undefined && !way) return { kind: 'blocked', reason: `${command.title} has no "${preset}".` };
@@ -644,15 +654,18 @@ export class CommandManager<Ctx> extends ReactiveModel {
     how: { offered?: CommandArgs; remember?: boolean; frame?: GroupFrame },
   ): Promise<RunOutcome> {
     const { signal, dryRun } = options;
-    if (signal?.aborted) return aborted;
+    // a person's run is told however it ends; a host's or a script's its caller only (commands §4.10)
+    const told = isTold(options) && !how.frame;
+    const refuse = (r: Failure): Failure => {
+      if (told) this.#refused(command, r);
+      return r;
+    };
+    if (signal?.aborted) return refuse(aborted);
     const first = dryRun ? undefined : this.#beforeRun(command);
     if (first) await first;
     const ctx = this.#options.context.value;
     const prepared = this.#prepare(command, given, how.offered, ctx);
-    if (!('args' in prepared)) {
-      if (how.remember) this.#refused(command, prepared.message);
-      return prepared;
-    }
+    if (!('args' in prepared)) return refuse(prepared);
     if (dryRun) {
       if (!command.dryRun) return { ok: false, code: 'invalid', message: `${titleOf(command)} has no dry run.` };
       try {
@@ -665,7 +678,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
       }
     }
     const refused = this.#laneRefusal(command, signal, how.frame);
-    if (refused) return { ok: false, code: 'blocked', message: refused };
+    if (refused) return refuse({ ok: false, code: 'blocked', message: refused });
     return this.#execute(command, prepared.args, options, how.remember === true, how.frame);
   }
 
@@ -786,9 +799,9 @@ export class CommandManager<Ctx> extends ReactiveModel {
       this.#pressedKey = key;
       this.#pressedId = command.id;
     }
-    const r = this.open(command.id);
+    const r = this.#open(command, {});
     // A refusal is said at the press, not again at each repeat.
-    if (r.kind === 'blocked' && !e.repeat) this.#outcomes.next({ kind: 'blocked', command, message: r.reason });
+    if (r.kind === 'blocked' && !e.repeat) this.#refused(command, { code: 'blocked', message: r.reason });
     if (r.kind === 'ran' && repeats) {
       this.#held.set(command.id, r.result);
       void r.result.finally(() => {
@@ -866,9 +879,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
       cancel: () => abort.abort(),
       ...(frame ? { within: frame } : {}),
     });
-    // A group's runs report nothing: the group has one outcome (commands §4.6, `group`).
+    // A person's run is told (commands §4.10); a group's never: the group has one outcome (§4.6, `group`).
+    const told = isTold(options) && !frame;
     const report = (outcome: CommandOutcome<Ctx>) => {
-      if (!frame) this.#report(entry, outcome, remember);
+      if (remember && outcome.kind === 'done') this.#remember(command);
+      if (told) this.#report(entry, outcome);
     };
     try {
       if (entry.status === 'queued') {
@@ -934,9 +949,18 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (entry) this.#queue.progress(entry, { current: p.current, max: p.max, ...(p.label ? { label: p.label } : {}) });
   }
 
-  /** A person's run refused before it started: told as a failed one is, there is no form to say it. */
-  #refused(command: CommandDefinition<Ctx>, message: string): void {
-    this.#report({ command, owner: this.#registry.ownerOf(command) }, { kind: 'failed', command, message }, false);
+  /** A person's run refused before it started, told (commands §4.10); `shown`: where it was asked says it itself. */
+  #refused(command: CommandDefinition<Ctx>, r: Pick<Failure, 'code' | 'message'>, shown?: boolean): void {
+    const { code, message } = r;
+    const open = shown ? { open: true } : {};
+    this.#report(
+      { command, owner: this.#registry.ownerOf(command) },
+      code === 'aborted'
+        ? { kind: 'cancelled', command }
+        : code === 'blocked'
+          ? { kind: 'blocked', command, message, ...open }
+          : { kind: 'failed', command, message, ...(code === 'failed' ? {} : { code }), ...open },
+    );
   }
 
   /** An invocation settled: the run ends, its outcome is told, and it closes unless it stays to show an error. */
@@ -947,11 +971,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
       invocation.close();
       this.#active.set(undefined);
     }
-    this.#report(entry ?? { command: outcome.command, owner: this.#registry.ownerOf(outcome.command) }, outcome, true);
+    if (outcome.kind === 'done') this.#remember(outcome.command);
+    this.#report(entry ?? { command: outcome.command, owner: this.#registry.ownerOf(outcome.command) }, outcome);
   }
 
-  #report(run: Reporter<Ctx>, outcome: CommandOutcome<Ctx>, remember: boolean): void {
-    if (remember && outcome.kind === 'done') this.#remember(outcome.command);
+  #report(run: Reporter<Ctx>, outcome: CommandOutcome<Ctx>): void {
     // Its registration went while it ran: there is no one to tell.
     if (!run.owner || this.#registry.ownerOf(run.command) !== run.owner) return;
     this.#outcomes.next(outcome);

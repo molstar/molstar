@@ -194,7 +194,7 @@ describe('the stage and its chrome', () => {
     const tasks = new State<T[]>([]);
     const fake = {
       events: { command: new Subject() },
-      commands: { get: () => undefined, run: vi.fn() },
+      commands: { get: () => undefined, run: vi.fn(), outcomes: new Subject() },
       config: { reporting: { tasks: { showAfterMs: 500 } } },
       models: { tasks: { list: tasks, cancel } },
     } as unknown as StructPlugin;

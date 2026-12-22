@@ -364,7 +364,7 @@ describe('runs and outcomes', () => {
     expect(manager.open('data.reload').kind).toBe('blocked');
     manager.cancel();
     expect(await r.result).toBeUndefined();
-    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled']);
+    expect(outcomes.map((o) => o.kind)).toEqual(['blocked', 'cancelled']);
     expect(manager.running.value).toBeUndefined();
   });
 

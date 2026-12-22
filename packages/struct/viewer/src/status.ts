@@ -243,6 +243,13 @@ export function statusBridge(
     });
   });
 
+  // a person's run refused before it started (it cannot run now, its values do not fit) is no run of the runner's: told
+  // by the manager (ui's commands §4.10), said here unless where it was asked says it; not the Log's: nothing ran
+  const refusals = plugin.commands.outcomes.subscribe((o) => {
+    if (o.kind === 'blocked' && !o.open) status.post(o.message, 'warning', { log: false });
+    else if (o.kind === 'failed' && o.code && !o.open) status.post(o.message, 'error', { log: false });
+  });
+
   // Tasks: the roots running past the wait and their parts (a run's engine work, a host task's own), each with its
   // progress and Cancel (the root's signal: plugin › Reporting › Tasks).
   const tasks = plugin.models.tasks;
@@ -359,6 +366,7 @@ export function statusBridge(
     busy,
     dispose() {
       heard.unsubscribe();
+      refusals.unsubscribe();
       watched.unsubscribe();
       holding.unsubscribe();
       heldShown.unsubscribe();

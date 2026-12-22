@@ -65,7 +65,7 @@ with, as far as they are set), `on?(ctx, given?)` (§2.6), `params?(ctx, values)
   a host's object, which no field holds). Every other param that is not hidden is an option (§3.4). `CommandValues` are
   the sentence's flat values; `CommandArgs` what a run gets (§3.5).
 - **Results** (`CommandResult`: `message`, `detail`, `ops`, `undoable`, `changed`, `data`) reach the host through
-  `outcomes` (`done`, `failed`, `cancelled`, `blocked` for a refused key): events, never replayed.
+  `outcomes` (`done`, `failed`, `cancelled`, `blocked`; whose, §4.10): events, never replayed.
 
 ### 2.1 How a command runs
 
@@ -363,8 +363,8 @@ by id narrows it.
   `invalid`. `args` is typed `object` in the definition so a host's definition may name its own args type.
 - **`signal`**: aborted before the call, or while the run waits in the lane, is `aborted` and nothing ran; aborted while
   it runs, the run's own signal aborts, and the result is `aborted` if the run gave up, `done` if its effect landed.
-- **Outcomes**: a host's run reports `done`, `failed` and `cancelled` on `outcomes` as any run does (only while its
-  registration lasts), but it is not the person's pick: `recents` keep only the menu's and keys' runs.
+- **Outcomes**: which runs `outcomes` tells is by who asked (§4.10); a run whose registration went while it ran is told
+  to no one.
 - **The options a command reads**: `origin` (who asked; the host's names, a string here: the manager does not read it;
   on the menu's, the palette's and the keys' paths it passes `person`; absent, the caller said nothing: an app's own
   call), `gesture` (a host makes runs of one gesture one history step), `onProgress({ current, max, label? })` (the
@@ -416,8 +416,8 @@ Every run (the menu's invocation, a command that does not ask, a key, a host's `
   a load).
 - **The lane**: `commit` and `output` runs take it one at a time, in the order they came (an image never shows half a
   commit); a run behind another is `queued` in `runs` until the one ahead settles. At its turn a queued run asks `when`
-  again (the runs ahead changed the context), on every path: a host's run is `blocked` (and says so on `outcomes`), a
-  form's run fails and the form shows why. A queued run aborted leaves the queue and reports `cancelled`.
+  again (the runs ahead changed the context), on every path: a run is `blocked`, a form's run fails and the form shows
+  why. A queued run aborted leaves the queue and reports `cancelled`.
 - **`history`** runs are refused while a commit or an output runs or waits (the lane busy: `blocked`, "X is still
   running."; EC-130: never queued), on every path (a form confirmed then fails with it), and take the lane when free.
 - **A lane run never awaits another lane run**: one asked for from inside a running lane run that is not a group, or
@@ -490,6 +490,19 @@ cannot run now), `listed`.
 - A command whose `params` or `when` throws is told with the error as its reason; one whose `on` throws has no `on`.
 - Why one list: an assistant, a script and a page elsewhere each need what can be run, with what, and whether now; a
   list of one's own disagrees with the menu the day after. Why data: it crosses to a model or another window as it is.
+
+### 4.10 Who is told
+
+- **A person's run is always told on `outcomes`**, once, whatever started it: the menu, a key, a button, or a view's own
+  `run` or `group` with `origin: 'person'`; however it ended: `done`, `failed`, `cancelled`, `blocked`, one refused
+  before it started included (`failed` with its `code`, `invalid` or `not-found`, for values that do not fit). Why: a
+  press that does nothing and says nothing is a fault, and which control was pressed is no reason for silence.
+- **A host's or a script's run is not**: its outcome is what the call returns, and only that. Why: who asked is there to
+  read it; a page that runs a hundred commands is not a hundred messages to the person.
+- **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row, a button with `onBlocked`), so a
+  status line leaves it. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a view's preview), an
+  id that names no command (there is none to tell of), a held key's repeats after its refused press.
+- `recents` keep the menu's, keys' and buttons' picks (`open`), never a `run`.
 
 ## 5. The command menu
 

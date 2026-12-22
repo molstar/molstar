@@ -251,13 +251,15 @@ export class RunGroups<Ctx> {
       host.queue.remove(entry);
       options.signal?.removeEventListener('abort', onAbort);
     }
-    host.report(
-      outcome.ok
-        ? { kind: 'done', command, result: outcome.result }
-        : outcome.code === 'aborted'
-          ? { kind: 'cancelled', command }
-          : { kind: 'failed', command, message: outcome.message },
-    );
+    // a person's group is told as a person's run is (commands §4.10)
+    if (options.origin === 'person')
+      host.report(
+        outcome.ok
+          ? { kind: 'done', command, result: outcome.result }
+          : outcome.code === 'aborted'
+            ? { kind: 'cancelled', command }
+            : { kind: 'failed', command, message: outcome.message },
+      );
     return outcome;
   }
 

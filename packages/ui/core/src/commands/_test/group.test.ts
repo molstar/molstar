@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
+import type { GroupScope } from '../group.js';
 import { CommandManager } from '../manager.js';
 import type {
   CommandDefinition,
@@ -258,13 +259,13 @@ describe('group(label, fn, hooks?, options?)', () => {
 
   it('one outcome on outcomes, none for inner runs', async () => {
     const { manager, outcomes } = make();
-    await manager.group('One', async ({ run }) => {
+    const person = { origin: 'person' };
+    const one = async ({ run }: GroupScope) => {
       await run('t.a');
       await run('t.view');
-    });
-    await manager.group('Two', async ({ run }) => {
-      await run('t.fail');
-    });
+    };
+    await manager.group('One', one, undefined, person);
+    await manager.group('Two', async ({ run }) => void (await run('t.fail')), undefined, person);
     expect(outcomes.map((o) => [o.kind, o.command.title])).toEqual([
       ['done', 'One'],
       ['failed', 'Two'],
@@ -301,6 +302,7 @@ describe('group(label, fn, hooks?, options?)', () => {
         return manager.group('Breaks', async (s) => s.run('t.fail'), hooks(write), { signal });
       },
       hooks(write),
+      { origin: 'person' },
     );
     expect(r).toMatchObject({ ok: false, message: 'It broke.' });
     expect(log).toEqual(['begin Outer', 't.a', 't.b', 't.fail', 'rollback']);
@@ -384,7 +386,7 @@ describe('joining a running lane run', () => {
       },
     };
     manager.register([preset]);
-    expect(await manager.run('t.preset')).toMatchObject({ ok: true, message: 'preset' });
+    expect(await manager.run('t.preset', {}, { origin: 'person' })).toMatchObject({ ok: true, message: 'preset' });
     expect(joined).toMatchObject({ ok: true, value: 2, result: { changed: true, data: 2 } });
     expect(log).toEqual(['t.a', 't.b']);
     expect(outcomes.map((o) => [o.kind, o.command.id])).toEqual([['done', 't.preset']]);
@@ -404,7 +406,7 @@ describe('joining a running lane run', () => {
     };
     manager.register([preset]);
     // A group runs the preset; the preset's two groups join it: one begin, one commit, one outcome.
-    const r = await manager.group('Apply', async ({ run }) => run('t.preset'), hooks(write));
+    const r = await manager.group('Apply', async ({ run }) => run('t.preset'), hooks(write), { origin: 'person' });
     expect(r).toMatchObject({ ok: true });
     expect(log).toEqual(['begin Apply', 't.a', 't.b', 'commit']);
     expect(outcomes.map((o) => o.command.title)).toEqual(['Apply']);
@@ -452,8 +454,9 @@ describe('the nested-run rule', () => {
     // The menu's form opens before the lane is busy; a host's run takes the lane; the group and the form queue.
     const opened = manager.open('t.form', { values: { name: 'y' } });
     if (opened.kind !== 'form') throw new Error('expected a form');
-    const host = manager.run('t.slow');
-    const group = manager.group('G', async ({ run }) => run('t.a'), hooks(write));
+    const person = { origin: 'person' };
+    const host = manager.run('t.slow', {}, person);
+    const group = manager.group('G', async ({ run }) => run('t.a'), hooks(write), person);
     const form = opened.invocation.confirm();
     await tick();
     expect(manager.runs.value.map((r) => [r.command.title, r.status])).toEqual([
@@ -561,6 +564,7 @@ describe('nesting by scope and by signal', () => {
         return group('Breaks', async ({ run }) => run('t.fail'));
       },
       hooks(write),
+      { origin: 'person' },
     );
     expect(r).toMatchObject({ ok: false, message: 'It broke.' });
     expect(log).toEqual(['begin Outer', 't.a', 't.fail', 'rollback']);

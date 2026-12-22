@@ -70,7 +70,10 @@ export function CommandButton(
             aria-keyshortcuts={derive(look, (s) => s.keys)}
             disabled={derive(look, (s) => !!s.blocked)}
             onClick={() => {
-              const r = manager.open(c.id, props.values ? { values: props.values } : {});
+              const r = manager.open(c.id, {
+                ...(props.values ? { values: props.values } : {}),
+                ...(props.onBlocked ? { shows: true } : {}),
+              });
               if (r.kind === 'blocked') props.onBlocked?.(r.reason);
             }}
           >

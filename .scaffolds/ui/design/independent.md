@@ -166,3 +166,4 @@ Written by the lanes that build it.
 | A toggle's state, on its command | commands › 2.6 A toggle's state |
 | Everything a program can run, as data | commands › 4.9 The catalogue |
 | A part not loaded registers stubs | commands › 4.2.1 Lazy runs |
+| A person's run is always told | commands › 4.10 Who is told |

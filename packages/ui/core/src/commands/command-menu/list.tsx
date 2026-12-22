@@ -55,7 +55,7 @@ export function ListMode(
 ) {
   const { manager } = props;
   // what every command picked here is offered (commands §5.1)
-  const offer = props.values ? { offered: props.values } : {};
+  const offer = { shows: true, ...(props.values ? { offered: props.values } : {}) };
   const text = state(props.initial ?? '');
   // What the list is filtered by: the typed text, once a frame (dom §3); the input shows each key.
   const query = frameState(text.value);

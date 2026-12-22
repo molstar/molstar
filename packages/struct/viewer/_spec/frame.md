@@ -296,7 +296,9 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   names: the tasks list names an engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not
   listed, "Update Tree" never shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle
   (ui stage `reserve`), where the canvas draws the camera helper's scale line, so a long pill is cut (its label first,
-  its words whole) before it runs under it.
+  its words whole) before it runs under it. A person's run refused before it started (it cannot run now, its values do
+  not fit) is said too, from the commands' `outcomes` (ui's commands §4.10), unless where it was asked says it (the
+  menu's row); it is no log entry. A view does not post what its own run returned: the line would say it twice.
 - **The scale bar**: the camera helper's scale line is the engine's drawing inside the canvas, at the middle of its
   bottom edge by default; the bottom row keeps `reserve` clear for it (above) and otherwise stays down (ui stage §2, The
   bottom row stays down): at a narrow stage a notice, a row's bar or the toolbar may cover it. Why: the authors:

@@ -65,7 +65,10 @@ export function commandItem<Ctx>(
     ...(options.hint ? { hint: options.hint } : {}),
     ...(blocked ? { disabled: blocked } : {}),
     run: () => {
-      const r = manager.open(id, options.values ? { values: options.values } : {});
+      const r = manager.open(id, {
+        ...(options.values ? { values: options.values } : {}),
+        ...(options.onBlocked ? { shows: true } : {}),
+      });
       if (r.kind === 'blocked') options.onBlocked?.(r.reason);
     },
   };

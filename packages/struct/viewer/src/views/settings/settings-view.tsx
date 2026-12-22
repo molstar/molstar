@@ -131,7 +131,7 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
                   icon="rotate-ccw"
                   title="Reset"
                   rowState={true}
-                  onClick={() => void model.reset(row.id).then((r) => props.say(r.ok ? 'Reset' : r.message))}
+                  onClick={() => void model.reset(row.id).then((r) => r.ok && props.say('Reset'))}
                 />
               )}
             </Show>
