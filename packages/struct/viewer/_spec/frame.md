@@ -259,8 +259,7 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   top (the sequence) is the Sequence row's style (None hides the band), the left (the state tree) and the bottom (the
   log) are the State tree and History tabs. Not saved: the layout is (Layout).
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
-  playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not
-  used: the stage's chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status
+  playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. The status line is one, unscoped: the stage is one pane (a pane's status
   scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a

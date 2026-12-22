@@ -1,13 +1,13 @@
 # Status: the specification
 
-`packages/ui/core/src/status/`: what a status line shows (the latest message, running tasks, chips) and its views. Code
-comments cite its sections (`status §2`). The app places the line (a stage's bottom-left slot) and the chips (its bottom
-right); the views are standalone.
+`packages/ui/core/src/status/`: what a status line shows (the latest message, running tasks) and its views. Code
+comments cite its sections (`status §2`). The app places the line (a stage's bottom-left slot);
+the views are standalone.
 
 | File                | What                                                                    |
 | ------------------- | ----------------------------------------------------------------------- |
-| `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
-| `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
+| `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask` (§1)         |
+| `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill` (§2) |
 | `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
 | `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)       |
 | `fit-compact.ts`    | `fitCompact`: a line's actions icon only short of room (§2, One line)   |
@@ -65,7 +65,6 @@ right); the views are standalone.
 - **Kept by id**: `taskIds` (the line's, told only when the ids change, not on progress) and `task(id)` (one task's
   record, root or part, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew
   restarted its spinner and replaced its Cancel under a press.
-- `chips` (`setChips`): what the person works on, each with `activate` and `dismiss`.
 - Guarded: a burst of n posts and n progress events grow about linearly (`_test/status.scaling.test.ts`, heavy lane).
 
 ## 2. The views
@@ -108,11 +107,6 @@ right); the views are standalone.
   description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part
   stopping with its task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it
   (History's head).
-- **`StatusChips`**: a raised chip each, on one line; a click activates it, its ✕ clears it; short of room its label is
-  cut, whole on hover, its ✕ never, and no further than its least (`min-width`: the ✕ and six characters, the last two
-  under the fade; a shorter label whole). On a stage (its `chips`, marked `data-msui-chips`) the status then takes a row
-  of its own, and past that whole chips are hidden, out of the tab order, never parts of one (stage §2, Who yields).
-  `StatusChip` stays for one item; a selection of many is the selection bar's.
 - **`SelectionBar`** (`selection-bar.tsx`, a module of its own), for a stage's `row` slot (stage §2): the selection in
   the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", "24,512 items": `formatCount`, plurals
   by `Intl.PluralRules`) with its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the
@@ -148,6 +142,6 @@ right); the views are standalone.
   frame (a raised surface a header high, `SelectionBarProps` its props but `cut`, `size` and `stop`), its behaviour
   unchanged. Why one part: the bar and a toolbar line's subject say a selection one way, and a fix lands in both.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
-  `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, `SelectionSummary`, one prop on each (no per-string props);
+  `TaskPills`, `TaskPill`, `SelectionBar`, `SelectionSummary`, one prop on each (no per-string props);
   parametrized ones are functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading file`): two
   running tasks' buttons are told apart.

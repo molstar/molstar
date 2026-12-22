@@ -98,7 +98,7 @@ export interface StageProps {
   /** The bottom left (the status line). */
   status?: Child;
   /**
-   * The bottom centre (what the person works on: chips). The children of a `data-msui-chips` in it (`StatusChips`) are
+   * The bottom centre (what the person works on: chips). The children of a `data-msui-chips` in it are
    * cut to their own `min-width` (px) and no more: without room for that they are hidden whole, the first one first.
    */
   chips?: Child;

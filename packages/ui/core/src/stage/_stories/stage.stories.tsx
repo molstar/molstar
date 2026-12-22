@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { StandInBackground, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
@@ -15,13 +15,14 @@ import { TimelineRow } from '../../components/playback/timeline-row.js';
 import { Stepper } from '../../components/playback/stepper-model.js';
 import { Durationless, Timeline } from '../../components/playback/timeline-model.js';
 import { onCleanup } from '../../dom/index.js';
-import { StatusChips, StatusLine } from '../../status/status-line.js';
+import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { GlassEmptyMark } from '../glass-empty-mark.js';
 import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 import { BottomRowDemo } from './bottom-row.js';
+import { DemoChips } from './chips.js';
 import { PaintDemo } from './paint.js';
 import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
@@ -229,16 +230,8 @@ export const StatusAndChips: StoryObj = {
         status.putTask({ id: 'load', label: 'Loading S-102', progress, abort: () => status.removeTask('load') });
       }, 300);
       onCleanup(() => clearInterval(timer));
-      const select = () =>
-        status.setChips([
-          {
-            id: 'sel',
-            label: '12 beads',
-            activate: () => status.post('Focused 12 beads'),
-            dismiss: () => status.setChips([]),
-          },
-        ]);
-      select();
+      const chips = new State<readonly string[]>(['12 beads']);
+      const select = () => chips.set(['12 beads']);
       return (
         <StageBox>
           <Stage
@@ -262,7 +255,7 @@ export const StatusAndChips: StoryObj = {
               </div>
             }
             status={<StatusLine status={status} />}
-            chips={<StatusChips status={status} />}
+            chips={<DemoChips chips={chips.asReadonly} clear={() => chips.set([])} />}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
           />
         </StageBox>

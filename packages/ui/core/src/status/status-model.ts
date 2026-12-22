@@ -9,7 +9,7 @@ import type { IconRef } from '../components/icon/icon.js';
 import { type LogEntry, LogModel } from '../log/log-model.js';
 
 // What a status line shows (status §1): the latest message (it fades; an error stays until dismissed), the running
-// tasks, and chips (what the person works on). DOM-free (status §1): its timer is injected, its messages go into a
+// tasks. DOM-free (status §1): its timer is injected, its messages go into a
 // `LogModel`, so a headless host posts, reads and saves the same.
 
 export type StatusKind = 'info' | 'success' | 'warning' | 'error';
@@ -109,15 +109,6 @@ export interface StatusTask {
   abort?(): void;
 }
 
-export interface StatusChip {
-  readonly id: string;
-  readonly label: string;
-  /** Clicking the chip (focus the selection). */
-  activate?(): void;
-  /** The chip's ✕ (clear the selection). */
-  dismiss?(): void;
-}
-
 /** The fade's timer (the globals by default; a test or a host gives its own). */
 export interface StatusTimers {
   setTimeout(fn: () => void, ms: number): unknown;
@@ -140,7 +131,7 @@ const GlobalTimers: StatusTimers = {
 /**
  * The status (status §1): `post` a message (on show, said, in the log), `announce` (said only), `dismiss`; tasks from
  * two writers (`putTask`/`removeTask` one by one, `setTasks` mirroring a source whole, never dropping put ones), kept
- * by id (`taskIds`, `task(id)`) so a progress event tells one pill; `chips`.
+ * by id (`taskIds`, `task(id)`) so a progress event tells one pill.
  */
 export class StatusModel extends ReactiveModel {
   #fadeMs: number;
@@ -161,7 +152,6 @@ export class StatusModel extends ReactiveModel {
   readonly #tree = new State<readonly StatusTaskRow[]>([], sameTree);
   /** The tasks put one by one (`putTask`): `setTasks` leaves them. */
   readonly #put = new Set<string>();
-  readonly #chips = new State<readonly StatusChip[]>([]);
   #fade: unknown;
   /** The ids of messages not logged: below zero, apart from the log's. */
   #unlogged = 0;
@@ -242,10 +232,6 @@ export class StatusModel extends ReactiveModel {
   /** Every task but overlay ones as a tree, depth first (a tasks view's rows); told when the ids change. */
   get taskTree(): ReadonlyState<readonly StatusTaskRow[]> {
     return this.#tree.asReadonly;
-  }
-
-  get chips(): ReadonlyState<readonly StatusChip[]> {
-    return this.#chips.asReadonly;
   }
 
   /** Says `text` to screen readers only: nothing on show, nothing in the log (a selection's result). */
@@ -334,10 +320,6 @@ export class StatusModel extends ReactiveModel {
     for (const t of tasks) given.add(t.id);
     const put = this.#tasks.value.filter((t) => this.#put.has(t.id) && !given.has(t.id));
     this.#setTasks(put.length ? [...tasks, ...put] : tasks);
-  }
-
-  setChips(chips: readonly StatusChip[]): void {
-    this.#chips.set(chips);
   }
 
   /**

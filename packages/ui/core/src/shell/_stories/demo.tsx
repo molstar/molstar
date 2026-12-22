@@ -25,10 +25,9 @@ import { BandPlaceholder, StagePlaceholder, standInLines } from '../../stage/pla
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { StageToolbar } from '../../stage/toolbar.js';
-import { StatusChips, StatusLine } from '../../status/status-line.js';
+import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
-import { PaneMap } from '../pane-map.js';
 import { PaneLabel } from '../pane-label.js';
 import { type PanePort, ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { type ShellBusy, ShellView } from '../shell-view.js';
@@ -299,7 +298,7 @@ interface CameraTarget {
   readonly title: string;
 }
 
-/** What the demo keeps a pane (app side, `PaneMap`): its stage and its name. */
+/** What the demo keeps a pane (app side): its stage and its name. */
 interface DemoPane {
   readonly stage: StageModel;
   readonly title: string;
@@ -307,7 +306,7 @@ interface DemoPane {
 
 /**
  * The stage toolbar's camera tools, acting on `target()`: a pane's own stage (its toolbar), or the active pane's
- * (a shared toolbar: the app's `PaneMap` of the shell's active pane). The message goes to that pane's status line.
+ * (a shared toolbar: what the app keeps for the shell's active pane). The message goes to that pane's status line.
  */
 function cameraGroup(target: () => CameraTarget | undefined, status: StatusModel, own?: StageModel): ToolbarGroup {
   // A pane's own toolbar greys out on its empty stage; a shared one says so when used (its pane changes under it).
@@ -419,7 +418,6 @@ function DemoStage(props: {
         </Show>
       }
       status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} />}
-      chips={props.rest ? <StatusChips status={status} /> : undefined}
       corner={groups.length ? <StageToolbar groups={groups} stage={stage} /> : undefined}
       toolbarShown={
         props.label
@@ -467,7 +465,7 @@ const PaneColors: readonly (readonly string[])[] = [
 function stageViews(
   shell: ShellModel,
   status: StatusModel,
-  panes: PaneMap<DemoPane>,
+  panes: Map<string, DemoPane>,
   toolbars: DemoToolbars,
   activeOnly: boolean,
   labels: boolean,
@@ -488,7 +486,8 @@ function stageViews(
         const name = `Stage ${(ctx.key ?? '').toUpperCase()}`;
         // Its title to the layout (its port: tabs, a window's header); its stage to the app's map (a shared toolbar).
         onCleanup(ctx.pane.setTitle(name));
-        onCleanup(panes.set(ctx.ref, { stage: model, title: name }));
+        panes.set(ctx.ref, { stage: model, title: name });
+        onCleanup(() => panes.delete(ctx.ref));
         return (
           <DemoStage
             shell={shell}
@@ -562,7 +561,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     status.retire();
   });
   // What the demo keeps a pane (app side): the shell says which pane is active, this says what it holds.
-  const panes = new PaneMap<DemoPane>(shell.activePane);
+  const panes = new Map<string, DemoPane>();
   shell.registerViews([...demoViews(), ...stageViews(shell, status, panes, toolbars, !!o.activeOnly, !!o.paneLabels)]);
   shell.registerSections([
     {
@@ -633,10 +632,11 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   });
   onCleanup(commands.register(shellCommands(shell)));
   onCleanup(() => commands.retire());
-  // A shared toolbar acts on the active pane: the app's entry for it (`PaneMap`), the shell saying only which pane.
+  // A shared toolbar acts on the active pane: the app's entry for it, the shell saying only which pane.
   const activeTarget = (): CameraTarget | undefined => {
-    const a = panes.active.value;
-    return a && { stage: a.value.stage, pane: a.pane, title: a.value.title };
+    const pane = shell.activePane.value;
+    const a = panes.get(pane);
+    return a && { stage: a.stage, pane, title: a.title };
   };
   // The demo has no loader: a drop fills the stage and names the files in the status.
   const onDropFiles = (files: File[]) => {
@@ -659,7 +659,8 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
         main={({ pane }) => {
           // The app's content as a pane: its title to the layout, its stage to the app's map.
           onCleanup(pane.setTitle('Stage A'));
-          onCleanup(panes.set('content', { stage, title: 'Stage A' }));
+          panes.set('content', { stage, title: 'Stage A' });
+          onCleanup(() => panes.delete('content'));
           return (
             <DemoStage
               shell={shell}
@@ -678,12 +679,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
           toolbars === 'pane'
             ? undefined
             : {
-                status: () => (
-                  <>
-                    <StatusLine status={status} scope={{ rest: true }} />
-                    <StatusChips status={status} />
-                  </>
-                ),
+                status: () => <StatusLine status={status} scope={{ rest: true }} />,
                 corner: () => (
                   <StageToolbar
                     groups={[...(toolbars === 'shared' ? [cameraGroup(activeTarget, status)] : []), viewGroup(shell)]}

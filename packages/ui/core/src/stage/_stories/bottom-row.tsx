@@ -6,13 +6,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { onCleanup } from '../../dom/index.js';
-import { StatusChips, StatusLine } from '../../status/status-line.js';
+import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
+import { DemoChips } from './chips.js';
 import { DemoCanvas, demoGroups } from './demo.js';
 
 // The bottom row beside a docked column (stage §2): a message with an action, two chips and the corner's toolbar, for
@@ -31,14 +33,7 @@ export function BottomRowDemo(props: { width: number; message: keyof typeof Mess
   const status = new StatusModel();
   onCleanup(() => (stage.dispose(), status.retire()));
   status.post(Messages[props.message], 'error', { actions: [{ label: 'Retry', run: () => {} }] });
-  status.setChips(
-    ['Two strands of the first sheet', 'Focused on the third loop'].map((label, i) => ({
-      id: `c${i}`,
-      label,
-      activate: () => {},
-      dismiss: () => {},
-    })),
-  );
+  const chips = new State<readonly string[]>(['Two strands of the first sheet', 'Focused on the third loop']);
   return (
     <div
       data-bottom-row=""
@@ -51,7 +46,7 @@ export function BottomRowDemo(props: { width: number; message: keyof typeof Mess
         insets={{ left: DockedWidth }}
         reserve={props.reserve}
         status={<StatusLine status={status} onOpenLog={() => {}} />}
-        chips={<StatusChips status={status} />}
+        chips={<DemoChips chips={chips.asReadonly} clear={() => {}} />}
         corner={<StageToolbar groups={demoGroups()} stage={stage} />}
       />
       <div

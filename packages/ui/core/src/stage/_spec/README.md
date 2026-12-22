@@ -179,8 +179,8 @@ spec's sections (`stage §2`). The code is the truth for how.
 
 - **Who yields in the bottom row**: the chips first (each cut in place, whole on hover), down to their least, then the
   status, never the corner; no column ever lies over another, and with room for all the chips are in the middle. **A
-  chip is cut to its least and no further** (its own `min-width`, the children of `data-msui-chips`: a `StatusChips`
-  chip's ✕ and about four characters that read, status §2), never a sliver. Where one row cannot hold the corner, the
+  chip is cut to its least and no further** (its own `min-width`, the children of `data-msui-chips`: the app's chips,
+  each with room for its ✕ and a few characters that read), never a sliver. Where one row cannot hold the corner, the
   chips at their least (or the `reserve`, the wider) and a least status (192, 48 units), the status takes a row of its
   own above (`data-stacked`), as compact; where the corner's row still cannot hold the chips at their least, whole chips
   are hidden (out of the tab order), the first first, the focus of one that goes to one that stays. All from measured
