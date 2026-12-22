@@ -1,0 +1,45 @@
+# Checklist: independent-ui
+
+Stage 0: before anything moves
+- [ ] **SCAF** (`briefs/scaf.md`, normal) the scaffold checks green in ui, core, seq, struct; the guides' commands; public mentions removed
+- [ ] **PICS** (`briefs/pics.md`, normal) both apps built from the base, pictures and measures before
+- [ ] **BUGS** (`briefs/bugs.md`, normal) a failing test, then the fix, for each bug found by reading
+
+Stage 1: core and the build
+- [ ] **IDS** (`briefs/ids.md`, core) long integers exact in text, schema, JSON; Seq\*'s readers; the `uint64` column with its guards
+- [ ] **CORESMALL** (`briefs/coresmall.md`, normal) no dependency cycle; assembly without targets; NDJSON line; sheets in DOM tests; the WebAssembly rule
+
+Stage 2: remove, move, one way
+- [ ] **CUT** (normal) items 1 and 2: removed parts, what is an app's to Struct\*
+- [ ] **LAYERS** (core) item 3 and 4: layers one way, the lint rule, `testing/` open, the look check over Seq\*
+
+Stage 3: small parts right
+- [ ] **THEME** (normal) item 5: theme and tokens for a drawing; Seq\*'s colours
+- [ ] **CMD** (core) item 7: the command core
+- [ ] **FIELDS** (core) item 6: one form row, one drag for every field
+- [ ] **DOORS** (normal) item 8: one icon alone, `sideEffects`, commands without `ParamDefinition`, no barrels
+- [ ] **INPUT** (normal) item 9: the pointer rested, the last input a key; a viewer's keys
+
+Stage 4: the parts that carry others
+- [ ] **ACTION** (core) item 10: one action shape
+- [ ] **FLOAT** (core) item 11: one floating part, one floating card
+- [ ] **TEXT** (core) item 12: one rule for cut text, one scroll bar
+- [ ] **FIND** (normal) item 13: one search box; status and log finished
+- [ ] **SHELL** (core) item 14: the shell as a core with parts, holds, the main area as a frame, a view's place, 24 px
+- [ ] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
+- [ ] **EXPORT** (normal) item 16: picture and video export as parts
+
+Stage 5: Seq\*
+- [ ] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
+- [ ] **SEQDOM** (normal) item 18: keys panel, hover card, badge; the legend if measured as fast
+- [ ] **SEQCMD** (normal) item 19: the command layer, by its measured weight
+
+The end
+- [ ] the React bridge's example built in CI, or the bridge gone
+- [ ] **NOVICE** one pass: a third app from the entries and specs alone
+- [ ] **FIX** its failures, and the last review's
+- [ ] pictures and measures after, each difference named under "Seen"
+- [ ] specs, designs, status files, the changelog entry true
+- [ ] the close check in ui, core, seq, struct; the workspace's own checks
+- [ ] the pull request's message drafted, with what to click through
+- [ ] FINALIZE
