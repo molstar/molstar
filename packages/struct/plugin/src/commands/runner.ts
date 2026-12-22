@@ -133,6 +133,8 @@ export class CommandRunner {
   #groupScope: RunScope | undefined;
   /** A lane run or group from its start until its step is recorded or restored. */
   #laneOpen = false;
+  /** The title of the lane's latest run, or its group's label: what a restore after its failure takes back. */
+  #laneTitle = '';
   #idle: (() => void)[] = [];
   #saidDropped = false;
   #unbound: { unsubscribe(): void } | undefined;
@@ -147,9 +149,9 @@ export class CommandRunner {
   constructor(options: RunnerOptions) {
     this.#options = options;
     const { config, engine, log } = options;
-    const port = (this.#port = checkpointPort(engine, this.levels, (ms) => {
+    const port = (this.#port = checkpointPort(engine, this.levels, (ms, step) => {
       if (ms <= config.history.applyBudgetMs) return;
-      const label = this.history.lastMove.value?.steps[0]?.label ?? '';
+      const label = step ?? this.#laneTitle;
       const code = 'struct.history.slow-step';
       log.report({ code, severity: 'info', message: codeMessage(code, { label, ms: Math.round(ms) }) });
     }));
@@ -189,6 +191,7 @@ export class CommandRunner {
                 { kind: 'group' },
                 (context) =>
                   this.#transaction(async () => {
+                    this.#laneTitle = label;
                     this.#enterLane({ run, command: 'group', scope, context });
                     started();
                     const failed = await finished;
@@ -574,6 +577,7 @@ export class CommandRunner {
         (context) => {
           if (within) return def.run(args, ctx, signal, options);
           return this.#transaction(async () => {
+            this.#laneTitle = def.title;
             this.#enterLane({ ...frame, context });
             try {
               const result = await def.run(args, ctx, signal, options);
@@ -652,7 +656,7 @@ export class CommandRunner {
       return await def.run(args, ctx, signal, options);
     } finally {
       try {
-        await this.#port.restore(saved);
+        await this.#port.restore(saved, def.title);
       } catch (e) {
         const code = 'struct.command.restore-failed';
         const message = codeMessage(code, { id: def.id, reason: e instanceof Error ? e.message : String(e) });

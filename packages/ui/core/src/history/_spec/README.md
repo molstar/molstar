@@ -12,8 +12,9 @@ cite its sections (`history §3`).
 ## 1. Steps
 
 - **DOM-free**, on core's states (no streams): the app gives checkpoints through a `HistoryPort` (`checkpoint()`
-  synchronous and cheap, `restore(c)`, optionally `size(c)`); clocks injected (`now` for a step's time and the pause,
-  `measure` for a checkpoint's cost).
+  synchronous and cheap, `restore(c, label)`, optionally `size(c)`; the label is the undone or redone step's, none for a
+  failure taken back: what a slow restore is said by); clocks injected (`now` for a step's time and the pause, `measure`
+  for a checkpoint's cost).
 - **A step is one undoable run, or one group**, with a checkpoint taken before it. `group` is atomic (all or nothing;
   with `onFailure: 'continue'` each run inside keeps its own checkpoint). `beginGroup(label, origin)` returns its end
   (one form; an end called late does not end a later group of the origin): an origin's turn (an agent's), whose runs
