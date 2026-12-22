@@ -669,7 +669,6 @@ describe('Floating', () => {
   it('places itself on page scrolls, not on scrolls of its own content, and writes its min width once', async () => {
     const anchor = document.createElement('button');
     document.body.append(anchor);
-    const rect = vi.spyOn(anchor, 'getBoundingClientRect');
     const container = document.createElement('div');
     document.body.append(container);
     const dispose = render(
@@ -680,21 +679,25 @@ describe('Floating', () => {
       ),
       container,
     );
-    await flush();
-    expect(rect).toHaveBeenCalledTimes(1);
+    // its placements, by its own height read (once each): the anchor's place is also read once a frame, whenever one
+    // falls (it follows a moved anchor)
     const floating = container.firstElementChild as HTMLElement;
+    const placed = vi.fn(() => 0);
+    Object.defineProperty(floating, 'offsetHeight', { get: placed });
+    await flush();
+    expect(placed).toHaveBeenCalledTimes(1);
     const minWidth = vi.spyOn(floating.style, 'minWidth', 'set');
 
     floating.querySelector('.list')!.dispatchEvent(new Event('scroll'));
-    expect(rect).toHaveBeenCalledTimes(1);
+    expect(placed).toHaveBeenCalledTimes(1);
 
     document.dispatchEvent(new Event('scroll'));
-    expect(rect).toHaveBeenCalledTimes(2);
+    expect(placed).toHaveBeenCalledTimes(2);
     expect(minWidth).not.toHaveBeenCalled();
 
     dispose();
     document.dispatchEvent(new Event('scroll'));
-    expect(rect).toHaveBeenCalledTimes(2);
+    expect(placed).toHaveBeenCalledTimes(2);
   });
 
   it('records the side it took, a flip included, for its entrance; its rise offsets are its own', async () => {
