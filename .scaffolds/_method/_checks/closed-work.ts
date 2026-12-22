@@ -18,13 +18,13 @@
 // history belongs in git, the checklist's ticks, `findings.md` and the record.
 // The method's, not an instance's: every scaffold closes its work the same way. The instance's part is
 // `<instance>/_checks/closed-work.json`, `{ "exempt": ["<work id>", ...] }`: closed folders whose problems only an edit
-// could cure, and closed folders are never edited: what is found there is counted (`--history` lists it), not failed. An
-// open folder is never exempt. Absent, none is.
+// could cure, and closed folders are never edited: what is found there is counted (`--history` lists it), not failed. One
+// that does not say it is closed is noted: only a folder closed before the rule may be there. Absent, none is.
 // Usage: closed-work.ts [root] --instance .scaffolds/<name> [--history] [--self-check] (self-check: planted folders,
 // one per rule, each failing or noted as it should, and the folders that must pass passing).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { finish, instanceFile, isClosed, methodArgs } from "./lib.ts";
+import { exemptWork, finish, isClosed, methodArgs } from "./lib.ts";
 
 const { root: ROOT, instance: INSTANCE, flags } = methodArgs({ flags: ["--self-check", "--history"] });
 const WORK = `${INSTANCE}/execution`;
@@ -71,27 +71,26 @@ function judge(id: string, f: Folder): { problems: string[]; notes: string[] } {
   return { problems, notes };
 }
 
-/** An instance's folders judged: an exempt one's problems are history, unless it is open or missing. */
+/** An instance's folders judged: an exempt one's problems are history, one that does not say it is closed is noted. */
 function judgeAll(folders: ReadonlyMap<string, Folder>, exempt: readonly string[]): { problems: string[]; notes: string[]; history: string[] } {
   const problems: string[] = [];
   const notes: string[] = [];
   const history: string[] = [];
   for (const [id, f] of folders) {
     const r = judge(id, f);
-    const closed = f.state !== undefined && isClosed(f.state);
-    (exempt.includes(id) && closed ? history : problems).push(...r.problems);
+    (exempt.includes(id) ? history : problems).push(...r.problems);
     notes.push(...r.notes);
   }
   for (const id of exempt) {
     const f = folders.get(id);
     if (!f) problems.push(`closed-work.json: exempt "${id}" has no folder in ${WORK}: drop it`);
-    else if (f.state === undefined || !isClosed(f.state)) problems.push(`closed-work.json: exempt "${id}" is open: put it right instead`);
+    else if (f.state === undefined || !isClosed(f.state)) notes.push(`closed-work.json: exempt "${id}" does not say it is closed: is it open? then put it right instead`);
   }
   return { problems, notes, history };
 }
 
 if (flags.has("--self-check")) {
-  const closed = "Done.\n\nClosed 2026-01-01: records/w/2026-01-01-w.md\n";
+  const closed = "Done.\n\nClosed 2026-01-01: records/w/2026-01-01-w.md,\nits fold-back decided the same day.\n";
   const decided = 'Decided by the author, 2026-01-01: merged: "yes".\n';
   const long = `# State\n\n${"word ".repeat(STATE_WORDS + 1)}\n`;
   const cases: [string, Folder, number, number][] = [
@@ -119,23 +118,23 @@ if (flags.has("--self-check")) {
   // the exemption: a closed folder's problems are said, an open one's fail with it or without
   const bad = { state: closed, checklist: "- [ ] A\n" };
   const open = { state: "# State\n", checklist: "- [ ] GATE 1\n- [x] B\n" };
-  const exempted: [string, Record<string, Folder>, string[], number, number][] = [
+  const exempted: [string, Record<string, Folder>, string[], number, number, number?][] = [
     ["closed, exempt", { a: bad }, ["a"], 0, 2],
     ["closed, another exempt", { a: bad, b: bad }, ["a"], 2, 2],
     ["open, not exempt", { a: open }, [], 1, 0],
-    ["open, exempt", { a: open }, ["a"], 2, 0],
+    ["open, exempt: its problem in history, and noted", { a: open }, ["a"], 0, 1, 1],
     ["exempt, no folder", {}, ["a"], 1, 0],
   ];
-  for (const [name, folders, exempt, p, h] of exempted) {
+  for (const [name, folders, exempt, p, h, n = 0] of exempted) {
     const r = judgeAll(new Map(Object.entries(folders)), exempt);
-    if (r.problems.length !== p || r.history.length !== h)
-      wrong.push(`"${name}": ${r.problems.length} problem(s) and ${r.history.length} in history, expected ${p} and ${h}`);
+    if (r.problems.length !== p || r.history.length !== h || r.notes.length !== n)
+      wrong.push(`"${name}": ${r.problems.length} problem(s), ${r.history.length} in history and ${r.notes.length} note(s), expected ${p}, ${h} and ${n}`);
   }
   if (!wrong.length) console.log(`closed-work --self-check: ${cases.length + exempted.length} planted folders judged as expected`);
   finish("closed-work --self-check", wrong);
 }
 
-const { exempt = [] } = instanceFile<{ exempt?: string[] }>(ROOT, INSTANCE, "closed-work.json", {});
+const exempt = exemptWork(ROOT, INSTANCE);
 const read = (dir: string, file: string): string | undefined =>
   existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8") : undefined;
 

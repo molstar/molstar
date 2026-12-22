@@ -24,8 +24,9 @@
 // edit is read against; a pattern takes its highest version); optionally
 // - `consumers`: folders of packages built on these, whose quick tests and types a merge runs too;
 // - `workers` (4), `slots` (8), `editSeconds` (15), `minutes` (a mode's limit, where `Limits` is too short);
-// - `scaffold`: `paths` (what `paths-check` reads, a pattern; default the scaffold and its packages) and `steps` (the
-//   scaffold's own checks, commands as arrays);
+// - `scaffold`: `paths` (what `paths-check` reads, a pattern; default the scaffold and its packages), `allow` (patterns
+//   of files `principles-ids` leaves unread: source material quoted as it is, whose section signs are not our ids) and
+//   `steps` (the scaffold's own checks, commands as arrays);
 // - `merge`: more checks (`name`, `steps`: commands as arrays, run in order; `after`, `slots`, `alone`, `minutes`).
 // A step prints `note: …` for what passes and should still be said (something skipped).
 // Usage: check.ts [root] --instance .scaffolds/<name> <edit|merge|close> [--base <ref>] [--lock <dir>|none]
@@ -68,7 +69,7 @@ interface Instance {
   slots?: number;
   editSeconds?: number;
   minutes?: Partial<Record<Mode, number>>;
-  scaffold?: { paths?: string; steps?: string[][] };
+  scaffold?: { paths?: string; allow?: string[]; steps?: string[][] };
   merge?: Check[];
 }
 interface Outcome {
@@ -278,7 +279,7 @@ function scaffoldCheck(root: string, instance: string, set: Instance): Check {
     each: true,
     ...(history.length ? { about: `ids and paths not read in ${history.length} closed work folders and records` } : {}),
     steps: [
-      ["node", `${package_}/_checks/principles-ids.ts`, "--package", package_, "--instance", instance, "--allow", `^(?!\\.scaffolds/(principles|_method|${name})/)`, ...left],
+      ["node", `${package_}/_checks/principles-ids.ts`, "--package", package_, "--instance", instance, "--allow", `^(?!\\.scaffolds/(principles|_method|${name})/)`, ...left, ...(set.scaffold?.allow ?? []).flatMap((a) => ["--allow", a])],
       ["node", `${package_}/_checks/paths-check.ts`, "--allow", `^(?!${paths.replace(/^\^/, "")})`, ...left],
       ["node", `${package_}/_checks/merge-gate.ts`, "--package", package_, "--instance", instance],
       method("closed-work", "--instance", instance),
@@ -513,17 +514,19 @@ async function selfCheck(): Promise<void> {
     };
     const machine = `see ${["", "home", "t", "x.md"].join("/")}\n`;
     plant(".scaffolds/x/_checks/file-size.json", "{}");
+    plant(".scaffolds/x/_checks/closed-work.json", '{ "exempt": ["w3"] }');
     plant(".scaffolds/x/design/a.md", machine);
     plant(".scaffolds/x/records/README.md", machine);
     plant(".scaffolds/x/records/w1/r.md", machine);
-    for (const [work, state] of [["w1", "Done.\n\nClosed 2026-01-01: r.md\n"], ["w2", "Closed is not said last.\n\nNext: A.\n"]]) {
+    for (const [work, state] of [["w1", "Done.\n\nClosed 2026-01-01: r.md,\nwrapped.\n"], ["w3", "Ended before the rule.\n"], ["w2", "Closed is not said last.\n\nNext: A.\n"]]) {
       plant(`.scaffolds/x/execution/${work}/state.md`, state!);
       plant(`.scaffolds/x/execution/${work}/plan.md`, machine);
     }
     execFileSync("git", ["init", "-q"], { cwd: own });
     execFileSync("git", ["add", "."], { cwd: own });
-    const scaffold = scaffoldCheck(own, ".scaffolds/x", { packages: ["packages/x"], base: "main", scaffold: { steps: [["node", "own.ts"]] } }).steps;
+    const scaffold = scaffoldCheck(own, ".scaffolds/x", { packages: ["packages/x"], base: "main", scaffold: { allow: ["^quoted/"], steps: [["node", "own.ts"]] } }).steps;
     expect("the scaffold's checks", scaffold.map((s) => s[1]!.replace(/^.*\/|\.ts$/g, "")), ["principles-ids", "paths-check", "merge-gate", "closed-work", "file-size", "links", "rule-budget", "own"]);
+    expect("what is quoted, left unread by the ids", scaffold[0]!.slice(-2), ["--allow", "^quoted/"]);
     const skipped = new RegExp(scaffold[1]![3]!);
     expect("paths read: the scaffold and its packages alone", [".scaffolds/x/a.md", "packages/x/a.ts", "packages/xy/a.ts", ".scaffolds/y/a.md"].map((f) => !skipped.test(f)), [true, true, false, false]);
     const read = spawnSync("node", [join(import.meta.dirname, "../../principles/_checks/paths-check.ts"), own, ...scaffold[1]!.slice(2)], { encoding: "utf8" });
