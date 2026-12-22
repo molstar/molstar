@@ -5,11 +5,13 @@
  */
 
 // The encoder side of a run (the package's `_spec`, Encoders): `video.export`'s format, quality and Encoding as the
-// composed backend's values (the WebCodecs one's container and codec, the WASM one's Quantization), checked by the
-// package's `resolveVideoParams`; `video.encoders`' listing. The backend loads here, a chunk of its own (Lazy).
+// composed backend's values, over the frames entry's `chosenValues` with Struct*'s defaults; `video.encoders`' listing.
+// The backend loads here, a chunk of its own (Lazy).
 
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { resolveVideoParams, type VideoRendererBackend, type VideoRendererConfig } from '../backend.js';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { VideoRendererBackend, VideoRendererConfig } from '../backend.js';
+import type { VideoBackendOption } from '../frames.js';
+import { backendKind, chosenValues, takesEvenSides } from '../settings.js';
 import {
   type EncoderOption,
   type EncodersResult,
@@ -22,7 +24,7 @@ import {
 } from './types.js';
 
 /** What a composition gives (`videoExport({ backend })`): a backend, or its loader; default the WebCodecs one. */
-export type BackendOption = VideoRendererBackend | (() => Promise<VideoRendererBackend>);
+export type BackendOption = VideoBackendOption;
 
 /** The composed encoders, each loaded once at its first use: the backend and the MP4 fallback, if any. */
 export interface ComposedEncoders {
@@ -61,18 +63,9 @@ export function composedEncoders(
   };
 }
 
-/**
- * A backend's kind by its params: `containers` (the WebCodecs one: formats and codecs), `quantized` (the H.264 WASM
- * encoder: its Quantization in Quality's place, MP4 and H.264 only), or `plain` (a custom one: its own defaults).
- */
-async function kindOf(backend: VideoRendererBackend, config: VideoRendererConfig) {
-  const params = await backend.getParams(config, {});
-  return 'container' in params ? 'containers' : 'quantization' in params ? 'quantized' : 'plain';
-}
-
 /** Even sides for H.264 and H.265 (most players need them), the backend's own alignment else (EC-394). */
 export function alignmentOf(backend: VideoRendererBackend, codec: VideoCodec): number {
-  return Math.max(backend.dimensionAlignment, codec === 'avc' || codec === 'hevc' ? 2 : 1);
+  return Math.max(backend.dimensionAlignment, takesEvenSides(codec) ? 2 : 1);
 }
 
 /** The run's encoder settings: the format, the codec, the quality and Encoding's rows. */
@@ -84,56 +77,25 @@ export interface EncoderChoice {
 }
 
 /**
- * The backend's values for `choice` at `config`, checked (`resolveVideoParams`): a refusal names the codec's reason,
- * and the codec when none is given: H.264 for MP4 (refused where it cannot encode, never another), else the format's
- * first that encodes.
+ * The backend's values for `choice` at `config`, checked (`chosenValues`), what is left out Struct*'s default
+ * (Quantization in Quality's place where the backend has it).
  */
-export async function backendValues(
-  backend: VideoRendererBackend,
-  config: VideoRendererConfig,
-  choice: EncoderChoice,
-): Promise<{ values: Record<string, unknown>; codec: VideoCodec; format: VideoFormat }> {
-  const e = choice.encoding ?? {};
-  const kind = await kindOf(backend, config);
-  if (kind === 'plain')
-    return {
-      values: await resolveVideoParams(backend, config, {}),
-      codec: choice.codec ?? 'avc',
-      format: choice.format,
-    };
-  if (kind === 'quantized') {
-    if (choice.format !== 'mp4' || (choice.codec && choice.codec !== 'avc'))
-      throw new Error(`${backend.name} encodes MP4 (H.264) only`);
-    const values = await resolveVideoParams(backend, config, { quantization: e.quantization ?? 18 });
-    return { values, codec: 'avc', format: 'mp4' };
-  }
-  const rate =
-    choice.quality === 'bitrate'
-      ? {
-          name: 'bitrate',
-          params: { bitrate: e.bitrate ?? VideoDefaults.bitrate, mode: e.bitrateMode ?? 'variable' },
-        }
-      : { name: choice.quality, params: {} };
-  const params = await backend.getParams(config, { container: choice.format });
-  // MP4 is H.264 unless another codec is chosen: never the format's next codec silently (Encoders)
-  const codec = (choice.codec ??
-    (choice.format === 'mp4' ? 'avc' : undefined) ??
-    (params.codec as PD.Mapped<PD.NamedParams<unknown>> | undefined)?.defaultValue?.name ??
-    'avc') as VideoCodec;
-  const codecParams = {
-    rate,
-    hardwareAcceleration: e.hardwareAcceleration ?? 'no-preference',
-    fullCodecString: e.profile ?? '',
-    ...(codec !== 'prores' ? { keyFrameInterval: e.keyFrameInterval ?? VideoDefaults.keyFrameInterval } : {}),
-    ...(codec === 'vp9' && (choice.format === 'webm' || choice.format === 'mkv')
-      ? { alpha: e.alpha ?? 'discard' }
-      : {}),
-  };
-  const values = await resolveVideoParams(backend, config, {
-    container: choice.format,
-    codec: { name: codec, params: codecParams },
+export function backendValues(backend: VideoRendererBackend, config: VideoRendererConfig, choice: EncoderChoice) {
+  const { format, codec, quality, encoding: e = {} } = choice;
+  return chosenValues(backend, config, {
+    format,
+    codec,
+    quality,
+    settings: {
+      bitrate: e.bitrate ?? VideoDefaults.bitrate,
+      bitrateMode: e.bitrateMode ?? 'variable',
+      keyFrameInterval: e.keyFrameInterval ?? VideoDefaults.keyFrameInterval,
+      hardwareAcceleration: e.hardwareAcceleration ?? 'no-preference',
+      profile: e.profile ?? '',
+      alpha: e.alpha ?? 'discard',
+      quantization: e.quantization ?? 18,
+    },
   });
-  return { values, codec, format: choice.format };
 }
 
 const labelOf = (format: VideoFormat, codec: VideoCodec) =>
@@ -146,9 +108,9 @@ export async function listEncoders(
   backend: VideoRendererBackend,
   config: VideoRendererConfig,
 ): Promise<EncodersResult> {
-  let kind: Awaited<ReturnType<typeof kindOf>>;
+  let kind: Awaited<ReturnType<typeof backendKind>>;
   try {
-    kind = await kindOf(backend, config);
+    kind = await backendKind(backend, config);
   } catch {
     return { backend: backend.name, options: [], reason: 'This browser cannot encode video' };
   }
