@@ -9,6 +9,8 @@
 import { frames, observeIntersection, on, onActive, onCleanup } from '@molstar/ui/dom';
 import { classes } from './_generated/glass-mark.module.css.js';
 import { Glass, type GlassColors, type GlassTiming } from './glass.js';
+import { colorHex } from '@molstar/ui/styles/color';
+import { readTokenColors } from '@molstar/ui/styles/drawing';
 import { onThemeChange } from '@molstar/ui/styles/theme-change';
 import { DefaultWordmarkLabels, WordmarkGeometry, type WordmarkLabels } from './wordmark.js';
 
@@ -16,6 +18,10 @@ import { DefaultWordmarkLabels, WordmarkGeometry, type WordmarkLabels } from './
 function reducedMotionQuery(): MediaQueryList | undefined {
   return typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
 }
+
+/** The colors it draws with: the logo's, left to right, and the edges'. */
+const LogoTokens = ['--struct-logo-1', '--struct-logo-2', '--struct-logo-3', '--struct-logo-4'] as const;
+const EdgeToken = '--msui-text-subtle';
 
 export interface GlassMarkProps {
   /** Whole pixels a unit. */
@@ -61,9 +67,6 @@ export function GlassMark(props: GlassMarkProps): Node {
       }}
     />
   ) as HTMLCanvasElement;
-  // The colors are CSS (the logo's tokens, the subtle text: they follow the theme); read from these, not set and read
-  // back on the canvas (a style write before every read).
-  const probes = [1, 2, 3, 4, 0].map((n) => (<i class={classes.probe} data-n={String(n)} />) as HTMLElement);
   const root = (
     <span
       class={props.class ? `${classes.mark} ${props.class}` : classes.mark}
@@ -72,7 +75,6 @@ export function GlassMark(props: GlassMarkProps): Node {
       aria-label={props.labels?.mark ?? DefaultWordmarkLabels.mark}
     >
       {canvas}
-      {probes}
     </span>
   ) as HTMLElement;
 
@@ -95,8 +97,11 @@ export function GlassMark(props: GlassMarkProps): Node {
       canvas.width = Math.round((width + 2 * margin) * dpr);
       canvas.height = Math.round((height + 2 * margin) * dpr);
     }
-    const read = probes.map((p) => getComputedStyle(p).color);
-    colors = { logo: [read[0], read[1], read[2], read[3]], edge: read[4] };
+    // CSS (the logo's tokens, the subtle text): they follow the theme
+    const read = readTokenColors(root, [...LogoTokens, EdgeToken]);
+    const css = (c: (typeof LogoTokens)[number] | typeof EdgeToken) => colorHex(read[c]?.[0] ?? 0);
+    const [a, b, c, d] = LogoTokens;
+    colors = { logo: [css(a), css(b), css(c), css(d)], edge: css(EdgeToken) };
   };
 
   const draw = () => {
@@ -178,7 +183,7 @@ export function GlassMark(props: GlassMarkProps): Node {
     loop.request();
   };
   if (!noDrawing) {
-    onThemeChange(root, restyle);
+    onThemeChange(root, restyle, { tokens: [...LogoTokens, EdgeToken] });
     // The ratio's query is for the ratio now: made again at each change (no listener while it holds).
     let ratioQuery: MediaQueryList | undefined;
     const followRatio = () => {

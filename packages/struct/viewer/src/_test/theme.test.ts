@@ -12,7 +12,8 @@ import { styleText } from '@molstar/ui/styles/registry';
 import { Color } from '@molstar/core/util/color';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
-import { createStructViewer, DefaultStructViewerSpec, nextTheme, UiThemes, ViewerCss, ViewerRoot } from '../index.js';
+import { createStructViewer, DefaultStructViewerSpec, ViewerCss, ViewerRoot } from '../index.js';
+import { nextTheme, ThemeNames } from '@molstar/ui/styles/theme';
 import { defaultPlugin, mountViewer } from './fixture.js';
 
 // UI themes and style isolation (F-THEME-1, F-THEME-2; viewer › Themes).
@@ -33,7 +34,7 @@ const theme = () => (plugin.models.settings.group('layout').value as { theme?: s
 
 describe('UI themes', () => {
   it("F-THEME-1: light, dark, blue, high contrast, auto; the spec's until changed, then kept; the root follows", async () => {
-    expect(UiThemes).toEqual(['auto', 'light', 'dark', 'blue', 'contrast']);
+    expect(ThemeNames).toEqual(['auto', 'light', 'dark', 'blue', 'contrast']);
     expect(nextTheme('contrast')).toBe('auto');
     const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'blue' });
     try {
@@ -228,6 +229,26 @@ describe('UI themes', () => {
       expect(m.viewer.stage.background.value).toBe(before.background);
       expect(m.viewer.stage.ink.value.theme).toBe(before.ink);
       expect(before.ink).toBe('light');
+    } finally {
+      await m.close();
+    }
+  });
+});
+
+describe('high contrast', () => {
+  it('the chrome over a dark canvas is high contrast as the panels are; over a light one, light', async () => {
+    const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'contrast' });
+    try {
+      await plugin.commands.run('canvas.set', { look: { background: { color: 0x000000 } } });
+      await plugin.settle();
+      flush();
+      const ink = m.el.querySelector('[data-msui-stage] [data-msui-theme]')!;
+      expect(m.viewer.stage.ink.value.theme).toBe('contrast');
+      expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+      await plugin.commands.run('canvas.set', { look: { background: { color: 0xffffff } } });
+      await plugin.settle();
+      flush();
+      expect(ink.getAttribute('data-msui-theme')).toBe('light');
     } finally {
       await m.close();
     }

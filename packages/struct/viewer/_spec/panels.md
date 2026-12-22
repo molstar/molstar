@@ -208,24 +208,23 @@ let go when the canvas goes; `view.xr` enters and leaves (refused, with why, whe
 
 ## Themes
 
-- **The UI theme** (F-THEME-1): `auto`, `light`, `dark`, `blue`, `contrast` (`@molstar/ui`'s tokens) on the root's
+- **The UI theme** (F-THEME-1): `@molstar/ui`'s themes, their list and names its own (ui styles §1.1), on the root's
   `data-msui-theme`; the spec's until the person picks one (the rail's Theme menu, `view.next-theme`), then kept in the
   `layout` store (`theme`). Its light or dark (blue and contrast dark, auto the platform's) is the plugin's
   `models.settings.uiTheme`: the canvas's background follows it while `look.behavior.background-follows-ui` is on
   (`StructViewerSpec.backgroundFollowsTheme`, default on: the viewer sets the host's layer as its spec says, so the
   person's switch in Settings wins), never over one the person set; the chrome over the canvas follows the canvas's own
-  color (F-SHELL-14).
-- **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under `ThemeStorageKey`
-  (`readStoredTheme`, `writeStoredTheme`, `keepTheme`: every read and write in try/catch, the spec's default when the
-  storage is unavailable). The app starts with it as the person's pick (`layout.theme`, set before the viewer is made,
-  not the spec's) and keeps each pick (`keepTheme` over `pickedTheme`: none picked writes nothing); it tells the viewer
-  what it keeps (`kept`: "Theme · Dark" in Storage), whose Forget clears the key (`forgetStoredTheme`) and the pick, so
-  the spec's theme shows and stays (the next visit's too); its `index.html` reads the same key in a tiny inline script
-  before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so a dark theme never
-  flashes white (the viewer's root sets the same attribute from the same value, never another). The app keeps `<html>`
-  in step with each change (what body-mounted menus read) and stops with the viewer; an embedded viewer neither reads
-  nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and the first paint
-  cannot wait for the app.
+  color (F-SHELL-14), in high contrast where the UI is and the canvas is dark.
+- **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under the app's `ThemeStorageKey`
+  (`@molstar/ui`'s `themeStore`: the spec's default when the storage is unavailable). The app starts with it as the
+  person's pick (`layout.theme`, set before the viewer is made, not the spec's) and keeps each pick (`follow` over
+  `pickedTheme`: none picked writes nothing); it tells the viewer what it keeps (`kept`: "Theme · Dark" in Storage),
+  whose Forget clears the key and the pick, so the spec's theme shows and stays (the next visit's too); its `index.html`
+  reads the same key in a tiny inline script before the first paint and sets `data-msui-theme` and the theme's
+  background on the page's root, so a dark theme never flashes white (the viewer's root sets the same attribute from the
+  same value, never another). The app keeps `<html>` in step with each change (what body-mounted menus read) and stops
+  with the viewer; an embedded viewer neither reads nor writes the key. Why: the plugin's stores are memory in the app
+  (no browser storage port), and the first paint cannot wait for the app.
 - **The splash** (the app's page): `index.html` draws the favicon's star (its outline, the logo's colors around it; the
   light or dark set by `data-msui-theme`, else the system's) on the theme's background over `#app` before any script.
   Its inline script fades it out and removes it once the app sends `struct-viewer:ready` on the document (`index.ts`,

@@ -46,16 +46,12 @@ import {
   createStructViewer,
   DefaultStructViewerSpec,
   domPorts,
-  forgetStoredTheme,
   type KeptItem,
-  keepTheme,
   pickedTheme,
-  readStoredTheme,
   type StructViewer,
   type StructViewerSpec,
-  ThemeLabels,
-  type ThemeStorage,
 } from '@molstar/struct-viewer';
+import { ThemeLabels, type ThemeStorage, themeStore, type ThemeStore } from '@molstar/ui/styles/theme';
 import {
   applyHostOptions,
   createStructViewerHost,
@@ -156,6 +152,12 @@ export function createViewer(
   return createStructViewerHost(target, { ...init, pluginSpec: appPluginSpec(), viewerSpec: appViewerParts() });
 }
 
+/**
+ * Where a browser keeps the person's theme (`localStorage`): the page reads this key in an inline script before its
+ * first paint (`index.html`), so the two agree on this key and on `data-msui-theme`.
+ */
+export const ThemeStorageKey = 'struct-viewer/theme';
+
 export interface ComposeOptions {
   /** Ports a test swaps (the fixture assets, a manual clock); default the page's. */
   readonly ports?: StructPluginOptions;
@@ -171,12 +173,7 @@ export interface ComposeOptions {
  * shows) and keeps the page's root in step with the theme shown (what body-mounted menus read; the early script's
  * values until the viewer is up): all stop with the viewer.
  */
-function followTheme(
-  viewer: StructViewer,
-  themeStorage: ThemeStorage | undefined,
-  keep: boolean,
-  kept: State<readonly KeptItem[]>,
-) {
+function followTheme(viewer: StructViewer, store: ThemeStore, keep: boolean, kept: State<readonly KeptItem[]>) {
   const root = document.documentElement;
   const sync = (t: string) => {
     root.setAttribute('data-msui-theme', t);
@@ -185,9 +182,9 @@ function followTheme(
   sync(viewer.theme.value);
   const sub = viewer.theme.subscribe(sync);
   const picked = pickedTheme(viewer.plugin);
-  const stopKeep = keep ? keepTheme(picked, themeStorage) : () => {};
+  const stopKeep = keep ? store.follow(picked) : () => {};
   const forget = async () => {
-    forgetStoredTheme(themeStorage);
+    store.forget();
     await viewer.plugin.commands.run(
       'settings.set',
       { area: 'layout', values: { theme: undefined } },
@@ -196,7 +193,7 @@ function followTheme(
     list();
   };
   const list = () => {
-    const t = readStoredTheme(themeStorage);
+    const t = store.read();
     kept.set(t ? [{ name: 'Theme', value: ThemeLabels[t], forget }] : []);
   };
   list();
@@ -222,11 +219,12 @@ export async function composeApp(
 ): Promise<{ plugin: StructPlugin; viewer: StructViewer; loaded: Promise<boolean> }> {
   const url = readUrlOptions(search);
   const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts());
+  const store = themeStore(ThemeStorageKey, options.themeStorage);
   let viewer: StructViewer | undefined;
   try {
     // the theme the browser kept is the person's pick (the page's inline script has set the same one before the first
     // paint); a theme the URL names is this visit's, over it; an embedded viewer neither reads nor writes the key
-    const stored = url.embedded || url.options.theme ? undefined : readStoredTheme(options.themeStorage);
+    const stored = url.embedded || url.options.theme ? undefined : store.read();
     if (stored) await plugin.commands.run('settings.set', { area: 'layout', values: { theme: stored } });
     const kept = new State<readonly KeptItem[]>([]);
     const canvasHost = options.canvasHost === undefined ? hostCanvasHost(url.options) : options.canvasHost;
@@ -235,7 +233,7 @@ export async function composeApp(
       ...(url.embedded ? {} : { kept }),
     });
     // a theme the URL names is this visit's: the page follows it, the kept one stays as the person left it
-    if (!url.embedded) followTheme(viewer, options.themeStorage, !url.options.theme, kept);
+    if (!url.embedded) followTheme(viewer, store, !url.options.theme, kept);
     const releaseModes = await applyHostOptions(viewer, url.options);
     const dispose = viewer.dispose;
     viewer.dispose = async () => {

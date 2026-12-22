@@ -61,25 +61,15 @@ export {
   type StructViewerLayoutSpec,
   type StructViewerSpec,
   type ToolbarPart,
-  type UiTheme,
-  UiThemes,
 } from './spec.js';
 export { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 export { statusBridge } from './status.js';
 export {
-  forgetStoredTheme,
-  keepTheme,
-  nextTheme,
   pickedTheme,
-  readStoredTheme,
   setTheme,
-  ThemeLabels,
-  ThemeStorageKey,
-  type ThemeStorage,
   themeState,
   ViewerCss,
   ViewerRoot,
-  writeStoredTheme,
 } from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export type { KeptItem } from './views/settings/settings-model.js';

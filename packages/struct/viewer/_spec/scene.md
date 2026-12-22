@@ -470,10 +470,12 @@ code: `@molstar/struct-plugin/testing-picks`).
 - **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
   (`StageModel.ink`) as Seq\*'s `--msui-bg` (the view's background) and `@molstar/ui`'s well on content's own color as
   `--seq-track` (`--msui-surface-well`: that color under the theme's text at its `--msui-well-mix`, light 8 %, dark 14
-  %; Seq\*'s wells, a quiet rounded place a track), its theme as `data-msui-theme` (the text, accent and residue colors
-  of that theme); Seq\* reads its token table from them at the mount and again at each ink. Why a tint of the canvas's
-  color: the well is that color a little lifted, whatever the background (the author, Gate 1: text at 8 %); why the mix
-  a token of the surfaces: a dark theme needs more (the author, 2026-12-01: dark wells "really bad").
+  %, high contrast 20 %; Seq\*'s wells, a quiet rounded place a track), its theme as `data-msui-theme` (the text, accent
+  and residue colors of that theme); Seq\* reads its token table from them at the mount and again as they change (it
+  follows the colors around it). In a high contrast UI over a dark canvas the ink is high contrast too (ui stage §2).
+  Why a tint of the canvas's color: the well is that color a little lifted, whatever the background (the author, Gate 1:
+  text at 8 %); why the mix a token of the surfaces: a dark theme needs more (the author, 2026-12-01: dark wells "really
+  bad").
 - **Join**: seamless with the canvas below it: no hairline on either side of its pane, no active-pane line on it or its
   split's other panes (whatever their order), its pane no panel's surface, shadow or padding (the viewer's styles, by
   the band's element); the band's element pads nothing: Seq\*'s frame insets the wells 8 px from its edges, the stage

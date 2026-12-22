@@ -10,7 +10,7 @@
 // both. A name it does not know, and a value it cannot read, are said (`unknown`, `problems`), never dropped silently.
 
 import { MapProviders, type StructHostLoad, type StructHostOptions } from './host.js';
-import { UiThemes, type UiTheme } from './spec.js';
+import { type ThemeName, ThemeNames } from '@molstar/ui/styles/theme';
 
 /** What the parameters say: the options, the loads in F-URL-1's order, and what was not read. */
 export interface HostParams {
@@ -154,7 +154,7 @@ export function readHostParams(source: ParamSource): HostParams {
   if (flag('embedded')) options.embedded = true;
   if (flag('hide-controls')) options.panel = 'hidden';
   else if (flag('collapse-left-panel')) options.panel = 'collapsed';
-  const theme = choice<UiTheme>('theme', UiThemes);
+  const theme = choice<ThemeName>('theme', ThemeNames);
   if (theme) options.theme = theme;
   const pdbProvider = choice('pdb-provider', ['pdbe', 'rcsb', 'pdbj']);
   if (pdbProvider) options.pdbProvider = pdbProvider;

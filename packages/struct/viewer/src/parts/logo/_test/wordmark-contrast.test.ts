@@ -5,9 +5,9 @@
  */
 
 // The glass wordmark reads on its header in every theme (the logo's tokens, logo.css): each logo color against the
-// dark themes' background and header surface, at least 3:1 (WCAG's for graphics); and the colors are read from probes
-// that have a box, so `light-dark()` resolves by the theme's color scheme (a box-less probe read the light colors on a
-// dark theme). jsdom resolves no color scheme: the tokens and the rule are read from the CSS's text.
+// dark themes' background and header surface, at least 3:1 (WCAG's for graphics). How they are read (in a box, so that
+// `light-dark()` resolves by the theme's color scheme) is `@molstar/ui`'s, tested there (`styles/_test/drawing.test.ts`).
+// jsdom resolves no color scheme: the tokens are read from the CSS's text.
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -69,14 +69,5 @@ describe('the glass wordmark reads in every theme', () => {
     const t = theme('light');
     expect(contrast(logo[0].light, t.bg)).toBeGreaterThanOrEqual(3);
     expect(contrast(logo[3].light, t.bg)).toBeGreaterThanOrEqual(3);
-  });
-
-  it('the colors are read from probes with a box (never `display: none`), hidden and taking no room', () => {
-    const css = own('glass-mark.module.css');
-    const probe = css.slice(css.indexOf('.probe {'), css.indexOf('&[data-n="1"]'));
-    expect(probe).not.toContain('display: none');
-    expect(probe).toContain('visibility: hidden');
-    expect(probe).toContain('width: 0');
-    expect(probe).toContain('position: absolute');
   });
 });

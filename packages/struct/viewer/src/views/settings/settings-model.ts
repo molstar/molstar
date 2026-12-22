@@ -20,7 +20,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { BehaviorInfo, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
-import { UiThemes } from '../../spec.js';
+import { ThemeLabels, ThemeNames } from '@molstar/ui/styles/theme';
 import { MessageSeconds, messageSeconds } from '../../status.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
 import { deviceParamsOf, disableDevice, displayRangeHelp, drawnParamsKey } from '../looks/canvas-drawn.js';
@@ -90,7 +90,7 @@ export const DeviceSettingsGroups: readonly (readonly [id: string, title: string
 export const AppearanceParams = {
   theme: PD.Select(
     'auto',
-    UiThemes.map((t) => [t, t[0].toUpperCase() + t.slice(1)] as [string, string]),
+    ThemeNames.map((t) => [t, ThemeLabels[t]] as [string, string]),
     { label: 'Theme', description: 'The viewer’s colors; Auto follows the system' },
   ),
   legends: PD.Boolean(true, { label: 'Legends', description: 'The color themes in use, over the canvas' }),
