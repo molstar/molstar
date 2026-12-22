@@ -72,8 +72,7 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
   background: var(--msui-surface);
   width: min(560px, 100%);
   max-height: min(480px, 76vh);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
   flex-direction: column;

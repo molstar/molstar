@@ -262,9 +262,12 @@
     --msui-surface-edge: none;
     --msui-shadow-float: 0 2px 8px rgb(0 0 0 / 0.16);
     --msui-shadow-overlay: 0 8px 28px rgb(0 0 0 / 0.26);
+    /* What floats, whole: its edge, inside its box (a parent's edge never cuts it), and its shadow beneath. A float: a
+       toolbar, a card, a tip; an overlay: what opens over them, a menu, a popover. */
+    --msui-float: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float);
+    --msui-overlay: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-overlay);
     --msui-z-overlay: 10;
     --msui-z-dialog: 20;
-    --msui-z-toast: 30;
     --msui-z-tooltip: 40;
 
     /* §7 Motion: state changes fast, content that opens at base, fades slow; one easing curve each. */

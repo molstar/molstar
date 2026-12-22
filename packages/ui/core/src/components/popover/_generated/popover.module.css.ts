@@ -22,8 +22,7 @@ defineStyles('components/popover/popover.module.css', `@layer msui.components {
   padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);

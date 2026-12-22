@@ -34,7 +34,7 @@ export function mountKeysPanel(
     minHeight: '120px',
     overflow: 'auto',
     zIndex: 'var(--msui-z-overlay)',
-    boxShadow: '0 0 0 1px var(--msui-line), var(--msui-shadow-float)',
+    boxShadow: 'var(--msui-float)',
   });
   // the panel's events are its own: the canvas under it takes none of them, keys included (an arrow in the panel moves
   // no cursor, Enter on Close runs no command); Esc is the panel's own: it closes it, wherever the focus came from.

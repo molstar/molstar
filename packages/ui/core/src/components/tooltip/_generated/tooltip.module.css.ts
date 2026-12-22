@@ -54,8 +54,7 @@ defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   color: var(--msui-text);
-  box-shadow: 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   font-size: var(--msui-text-sm);
   white-space: normal;
   overflow-wrap: anywhere;

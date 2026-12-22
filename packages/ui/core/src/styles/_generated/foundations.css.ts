@@ -202,9 +202,10 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-surface-edge: none;
     --msui-shadow-float: 0 2px 8px #00000029;
     --msui-shadow-overlay: 0 8px 28px #00000042;
+    --msui-float: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float);
+    --msui-overlay: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-overlay);
     --msui-z-overlay: 10;
     --msui-z-dialog: 20;
-    --msui-z-toast: 30;
     --msui-z-tooltip: 40;
     --msui-motion-fast: .1s;
     --msui-motion-base: .2s;

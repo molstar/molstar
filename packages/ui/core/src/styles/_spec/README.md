@@ -309,9 +309,11 @@ Things that belong together visually share a column; each column is a token, so 
 
 ## 6. Shape
 
-- Radii by role: `sm` (2px) inline marks, `lg` (8px) surfaces, `md` controls and rows inside a surface. Elevation
-  (`--msui-shadow-float`, `--msui-shadow-overlay`) only for what floats; `--msui-edge` for a surface on its own color.
-  Layers: `--msui-z-*`.
+- Radii by role: `sm` (2px) inline marks, `lg` (8px) surfaces, `md` controls and rows inside a surface. Elevation only
+  for what floats, its edge and its shadow one token: `--msui-float` (a toolbar, a card, a tip), `--msui-overlay` (what
+  opens over them: a menu, a popover). The edge is inside the box: a parent that clips never cuts it. A panel whose
+  content fills it to the edge takes `--msui-edge`, outside, with the shadow alone (`--msui-shadow-float`,
+  `--msui-shadow-overlay`). Layers: `--msui-z-*`.
 - **Squircles** where the browser draws them (`@supports (corner-shape: squircle)`): `--msui-corner-shape` is `squircle`
   there, `round` elsewhere, and the reset sets it on every element of a root, so one token switches a subtree. A
   superellipse reads tighter than a circle at the same radius, so with squircles the radii grow by half (`sm` 3px, `lg`

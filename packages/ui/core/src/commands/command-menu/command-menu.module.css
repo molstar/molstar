@@ -51,9 +51,7 @@
   border-radius: var(--msui-radius-lg);
   /* A surface (not raised): its tokens and controls take the raised step and show on it. */
   background: var(--msui-surface);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }

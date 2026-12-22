@@ -568,8 +568,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
 .msui-shell-bandButton.msui-button-button:where(:not([aria-pressed])) {
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
 }
 
 .msui-shell-bandResize {
@@ -921,8 +920,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   padding: var(--msui-space-1) var(--msui-space-1) 0;
   border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   display: flex;
   position: absolute;
 }

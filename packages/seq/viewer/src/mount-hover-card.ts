@@ -85,7 +85,7 @@ export function hoverCardOverlay(options: { readonly maxWidth?: number } = {}): 
       pointerEvents: 'none',
       maxWidth: `${options.maxWidth ?? CardMaxPx}px`,
       boxSizing: 'border-box',
-      boxShadow: '0 0 0 1px var(--msui-line), var(--msui-shadow-float)',
+      boxShadow: 'var(--msui-float)',
     });
     // compact: a card is read at a glance (its title a line, its rows a text line each, the value close to its label)
     const title = doc.createElement('div');

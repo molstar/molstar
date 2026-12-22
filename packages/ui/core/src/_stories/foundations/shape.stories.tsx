@@ -20,8 +20,8 @@ const Radii = [
 
 const Elevation = [
   ['--msui-edge', 'A hairline around a surface that sits on its own color'],
-  ['--msui-shadow-float', 'What floats over content: a popover, a menu'],
-  ['--msui-shadow-overlay', 'What covers the page: a dialog'],
+  ['--msui-float', 'What floats over content: a toolbar, a card, a tip'],
+  ['--msui-overlay', 'What opens over it: a menu, a popover'],
 ] as const;
 
 const squircles = typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle');

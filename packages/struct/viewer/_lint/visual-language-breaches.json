@@ -1,11 +1,4 @@
 {
-  "packages/seq/storybook/src/_stories/examples/complex/edit-root.ts undefined-token": 1,
-  "packages/seq/storybook/src/_stories/examples/globins/editing.stories.ts undefined-token": 1,
-  "packages/seq/storybook/src/_stories/examples/plasmid/editing.stories.ts undefined-token": 1,
-  "packages/seq/storybook/src/_stories/features/editing/editing.stories.ts undefined-token": 1,
-  "packages/seq/storybook/src/_stories/features/host-link/host-link-root.ts undefined-token": 1,
-  "packages/seq/storybook/src/_stories/features/legends/legends-root.ts undefined-token": 1,
-  "packages/seq/storybook/src/_stories/support/toolbar.ts undefined-token": 1,
   "packages/seq/viewer/src/behaviors/keys-panel-dom.ts raw-control": 1,
   "packages/seq/viewer/src/header-parts-dom.ts accent": 2,
   "packages/seq/viewer/src/header-parts-dom.ts raw-control": 1,
