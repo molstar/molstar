@@ -94,6 +94,33 @@ describe('UI themes', () => {
     }
   });
 
+  it("Settings' Background row shows the color the canvas shows; Transparent leaves it the theme's", async () => {
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'light' });
+    const card = new CanvasCardModel(fresh);
+    const color = () => (card.form('background').values.value as { color: number }).color;
+    try {
+      await fresh.settle();
+      expect(fresh.models.canvas.look().value.background.color).not.toBe(0xffffff);
+      expect(color()).toBe(0xffffff);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } });
+      await fresh.settle();
+      expect(color()).toBe(0x000000);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'light' } });
+      await fresh.settle();
+      card.form('background').set('transparent', true);
+      await fresh.settle();
+      expect(fresh.models.canvas.look().value.background.transparent).toBe(true);
+      expect(fresh.models.canvas.backgroundSet().value).toBe(false);
+      expect(fresh.models.canvas.shownBackground().value).toBe(0xffffff);
+      expect(color()).toBe(0xffffff);
+    } finally {
+      card.dispose();
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
   it("Settings' Background row is the person's: its color shows in either theme, the theme's no longer over it", async () => {
     const fresh = await defaultPlugin();
     const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'dark' });

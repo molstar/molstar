@@ -18,6 +18,7 @@
 // (`EffectOrderModel`: the list it opens, a move a step), its form only the row searched and drawn.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { Color } from '@molstar/core/util/color';
 import type { Transaction } from '@molstar/ui/commands/transactions';
 import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
 import { deviceEdit, deviceValues, through, topName } from '../edit-through.js';
@@ -168,6 +169,12 @@ function formValues(look: CanvasLook, id: CanvasLookSection, wrapped: boolean): 
   return { ...rest, styles: { style } };
 }
 
+/** The background's item a form's row edits (its style in its presets' group too); none for the form as a whole. */
+function backgroundItem(row: string): 'color' | 'transparent' | 'style' | undefined {
+  if (row === 'styles') return 'style';
+  return row === 'color' || row === 'transparent' || row === 'style' ? row : undefined;
+}
+
 /** A form's values as the look's section reads them (the background's style out of its presets' group). */
 function lookValues(values: Record<string, unknown>, id: CanvasLookSection, wrapped: boolean): Record<string, unknown> {
   if (!wrapped || id !== 'background') return values;
@@ -191,6 +198,8 @@ export function readLookFocus(focus: string): { section: string; words?: string 
 
 export class CanvasCardModel {
   readonly #look: ReadonlyState<CanvasLook>;
+  /** The background drawn over the look's (the UI theme's), none when the look's shows. */
+  readonly #shown: ReadonlyState<number | undefined>;
   readonly #forms = new Map<CanvasLookSection, ParamsFormModel>();
   readonly #device = new Map<DeviceGroup, ParamsFormModel>();
   readonly #subs: { unsubscribe(): void }[] = [];
@@ -209,6 +218,7 @@ export class CanvasCardModel {
     this.#view = view;
     this.#order = new EffectOrderModel(plugin, view);
     this.#look = plugin.models.canvas.look(view);
+    this.#shown = plugin.models.canvas.shownBackground(view);
     this.#drawn = plugin.models.canvas.drawn;
     this.#drawnKey = drawnParamsKey(this.#drawn.value);
     const styles = plugin.models.canvas.backgroundStyles;
@@ -246,6 +256,7 @@ export class CanvasCardModel {
       );
     this.#subs.push(
       this.#look.subscribe(() => this.#follow()),
+      this.#shown.subscribe(() => this.#follow()),
       device.subscribe(() => {
         const values = deviceValues(device.value);
         for (const [id, , keys] of DeviceGroups)
@@ -289,7 +300,7 @@ export class CanvasCardModel {
     const drawn = this.#drawn.value;
     const lookParams = canvasLookParams();
     const params = { ...lookParams, background: backgroundParams(lookParams.background, styles) };
-    const look = this.#look.value;
+    const look = this.#lookShown();
     const wrapped = this.#wrapped;
     const view = this.#view;
     return {
@@ -327,26 +338,37 @@ export class CanvasCardModel {
     return (this.#forms.get(section as CanvasLookSection) ?? this.#device.get(section as DeviceGroup))!;
   }
 
+  /** The look as the canvas shows it: the background drawn over the look's in place of its color. */
+  #lookShown(): CanvasLook {
+    const look = this.#look.value;
+    const color = this.#shown.value;
+    if (color === undefined || color === look.background.color) return look;
+    return { ...look, background: { ...look.background, color: Color(color) } };
+  }
+
   /**
    * A look row's edit: a transaction on its section of the look (`models.canvas.edit(view, section)`), the section as
    * the row's value makes it (`canvasLookPatch` laid over the look shown), so every reader of the look has it at once.
+   * A background row's is on its item alone: the color shown may be the theme's, and Transparent never sets it.
    */
   #lookEdit(view: string, section: CanvasLookSection, form: ParamsFormModel, path: string): Transaction<unknown> {
-    const tx = this.plugin.models.canvas.edit(view, section);
+    const item = section === 'background' ? backgroundItem(topName(path)) : undefined;
+    const tx = this.plugin.models.canvas.edit(view, item ? `${section}.${item}` : section);
     const steps = parsePath(path);
     return through<unknown, unknown>(
       tx,
       (v) => {
         const look = this.#look.value;
         const values = lookValues(withValueAt(form.values.value, steps, v) as never, section, this.#wrapped);
-        return (patchLook(look, canvasLookPatch(section, values as never)) as unknown as Record<string, unknown>)[
-          section
-        ];
+        const next = patchLook(look, canvasLookPatch(section, values as never));
+        return item ? next.background[item] : (next as unknown as Record<string, unknown>)[section];
       },
-      (s) =>
-        s === undefined
-          ? undefined
-          : valueAt(formValues({ ...this.#look.value, [section]: s } as CanvasLook, section, this.#wrapped), steps),
+      (s) => {
+        if (s === undefined) return undefined;
+        const look = this.#look.value;
+        const own = item ? { ...look.background, [item]: s } : s;
+        return valueAt(formValues({ ...look, [section]: own } as CanvasLook, section, this.#wrapped), steps);
+      },
     );
   }
 
@@ -357,7 +379,7 @@ export class CanvasCardModel {
 
   /** The look loaded into the forms, in place (committed ⊕ pending; a held row keeps what is being edited). */
   #follow() {
-    const look = this.#look.value;
+    const look = this.#lookShown();
     for (const form of this.#device.values()) disableDevice(form, this.#drawn.value, this.#illuminationOn());
     for (const [id, form] of this.#forms) form.load(formValues(look, id, this.#wrapped) as never);
   }
