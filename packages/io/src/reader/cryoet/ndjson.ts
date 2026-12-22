@@ -74,10 +74,16 @@ async function parseInternal(data: StringLike, ctx: RuntimeContext) {
       await ctx.update({ current: tokenizer.position, max: tokenizer.length });
     }
 
+    const { lineNumber } = tokenizer;
     const line = Tokenizer.readLine(tokenizer).trim();
     if (!line) continue;
 
-    const parsed = JSON.parse(line);
+    let parsed: any;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      return Result.error<CryoEtDataPortalNdjsonFile>(`Not a JSON record: '${line.slice(0, 80)}'`, lineNumber);
+    }
     if (isSupportedRecord(parsed)) {
       records.push(parsed);
     } else {

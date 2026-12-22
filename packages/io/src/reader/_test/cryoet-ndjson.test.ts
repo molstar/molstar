@@ -63,6 +63,20 @@ test('says how many lines it did not read, by type', async () => {
   expect(parsed.warnings).toEqual(["2 lines of type 'sphere' not read", '1 line without a type not read']);
 });
 
+test('a line that is not JSON is an error with its line number, not a throw', async () => {
+  const point = JSON.stringify({ type: 'point', location: { x: 1, y: 2, z: 3 } });
+  const broken = '{"type":"point","location":{"x":1,';
+  for (const newline of ['\n', '\r\n']) {
+    // the empty line counts; the last line cut short, as in a partial download
+    const parsed = await parseCryoEtDataPortalNdjson([point, '', point, broken].join(newline)).run();
+    if (!parsed.isError) throw new Error('expected an error');
+    expect(parsed.line).toBe(4);
+    expect(parsed.toString()).toBe(`[Line 4] Not a JSON record: '${broken}'`);
+  }
+  const first = await parseCryoEtDataPortalNdjson(`${broken}\n${point}`).run();
+  expect(first.isError && first.line).toBe(1);
+});
+
 test('a file with no record it reads is an error', async () => {
   const parsed = await parseCryoEtDataPortalNdjson(JSON.stringify({ type: 'sphere' })).run();
   expect(parsed.isError).toBe(true);

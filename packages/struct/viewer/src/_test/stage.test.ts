@@ -17,9 +17,11 @@ import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge
 import { DefaultStagePaneBox } from '../spec.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, ligandsCif, load1cbs, manualTimers, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, holdStyles, ligandsCif, load1cbs, manualTimers, microtasks, mountViewer } from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
+
+holdStyles();
 
 let plugin: StructPlugin;
 beforeAll(async () => {

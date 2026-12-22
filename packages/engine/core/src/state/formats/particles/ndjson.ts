@@ -28,7 +28,7 @@ const ParseCryoEtDataPortalNdjson = PluginStateTransform.BuiltIn({
   apply({ a }) {
     return Task.create('Parse CryoET NDJSON', async (ctx) => {
       const parsed = await parseCryoEtDataPortalNdjson(await SO.Data.readText(ctx, a)).runInContext(ctx);
-      if (parsed.isError) throw new Error(parsed.message);
+      if (parsed.isError) throw new Error(parsed.toString()); // with the line
       return new SO.Format.CryoEtDataPortalNdjson(parsed.result, { label: a.label || 'CryoET NDJSON' });
     });
   },

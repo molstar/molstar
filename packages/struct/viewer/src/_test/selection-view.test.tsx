@@ -18,7 +18,9 @@ import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
-import { defaultPlugin, fakeFont, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, fakeFont, holdStyles, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+holdStyles();
 
 let plugin: StructPlugin;
 let realFont: () => void;

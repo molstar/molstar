@@ -56,7 +56,8 @@ export interface MmcifAssemblyParticleListOptions {
   readonly variant?: MmcifVariant;
   /**
    * Build the per-target reference geometry from the same mmCIF data and attach it
-   * as `ParticleList.targetMapping`. Defaults to `true`.
+   * as `ParticleList.targetMapping`. Defaults to `true`; without it the atoms are read for the particles' poses and
+   * radii alone.
    */
   readonly resolveTargets?: boolean;
   /**
@@ -133,13 +134,14 @@ interface BuiltMmcifParticleList {
 }
 
 /**
- * A group of `_atom_site` rows (a target's): their centroid, their maximum distance from it, their sites (positions and
- * van der Waals radii, and elements where the rows have them, `ParticleSites`)
+ * A group of `_atom_site` rows (a target's): their centroid, their maximum distance from it and, where asked for, their
+ * sites (positions and van der Waals radii, and elements where the rows have them, `ParticleSites`)
  */
 interface AtomSiteGroup {
   readonly center: Vec3;
   readonly radius: number;
-  readonly sites: ParticleSites;
+  /** where asked for (`getAtomSiteGroups`) */
+  readonly sites?: ParticleSites;
 }
 
 /** A row's chain as a model's (`findHierarchyOffsets`, `sortAtomSite`): its entity and its `label_asym_id` */
@@ -159,11 +161,13 @@ function isSameChain(chain: AtomSiteChain, a: number, b: number) {
  * each in the order it first appears: `sortAtomSite`): in row order where they are already, else reordered (a stable
  * counting sort). Applying the operator of a particle to the centroid of its reference atoms gives a meaningful position even
  * when the operator has zero translation (pure rotation). The columns read once (`readCifField`): not kept decoded
- * with the file (no model shares them)
+ * with the file (no model shares them). Without `withSites` the centroids and distances alone: no chain or element read,
+ * no array made for a group
  */
 async function getAtomSiteGroups<K>(
   ctx: RuntimeContext,
   block: CifBlock,
+  withSites: boolean,
   key: (row: number) => K,
   onFirst?: (row: number, key: K) => void,
   chain?: AtomSiteChain,
@@ -178,7 +182,7 @@ async function getAtomSiteGroups<K>(
   const x = coordinate('Cartn_x');
   const y = coordinate('Cartn_y');
   const z = coordinate('Cartn_z');
-  const typeSymbol = readCifField(category, 'type_symbol');
+  const typeSymbol = withSites ? readCifField(category, 'type_symbol') : undefined;
   const updateChunk = 10000;
 
   interface Accum {
@@ -256,7 +260,7 @@ async function getAtomSiteGroups<K>(
     rowGroup[i] = g;
     const acc = accums[g];
     // a row's chain read and looked up only where it or the group differs from the previous row's
-    if (groupChanged || (chain && !isSameChain(chain, i - 1, i))) {
+    if (withSites && (groupChanged || (chain && !isSameChain(chain, i - 1, i)))) {
       const asym = chain ? chain.asym.str(i) : '';
       const entity = chain?.entity ? chain.entity.str(i) : '';
       const chainKey = `${entity}\u0000${asym}`;
@@ -277,8 +281,10 @@ async function getAtomSiteGroups<K>(
         if (c !== acc.lastChain) acc.reorder = true;
       }
     }
-    acc.lastChain = c;
-    acc.chainCounts[c]++;
+    if (withSites) {
+      acc.lastChain = c;
+      acc.chainCounts[c]++;
+    }
     acc.x += x[i];
     acc.y += y[i];
     acc.z += z[i];
@@ -292,6 +298,7 @@ async function getAtomSiteGroups<K>(
     acc.x /= acc.n;
     acc.y /= acc.n;
     acc.z /= acc.n;
+    if (!withSites) continue;
     acc.positions = new Float32Array(acc.n * 3);
     acc.radii = new Float32Array(acc.n);
     if (typeSymbol) acc.elements = new Uint8Array(acc.n);
@@ -332,36 +339,44 @@ async function getAtomSiteGroups<K>(
     const dz = z[i] - acc.z;
     const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 > acc.radiusSq) acc.radiusSq = d2;
-    let s: number;
-    if (acc.reorder) {
-      // a row's chain read again only in a group reordered, where it differs from the previous row's
-      if (gi !== prevGroup || !isSameChain(chain!, i - 1, i)) {
-        const entity = chain!.entity ? chain!.entity.str(i) : '';
-        c = acc.chainIndex.get(`${entity}\u0000${chain!.asym.str(i)}`)!;
+    if (withSites) {
+      let s: number;
+      if (acc.reorder) {
+        // a row's chain read again only in a group reordered, where it differs from the previous row's
+        if (gi !== prevGroup || !isSameChain(chain!, i - 1, i)) {
+          const entity = chain!.entity ? chain!.entity.str(i) : '';
+          c = acc.chainIndex.get(`${entity}\u0000${chain!.asym.str(i)}`)!;
+        }
+        s = acc.chainNext[c]++;
+      } else {
+        s = acc.next++;
       }
-      s = acc.chainNext[c]++;
-    } else {
-      s = acc.next++;
+      prevGroup = gi;
+      acc.positions[s * 3] = x[i];
+      acc.positions[s * 3 + 1] = y[i];
+      acc.positions[s * 3 + 2] = z[i];
+      const e = element(i);
+      acc.radii[s] = e.radius;
+      if (acc.elements) acc.elements[s] = e.element;
     }
-    prevGroup = gi;
-    acc.positions[s * 3] = x[i];
-    acc.positions[s * 3 + 1] = y[i];
-    acc.positions[s * 3 + 2] = z[i];
-    const e = element(i);
-    acc.radii[s] = e.radius;
-    if (acc.elements) acc.elements[s] = e.element;
     if (i % updateChunk === 0 && ctx.shouldUpdate) {
       await ctx.update({ message: 'Reading particle targets', current: rowCount + i, max: rowCount * 2 });
     }
   }
 
   for (const acc of accums) {
+    const center = Vec3.create(acc.x, acc.y, acc.z);
+    const radius = Math.sqrt(acc.radiusSq);
+    if (!withSites) {
+      groups.set(acc.key, { center, radius });
+      continue;
+    }
     const { order } = acc;
     const offsets = new Int32Array(order.length + 1);
     for (let k = 0; k < order.length; k++) offsets[k + 1] = offsets[k] + acc.chainCounts[order[k]];
     groups.set(acc.key, {
-      center: Vec3.create(acc.x, acc.y, acc.z),
-      radius: Math.sqrt(acc.radiusSq),
+      center,
+      radius,
       sites: {
         count: acc.n,
         positions: acc.positions,
@@ -484,6 +499,7 @@ async function buildCellpackStandardParticleList(
   const chainBounds = await getAtomSiteGroups(
     ctx,
     block,
+    options.resolveTargets !== false,
     (i) => siteAsymId?.str(i) ?? '',
     (row, chain) => chainToEntityId.set(chain, siteEntityId?.str(row) ?? ''),
   );
@@ -611,9 +627,9 @@ async function buildCellpackStandardParticleList(
   const targetMapping = new Map<number, ParticleTarget>();
   for (const [chain, idx] of chainToTargetIdx) {
     chainMapping.set(idx, chain);
-    const group = options.resolveTargets === false ? undefined : chainBounds.get(chain);
+    const group = chainBounds.get(chain);
     // the centroid the particles were placed by: the atoms end up where the operators put them
-    if (group) targetMapping.set(idx, { kind: 'sites', sites: group.sites, center: group.center });
+    if (group?.sites) targetMapping.set(idx, { kind: 'sites', sites: group.sites, center: group.center });
   }
 
   // Build compartmentInfo: compartment index → compartment info.
@@ -743,6 +759,7 @@ async function buildPetworldParticleList(
   const modelBounds = await getAtomSiteGroups(
     ctx,
     block,
+    options.resolveTargets !== false,
     (i) => siteModelNum?.int(i) ?? 0,
     undefined,
     siteAsym ? { asym: siteAsym, entity: siteEntity } : undefined,
@@ -751,11 +768,9 @@ async function buildPetworldParticleList(
   // targetMapping: target ID (= the model number's rank) → the model's sites, centered by the centroid its particles
   // were placed by: the atoms end up where the operators put them
   const targetMapping = new Map<number, ParticleTarget>();
-  if (options.resolveTargets !== false) {
-    for (const [modelNum, idx] of modelNumToIndex) {
-      const group = modelBounds.get(modelNum);
-      if (group) targetMapping.set(idx, { kind: 'sites', sites: group.sites, center: group.center });
-    }
+  for (const [modelNum, idx] of modelNumToIndex) {
+    const group = modelBounds.get(modelNum);
+    if (group?.sites) targetMapping.set(idx, { kind: 'sites', sites: group.sites, center: group.center });
   }
 
   const keys = new Int32Array(totalCount);
