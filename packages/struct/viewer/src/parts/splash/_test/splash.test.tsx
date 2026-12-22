@@ -12,7 +12,7 @@ import { DomHost, pendingFrameCallbacks, render, ViewScope } from '@molstar/ui/d
 import { fakeContext, stubPath2D } from '../../logo/_test/fake-canvas.js';
 import { GlassSplash } from '../splash.js';
 
-// The splash (stage §4): it assembles when it shows, draws only while something moves, none at rest, off screen or
+// The splash (viewer › Stage): it assembles when it shows, draws only while something moves, none at rest, off screen or
 // hidden; under reduced motion one still frame.
 
 describe('GlassSplash', () => {

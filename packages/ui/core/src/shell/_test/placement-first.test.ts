@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The order a press takes a view's placements in (shell §2.1, Toolbar items; A view's handle: its first placement).
+// The order a press takes a view's placements in (shell §2.1, Where a press puts a view; A view's handle: its first
+// placement).
 
 import { describe, expect, it } from 'vitest';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';

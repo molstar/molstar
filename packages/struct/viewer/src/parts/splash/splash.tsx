@@ -10,7 +10,8 @@ import { GlassMark } from '../logo/glass-mark.js';
 import type { WordmarkLabels } from '../logo/wordmark.js';
 import { classes } from './_generated/splash.module.css.js';
 
-// The glass splash (stage §4): the Mol* wordmark as glass, large, over an empty stage. The frame loop is `GlassMark`'s.
+// The glass splash (viewer › Stage): the Mol* wordmark as glass, large, over an empty stage. The frame loop is
+// `GlassMark`'s.
 
 /** Room around the word for the pieces (units): a splash's pieces fly far (travel 1). */
 const Margin = 64;
@@ -26,7 +27,7 @@ export interface GlassSplashProps {
 }
 
 /**
- * The glass wordmark, large (stage §4), marked `data-msui-splash`: each time it shows it assembles, its pieces
+ * The glass wordmark, large (viewer › Stage), marked `data-msui-splash`: each time it shows it assembles, its pieces
  * drifting in from around it; under the pointer they lean away, a press shatters it for a moment before it gathers
  * again. No frames at rest, hidden or off screen; one still frame under reduced motion.
  */

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Ordered contributions (shell §2, Keeping the layout and its contributions): what an app does to the parts others
+// Ordered contributions (shell §2, Contributions): what an app does to the parts others
 // contribute (views, rail items, sections, toolbar items): put them in an order it names, remove or patch some.
 // `@molstar/core` has no routine that orders by an id list with a rest marker.
 

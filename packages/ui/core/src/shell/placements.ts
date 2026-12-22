@@ -67,7 +67,7 @@ export interface PlacementMove {
   readonly motion: PlacementMotion;
 }
 
-/** The sides `beside` tries in a press's order after the view's first (shell §2.1, Toolbar items). */
+/** The sides `beside` tries in a press's order after the view's first (shell §2.1, Where a press puts a view). */
 const AllSides: readonly Side[] = ['right', 'left', 'bottom', 'top'];
 
 /** `beside`'s share of the free rectangle (its width at the right or left, its height at the top or bottom): 40 %. */
@@ -282,10 +282,10 @@ export class StagePlacements {
   }
 
   /**
-   * Where a press brings `ref` from off (shell §2.1, Toolbar items), for the person: its last placement when it is
-   * allowed now (its first, `placements.first`, before it had one), else the first it allows (its first; then `beside`
-   * at its sides, its first side first; then `over`; then `replace`); every one refused, the last placement's reason.
-   * Why: a press never silently does nothing.
+   * Where a press brings `ref` from off (shell §2.1, Where a press puts a view), for the person: its last placement
+   * when it is allowed now (its first, `placements.first`, before it had one), else the first it allows (its first;
+   * then `beside` at its sides, its first side first; then `over`; then `replace`); every one refused, the last
+   * placement's reason. Why: a press never silently does nothing.
    */
   pressTarget(ref: ViewRef): Placed | { readonly reason: string } {
     const last = this.lastOf(ref);

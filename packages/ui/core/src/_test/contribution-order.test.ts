@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Contributed, ordered, overridden } from '../contribution-order.js';
 
-// Ordered contributions (shell §2, Keeping the layout and its contributions): an id list with a rest marker, overrides.
+// Ordered contributions (shell §2, Contributions): an id list with a rest marker, overrides.
 
 const entries = [
   { id: 'a', title: 'A' },
