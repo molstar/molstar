@@ -11,7 +11,8 @@ orchestrator.
 
 ## In progress
 
-- LAYERS, `upstream/layers`, `.claude/worktrees/iui-layers`: in review.
+- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`.
+- FIELDS, `upstream/fields`, `.claude/worktrees/iui-fields`.
 
 ## Next
 

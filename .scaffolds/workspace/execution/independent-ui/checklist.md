@@ -12,7 +12,7 @@ Stage 1: core and the build
 
 Stage 2: remove, move, one way
 - [x] **CUT** (normal) items 1 and 2: removed parts, what is an app's to Struct\*
-- [ ] **LAYERS** (core) item 3 and 4: layers one way, the lint rule, `testing/` open, the look check over Seq\*
+- [x] **LAYERS** (core) item 3 and 4: layers one way, the lint rule, `testing/` open, the look check over Seq\*
 
 Stage 3: small parts right
 - [ ] **THEME** (normal) item 5: theme and tokens for a drawing; Seq\*'s colours
