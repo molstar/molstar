@@ -6,13 +6,16 @@ Branch: `claude/independent-ui-7597dc`   Base: `origin/master` at `51e60324c`
 
 SCAF is merged; the library's design is `.scaffolds/ui/design/independent.md`.
 
+Pictures and measures of the base are taken; the tools and their README are kept outside the repository, their folder known to the
+orchestrator.
+
 ## In progress
 
-- PICS, in the work's worktree; IDS, `upstream/ids`, `.claude/worktrees/iui-ids`.
+- BUGS, `upstream/bugs`, `.claude/worktrees/iui-bugs`; IDS (its fix round), `upstream/ids`, `.claude/worktrees/iui-ids`.
 
 ## Next
 
-1. BUGS when PICS ends, CORESMALL when IDS ends (two agents that test at most); then CUT, LAYERS.
+1. CORESMALL when IDS ends (two agents that test at most); then CUT, LAYERS.
 
 ## Blocked
 

@@ -24,6 +24,7 @@ moves then keep the tests.
     `navigator.ts:299`, `navigator-square.ts:332`, `rail.ts:558`): read from the tokens where the others are; the wider work
     is lane THEME's.
 12. A stylesheet's fonts measured right in a shadow root (`styles/measure.ts:24`).
+13. Struct\*'s settings show the canvas's true background (today "0, 0, 0" on a white one).
 
 **Checks**: the touched test files, then `check edit` for ui and seq. **Rules**: the loop, Always; `packages/ui/core/AGENTS.md`.
 **Report**, under 300 words: each item red on what, fixed how, or not there; what in Struct\* or Seq\* looks different now.
