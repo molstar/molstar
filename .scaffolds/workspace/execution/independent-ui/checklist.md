@@ -8,6 +8,7 @@ Stage 0: before anything moves
 Stage 1: core and the build
 - [x] **IDS** (`briefs/ids.md`, core) long integers exact in text, schema, JSON; Seq\*'s readers; the `uint64` column with its guards
 - [x] **CORESMALL** (`briefs/coresmall.md`, normal) no dependency cycle; assembly without targets; NDJSON line; sheets in DOM tests; the WebAssembly rule
+- [ ] **IDKEYS** (`briefs/idkeys.md`, normal) a short id found by its number in a list that also holds a long one
 
 Stage 2: remove, move, one way
 - [ ] **CUT** (normal) items 1 and 2: removed parts, what is an app's to Struct\*
