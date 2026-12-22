@@ -1,0 +1,143 @@
+# Independent: every part can be taken alone, and none knows an app
+
+## Intent
+
+An app of any domain takes one part of `@molstar/ui` (an icon, a tree, a log, a command menu, docked panels) and gets that
+part, what it is made of, and nothing else. The maintainer: "things should be composable and packages/ui should be
+independent library". Two tests for a part: can an app of another domain take it alone; does it know an app's words,
+defaults or concepts. "No app of ours uses it" is not one of them.
+
+## Precedents
+
+- The reactive runtime (`dom/`): taken, a base that imports nothing above it, with every part standing on it.
+- Component libraries that ship a file a part (Radix, Ark): taken, an entry a part and no barrel; not taken, a package a
+  part, since one version and one copy a page is simpler to keep true.
+- Editors with contributed parts (VS Code's workbench): taken, a part contributed to a core that does not name it.
+
+## Decision
+
+### Layers, one way
+
+A module imports its own layer's folder, and the layers above it in this table; never one below.
+
+| Layer | Folders | What |
+|---|---|---|
+| base | `keys/`, `dom/`, `state`, `contribution-list` | key names and chords; the DOM runtime; small helpers. No styles, no components |
+| look | `styles/` | tokens, themes, the reset, the registry, text measured and cut, tokens for a drawing |
+| parts | `components/` | a folder a part, each alone: fields without a params model, rows and headings, floating parts, lists, a drawing's chrome |
+| models with views | `forms/`, `commands/`, `selection/`, `log/`, `history/`, `status/` | each a model without DOM and its views. Beside one another only: `status` and `history` read `log` and `commands`; the rest none |
+| frames | `stage/`, `shell/` | what lays an app out. Neither imports the other: what both draw is a part |
+
+- What stands on a model lies with it: the params form in `forms/`, the command menu and its button in `commands/`. Why: a
+  part folder that needs a model is not a part.
+- A hand-over goes down as a prop: the form takes what draws a legend, the command menu what draws a command's options, the
+  shell what a pane's menu holds. Why: an import is taken whether it is used or not.
+- `elements/`, `react/` are doors to other hosts: they import anything, and nothing imports them.
+- A lint rule holds the table. Why: a direction kept by review is lost in a month.
+
+### No app inside
+
+A brand, a unit, a default icon, a scope's name, an origin's word and a view's kind come from the app. The library's default is
+neutral (a plain icon, no unit, the id itself). A name an app registers (an icon) carries the app's prefix, since two apps
+share a page.
+
+### One shape for what runs
+
+```ts
+/** What a button, a menu row, a status action or a footer does. */
+type Action = OwnAction | CommandAction;
+interface OwnAction { label; icon?; keys?; reason?; on?; danger?; run(): void }   // reason: why it cannot run now
+interface CommandAction { command: string; values?: Values; label?; icon? }       // the rest is read from the command
+```
+
+- The shape and its reader are a part (`components/action/`); the reader takes an `ActionSource` (`resolve(CommandAction)`: a
+  live `OwnAction`, or none), which `CommandManager` is. A toolbar without commands takes no command code.
+- A command's action shows its title, its icon, its key as it is now, whether it is on, and why it cannot run; a press runs
+  it as the person. Why: written by hand at each place, a key edited in Help was wrong in every tip.
+- An id nobody registered draws nothing, and warns once in development.
+
+### The command core
+
+- **What a command takes is apart from whether the menu asks.** `params` says what it takes; `ask: false` runs it at once
+  with defaults and the given values. Every way in (menu, key, button, host, script) builds arguments in one place.
+- **A preset** may stand by its own title alone.
+- **`on(ctx)`** says a toggle's state; the menu, a toolbar and a program read the same.
+- **Ranking is in tiers**: a whole word, a word's start, together, scattered; the score orders within a tier only.
+- **A catalogue** (`manager.catalogue(ctx)`): id, title, sentence, arguments as data, on, reason, whether listed. An
+  assistant reads one list.
+- **A person's run is always reported**, whatever started it; a host's or a script's only returns its outcome.
+- **A part not loaded registers stubs** (the whole definition, its run loaded later), so it is found before it loads.
+- Arguments are fields (`commands/fields`); the reader of core's `ParamDefinition` is in `forms/`, given to the manager by an
+  app that writes its commands with it. Why: a small app has commands without the params library.
+
+### One drag for every field
+
+`Slider`, `Interval`, a colour, swatches, a curve and a number share one binding: `begin`, `change`, `commit`, `cancel`. A press
+begins, a release commits one step, Escape or a lost pointer cancels to the value before; the keyboard's change is a step of
+its own. A field takes a unit and a "several values" state (nothing false shown; the first change sets all). A form row is one
+part (`Row`, with `ChoiceRow` and `FactRow`), with a test handle, `hidden` and a note that may change.
+
+### One floating part, one floating card
+
+- `Floating` places menus, flyouts, tips, popovers and the anchored command menu: tied to its anchor (it follows it, and ends
+  with it or its root), its root found from the anchor, a greatest width, room kept from the edges.
+- `FloatingCard` is a title, fold, close and a scrolling body, in a corner or over the content; a window is one that is
+  dragged. Escape closes it by the ladder. Nothing opens under a pointer that did not move (`input/rest`).
+
+### One rule for cut text, one scroll bar
+
+- Text that does not fit is cut after a whole word, then "…"; what trails is dropped whole before the name is cut; a name of
+  one word is cut inside it. The whole is in the tip. One helper (`styles/cut`) for rows, headings, tabs, status and cards;
+  CSS alone where a list is long and one name fills the row. Why "…": a fade can look like the word's end.
+- `ScrollArea` is the bar of everything that scrolls, and passes the wheel on at its end where it lies in a page or a band.
+
+### The shell is a core with parts
+
+- **The core** is the layout as a value, the docked tree, the main area and the frame. **Parts**: `bands`, `windows`,
+  `layers` (card, page, modal), `placements`, `rail`, `compact`, `dragging`. A part is a value `{ model?, view?, labels? }` given
+  to `ShellModel` (`parts: [...]`) and drawn by `ShellView`; one not given is not loaded, and an operation that needs it
+  is refused with that reason. `standardParts()` in its own entry gives them all.
+- **Holds**: `shell.hold(name, change)` changes the layout for a while; `release()` gives back what it changed except what
+  the person moved since. It is never saved. The crowded rule, a mode and a focus are holds.
+- **Who did it**: every change of the layout says its `by` (`person`, `app`, `hold:<name>`, `restore`), to `onChange`.
+- **The main area is a frame**: strips lie around all its panes; `shell.paneRects` gives each pane's rectangle; `layer` draws
+  over the whole of it.
+- **A view's place is remembered** in the layout (floating or docked, its rectangle, a hidden strip's size), and a reset
+  forgets it.
+
+### A line of items
+
+A toolbar's line is one list of items, each with its forms (full, icon, in the menu) and its priority; no fixed segments. A
+tool that takes the press before the canvas is `stageTools`; Space gives the press back to the camera everywhere.
+
+## Defaults
+
+Rows, headings and tabs end in "…"; a tab's count stands beside its name; a press target is at least 24 px; one bar, 4 px and
+6 under the pointer. A card's edge, shadow and header are the window's.
+
+**Mock**: none: each part's story.
+
+## Rejected alternatives
+
+- **A package a part**: a page with two versions of the runtime breaks quietly.
+- **Taking out what no app of ours uses** (tabs, the React bridge): it judges the library by two apps.
+- **A context through which parts find the manager or the shell**: a part taken alone then fails at run time, not in types.
+
+## Consequences
+
+- The designs [shell](shell.md), [menus-and-selection](menus-and-selection.md) and [components](components.md) speak by these
+  names. Struct\* and Seq\* are moved in the same change.
+- Measured: what one entry loads, a menu's opening time, a long list's scroll, before and after.
+
+## Tensions
+
+- One part for all against each part small: a shared helper is imported by its file, never a barrel.
+- Whole-word cutting measures text, a long list must not: CSS alone there.
+
+## In the specs
+
+Written by the lanes that build it.
+
+| Decision | Where |
+|---|---|
+| Every part alone, no app inside | design-only: the package's `AGENTS.md` states the rule |
