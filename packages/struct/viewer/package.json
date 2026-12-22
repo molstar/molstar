@@ -72,6 +72,7 @@
     "./views/looks/forms": null,
     "./views/looks/stage-looks": null,
     "./views/looks/theme-help": null,
+    "./views/menu/command-menu": null,
     "./views/menu/forms": null,
     "./views/menu/menu-view": null,
     "./views/particles/particle-frames": null,
