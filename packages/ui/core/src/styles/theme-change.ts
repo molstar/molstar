@@ -60,7 +60,8 @@ export function themeChanged(doc: Document = document): void {
  * - a host's own change on it or around it: a class, or a color of the theme's (or one of `tokens`) in a `style`. Every
  *   other property written there is told apart by its name, so a layout written each frame tells nothing;
  * - the system's light or dark, contrast or forced colors;
- * - the UI's styles adopted after it, or `themeChanged`.
+ * - the UI's styles adopted after it, or `themeChanged`;
+ * - `el` put in the page, where it was out of it as the watch started (it has a box then): out of it no color computes.
  *
  * What is around it is found as the watch starts and again at each change: an element moved elsewhere follows its new
  * place's themes at once, its new parents' classes and styles from the next change.
@@ -127,11 +128,23 @@ export function watchTheme(el: Element, fn: () => void, options: WatchThemeOptio
       q.addEventListener('change', tell);
       queries.push(q);
     }
+  // a view is often mounted into an element its host adds after: its first box, told before it is painted
+  let placed: ResizeObserver | undefined;
+  if (!el.isConnected && typeof ResizeObserver !== 'undefined') {
+    placed = new ResizeObserver(() => {
+      if (!el.isConnected) return;
+      placed?.disconnect();
+      placed = undefined;
+      tell();
+    });
+    placed.observe(el);
+  }
   const watch = { doc, tell };
   watches.add(watch);
 
   return () => {
     watches.delete(watch);
+    placed?.disconnect();
     observer?.disconnect();
     for (const q of queries.splice(0)) q.removeEventListener('change', tell);
   };

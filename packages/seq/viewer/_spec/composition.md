@@ -413,10 +413,11 @@ the passes.
   headless viewer always (it has no root). Why the choice: a host that sets the theme in its spec wants no CSS to
   override it.
 - **A theme switch**: `watchTheme` (ui styles §1.1) reads the table again when the theme or a host's own colors around
-  the container change, the system's do, or the UI's styles arrive after the canvas; never per frame. `viewer.setTokens`
-  keeps the current one when its version is equal (no redraw, no new layout key), else the renderer's tokens change, the
-  base canvas is redrawn and `tokensVersion` moves (the SVG beside the canvas redraws on it). `retire()` ends the watch.
-  `viewer.renderSvg` draws with `viewer.tokens`, so the SVG shows the theme the canvas shows.
+  the container change, the system's do, or the UI's styles or the page's own place for it come after the canvas; never
+  per frame. `viewer.setTokens` keeps the current one when its version is equal (no redraw, no new layout key), else the
+  renderer's tokens change, the base canvas is redrawn and `tokensVersion` moves (the SVG beside the canvas redraws on
+  it). `retire()` ends the watch. `viewer.renderSvg` draws with `viewer.tokens`, so the SVG shows the theme the canvas
+  shows.
 - `Context2D` and `CanvasLike` are what the backend calls of a 2D context and a canvas: the tests record the calls with
   a fake context.
 - `canvasTextMetrics(ctx)`: the text metrics port over a context's `measureText`, the font set only when it changes; its

@@ -39,9 +39,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - **Following it** (`watchTheme(el, fn)`; in a scope `onThemeChange`): one definition of when the colors around an
   element may have changed: a theme set on it or around it, out through shadow roots; a host's own change there (a
   class, or one of the theme's colors, or a token the caller names, in a `style`); the system's light or dark, contrast
-  or forced colors; the UI's styles adopted after it. A style sheet a host swaps shows on no attribute: the host calls
-  `themeChanged()`. Why by the property's name: a shell writes its layout in `style`s each frame of a drag, and none of
-  it is color.
+  or forced colors; the UI's styles adopted after it; the element put in the page after the watch began (a host mounts
+  into an element it adds later, and out of the page no color computes). A style sheet a host swaps shows on no
+  attribute: the host calls `themeChanged()`. Why by the property's name: a shell writes its layout in `style`s each
+  frame of a drag, and none of it is color.
 - **Colors for a drawing** (`drawing.ts`): what CSS does not paint (a canvas, an exported picture) reads tokens as
   numbers: `readTokenColors(el, names)`, `resolveColors(el, values)` for any CSS color, `readTokens` for text (a font).
   A plain color is parsed (`color.ts`, the one parser, DOM-free); any other (`color-mix()`, `light-dark()`, `oklch()`, a

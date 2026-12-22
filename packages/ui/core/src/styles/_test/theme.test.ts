@@ -229,6 +229,32 @@ describe('a watch of the theme', () => {
     releaseStyles(document);
   });
 
+  it('started on an element out of the page, tells when it is in it, once', () => {
+    let sized = () => {};
+    const ended = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: () => void) {
+          sized = fn;
+        }
+        observe() {}
+        disconnect() {
+          ended();
+        }
+      },
+    );
+    const el = document.createElement('div');
+    const fn = watch(el);
+    sized();
+    expect(fn).not.toHaveBeenCalled();
+    document.body.append(el);
+    // its first box, before it is painted
+    sized();
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
   it('stopped, it tells nothing', async () => {
     const el = box();
     const fn = vi.fn();
