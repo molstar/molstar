@@ -22,6 +22,7 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
 import { RowMore } from '@molstar/ui/components/view/row-more';
 import { ViewEmpty, viewPart, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import { ViewSplit } from '@molstar/ui/components/view/view-split';
@@ -37,6 +38,7 @@ import { RowColor } from './scene-density-view.js';
 import { menuRows } from '../../places.js';
 import { sequenceOf } from '../sequence/sequence-band.js';
 import { rowParts } from './scene-places.js';
+import { through, topName } from '../edit-through.js';
 import { keptSplit } from '../kept-split.js';
 import { SnfgGlyph } from './snfg.js';
 import { Inspector } from './scene-inspector-view.js';
@@ -291,16 +293,41 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   );
 }
 
-/** The look's defaults (F-LOOK-1) as the one form; each change runs `look.set` with that key. */
+/** The look's defaults (F-LOOK-1) as the one form; each edit is a transaction that runs `look.set` with that key. */
 function ComponentOptions(props: { ctx: StructViewContext; anchor: HTMLElement; onClose(): void }) {
   const { ctx } = props;
-  const form = new ParamsFormModel(LookParams as unknown as PD.Params, PD.getDefaultValues(LookParams) as never, {
-    onChange: (next, changed) =>
-      void ctx.viewer.run('look.set', { values: { [changed]: (next as Record<string, unknown>)[changed] } }),
-  });
+  const look = new State<object>(PD.getDefaultValues(LookParams));
+  const form: ParamsFormModel = new ParamsFormModel(
+    LookParams as unknown as PD.Params,
+    PD.getDefaultValues(LookParams) as never,
+    {
+      transactions: {
+        begin: (path) => {
+          const key = topName(path);
+          const steps = parsePath(path);
+          const top = parsePath(key);
+          return through<unknown, unknown>(
+            ctx.plugin.commands.transactions.begin<unknown>({
+              key: `look:${key}`,
+              read: derive(look, (l) => (l as Record<string, unknown>)[key]),
+              equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+              label: 'Component options',
+              send: (value, { gesture }) => ctx.viewer.run('look.set', { values: { [key]: value } }, { gesture }),
+            }),
+            (v) => valueAt(withValueAt(form.values.value, steps, v), top),
+            (v) => valueAt(withValueAt(form.values.value, top, v), steps),
+          );
+        },
+      },
+    },
+  );
   // the look as it is now (the defaults until read), and again after any other run while open (an undo)
   const read = () =>
-    void ctx.plugin.api.look?.get().then((r) => r.ok && r.value && form.load(r.value as LookValues as never));
+    void ctx.plugin.api.look?.get().then((r) => {
+      if (!r.ok || !r.value) return;
+      look.set(r.value);
+      form.load(r.value as LookValues as never);
+    });
   read();
   const sub = ctx.plugin.events.command.subscribe((e) => {
     if (e.id !== 'look.get') read();

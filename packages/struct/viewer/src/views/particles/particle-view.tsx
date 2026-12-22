@@ -15,6 +15,7 @@ import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
+import { FactList, FactRow } from '@molstar/ui/components/field/fact-row';
 import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -31,11 +32,6 @@ import {
   ParticleListInspector,
   targetLineText,
 } from './particle-inspector.js';
-
-/** The forms' grid: each row's edit a transaction of its own (a slider's drag: one step). */
-function Pressed(props: { children: Child }) {
-  return <div style="display: grid;">{props.children}</div>;
-}
 
 /** A target's mark: a spinner while it loads, the warning when it failed, else its kind. */
 function targetIcon(t: ParticleTargetInfo): IconName {
@@ -185,11 +181,11 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
   const timeline = particleTimeline(props.host.plugin, props.id, props.run);
   return (
     <ViewStack gap="sections">
-      <div data-particle-facts="">
+      <FactList data={{ 'particle-facts': '' }}>
         <For each={i.facts} by={(f) => `${f.label}:${f.value}`}>
-          {(f) => <ViewRow plain label={f.label} description={f.value} />}
+          {(f) => <FactRow label={f.label} value={f.value} />}
         </For>
-      </div>
+      </FactList>
       <Show when={derive(i.targets, (ts) => ts.length > 0)}>{() => <Targets i={i} />}</Show>
       <Show when={derive(i.info, (l) => !!l?.frames && l.frames.count > 1)}>
         {() =>
@@ -204,7 +200,7 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
           ) : null
         }
       </Show>
-      <Pressed>
+      <div style="display: grid;">
         <FormGroup>
           <Show when={i.source}>
             {(f) => (
@@ -228,7 +224,7 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
             )}
           </Show>
         </FormGroup>
-      </Pressed>
+      </div>
     </ViewStack>
   );
 }
@@ -243,8 +239,8 @@ export function ParticleCellBody(props: {
   const sub = props.values.subscribe((v) => cell.follow(v));
   onCleanup(() => sub.unsubscribe());
   return (
-    <Pressed>
+    <div style="display: grid;">
       <ParamsForm form={cell.form} units={{ opacity: '%' }} />
-    </Pressed>
+    </div>
   );
 }

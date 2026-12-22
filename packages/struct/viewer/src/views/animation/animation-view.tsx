@@ -19,7 +19,7 @@ import { domView, Show } from '@molstar/ui/dom';
 import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
-import { Choice } from '../field-row.js';
+import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { type AnimationId, AnimationModel } from './animation-model.js';
 
 export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
@@ -48,7 +48,8 @@ export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
           >
             {() => (
               <FormGroup>
-                <Choice
+                <ChoiceRow
+                  inset
                   label="Animation"
                   options={model.choices.map((c) => [c.id, c.title] as const)}
                   value={model.picked}

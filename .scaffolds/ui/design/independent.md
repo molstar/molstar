@@ -150,6 +150,9 @@ Written by the lanes that build it.
 | What is under the pointer, drawn over any drawing | hover-label › 1. The label |
 | A corner's contributed parts, over any content | corner-stack › 1. The stack |
 | A form's row and number field without a params model | field › 1. A row |
+| One drag for every field | field › 3. A value and its edit |
+| A unit, and nothing false for several values | field › 4. A unit, several values |
+| A form inside another value's edit | params › 4. A form under edit |
 | A form draws a legend with what it is given | params › 1. A row's help |
 | A command's options drawn by the app's form | commands › 5.3 The sentence is the editor |
 | The form over values held elsewhere, as those options | params › 5. A form over values held elsewhere |

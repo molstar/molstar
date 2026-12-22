@@ -43,6 +43,11 @@ export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
   onChange?(values: PD.Values<P>, changed: keyof P & string): void;
   /**
+   * The edit this form is a part of (a list item's form in the list's row): a press held here holds it, and a cancel is
+   * its to undo. Without `transactions`.
+   */
+  readonly gesture?: FieldGesture;
+  /**
    * The edits as transactions (params §4, ui commands §4.8): `begin(path)` opens one on the value at a path (the area's
    * `edit`, which makes its key, its send and whether it is live). The form opens one per path at a press (`begin`) or
    * one-shot for a set without one, and `load` leaves a path with an open one alone.
@@ -73,8 +78,10 @@ export function keepSame<T>(prev: unknown, next: T): T {
 interface Hold {
   readonly path: string;
   readonly tx?: FormTransaction;
+  /** Without one: the value a cancel sets again: at the press, or what was written elsewhere since. */
+  before?: unknown;
   /** The values this press set at its path (as JSON): a load of one of them is the press's own echo. */
-  readonly own?: Set<string>;
+  readonly own: Set<string>;
   /** The last value `load` brought for the path while held that was a write from elsewhere (params §4). */
   missed?: { value: unknown };
 }
@@ -171,7 +178,11 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
       // the owner's value at a held path: neither the press's base nor one of its own sends is a write from elsewhere
       const owned = valueAt(next, steps);
       const key = JSON.stringify(owned);
-      if (h.tx && !h.own?.has(key) && key !== JSON.stringify(h.tx.base)) h.missed = { value: owned };
+      if (h.own.has(key)) h.missed = undefined;
+      else if (key !== JSON.stringify(h.tx ? h.tx.base : h.before)) {
+        h.missed = { value: owned };
+        if (!h.tx) h.before = owned;
+      }
       next = steps.length ? withValueAt(next, steps, valueAt(current, steps)) : current;
     }
     this.#values.set(keepSame(current, next));
@@ -187,9 +198,16 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     const held = this.#holds.get(path);
     if (held && holding(held) && held.tx?.phase !== 'committing') return;
     const tx = this.options.transactions?.begin(path);
-    const hold: Hold = { path, ...(tx ? { tx, own: new Set<string>() } : {}) };
+    const hold: Hold = {
+      path,
+      own: new Set<string>(),
+      ...(tx ? { tx } : { before: valueAt(this.#values.value, parsePath(path)) }),
+    };
     this.#holds.set(path, hold);
-    if (!tx) return;
+    if (!tx) {
+      this.options.gesture?.begin();
+      return;
+    }
     this.setError(path, undefined);
     // however it ends (a release, Escape, a send refused mid-drag, Undo): a rollback shown at once
     void tx.outcome.then((o) => this.#ended(path, tx, o, hold));
@@ -200,8 +218,25 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     this.#release(path, (tx) => tx.commit());
   }
 
-  /** Escape, a `pointercancel`, the row gone: the edit's transaction is cancelled (what it sent put back). */
+  /**
+   * Escape, a lost pointer, the row gone: the edit's transaction is cancelled (what it sent put back); without one, the
+   * value at the press is set again, a change told as any (`onChange`).
+   */
   cancel(path: string): void {
+    const held = this.#holds.get(path);
+    if (held && !held.tx) {
+      const { gesture } = this.options;
+      if (gesture) {
+        // (let go first: the value put back comes as a load)
+        this.#holds.delete(path);
+        gesture.cancel();
+        return;
+      }
+      // (still held: put back, not an edit of its own)
+      this.setAt(path, held.before);
+      this.#holds.delete(path);
+      return;
+    }
     this.#release(path, (tx) => tx.cancel());
   }
 
@@ -226,6 +261,13 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     if (!h) return;
     if (!h.tx) {
       this.#holds.delete(path);
+      // written elsewhere after the press's last value: the owner has that one
+      if (h.missed) {
+        const steps = parsePath(path);
+        const now = this.#values.value;
+        this.#values.set(withValueAt(now, steps, keepSame(valueAt(now, steps), h.missed.value)));
+      }
+      this.options.gesture?.commit();
       return;
     }
     void end(h.tx).then(() => {
@@ -273,10 +315,12 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   /** An edit at `path`: the held transaction over it takes the value at its own path, else a one-shot one. */
   #edited(path: string, next: PD.Values<P>): void {
     const hold = this.#holdOver(path);
-    if (hold?.tx) {
+    if (hold) {
       const value = valueAt(next, parsePath(hold.path));
-      hold.own?.add(JSON.stringify(value));
-      hold.tx.update(value);
+      hold.own.add(JSON.stringify(value));
+      // what was written elsewhere before it is written over
+      hold.missed = undefined;
+      hold.tx?.update(value);
       return;
     }
     const tx = this.options.transactions?.begin(path);

@@ -19,6 +19,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker } from '@molstar/ui/components/color/color-picker';
 import { type LevelUnit, LevelUnits } from '../../parts/iso-level/units.js';
 import { IsoLevelControl } from '../../parts/iso-level/iso-level.js';
+import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
 import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
@@ -58,8 +59,10 @@ const Palettes: readonly TransferPalette[] = Object.values(ColorLists).map((l) =
 /** A color tile that opens the color picker in place (a popover under it). */
 function PickedColor(props: {
   colors: ReadonlyState<readonly string[]>;
-  value(): number;
+  value: ReadonlyState<number>;
   onChange(c: number): void;
+  /** The color's edit: a drag across the picker one step (field §3). */
+  gesture: FieldGesture;
   label: string;
 }) {
   const open = new State<HTMLElement | undefined>(undefined);
@@ -75,7 +78,7 @@ function PickedColor(props: {
         {(anchor) => (
           <Popover anchor={anchor} onClose={() => open.set(undefined)} title={props.label} align="start">
             <div class="msui-block">
-              <ColorPicker value={props.value()} onChange={props.onChange} />
+              <ColorPicker value={props.value} onChange={props.onChange} gesture={props.gesture} />
             </div>
           </Popover>
         )}
@@ -198,8 +201,7 @@ function Level(props: { m: VolumeReprModel }) {
             levels={m.levels}
             unit={m.unit}
             onChange={(id, value) => m.moveLevel(id, value)}
-            onCommit={() => void m.commitLevel()}
-            onCancel={() => void m.cancelLevel()}
+            gesture={{ begin: () => {}, commit: () => void m.commitLevel(), cancel: () => void m.cancelLevel() }}
           />
           <div data-volume-level="">
             <LevelRow
@@ -207,8 +209,9 @@ function Level(props: { m: VolumeReprModel }) {
                 <PickedColor
                   colors={m.tile}
                   label="Color"
-                  value={() => m.i.uniform.value}
+                  value={m.i.uniform}
                   onChange={(c) => m.setColor(c)}
+                  gesture={m.i.press}
                 />
               }
               label={derive(m.i.type, (t) => m.i.types.find((x) => x.value === t)?.label ?? t ?? '')}
@@ -243,7 +246,7 @@ function Transfer(props: { m: VolumeReprModel }) {
           presets={{ list: m.presets, button: PresetsButton }}
           palettes={Palettes}
           onChange={(points) => m.changePoints(points)}
-          onCommit={() => void m.commitPoints()}
+          gesture={{ begin: () => {}, commit: () => void m.commitPoints(), cancel: () => void m.cancelPoints() }}
         />
       )}
     </Show>
@@ -308,20 +311,25 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
         levels={m.levelsOf(group)}
         unit={m.unit}
         onChange={(id, value) => m.moveLevel(id, value)}
-        onCommit={() => void m.commitLevels(group)}
-        onCancel={() => void m.cancelLevels(group)}
+        gesture={{
+          begin: () => {},
+          commit: () => void m.commitLevels(group),
+          cancel: () => void m.cancelLevels(group),
+        }}
       />
       <div data-volume-level="">
         {group.channels.map((c) => {
           const color = m.colorOf(c.name);
+          const edit = m.colorEdit(c.name);
           return (
             <LevelRow
               icon={
                 <PickedColor
                   colors={derive(color, (x) => (x === undefined ? [] : [hexOf(x)]))}
                   label={`Color of ${c.label}`}
-                  value={() => color.value ?? 0}
-                  onChange={(x) => m.setColor(c.name, x)}
+                  value={derive(color, (x) => x ?? 0)}
+                  onChange={edit.set}
+                  gesture={edit.gesture}
                 />
               }
               label={c.label}

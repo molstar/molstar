@@ -29,7 +29,7 @@ describe('field CSS: the narrow form (styles §5)', () => {
   )!;
   const cap = queries.find((q) => new RegExp(`${c('label')} \\{\\s*max-width: 40cqi`).test(container(q)))!;
   const drop = queries.find((q) =>
-    new RegExp(`${c('slider')} > ${c('range')} \\{\\s*display: none`).test(container(q)),
+    new RegExp(`${c('slider')}:not\\(\\[data-plain\\]\\) > ${c('range')} \\{\\s*display: none`).test(container(q)),
   )!;
 
   it('the form stacks before the value column beside a capped label is under 120 px (a slider keeps its track)', () => {

@@ -6,17 +6,45 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive, isState, type ReadonlyState } from '@molstar/core/reactive';
 import { type Child, type MaybeReactive, onCleanup, uniqueId } from '../../dom/index.js';
 import { classes } from './_generated/field.module.css.js';
 
+/** What every row of a form takes (field §1). */
+export interface RowFrame {
+  /**
+   * A muted line under the value, never beside it; it describes the row's controls for a reader (`aria-describedby`, as
+   * a generated row's reason does). A state of it may come, change and go: empty, there is no line.
+   */
+  note?: Child | ReadonlyState<string | undefined>;
+  /** Hidden (a search with no match, a choice that has none): the row goes, its place in the grid with it. */
+  hidden?: MaybeReactive<boolean>;
+  /** A host's handle on the row (`data-*`: a test's, a story's). */
+  data?: Readonly<Record<string, string>>;
+  /** On the section's inset by itself: a row that is not among the direct children of a `FormGroup` or its section. */
+  inset?: boolean;
+}
+
+export interface RowProps extends RowFrame {
+  /** The label: its text and help. */
+  head: Child;
+  /** The control. */
+  children: Child;
+  /** After the value, in the value column at the row's end, never shrunk (a reset, an option's toggle). */
+  end?: Child;
+}
+
+/** `data-*` attributes from a host's handle. */
+export function dataAttributes(data: Readonly<Record<string, string>> | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [`data-${k}`, v]));
+}
+
 /**
- * A form row: the label (its text and help) on the label column, the control on the value column (styles §5); `end`
- * after the value, in the value column at the row's end, never shrunk (a reset, an option's toggle); a `note` is a
- * muted line under the value, never beside it, and describes the row's controls for a reader (`aria-describedby`, as
- * a generated row's reason does). An app's own row goes in a `FormGroup`, among the forms there: on their columns and
+ * A form row: the label (its text and help) on the label column, the control on the value column (styles §5), `end`
+ * after it, a `note` under it. An app's own row goes in a `FormGroup`, among the forms there: on their columns and
  * inset.
  */
-export function Row(props: { head: Child; children: Child; note?: Child; end?: Child }) {
+export function Row(props: RowProps) {
   const control = (
     <div class={classes.control}>
       {props.children}
@@ -27,15 +55,21 @@ export function Row(props: { head: Child; children: Child; note?: Child; end?: C
       )}
     </div>
   ) as HTMLElement;
-  const noteId = props.note === undefined ? undefined : uniqueId('msui-row-note');
+  const { note } = props;
+  const noteId = note === undefined ? undefined : uniqueId('msui-row-note');
   if (noteId) describeControls(control, noteId);
   return (
-    <div class={classes.row} data-field="">
+    <div
+      class={props.inset ? `${classes.row} msui-block` : classes.row}
+      data-field=""
+      hidden={props.hidden}
+      {...dataAttributes(props.data)}
+    >
       <span class={classes.label}>{props.head}</span>
       {control}
       {noteId === undefined ? null : (
-        <div class={classes.fieldNote} id={noteId}>
-          {props.note}
+        <div class={classes.fieldNote} id={noteId} hidden={isState(note) ? derive(note, (n) => !n) : undefined}>
+          {note as Child}
         </div>
       )}
     </div>
@@ -89,9 +123,8 @@ export function FormGroupSection(props: {
   /** A host's handle on the part (`data-*`: a test's, a story's). */
   data?: Readonly<Record<string, string>>;
 }) {
-  const data = Object.fromEntries(Object.entries(props.data ?? {}).map(([k, v]) => [`data-${k}`, v]));
   return (
-    <section class={classes.part} aria-label={props.label} hidden={props.hidden} {...data}>
+    <section class={classes.part} aria-label={props.label} hidden={props.hidden} {...dataAttributes(props.data)}>
       {props.children}
     </section>
   );

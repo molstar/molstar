@@ -16,14 +16,6 @@ export const classes = {
 defineStyles('struct/parts/layer-row/layer-row.module.css', `@layer msui.components {
 .msui-struct-layer-row-amount {
   width: calc(24 * var(--msui-unit));
-  align-items: center;
-  min-width: 0;
-  display: inline-flex;
-}
-
-.msui-struct-layer-row-amount > input {
-  width: 100%;
-  margin: 0;
 }
 
 .msui-struct-layer-row-material {

@@ -46,8 +46,7 @@ function mount() {
           changes.push([id, value]);
           levels.set(levels.value.map((l) => (l.id === id ? { ...l, value } : l)));
         }}
-        onCommit={() => commits++}
-        onCancel={() => cancels++}
+        gesture={{ begin: () => {}, commit: () => commits++, cancel: () => cancels++ }}
       />
     ),
     container,
@@ -142,17 +141,22 @@ describe('the iso level control', () => {
     expect(t.commits()).toBe(1);
   });
 
-  it('a drag that ends in a pointercancel cancels (nothing kept), never commits', () => {
+  it.each(['Escape', 'pointercancel'])('%s in a drag cancels it, never commits', (how) => {
     const t = mount();
     const plot = t.plot();
     plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 48 }) as DOMRect;
     plot.dispatchEvent(pointer('pointerdown', { x: 50, y: 10 }));
-    plot.dispatchEvent(pointer('pointercancel', { x: 50, y: 10 }));
+    plot.dispatchEvent(
+      how === 'Escape'
+        ? new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        : pointer(how, { x: 50, y: 10 }),
+    );
+    plot.dispatchEvent(pointer('pointerup', { x: 80, y: 10 }));
     expect(t.commits()).toBe(0);
     expect(t.cancels()).toBe(1);
   });
 
-  it('closes the step of a drag it is disposed in the middle of, and asks for no more frames', () => {
+  it('cancels a drag it is disposed in the middle of, and asks for no more frames', () => {
     const before = pendingFrameCallbacks();
     const t = mount();
     const marker = t.markers()[0];
@@ -161,7 +165,7 @@ describe('the iso level control', () => {
     marker.dispatchEvent(pointer('pointermove', { x: 6, y: 0 }));
     expect(t.commits()).toBe(0);
     t.dispose();
-    expect(t.commits()).toBe(1);
+    expect([t.commits(), t.cancels()]).toEqual([0, 1]);
     flushFrame();
     expect(t.changes).toHaveLength(pressed);
     expect(pendingFrameCallbacks()).toBe(before);
