@@ -4,12 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The headless model of a list of applied style layers (viewer › Layer row §1): what each row shows and edits, the order
-// moves and the gesture a drag of a control is. DOM-free; the view (`layer-row.tsx`) only draws it. Every change is
+// The headless model of a list of applied style layers (viewer › Layer row §1): what each row shows and edits, and the
+// order moves. DOM-free; the view (`layer-row.tsx`) only draws it. Every change is
 // the host's action (a command), never state of its own.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
+import { clamp } from '@molstar/core/math/interpolate';
+import { type FieldGesture, type HeldTransaction, heldEdit } from '@molstar/ui/components/field/field-binding';
 
 /** One applied layer as the list shows it. */
 export interface LayerItem {
@@ -27,8 +29,8 @@ export interface LayerItem {
 
 /** What the host does (each a command): the model calls them with the layer's `ref`. */
 export interface LayerActions {
-  /** A new value; `gesture` is the same text for every call of one drag (one undo step). */
-  update(ref: string, value: unknown, gesture?: string): void;
+  /** Its value's edit, a transaction: a press on its control to the release, one undo step (field §3). */
+  edit(ref: string): HeldTransaction<unknown>;
   /** To the place `to` among the layers of its group (0 first). */
   move(ref: string, to: number): void;
   remove(ref: string): void;
@@ -79,12 +81,18 @@ export function layerWords(kind: string, value: unknown): string {
   return name;
 }
 
-let gestures = 0;
+/** A layer's value as its row's controls edit it. */
+export interface LayerValueEdit {
+  /** The controls' `gesture`: a press to its release is one edit, Escape or a lost pointer puts the value back. */
+  readonly gesture: FieldGesture;
+  setColor(color: number): void;
+  setAmount(amount: number): void;
+  setMaterial(part: keyof Material, amount: number): void;
+}
 
 export class LayerListModel {
   /** More than one layer: the list's Clear all. */
   readonly canClear: ReadonlyState<boolean>;
-  #gesture: string | undefined;
 
   constructor(
     readonly items: ReadonlyState<readonly LayerItem[]>,
@@ -93,37 +101,20 @@ export class LayerListModel {
     this.canClear = derive(items, (l) => l.length > 1);
   }
 
-  /** A press began on a control (a slider's drag, a picker's): its updates are one gesture until `endGesture`. */
-  beginGesture(): void {
-    this.#gesture = `layer-list:${++gestures}`;
-  }
-
-  endGesture(): void {
-    this.#gesture = undefined;
-  }
-
-  get gesturing(): boolean {
-    return this.#gesture !== undefined;
-  }
-
-  /** The gesture now: a control that publishes later (a frame after the input) takes it when the input comes. */
-  get gesture(): string | undefined {
-    return this.#gesture;
-  }
-
-  setColor(ref: string, color: number, gesture = this.#gesture): void {
-    this.actions.update(ref, color, gesture);
-  }
-
-  setAmount(ref: string, amount: number, gesture = this.#gesture): void {
-    this.actions.update(ref, Math.max(0, Math.min(1, amount)), gesture);
-  }
-
-  setMaterial(ref: string, part: keyof Material, amount: number, gesture = this.#gesture): void {
-    const item = this.items.value.find((i) => i.ref === ref);
-    if (!item || !isMaterial(item.value)) return;
-    const { metalness, roughness, bumpiness } = item.value;
-    this.actions.update(ref, { metalness, roughness, bumpiness, [part]: Math.max(0, Math.min(1, amount)) }, gesture);
+  /** The edit of a layer's value: every change comes between its `gesture`'s begin and its end. */
+  edit(ref: string): LayerValueEdit {
+    const { gesture, set } = heldEdit(() => this.actions.edit(ref));
+    return {
+      gesture,
+      setColor: set,
+      setAmount: (amount) => set(clamp(amount, 0, 1)),
+      setMaterial: (part, amount) => {
+        const value = this.items.value.find((i) => i.ref === ref)?.value;
+        if (!isMaterial(value)) return;
+        const { metalness, roughness, bumpiness } = value;
+        set({ metalness, roughness, bumpiness, [part]: clamp(amount, 0, 1) });
+      },
+    };
   }
 
   /**

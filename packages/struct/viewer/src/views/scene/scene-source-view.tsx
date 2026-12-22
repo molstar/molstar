@@ -11,6 +11,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
+import { FactList, FactRow } from '@molstar/ui/components/field/fact-row';
 import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { For, Show } from '@molstar/ui/dom';
@@ -26,13 +27,13 @@ export function StructureFacts(props: { ctx: StructViewContext; id: string }) {
   return (
     <Show when={derive(facts, (f) => (f === 'pending' ? undefined : f))}>
       {(f) => (
-        <div>
-          <ViewRow plain label="Atoms" description={n(f.atoms)} />
-          <ViewRow plain label="Residues" description={n(f.residues)} />
-          <ViewRow plain label="Chains" description={n(f.chains.length)} />
-          <ViewRow plain label="Entities" description={n(f.entities.length)} />
-          {f.models > 1 ? <ViewRow plain label="Models" description={n(f.models)} /> : null}
-        </div>
+        <FactList>
+          <FactRow label="Atoms" value={n(f.atoms)} />
+          <FactRow label="Residues" value={n(f.residues)} />
+          <FactRow label="Chains" value={n(f.chains.length)} />
+          <FactRow label="Entities" value={n(f.entities.length)} />
+          {f.models > 1 ? <FactRow label="Models" value={n(f.models)} /> : null}
+        </FactList>
       )}
     </Show>
   );

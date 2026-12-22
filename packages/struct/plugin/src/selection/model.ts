@@ -595,6 +595,42 @@ export class StructSelectionModel {
     return this.#named.value.find((n) => n.name === name)?.target;
   }
 
+  /** The states `hold` watches: what `sync` wrote since is the structures' doing, anything else a person's. */
+  #held: { sels: Sels; nodes: Nodes } | undefined;
+
+  /**
+   * What a structure's new version may take, held by reference (the states are immutable): the returned function gives it
+   * back once the structures are as they were, unless somebody selected something meanwhile.
+   */
+  hold(): () => void {
+    const was = {
+      sels: this.#sels.value,
+      nodes: this.#nodes.value,
+      additions: this.#additions.value,
+      last: this.#last.value,
+      lastNode: this.#lastNode,
+      previous: this.#previous.value,
+    };
+    const held = (this.#held = { sels: was.sels, nodes: was.nodes });
+    return () => {
+      if (this.#held === held) this.#held = undefined;
+      if (this.#sels.value !== held.sels || this.#nodes.value !== held.nodes) return;
+      batch(() => {
+        this.#sels.set(was.sels);
+        this.#nodes.set(was.nodes);
+        this.#additions.set(was.additions);
+        this.#previous.set(was.previous);
+        this.sync();
+        // Shift+click's anchor: `sync` drops it with any change, and nothing changed
+        const last = was.last;
+        const structure = last && this.#options.structure(last.ref);
+        if (last && structure && sameUnits(last.loci, structure))
+          this.#last.set({ ...last, loci: StructureElement.Loci.remap(last.loci, structure) });
+        this.#lastNode = was.lastNode;
+      });
+    };
+  }
+
   /**
    * Follows the structures' versions (one model write): a structure gone leaves the selection, its additions and its
    * history entries (EC-273); a new version keeps its atoms by unit where every unit is there again (the same model
@@ -678,6 +714,8 @@ export class StructSelectionModel {
     const last = this.#last.value;
     const lastGone = !!last && (!!sels || this.#options.structure(last.ref) !== last.loci.structure);
     if (!sels && !nodes && !additionsChanged && !previousChanged && !lastGone) return false;
+    const held = this.#held;
+    const ours = held && this.#sels.value === held.sels && this.#nodes.value === held.nodes ? held : undefined;
     batch(() => {
       if (sels) this.#sels.set(sels);
       if (nodes) {
@@ -687,6 +725,10 @@ export class StructSelectionModel {
       if (additionsChanged) this.#additions.set(additions);
       if (previousChanged) this.#previous.set(previous);
       if (lastGone) this.#last.set(undefined);
+      if (ours) {
+        ours.sels = this.#sels.value;
+        ours.nodes = this.#nodes.value;
+      }
     });
     return true;
   }

@@ -17,7 +17,7 @@ import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form'
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { For, on, onCleanup, Show } from '@molstar/ui/dom';
+import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
@@ -204,7 +204,7 @@ function NodeView(props: {
                 value={i.theme}
                 onChange={(t) => i.setTheme(t)}
                 // the Uniform tile painted with its color; picked, a press opens its picker (ui's Swatches `color`)
-                color={{ value: i.uniform, onChange: (c) => i.setUniform(c) }}
+                color={{ value: i.uniform, onChange: (c) => i.setUniform(c), gesture: i.press }}
               />
             </div>
           ) : (
@@ -234,42 +234,9 @@ function NodeView(props: {
   ) : null;
   // the forms' rows edit by transactions of their own (params §2–4: a slider's drag one step, a held row never
   // overwritten); what comes from elsewhere loads in place at once (no whole-form hold)
-  // a press on what is no form row (the swatches' picker, a volume's histogram) is a gesture until its release: it
-  // begins before the press reaches its control (capture: a histogram's drag runs at the press itself); its
-  // end is heard on capture too (a control that stops the release still ends it) and taken after the release's own
-  // handlers, a task later (the drag's last run, where it was let go, is the gesture's)
-  // a second pointer down while a press is open ends the open one first (`beginGesture`), its listeners dropped; a
-  // press ends at its own pointer's release only
-  let release: (() => void) | undefined;
-  let open: string | undefined;
-  // unmounted mid-press: its listeners go and its press is put back (the inspector's dispose cancels it too)
-  onCleanup(() => {
-    release?.();
-    if (open) i.endGesture(true, open);
-  });
-  const begin = (down: PointerEvent) => {
-    release?.();
-    const gesture = i.beginGesture();
-    open = gesture;
-    const end = (e: PointerEvent) => {
-      if (e.pointerId !== down.pointerId) return;
-      release?.();
-      // a pointercancel puts the press's edits back (params §4)
-      setTimeout(() => {
-        if (open === gesture) open = undefined;
-        i.endGesture(e.type === 'pointercancel', gesture);
-      }, 0);
-    };
-    release = () => {
-      window.removeEventListener('pointerup', end, true);
-      window.removeEventListener('pointercancel', end, true);
-      release = undefined;
-    };
-    window.addEventListener('pointerup', end, true);
-    window.addEventListener('pointercancel', end, true);
-  };
+  // (the swatches' picker, a volume's histogram and curve are fields of their own: field §3)
   const edits = (
-    <div style="display: grid;" ref={(el: HTMLElement) => on(el, 'pointerdown', begin, { capture: true })}>
+    <div style="display: grid;">
       {quick}
       <VolumeSection i={i} tree={props.tree} run={props.run} />
       <ParticleSection i={i} plugin={ctx.plugin} run={props.run} />

@@ -9,9 +9,12 @@
 import { derive } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import { ColorNames } from '@molstar/core/util/color/names';
-import { activeElement, bind, drag, type MaybeReactive, setAttr, setStyle, watch } from '../../dom/index.js';
+import { activeElement, type MaybeReactive, setAttr, setStyle, watch } from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { radioGroup } from '../choices/radio-group.js';
+import { escapeDraft } from '../field/draft.js';
+import { editDrag, fieldEdit } from '../field/field-edit.js';
+import { type DraggedFieldProps, SeveralText, showSeveral } from '../field/slider.js';
 import { classes } from './_generated/color-picker.module.css.js';
 
 /** The palette's hues (vivid; their lighter and darker weights are the row under them, `colorWeights`). */
@@ -165,10 +168,14 @@ function placeOf(c: number): { greys: boolean; x: number; y: number } {
   return { greys: false, x: h / 6, y: Math.max(0, Math.min(1, y)) };
 }
 
+/** What its field takes. */
+const OwnWords = { placeholder: 'r, g, b · #hex · rgb() · name', tip: 'r, g, b; hex, rgb(), hsl() or a name' };
+
 const WeightIndices: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
-export interface ColorPickerProps {
+export interface ColorPickerProps extends Omit<DraggedFieldProps, 'unit'> {
   value: MaybeReactive<number>;
+  /** Told the new color: once a frame while the palette is dragged across. */
   onChange(color: number): void;
 }
 
@@ -177,42 +184,54 @@ export interface ColorPickerProps {
  * up, darker down; greys under it) to click or drag across, the palette's hues, the current color marked; then, in two
  * steps, the weights of the color picked (lighter to darker; picking one keeps the row, so it can be walked); a field
  * that takes a color in most ways people write one (`parseColor`), applied on Enter or when left, and shows it as
- * decimal channels. Each row of swatches is a radio group (`radioGroup`): one Tab stop, the arrows move and pick.
+ * decimal channels. Each row of swatches is a radio group (`radioGroup`): one Tab stop, the arrows move and pick. A drag
+ * is one edit, every other pick one of its own (field §3).
  */
 export function ColorPicker(props: ColorPickerProps) {
   const value = held(props.value, 0);
+  const several = held(props.several, false);
   const place = derive(value, placeOf);
+  const edit = fieldEdit<number | undefined>({
+    value: () => (several.value ? undefined : value.value),
+    set: (c) => c !== undefined && props.onChange(c),
+    ...(props.gesture ? { gesture: props.gesture } : {}),
+  });
+  const pick = (c: number) => void edit.change(c);
   let input: HTMLInputElement | undefined;
   // The color the weights are of: every pick but a weight's (and any change from outside) moves it. A weight picked is
   // remembered, so the row stays while the value is that weight, whenever the host applies it (at once or later).
   const base = state(0);
   let pickedWeight: number | undefined;
   const weights = derive(base, colorWeights);
-  bind(value, (v) => {
+  const heldText = () => (several.value ? '' : colorToRgb(value.value));
+  watch([value, several], () => {
+    const v = value.value;
     if (v !== pickedWeight) {
       pickedWeight = undefined;
       base.set(v);
     }
     // Not under the caret: what is being typed stays as typed until it is left (then it is written out again).
-    if (input && activeElement(input) !== input) input.value = colorToRgb(v);
+    if (!input) return;
+    if (activeElement(input) !== input) input.value = heldText();
+    showSeveral(input, !!several.value, props.severalText ?? SeveralText, OwnWords);
   });
 
-  // Click or drag across the field or the greys (`drag`, dom §6: attached once, the pointer captured, so a drag can
-  // leave the strip).
-  const strip = (pick: (x: number, y: number) => number) => (el: HTMLElement) => {
-    const at = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      props.onChange(pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height));
-    };
-    drag(el, {
-      start(e) {
-        if (e.button !== 0) return undefined;
-        at(e);
-        return true;
+  // Click or drag across the field or the greys (`editDrag`, field §3: the pointer captured, so a drag can leave the
+  // strip).
+  const strip = (color: (x: number, y: number) => number) => (el: HTMLElement) =>
+    editDrag<true>(
+      el,
+      edit,
+      {
+        start: () => {
+          // what is typed is left first: its color is an edit of its own
+          if (input && activeElement(input) === input) commit(input);
+          return true;
+        },
+        move: (_, at) => pick(color(at.x, 1 - at.y)),
       },
-      move: at,
-    });
-  };
+      { snap: true },
+    );
   // Snapping at the ends: black and white exactly.
   const grey = (x: number) => {
     const v = x < 0.03 ? 0 : x > 0.97 ? 255 : byte(x * 255);
@@ -223,19 +242,20 @@ export function ColorPicker(props: ColorPickerProps) {
   const greysMarker = (<span class={classes.marker} style="top: 50%" />) as HTMLElement;
   const preview = (<span class={classes.preview} />) as HTMLElement;
   // The markers and the preview: one watch for the place and the color.
-  watch([place, value], () => {
+  watch([place, value, several], () => {
     const p = place.value;
-    fieldMarker.hidden = p.greys;
-    greysMarker.hidden = !p.greys;
+    const no = !!several.value;
+    fieldMarker.hidden = no || p.greys;
+    greysMarker.hidden = no || !p.greys;
     const marker = p.greys ? greysMarker : fieldMarker;
     setStyle(marker, 'left', `${p.x * 100}%`);
     if (!p.greys) setStyle(marker, 'top', `${p.y * 100}%`);
-    setStyle(preview, 'background', colorToHex(value.value));
-    setAttr(preview, 'data-tone', toneOf(value.value));
+    setStyle(preview, 'background', no ? null : colorToHex(value.value));
+    setAttr(preview, 'data-tone', no ? 'edge' : toneOf(value.value));
   });
 
   // The palette: a radio group over the value (`radioGroup`: one selector, so a change rewrites two swatches, not all).
-  const pickPalette = (i: number) => props.onChange(ColorPalette[i]);
+  const pickPalette = (i: number) => pick(ColorPalette[i]);
   const paletteSwatches = ColorPalette.map(
     (c, i) =>
       (
@@ -254,14 +274,14 @@ export function ColorPicker(props: ColorPickerProps) {
     keys: ColorPalette,
     buttons: paletteSwatches,
     disabled: () => false,
-    active: value,
+    active: derive([value, several], (v, no) => (no ? undefined : v)),
     pick: pickPalette,
   });
 
   // The weights all change together with the base: one watch writes the row; a radio group over the weight's index.
   const pickWeight = (i: number) => {
     pickedWeight = weights.value[i];
-    props.onChange(pickedWeight);
+    pick(pickedWeight);
   };
   const weightSwatches = WeightIndices.map(
     (i) => (<button type="button" role="radio" class={classes.swatch} onClick={() => pickWeight(i)} />) as HTMLElement,
@@ -279,8 +299,8 @@ export function ColorPicker(props: ColorPickerProps) {
     keys: WeightIndices,
     buttons: weightSwatches,
     disabled: () => false,
-    active: derive([weights, value], (w, v) => {
-      const i = w.indexOf(v);
+    active: derive([weights, value, several], (w, v, no) => {
+      const i = no ? -1 : w.indexOf(v);
       return i < 0 ? undefined : i;
     }),
     pick: pickWeight,
@@ -288,12 +308,14 @@ export function ColorPicker(props: ColorPickerProps) {
 
   // The field's text, applied on Enter or when left (not per keystroke: `25` on its way to `255` is a color too).
   let edited = false;
+  let draft: ReturnType<typeof escapeDraft> | undefined;
   const commit = (el: HTMLInputElement) => {
     const c = edited ? parseColor(el.value) : undefined;
     edited = false;
-    if (c !== undefined && c !== value.value) props.onChange(c);
+    if (c !== undefined) pick(c);
     // Written out as channels: what was applied (the host may apply it later), or, not a color, the current one.
-    el.value = colorToRgb(c ?? value.value);
+    el.value = c === undefined ? heldText() : colorToRgb(c);
+    draft?.claim();
   };
 
   return (
@@ -325,13 +347,15 @@ export function ColorPicker(props: ColorPickerProps) {
         <input
           ref={(el: HTMLInputElement) => {
             input = el;
-            el.value = colorToRgb(value.value);
+            el.value = heldText();
+            showSeveral(el, !!several.value, props.severalText ?? SeveralText, OwnWords);
+            draft = escapeDraft(el, heldText, () => {
+              edited = false;
+            });
           }}
           type="text"
           class={classes.text}
           aria-label="Color"
-          placeholder="r, g, b · #hex · rgb() · name"
-          data-tip="r, g, b; hex, rgb(), hsl() or a name"
           spellcheck={false}
           onInput={() => {
             edited = true;

@@ -28,9 +28,7 @@ import {
   controlClass,
   type Histogram,
   HistogramPlot,
-  keySteps,
   PlotHeader,
-  plotGesture,
   statsState,
   UnitSwitch,
   type ValueAxis,
@@ -40,6 +38,8 @@ import {
   valueAxis,
   valueUnits,
 } from '../histogram/histogram.js';
+import type { FieldGesture } from '../field/field-binding.js';
+import { editDrag, endKey, fieldEdit } from '../field/field-edit.js';
 import { Icon } from '../icon/icon.js';
 import { Popover } from '../popover/popover.js';
 import { classes } from './_generated/transfer-function.module.css.js';
@@ -100,8 +100,12 @@ export interface TransferFunctionProps<Unit extends string = string> extends Val
   palettes?: readonly TransferPalette[];
   /** The points changed (pointer rate: once a frame while dragged; a key; a color picked). */
   onChange(points: readonly TransferPoint[]): void;
-  /** The end of a gesture (a drag let go, a key released, the color closed, a preset): the changes are one step. */
-  onCommit?(): void;
+  /**
+   * The host's edit (field §3): each change comes between its `begin` and its `commit` (a drag let go, a key released, a
+   * color, a preset: one step) or its `cancel` (Escape, a lost pointer, the control gone), which is the host's to undo.
+   * None: a cancel tells `onChange` the points before.
+   */
+  gesture?: FieldGesture;
 }
 
 /** The bottom of a log plot (this fraction of its height) is opacity zero. */
@@ -196,7 +200,8 @@ const alphaText = (a: number) => (a === 0 ? '0' : a < 0.01 ? a.toPrecision(2) : 
  * the plot adds one there (in the color the curve has there) and drags it; a double click removes one, as do Delete
  * and the color popover's Remove (two stay). A point is focusable (a slider: its value in the unit, its opacity): the
  * arrows move it (left and right along the axis, up and down in opacity; Shift: further), Enter opens its color.
- * Model-free: the points come in as data (a state the caller sets from `onChange`), the end of a gesture `onCommit`.
+ * Model-free: the points come in as data (a state the caller sets from `onChange`), a drag or a held key one edit of the
+ * host's `gesture` (field §3).
  */
 export function TransferFunction<Unit extends string = string>(props: TransferFunctionProps<Unit>) {
   const stats = statsState(props.stats);
@@ -211,8 +216,15 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
   const points = held<readonly TransferPoint[]>(props.points, []);
   const histogram = held<Histogram | undefined>(props.histogram, undefined);
   const title = props.title ?? 'Transfer function';
-  const commit = () => props.onCommit?.();
-  const change = (p: readonly TransferPoint[]) => props.onChange(p);
+  const edit = fieldEdit<readonly TransferPoint[]>({
+    value: () => points.value,
+    set: (list) => props.onChange(list),
+    ...(props.gesture ? { gesture: props.gesture } : {}),
+  });
+  const change = (list: readonly TransferPoint[]) => void edit.change(list);
+  // What was given out last: a point just added is dragged even when the caller applies `onChange` later, and never a
+  // neighbour that is still at that index in the points shown.
+  const latest = () => edit.value();
 
   // The opacity axis.
   const logMin = props.logMin;
@@ -252,33 +264,25 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
     return derive(points, (l) => (last = l[i] ?? last));
   };
 
-  /**
-   * A point moved to (x, alpha), kept between its neighbours, in `base` (a gesture's own list: what it last gave out,
-   * whether or not the caller has applied it yet) or the points shown. Returns the list given out.
-   */
-  const moveTo = (i: number, x: number, alpha: number, base: readonly TransferPoint[] = points.value) => {
-    const list = [...base];
-    if (!list[i]) return base;
+  /** A point moved to (x, alpha), kept between its neighbours. */
+  const moveTo = (i: number, x: number, alpha: number) => {
+    const list = [...latest()];
+    if (!list[i]) return;
     const lo = i > 0 ? list[i - 1].x + Gap * axis.span : stats.min;
     const hi = i < list.length - 1 ? list[i + 1].x - Gap * axis.span : stats.max;
     list[i] = { ...list[i], x: clamp(x, lo, hi), alpha: clamp(alpha, 0, 1) };
     change(list);
-    return list;
   };
   const remove = (i: number) => {
-    const list = [...points.value];
+    const list = [...latest()];
     // A curve keeps two points at least.
     if (list.length <= 2 || !list[i]) return;
     list.splice(i, 1);
     if (editing.value !== undefined) editing.set(undefined);
     change(list);
-    commit();
   };
 
-  // ---- Points dragged on the plot (the shared plot gesture: once a frame, the plot's box read at each step) ----
-  // The gesture keeps its own list (what it last gave out): a point it added is dragged even when the caller applies
-  // `onChange` later (its own state commit), and never a neighbour that is still at that index in the points shown.
-  let working: readonly TransferPoint[] | undefined;
+  // ---- Points dragged on the plot (`editDrag`: once a frame, the plot's box read at each step) ----
   let lastPress: { index: number; time: number } | undefined;
   const pressedTwice = (index: number) => {
     const now = performance.now();
@@ -287,7 +291,7 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
     return twice;
   };
   const plotDrag = (el: HTMLElement) =>
-    plotGesture<number>(el, {
+    editDrag<{ index: number; added: boolean }>(el, edit, {
       start: (e, at) => {
         const hit = (e.target as Element).closest?.<HTMLElement>('[data-point]')?.dataset.point;
         let index: number;
@@ -297,32 +301,30 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
             remove(index);
             return undefined;
           }
-          working = points.value;
         } else {
+          index = points.value.findIndex((q) => q.x > axis.valueAt(at.x));
+          if (index < 0) index = points.value.length;
+        }
+        // the point takes the focus itself
+        e.preventDefault();
+        return { index, added: hit === undefined };
+      },
+      begun: ({ index, added }, at) => {
+        if (added) {
           // A new point where it was pressed, in the color the curve has there, then dragged from there.
           const x = axis.valueAt(at.x);
-          const list = [...points.value];
-          index = list.findIndex((q) => q.x > x);
-          if (index < 0) index = list.length;
+          const list = [...latest()];
           list.splice(index, 0, { x, alpha: alphaAt(clamp(at.y, 0, 1)), color: transferColorAt(list, x) });
           change(list);
-          working = list;
         }
         markers[index]?.focus({ preventScroll: true });
-        return index;
       },
-      move: (i, at) => {
-        working = moveTo(i, axis.valueAt(at.x), alphaAt(clamp(at.y, 0, 1)), working);
-      },
-      end: () => {
-        working = undefined;
-        commit();
-      },
+      move: ({ index }, at) => moveTo(index, axis.valueAt(at.x), alphaAt(clamp(at.y, 0, 1))),
     });
 
-  const keys = keySteps(commit);
+  const keyUp = endKey(edit);
   const onPointKey = (i: number) => (e: KeyboardEvent) => {
-    const p = points.value[i];
+    const p = latest()[i];
     if (!p || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
@@ -353,7 +355,7 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
               : undefined;
     if (!next) return;
     e.preventDefault();
-    keys.stepped();
+    edit.begin('key');
     moveTo(i, next[0], next[1]);
   };
   // What a point's keys do (a slider in two directions): said once, for every point.
@@ -405,7 +407,8 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
         aria-label={`Point ${i + 1}`}
         aria-describedby={keysHelp}
         onKeyDown={onPointKey(i)}
-        onKeyUp={keys.up}
+        onKeyUp={keyUp}
+        onBlur={() => keyUp()}
       />
     ) as HTMLElement;
     markers[i] = el;
@@ -463,7 +466,6 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
               }),
               onPick: (p) => {
                 change(presetPoints(p, points.value));
-                commit();
               },
             })
           : null}
@@ -517,8 +519,9 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
               const list = [...points.value];
               if (!list[i]) return;
               list[i] = { ...list[i], color };
-              change(list);
+              props.onChange(list);
             }}
+            gesture={props.gesture}
             onRemove={() => {
               // The focus to a neighbour's handle: the one before; for the first, its own (handles are by place: it
               // shows the next point once this one goes).
@@ -527,7 +530,6 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
             }}
             onClose={(refocus) => {
               editing.set(undefined);
-              commit();
               if (refocus) handles[i]?.focus();
             }}
           />
@@ -552,7 +554,6 @@ function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> &
                     onClick={() => {
                       palettesOpen.set(false);
                       change(applyPalette(points.value, p, axis));
-                      commit();
                     }}
                   >
                     <span class={classes.swatches} aria-hidden="true">
@@ -579,13 +580,14 @@ function PointColor(props: {
   label: ReadonlyState<string>;
   canRemove: ReadonlyState<boolean>;
   onColor(color: number): void;
+  gesture: FieldGesture | undefined;
   onRemove(): void;
   onClose(refocus?: boolean): void;
 }) {
   return (
     <Popover anchor={props.anchor} align="start" title={props.label} onClose={props.onClose}>
       <div class={classes.panel}>
-        <ColorPicker value={derive(props.point, (p) => p.color)} onChange={props.onColor} />
+        <ColorPicker value={derive(props.point, (p) => p.color)} onChange={props.onColor} gesture={props.gesture} />
         <div class={classes.foot}>
           <Button
             variant="ghost"

@@ -24,7 +24,15 @@ const items: LayerItem[] = [
 function setup(list: readonly LayerItem[] = items) {
   const calls: unknown[][] = [];
   const model = new LayerListModel(new State(list), {
-    update: (...a) => calls.push(['update', ...a]),
+    edit: (ref) => {
+      calls.push(['edit', ref]);
+      return {
+        phase: 'open',
+        update: (v: unknown) => calls.push(['update', ref, v]),
+        commit: () => calls.push(['commit', ref]),
+        cancel: () => calls.push(['cancel', ref]),
+      };
+    },
     move: (...a) => calls.push(['move', ...a]),
     remove: (...a) => calls.push(['remove', ...a]),
     clear: () => calls.push(['clear']),
@@ -51,36 +59,34 @@ describe('layer words and editors', () => {
 });
 
 describe('LayerListModel', () => {
-  it('a pick or an amount is an update of the layer; amounts are held to 0..1', () => {
+  it('an edit of a value is one transaction from its first change to its end; amounts are held to 0..1', () => {
     const { model, calls } = setup();
-    model.setColor('a/l1', 0xff0000);
-    model.setAmount('b/l1', 1.5);
+    const edit = model.edit('b/l1');
+    edit.gesture.begin();
+    // a press alone opens nothing
+    expect(calls).toEqual([]);
+    edit.setAmount(0.1);
+    edit.setAmount(1.5);
+    edit.gesture.commit();
     expect(calls).toEqual([
-      ['update', 'a/l1', 0xff0000, undefined],
-      ['update', 'b/l1', 1, undefined],
+      ['edit', 'b/l1'],
+      ['update', 'b/l1', 0.1],
+      ['update', 'b/l1', 1],
+      ['commit', 'b/l1'],
     ]);
-  });
-
-  it('a gesture: the updates between begin and end share one text, a later one another, none outside', () => {
-    const { model, calls } = setup();
-    model.beginGesture();
-    model.setAmount('b/l1', 0.1);
-    model.setAmount('b/l1', 0.2);
-    model.endGesture();
-    model.setAmount('b/l1', 0.3);
-    model.beginGesture();
-    model.setAmount('b/l1', 0.4);
-    const g = calls.map((c) => c[3]);
-    expect(typeof g[0]).toBe('string');
-    expect(g[1]).toBe(g[0]);
-    expect(g[2]).toBeUndefined();
-    expect(g[3]).not.toBe(g[0]);
+    calls.length = 0;
+    edit.gesture.begin();
+    edit.setAmount(0.4);
+    edit.gesture.cancel();
+    expect(calls.map((c) => c[0])).toEqual(['edit', 'update', 'cancel']);
   });
 
   it('a material part keeps the others', () => {
     const { model, calls } = setup();
-    model.setMaterial('a/l3', 'roughness', 0.9);
-    expect(calls).toEqual([['update', 'a/l3', { metalness: 0.1, roughness: 0.9, bumpiness: 0 }, undefined]]);
+    const edit = model.edit('a/l3');
+    edit.gesture.begin();
+    edit.setMaterial('roughness', 0.9);
+    expect(calls.at(-1)).toEqual(['update', 'a/l3', { metalness: 0.1, roughness: 0.9, bumpiness: 0 }]);
   });
 
   it('a drop is the place among its group’s layers; a drop in its own place runs nothing', () => {

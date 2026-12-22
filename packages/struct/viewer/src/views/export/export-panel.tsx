@@ -22,7 +22,7 @@ import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { segmentedFits } from '@molstar/ui/components/segmented/fits';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { type Child, domView, effect, onActive, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, effect, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
 import { ViewHost } from '@molstar/ui/shell/view-frame';
@@ -30,7 +30,8 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { ExportOutputContext, StructViewContext } from '../../spec.js';
 import { ViewerRoot } from '../../root.js';
-import { Choice } from '../field-row.js';
+import { FactList, FactRow } from '@molstar/ui/components/field/fact-row';
+import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { browserPorts } from './browser-ports.js';
 import {
   type CropBox,
@@ -120,24 +121,8 @@ defineStyles(
   ${R} [data-export-crop-controls] > [data-export-spacer] {
     flex: 1;
   }
-  ${R} [data-export-camera] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--msui-space-1) var(--msui-space-3);
-    margin: 0;
-    padding-inline: var(--msui-inner);
-    font-size: var(--msui-text-sm);
-  }
-  ${R} [data-export-camera] dt {
-    color: var(--msui-text-muted);
-  }
   ${R} [data-export-camera] dd {
-    margin: 0;
-    min-width: 0;
-    overflow: hidden;
     font-family: var(--msui-font-mono);
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
   ${R} [data-export-copy-fallback] {
     display: grid;
@@ -365,7 +350,13 @@ function OutputSwitch(props: { options: readonly (readonly [string, string])[]; 
     <Segmented options={options} value={props.value} aria-label="Output" />
   ) : (
     <FormGroup>
-      <Choice label="Output" options={props.options} value={props.value} onChange={(v) => props.value.set(v)} />
+      <ChoiceRow
+        inset
+        label="Output"
+        options={props.options}
+        value={props.value}
+        onChange={(v) => props.value.set(v)}
+      />
     </FormGroup>
   );
 }
@@ -450,20 +441,11 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
   return (
     <ViewStack>
       {facts ? (
-        <dl data-export-camera="">
-          {/* a render function, not made nodes: fragments are emptied by the first insert, and a view paused and
-              resumed (another tab, then Export again) draws its reactive children again */}
-          {derive(
-            facts,
-            (f) => () =>
-              f.rows.map(([k, v]) => (
-                <>
-                  <dt>{k}</dt>
-                  <dd data-tip-overflow="">{v}</dd>
-                </>
-              )),
-          )}
-        </dl>
+        <FactList data={{ 'export-camera': '' }}>
+          <For each={derive(facts, (f) => f.rows)} by={([k]) => k}>
+            {([k]) => <FactRow label={k} value={derive(facts, (f) => f.rows.find((r) => r[0] === k)?.[1] ?? '')} />}
+          </For>
+        </FactList>
       ) : null}
       <div data-export-camera-actions="">
         <Button size="sm" onClick={() => facts && void files.copyCamera(facts.value.mvs).then(props.say)}>

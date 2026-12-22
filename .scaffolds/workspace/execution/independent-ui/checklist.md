@@ -17,7 +17,7 @@ Stage 2: remove, move, one way
 Stage 3: small parts right
 - [ ] **THEME** (normal) item 5: theme and tokens for a drawing; Seq\*'s colours
 - [ ] **CMD** (core) item 7: the command core
-- [ ] **FIELDS** (core) item 6: one form row, one drag for every field
+- [x] **FIELDS** (core) item 6: one form row, one drag for every field
 - [ ] **DOORS** (normal) item 8: one icon alone, `sideEffects`, commands without `ParamDefinition`, no barrels
 - [ ] **INPUT** (normal) item 9: the pointer rested, the last input a key; a viewer's keys
 

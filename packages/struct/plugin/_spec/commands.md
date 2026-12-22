@@ -364,7 +364,10 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 - **Gestures coalesce** (EC-134): runs with the same `gesture` and the definition's `coalesce` key are one step, its
   checkpoint taken at the first (an open history group keyed by both); ui's `endGesture` closes it (the runner's
   `endGesture`, a transaction's commit), told `committed` once then; another run closes it too. A discarded gesture (a
-  cancelled drag, its runs put back) is no step and tells nothing. A command a transaction sends coalesces.
+  cancelled drag, its runs put back) is no step and tells nothing; what of the view its runs took by making a structure
+  again (the selection, the focus: view state, in no checkpoint) is held by reference before the first run of a
+  `reshapesScene` command and given back (`CheckpointLevel.hold`), unless somebody changed it meanwhile. A command a
+  transaction sends coalesces.
 - **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`; `0`, before
   every step: History's Start), effect `history`. Refusals are `blocked` from `when` with their code:
   `struct.history.nothing-to-undo`, `…nothing-to-redo`, `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a
@@ -405,9 +408,10 @@ Joined groups (a lane command composing others) are part of their run's step.
 The engine's data tree, held as its immutable value (persistent: it shares structure with the later trees, so holding it
 costs only what changed since; restoring it is one engine update that rebuilds only the cells that differ, as the
 engine's transaction does), and each checkpoint level's saved state (`CheckpointLevel`: `id`, `revision`, `checkpoint`,
-`restore`; a feature adds one through `ctx.checkpoint.add`). Its size estimate is the tree's cells × 90 bytes (the
-engine's snapshot of 10,000 cells retained 0.86 MB). Why not the engine's JSON snapshot: it costs time and heap per step
-for what the persistent tree already holds.
+`restore`, and `hold` for the view state a cancelled gesture gives back; a feature adds one through
+`ctx.checkpoint.add`). Its size estimate is the tree's cells × 90 bytes (the engine's snapshot of 10,000 cells retained
+0.86 MB). Why not the engine's JSON snapshot: it costs time and heap per step for what the persistent tree already
+holds.
 
 ## Keys
 

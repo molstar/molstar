@@ -41,6 +41,7 @@ export const Density: StoryObj = {
       ]);
       const unit = state<LevelUnit>('sigma');
       const commits = state(0);
+      let before = levels.value;
       return (
         <div ref={(el: HTMLElement) => onCleanup(installTooltips(el))} class="msui-surface" style={panel}>
           <IsoLevelControl
@@ -49,7 +50,11 @@ export const Density: StoryObj = {
             levels={levels}
             unit={unit}
             onChange={(id, value) => levels.set(levels.value.map((l) => (l.id === id ? { ...l, value } : l)))}
-            onCommit={() => commits.set(commits.value + 1)}
+            gesture={{
+              begin: () => (before = levels.value),
+              commit: () => commits.set(commits.value + 1),
+              cancel: () => levels.set(before),
+            }}
           />
           <div class="msui-form">
             <span class="msui-label">Iso value</span>

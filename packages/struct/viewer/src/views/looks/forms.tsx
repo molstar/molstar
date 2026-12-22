@@ -134,7 +134,7 @@ export const AddLayerForm: CommandFormView = {
     const labels = derive(scene.roots, (roots) => sceneDisplayLabels(roots));
     const label = (ref: Ref) => labels.value.get(ref) ?? scene.get(ref)?.label ?? ref;
     const list = new StructLayerList(plugin, scene.current, label, {
-      run: (id, args, gesture) => props.manager.run(id, args, gesture ? { gesture } : {}),
+      run: (id, args) => props.manager.run(id, args),
       clear: (structures) =>
         props.manager.group('Clear the style layers', async (scope) => {
           for (const structure of structures) {

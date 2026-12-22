@@ -101,6 +101,23 @@
   grid-column: 2;
 }
 
+/* Facts (`FactList`): rows on a form's columns, their values text. */
+.facts {
+  row-gap: 0;
+  margin: 0;
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+}
+
+.row > .fact {
+  grid-column: 2;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* The label: at least the label token wide, one line (styles §2: the column fits it; past the cap its text fades, its
    full text in its tooltip, `data-tip-overflow`). A level (--msui-form-level, set by a nested block) indents it by
    --msui-form-indent inside the same column. */
@@ -217,10 +234,20 @@
     grid-template-columns: minmax(0, 1fr) 48px auto;
     column-gap: var(--msui-space-1);
   }
+
+  /* the track alone, its number said elsewhere (a row's words): the whole width */
+  &[data-plain] {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .range {
+      width: 100%;
+      margin: 0;
+    }
+  }
 }
 
 @container (width < 100px) {
-  .slider > .range {
+  .slider:not([data-plain]) > .range {
     display: none;
   }
 
@@ -307,10 +334,145 @@
     background: var(--msui-text-muted);
   }
 
+  /* Of several values (field §4) no knob: a press on the track sets one for all. */
+  &[data-several]:not(:active)::-webkit-slider-thumb {
+    opacity: 0;
+  }
+
+  &[data-several]:not(:active)::-moz-range-thumb {
+    opacity: 0;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: 2px;
     border-radius: var(--msui-radius-sm);
+  }
+}
+
+/* Interval: one track, its chosen span filled, two knobs; the range in a box at the end (as a slider's number). */
+.interval {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: var(--msui-space-2);
+  width: 100%;
+
+  &[data-unit] {
+    grid-template-columns: minmax(0, 1fr) 72px auto;
+    column-gap: var(--msui-space-1);
+  }
+}
+
+.intervalTrack {
+  position: relative;
+  height: var(--msui-control-height);
+  margin-inline-start: var(--msui-control-inset);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 4px;
+    translate: 0 -50%;
+    border-radius: var(--msui-radius-sm);
+    background: linear-gradient(
+      90deg,
+      var(--msui-control-active) var(--msui-interval-from),
+      color-mix(in oklab, var(--msui-text-muted), transparent 45%) var(--msui-interval-from) var(--msui-interval-to),
+      var(--msui-control-active) var(--msui-interval-to)
+    );
+  }
+}
+
+/* Two native ranges on one track: only their knobs take the pointer. */
+.knob {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: none;
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    background: transparent;
+  }
+
+  &::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--msui-text-muted);
+    appearance: none;
+    -webkit-appearance: none;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  &::-moz-range-track {
+    background: transparent;
+  }
+
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--msui-text-muted);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: 2px;
+  }
+}
+
+.intervalValue {
+  height: var(--msui-control-height);
+  padding: 0 var(--msui-control-inset);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-control);
+  color: var(--msui-text);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--msui-control-height);
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* Of several values (field §4) no end is shown: the knobs hollow, at the track's ends, to take one from. */
+.intervalTrack[data-several] > .knob {
+  &::-webkit-slider-thumb {
+    background: var(--msui-surface);
+    box-shadow: inset 0 0 0 1px var(--msui-text-muted);
+  }
+
+  &::-moz-range-thumb {
+    background: var(--msui-surface);
+    box-shadow: inset 0 0 0 1px var(--msui-text-muted);
+  }
+}
+
+/* An interval without both bounds: its two ends as number fields, side by side. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--msui-space-1);
+  width: 100%;
+
+  &[data-unit] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
 }
 

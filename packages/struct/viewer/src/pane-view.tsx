@@ -19,7 +19,7 @@ import { domView, getScope, onCleanup, Show, type ViewRenderer } from '@molstar/
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { mountPlace } from './places.js';
 import type { StagePanePart, StructViewContext } from './spec.js';
-import { Choice } from './views/field-row.js';
+import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 
 /** What the chrome reads of the panes: the open list, the parts' names, a command run, a part's view context. */
 export interface PaneChromeHost {
@@ -74,7 +74,8 @@ export function paneBody(host: PaneChromeHost, p: StagePanePart): ViewRenderer<S
             ) : (
               <div data-struct-pane-tabs="">
                 <FormGroup>
-                  <Choice
+                  <ChoiceRow
+                    inset
                     label="Plot"
                     options={options.map((o) => [o.value, o.label] as const)}
                     // read-only: this body's own pane while it is open; a pick runs `view.open`, whose body shows

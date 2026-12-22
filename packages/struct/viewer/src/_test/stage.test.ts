@@ -193,7 +193,7 @@ describe('the stage and its chrome', () => {
     type T = { id: string; label: string; cancellable: boolean; started: number; holds?: boolean; progress?: unknown };
     const tasks = new State<T[]>([]);
     const fake = {
-      events: { command: new Subject() },
+      events: { command: new Subject(), history: new Subject() },
       commands: { get: () => undefined, run: vi.fn(), outcomes: new Subject() },
       config: { reporting: { tasks: { showAfterMs: 500 } } },
       models: { tasks: { list: tasks, cancel } },

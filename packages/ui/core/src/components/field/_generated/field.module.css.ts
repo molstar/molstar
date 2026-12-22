@@ -10,6 +10,8 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'control': 'msui-field-control',
+  'fact': 'msui-field-fact',
+  'facts': 'msui-field-facts',
   'field': 'msui-field-field',
   'fieldError': 'msui-field-fieldError',
   'fieldNote': 'msui-field-fieldNote',
@@ -17,11 +19,16 @@ export const classes = {
   'form': 'msui-field-form',
   'group': 'msui-field-group',
   'input': 'msui-field-input',
+  'interval': 'msui-field-interval',
+  'intervalTrack': 'msui-field-intervalTrack',
+  'intervalValue': 'msui-field-intervalValue',
+  'knob': 'msui-field-knob',
   'label': 'msui-field-label',
   'labelText': 'msui-field-labelText',
   'number': 'msui-field-number',
   'numberWithUnit': 'msui-field-numberWithUnit',
   'numeric': 'msui-field-numeric',
+  'pair': 'msui-field-pair',
   'part': 'msui-field-part',
   'range': 'msui-field-range',
   'row': 'msui-field-row',
@@ -105,6 +112,22 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
 
 .msui-field-row > .msui-field-control {
   grid-column: 2;
+}
+
+.msui-field-facts {
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  row-gap: 0;
+  margin: 0;
+}
+
+.msui-field-row > .msui-field-fact {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  grid-column: 2;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
 }
 
 .msui-field-label {
@@ -199,10 +222,19 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
     column-gap: var(--msui-space-1);
     grid-template-columns: minmax(0, 1fr) 48px auto;
   }
+
+  &[data-plain] {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .msui-field-range {
+      width: 100%;
+      margin: 0;
+    }
+  }
 }
 
 @container (width < 100px) {
-  .msui-field-slider > .msui-field-range {
+  .msui-field-slider:not([data-plain]) > .msui-field-range {
     display: none;
   }
 
@@ -283,10 +315,138 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
     height: 12px;
   }
 
+  &[data-several]:not(:active)::-webkit-slider-thumb {
+    opacity: 0;
+  }
+
+  &[data-several]:not(:active)::-moz-range-thumb {
+    opacity: 0;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: 2px;
     border-radius: var(--msui-radius-sm);
+  }
+}
+
+.msui-field-interval {
+  align-items: center;
+  gap: var(--msui-space-2);
+  grid-template-columns: minmax(0, 1fr) 72px;
+  width: 100%;
+  display: grid;
+
+  &[data-unit] {
+    column-gap: var(--msui-space-1);
+    grid-template-columns: minmax(0, 1fr) 72px auto;
+  }
+}
+
+.msui-field-intervalTrack {
+  height: var(--msui-control-height);
+  margin-inline-start: var(--msui-control-inset);
+  position: relative;
+
+  &:before {
+    content: "";
+    border-radius: var(--msui-radius-sm);
+    background: linear-gradient(90deg,
+      var(--msui-control-active) var(--msui-interval-from),
+      color-mix(in oklab, var(--msui-text-muted), transparent 45%) var(--msui-interval-from) var(--msui-interval-to),
+      var(--msui-control-active) var(--msui-interval-to));
+    height: 4px;
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    translate: 0 -50%;
+  }
+}
+
+.msui-field-knob {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: none;
+  background: none;
+  width: 100%;
+  margin: 0;
+  position: absolute;
+  inset: 0;
+
+  &::-webkit-slider-runnable-track {
+    background: none;
+    height: 4px;
+  }
+
+  &::-webkit-slider-thumb {
+    background: var(--msui-text-muted);
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: auto;
+    cursor: pointer;
+    border-radius: 50%;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+  }
+
+  &::-moz-range-track {
+    background: none;
+  }
+
+  &::-moz-range-thumb {
+    background: var(--msui-text-muted);
+    pointer-events: auto;
+    cursor: pointer;
+    border: 0;
+    border-radius: 50%;
+    width: 12px;
+    height: 12px;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: 2px;
+  }
+}
+
+.msui-field-intervalValue {
+  height: var(--msui-control-height);
+  padding: 0 var(--msui-control-inset);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-control);
+  color: var(--msui-text);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--msui-control-height);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.msui-field-intervalTrack[data-several] > .msui-field-knob {
+  &::-webkit-slider-thumb {
+    background: var(--msui-surface);
+    box-shadow: inset 0 0 0 1px var(--msui-text-muted);
+  }
+
+  &::-moz-range-thumb {
+    background: var(--msui-surface);
+    box-shadow: inset 0 0 0 1px var(--msui-text-muted);
+  }
+}
+
+.msui-field-pair {
+  gap: var(--msui-space-1);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  display: grid;
+
+  &[data-unit] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
 }
 

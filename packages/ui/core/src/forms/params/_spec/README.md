@@ -52,13 +52,13 @@ number field without a params model are the field spec's (field §1, §2), the r
   `load`, a command or a session still take such a value (the command checks it). Why: a label with a reason in it reads
   as another choice, and a reason seen is a step the person can take (video export's Story: add a step).
 
-- **A text field commits on `change`** (blur; Enter in one line): what is typed before is a draft. **A draft owns
-  Escape**: it puts the committed value back and keeps the focus, the field claiming the key while the draft is open
-  (`data-msui-escape="own"`, shell §4), so an overlay or the Escape ladder waits for the next one; with no draft Escape
-  is not the field's (the ladder hears it); mid-composition it is the IME's. The field's own listener (not the runtime's
-  delegated one) takes it, so no listener between the field and the document (an app's Escape order on its root) hears
-  it: one Escape does one thing. Why: an Escape backs out one layer, and a draft is the nearest (an Escape kept the
-  typed text and the focus, and nothing backed out).
+- **A text field commits on `change`** (blur; Enter in one line), a number's too (field §2): what is typed before is a
+  draft. **A draft owns Escape**: it puts the committed value back and keeps the focus, the field claiming the key while
+  the draft is open (`data-msui-escape="own"`, shell §4), so an overlay or the Escape ladder waits for the next one;
+  with no draft Escape is not the field's (the ladder hears it); mid-composition it is the IME's. The field's own
+  listener (not the runtime's delegated one) takes it, so no listener between the field and the document (an app's
+  Escape order on its root) hears it: one Escape does one thing. Why: an Escape backs out one layer, and a draft is the
+  nearest (an Escape kept the typed text and the focus, and nothing backed out).
 
 ## 3. A multi-select: the checklist
 
@@ -106,6 +106,13 @@ number field without a params model are the field spec's (field §1, §2), the r
   `onChange` as before, the hold still kept from press to release. A press whose transaction ended before its release (a
   send refused, Undo) ignores the rest of its sets until the release: a drag's later frames are never edits of their
   own. Why per path: EC-42's hold of a whole form froze the rows beside the one dragged.
+
+- **Without `transactions`** a cancel tells `onChange` the value before the press, or what the owner loaded from
+  elsewhere since; a load after the press's last value is shown at its release. Why: the form says what its owner has.
+- **A form inside a value's edit** (`gesture`: a list item's form, in its list's row): its presses are that edit's, so a
+  slider in an item is one step of the list.
+- **What is slow to make follows its slider all the same**: a live transaction has one send in flight and the latest
+  value next, never a queue; what makes much again waits in its `send` until the drag rests. No form option for it.
 
 ## 5. A form over values held elsewhere
 

@@ -153,10 +153,13 @@ describe('NumberField (outside a params form)', () => {
       return { value, calls, input, draft, key, change };
     }
 
-    it('without `onClear`: nothing committed, the old value back; its Escape is not the field’s', () => {
+    it('without `onClear`: nothing committed, the old value back, at Escape too', () => {
       const f = setup({});
       f.draft('');
-      expect(f.key('Escape').defaultPrevented).toBe(false);
+      f.change();
+      expect([f.calls, f.input.value, f.value.value]).toEqual([[], '2', 2]);
+      f.draft('');
+      expect(f.key('Escape').defaultPrevented).toBe(true);
       f.change();
       expect([f.calls, f.input.value, f.value.value]).toEqual([[], '2', 2]);
     });
@@ -202,17 +205,23 @@ describe('NumberField (outside a params form)', () => {
       expect(back.input.value).toBe('12.0');
     });
 
-    it('Escape puts the value back and tells nothing, the key the field’s while it is empty; disabled, nothing', async () => {
+    it('Escape puts the value back and tells nothing, the key the field’s while it holds a draft; disabled, nothing', async () => {
       const f = setup({}, (v) => v.set(undefined));
       f.draft('');
       expect(f.input.getAttribute('data-msui-escape')).toBe('own');
       expect(f.key('Escape').defaultPrevented).toBe(true);
       f.change();
       expect([f.calls, f.input.value, f.input.hasAttribute('data-msui-escape')]).toEqual([[], '2', false]);
-      // no draft, or a typed number: an overlay's, as before
+      // no draft: an overlay's; a half-typed number or text that is none: the field's
       expect(f.key('Escape').defaultPrevented).toBe(false);
-      f.draft('7');
-      expect(f.key('Escape').defaultPrevented).toBe(false);
+      for (const text of ['7', '1e']) {
+        f.draft(text);
+        expect(f.input.getAttribute('data-msui-escape')).toBe('own');
+        expect(f.key('Escape').defaultPrevented).toBe(true);
+        expect(f.input.value).toBe('2');
+      }
+      f.change();
+      expect(f.calls).toEqual([]);
       // a value set from elsewhere over the draft: the claim goes with it
       f.draft('');
       f.value.set(4);
