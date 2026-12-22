@@ -10,8 +10,11 @@
 // `margin*`, `font*`, `color`: layout, a token's gap and a fixed region's width are allowed); no `--msui-accent` in a
 // view's own style (the components apply it); no hard-coded color in an inline style (hex, `rgb()`, `hsl()`). Inline
 // styles in every form: a string or a template (over lines), an object (`style={{ … }}`), `el.style.*`, `cssText`,
-// `setProperty`; a control made by `document.createElement` counts as raw. Over the viewer's `src` and the Storybook's
-// stories of the built viewer (`_stories/viewer/`). Comments are not read. A line may opt out with `// visual-language-ignore: <why>` on the line before.
+// `setProperty`; a control made by `document.createElement` counts as raw. Over the viewer's `src`, the Storybook's
+// stories of the built viewer (`_stories/viewer/`) and Seq*'s packages (its stories left out). And over every package and
+// app: no `var()` of a `--msui-*` token that nothing sets (with a fallback too, but in `@molstar/ui`, whose own is a
+// knob a host may set). What Seq* still breaches is counted by file and rule in `visual-language-breaches.json`: more
+// fails, and so does fewer, so the counts only shrink. Comments are not read. A line may opt out with `// visual-language-ignore: <why>` on the line before.
 //
 //   node packages/struct/viewer/_lint/visual-language.mjs [files or folders…]   (default: the roots above)
 
@@ -20,8 +23,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-/** The viewer's sources and the Storybook's stories of the built viewer. */
-const DefaultRoots = [path.join(here, '../src'), path.join(here, '../../storybook/src/_stories/viewer')];
+const repo = path.join(here, '../../../..');
+/** The viewer's sources, the Storybook's stories of the built viewer, Seq*'s packages. */
+const DefaultRoots = [
+  path.join(here, '../src'),
+  path.join(here, '../../storybook/src/_stories/viewer'),
+  ...['core', 'viewer', 'ext-rondo', 'examples'].map((p) => path.join(repo, 'packages/seq', p, 'src')),
+];
+/** What draws with the tokens: every package and app but the classic UI (its own look). */
+const TokenRoots = [
+  'packages/ui/core/src',
+  ...['packages/struct', 'packages/seq', 'packages/extensions', 'apps'].flatMap((area) =>
+    fs
+      .readdirSync(path.join(repo, area))
+      .map((p) => `${area}/${p}/src`)
+      .filter((p) => fs.existsSync(path.join(repo, p))),
+  ),
+].map((p) => path.join(repo, p));
 
 const Controls = '(?:input|select|textarea|button)';
 const RawControl = new RegExp(`<${Controls}(?=[\\s>/])`, 'g');
@@ -96,13 +114,13 @@ export function lintSource(src, file = '') {
   return problems.sort((a, b) => a.line - b.line);
 }
 
-/** Every `.ts`/`.tsx` under the roots, tests left out (they plant what they look for). */
-function sources(roots) {
+/** Every `.ts`/`.tsx` (or what `kinds` says) under the roots, tests left out (they plant what they look for). */
+function sources(roots, kinds = /\.tsx?$/) {
   const out = [];
   const walk = (p) => {
     const s = fs.statSync(p);
     if (s.isFile()) {
-      if (/\.tsx?$/.test(p)) out.push(p);
+      if (kinds.test(p)) out.push(p);
       return;
     }
     for (const e of fs.readdirSync(p, { withFileTypes: true })) {
@@ -121,13 +139,66 @@ export function lintFiles(roots = DefaultRoots) {
   return found;
 }
 
+/** The `--msui-*` names a text sets: a declaration, an object's key, a `setProperty` or `setStyle`. */
+export function tokensSet(src) {
+  const out = [];
+  for (const m of stripComments(src).matchAll(/(var\(\s*)?(--msui-[\w-]*\w)(?=['"`]?\s*(?::|,\s))/g))
+    if (!m[1]) out.push(m[2]);
+  return out;
+}
+
+/** The `var()`s of a token not in `set`: `{ line, rule, text }`. `knobs`: one with a fallback is a host's to set. */
+export function lintTokens(src, set, knobs = false) {
+  const lines = src.split('\n');
+  const text = stripComments(src);
+  const problems = [];
+  // (a name built in a template, `--msui-text-${size}`, is not read)
+  for (const m of text.matchAll(/var\(\s*(--msui-[\w-]+)(\$\{)?\s*(,)?/g)) {
+    if (m[2] || set.has(m[1]) || (knobs && m[3])) continue;
+    const line = text.slice(0, m.index).split('\n').length;
+    problems.push({ line, rule: 'undefined-token', text: `${m[1]}: ${lines[line - 1].trim()}` });
+  }
+  return problems;
+}
+
+/** Every use of a token nothing sets, over the packages and the apps. */
+export function lintTokenFiles(roots = TokenRoots) {
+  const files = sources(roots, /\.(?:tsx?|css|scss)$/).map((file) => ({ file, src: fs.readFileSync(file, 'utf8') }));
+  const set = new Set(files.flatMap((f) => tokensSet(f.src)));
+  const ui = path.join(repo, 'packages/ui/');
+  return files.flatMap(({ file, src }) => lintTokens(src, set, file.startsWith(ui)).map((p) => ({ file, ...p })));
+}
+
+/** What is found beyond the counts listed by file and rule, and the listed that are found less often. */
+export function beyondListed(found, listed) {
+  const by = new Map();
+  for (const p of found) {
+    const key = `${path.relative(repo, p.file).split(path.sep).join('/')} ${p.rule}`;
+    by.set(key, [...(by.get(key) ?? []), p]);
+  }
+  const more = [...by].flatMap(([key, all]) => (all.length > (listed[key] ?? 0) ? all : []));
+  const fewer = Object.entries(listed)
+    .filter(([key, n]) => (by.get(key)?.length ?? 0) < n)
+    .map(([key, n]) => `${key}: ${by.get(key)?.length ?? 0} left of ${n}, lower it`);
+  return { more, fewer };
+}
+
+export const listedBreaches = () =>
+  JSON.parse(fs.readFileSync(path.join(here, 'visual-language-breaches.json'), 'utf8'));
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const found = lintFiles(args.length ? args.map((a) => path.resolve(a)) : DefaultRoots);
-  if (found.length) {
+  // files named: everything in them
+  const { more, fewer } = args.length
+    ? { more: lintFiles(args.map((a) => path.resolve(a))), fewer: [] }
+    : beyondListed([...lintFiles(), ...lintTokenFiles()], listedBreaches());
+  if (more.length || fewer.length) {
     console.error(
-      `The visual language's lint-able subset (packages/struct/viewer/_lint/visual-language.mjs):\n${found
-        .map((p) => `  ${path.relative(process.cwd(), p.file)}:${p.line} ${p.rule}: ${p.text}`)
+      `The visual language's lint-able subset (packages/struct/viewer/_lint/visual-language.mjs):\n${[
+        ...more.map((p) => `${path.relative(process.cwd(), p.file)}:${p.line} ${p.rule}: ${p.text}`),
+        ...fewer.map((f) => `visual-language-breaches.json: ${f}`),
+      ]
+        .map((l) => `  ${l}`)
         .join('\n')}`,
     );
     process.exit(1);

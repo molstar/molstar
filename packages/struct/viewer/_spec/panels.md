@@ -252,12 +252,15 @@ Mol\* UI, restyled by the tokens, dark and contrast for free.
 
 ### Lint
 
-`_lint/visual-language.mjs` over the viewer's `src` and the Storybook's built-viewer stories (`_stories/viewer/`; tests
-left out; comments not read): no `<input>`, `<select>`, `<textarea>`, `<button>` in JSX nor made by
-`document.createElement`; no inline style setting `border*`, `background*`, `box-shadow`, `outline*`, `padding*`,
-`margin*`, `font*`, `color`, in any form (a string or a template over lines, `style={{ … }}`, `el.style.*`, `cssText`,
-`setProperty`); no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts out with
-`// visual-language-ignore: <why>` on the line before (a data color). Run by a quick test and by `pnpm lint`.
+`_lint/visual-language.mjs` over the viewer's `src`, the Storybook's built-viewer stories (`_stories/viewer/`) and
+Seq\*'s packages (its stories left out; tests left out; comments not read): no `<input>`, `<select>`, `<textarea>`,
+`<button>` in JSX nor made by `document.createElement`; no inline style setting `border*`, `background*`, `box-shadow`,
+`outline*`, `padding*`, `margin*`, `font*`, `color`, in any form (a string or a template over lines, `style={{ … }}`,
+`el.style.*`, `cssText`, `setProperty`); no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts
+out with `// visual-language-ignore: <why>` on the line before (a data color). Over every package and app: no `var()` of
+a `--msui-*` token that nothing sets (with a fallback too, but in `@molstar/ui`, where it is a knob a host may set).
+Why: a misspelt token draws nothing, or its fallback in every theme, and no test sees it. What Seq\* still breaches is
+counted by file and rule in `visual-language-breaches.json`, a bound both ways. Run by a quick test and by `pnpm lint`.
 
 ### Words
 
@@ -437,10 +440,10 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
   `<canvas>`'s), so a key runs once.
 - **Focus order**: the main area (the canvas, the stage's chrome), the rail, the open panel; the command menu returns
   the focus where it was (Command menu).
-- **The check's canary** (ui's dom § Tests, canaries): the test's copy of ui's axe helper reports a name without its
-  visible words and an unnamed button planted in an open view, under the shell root's `overflow: hidden`, by a run over
-  the whole viewer, and nothing else ('the canary', the medium lane: `pnpm test:medium`). Why: a copy that reads every
-  word under that root as clipped (jsdom's sizeless boxes) passes every state.
+- **The check's canary** (ui's dom § Tests, canaries): ui's axe helper (`@molstar/ui/testing/axe`) reports a name
+  without its visible words and an unnamed button planted in an open view, under the shell root's `overflow: hidden`, by
+  a run over the whole viewer, and nothing else ('the canary', the medium lane: `pnpm test:medium`). Why: a helper that
+  reads every word under that root as clipped (jsdom's sizeless boxes) passes every state.
 
 ### Parameters
 

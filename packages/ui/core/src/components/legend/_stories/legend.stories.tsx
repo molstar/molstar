@@ -162,7 +162,7 @@ export const Acting: StoryObj = {
           {() => (
             <>
               <ActingLegend answers={answers} />
-              <div style="width: 200px; height: 120px; display: grid; align-content: start; outline: 1px dashed var(--msui-border);">
+              <div style="width: 200px; height: 120px; display: grid; align-content: start;">
                 <ActingLegend answers={{ kind: twice(answers.kind), state: twice(answers.state) }} />
               </div>
             </>

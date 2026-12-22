@@ -7,6 +7,7 @@
  */
 
 import { flush } from '@molstar/ui/dom';
+import { shownInOrder } from '@molstar/ui/testing/virtual-list';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DefaultStructViewerSpec, type StructViewer } from '../index.js';
@@ -45,21 +46,8 @@ afterAll(async () => {
   await plugin.dispose();
 });
 
-/** The rows a virtual list shows, in its order (its rows are placed by their transforms). */
-function shown(selector: string): HTMLElement[] {
-  const offset = (e: Element) => {
-    const row = e.closest<HTMLElement>('[style*="translateY"]');
-    const m = row ? /translateY\((-?[\d.]+)px\)/.exec(row.style.transform) : null;
-    return m ? Number.parseFloat(m[1]) : 0;
-  };
-  return [...el.querySelectorAll<HTMLElement>(selector)]
-    .filter((e) => !e.closest('[hidden]'))
-    .map((e, i) => ({ e, i, y: offset(e) }))
-    .sort((a, b) => a.y - b.y || a.i - b.i)
-    .map((x) => x.e);
-}
 const panel = () => el.querySelector<HTMLElement>('[data-history-panel]')!;
-const rows = () => shown('[data-history-panel] [data-state]');
+const rows = () => shownInOrder(el, '[data-history-panel] [data-state]');
 const labels = () => rows().map((r) => r.querySelector('[data-tip-part]')?.textContent);
 const states = () => rows().map((r) => r.getAttribute('data-state'));
 const run = (id: string, args: object) =>
@@ -179,7 +167,9 @@ describe('History (viewer › History and Log)', () => {
     plugin.models.log.repeat(w.id);
     plugin.models.log.flush();
     await quiet();
-    const row = shown('[data-log-panel] [data-kind]').find((r) => r.textContent?.includes('Skipped 3 residues'))!;
+    const row = shownInOrder(el, '[data-log-panel] [data-kind]').find((r) =>
+      r.textContent?.includes('Skipped 3 residues'),
+    )!;
     expect(row.textContent).toContain('They have no coordinates. · struct.test.skip · data');
     expect(row.textContent).toContain('×2');
     expect(log.querySelector('input[aria-label="Filter the log"]')).toBeTruthy();
@@ -245,7 +235,7 @@ describe('History (viewer › History and Log)', () => {
     await openTab();
     plugin.models.log.flush();
     await quiet();
-    const rows = shown('[data-log-panel] [data-kind="error"]');
+    const rows = shownInOrder(el, '[data-log-panel] [data-kind="error"]');
     const row = rows.filter((r) => r.textContent?.includes('The load failed')).at(-1)!;
     const retry = [...row.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
     expect(retry.hidden).toBe(false);

@@ -10,36 +10,18 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush, flushFrame, pendingFrameCallbacks, render } from '@molstar/ui/dom';
 import { state } from '@molstar/ui/state';
+import { pointer, stubPointerCapture } from '@molstar/ui/testing/gestures';
 import type { LevelUnit } from '../units.js';
 import { type IsoLevel, IsoLevelControl } from '../iso-level.js';
 
 // The iso levels: a marker per level on the values' histogram, stepped with the keys in σ, read in the unit chosen;
 // dragged on the plot (the marker under the pointer, else the nearest), once a frame.
 
-/** jsdom has no pointer capture: none is taken (the moves are sent to the plot itself). */
-beforeAll(() => {
-  Object.assign(HTMLElement.prototype, {
-    setPointerCapture() {},
-    releasePointerCapture() {},
-    hasPointerCapture: () => false,
-  });
-});
+beforeAll(stubPointerCapture);
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
-
-/** A mouse's pointer event at (x, y), the main button held until its release. */
-const pointer = (type: string, at: { x: number; y: number }) =>
-  new PointerEvent(type, {
-    bubbles: true,
-    cancelable: true,
-    clientX: at.x,
-    clientY: at.y,
-    buttons: type === 'pointerup' ? 0 : 1,
-    pointerId: 1,
-    pointerType: 'mouse',
-  });
 
 function mount() {
   const levels = state<readonly IsoLevel[]>([

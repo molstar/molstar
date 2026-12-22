@@ -22,8 +22,7 @@ import type { CommandDefinition } from '../types.js';
 import type { KeyChord } from '../../keys/keys.js';
 
 const box = 'display: grid; gap: var(--msui-space-2); padding: var(--msui-space-3); width: 360px;';
-const pad =
-  'padding: var(--msui-space-3); border: 1px dashed var(--msui-border); border-radius: var(--msui-radius-md, 4px); outline-offset: 2px;';
+const pad = 'padding: var(--msui-space-3); border-radius: var(--msui-radius-md, 4px); outline-offset: 2px;';
 const row = 'display: flex; gap: var(--msui-space-1); flex-wrap: wrap; align-items: center;';
 
 interface Demo {

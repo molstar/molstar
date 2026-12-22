@@ -483,7 +483,7 @@ export const CaptionAndBadge: StoryObj = {
               <Toolbar groups={groups(false)} aria-label="Beside" />
               <Toolbar groups={groups(true)} aria-label="Beside, long" />
               <Toolbar groups={groups(false)} orientation="vertical" aria-label="Below" />
-              <div style="width: 220px; display: flex; justify-content: flex-end; outline: 1px dashed var(--msui-border);">
+              <div style="width: 220px; display: flex; justify-content: flex-end;">
                 <Toolbar
                   groups={[
                     {

@@ -155,3 +155,4 @@ Written by the lanes that build it.
 | A pane's menu, given | shell/model › 2.1 The main area's region |
 | Help's scope names, the app's | commands › 6.6 Help and changing keys |
 | History's origins, the app's | history › 4. The view |
+| The tests' helpers open to the workspace, unpublished | dom › Tests |

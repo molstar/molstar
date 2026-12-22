@@ -11,14 +11,15 @@ import { State } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush, render } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
+import { showPopovers } from '@molstar/ui/testing/popovers';
 import { type LayerItem, LayerListModel } from '../layer-list-model.js';
 import { LayerList } from '../layer-row.js';
 
-// jsdom has no popover API: every popover that is not `hidden` shown while this file runs.
-const shown = document.createElement('style');
-shown.textContent = '[popover]:not([hidden]) { display: block !important; }';
-beforeAll(() => document.head.append(shown));
-afterAll(() => shown.remove());
+let hidePopovers = () => {};
+beforeAll(() => {
+  hidePopovers = showPopovers();
+});
+afterAll(() => hidePopovers());
 afterEach(() => {
   document.body.innerHTML = '';
 });

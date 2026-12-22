@@ -554,7 +554,9 @@
     "./status/_stories/*": null,
     "./status/_test/*": null,
     "./styles/_test/*": null,
-    "./testing/*": null,
+    "./testing/*": {
+      "molstar-src": "./src/testing/*.ts"
+    },
     "./testing/_test/*": null,
     "./text/_test/*": null
   },
