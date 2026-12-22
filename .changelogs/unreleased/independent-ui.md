@@ -58,7 +58,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## Extensions: Video Export
 
-- `@molstar/video-export-extension/frames` encodes an app's own frames (a canvas, an `ImageBitmap`, a
-  `VideoFrame`, bytes) as a video with no viewer (`encodeFrames`, `openVideo`); it says which settings it could not use
-  (`unused`) and closes the frames given to it when asked (`closeFrames`)
+- `@molstar/video-export-extension/frames` encodes an app's own frames (a canvas, an `ImageBitmap`, a `VideoFrame`,
+  bytes) as a video with no viewer (`encodeFrames`, `openVideo`); it says which settings it could not use (`unused`) and
+  closes the frames given to it when asked (`closeFrames`)
 - Every peer but `@molstar/core` is optional; the README lists what each entry needs
