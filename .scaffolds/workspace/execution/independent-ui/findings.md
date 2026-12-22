@@ -34,5 +34,7 @@
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
 - **failure** until shown otherwise: the video encoder's frames from a WebGPU canvas, whose picture lasts to the end of its task,
   and a packed install without the optional peers. Done when: both are tried and the README says when a frame is handed over.
+- **failure**: an undo in Struct\* passes its 500 ms in most runs of the history picture since the merges before LAYERS, never on
+  the base; its label in the log is empty. Done when: measured side by side, its cause named and fixed (UNDO).
 
 ## Questions for the next gate
