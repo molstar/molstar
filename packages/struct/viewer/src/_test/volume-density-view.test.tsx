@@ -9,6 +9,7 @@
 import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flush, flushFrame } from '@molstar/ui/dom';
+import { pointer } from '@molstar/ui/testing/gestures';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { densityServerCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -240,6 +241,42 @@ describe('Density streaming in Scene', () => {
     expect(range.value).toBe('0.7');
     expect(steps()).toBe(before + 1);
     expect(((await channel('2fo-fc')) as unknown as { opacity: number }).opacity).toBeCloseTo(0.7, 5);
+  });
+
+  it('the Radius scrubbed: one run and one step at the release; a color dragged in a channel’s picker: one step', async () => {
+    await pickDensity();
+    const radius = [...inspector().querySelectorAll<HTMLInputElement>('input[type=range]')].find(
+      (r) => r.max === '50',
+    )!;
+    let before = steps();
+    radius.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (const v of ['6', '7', '8']) {
+      radius.value = v;
+      radius.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      await microtasks();
+    }
+    radius.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    await settle();
+    await until(() => steps() > before);
+    await settle();
+    expect(steps()).toBe(before + 1);
+
+    before = steps();
+    const tile = inspector().querySelector<HTMLElement>('[data-density-level="2fo-fc"] button[aria-haspopup=dialog]')!;
+    await click(tile);
+    const strip = document.querySelector<HTMLElement>('[role=dialog] [aria-hidden=true]:has(> span)')!;
+    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    strip.dispatchEvent(pointer('pointerdown', { x: 10, y: 50 }));
+    for (const x of [20, 30, 40]) {
+      strip.dispatchEvent(pointer('pointermove', { x, y: 50 }));
+      flushFrame();
+      await settle();
+    }
+    strip.dispatchEvent(pointer('pointerup', { x: 40, y: 50 }));
+    await settle();
+    expect(steps()).toBe(before + 1);
+    await click(tile);
   });
 
   it("a channel's Level scrubbed in its form: Scene's channel row follows the drag, one step at the release", async () => {

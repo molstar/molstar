@@ -61,7 +61,8 @@ function Shown(props: { ctx: SceneOtherRowContext; row: ReadonlyState<MembraneRo
   const structure = ctx.structure;
   const form = new ParamsFormModel(LookParams, lookValues(row.value), {
     // the whole form each time: one wait a row and command, so a second field's edit within it keeps the first's
-    onChange: (v) => ctx.edit(Ids.look, { structure, ...v }),
+    // (once an edit ends: a drag is one step)
+    onCommit: (v) => ctx.edit(Ids.look, { structure, ...v }),
   });
   // a change from elsewhere (undo, a host's run) read back into the form
   onCleanup(listen(row, () => form.load(lookValues(row.value))));

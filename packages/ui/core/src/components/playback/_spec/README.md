@@ -81,22 +81,23 @@ story's scenes, a recording's frames, a spin) is the app's.
 - **`TimelineRow`**: timed and counted: where it is ("0.4 s / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2
   s of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never
-  equal, so a value sought before seeks again after the model moved). Durationless: play, a status (`role="progressbar"`
-  with no value: indeterminate, its `aria-valuetext` "running, 12 s", "paused at step 340"; not live, it changes every
-  step), one step (disabled while running), restart, speed (a `Select` named by its name and the speed it shows, "Speed
-  2×": styles §10, a name holds the visible words). Then the host's `actions` (a playback mode's menu, a periodic
-  box's), last: what the host adds never moves play or the scrubber under the pointer.
-- In a row's text column (a `ViewRow`'s `content`, styles §8.5) it shrinks with the column and draws nothing past its
-  box: the name, the position and a durationless status shrink (cut with the fade, whole on hover: `data-tip-overflow`),
-  the scrubber down to 40 px; under 200 px its name goes (the row names it) and the scrubber's margins halve, under 150
-  px its position (the scrubber still says it), under 170 px a counted row's speed is its chevron alone (it has the most
-  fixed parts: previous, play, next; the control keeps its name and its list, never removed). So play is never cut at a
-  docked group's least width (180). Why shrink and not a threshold per position: a position's width is the app's
-  (`format`), so no width can say when it fits; the thresholds only drop what the fixed parts leave no room for. The
-  host's `actions` are the host's width: a row that must hold them gives the column room. A test lays the row out
-  (Chromium, heavy lane: the components' markup and CSS in a page) and reads the boxes for every kind, speed and column
-  width from 180 up, and the bar's layouts from 240 up (its least with every part; a narrower container takes
-  `compact`).
+  equal, so a value sought before seeks again after the model moved), its drag the fields' one edit (field §3): Escape
+  or a lost pointer seeks back to where it was. Durationless: play, a status (`role="progressbar"` with no value:
+  indeterminate, its `aria-valuetext` "running, 12 s", "paused at step 340"; not live, it changes every step), one step
+  (disabled while running), restart, speed (a `Select` named by its name and the speed it shows, "Speed 2×": styles §10,
+  a name holds the visible words). Then the host's `actions` (a playback mode's menu, a periodic box's), last: what the
+  host adds never moves play or the scrubber under the pointer.
+- In a row's text column (a `ViewRow`'s `content`, styles §8.5) it is as high as the row (`--msui-bar-height`; a
+  header's height on its own), shrinks with the column and draws nothing past its box: the name, the position and a
+  durationless status shrink (cut with the fade, whole on hover: `data-tip-overflow`), the scrubber down to 40 px; under
+  200 px its name goes (the row names it) and the scrubber's margins halve, under 150 px its position (the scrubber
+  still says it), under 170 px a counted row's speed is its chevron alone (it has the most fixed parts: previous, play,
+  next; the control keeps its name and its list, never removed). So play is never cut at a docked group's least width
+  (180). Why shrink and not a threshold per position: a position's width is the app's (`format`), so no width can say
+  when it fits; the thresholds only drop what the fixed parts leave no room for. The host's `actions` are the host's
+  width: a row that must hold them gives the column room. A test lays the row out (Chromium, heavy lane: the components'
+  markup and CSS in a page) and reads the boxes for every kind, speed and column width from 180 up, and the bar's
+  layouts from 240 up (its least with every part; a narrower container takes `compact`).
 - **Timeline rows' marks** (`marks`, `TimelineMark`: `at` in the model's unit, what `seek` takes; `label`; `glyph` tick,
   dot or diamond; a state or a list): drawn on a timed or counted row's track (none past its ends; a durationless row
   has no track), each a button that seeks to `at`, a 6 px tick in an 8 × 12 px target, its words in the tip and its name
@@ -192,10 +193,10 @@ story's scenes, a recording's frames, a spin) is the app's.
 - **`variant`**: `floating` (default) the pill; `inline` a row in a surface (a card's step row): no surface, no
   entrance, the row's width.
 - **The loop**: a toggle (pressed) where the model has `setLoop`; else a mark while it loops, never a dead toggle.
-- **The scrubber** offers its value to a frame state that seeks once a frame (dom §3), as a timeline row's; the model's
-  `seek` stops what plays (frames: the bar stops the sequence's play first). Its native keys (arrows a `step`, Page a
-  tenth, Home, End). Its tooltip: the step's title (full) or the time and the loop (compact; frames: the frame); its
-  value text says "looping" while it loops.
+- **The scrubber** offers its value to a frame state that seeks once a frame (dom §3), as a timeline row's, Escape too;
+  the model's `seek` stops what plays (frames: the bar stops the sequence's play first). Its native keys (arrows a
+  `step`, Page a tenth, Home, End). Its tooltip: the step's title (full) or the time and the loop (compact; frames: the
+  frame); its value text says "looping" while it loops.
 - **The position** ("3 / 8") takes the keyboard's focus (its tooltip the step's title) and is a polite live region
   (`role="status"`) saying "Step 3 of 8: title" (`labels.barPositionSaid`): the title by keyboard and screen reader.
   With the sequence's `titles` it is a button (`labels.goToStep`) opening the titles' list in a `Popover`, as

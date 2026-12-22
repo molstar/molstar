@@ -8,8 +8,9 @@
 
 import { round } from '@molstar/core/util';
 import { getPrecision } from '@molstar/core/util/number';
-import { effect, frameState, on, setAttr } from '../../dom/index.js';
+import { type MaybeReactive, setAttr } from '../../dom/index.js';
 import { EscapeClaim } from '../popover/dismiss.js';
+import { escapeDraft } from './draft.js';
 
 /** A number param's range (PD's `Range`): any of the bounds, the step. */
 export interface NumberRange {
@@ -84,20 +85,20 @@ export function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: unkn
  * other number reads "0.5"; a comma typed is read as the decimal point). A commit (change: blur, Enter) is held
  * (`holdNumber`) and set when it differs; the field then says what holds, whether or not it changed (a clamp to the same
  * value, "1.50" for 1.5), and text that is no number goes back to the value. So does an emptied field, unless the caller
- * takes it (`onClear`, field §2). The caller writes the value (`setValue(el, formatNumber(v, step))` in its watch).
+ * takes it (`onClear`, field §2). What is typed and not committed is a draft: Escape gives the value back (`escapeDraft`). The caller writes the value (`setValue(el, formatNumber(v, step))` in its watch).
  */
 export function NumberInput(props: {
   current(): number | undefined;
   commit(v: number): void;
   /**
    * The field emptied of a value it held, and that committed: what it means is the caller's. The field then shows what
-   * is held. With it, an emptied field owns Escape until then: the value back, nothing called.
+   * is held.
    */
   onClear?(): void;
   /** Its bounds and step; a function when they move (an interval's end: up to the other end). */
   range?: NumberRange | (() => NumberRange);
   class?: string;
-  'aria-label'?: string;
+  'aria-label'?: MaybeReactive<string>;
   'aria-labelledby'?: string;
   'data-tip'?: string;
   /** Shown at this many decimals while not focused, the full value while it is (`showNumber`). */
@@ -124,7 +125,7 @@ export function NumberInput(props: {
     const current = props.current();
     const v = Number.isFinite(n) ? holdNumber(n, range) : current;
     if (v !== undefined && Number.isFinite(v) && !Object.is(v, current)) props.commit(v);
-    input.value = formatNumber(v, range?.step);
+    setValue(input, formatNumber(v, range?.step));
   };
   const step = () => (typeof props.range === 'function' ? props.range() : props.range)?.step;
   const el = (
@@ -135,10 +136,9 @@ export function NumberInput(props: {
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}
       data-tip={props['data-tip']}
-      onInput={(e) => {
+      onInput={() => {
         applied = false;
         dirty = true;
-        if (props.onClear) setAttr(e.currentTarget, EscapeClaim, emptied(e.currentTarget) ? 'own' : false);
       }}
       onFocus={(e) => {
         if (props.digits === undefined) return;
@@ -169,42 +169,12 @@ export function NumberInput(props: {
       }}
     />
   ) as HTMLInputElement;
-  // As a text field's draft (params §2): on the field itself, not delegated, so an overlay does not close on the same
-  // key, whose blur would commit the emptied field.
-  if (props.onClear)
-    on<KeyboardEvent>(el, 'keydown', (e) => {
-      if (e.key !== 'Escape' || e.isComposing || !emptied(el)) return;
+  escapeDraft(
+    el,
+    () => formatNumber(props.current(), step()),
+    () => {
       dirty = false;
-      setValue(el, formatNumber(props.current(), step()));
-      e.preventDefault();
-      e.stopPropagation();
-    });
-  return el;
-}
-
-/**
- * Input published in the frame lane (dom §3: input events come several a frame; a set may update a drawing of
- * the scene): `offer` keeps the latest, the frame sets it unless the field already `holds` it. Only what was
- * offered since the last frame is published, so a drag back to the last dragged value after a change from elsewhere (a
- * typed value, a reset) is set again, and a resume sets nothing stale.
- */
-export function frameInput<T>(set: (v: T) => void, holds: (v: T) => boolean): ((v: T) => void) & { drop(): void } {
-  let pending = false;
-  // Never equal: each frame's offer is published; whether it is new is the field's to say, not the last offer's.
-  const offered = frameState<T | undefined>(undefined, () => false);
-  effect(offered, (v) => {
-    if (!pending) return;
-    pending = false;
-    if (!holds(v as T)) set(v as T);
-  });
-  const offer = (v: T) => {
-    pending = true;
-    offered.offer(v);
-  };
-  // A cancelled drag: what was offered since the last frame is not set.
-  return Object.assign(offer, {
-    drop: () => {
-      pending = false;
     },
-  });
+  );
+  return el;
 }

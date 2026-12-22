@@ -16,7 +16,6 @@ import {
   type Child,
   effect,
   For,
-  frameState,
   observeResize,
   onCleanup,
   requestFrameCallback,
@@ -27,6 +26,7 @@ import {
 } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Button } from '../button/button.js';
+import { fieldEdit, rangeEvents } from '../field/field-edit.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { Select } from '../select/select.js';
 import { classes } from './_generated/playback.module.css.js';
@@ -205,12 +205,8 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
   const end = derive(length, (n) => (timed ? n : n - 1));
   const fraction = derive([at, end], (a, e) => (e > 0 ? Math.min(a, e) / e : 0));
   const progress = derive(fraction, (f) => `${100 * f}%`);
-  // Pointer-rate input (dom §3): the scrubber's value is offered at each input and seeks once a frame. Never equal, so
-  // a pick of the value it last sought seeks again after the model moved on.
-  const seeking = frameState<number | undefined>(undefined, () => false);
-  effect(seeking, (v) => {
-    if (v !== undefined) model.seek?.(v);
-  });
+  // A drag seeks once a frame, and Escape goes back to where it was (field §3).
+  const seeking = fieldEdit<number>({ value: () => at.value, set: (v) => model.seek?.(v) });
   // One frame back or forth, past the end to the start when periodic.
   const step = (by: number) => {
     const n = length.value;
@@ -218,7 +214,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
     const i = at.value + by;
     model.seek?.(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
   };
-  const scrubber = (
+  const scrubber: HTMLInputElement = (
     <input
       class={classes.scrubber}
       type="range"
@@ -230,7 +226,11 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       aria-label={timed ? labels.time : labels.frame}
       aria-valuetext={valueText}
       disabled={!model.seek}
-      onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
+      {...rangeEvents(
+        seeking,
+        () => Number(scrubber.value),
+        () => void (scrubber.value = String(at.value)),
+      )}
     />
   ) as HTMLInputElement;
   // With marks, the scrubber and its marks over it take its place in the row (the Tab order: the scrubber, the marks).

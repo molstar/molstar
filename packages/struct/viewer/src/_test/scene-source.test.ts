@@ -211,6 +211,19 @@ describe("a structure's source (v5's Source panel)", () => {
     await read();
     expect(ran.find((x) => x.id === 'structure.set-model')).toMatchObject({ args: { model: 1 } });
     expect(source.model.value!.values.value.model).toBe(2);
+
+    // its slider dragged there and back again, then to 1: one run, at the release (each is a step)
+    const slider = source.model.value!;
+    ran = [];
+    const steps = plugin.models.history.steps.value.length;
+    slider.begin('model');
+    for (const v of [1, 2, 1]) slider.set('model', v as never);
+    await read();
+    expect(ran.filter((x) => x.id === 'structure.set-model')).toEqual([]);
+    slider.commit('model');
+    await read();
+    expect(ran.filter((x) => x.id === 'structure.set-model')).toHaveLength(1);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
   });
 
   it('the custom properties that apply, each computed on a press with its own params: structure.compute-properties', async () => {

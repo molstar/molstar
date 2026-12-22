@@ -15,6 +15,7 @@ import { axeViolations } from '../../../testing/axe.js';
 import { generatedCss } from '../../../testing/sheet.js';
 import { ReferenceStory } from '../bar-model.js';
 import { PlaybackBar, type PlaybackBarLayout } from '../playback-bar.js';
+import { pointer } from '../../../testing/gestures.js';
 import { Stepper } from '../stepper-model.js';
 
 // The playback bar over its models (playback §4): when it shows, its groups in order, what a press or a scrub does, the
@@ -253,6 +254,23 @@ describe('the playback bar', () => {
     scrub(m.scrubber()!, '4');
     expect(frames.index.value).toBe(4);
     expect(frames.playing.value).toBe(false);
+    frames.dispose();
+  });
+
+  it('a scrub cancelled by Escape seeks back to where it was, and the rest of it seeks nothing', () => {
+    const frames = new Stepper({ steps: Array.from({ length: 10 }, (_, i) => ({ title: `Model ${i + 1}` })) });
+    frames.goTo(2);
+    const m = mount(() => <PlaybackBar sequence={frames} frames />);
+    const input = m.scrubber()!;
+    input.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+    scrub(input, '6');
+    expect(frames.index.value).toBe(6);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(frames.index.value).toBe(2);
+    scrub(input, '8');
+    input.dispatchEvent(pointer('pointerup', { x: 0, y: 0 }));
+    flush();
+    expect([frames.index.value, input.value]).toEqual([2, '2']);
     frames.dispose();
   });
 

@@ -6,15 +6,15 @@
 
 // The applied style layers of some structures as the layer list (viewer › Layer row): one model for every view
 // listing them (viewer › Selection, the Color section; viewer › Looks, Styles' layers in the command menu), each action
-// one of the four layer commands (`representation.update-layer`, `move-layer`, `remove-layer`, `clear-layers`).
+// one of the four layer commands (a value's edit through `models.looks.editLayer`: a drag is one step) (`representation.update-layer`, `move-layer`, `remove-layer`, `clear-layers`).
 
 import { listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { type LayerItem, LayerListModel } from '../../parts/layer-row/layer-list-model.js';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 
-/** How a list runs its commands: a run with an optional gesture (one history step a drag), and Clear all's group. */
+/** How a list runs its commands, and Clear all's group. */
 export interface LayerListRuns {
-  run(id: string, args: object, gesture?: string): Promise<StructResult>;
+  run(id: string, args: object): Promise<StructResult>;
   /** Clear all: every structure's layers, one step. */
   clear(structures: readonly Ref[]): Promise<StructResult>;
 }
@@ -66,7 +66,8 @@ export class StructLayerList {
     );
     this.layers = flat.asReadonly;
     this.model = new LayerListModel(this.layers, {
-      update: (ref, value, gesture) => void runs.run('representation.update-layer', { ref, value }, gesture),
+      // (a list of layers has the looks feature: its rows come from it)
+      edit: (ref) => looks!.editLayer(ref),
       move: (ref, to) => void runs.run('representation.move-layer', { ref, to }),
       remove: (ref) => void runs.run('representation.remove-layer', { ref }),
       clear: () => void runs.clear(where.value),

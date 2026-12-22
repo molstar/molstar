@@ -9,8 +9,9 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { flush, render } from '@molstar/ui/dom';
+import { flush, flushFrame, render } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
+import { pointer } from '@molstar/ui/testing/gestures';
 import { showPopovers } from '@molstar/ui/testing/popovers';
 import { type LayerItem, LayerListModel } from '../layer-list-model.js';
 import { LayerList } from '../layer-row.js';
@@ -40,7 +41,15 @@ function setup() {
   const items = new State<readonly LayerItem[]>(initial);
   const calls: unknown[][] = [];
   const model = new LayerListModel(items, {
-    update: (...a) => calls.push(['update', ...a]),
+    edit: (ref) => {
+      calls.push(['edit', ref]);
+      return {
+        phase: 'open',
+        update: (v: unknown) => calls.push(['update', ref, v]),
+        commit: () => calls.push(['commit', ref]),
+        cancel: () => calls.push(['cancel', ref]),
+      };
+    },
     move: (...a) => calls.push(['move', ...a]),
     remove: (...a) => calls.push(['remove', ...a]),
     clear: () => calls.push(['clear']),
@@ -83,7 +92,11 @@ describe('LayerList', () => {
     const picker = document.querySelector<HTMLElement>('[role=dialog]')!;
     picker.querySelector<HTMLButtonElement>('[aria-label="229, 72, 77"]')!.click();
     flush();
-    expect(calls.at(-1)).toEqual(['update', 's/l1', 0xe5484d, undefined]);
+    expect(calls).toEqual([
+      ['edit', 's/l1'],
+      ['update', 's/l1', 0xe5484d],
+      ['commit', 's/l1'],
+    ]);
     items.set(items.value.map((i) => (i.ref === 's/l1' ? { ...i, value: 0xe5484d } : i)));
     flush();
     expect(rows()[0]).toBe(before);
@@ -124,32 +137,46 @@ describe('LayerList', () => {
     }
   });
 
-  it('an amount’s slider updates the layer with the amount; a press to a release is one gesture', async () => {
+  it('an amount’s slider: a drag is one edit, committed with its last value at the release', () => {
     const { calls, rows } = setup();
     const range = rows()[1].querySelector<HTMLInputElement>('input[type=range]')!;
     expect(range.value).toBe('40');
-    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    range.value = '70';
+    expect(range.getAttribute('aria-valuetext')).toBe('40 %');
+    range.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+    for (const v of ['70', '75']) {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+    }
+    // released before the frame that would set the last input
+    range.value = '80';
     range.dispatchEvent(new Event('input', { bubbles: true }));
-    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
-    flush();
-    window.dispatchEvent(new Event('pointerup'));
-    expect(calls.at(-1)?.slice(0, 3)).toEqual(['update', 's/l2', 0.7]);
-    expect(calls.at(-1)?.[3]).toMatch(/^layer-list:/);
+    range.dispatchEvent(pointer('pointerup', { x: 0, y: 0 }));
+    flushFrame();
+    expect(calls).toEqual([
+      ['edit', 's/l2'],
+      ['update', 's/l2', 0.7],
+      ['update', 's/l2', 0.75],
+      ['update', 's/l2', 0.8],
+      ['commit', 's/l2'],
+    ]);
   });
 
-  it('a release before the frame that publishes the last input keeps that input in the gesture', async () => {
+  it.each(['Escape', 'pointercancel'])('%s in the middle of a drag cancels its edit', (how) => {
     const { calls, rows } = setup();
     const range = rows()[1].querySelector<HTMLInputElement>('input[type=range]')!;
-    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    range.value = '55';
+    range.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+    range.value = '70';
     range.dispatchEvent(new Event('input', { bubbles: true }));
-    // released before the frame runs: the gesture has ended when the value is published
-    window.dispatchEvent(new Event('pointerup'));
-    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
-    flush();
-    expect(calls.at(-1)?.slice(0, 3)).toEqual(['update', 's/l2', 0.55]);
-    expect(calls.at(-1)?.[3]).toMatch(/^layer-list:/);
+    flushFrame();
+    range.dispatchEvent(
+      how === 'Escape'
+        ? new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        : pointer(how, { x: 0, y: 0 }),
+    );
+    range.dispatchEvent(pointer('pointerup', { x: 0, y: 0 }));
+    expect(calls.map((c) => c[0])).toEqual(['edit', 'update', 'cancel']);
+    expect(range.value).toBe('40');
   });
 
   it('the grip’s arrows move the layer one place; the first and last cannot leave the list', () => {

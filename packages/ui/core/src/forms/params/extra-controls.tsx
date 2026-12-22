@@ -14,7 +14,6 @@ import { Row } from '../../components/field/row.js';
 import {
   activeElement,
   type Child,
-  drag,
   eventTarget,
   For,
   frameState,
@@ -38,16 +37,11 @@ import { Floating } from '../../components/popover/floating.js';
 import { checklistSummary } from './checklist.js';
 import { classes as field } from '../../components/field/_generated/field.module.css.js';
 import { classes } from './_generated/extra-controls.module.css.js';
+import { clamp } from '@molstar/core/math/interpolate';
+import { editDrag, fieldEdit } from '../../components/field/field-edit.js';
 import type { FieldBinding } from '../../components/field/field-binding.js';
 import type { ParamsFormLabels } from './labels.js';
-import {
-  formatNumber,
-  frameInput,
-  holdNumber,
-  NumberInput,
-  setValue,
-  showNumber,
-} from '../../components/field/number-input.js';
+import { formatNumber, NumberInput, setValue, showNumber } from '../../components/field/number-input.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
 /**
@@ -360,105 +354,6 @@ export function Mat4Row(props: {
   );
 }
 
-/**
- * An interval: one track, two knobs (the low and the high end), the range after it (as a slider's number). Without both
- * bounds there is no track to place the knobs on: two number fields (from, to), each keeping to the bound it has and to
- * the other end.
- */
-export function IntervalControl(props: {
-  param: PD.Interval;
-  binding: FieldBinding;
-  label?: string;
-  labels: ParamsFormLabels;
-}) {
-  const { param, binding } = props;
-  const name = (i: 0 | 1) => props.labels.intervalEnd(props.label, i === 0 ? 'from' : 'to');
-  const value = () => binding.value.value as [number, number] | undefined;
-  if (param.min === undefined || param.max === undefined) {
-    // The ends cannot cross: each is bounded by the other.
-    const ranges = [
-      () => ({ min: param.min, max: value()?.[1] ?? param.max, step: param.step }),
-      () => ({ min: value()?.[0] ?? param.min, max: param.max, step: param.step }),
-    ];
-    const fields = ([0, 1] as const).map(
-      (i) =>
-        (
-          <NumberInput
-            class={field.number}
-            aria-label={name(i)}
-            range={ranges[i]}
-            current={() => value()?.[i]}
-            commit={(n) => {
-              const v = [...(value() ?? param.defaultValue)] as [number, number];
-              v[i] = n;
-              binding.set(v);
-            }}
-          />
-        ) as HTMLInputElement,
-    );
-    watch([binding.value], () => {
-      const v = value();
-      for (const i of [0, 1] as const) setValue(fields[i], formatNumber(v?.[i], param.step));
-    });
-    return <div class={classes.pair}>{fields}</div>;
-  }
-  const min = param.min;
-  const max = param.max;
-  const step = param.step ?? (max - min) / 100;
-  const pct = (v: number) => `${(100 * (v - min)) / (max - min || 1)}%`;
-  const ends: HTMLInputElement[] = [];
-  let track!: HTMLElement;
-  const range = document.createTextNode('');
-  // A drag in the frame lane (dom §3), as a slider's: the field is set once a frame.
-  const drag = frameInput<[number, number]>(
-    (v) => binding.set(v),
-    (v) => {
-      const c = value();
-      return !!c && c[0] === v[0] && c[1] === v[1];
-    },
-  );
-  const end = (i: 0 | 1) => (
-    <input
-      class={classes.intervalRange}
-      type="range"
-      min={String(min)}
-      max={String(max)}
-      step={String(step)}
-      aria-label={name(i)}
-      ref={(el: HTMLInputElement) => (ends[i] = el)}
-      onInput={(e) => {
-        const n = holdNumber(Number(e.currentTarget.value), param);
-        // The other end as it shows (the field may not have it yet: it is set in the frame).
-        const other = Number(ends[1 - i].value);
-        // The ends cannot cross.
-        const v: [number, number] = i === 0 ? [Math.min(n, other), other] : [other, Math.max(n, other)];
-        drag(v);
-        e.currentTarget.value = String(v[i]);
-      }}
-    />
-  );
-  const content = (
-    <div class={classes.interval}>
-      <div class={classes.intervalTrack} ref={(el: HTMLElement) => (track = el)}>
-        {end(0)}
-        {end(1)}
-      </div>
-      <span class={classes.intervalValue}>{range}</span>
-    </div>
-  );
-  watch([binding.value], () => {
-    const v = value();
-    const from = v?.[0] ?? min;
-    const to = v?.[1] ?? max;
-    setValue(ends[0], String(from));
-    setValue(ends[1], String(to));
-    setStyle(track, '--msui-params-from', pct(from));
-    setStyle(track, '--msui-params-to', pct(to));
-    setText(range, `${formatNumber(from, step)}–${formatNumber(to, step)}`);
-  });
-  return content;
-}
-
 /** A color list as a CSS gradient: interpolated, or a set of hard bands. */
 export function colorListGradient(value: { kind: 'interpolate' | 'set'; colors: readonly unknown[] } | undefined) {
   const colors = value?.colors ?? [];
@@ -668,40 +563,41 @@ function LineGraphEditor(props: {
   ) as SVGSVGElement;
   watch([points], () => setAttr(curve, 'd', pathOf(points.value, W, H)));
   watch([hover], () => setText(hoverText, hover.value));
-  // Pointer: drag a point, click empty space to add, double-click a point to remove (not below two). The drag is
-  // `drag`'s (dom §6: attached once, the pointer captured, every way it ends ends it); the hover's position is its own.
-  const at = (e: PointerEvent | MouseEvent): [number, number] => {
-    const r = svg.getBoundingClientRect();
-    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
-    return [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000];
-  };
-  drag<number>(svg, {
-    start(e) {
+  // Pointer: drag a point (one edit, field §3), click empty space to add, double-click a point to remove (not below two).
+  const edit = fieldEdit<Points | undefined>({
+    value: () => points.value,
+    set: (v) => binding.set(v),
+    ...(binding.gesture ? { gesture: binding.gesture } : {}),
+  });
+  const fraction = (v: number) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
+  editDrag<number>(svg, edit, {
+    start(e, at) {
       const t = eventTarget(e) as Element;
       // A point: dragged.
       if (t.tagName === 'circle') return Number((t as SVGElement).dataset.index);
       // Empty space: a point added there (no drag).
-      const pts: [number, number][] = [...(points.value ?? [])];
-      const p = at(e);
+      const pts = [...(points.value ?? [])];
+      const p = [fraction(at.x), fraction(at.y)] as const;
       const i = pts.findIndex(([x]) => x > p[0]);
       pts.splice(i < 0 ? pts.length : i, 0, p);
-      binding.set(pts);
+      edit.change(pts);
       return undefined;
     },
-    move(e, dragging) {
-      const p = at(e);
-      const pts: [number, number][] = [...(points.value ?? [])];
+    move(dragging, at) {
+      const pts = [...(points.value ?? [])];
+      if (!pts[dragging]) return;
       // A point stays between its neighbours (the curve keeps its order).
       const lo = dragging > 0 ? pts[dragging - 1][0] : 0;
       const hi = dragging < pts.length - 1 ? pts[dragging + 1][0] : 1;
-      pts[dragging] = [Math.min(hi, Math.max(lo, p[0])), p[1]];
-      binding.set(pts);
+      pts[dragging] = [clamp(fraction(at.x), lo, hi), fraction(at.y)];
+      edit.change(pts);
     },
   });
   on<PointerEvent>(svg, 'pointermove', (e) => {
-    const p = at(e);
-    hover.offer(`${p[0].toFixed(2)}, ${p[1].toFixed(2)}`);
+    const r = svg.getBoundingClientRect();
+    const x = clamp((e.clientX - r.left) / (r.width || 1), 0, 1);
+    const y = clamp(1 - (e.clientY - r.top) / (r.height || 1), 0, 1);
+    hover.offer(`${x.toFixed(2)}, ${y.toFixed(2)}`);
   });
   on<MouseEvent>(svg, 'dblclick', (e) => {
     const t = eventTarget(e) as Element;

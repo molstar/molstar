@@ -7,10 +7,11 @@
  */
 
 import { isState, type ReadonlyState } from '@molstar/core/reactive';
-import { setAttr, setText, uniqueId, watch } from '../../dom/index.js';
+import { type MaybeReactive, uniqueId, watch } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { classes } from './_generated/field.module.css.js';
 import { formatNumber, NumberInput, type NumberRange, setValue } from './number-input.js';
+import { SeveralText, showSeveral, Unit, unitOf } from './slider.js';
 
 export interface NumberFieldProps extends NumberRange {
   /** The number, or a state of it. */
@@ -26,9 +27,14 @@ export interface NumberFieldProps extends NumberRange {
   onClear?(): void;
   /**
    * The unit after the number (σ, Å, %), a column of its own outside the field: a state of it changes it with the field
-   * staying put, an empty unit keeps its place (so a unit that comes and goes moves nothing).
+   * staying put, and keeps its place while empty (so a unit that comes and goes moves nothing). Without one the field takes
+   * the whole width.
    */
   unit?: ReadonlyState<string> | string;
+  /** The field stands for several values that differ (field §4): a dash in it, said; the first number is for all. */
+  several?: MaybeReactive<boolean | undefined>;
+  /** What is said of several values; default "Several values". */
+  severalText?: string;
   /** The field's accessible name (it has no label of its own: a row, a caption names it). */
   'aria-label'?: string;
   'aria-labelledby'?: string;
@@ -49,8 +55,11 @@ export interface NumberFieldProps extends NumberRange {
  */
 export function NumberField(props: NumberFieldProps) {
   const value = isState(props.value) ? (props.value as ReadonlyState<number | undefined>) : undefined;
-  const current = () => (value ? value.value : (props.value as number | undefined));
-  const unitId = uniqueId('msui-number-unit');
+  const several = held(props.several, false);
+  const shown = () => (value ? value.value : (props.value as number | undefined));
+  const current = () => (several.value ? undefined : shown());
+  const unit = unitOf(props.unit);
+  const unitId = unit && uniqueId('msui-number-unit');
   const input = (
     <NumberInput
       class={`${classes.input} ${classes.numeric}`}
@@ -63,27 +72,18 @@ export function NumberField(props: NumberFieldProps) {
     />
   ) as HTMLInputElement;
   input.disabled = !!props.disabled;
-  input.setAttribute('aria-describedby', unitId);
-  setValue(input, formatNumber(current(), props.step));
-  if (value) watch([value], () => setValue(input, formatNumber(value.value, props.step)));
+  if (unitId) input.setAttribute('aria-describedby', unitId);
   const placeholder = held(props.placeholder, undefined);
-  watch([placeholder], () => {
+  watch(value ? [value, several, placeholder] : [several, placeholder], () => {
+    setValue(input, formatNumber(current(), props.step));
     const p = placeholder.value;
-    setAttr(input, 'placeholder', (typeof p === 'number' ? formatNumber(p, props.step) : p) || undefined);
+    const own = typeof p === 'number' ? formatNumber(p, props.step) : p;
+    showSeveral(input, !!several.value, props.severalText ?? SeveralText, { placeholder: own });
   });
-  const unit = props.unit;
-  const unitState = isState(unit) ? (unit as ReadonlyState<string>) : undefined;
-  const unitText = document.createTextNode(unitState ? unitState.value : ((unit as string | undefined) ?? ''));
-  if (unitState) watch([unitState], () => setText(unitText, unitState.value));
-  const unitEl = (
-    <span class={classes.unit} id={unitId} aria-hidden="true">
-      {unitText}
-    </span>
-  ) as HTMLElement;
   return (
     <div class={props.class ? `${classes.numberWithUnit} ${props.class}` : classes.numberWithUnit}>
       {input}
-      {unitEl}
+      {unit ? <Unit unit={unit} id={unitId} /> : null}
     </div>
   );
 }

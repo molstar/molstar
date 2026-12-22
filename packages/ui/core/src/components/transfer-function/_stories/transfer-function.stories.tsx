@@ -79,6 +79,7 @@ export const DirectVolume: StoryObj = {
         ...peak(stats, 2.2, 6, 0.2).map((p) => ({ ...p, color: 0xff7f0e })),
       ]);
       const commits = state(0);
+      let before = points.value;
       return (
         <div ref={(el: HTMLElement) => onCleanup(installTooltips(el))} class="msui-surface" style={panel}>
           <TransferFunction
@@ -90,7 +91,11 @@ export const DirectVolume: StoryObj = {
             presets={{ list: presets, button: PresetsButton }}
             palettes={Palettes}
             onChange={(p) => points.set(p)}
-            onCommit={() => commits.set(commits.value + 1)}
+            gesture={{
+              begin: () => (before = points.value),
+              commit: () => commits.set(commits.value + 1),
+              cancel: () => points.set(before),
+            }}
           />
           <div class="msui-form">
             <span class="msui-label">Points</span>

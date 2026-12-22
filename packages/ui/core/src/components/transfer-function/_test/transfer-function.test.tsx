@@ -51,6 +51,7 @@ function mount(opts: { presets?: TransferPreset[] } = {}) {
   ]);
   const changes: (readonly TransferPoint[])[] = [];
   let commits = 0;
+  let cancels = 0;
   const container = document.createElement('div');
   document.body.append(container);
   const dispose = render(
@@ -66,7 +67,7 @@ function mount(opts: { presets?: TransferPreset[] } = {}) {
           changes.push(p);
           points.set(p);
         }}
-        onCommit={() => commits++}
+        gesture={{ begin: () => {}, commit: () => commits++, cancel: () => cancels++ }}
       />
     ),
     container,
@@ -79,7 +80,18 @@ function mount(opts: { presets?: TransferPreset[] } = {}) {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
     flush();
   };
-  return { container, dispose, points, changes, sliders, handles, plot, key, commits: () => commits };
+  return {
+    container,
+    dispose,
+    points,
+    changes,
+    sliders,
+    handles,
+    plot,
+    key,
+    commits: () => commits,
+    cancels: () => cancels,
+  };
 }
 
 /** Presses a second apart: none is a double click (which removes what it is on). */
@@ -168,7 +180,7 @@ describe('the transfer function', () => {
     expect(t.points.value.map((q) => q.x)).toEqual([0, 2, 3]);
   });
 
-  it("opens a point's color from its handle: a pick recolors that point only, closing ends the step", async () => {
+  it("opens a point's color from its handle: a pick recolors that point only, a step of its own", async () => {
     const t = mount();
     t.handles()[1].click();
     flush();
@@ -182,7 +194,7 @@ describe('the transfer function', () => {
     // Typed text applies on Enter (or blur), not per keystroke.
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(t.points.value.map((p) => p.color)).toEqual([0xff0000, 0x00ff00, 0x0000ff, 0x0000ff]);
-    expect(t.commits()).toBe(0);
+    expect(t.commits()).toBe(1);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     flush();
     expect(t.commits()).toBe(1);
@@ -226,19 +238,53 @@ describe('the transfer function', () => {
     expect(t.commits()).toBe(1);
   });
 
-  it('closes the step of a drag it is disposed in the middle of, and asks for no more frames', () => {
+  it('cancels a drag it is disposed in the middle of, and asks for no more frames', () => {
     const before = pendingFrameCallbacks();
     const t = mount();
     const point = t.sliders()[1];
     point.dispatchEvent(pointer('pointerdown', { x: 5, y: 5 }));
     point.dispatchEvent(pointer('pointermove', { x: 6, y: 6 }));
-    expect(t.commits()).toBe(0);
     expect(t.changes).toHaveLength(0);
     t.dispose();
-    expect(t.commits()).toBe(1);
+    expect([t.commits(), t.cancels()]).toEqual([0, 1]);
     flushFrame();
     expect(t.changes).toHaveLength(0);
     expect(pendingFrameCallbacks()).toBe(before);
+  });
+
+  it.each(['Escape', 'pointercancel'])('%s in a drag gives the curve back, an added point too', (how) => {
+    slowPresses();
+    const points = state<readonly TransferPoint[]>([
+      { x: 0, alpha: 0, color: 0xff0000 },
+      { x: 3, alpha: 0, color: 0x0000ff },
+    ]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    // (no `gesture`: the control sets the points before again)
+    const dispose = render(
+      () => <TransferFunction stats={stats} points={points} onChange={(p) => points.set(p)} />,
+      container,
+    );
+    flush();
+    const before = points.value;
+    const plot = container.querySelector<HTMLElement>('[data-tip^="Drag a point"]')!;
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    plot.dispatchEvent(pointer('pointerdown', { x: 35, y: 50 }));
+    plot.dispatchEvent(pointer('pointermove', { x: 38, y: 40 }));
+    flushFrame();
+    expect(points.value).toHaveLength(3);
+    plot.dispatchEvent(
+      how === 'Escape'
+        ? new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        : pointer(how, { x: 38, y: 40 }),
+    );
+    expect(points.value).toBe(before);
+    // the hand still on it: the rest changes nothing
+    plot.dispatchEvent(pointer('pointermove', { x: 60, y: 10 }));
+    flushFrame();
+    plot.dispatchEvent(pointer('pointerup', { x: 60, y: 10 }));
+    expect(points.value).toBe(before);
+    dispose();
   });
 
   it('a point drag that loses its release leaves no listener, and the next one moves the point', () => {

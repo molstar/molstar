@@ -14,6 +14,7 @@
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import type { Transaction, Transactions } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -477,6 +478,13 @@ export class NodeInspector {
     this.#press = new Map();
     return gesture;
   }
+
+  /** The press as a field of no form row takes it (the swatches' picker; field §3): Escape puts what it edited back. */
+  readonly press: FieldGesture = {
+    begin: () => void this.beginGesture(),
+    commit: () => this.endGesture(),
+    cancel: () => this.endGesture(true),
+  };
 
   /**
    * The press ended: its transactions commit (one step each), or a `pointercancel` cancels them (put back). With a

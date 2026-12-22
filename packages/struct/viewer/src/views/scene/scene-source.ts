@@ -55,9 +55,10 @@ export class StructureSource {
     const def = first.definition?.type as PD.Mapped<PD.NamedParams> | undefined;
     const value = (first.params as { type?: Mapped } | undefined)?.type;
     const params: PD.Params = { type: { ...def, isOptional: undefined, label: 'Type' } as PD.Any };
-    const onChange = (next: object) => this.#setType((next as { type: Mapped }).type);
+    // once an edit ends (a radius dragged): each run makes the structure again and is a step
+    const onCommit = (next: object) => this.#setType((next as { type: Mapped }).type);
     this.type =
-      def?.type === 'mapped' && value ? new ParamsFormModel(params, { type: value } as never, { onChange }) : undefined;
+      def?.type === 'mapped' && value ? new ParamsFormModel(params, { type: value } as never, { onCommit }) : undefined;
     const apply = host.plugin.commands.get('structure.apply-hierarchy');
     const preset = apply?.params?.(host.plugin.commands.context.value, {} as never).preset;
     this.hierarchy = preset?.type === 'select' ? new ParamsFormModel({ preset } as PD.Params) : undefined;
@@ -94,9 +95,10 @@ export class StructureSource {
       const params: PD.Params = {
         model: PD.Numeric(1, { min: 1, max: frames.frames, step: 1 }, { label: 'Model' }),
       };
-      const set = (next: object) =>
+      // once the slider is let go: each run loads a model and is a step
+      const onCommit = (next: object) =>
         void this.host.run('structure.set-model', { structure: ref, model: (next as { model: number }).model - 1 });
-      this.model.set(new ParamsFormModel(params, { model: frames.frame + 1 } as never, { onChange: set }));
+      this.model.set(new ParamsFormModel(params, { model: frames.frame + 1 } as never, { onCommit }));
     }
   }
 

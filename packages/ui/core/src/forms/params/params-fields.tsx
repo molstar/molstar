@@ -13,17 +13,20 @@ import { Asset } from '@molstar/core/util/assets';
 import { filePickerAccept } from '@molstar/core/util/browser';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Switch } from '../../components/switch/switch.js';
-import { type Child, dropTarget, on, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
+import { type Child, dropTarget, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../../components/button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../../components/color/color-picker.js';
 import { Icon } from '../../components/icon/icon.js';
-import { EscapeClaim } from '../../components/popover/dismiss.js';
+import { escapeDraft } from '../../components/field/draft.js';
 import { classes as field } from '../../components/field/_generated/field.module.css.js';
 import { classes } from './_generated/params-form.module.css.js';
-import { IntervalControl, PanelRow, UrlControl, Vec3Control } from './extra-controls.js';
+import { PanelRow, UrlControl, Vec3Control } from './extra-controls.js';
 import type { FieldBinding } from '../../components/field/field-binding.js';
 import type { ParamsFormLabels } from './labels.js';
-import { formatNumber, frameInput, holdNumber, NumberInput, setValue } from '../../components/field/number-input.js';
+import { Interval } from '../../components/field/interval.js';
+import { NumberField } from '../../components/field/number-field.js';
+import { setValue } from '../../components/field/number-input.js';
+import { Slider } from '../../components/field/slider.js';
 
 /** A color: the swatch and its channels (decimal) in a field; the picker in a panel under it. */
 export function ColorRow(props: { label: string; labelId: string; head: Child; binding: FieldBinding }) {
@@ -48,7 +51,7 @@ export function ColorRow(props: { label: string; labelId: string; head: Child; b
           </span>
         </>
       }
-      panel={() => <ColorPicker value={binding.value} onChange={(c) => binding.set(c)} />}
+      panel={() => <ColorPicker value={binding.value} onChange={(c) => binding.set(c)} gesture={binding.gesture} />}
     />
   );
 }
@@ -153,7 +156,18 @@ export function control(
     case 'vec3':
       return <Vec3Control param={param} binding={binding} label={label} labels={labels} />;
     case 'interval':
-      return <IntervalControl param={param} binding={binding} label={label} labels={labels} />;
+      return (
+        <Interval
+          value={binding.value}
+          onChange={(v) => binding.set(v)}
+          gesture={binding.gesture}
+          min={param.min}
+          max={param.max}
+          step={param.step}
+          unit={unit}
+          ends={[labels.intervalEnd(label, 'from'), labels.intervalEnd(label, 'to')]}
+        />
+      );
     case 'url':
       return <UrlControl binding={binding} labelId={labelId} />;
     default:
@@ -219,16 +233,6 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
     const v = binding.value.value;
     return v === null || v === undefined ? '' : String(v);
   };
-  // the draft's claim on Escape, so an overlay or the ladder waits for the next one (shell §4)
-  const claim = () => setAttr(el, EscapeClaim, el.value !== committed() ? 'own' : false);
-  const onKeyDown = (e: KeyboardEvent) => {
-    // a key that ends an IME composition is the composition's
-    if (e.key !== 'Escape' || e.isComposing || el.value === committed()) return;
-    el.value = committed();
-    claim();
-    e.preventDefault();
-    e.stopPropagation();
-  };
   const el = (
     props.multiline ? (
       <textarea
@@ -236,7 +240,6 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
         rows={6}
         aria-labelledby={props.labelId}
         placeholder={props.placeholder}
-        onInput={claim}
         onChange={(e) => binding.set(e.currentTarget.value)}
       />
     ) : (
@@ -244,17 +247,14 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
         class={field.input}
         aria-labelledby={props.labelId}
         placeholder={props.placeholder}
-        onInput={claim}
         onChange={(e) => binding.set(e.currentTarget.value)}
       />
     )
   ) as HTMLInputElement | HTMLTextAreaElement;
-  // on the field itself, not delegated: the Escape taken (prevented) before a listener between the field and the
-  // document hears it (an app's Escape order on its root), so one Escape does one thing
-  on(el, 'keydown', onKeyDown);
+  const draft = escapeDraft(el, committed);
   watch([binding.value], () => {
     setValue(el, binding.value.value);
-    claim();
+    draft.claim();
   });
   return el;
 }
@@ -264,9 +264,7 @@ export function Toggle(props: { binding: FieldBinding<boolean>; labelId?: string
   return <Switch on={binding.value} onChange={(on) => binding.set(on)} aria-labelledby={props.labelId} />;
 }
 
-/** The keys that move a slider (a keyboard drag: begun at the first, committed at its key's release). */
-const RangeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
-
+/** A number: a slider with both bounds (on a log scale by its param's: `PD.getNumericSlider`), else a number field. */
 function NumberControl(props: {
   param: PD.Numeric;
   binding: FieldBinding<number>;
@@ -274,116 +272,33 @@ function NumberControl(props: {
   unit?: string;
   onClear?: () => void;
 }) {
-  const { param, binding, labelId, unit } = props;
-  // Its unit after the number, a column of its own (styles §5); the slider reads it with its value (`aria-valuetext`).
-  const unitEl = () =>
-    unit ? (
-      <span class={field.unit} aria-hidden="true">
-        {unit}
-      </span>
-    ) : null;
-  // Typed numbers keep to whichever bounds exist and to the step's decimals (`holdNumber`).
-  const box = (cls: string) =>
-    (
-      <NumberInput
-        class={cls}
-        aria-labelledby={labelId}
-        range={param}
-        current={() => binding.value.value}
-        commit={(v) => binding.set(v)}
-        onClear={props.onClear}
-      />
-    ) as HTMLInputElement;
-  // A slider needs both bounds; otherwise a number field. Its track in positions: the value's, or its logarithm's on a
-  // log scale (`PD.getNumericSlider`).
+  const { param, binding, labelId, unit, onClear } = props;
   const track = PD.getNumericSlider(param);
-  if (!track) {
-    const input = box(`${field.input} ${field.numeric}`);
-    watch([binding.value], () => setValue(input, formatNumber(binding.value.value, param.step)));
-    if (!unit) return input;
+  if (!track)
     return (
-      <div class={field.numberWithUnit}>
-        {input}
-        {unitEl()}
-      </div>
+      <NumberField
+        value={binding.value}
+        onChange={(v) => binding.set(v)}
+        min={param.min}
+        max={param.max}
+        step={param.step}
+        unit={unit}
+        onClear={onClear}
+        aria-labelledby={labelId}
+      />
     );
-  }
-  const { min, max } = track;
-  const step = track.step ?? (max - min) / 100;
-  // A drag in the frame lane (dom §3): input events come several a frame, the field is set once a frame (it may update
-  // a drawing of the scene).
-  const drag = frameInput<number>(
-    (v) => binding.set(v),
-    (v) => Object.is(v, binding.value.value),
-  );
-  // The edit's phase (params §2): a press (pointer, or a key that moves it) begins it, the drag is live, the release
-  // commits it with the last value (no frame waited for), a pointercancel, Escape or the row's end cancels it.
-  const gesture = binding.gesture;
-  let pressed: 'pointer' | 'key' | undefined;
-  const begin = (by: 'pointer' | 'key') => {
-    if (pressed) return;
-    pressed = by;
-    gesture?.begin();
-  };
-  const finish = () => {
-    if (!pressed) return;
-    pressed = undefined;
-    drag.drop();
-    const v = holdNumber(track.value(Number(range.value)), param);
-    if (!Object.is(v, binding.value.value)) binding.set(v);
-    gesture?.commit();
-  };
-  const cancel = () => {
-    if (!pressed) return;
-    pressed = undefined;
-    drag.drop();
-    gesture?.cancel();
-  };
-  if (gesture) onCleanup(cancel);
-  const range = (
-    <input
-      class={field.range}
-      type="range"
-      aria-labelledby={labelId}
-      min={String(min)}
-      max={String(max)}
-      step={String(step)}
-      onPointerDown={() => begin('pointer')}
-      onPointerUp={finish}
-      onPointerCancel={cancel}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          if (pressed) e.preventDefault();
-          cancel();
-        } else if (RangeKeys.has(e.key)) begin('key');
-      }}
-      onKeyUp={(e) => {
-        if (pressed === 'key' && RangeKeys.has(e.key)) finish();
-      }}
-      onBlur={finish}
-      onInput={(e) => drag(holdNumber(track.value(Number(e.currentTarget.value)), param))}
-      onChange={() => {
-        if (pressed === 'pointer') finish();
-      }}
-    />
-  ) as HTMLInputElement;
-  const number = box(field.number);
-  watch([binding.value], () => {
-    const v = binding.value.value;
-    const position = track.position(v);
-    setValue(range, position);
-    // The filled part of the track (no native accent fill: a setting is not the action).
-    setStyle(range, '--msui-range-progress', `${(100 * (position - min)) / (max - min || 1)}%`);
-    setValue(number, formatNumber(v, param.step));
-    // The unit is read with the value (it is shown beside the field, not in it).
-    if (unit) setAttr(range, 'aria-valuetext', `${formatNumber(v, param.step)} ${unit}`);
-  });
   return (
-    // A container: below about 120 px it drops its track and keeps the number (styles §5, the narrow form).
-    <div class={field.slider} data-unit={unit ? '' : undefined}>
-      {range}
-      {number}
-      {unitEl()}
-    </div>
+    <Slider
+      value={binding.value}
+      onChange={(v) => binding.set(v)}
+      gesture={binding.gesture}
+      min={param.min!}
+      max={param.max!}
+      step={param.step}
+      track={track.log ? track : undefined}
+      unit={unit}
+      onClear={onClear}
+      aria-labelledby={labelId}
+    />
   );
 }

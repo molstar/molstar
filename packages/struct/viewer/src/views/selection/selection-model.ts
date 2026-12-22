@@ -295,7 +295,7 @@ export class SelectionPanelModel {
     // the layers of the selection's structures, else of every current one (one list model for every view, viewer › Looks)
     const where = derive([this.structures, scene.current], (sel, cur) => (sel.length ? sel : cur));
     const layers = new StructLayerList(plugin, where, label, {
-      run: (id, args, gesture) => this.#run(id, args, gesture),
+      run: (id, args) => this.#run(id, args),
       clear: () => this.clearLayers(),
     });
     this.#off.push(() => layers.dispose());

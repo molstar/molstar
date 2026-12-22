@@ -43,6 +43,12 @@ export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
   onChange?(values: PD.Values<P>, changed: keyof P & string): void;
   /**
+   * Called once an edit ended, with the values it left (params §4): a drag's at its release, any other change at once;
+   * never for one cancelled or that left the value as it was. For what cannot follow a drag (a run that is a step of
+   * its own, a file read again).
+   */
+  onCommit?(values: PD.Values<P>, changed: keyof P & string): void;
+  /**
    * The edits as transactions (params §4, ui commands §4.8): `begin(path)` opens one on the value at a path (the area's
    * `edit`, which makes its key, its send and whether it is live). The form opens one per path at a press (`begin`) or
    * one-shot for a set without one, and `load` leaves a path with an open one alone.
@@ -73,6 +79,8 @@ export function keepSame<T>(prev: unknown, next: T): T {
 interface Hold {
   readonly path: string;
   readonly tx?: FormTransaction;
+  /** Without one: the value at the press, which a cancel sets again. */
+  readonly before?: unknown;
   /** The values this press set at its path (as JSON): a load of one of them is the press's own echo. */
   readonly own?: Set<string>;
   /** The last value `load` brought for the path while held that was a write from elsewhere (params §4). */
@@ -155,6 +163,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     this.#values.set(next);
     this.#edited(name, next);
     this.options.onChange?.(next, name);
+    if (!this.#holdOver(name)) this.options.onCommit?.(next, name);
   }
 
   /**
@@ -187,7 +196,10 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     const held = this.#holds.get(path);
     if (held && holding(held) && held.tx?.phase !== 'committing') return;
     const tx = this.options.transactions?.begin(path);
-    const hold: Hold = { path, ...(tx ? { tx, own: new Set<string>() } : {}) };
+    const hold: Hold = {
+      path,
+      ...(tx ? { tx, own: new Set<string>() } : { before: valueAt(this.#values.value, parsePath(path)) }),
+    };
     this.#holds.set(path, hold);
     if (!tx) return;
     this.setError(path, undefined);
@@ -200,8 +212,18 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     this.#release(path, (tx) => tx.commit());
   }
 
-  /** Escape, a `pointercancel`, the row gone: the edit's transaction is cancelled (what it sent put back). */
+  /**
+   * Escape, a lost pointer, the row gone: the edit's transaction is cancelled (what it sent put back); without one, the
+   * value at the press is set again, a change told as any (`onChange`).
+   */
   cancel(path: string): void {
+    const held = this.#holds.get(path);
+    if (held && !held.tx) {
+      // (still held: put back, not an edit of its own)
+      this.setAt(path, held.before);
+      this.#holds.delete(path);
+      return;
+    }
     this.#release(path, (tx) => tx.cancel());
   }
 
@@ -226,6 +248,11 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     if (!h) return;
     if (!h.tx) {
       this.#holds.delete(path);
+      const steps = parsePath(path);
+      const values = this.#values.value;
+      const param = paramAt(this.params, steps);
+      if (param && !PD.isParamEqual(param, h.before, valueAt(values, steps)))
+        this.options.onCommit?.(values, steps[0].name as keyof P & string);
       return;
     }
     void end(h.tx).then(() => {
@@ -294,6 +321,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     for (const name of Object.keys(this.params)) {
       if (!PD.isParamEqual(this.params[name], current[name], next[name])) {
         this.options.onChange?.(next, name as keyof P & string);
+        this.options.onCommit?.(next, name as keyof P & string);
       }
     }
   }
@@ -354,7 +382,9 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     if (next === current) return;
     this.#values.set(next);
     this.#edited(path, next);
-    this.options.onChange?.(next, steps[0].name as keyof P & string);
+    const changed = steps[0].name as keyof P & string;
+    this.options.onChange?.(next, changed);
+    if (!this.#holdOver(path)) this.options.onCommit?.(next, changed);
   }
 
   /**

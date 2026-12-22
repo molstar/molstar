@@ -226,11 +226,12 @@ row has them.
   with no new one); the node gone (EC-37) drops a read in flight; never made again under an open edit
   (`NodeInspector.editing`: a drag's transaction, a picker's press), the node read again when the last one ends; a
   second pointer down while a press is open ends that press first (committed), and a press ends at its own pointer's
-  release only (`beginGesture`'s gesture passed to `endGesture`); a press open when its inspector goes (another pick,
-  the node removed: EC-37) or its view unmounts is cancelled, never committed. Why: a replaced or abandoned press
-  orphaned its transactions (`editing` stuck, `transactions.idle()` never resolved). The full form's Type, Color theme
-  and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first.
-  Why: a form kept from the first inspection never offered what loaded after.
+  release only (`beginGesture`'s gesture passed to `endGesture`; the fields drive both through the inspector's `press`);
+  a press open when its inspector goes (another pick, the node removed: EC-37) or its view unmounts is cancelled, never
+  committed. Why: a replaced or abandoned press orphaned its transactions (`editing` stuck, `transactions.idle()` never
+  resolved). The full form's Type, Color theme and Size theme list the plugin's catalog (plugin › Themes › Catalog), a
+  pick of one not loaded registering it first. Why: a form kept from the first inspection never offered what loaded
+  after.
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -248,21 +249,22 @@ row has them.
   plugin's `StructurePropertyRow`): each its state or its failure's message, its own params as a form, and Compute
   (Apply once computed) with them. A read overtaken by a newer one is dropped. A type runs `structure.set-assembly` (the
   model, an assembly: the first when none is given) or `structure.set-symmetry`; a model `structure.set-model`; Compute
-  `structure.compute-properties`, all as the person's; the node read again follows. v5's hierarchy preset is a select of
-  the engine's presets with Apply (`structure.apply-hierarchy`, one step): the structure is made again, so the inspector
-  closes on the old one (EC-37).
+  `structure.compute-properties`, all as the person's; the node read again follows. A slider among them (the model, a
+  symmetry's radius) runs once, at its release (the form's `onCommit`): each makes the structure again. v5's hierarchy
+  preset is a select of the engine's presets with Apply (`structure.apply-hierarchy`, one step): the structure is made
+  again, so the inspector closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface, labelled by the definition, which lists the catalog; the
   surfaces are offered before they are registered, and `representation.update` / `.set` register them on first use: the
   plugin's `LazyRepresentations`) under "Type <current>"; the swatches (the common themes that apply to the structure,
   `themes.appliesNow`, each painted with what it applies to what the node draws, Looks › Swatches; Uniform a dot on its
   own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its
-  picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color
-  <current>"; opacity (%) and size (×, where the type has a size factor that draws: a molecular surface's is its
-  wireframe's line, so its Size is out while only the mesh draws, the full form keeping the factor) as a small form,
-  made again for a new type and for a size factor that came or went, never under an open edit (made again when the last
-  one ends; an undo back to a type reads the params it had: they and its rows as before the switch). A theme runs
-  `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
+  picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture, Escape the color
+  before) under "Color <current>"; opacity (%) and size (×, where the type has a size factor that draws: a molecular
+  surface's is its wireframe's line, so its Size is out while only the mesh draws, the full form keeping the factor) as
+  a small form, made again for a new type and for a size factor that came or went, never under an open edit (made again
+  when the last one ends; an undo back to a type reads the params it had: they and its rows as before the switch). A
+  theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
   `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
   carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
   is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
@@ -282,10 +284,10 @@ row has them.
   path (`models.scene.editParam`, `cell:<ref>/<path>`, sent through the kind's update command naming only what changed:
   plugin › Scene › Read a node), a slider's drag live from press to release, one step. The quick section's Opacity
   (÷ 100) and Size are the full form's `type` (one key), so both show one value at once; a type from the strip, the
-  Uniform tile's picker the same (the picker's drag, a press on what is no form row, one transaction kept until its
-  release: a press begun on another theme keeps editing the whole theme, though Uniform shows after its first move; a
-  `pointercancel` cancels it, and its rollback reads the node again, as `scene.read-node` composed the pending value).
-  The header's eye reads its row's state and presses as the row's eye (`headerEye`; its busy state held, `Pending.hold`,
+  Uniform tile's picker the same (the picker's own edit, ui's field §3, one transaction kept until its release: a press
+  begun on another theme keeps editing the whole theme, though Uniform shows after its first move; a lost pointer or
+  Escape cancels it, and its rollback reads the node again, as `scene.read-node` composed the pending value). The
+  header's eye reads its row's state and presses as the row's eye (`headerEye`; its busy state held, `Pending.hold`,
   while its row is folded away or filtered out; the header's line says "some hidden" as the row's does): a parent's (a
   component, a volume, a particle list) is the cascade's, hidden while anything under it is, its press the tree's one
   gesture; a leaf's is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is
@@ -351,13 +353,14 @@ person's.
   units absolute (v5's two kinds); the field shows σ to three decimals and map units to six digits, and a typed value is
   kept as typed, so it reads back as typed. **Every edit is a transaction** (ui commands §4.8): a marker's drag is one
   on the node's level (`NodeInspector.begin('type:<type>/isoValue')`, the node's param key: Scene's full form and
-  `scene.read-node` read the dragged value in its flush), begun at the first move, committed at the release (`onCommit`,
-  one step), cancelled by a `pointercancel` (no step); the Position slider's press to release one on the node's
-  `dimension`; a typed level, an axis one-shot. The map read again after each run hands the control a copy of the same
-  statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag under the pointer. A curve is
-  one transaction on its own key (`volume-curve:<ref>`), shown at once, not live (a direct volume is made again for a
-  curve): sent once at its release, refused it rolls back with its reason; its points inline and its colors the Volume
-  Value theme over the map's range (custom domain), so they color the volume.
+  `scene.read-node` read the dragged value in its flush), begun at the first move, committed at the release (the
+  control's `gesture`, one step), cancelled by Escape or a lost pointer (no step); the Position slider's press to
+  release one on the node's `dimension`; a typed level, an axis one-shot. The map read again after each run hands the
+  control a copy of the same statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag
+  under the pointer. A curve is one transaction on its own key (`volume-curve:<ref>`), shown at once, not live (a direct
+  volume is made again for a curve): sent once at its release (each drag, press or color picked its step), refused it
+  rolls back with its reason; its points inline and its colors the Volume Value theme over the map's range (custom
+  domain), so they color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 
@@ -372,9 +375,10 @@ person's.
   no node does), then a level row per channel (the map's: its color tile, name, level in the other unit, a field in the
   unit shown that moves with its marker; a typed value one run, written in σ), and each channel's v5 params (Shown,
   Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is read by its number, not its marker's place.
-  A level, color or eye edit asks the server nothing: the behavior's query cache answers the same box and detail and the
-  visuals are made again locally (v5's); only a new view, box, radius or detail reads a region. Its defaults are the
-  plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
+  The view's params run once an edit ends (a slider at its release), a channel's color and opacity live, one step a
+  drag. A level, color or eye edit asks the server nothing: the behavior's query cache answers the same box and detail
+  and the visuals are made again locally (v5's); only a new view, box, radius or detail reads a region. Its defaults are
+  the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
   the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
   permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.

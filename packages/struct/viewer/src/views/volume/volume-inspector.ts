@@ -13,6 +13,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IsoLevel } from '../../parts/iso-level/iso-level.js';
+import { type FieldGesture, heldEdit } from '@molstar/ui/components/field/field-binding';
 import { type Histogram, type ValueStats } from '@molstar/ui/components/histogram/histogram';
 import { fromSigma, sigmaOf, type LevelUnit, levelText } from '../../parts/iso-level/units.js';
 import type { TransferPoint, TransferPreset } from '@molstar/ui/components/transfer-function/transfer-function';
@@ -332,6 +333,13 @@ export class VolumeReprModel {
     await tx?.commit();
   }
 
+  /** A curve's gesture that ended without a release: nothing sent, the curve of the node's params shown again. */
+  async cancelPoints(): Promise<void> {
+    const tx = this.#curve;
+    this.#curve = undefined;
+    await tx?.cancel();
+  }
+
   /** The curve's transaction: not live (a direct volume is made again for a curve), sent once at the release. */
   #curveEdit(): Transaction<readonly TransferPoint[] | undefined> {
     const read = new State<readonly TransferPoint[] | undefined>(undefined);
@@ -494,7 +502,8 @@ export class DensityModel {
       topRight: Vec3.create(...((s.box?.max ?? [0, 0, 0]) as [number, number, number])),
     };
     return new ParamsFormModel(params, values as never, {
-      onChange: (next, changed) => {
+      // once an edit ends: each run streams a region again and is a step
+      onCommit: (next, changed) => {
         const value = (next as Values)[changed];
         // Fixed box is the box around the focus made permanent, never a view to set
         if (changed === 'view' && value === 'box') {
@@ -619,7 +628,7 @@ export class DensityModel {
     return true;
   }
 
-  /** A one-shot edit of a channel's field (a typed level, a color picked): one transaction, one step. */
+  /** A one-shot edit of a channel's field (a typed level): one transaction, one step. */
   #edit(name: string, field: DensityField, value: unknown) {
     const tx = this.rows.density.edit(this.structure, name, field);
     tx.update(value);
@@ -631,8 +640,9 @@ export class DensityModel {
     return derive(this.state, (s) => s?.channels.find((x) => x.name === name)?.color);
   }
 
-  setColor(name: string, color: number) {
-    if (this.state.value?.channels.some((x) => x.name === name)) void this.#edit(name, 'color', color);
+  /** A channel's color as its picker takes it: a drag across it one transaction, one step. */
+  colorEdit(name: string): { readonly gesture: FieldGesture; set(color: number): void } {
+    return heldEdit<number>(() => this.rows.density.edit(this.structure, name, 'color') as Transaction<number>);
   }
 
   /** A group's markers: each channel's level (negative ones enclose below, EC-115), its color, hidden when off. */

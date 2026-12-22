@@ -133,6 +133,21 @@
       "types": "./lib/components/field/fact-row.d.ts",
       "import": "./lib/components/field/fact-row.js"
     },
+    "./components/field/field-binding": {
+      "molstar-src": "./src/components/field/field-binding.ts",
+      "types": "./lib/components/field/field-binding.d.ts",
+      "import": "./lib/components/field/field-binding.js"
+    },
+    "./components/field/field-edit": {
+      "molstar-src": "./src/components/field/field-edit.ts",
+      "types": "./lib/components/field/field-edit.d.ts",
+      "import": "./lib/components/field/field-edit.js"
+    },
+    "./components/field/interval": {
+      "molstar-src": "./src/components/field/interval.tsx",
+      "types": "./lib/components/field/interval.d.ts",
+      "import": "./lib/components/field/interval.js"
+    },
     "./components/field/number-field": {
       "molstar-src": "./src/components/field/number-field.tsx",
       "types": "./lib/components/field/number-field.d.ts",
@@ -147,6 +162,11 @@
       "molstar-src": "./src/components/field/row.tsx",
       "types": "./lib/components/field/row.d.ts",
       "import": "./lib/components/field/row.js"
+    },
+    "./components/field/slider": {
+      "molstar-src": "./src/components/field/slider.tsx",
+      "types": "./lib/components/field/slider.d.ts",
+      "import": "./lib/components/field/slider.js"
     },
     "./components/file-drop/file-drop": {
       "molstar-src": "./src/components/file-drop/file-drop.tsx",
@@ -471,6 +491,7 @@
     "./components/expandable/_stories/*": null,
     "./components/expandable/_test/*": null,
     "./components/field/_test/*": null,
+    "./components/field/_stories/*": null,
     "./components/histogram/_stories/*": null,
     "./components/histogram/_test/*": null,
     "./components/hover-label/_stories/*": null,

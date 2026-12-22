@@ -32,6 +32,34 @@ describe('ParamsFormModel', () => {
     expect(form.values.value).toMatchObject({ type: 'surface', alpha: 0.5 });
   });
 
+  it('`onCommit`: once an edit ended, at the release of a held one, at once for any other; never for a cancelled one', () => {
+    const live: number[] = [];
+    const kept: number[] = [];
+    const form = new ParamsFormModel(params, undefined, {
+      onChange: (v) => live.push(v.alpha),
+      onCommit: (v) => kept.push(v.alpha),
+    });
+    form.begin('alpha');
+    form.set('alpha', 0.5);
+    form.set('alpha', 0.4);
+    expect([live, kept]).toEqual([[0.5, 0.4], []]);
+    form.commit('alpha');
+    expect(kept).toEqual([0.4]);
+    form.begin('alpha');
+    form.set('alpha', 0.2);
+    form.cancel('alpha');
+    expect(form.values.value.alpha).toBe(0.4);
+    // a press that ends where it began
+    form.begin('alpha');
+    form.set('alpha', 0.2);
+    form.set('alpha', 0.4);
+    form.commit('alpha');
+    expect(kept).toEqual([0.4]);
+    form.set('alpha', 0.9);
+    expect(kept).toEqual([0.4, 0.9]);
+    expect(live).toEqual([0.5, 0.4, 0.2, 0.4, 0.2, 0.4, 0.9]);
+  });
+
   it('follows hideIf on the current values', () => {
     const form = new ParamsFormModel(params);
     const seen: boolean[] = [];

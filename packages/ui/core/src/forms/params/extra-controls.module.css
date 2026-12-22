@@ -116,102 +116,6 @@
   gap: var(--msui-space-1);
 }
 
-/* Interval: one track, its chosen span filled, two knobs; the range in a box at the end (as a slider's number). */
-.interval {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px;
-  align-items: center;
-  gap: var(--msui-space-2);
-  width: 100%;
-}
-
-.intervalTrack {
-  position: relative;
-  height: var(--msui-control-height);
-  margin-inline-start: var(--msui-control-inset);
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    height: 4px;
-    translate: 0 -50%;
-    border-radius: var(--msui-radius-sm);
-    background: linear-gradient(
-      90deg,
-      var(--msui-control-active) var(--msui-params-from),
-      color-mix(in oklab, var(--msui-text-muted), transparent 45%) var(--msui-params-from) var(--msui-params-to),
-      var(--msui-control-active) var(--msui-params-to)
-    );
-  }
-}
-
-/* Two native ranges on one track: only their knobs take the pointer. */
-.intervalRange {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  margin: 0;
-  background: transparent;
-  appearance: none;
-  -webkit-appearance: none;
-  pointer-events: none;
-
-  &::-webkit-slider-runnable-track {
-    height: 4px;
-    background: transparent;
-  }
-
-  &::-webkit-slider-thumb {
-    width: 12px;
-    height: 12px;
-    margin-top: -4px;
-    border-radius: 50%;
-    background: var(--msui-text-muted);
-    appearance: none;
-    -webkit-appearance: none;
-    pointer-events: auto;
-    cursor: pointer;
-  }
-
-  &::-moz-range-track {
-    background: transparent;
-  }
-
-  &::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--msui-text-muted);
-    pointer-events: auto;
-    cursor: pointer;
-  }
-
-  &:focus-visible {
-    outline: none;
-  }
-
-  &:focus-visible::-webkit-slider-thumb {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: 2px;
-  }
-}
-
-.intervalValue {
-  height: var(--msui-control-height);
-  padding: 0 var(--msui-control-inset);
-  border-radius: var(--msui-radius-md);
-  background: var(--msui-control);
-  color: var(--msui-text);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--msui-control-height);
-  text-align: end;
-  white-space: nowrap;
-}
-
 /* A color list as a strip; a line graph as a small curve (as wide: the names after them line up). */
 .strip {
   flex: none;
@@ -304,12 +208,4 @@
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
-}
-
-/* An interval without both bounds: its two ends as number fields, side by side. */
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--msui-space-1);
-  width: 100%;
 }
