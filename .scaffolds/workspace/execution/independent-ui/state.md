@@ -21,3 +21,5 @@ orchestrator.
 ## Blocked
 
 Nothing.
+
+Stage 2 is done (`95b8ebf10`): merge checks of ui, struct, seq pass; both apps used by mouse and keys, Seq\* beside the base.
