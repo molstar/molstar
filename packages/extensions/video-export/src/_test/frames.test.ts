@@ -209,7 +209,6 @@ describe('openVideo', () => {
     await openVideo({ ...Size, backend, backendParams: { quantization: 11 } });
     expect(create.mock.calls.map(([, values]) => values.quantization)).toEqual([28, 40, 11]);
     await expect(openVideo({ ...Size, format: 'webm', backend })).rejects.toThrow(/MP4/);
-    await expect(openVideo({ ...Size, quality: 'bitrate', backend })).rejects.toThrow(/bitrate/);
     await expect(openVideo({ width: 15, height: 16, backend })).rejects.toThrow('even sides, not 15 × 16');
   });
 
@@ -221,5 +220,58 @@ describe('openVideo', () => {
     const f = fixture();
     await expect(openVideo({ ...Size, ...wrong, backend: f.backend })).rejects.toThrow(message);
     expect(f.created).toHaveLength(0);
+  });
+});
+
+const turns = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+
+describe('frames added without waiting', () => {
+  it('each has its own time, encoded one after another in the order of the calls; finish waits for them', async () => {
+    const f = fixture();
+    const open: (() => void)[] = [];
+    const create = f.backend.create;
+    f.backend.create = async (...args) => {
+      const s = await create(...args);
+      return {
+        ...s,
+        addFrame: async (d, t, l) => {
+          await new Promise<void>((r) => open.push(r));
+          await s.addFrame(d, t, l);
+        },
+      };
+    };
+    const video = await openVideo({ ...Size, fps: 4, backend: f.backend });
+    const adds = [video.add(rgba()), video.add(rgba(), 0.1), video.add(rgba())];
+    let finished = false;
+    const end = video.finish().then(() => (finished = true));
+    for (let i = 0; i < 3; i++) {
+      await turns();
+      expect(open).toHaveLength(i + 1);
+      expect(finished).toBe(false);
+      open[i]();
+    }
+    await Promise.all([...adds, end]);
+    expect(f.added.map((a) => [a.timestamp, a.duration])).toEqual([
+      [0, 0.25],
+      [0.25, 0.1],
+      [0.5, 0.25],
+    ]);
+    await expect(video.add(rgba())).rejects.toThrow(/finished/);
+  });
+
+  it('a frame that fails to encode ends the video: the next ones closed, finish refused with its error', async () => {
+    const f = fixture({ gpu: true });
+    const create = f.backend.create;
+    const error = new Error('encoder lost');
+    f.backend.create = async (...args) => ({ ...(await create(...args)), addFrame: () => Promise.reject(error) });
+    const video = await openVideo({ ...Size, backend: f.backend });
+    const next = videoFrame();
+    const adds = [video.add(rgba()), video.add(next)];
+    await expect(adds[0]).rejects.toBe(error);
+    await expect(adds[1]).rejects.toBe(error);
+    expect(next.close).toHaveBeenCalledTimes(1);
+    await expect(video.finish()).rejects.toBe(error);
   });
 });

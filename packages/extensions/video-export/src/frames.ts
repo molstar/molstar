@@ -63,13 +63,17 @@ export interface VideoOptions {
   readonly backendParams?: Record<string, any>;
 }
 
-/** A video being made: its frames added one after another, each `add` awaited (the encoder's pace). */
+/** A video being made: its frames added one after another. */
 export interface VideoWriter {
   /** Whether a `VideoFrame` or a canvas goes to the encoder as it is; else it is read back. */
   readonly takesVideoFrames: boolean;
-  /** The next frame, shown for `duration` seconds (1 / fps); the frame `i` is shown at `i / fps`. */
+  /**
+   * The next frame, shown for `duration` seconds (1 / fps); the frame `i` is shown at `i / fps`, `i` counted at the
+   * call. Await it to keep the encoder's pace; calls that overlap are encoded in their order, each frame held until its
+   * turn (a canvas is read at the call, bytes must stay as they are). A frame that fails to encode ends the video.
+   */
   add(frame: FrameSource, duration?: number): Promise<void>;
-  /** The file, once every frame is added. */
+  /** The file, once every frame added is encoded. */
   finish(): Promise<VideoResult>;
   /** Frees the encoder, on every outcome: after `finish`, or in its place (nothing is kept then). */
   dispose(): Promise<void>;
@@ -167,9 +171,13 @@ const isBytes = (source: FrameSource): source is Uint8Array | Uint8ClampedArray 
 // by shape: the classes are not there in every environment (Node)
 const isVideoFrame = (source: FrameSource): source is VideoFrame => 'displayWidth' in source;
 
+const sizeOf = (source: Exclude<FrameSource, Uint8Array | Uint8ClampedArray>): [number, number] =>
+  isVideoFrame(source) ? [source.displayWidth, source.displayHeight] : [source.width, source.height];
+
 function writer(session: VideoRendererSession, config: { width: number; height: number; fps: number }): VideoWriter {
   const { width, height, fps } = config;
   let index = 0;
+  let finished = false;
   let disposed = false;
   let reader: OffscreenCanvasRenderingContext2D | undefined;
 
@@ -186,36 +194,76 @@ function writer(session: VideoRendererSession, config: { width: number; height: 
     return reader.getImageData(0, 0, width, height).data;
   };
 
+  // the frames are encoded one after another, in the order of the calls; one that fails ends the video
+  let last: Promise<void> = Promise.resolve();
+  const inTurn = (encode: () => Promise<void> | void, drop?: () => void) => {
+    const turn = last.then(
+      () => {
+        if (!disposed) return encode();
+        drop?.();
+        throw new Error('The video was disposed');
+      },
+      (e) => {
+        drop?.();
+        throw e;
+      },
+    );
+    last = turn;
+    // the caller has the turn's own promise; `finish` tells the failure too
+    turn.catch(() => {});
+    return turn;
+  };
+
+  const add = (source: FrameSource, duration: number): Promise<void> => {
+    if (isBytes(source)) {
+      if (source.length !== width * height * 4)
+        throw new Error(`A frame is ${source.length} bytes, not ${width} × ${height} RGBA`);
+      const time = index++ / fps;
+      return inTurn(() => session.addFrame(source, time, duration));
+    }
+    checkSize(...sizeOf(source));
+    // the picture is taken now, not at its turn: a canvas is drawn again for the next frame
+    let frame: VideoFrame | undefined;
+    if (isVideoFrame(source)) frame = source;
+    else if (session.addVideoFrame && typeof VideoFrame !== 'undefined') {
+      const init = { timestamp: Math.trunc((index / fps) * 1e6), duration: Math.trunc(duration * 1e6) || undefined };
+      frame = new VideoFrame(source, init);
+    }
+    if (session.addVideoFrame && frame) {
+      const time = index++ / fps;
+      // the session closes it
+      return inTurn(
+        () => session.addVideoFrame!(frame, time, duration),
+        // the caller's is closed by `add`
+        () => {
+          if (frame !== source) frame.close();
+        },
+      );
+    }
+    const pixels = readBack(source);
+    frame?.close();
+    const time = index++ / fps;
+    return inTurn(() => session.addFrame(pixels, time, duration));
+  };
+
   return {
     takesVideoFrames: !!session.addVideoFrame,
     async add(source, duration = 1 / fps) {
-      const time = index / fps;
-      if (isBytes(source)) {
-        if (source.length !== width * height * 4)
-          throw new Error(`A frame is ${source.length} bytes, not ${width} × ${height} RGBA`);
-        await session.addFrame(source, time, duration);
-      } else if (isVideoFrame(source)) {
-        let taken = false;
-        try {
-          checkSize(source.displayWidth, source.displayHeight);
-          if (session.addVideoFrame) {
-            // the session closes it
-            taken = true;
-            await session.addVideoFrame(source, time, duration);
-          } else await session.addFrame(readBack(source), time, duration);
-        } finally {
-          if (!taken) source.close();
-        }
-      } else {
-        checkSize(source.width, source.height);
-        if (session.addVideoFrame && typeof VideoFrame !== 'undefined') {
-          const init = { timestamp: Math.trunc(time * 1e6), duration: Math.trunc(duration * 1e6) || undefined };
-          await session.addVideoFrame(new VideoFrame(source, init), time, duration);
-        } else await session.addFrame(readBack(source), time, duration);
+      try {
+        if (finished) throw new Error('The video is finished: it takes no more frames');
+        if (disposed) throw new Error('The video was disposed');
+        await add(source, duration);
+      } catch (e) {
+        // refused, or failed: closed as one encoded is (closing twice is nothing)
+        if (isVideoFrame(source)) source.close();
+        throw e;
       }
-      index++;
     },
-    finish: async () => session.finalize(),
+    async finish() {
+      finished = true;
+      await last;
+      return session.finalize();
+    },
     async dispose() {
       if (disposed) return;
       disposed = true;

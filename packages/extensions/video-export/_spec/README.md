@@ -20,7 +20,9 @@ declaration file that names an absent package does not type-check.
   is the encoder's `VideoResult`. `signal` stops between frames; no file, the encoder disposed, on every failure too.
 - **`openVideo(options)`** is the same video with the loop the caller's: `add(frame, duration?)`, `finish()`,
   `dispose()`. Why both: a run that steps a held clock and puts a scene back has a loop of its own. The classic export
-  (`encoder.ts`) and Struct\*'s run (`struct/run.ts`) are such runs, on the same writer.
+  (`encoder.ts`) and Struct\*'s run (`struct/run.ts`) are such runs, on the same writer. Calls of `add` that overlap are
+  queued in their order (a backend's session takes one frame at a time), each with its own time, counted at the call; a
+  frame that fails to encode ends the video.
 - **A frame** is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size (another is refused,
   never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back.
 - **A refusal comes before any frame** (`chosenValues`): the encoder is asked with the settings at the size. MP4 is
