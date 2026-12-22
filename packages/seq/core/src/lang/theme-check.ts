@@ -31,14 +31,14 @@ export interface ThemeCheckContext {
   readonly depth: number;
 }
 
-/** The declared type of each column of inline rows: a typed array holds numbers, a category or a list text. */
+/** The declared type of each column of inline rows: a typed array holds numbers (of ids, text), a category or a list text. */
 export function rowTypes(rows: Value | undefined): (name: string) => 'number' | 'text' | undefined {
   if (!rows || typeof rows !== 'object' || Array.isArray(rows) || isColumn(rows)) return () => undefined;
   const r = rows as Record<string, Value>;
   return (name) => {
     const c = r[name];
     if (c === undefined) return undefined;
-    if (c instanceof CategoryColumn || Array.isArray(c)) return 'text';
+    if (c instanceof CategoryColumn || Array.isArray(c) || c instanceof BigUint64Array) return 'text';
     return isColumn(c) ? 'number' : undefined;
   };
 }

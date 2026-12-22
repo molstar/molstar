@@ -11,7 +11,7 @@
 // rows the tree lacks after them in data order); `{ field, direction }` over the rows table (`label`, an inline row
 // field): numbers by value, text by code points, missing last, ties in data order. Made once a node and order, kept.
 
-import { CategoryColumn, exactAddress, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
+import { columnValues, exactAddress, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import { readNewick } from '@molstar/seq-core/data/alignment-readers';
 import { orderValue } from '@molstar/seq-core/theme/ids';
 import type { StaticModel } from '@molstar/seq-core/resolve';
@@ -53,8 +53,7 @@ function nodeAt(spec: Node, address: string): Node | undefined {
 
 /** A column as a list (a category column's values, a typed array's numbers, a list). */
 function listOf(v: Value | undefined): readonly unknown[] | undefined {
-  if (v instanceof CategoryColumn) return Array.from(v.codes, (k) => (k < 0 ? null : v.dict[k]));
-  if (isColumn(v)) return Array.from(v as ArrayLike<number>);
+  if (isColumn(v)) return columnValues(v);
   return Array.isArray(v) ? v : undefined;
 }
 

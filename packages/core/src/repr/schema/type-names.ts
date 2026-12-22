@@ -11,6 +11,7 @@ import type { ColumnSpec, ParamType, RefType } from './language.js';
 export function columnHint(t: ColumnSpec): string {
   if (t.of === 'category') return t.missing ? 'a string or nil' : 'a string';
   if (t.of === 'float32' || t.of === 'float64') return 'a number, or nil (NaN) for a missing value';
+  if (t.of === 'uint64') return 'an integer from 0 to 2^64 - 1 (a number past 2^53 - 1 is not exact: write its digits)';
   return `an integer of ${t.of}`;
 }
 

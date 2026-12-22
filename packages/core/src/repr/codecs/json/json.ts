@@ -45,6 +45,7 @@ import {
   type ColumnType,
   ColumnTypes,
   categoryFromCodes,
+  columnItem,
   columnType,
   IdHint,
   IdPattern,
@@ -153,6 +154,9 @@ function numberToJson(value: number): unknown {
   return { $number: Object.is(value, -0) ? '-0' : String(value) };
 }
 
+/** A bigint tagged, anything else as it is. */
+const bigintToJson = (v: unknown) => (typeof v === 'bigint' ? { $bigint: v.toString() } : v);
+
 /** A column's values: a float column's NaN `null` (_spec/codecs.md "Codecs", JSON), a category's strings and `null`. */
 function columnValuesToJson(column: Column): unknown[] {
   if (column instanceof CategoryColumn) {
@@ -161,6 +165,10 @@ function columnValuesToJson(column: Column): unknown[] {
     return out;
   }
   const out: unknown[] = new Array(column.length);
+  if (column instanceof BigUint64Array) {
+    for (let i = 0; i < column.length; i++) out[i] = bigintToJson(columnItem(column, i));
+    return out;
+  }
   if (!isFloatType(columnType(column)!)) {
     for (let i = 0; i < column.length; i++) out[i] = column[i];
     return out;
@@ -182,7 +190,7 @@ function taggedColumn(column: Column): unknown {
 function valueToJson(value: Value, type: ParamType | undefined, resolve: Resolve): unknown {
   if (typeof value === 'number') return numberToJson(value);
   const declared = !!type && !!resolve && plainAt(type, value, resolve);
-  if (typeof value === 'bigint') return { $bigint: value.toString() };
+  if (typeof value === 'bigint') return bigintToJson(value);
   if (value === null || typeof value !== 'object') return value;
   if (isAtomObject(value)) {
     if (isQuantity(value)) return { $q: [numberToJson(value.value), value.unit] };
@@ -490,7 +498,9 @@ function decodeColumn(value: Record<string, unknown>, path: TreePath, issues: Is
   } else if (typeof type === 'string' && ColumnTypes.includes(type as ColumnType) && keys === '$column,values') {
     const values = value.values;
     const numbers = Array.isArray(values)
-      ? values.map((v) => (isObject(v) && Object.keys(v).length === 1 ? (specialNumber(v.$number) ?? v) : v))
+      ? values.map((v) =>
+          isObject(v) && Object.keys(v).length === 1 ? (specialNumber(v.$number) ?? bigintOf(v.$bigint) ?? v) : v,
+        )
       : undefined;
     column = toColumn(type as ColumnType, numbers);
   }

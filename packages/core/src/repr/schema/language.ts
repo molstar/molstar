@@ -215,7 +215,9 @@ type TypedArrayOf<C> = C extends 'int8'
               ? Float32Array
               : C extends 'float64'
                 ? Float64Array
-                : never;
+                : C extends 'uint64'
+                  ? BigUint64Array
+                  : never;
 
 /**
  * A column's value as TypeScript writes it: its typed array, or a plain array normalization types (a float column's
@@ -227,9 +229,11 @@ export type ColumnValue<T> = T extends { of: 'category'; missing: true }
     ? CategoryColumn | readonly string[]
     : T extends { of: 'float32' | 'float64' }
       ? TypedArrayOf<T['of']> | readonly (number | null)[]
-      : T extends { of: infer C }
-        ? TypedArrayOf<C> | readonly number[]
-        : never;
+      : T extends { of: 'uint64' }
+        ? BigUint64Array | readonly (number | bigint)[]
+        : T extends { of: infer C }
+          ? TypedArrayOf<C> | readonly number[]
+          : never;
 
 /**
  * A param's value as TypeScript writes it. `Q` is what a number with a `unit` may be: a number or a quantity (kept as

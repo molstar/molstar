@@ -71,7 +71,7 @@ function category(v: Value | undefined): Category | undefined {
 
 type Extra = { get(i: number): string | number | null };
 
-/** A column past the pairs' own: text (a category column or a list), or numbers (a list or a typed column). */
+/** A column past the pairs' own: text (a category column, a list or ids), or numbers (a list or a typed column). */
 function extraColumn(v: Value | undefined): Extra | undefined {
   if (Array.isArray(v))
     return {
@@ -81,6 +81,8 @@ function extraColumn(v: Value | undefined): Extra | undefined {
         return typeof x === 'string' || (typeof x === 'number' && !Number.isNaN(x)) ? x : null;
       },
     };
+  // a column of 64-bit ids: text
+  if (v instanceof BigUint64Array) return { get: (i) => String(v[i]) };
   if (isColumn(v) && typeof (v as unknown as Category).get !== 'function') {
     const a = v as unknown as ArrayLike<number>;
     return { get: (i) => (Number.isNaN(a[i]) ? null : a[i]) };

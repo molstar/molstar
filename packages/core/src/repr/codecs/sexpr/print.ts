@@ -22,6 +22,7 @@ import {
   type AtomsDialect,
   CategoryColumn,
   type Column,
+  columnItem,
   columnType,
   isColumn,
   isNode,
@@ -186,7 +187,7 @@ function printer({ head, atoms, which, oneLine, order, resolve }: Printing) {
     // a float32 element by its own shortest text (a float64's is JavaScript's): the float64 that holds it would print
     // up to 17 digits
     if (column instanceof Float32Array) for (let i = 0; i < n; i++) items[i] = float32Word(column[i]);
-    else for (let i = 0; i < n; i++) items[i] = atom(column instanceof CategoryColumn ? column.get(i) : column[i]);
+    else for (let i = 0; i < n; i++) items[i] = atom(columnItem(column, i));
     if (column.length > head) return `{${type} × ${grouped(column.length)}:${items.map((x) => ` ${x}`).join('')} …}`;
     if (plain) return list(items);
     if (column instanceof CategoryColumn)

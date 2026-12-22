@@ -167,7 +167,7 @@ export class Binner {
 /** A field's numeric column of a list, when it has one by that name. */
 function numericField(t: PairsList, name: string | undefined): NumericColumn | undefined {
   const c = name === undefined ? undefined : t.fields?.find((f) => f.name === name)?.column;
-  return c && !(c instanceof CategoryColumn) ? c : undefined;
+  return c && !(c instanceof CategoryColumn || c instanceof BigUint64Array) ? c : undefined;
 }
 
 /** The relative strand of an end pair: 1 straight, −1 reversed (the twist), 0 when either is unknown. */

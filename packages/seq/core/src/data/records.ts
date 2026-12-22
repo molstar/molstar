@@ -394,7 +394,9 @@ function soaRecords(columns: Record<string, unknown>): Records {
       ? { get: (i) => c.get(i), column: c }
       : Array.isArray(c)
         ? { get: (i) => c[i] }
-        : { get: (i) => (c as ArrayLike<number>)[i], column: c as Column };
+        : c instanceof BigUint64Array
+          ? { get: (i) => c[i], column: c }
+          : { get: (i) => (c as ArrayLike<number>)[i], column: c as Column };
   return {
     count: count ?? 0,
     place: (i) => `record ${i}`,
@@ -595,7 +597,8 @@ const DeclaredTypes: Readonly<Record<RecordsFieldType, ColumnType>> = {
 function fieldType(records: Records, cells: Cells, declared: RecordsFieldType | undefined): ColumnType {
   const type = declared === undefined ? undefined : own(DeclaredTypes, declared);
   if (type) return type;
-  if (cells.column) return columnType(cells.column)!;
+  // a column of 64-bit ids is text, as a list of them
+  if (cells.column) return cells.column instanceof BigUint64Array ? 'category' : columnType(cells.column)!;
   if (cells.text) return 'category';
   let numbers = false;
   for (let i = 0; i < records.count; i++) {
