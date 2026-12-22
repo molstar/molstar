@@ -46,7 +46,6 @@ export {
   defaultLayout,
 } from './layout-types.js';
 export { containsLeaf } from './layout-tree.js';
-export { acrossAxis } from './pane-across.js';
 export {
   type LayoutIndex,
   layoutIndex,

@@ -322,7 +322,7 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   failed load draws one line in the view ("<what> could not load", `ShellLabels.loadFailed`) with a Retry, and the app
   goes on.
 - **Ordered contributions** (`ordered(entries, order, { rest: RestMarker })`, `overridden(entries, overrides)`,
-  `shell/contributions.ts`): an id list where a rest marker stands for the others in their own order, an unknown id
+  `contribution-order.ts`): an id list where a rest marker stands for the others in their own order, an unknown id
   or a second rest marker refused with a reason; an override `null` removes an entry, an object patches it keeping its
   id, and an override of an unknown id is ignored (a part registered late, D7, may be overridden before it exists). For views, rail items, sections and toolbar items alike. `@molstar/core` is checked first for a fit
   (`data/util/`); none orders by an id list with a rest marker today: both stay in the

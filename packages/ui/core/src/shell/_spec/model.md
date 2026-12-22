@@ -34,13 +34,13 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   first mount (the first show), once: what it gave is kept, so a second mount does not load. A failed load draws one
   line in the view, `ShellLabels.loadFailed(what)`, with a button (`retry`) that asks again, and nothing else breaks;
   disposed before the load ends, nothing is mounted. Why: every app wrote its own lazy view.
-- **Contributions** (`ordered`, `overridden`, `contributions.ts`): what an app does to parts others contribute (views,
-  rail items, sections, toolbar items; anything with an `id`). `ordered(entries, order, { rest })` puts the listed ids
-  first in the list's order, the marker (`...`) standing for the others in their own order (the others last when the
-  list has no marker); an unknown id, an id listed twice or a second marker is refused with a reason (`{ refused }`,
-  else `{ entries }`). `overridden(entries, overrides)`: `null` removes an entry, an object patches it, its id kept; an
-  id that is no entry is ignored, not refused (the entry may register later). `@molstar/core` has no id-list ordering
-  with a rest marker (`data/util/` checked).
+- **Contributions** (`ordered`, `overridden`, the package's `contribution-order.ts`): what an app does to parts others
+  contribute (views, rail items, sections, toolbar items; anything with an `id`). `ordered(entries, order, { rest })`
+  puts the listed ids first in the list's order, the marker (`...`) standing for the others in their own order (the
+  others last when the list has no marker); an unknown id, an id listed twice or a second marker is refused with a
+  reason (`{ refused }`, else `{ entries }`). `overridden(entries, overrides)`: `null` removes an entry, an object
+  patches it, its id kept; an id that is no entry is ignored, not refused (the entry may register later).
+  `@molstar/core` has no id-list ordering with a rest marker (`data/util/` checked).
 - **Rail items** (`RailItem`: `run?(anchor)`, `menu?()`, `group?`, `order?`, `priority?`, `caption?`, `pressed?`,
   `visible?`): app-wide tools on the rail that are no view (the theme, the command menu); `registerRailItems` returns
   its undo. An item with a `menu` and no `run` opens it on a press, beside the button (`openMenuBeside`: its top at the
@@ -401,9 +401,9 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   the main area is measured is taken again at its first size (placed or shown at its home), so it follows the window it
   opens in. Why: a view short below and wide at the right, a share that follows the window.
 - **A pane as long as its content** (`region.across?: 'whole' | 'content'`, default `whole`; `acrossAxis`,
-  `pane-across.ts`): with `content`, while the view is its pane's active view, the pane's node is laid out at its header
-  and content's length across its side (its height at the left or right, its width at the top or bottom), at the side's
-  start, at most the side's (`data-across`, the axis: laid out by the style, never measured; a view whose content
+  `pane-across-bar.tsx`): with `content`, while the view is its pane's active view, the pane's node is laid out at its
+  header and content's length across its side (its height at the left or right, its width at the top or bottom), at the
+  side's start, at most the side's (`data-across`, the axis: laid out by the style, never measured; a view whose content
   follows its pane's height says `whole`). Only a pane beside the content alone along its side (its split holds the
   content; not split with another pane, not a grid's cell), not while a pane is maximized; anywhere else it takes what
   its split gives. The rest of the side is the content's: under `over` the content shows there and takes the pointer,
@@ -416,14 +416,14 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
 - **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
   Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
   each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement
-  and side for each view, a refused row's reason its description and its run blocked by it), and in a
-  handle's menu; an app's own items take them too.
+  and side for each view, a refused row's reason its description and its run blocked by it), and in a handle's menu; an
+  app's own items take them too.
 - **Where a press puts a view** (`placements.pressTarget(ref)`, `pressTargets(ref)`), for an app's own item that places
-  it: its last placement when it is allowed now, else the first it allows: its first (`placements.first`, below), `beside`
-  at its sides, its first side first, then `over`, then `replace`; every placement refused, the last one's reason, for
-  the item to show. `pressTargets` is all it allows, in that order, for a move the refusals could not foresee (`place`
-  answers with its reason: try the next). Why: a press never silently does nothing (a view refusing `beside`, its
-  default).
+  it: its last placement when it is allowed now, else the first it allows: its first (`placements.first`, below),
+  `beside` at its sides, its first side first, then `over`, then `replace`; every placement refused, the last one's
+  reason, for the item to show. `pressTargets` is all it allows, in that order, for a move the refusals could not
+  foresee (`place` answers with its reason: try the next). Why: a press never silently does nothing (a view refusing
+  `beside`, its default).
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
   focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
   else the main area; then Expand, then a maximized pane (the shell's ladder, §4). With the focus on nothing (the body)
@@ -458,8 +458,8 @@ share dims and covers it, so nothing on the canvas can be picked while it is the
 work needs the rest live.
 
 - **An over view's name and close on a shared bar** are the app's: `placements.over` says which view, `paneTitle` its
-  title, `placementRows` its menu, `place(ref, 'off')` its close; `viewHandle` makes the bar's button its handle (below).
-  A card has no header, so an app that uses `card` gives these.
+  title, `placementRows` its menu, `place(ref, 'off')` its close; `viewHandle` makes the bar's button its handle
+  (below). A card has no header, so an app that uses `card` gives these.
 
 - **A replace that keeps the content's chrome** (`placements.replaceKeeps?: 'none' | 'chrome'`, default `none`;
   `placements.inPlace`): with `chrome`, `place(ref, 'replace')` draws the view on the content's ground in the content's
@@ -495,9 +495,10 @@ read by the shell's press listener (`DockDrag`, the desktop's: the drag) and by 
 shell's root in every layout: the menu, compact too), so a handle's name, role, keys and menu are in the first load, and
 the drag loads as any drag's (§3.10). Why: a view drawn by the app moves as one the shell frames.
 
-- **A view's first placement** (`placements.first`, `firstOf`): the placement a press takes first (`pressTarget`), a band at its first edge, then its others in the order beside (its sides), over, replace;
-  default `beside`. Its last placement still comes back first once it had one. Why: a view whose first place is over (a
-  drawing laid over the canvas), not beside.
+- **A view's first placement** (`placements.first`, `firstOf`): the placement a press takes first (`pressTarget`), a
+  band at its first edge, then its others in the order beside (its sides), over, replace; default `beside`. Its last
+  placement still comes back first once it had one. Why: a view whose first place is over (a drawing laid over the
+  canvas), not beside.
 - **A docked home** (`placements.home: true`, its def's `home` a docked group; `homeBound`, `inHomeGroup`): its home
   follows where the person put it (docking L2): the docked group it lives in when it is placed (a column's, the
   bottom's; that group gone, the edge it was in), its def's `home` only when it was never moved. Placed on the stage it
@@ -615,8 +616,8 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
 into the other):
 
 - **A pane's id is one kind everywhere**: `content` or a view's ref (`maximize`, `maximized`, `activePane`, `panePort`,
-  `paneStatus`, the commands); a region group's id is the layout's, not a pane's (`paneNode` maps a pane to
-  it). Why: two kinds of id for one thing (a group id here, a ref there) were mixed up at every call site.
+  `paneStatus`, the commands); a region group's id is the layout's, not a pane's (`paneNode` maps a pane to it). Why:
+  two kinds of id for one thing (a group id here, a ref there) were mixed up at every call site.
 - **Pane port, layout to pane** (`PanePort`, `panePort(pane)`, one a pane; a view gets it as `ctx.pane`, the app's
   content as `main`'s `pane`): `id`; `status` (`PaneStatus`: `active`, `hovered`, `focused`, `maximized`, `several`:
   several panes show, not one alone or maximized; a group whose views are all flagged off or hidden is none), one state,
@@ -632,9 +633,9 @@ into the other):
   inputs (`setPaneHovered`, `setPaneFocused`), the `over` chrome's widths too (`setOverChrome`), fed by the region and
   by each window (and a window's pane maximized); headless they stay off. A splitter is the layout's: pressing, focusing
   or hovering it changes no pane (resizing is not choosing).
-- **What a pane holds is the app's**: the app keeps its own entry a pane (a stage's model, a plugin), keyed by pane id; a
-  shared toolbar acts on the entry of the shell's `activePane` and posts its result with the pane as the
-  message's scope (status §1). The shell never stores a pane's content.
+- **What a pane holds is the app's**: the app keeps its own entry a pane (a stage's model, a plugin), keyed by pane id;
+  a shared toolbar acts on the entry of the shell's `activePane` and posts its result with the pane as the message's
+  scope (status §1). The shell never stores a pane's content.
 - **Layout**: `MainNode.root?`, the region's tree: groups and splits around the one `content` leaf (`ContentNode`, the
   app's `main` render). No tree: the content alone. `MainNode.bands?`: the bands (below, Bands). `mainNode`,
   `inRegion(group)` (a band's group too), `regionHas(node)`.
@@ -680,13 +681,13 @@ into the other):
   the view (§2, chosen views and locks), Arrange as a grid not while locked.
 - **What the base leaves to the app** (the shell and the stage are a base an app composes, not an app): the rail
   toggle's mark (`railToggleIcon`, default the app's Home icon, §1), the shell's active-pane mark (`paneMark`, off by
-  default; the app names the panes that are peers), the stage's empty mark (`Stage`'s `emptyMark`, none by default;
-  `GlassEmptyMark` is opt-in), what a pane holds, what a message is about (status scopes), and whether one
-  button maximizes a pane and expands the shell (both, called by the app).
+  default; the app names the panes that are peers), the stage's empty mark (`Stage`'s `emptyMark`, none by default),
+  what a pane holds, what a message is about (status scopes), and whether one button maximizes a pane and expands the
+  shell (both, called by the app).
 - **Toolbars are the app's to place** (not decided here): each stage keeps its own slots (a toolbar per pane, shown from
   its port's status: `Stage`'s `toolbarShown`; its bottom bar clear of the shared chrome: `Stage`'s `insets`), and
-  `ShellView`'s `over` has a status and a corner once over the whole main area (a shared toolbar follows the
-  shell's `activePane`). The shell's own marks: a hairline between panes, and, where the app asks (`paneMark`), an accent line
+  `ShellView`'s `over` has a status and a corner once over the whole main area (a shared toolbar follows the shell's
+  `activePane`). The shell's own marks: a hairline between panes, and, where the app asks (`paneMark`), an accent line
   along the active pane's top edge while two or more peers show (the open tab's mark): peers are the panes the app names
   (`true`: every pane), the stages a shared toolbar acts on; a panel beside the content is none, and an active panel
   marks none. Why: the mark says which pane a command acts on; beside one stage there is no choice, and a line over the
