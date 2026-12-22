@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { keyFits, operandFits } from '@molstar/seq-core/theme/ids';
+import { operandFits } from '@molstar/seq-core/theme/ids';
 
 // A layer's data filter read row by row (_spec/themes-and-queries.md "Themes", Filters): the query's form after its annotation,
 // as the query sublanguage evaluates it on items (`item` by `:id` or a field, `except`, `intersect`, `merge`), compiled once a
@@ -28,7 +28,7 @@ export function compileRowFilter(form: Node): RowFilter | undefined {
     case 'item': {
       if (!Object.keys(params).length) return undefined;
       const { id, ...fields } = params;
-      const key = id === undefined ? undefined : keyFits(id);
+      const key = id === undefined ? undefined : operandFits(id);
       const fits = Object.keys(fields).map((k) => [k, operandFits(fields[k])] as const);
       return (row) => {
         if (key && !key(row.key)) return false;

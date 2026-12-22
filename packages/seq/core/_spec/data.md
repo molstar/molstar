@@ -177,9 +177,12 @@ Part of the specification indexed in [README.md](README.md).
   the one rule) and a word property; the checks say no mismatch there. So `5` and `"5"` both find the 5 of a field that
   is text for one long id in it. Text against a number field, a fraction against text, and another spelling (`05`) do
   not match; a number past 2^53 − 1 with an exponent is no integer (it may be an id rounded); an integer property
-  refuses a long one. An element's key (`:id`) is an identity, no field (`keyFits`): 1 and `"1"` are two elements, a
-  long id is met by its digits. Labels and messages show the digits. Why: whether a column is text depends on its other
-  rows, which an operand's author does not see.
+  refuses a long one. Labels and messages show the digits. Why: whether a column is text depends on its other rows,
+  which an operand's author does not see.
+- **An element's key (`:id`) is met as a field is** (`operandFits`): a source's id is text, a row without one is keyed
+  by its number, and an integer meets both, `(item :id 7)` the id `"7"` and the row 7; text meets text only. No list is
+  looked at, so an answer never depends on another row. Its cost: where a source wrote both 7 and `"7"`, or a row 7
+  without an id stands beside an id 7, `(item :id 7)` finds both. Why: an id asked for and not found gives no message.
 - **Ordered exactly** (`orderValue`, compared with `<`): values that read as numbers order by value, long ids among them
   as bigints; a row column that holds one shows text, never a number.
 - **A column holding one is text**, its short ids too (`isLongId`), so no reader takes it for numbers to color by value,

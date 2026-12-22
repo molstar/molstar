@@ -129,12 +129,12 @@ describe('query forms: location forms', () => {
 });
 
 describe('query forms: elements and nodes', () => {
-  it('item: by id or by fields; a numeric key never matches a string key', () => {
+  it('item: by id or by fields; a number finds the text of its digits too, text finds text only', () => {
     expect(keys('/data/p53/domains/(item :id DBD)')).toEqual(['DBD']);
     expect(keys('/data/p53/domains/(item :label DNA-binding)')).toEqual(['DBD']);
     expect(keys('/data/p53/domains/(item :type domain)')).toEqual(['DBD', 'TAD', 'TET']);
     expect(keys('/data/p53/domains/(item :type [domain site] :label [one site])')).toEqual([1, '1']);
-    expect(keys('/data/p53/domains/(item :id 1)')).toEqual([1]);
+    expect(keys('/data/p53/domains/(item :id 1)')).toEqual([1, '1']);
     expect(keys('/data/p53/domains/(item :id "1")')).toEqual(['1']);
     expect(keys('/data/p53/domains/(item :id nope)')).toEqual([]);
     expect(keys('/data/p53/domains/(item)')).toEqual(['seq.query.form.param']);
