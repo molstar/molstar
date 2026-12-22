@@ -81,4 +81,5 @@ One command for a change, where the scaffold has a `_checks/check.json`: `node .
 --instance .scaffolds/<name> <edit|merge|close>` ([_method/README.md](_method/README.md), Checks). What it runs of the
 scaffold, each also by itself from the repository root, reading the git index (stage first): the package's three (`principles/_checks/`, with
 `--package .scaffolds/principles --instance .scaffolds/<name>`), the method's (`_method/_checks/`, with `--instance
-.scaffolds/<name>`), and the scaffold's own; each scaffold's `AGENTS.md` lists its commands and arguments.
+.scaffolds/<name>`), and the scaffold's own; a scaffold without a `check.json` lists the
+commands in its `AGENTS.md`.

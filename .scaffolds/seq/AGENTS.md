@@ -52,34 +52,22 @@ paths in committed files).
 
 ## Checks
 
-They read the git index: stage first (`git add .scaffolds packages/seq`).
+One command, `check`:
 
 ```sh
-node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/seq --allow '^(?!\.scaffolds/)'
-node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/|packages/seq/)'
-node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/seq
-node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/seq
-node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/seq
-node .scaffolds/_method/_checks/designs-in-specs.ts --instance .scaffolds/seq
-node .scaffolds/_method/_checks/no-design-citations.ts --instance .scaffolds/seq
-node .scaffolds/_method/_checks/file-size.ts --instance .scaffolds/seq
-node .scaffolds/_method/_checks/links.ts
-node .scaffolds/seq/_checks/ec-ids.ts
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/seq edit    # while editing: the nearest quick tests, the types
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/seq merge   # on a merged tree: tests, consumers, types, lint, format, the scaffold
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/seq close   # at a gate and the close: merge, then the slow lane
 ```
 
-The first three are the principles package's, the next six the method's ([../_method/README.md](../_method/README.md),
-Checks), each reading its Seq\* part from a file here in `_checks/`: `closed-work.json` (the folders closed before the
-fold-back rule), `defaults-designed.json` (the designs exempt, only shrinks), `designs-in-specs.json` (the packages'
-specs by key), `no-design-citations.json` (Seq\*'s packages, the one pointer), `file-size.json` (`packages/seq`) with
-`file-size-baseline.json` (only shrinks, lowered by `--update`); `links.ts` needs none (it reads all of `.scaffolds/`, closed
-work folders and records reported, not failed). A loop also runs the method's `features-planned.ts
---instance .scaffolds/seq --plan <the slice's plan.md>`.
+`--only scaffold` runs the scaffold's own checks alone, in seconds: the principles package's three, the method's and
+any of this scaffold. What each rejects, the file it reads its part from here in `_checks/`, and how to run one by
+itself are in the [method's README](../_method/README.md), Checks; what `check` tests is in `_checks/check.json`. The
+scaffold's checks read the git index: stage first (`git add .scaffolds packages/seq`). A loop also runs the method's
+`features-planned.ts --instance .scaffolds/seq --plan <the slice's plan.md>`.
 
 `ec-ids.ts` is this scaffold's own: every `EC-<n>` cited in `packages/seq` names an item of the edge-case catalog
-([sources/seqstar/edge-cases.md](sources/seqstar/edge-cases.md); [design/edge-cases.md](design/edge-cases.md)), and
-a feature marked `done` in [design/features.md](design/features.md) has each item it covers named by a test or given an
+([sources/seqstar/edge-cases.md](sources/seqstar/edge-cases.md); [design/edge-cases.md](design/edge-cases.md)), and a
+feature marked `done` in [design/features.md](design/features.md) has each item it covers named by a test or given an
 outcome (rows done before the rule in `_checks/ec-coverage-baseline.json`, which only shrinks; `--worklist` prints the
 built rows' items no test names, the close's list).
-
-The `--allow` patterns limit the id and path checks to what this scaffold governs: the rest of the repository uses
-the section sign for its own spec sections (`harness.md`, section 6).

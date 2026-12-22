@@ -80,30 +80,28 @@ Everything in `.scaffolds/core/` is agent context: never auto-formatted, and mac
 
 ## Checks
 
-They read the git index: stage into a temporary index, never the working one (slice-3's fold-back, B1), so a scratch
-file a reader or a lane left in the tree never reaches a commit:
+One command, `check`:
+
+```sh
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/core edit    # while editing: the nearest quick tests, the types
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/core merge   # on a merged tree: tests, consumers, types, lint, format, the scaffold
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/core close   # at a gate and the close: merge, then the slow lane
+```
+
+`--only scaffold` runs the scaffold's own checks alone, in seconds: the principles package's three, the method's and
+any of this scaffold. What each rejects, the file it reads its part from here in `_checks/`, and how to run one by
+itself are in the [method's README](../_method/README.md), Checks; what `check` tests is in `_checks/check.json`.
+
+The scaffold's checks read the git index: stage into a temporary index, never the working one (slice-3's fold-back,
+B1), so a scratch file a reader or a lane left in the tree never reaches a commit:
 
 ```sh
 export GIT_INDEX_FILE="$(mktemp -d)/index" && git read-tree HEAD && git add .scaffolds/core packages/core
-# … the checks below …
+# … check …
 unset GIT_INDEX_FILE
 ```
 
 No reader writes inside the repository while they run; a reader's scratch files go outside it.
 
-```sh
-node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/core --allow '^(?!\.scaffolds/(principles|_method|core)/)'
-node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/core/|packages/core/src/repr/)'
-node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/core
-node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/core
-node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/core
-node .scaffolds/_method/_checks/designs-in-specs.ts --instance .scaffolds/core
-node .scaffolds/_method/_checks/no-design-citations.ts --instance .scaffolds/core
-node .scaffolds/_method/_checks/file-size.ts --instance .scaffolds/core
-node .scaffolds/_method/_checks/links.ts
-```
-
-Each method check reads its part from `_checks/` here: `closed-work.json`, `defaults-designed.json`,
-`designs-in-specs.json` (the package's specs by key), `no-design-citations.json` (the package; no pointer file yet),
-`file-size.json` with `file-size-baseline.json`. One more, by hand until it is a check: the scaffold and the package
-name no other project whose designs are read as input (the sources table describes them in words).
+One more, by hand until it is a check: the scaffold and the package name no other project whose designs are read as
+input (the sources table describes them in words).
