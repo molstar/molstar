@@ -313,7 +313,7 @@ describe('the slots one line each', () => {
     const item = /:where\(\.msui-stage-line\) > \* \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(item).toMatch(/min-width: 0/);
     expect(item).toMatch(/text-overflow: ellipsis/);
-    expect(css).toMatch(/:where\(\.msui-stage-line\) > :not\(:last-child\) \{\s*flex-shrink: 1000/);
+    expect(css).toMatch(/:where\(\.msui-stage-line\) > :where\(:not\(:last-child\)\) \{\s*flex-shrink: 1000/);
     expect(rule('.msui-stage-tools')).toMatch(/flex: none/);
     // the row no longer wraps above the toolbar, the status no longer onto a second line
     expect(rule('.msui-stage-row')).not.toMatch(/wrap/);
