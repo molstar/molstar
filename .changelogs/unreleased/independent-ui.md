@@ -27,6 +27,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 ## Seq\*
 
 - Long integer ids are compared, filtered, ordered and shown by their digits
+- `(item :id 7)` finds a row whose id is 7 or `"7"`, also in a list that holds longer ids
 - The navigator's window and the rail take the theme's or the host's accent
 - A ring's ruler labels stand clear of its ticks and of the rings; where a ring is too small for them, the data has the
   room
