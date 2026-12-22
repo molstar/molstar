@@ -11,9 +11,9 @@ orchestrator.
 
 ## In progress
 
-- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`.
+- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`: in review.
 - FIELDS, `upstream/fields`, `.claude/worktrees/iui-fields`: in its fix round.
-- THEME, `upstream/theme`, `.claude/worktrees/iui-theme`: writes, tests once a slot is free.
+- THEME, `upstream/theme`, `.claude/worktrees/iui-theme`: written, in its tests.
 
 ## Next
 
