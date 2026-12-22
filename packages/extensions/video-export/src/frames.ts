@@ -57,7 +57,7 @@ export interface VideoOptions {
   readonly fps?: number;
   /** The file (`'mp4'`); refused where the backend cannot be asked for one. */
   readonly format?: VideoFormat;
-  /** H.264 for MP4 where left out, else the format's first the backend encodes. */
+  /** Where left out: H.264 for MP4, VP9 where transparency is kept, else the format's first the backend encodes. */
   readonly codec?: VideoCodec;
   /** (`'high'`; `'bitrate'` where `settings.bitrate` is given.) */
   readonly quality?: VideoQuality;
@@ -170,7 +170,9 @@ async function loadBackend(option: VideoBackendOption | undefined): Promise<Vide
 }
 
 async function valuesOf(backend: VideoRendererBackend, config: VideoRendererConfig, options: VideoOptions) {
-  const { format = 'mp4', codec, settings } = options;
+  const { format = 'mp4', settings } = options;
+  // the codec that keeps transparency, where that is asked and the format has it
+  const codec = options.codec ?? (settings?.alpha === 'keep' && keepsAlpha(format) ? 'vp9' : undefined);
   const chosen = async (config: VideoRendererConfig) => {
     const kind = await backendKind(backend, config);
     // what the file is cannot be asked of a backend with no formats: refused, not found out at the end

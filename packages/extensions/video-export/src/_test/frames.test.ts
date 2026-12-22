@@ -414,6 +414,12 @@ describe('settings that cannot be kept', () => {
       /backendParams/,
     );
   });
+
+  it('transparency kept in WebM with no codec said: VP9, which keeps it, not the default', async () => {
+    const f = containersFixture();
+    await openVideo({ ...Size, format: 'webm', settings: { alpha: 'keep' }, backend: f.backend });
+    expect(f.created[0].values.codec).toMatchObject({ name: 'vp9', params: { alpha: 'keep' } });
+  });
 });
 
 describe('an odd side', () => {
