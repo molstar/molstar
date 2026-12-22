@@ -18,12 +18,13 @@ This file continues "Render", which begins in [render.md](render.md).
   least 2 px; as a letter sits in its cell, never on the well's edge), on the numbers' baseline in their size, bold
   (`RulerNameFont`, `bold 10px sans`: one line of names and numbers, the name the stronger; the label font's larger caps
   stood above the numbers), in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into
-  the ruler's fit; a chip's label is in its pill where its slot holds it, never on the line too, else on the line in the
-  middle of its slot, over its one tick with no number under it), each fitted to the room it is drawn in, the stride's
-  rule unchanged; the runs' labels go on that line too, the groups' brackets and the closing run stay in the foot. Why
-  an option: a band (a structure's chains over a canvas) wants one compact row; a figure of blocks keeps names and
-  numbers apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block too: a stack's blocks
-  all start at 0).
+  the ruler's fit; a chip's label is in its pill where its letters drew one, never on the line too, else (no letters
+  track, no letter, a pending tile) on the line in the middle of its slot, over its one tick with no number under it:
+  one test, what the laid strip says, `BlockPlacement.pill`), each fitted to the room it is drawn in, the stride's rule
+  unchanged; the runs' labels go on that line too, the groups' brackets and the closing run stay in the foot. Why an
+  option: a band (a structure's chains over a canvas) wants one compact row; a figure of blocks keeps names and numbers
+  apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block too: a stack's blocks all
+  start at 0).
 - **A chip** (`isChip`): a block of form `whole` (a molecule's default: its every residue in one slot) or of one
   position. A chip is **one unit** of its section however many residues it stands for (`blockUnits`): its strip shows
   its first position's cell, its pill and its hit stand for every position (the hit's `extent`), and a pair's end on it

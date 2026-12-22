@@ -16,7 +16,6 @@ import { blockSpan, piecesTotal, type ResolvedSection } from '@molstar/seq-core/
 import { AxisTransform, type Viewport } from '../axis.js';
 import { fontSize, type RenderConfig } from '../config.js';
 import { Anchor, grown, NoColor, type PassName, type PassWriter } from '../draw-lists.js';
-import type { LettersLay } from '../letters.js';
 import { cutLabel, longestCut } from '../range-labels.js';
 import { rulerBaseline } from '../ruler.js';
 import { elide, type TextMetrics } from '../text.js';
@@ -576,6 +575,8 @@ export class BlockPlacement extends StripPlacement {
   labelRoom = new Float64Array(4);
   /** On the ruler's line: a chip's label's px from its slot's start (it stands in the middle), by strip. */
   chipInset = new Float64Array(4);
+  /** Whether a strip's letters drew its chip's label in a pill (1), as they were laid out: else its label is drawn here. */
+  pill = new Uint8Array(4);
   /** Whether a strip's label may be shown past its block by the stride (1: not a chip's, not in a run). */
   strideable = new Uint8Array(4);
   /** A stack's bands left out of a block's row (`blocks * bands`, 1: out), and those every chip leaves out. */
@@ -767,36 +768,33 @@ export const RulerNameFont = 'bold 10px sans';
 
 /**
  * The labels on the first track's ruler line (`blocks.labels: ruler`): that band's top and each shown label's x span,
- * which the ruler's numbers clear (layer `ruler`, `fit`). A chip's is in its letters' pill where its slot holds it
- * (`pilled`: letters are drawn), else on the line in the middle of its slot, over its one tick, no number under it.
+ * which the ruler's numbers clear (layer `ruler`, `fit`). A chip's is on the line only where its letters draw no pill,
+ * known once its strip is laid (`placeBlocks`): none here.
  */
-function rulerLabelSpans(p: BlockPlacement, ctx: PlaceContext, blocks: readonly ResolvedBlock[]): void {
-  const { text, config } = ctx;
+function rulerLabelSpans(p: BlockPlacement, ctx: PlaceContext): void {
   const strips = p.strips;
-  const pilled = ctx.bands.some(
-    (t, j) => ctx.heights[j] > 0 && t.layers.some((l) => l.type === 'letters' && l.placed && l.params.hidden !== true),
-  );
   if (p.rulerLabels.length < 2 * strips.n) p.rulerLabels = new Float64Array(2 * strips.n);
-  p.chipInset = grown(p.chipInset, strips.n);
-  p.chipInset.fill(0, 0, strips.n);
   let n = 0;
   for (let i = 0; i < strips.n; i++) {
     const label = p.shown[i];
-    if (!label) continue;
-    const a = strips.axes[i];
-    const w = text.measure(RulerNameFont, label);
-    let x = a.x0 + p.rulerInset;
-    if (strips.chip[i]) {
-      const block = blocks[strips.block[i]];
-      if (pilled && chipText(text, config, block.label, a.scale * blockLength(block))) continue;
-      x = a.x0 + Math.max(0, (a.width - w) / 2);
-      p.chipInset[i] = x - a.x0;
-    }
+    if (!label || strips.chip[i]) continue;
+    const x = strips.axes[i].x0 + p.rulerInset;
     p.rulerLabels[2 * n] = x;
-    p.rulerLabels[2 * n + 1] = x + w;
+    p.rulerLabels[2 * n + 1] = x + ctx.text.measure(RulerNameFont, label);
     n++;
   }
   p.rulerLabelN = n;
+}
+
+/** The label of a chip with no pill on the ruler's line: in the middle of its slot, its span one the numbers clear. */
+function chipOnRuler(p: BlockPlacement, ctx: PlaceContext, i: number): void {
+  const a = p.strips.axes[i];
+  const w = ctx.text.measure(RulerNameFont, p.shown[i]);
+  p.chipInset[i] = Math.max(0, (a.width - w) / 2);
+  const x = a.x0 + p.chipInset[i];
+  p.rulerLabels[2 * p.rulerLabelN] = x;
+  p.rulerLabels[2 * p.rulerLabelN + 1] = x + w;
+  p.rulerLabelN++;
 }
 
 /** Places a section's blocks in a row or a stack over the section's window (`ctx.axis`'s). */
@@ -996,7 +994,7 @@ export function placeBlocks(
       onRuler ? p.rulerInset : 0,
       onRuler ? RulerNameFont : config.labelFont,
     );
-  if (onRuler && strips.n) rulerLabelSpans(p, ctx, blocks);
+  if (onRuler && strips.n) rulerLabelSpans(p, ctx);
   // past its cap its tracks scroll (_spec/render-layout.md "Render", Section scroll): a row's below its label row and ruler,
   // its foot kept below the box; a stack's rows whole
   const fixed = p.stacked ? 0 : headOf(ctx.bands, ctx.heights);
@@ -1015,7 +1013,17 @@ export function placeBlocks(
   // all of it (an export's figure, the rail's extent): the tracks whole and the foot
   p.contentHeight = content + foot;
   p.box = { x: config.inset, y: top, width: ctx.width - 2 * config.inset, height };
-  for (let i = 0; i < strips.n; i++) ctx.layStrip(p, i);
+  p.pill = grown(p.pill, strips.n);
+  p.chipInset = grown(p.chipInset, strips.n);
+  p.chipInset.fill(0, 0, strips.n);
+  for (let i = 0; i < strips.n; i++) {
+    p.pill[i] = ctx.layStrip(p, i) ? 1 : 0;
+    if (!onRuler || !strips.chip[i] || p.pill[i] || !p.shown[i]) continue;
+    // no pill (its tile pending, no letter, no letters track): its label is on the line, and its strip is laid again
+    // with the ruler's number clear of it (rare: a chip at rest has its pill)
+    chipOnRuler(p, ctx, i);
+    ctx.layStrip(p, i);
+  }
   return p;
 }
 
@@ -1138,7 +1146,7 @@ export function blockChrome(
     drawRunLabels(s, p, out, onRuler ? rulerBaseline(p.rulerLabelY, p.rulerLabelH) : p.tracksTop - p.labelRow + size);
   for (let i = 0; i < strips.n; i++) {
     // a chip's label is in its letters' pill where the pill is drawn
-    if (strips.chip[i] && hasPill(s, i)) continue;
+    if (strips.chip[i] && p.pill[i]) continue;
     const label = p.shown[i];
     if (!label) continue;
     const a = strips.axes[i];
@@ -1244,21 +1252,4 @@ function drawRunLabels(s: SectionLayout, p: BlockPlacement, out: PassWriter, lab
     g[4] = muted;
     out.textArgs(p.moreText, AnchorEnd, font);
   }
-}
-
-/** Whether a chip's strip draws its label in a pill: a letters layer that drew one on a band with height. */
-export function hasPill(s: SectionLayout, strip: number): boolean {
-  const nb = s.placement.strips.bands;
-  for (let j = 0; j < nb; j++) {
-    const k = strip * nb + j;
-    if (!(s.placement.strips.bandH[k] > 0)) continue;
-    const lays = s.lays[k];
-    for (let i = 0; lays && i < lays.length; i++) {
-      if (lays[i].type.name !== 'letters') continue;
-      // drawn: a chip's label and a letter laid out (none while its tile is pending, at bars, or with no letter)
-      const l = lays[i].lay as LettersLay;
-      if (l.chip !== '' && l.n > 0) return true;
-    }
-  }
-  return false;
 }
