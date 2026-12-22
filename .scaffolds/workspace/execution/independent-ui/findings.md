@@ -10,6 +10,11 @@
 
 ## Open items
 
+- **failure**: the review of IDS's fix round: a union's check doubles its work a nesting level, walks plain lists twice and
+  still rounds one record; a short id in a list with long ones matches nothing (`(item :cell 5)`). A rule for each given to
+  the lane (what rounds least wins, counted where it rounds; an integer operand meets text by its digits). Done when: its
+  red tests pass and it is merged again.
+
 - **failure**: the nightly heavy tests fail on the main line at `e6918d9ee`, before this work. Done when: the close's heavy
   lane is compared with the base's failures, so ours are told from those.
 

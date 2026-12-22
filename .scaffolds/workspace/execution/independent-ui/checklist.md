@@ -6,7 +6,7 @@ Stage 0: before anything moves
 - [ ] **BUGS** (`briefs/bugs.md`, normal) a failing test, then the fix, for each bug found by reading
 
 Stage 1: core and the build
-- [x] **IDS** (`briefs/ids.md`, core) long integers exact in text, schema, JSON; Seq\*'s readers; the `uint64` column with its guards
+- [ ] **IDS** (`briefs/ids.md`, core) long integers exact in text, schema, JSON; Seq\*'s readers; the `uint64` column with its guards
 - [ ] **CORESMALL** (`briefs/coresmall.md`, normal) no dependency cycle; assembly without targets; NDJSON line; sheets in DOM tests; the WebAssembly rule
 
 Stage 2: remove, move, one way
