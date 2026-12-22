@@ -67,6 +67,9 @@ export async function recordCanvas(
 the first frame. H.264, the codec of an MP4 unless another is given, takes even sides. `openVideo` takes the frames from
 a loop of your own (`add`, `finish`, `dispose`).
 
+Bytes are an array of their own for each frame: the encoder may take the buffer, which leaves the array empty. To reuse
+one, give a copy (`bytes.slice()`).
+
 Without WebCodecs, give the H.264 WASM encoder and the frames as bytes:
 
 ```ts

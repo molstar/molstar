@@ -34,7 +34,8 @@ export type VideoBackendOption = VideoRendererBackend | (() => Promise<VideoRend
  * - a canvas or an `ImageBitmap`, read when it is given (a WebGL or WebGPU canvas is given in the task that drew it);
  *   it stays the caller's
  * - a `VideoFrame`, which is closed
- * - bytes: RGBA, rows top to bottom, straight alpha. The encoder may take their buffer (transferred, the array detached)
+ * - bytes: RGBA, rows top to bottom, straight alpha. The encoder may take their buffer (transferred, the array
+ *   empty after), so each frame is an array of its own, or a copy (`bytes.slice()`)
  */
 export type FrameSource =
   | HTMLCanvasElement
@@ -184,6 +185,15 @@ function writer(session: VideoRendererSession, config: { width: number; height: 
   const checkSize = (w: number, h: number) => {
     if (w !== width || h !== height) throw new Error(`A frame is ${w} × ${h}, the video ${width} × ${height}`);
   };
+  const checkBytes = (bytes: Uint8Array | Uint8ClampedArray) => {
+    if (bytes.length === width * height * 4) return;
+    // a transferred buffer reads as empty
+    if (!bytes.length)
+      throw new Error(
+        "A frame's bytes are empty: the encoder took their buffer with an earlier frame. Give each frame an array of its own, or a copy (`bytes.slice()`)",
+      );
+    throw new Error(`A frame is ${bytes.length} bytes, not ${width} × ${height} RGBA`);
+  };
   /** The image's RGBA, straight alpha, for an encoder that takes bytes only. */
   const readBack = (image: CanvasImageSource) => {
     if (typeof OffscreenCanvas === 'undefined')
@@ -216,10 +226,12 @@ function writer(session: VideoRendererSession, config: { width: number; height: 
 
   const add = (source: FrameSource, duration: number): Promise<void> => {
     if (isBytes(source)) {
-      if (source.length !== width * height * 4)
-        throw new Error(`A frame is ${source.length} bytes, not ${width} × ${height} RGBA`);
+      checkBytes(source);
       const time = index++ / fps;
-      return inTurn(() => session.addFrame(source, time, duration));
+      return inTurn(() => {
+        checkBytes(source);
+        return session.addFrame(source, time, duration);
+      });
     }
     checkSize(...sizeOf(source));
     // the picture is taken now, not at its turn: a canvas is drawn again for the next frame

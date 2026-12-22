@@ -275,3 +275,29 @@ describe('frames added without waiting', () => {
     await expect(video.finish()).rejects.toBe(error);
   });
 });
+
+describe('whose a frame is', () => {
+  it('bytes whose buffer the encoder took are refused with the cause', async () => {
+    const f = fixture();
+    const create = f.backend.create;
+    f.backend.create = async (...args) => {
+      const s = await create(...args);
+      return {
+        ...s,
+        addFrame: (d, t, l) => {
+          structuredClone(d.buffer, { transfer: [d.buffer as ArrayBuffer] });
+          return s.addFrame(d, t, l);
+        },
+      };
+    };
+    const video = await openVideo({ ...Size, backend: f.backend });
+    const pixels = rgba();
+    await video.add(pixels);
+    await expect(video.add(pixels)).rejects.toThrow(/encoder took .*buffer.*slice\(\)/);
+    // given twice without waiting: refused at its turn
+    const twice = rgba();
+    const adds = [video.add(twice), video.add(twice)];
+    await adds[0];
+    await expect(adds[1]).rejects.toThrow(/encoder took/);
+  });
+});
