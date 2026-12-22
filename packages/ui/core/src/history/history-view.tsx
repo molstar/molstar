@@ -16,7 +16,7 @@ import { effect, frames, Show } from '../dom/index.js';
 import { ViewEmpty, ViewToolbar } from '../components/view/blocks.js';
 import { ViewRow } from '../components/view/row.js';
 import { classes } from './_generated/history-view.module.css.js';
-import { HistoryCommandIds, HistoryShortcuts } from './history-commands.js';
+import { HistoryCommandIds, type HistoryIds, HistoryShortcuts } from './history-commands.js';
 import type { HistoryModel, HistoryStep, UndoResult } from './history-model.js';
 
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -328,11 +328,12 @@ function keyOf(
   which: 'undo' | 'redo',
   given: string | undefined,
   commands: CommandManager<any> | undefined,
+  ids: HistoryIds = HistoryCommandIds,
 ): ReadonlyState<KeyLook> {
   if (given) return new State<KeyLook>({ aria: given, hint: keyHint(given) });
   if (!commands) return new State(lookOf(HistoryShortcuts[which]));
   return derive([commands.keymap.layers, commands.commands], () => {
-    const c = commands.registered(HistoryCommandIds[which]);
+    const c = commands.registered(ids[which]);
     return lookOf(c ? commands.shortcut(c) : HistoryShortcuts[which]);
   });
 }
@@ -343,6 +344,8 @@ export interface HistoryViewProps {
   originIcons?: Readonly<Record<string, IconName>>;
   /** The command manager `historyCommands` are registered with: Undo's and Redo's keys are read from it. */
   commands?: CommandManager<any>;
+  /** Their ids there, when `historyCommands` was given others or the app has its own (`HistoryCommandIds`). */
+  ids?: HistoryIds;
   /** Undo's and Redo's keys, in ARIA's syntax (`Meta+Z`), over the commands'; else ⌘Z / Ctrl+Z by platform. */
   keys?: { readonly undo?: string; readonly redo?: string };
   /** Runs listed under a group's step before "Show all" (10). */
@@ -369,8 +372,8 @@ export function HistoryView(props: HistoryViewProps) {
   const { history } = props;
   const l = { ...DefaultHistoryViewLabels, ...props.labels };
   const icons = props.originIcons;
-  const undoKey = keyOf('undo', props.keys?.undo, props.commands);
-  const redoKey = keyOf('redo', props.keys?.redo, props.commands);
+  const undoKey = keyOf('undo', props.keys?.undo, props.commands, props.ids);
+  const redoKey = keyOf('redo', props.keys?.redo, props.commands, props.ids);
   const expanded = new State<ReadonlySet<number>>(new Set());
   const toggle = (id: number) => {
     const next = new Set(expanded.value);

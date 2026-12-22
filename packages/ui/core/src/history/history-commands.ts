@@ -8,8 +8,16 @@ import type { CommandDefinition } from '../commands/types.js';
 import type { KeyChord } from '../keys/keys.js';
 import type { HistoryModel, UndoResult } from './history-model.js';
 
-/** The commands' ids: a view reads their keys from the app's command manager by these (history §4). */
-export const HistoryCommandIds = { undo: 'edit.undo', redo: 'edit.redo' } as const;
+/**
+ * The commands' ids, an app's own given instead (`ids`, history §1): a view reads their keys from the app's command
+ * manager by these (history §4).
+ */
+export interface HistoryIds {
+  readonly undo: string;
+  readonly redo: string;
+}
+
+export const HistoryCommandIds: HistoryIds = { undo: 'edit.undo', redo: 'edit.redo' };
 
 /** Undo's and Redo's own keys (⌘Z and ⇧⌘Z on macOS, Ctrl elsewhere): before the app's or the person's keymap. */
 export const HistoryShortcuts: { readonly undo: KeyChord; readonly redo: KeyChord } = {
@@ -36,6 +44,8 @@ export const DefaultHistoryCommandLabels: HistoryCommandLabels = {
 export interface HistoryCommandsOptions {
   /** The commands' category in the app's menu ('Edit'). */
   readonly category?: string;
+  /** Their ids (`HistoryCommandIds`), where the app names commands its own way; `HistoryView` takes the same. */
+  readonly ids?: HistoryIds;
   readonly labels?: Partial<HistoryCommandLabels>;
 }
 
@@ -49,6 +59,7 @@ export function historyCommands<C, Ctx = unknown>(
   options: HistoryCommandsOptions = {},
 ): CommandDefinition<Ctx>[] {
   const category = options.category ?? 'Edit';
+  const ids = options.ids ?? HistoryCommandIds;
   const l = { ...DefaultHistoryCommandLabels, ...options.labels };
   const settle = async (p: Promise<UndoResult>, said: (step: string) => string) => {
     const r = await p;
@@ -57,7 +68,7 @@ export function historyCommands<C, Ctx = unknown>(
   };
   return [
     {
-      id: HistoryCommandIds.undo,
+      id: ids.undo,
       title: l.undo,
       category,
       icon: 'undo-2',
@@ -66,7 +77,7 @@ export function historyCommands<C, Ctx = unknown>(
       run: () => settle(history.undo(), l.undone),
     },
     {
-      id: HistoryCommandIds.redo,
+      id: ids.redo,
       title: l.redo,
       category,
       icon: 'redo-2',

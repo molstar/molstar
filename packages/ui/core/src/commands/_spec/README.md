@@ -427,9 +427,8 @@ Every run (the menu's invocation, a command that does not ask, a key, a host's `
   seen, and waits: pass it.
 - **Groups in the lane**: a group holds the lane as one `commit` run; its runs (`commit` and `output` too) pass it
   inline, never queued, and are listed in `runs` beside it without holding the lane (`running` stays the group); they
-  list flat, with no link to their group, until `CommandRun` has a parent (slice 2). A `history` run inside a group is
-  refused as anywhere while the lane is busy. A host's run, a form and a key that come while a group runs queue behind
-  it, or are refused, as behind any lane run.
+  list flat, with no link to their group. A `history` run inside a group is refused as anywhere while the lane is busy.
+  A host's run, a form and a key that come while a group runs queue behind it, or are refused, as behind any lane run.
 - `runs` lists every run in flight as `CommandRun` (`id`, `command`, `effect`, `status`: `queued` or `running`,
   `cancelling`, `progress?`: the last `onProgress`, §4.6); `running` is the lane's running one. Why both: `running`
   keeps the one-at-a-time meaning every existing reader has (all their commands are `commit` by default), `runs` is for

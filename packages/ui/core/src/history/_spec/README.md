@@ -74,10 +74,11 @@ cite its sections (`history §3`).
   (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`; `applying` (a run or a
   restore changes the state now) and `restoring` (a checkpoint is being restored: what appears came back). Why one state
   for Undo: can, why not and its code were one fact in three states.
-- **Commands**: `historyCommands(history, { category = 'Edit', labels? })` gives `edit.undo` and `edit.redo`
-  (`HistoryCommandIds`, `HistoryShortcuts`), so the menu, a key and an agent do what History's buttons do. `when` is
-  `undoBlocked`'s reason, and Redo's is the model's `running` while a run is in flight, else "Nothing to redo"; a
-  refused one fails the command with its reason; a done one says `undone(step)` / `redone(step)`.
+- **Commands**: `historyCommands(history, { category = 'Edit', ids?, labels? })` gives `edit.undo` and `edit.redo`
+  (`HistoryCommandIds`; `ids` names them the app's way) with `HistoryShortcuts`, so the menu, a key and an agent do what
+  History's buttons do. `when` is `undoBlocked`'s reason, and Redo's is the model's `running` while a run is in flight,
+  else "Nothing to redo"; a refused one fails the command with its reason; a done one says `undone(step)` /
+  `redone(step)`.
 - **A turn's runs join its entry in place**: each published step reads its own length of an append-only list, copied out
   when read, so a long turn is linear, not a copy per run (guarded: `_test/history.scaling.test.ts`, heavy lane).
 
@@ -104,9 +105,9 @@ cite its sections (`history §3`).
   commands, so a key, a menu and an agent do what the panel does and the app says each result); else the model's
   methods, their results to `onResult`.
 - **The keys** (`aria-keyshortcuts` and the tooltips): `keys` in ARIA's syntax when given; else the commands' keys now
-  from the app's `commands` manager (after its keymap: a remap or a removal shows); else `HistoryShortcuts` for this
-  platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`, `formatChord`). Why: the
-  commands bind `mod`, and a fixed Control+Z was wrong on macOS and after a remap.
+  from the app's `commands` manager, by `ids` (after its keymap: a remap or a removal shows); else `HistoryShortcuts`
+  for this platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`, `formatChord`). Why:
+  the commands bind `mod`, and a fixed Control+Z was wrong on macOS and after a remap.
 - **The rows** (`createHistoryRows({ runs })`, DOM-free, kept between calls): Start, the steps done oldest first, the
   position at the latest (`aria-current="step"`, the accent), then the undone steps Redo would put back, muted after it.
   Under a group's step (a level in), collapsed: repeats in a row merged ("Remove component ×3", `repeated`), a first run

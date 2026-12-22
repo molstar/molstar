@@ -167,3 +167,4 @@ Written by the lanes that build it.
 | Everything a program can run, as data | commands › 4.9 The catalogue |
 | A part not loaded registers stubs | commands › 4.2.1 Lazy runs |
 | A person's run is always told | commands › 4.10 Who is told |
+| The app's own ids for undo and redo | history › 1, 4 |
