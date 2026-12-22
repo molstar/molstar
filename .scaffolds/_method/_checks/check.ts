@@ -326,7 +326,7 @@ function editChecks(root: string, instance: string, set: Instance, base: string)
 /** The project's types, and those of the packages' tests and stories where they have projects of their own. */
 function types(root: string, dirs: readonly string[]): Check[] {
   const steps = typesOf(root, dirs);
-  return [{ name: "tsc -b", steps: [[bin("tsc"), "-b"]] }, ...(steps.length ? [{ name: "types", steps, about: "the tests' and stories'" }] : [])];
+  return [{ name: "tsc -b", steps: [[bin("tsc"), "-b"]] }, ...(steps.length ? [{ name: "types", steps, each: true, about: "the tests' and stories'" }] : [])];
 }
 
 function mergeChecks(root: string, instance: string, set: Instance, mode: Mode): Check[] {

@@ -10,6 +10,10 @@
 
 ## Open items
 
+- **failure**: types of Seq\*'s tests and stories: 2 from IDS (a cell read may be a bigint: `examples/src/_test/consumer/read.ts`,
+  `nightingale-adapter.ts`) and 69 older ones over core, examples, ext-rondo and storybook, hidden since the check stopped at
+  the first project. Done when: `check merge --only types` is green for seq (IDS).
+
 - **failure**: the review of IDS's fix round: a union's check doubles its work a nesting level, walks plain lists twice and
   still rounds one record; a short id in a list with long ones matches nothing (`(item :cell 5)`). A rule for each given to
   the lane (what rounds least wins, counted where it rounds; an integer operand meets text by its digits). Done when: its
