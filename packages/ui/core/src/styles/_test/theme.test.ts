@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { render, ViewScope } from '../../dom/index.js';
 import { defineStyles, adoptStyles, releaseStyles } from '../registry.js';
 import { nextTheme, themeKind, themeKindOf, type ThemeName, themeOf, themeStore, type ThemeStorage } from '../theme.js';
-import { onThemeChange, themeChanged, watchTheme } from '../theme-change.js';
+import { onThemeChange, themeChanged, watchTheme, watchTokens } from '../theme-change.js';
 
 const page = document.documentElement;
 const tick = () => Promise.resolve();
@@ -229,6 +229,102 @@ describe('a watch of the theme', () => {
     releaseStyles(document);
   });
 
+  it('tells a host’s own color scheme: in a style, and by an attribute that changes the computed one', async () => {
+    let scheme = 'dark';
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () => ({ colorScheme: scheme, getPropertyValue: () => '' }) as unknown as CSSStyleDeclaration,
+    );
+    const outer = box();
+    const fn = watch(box(outer));
+    outer.setAttribute('style', 'width: 1px; color-scheme: light');
+    await tick();
+    expect(fn).toHaveBeenCalledTimes(1);
+    outer.setAttribute('data-open', '1');
+    await tick();
+    expect(fn).toHaveBeenCalledTimes(1);
+    scheme = 'light';
+    outer.setAttribute('data-mode', 'day');
+    await tick();
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('many canvases on a page: one watcher, and at a switch each step for all of them before the next', async () => {
+    const made = { observers: 0, live: 0, queries: 0 };
+    const Real = MutationObserver;
+    vi.stubGlobal(
+      'MutationObserver',
+      class extends Real {
+        constructor(fn: MutationCallback) {
+          super(fn);
+          made.observers++;
+          made.live++;
+        }
+        override disconnect() {
+          super.disconnect();
+          made.live--;
+        }
+      },
+    );
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => void made.queries++,
+      removeEventListener: () => void made.queries--,
+    }));
+    const steps: string[] = [];
+    const step = (s: string) => void (steps.at(-1) !== s && steps.push(s));
+    const append = Element.prototype.append;
+    vi.spyOn(Element.prototype, 'append').mockImplementation(function (this: Element, ...n) {
+      if ((n[0] as Element).tagName === 'SPAN') step('put in');
+      append.apply(this, n);
+    });
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => {
+      step('read');
+      return {
+        getPropertyValue: () => 'light-dark(red, blue)',
+        color: 'rgb(1, 2, 3)',
+      } as unknown as CSSStyleDeclaration;
+    });
+    const told: number[] = [];
+    const ends = Array.from({ length: 20 }, (_, i) =>
+      watchTokens(box(), ['--a', '--b'], (t) => {
+        step('told');
+        expect(t.colors['--b']).toEqual([0x010203, 1]);
+        told.push(i);
+      }),
+    );
+    expect(made).toEqual({ observers: 1, live: 1, queries: 3 });
+    steps.length = 0;
+    page.setAttribute('data-msui-theme', 'dark');
+    await tick();
+    expect(told).toHaveLength(20);
+    expect(steps).toEqual(['read', 'put in', 'read', 'told']);
+    // it goes with its last user
+    for (const end of ends.slice(1)) end();
+    expect(made.live).toBe(1);
+    ends[0]();
+    expect(made).toEqual({ observers: 1, live: 0, queries: 0 });
+  });
+
+  it('one that throws keeps none of the others from being told, and its error is not lost', () => {
+    const queries: EventTarget[] = [];
+    vi.stubGlobal('matchMedia', () => {
+      const t = Object.assign(new EventTarget(), { matches: false });
+      queries.push(t);
+      return t;
+    });
+    const thrown = vi.fn();
+    vi.stubGlobal('reportError', thrown);
+    stops.push(
+      watchTheme(box(), () => {
+        throw new Error('mine');
+      }),
+    );
+    const fn = watch(box());
+    queries[0].dispatchEvent(new Event('change'));
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(thrown).toHaveBeenCalledTimes(1);
+  });
+
   it('started on an element out of the page, tells when it is in it, once', () => {
     let sized = () => {};
     const ended = vi.fn();
@@ -239,6 +335,7 @@ describe('a watch of the theme', () => {
           sized = fn;
         }
         observe() {}
+        unobserve() {}
         disconnect() {
           ended();
         }

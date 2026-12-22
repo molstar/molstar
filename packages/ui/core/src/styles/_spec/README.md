@@ -36,19 +36,25 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   `color-scheme`, so what is drawn; the name's where no CSS says one). A person's choice is kept by `themeStore(key)`
   (`read`, `write`, `forget`, `follow`): the app gives the key, and which theme shows without a choice. Why nothing in
   it throws: a private browser refuses storage, and a theme is never worth a broken page.
-- **Following it** (`watchTheme(el, fn)`; in a scope `onThemeChange`): one definition of when the colors around an
-  element may have changed: a theme set on it or around it, out through shadow roots; a host's own change there (a
-  class, or one of the theme's colors, or a token the caller names, in a `style`); the system's light or dark, contrast
-  or forced colors; the UI's styles adopted after it; the element put in the page after the watch began (a host mounts
-  into an element it adds later, and out of the page no color computes). A style sheet a host swaps shows on no
-  attribute: the host calls `themeChanged()`. Why by the property's name: a shell writes its layout in `style`s each
-  frame of a drag, and none of it is color.
+- **Following it** (`watchTheme(el, fn)`; in a scope `onThemeChange`; `watchTokens(el, names, fn)` for a drawing, told
+  with its tokens read): one definition of when the colors around an element may have changed: a theme set on it or
+  around it, out through shadow roots; a host's own change there: a class; one of the theme's colors, a token the caller
+  names or `color-scheme`, in a `style`; any other attribute that changes the computed `color-scheme`; the system's
+  light or dark, contrast or forced colors; the UI's styles adopted after it; the element put in the page after the
+  watch began (a host mounts into an element it adds later, and out of the page no color computes). What the host must
+  say itself, by `themeChanged()`: a style sheet added, edited or swapped, and an attribute of its own that sets colors
+  and no color scheme (nothing cheap tells it from any other attribute). Why by the property's name: a shell writes its
+  layout in `style`s each frame of a drag, and none of it is color.
+- **One watcher a document**, shared by every watch in it and gone with the last; those told of one change that read
+  tokens have them read together: every text, every probe put in, every color, then the calls. Why: a page of twenty
+  canvases would be twenty document observers and, at a switch, a style pass or two for each.
 - **Colors for a drawing** (`drawing.ts`): what CSS does not paint (a canvas, an exported picture) reads tokens as
-  numbers: `readTokenColors(el, names)`, `resolveColors(el, values)` for any CSS color, `readTokens` for text (a font).
-  A plain color is parsed (`color.ts`, the one parser, DOM-free); any other (`color-mix()`, `light-dark()`, `oklch()`, a
-  system color) the browser computes on probe elements inside `el`, written all, then read all. It is read when the
-  theme changes and kept, never per frame. Why probes and not a 1 px canvas: a canvas knows no `light-dark()` and loses
-  the channels of a faint color.
+  numbers: `readTokenColors(el, names)`, `resolveColors(el, values)` for any CSS color, `readTokens` for text (a font),
+  `readTokenValues` for both. A plain color is parsed (`color.ts`, the one parser, DOM-free); any other (`color-mix()`,
+  `light-dark()`, `oklch()`, a system color) the browser computes on probe elements inside `el`, written all, then read
+  all, not adjusted under forced colors (each would be the system's text). It is read when the theme changes and kept,
+  never per frame. Why probes and not a 1 px canvas: a canvas knows no `light-dark()` and loses the channels of a faint
+  color.
 
 ## 2. Type
 
