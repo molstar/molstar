@@ -13,8 +13,8 @@ import {
   SeqTokenNames,
   type SeqTokens,
 } from '@molstar/seq-core/render';
-import { colorHex as rgbHex, rgba32 } from '@molstar/ui/styles/color';
-import { readTokenColors, readTokens, resolveColors } from '@molstar/ui/styles/drawing';
+import { colorHex as rgbHex, type CssColor, rgba32 } from '@molstar/ui/styles/color';
+import { readTokenValues, resolveColors, type TokenValues } from '@molstar/ui/styles/drawing';
 import { type ThemeName, themeKindOf, themeOf } from '@molstar/ui/styles/theme';
 
 // The mounted viewer's token table (core _spec "Render", Tokens; viewer _spec "Canvas2D backend", Tokens): the custom
@@ -40,9 +40,6 @@ const Fonts = ['--msui-font-sans', '--msui-font-mono'] as const;
 const Chroma = '--seq-logo-chroma';
 const Colors = [...new Set([...SeqTokenNames.map((n) => `--${n}`), ...Object.values(FromTheme)])];
 
-/** Every custom property the table is read from: what a watch of the theme follows on the elements around the root. */
-export const ThemeProperties: readonly string[] = [...Colors, ...Fonts, Chroma];
-
 /** The system colors forced colors name (`CanvasText` and the rest), as hex strings. */
 export interface SystemColors {
   readonly Canvas: string;
@@ -50,6 +47,16 @@ export interface SystemColors {
   readonly Highlight: string;
   readonly GrayText: string;
 }
+
+const SystemNames = [
+  'Canvas',
+  'CanvasText',
+  'Highlight',
+  'GrayText',
+] as const satisfies readonly (keyof SystemColors)[];
+
+/** What the tables are read from: the custom properties, and the system colors for forced ones (`watchTokens`). */
+export const ThemeProperties: readonly string[] = [...Colors, ...Fonts, Chroma, ...SystemNames];
 
 /** What a browser gives the system colors without a theme to say (its default light scheme), for one that cannot resolve them. */
 export const DefaultSystemColors: SystemColors = {
@@ -103,26 +110,38 @@ export function forcedColorTokens(tokens: SeqTokens, system: SystemColors = Defa
 
 /** The system colors of a root's page. */
 export function readSystemColors(root: Element): SystemColors {
-  const names = Object.keys(DefaultSystemColors) as (keyof SystemColors)[];
-  const read = resolveColors(root, names);
-  return Object.fromEntries(
-    names.map((n, i) => [n, read[i] ? rgbHex(read[i][0]) : DefaultSystemColors[n]]),
-  ) as unknown as SystemColors;
+  const read = resolveColors(root, SystemNames);
+  return systemColors((_, i) => read[i]);
 }
+
+const systemColors = (read: (name: keyof SystemColors, i: number) => CssColor | undefined): SystemColors =>
+  Object.fromEntries(
+    SystemNames.map((n, i) => {
+      const c = read(n, i);
+      return [n, c ? rgbHex(c[0]) : DefaultSystemColors[n]];
+    }),
+  ) as unknown as SystemColors;
 
 /** Whether the platform forces colors now. */
 export function forcedColorsActive(win: Window | null | undefined): boolean {
   return !!win?.matchMedia?.('(forced-colors: active)')?.matches;
 }
 
+/** A root's tables: the one its canvas is drawn with, and its own, which is another under forced colors only. */
+export interface ThemeTables {
+  readonly shown: SeqTokens;
+  /** What an export is drawn with: a figure is for every reader, not in one's system colors. */
+  readonly own: SeqTokens;
+}
+
 /**
- * The token table of a root, in its theme. Its `theme` is `light` or `dark`, whatever the theme's name: what a spec's
- * `light-dark()` and the color schemes pick by.
+ * The token tables of a root, in its theme, from the values of `ThemeProperties` it has. Their `theme` is `light` or
+ * `dark`, whatever the theme's name: what a spec's `light-dark()` and the color schemes pick by.
  */
-export function readThemeTokens(root: Element): SeqTokens {
+export function themeTables(root: Element, values: TokenValues = readTokenValues(root, ThemeProperties)): ThemeTables {
   const kind = themeKindOf(root);
   const fallback = builtInTokens(kind);
-  const read = readTokenColors(root, Colors);
+  const { colors: read, text } = values;
   const parts = TableThemes.includes(themeOf(root)) ? {} : FromTheme;
   const colors = {} as Record<SeqTokenName, string>;
   for (const name of SeqTokenNames) {
@@ -136,15 +155,25 @@ export function readThemeTokens(root: Element): SeqTokens {
   const page = read['--msui-bg'];
   if (page && !read['--seq-wash']) colors['seq-wash'] = withAlpha(rgbHex(page[0]), WashAlpha);
 
-  const text = readTokens(root, [...Fonts, Chroma]);
   const fonts: FontStacks = {
     sans: text['--msui-font-sans'] || fallback.fonts.sans,
     mono: text['--msui-font-mono'] || fallback.fonts.mono,
   };
   const chroma = Number.parseFloat(text[Chroma]);
-  const tokens = createTokens(kind, colors, fonts, chroma >= 0 ? chroma : fallback.logoChroma);
-  // under forced colors the system's
-  return forcedColorsActive(root.ownerDocument.defaultView)
-    ? forcedColorTokens(tokens, readSystemColors(root))
-    : tokens;
+  const own = createTokens(kind, colors, fonts, chroma >= 0 ? chroma : fallback.logoChroma);
+  const forced = forcedColorsActive(root.ownerDocument.defaultView);
+  return {
+    shown: forced
+      ? forcedColorTokens(
+          own,
+          systemColors((n) => read[n]),
+        )
+      : own,
+    own,
+  };
+}
+
+/** The token table a root's canvas is drawn with (`themeTables`): the system's under forced colors. */
+export function readThemeTokens(root: Element): SeqTokens {
+  return themeTables(root).shown;
 }

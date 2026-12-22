@@ -18,4 +18,6 @@ export {
   readThemeTokens,
   type SystemColors,
   ThemeProperties,
+  type ThemeTables,
+  themeTables,
 } from './theme-tokens.js';

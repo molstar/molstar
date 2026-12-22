@@ -11,11 +11,11 @@ import {
   forcedColorsActive,
   forcedColorTokens,
   readSystemColors,
-  readThemeTokens,
   ThemeProperties,
+  themeTables,
 } from '@molstar/seq-viewer/canvas';
 import { announce } from '@molstar/ui/dom/announce';
-import { watchTheme } from '@molstar/ui/styles/theme-change';
+import { watchTokens } from '@molstar/ui/styles/theme-change';
 import { Announcer } from './announcer.js';
 import { BridgeView } from './models/bridge-hooks.js';
 import { createDragSession } from './drag-session.js';
@@ -53,7 +53,10 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   let fonts: FontCache;
   let backend: CanvasBackend;
   try {
-    if (fromRoot) viewer.setTokens(readThemeTokens(container));
+    if (fromRoot) {
+      const { shown, own } = themeTables(container);
+      viewer.setTokens(shown, own);
+    }
     fonts = new FontCache(viewer.tokens.fonts);
     backend = new CanvasBackend(
       base as unknown as CanvasLike,
@@ -83,16 +86,13 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
     void layerAria.then((m) => m.setLayerAria(container, viewer.frame?.layout));
   });
 
-  // the tokens read again when the theme around the container changes (a host's own colors and forced colors too), never
-  // for a container out of the page (its document gone, or a test's emptied: nothing to read there)
+  // the tokens read again when the theme around the container changes (a host's own colors and forced colors too), with
+  // every other canvas of the page, never for a container out of the page
   const stopTheme = fromRoot
-    ? watchTheme(
-        container,
-        () => {
-          if (container.isConnected) viewer.setTokens(readThemeTokens(container));
-        },
-        { tokens: ThemeProperties },
-      )
+    ? watchTokens(container, ThemeProperties, (values) => {
+        const { shown, own } = themeTables(container, values);
+        viewer.setTokens(shown, own);
+      })
     : undefined;
 
   const input = viewer.input;
@@ -269,7 +269,10 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   const forced = fromRoot ? undefined : win?.matchMedia?.('(forced-colors: active)');
   const configured = viewer.tokens;
   const onForced = () =>
-    viewer.setTokens(forcedColorsActive(win) ? forcedColorTokens(configured, readSystemColors(container)) : configured);
+    viewer.setTokens(
+      forcedColorsActive(win) ? forcedColorTokens(configured, readSystemColors(container)) : configured,
+      configured,
+    );
   if (!fromRoot && forcedColorsActive(win)) onForced();
   forced?.addEventListener?.('change', onForced);
 

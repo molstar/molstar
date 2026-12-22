@@ -174,6 +174,7 @@ export class SeqViewer extends ReactiveModel {
   readonly tokensVersion: ReadonlyState<number>;
   /** The token table the frames and the SVG are drawn with: the context's, or the root's CSS when mounted. */
   tokens: SeqTokens;
+  private _ownTokens: SeqTokens | undefined;
 
   /** The canvas's size in CSS px (the data's width and the content's height by default). */
   width = 0;
@@ -608,9 +609,11 @@ export class SeqViewer extends ReactiveModel {
 
   /**
    * Sets the token table (a theme switch). A table equal to the current one, by its version, is no change; else the
-   * renderer keeps its layout key's token version, the backend redraws and a frame is asked for.
+   * renderer keeps its layout key's token version, the backend redraws and a frame is asked for. `own`: the table an
+   * export is drawn with, where the canvas's is the reader's system colors (forced colors).
    */
-  setTokens(tokens: SeqTokens): boolean {
+  setTokens(tokens: SeqTokens, own: SeqTokens = tokens): boolean {
+    this._ownTokens = own;
     if (this._retired || tokens.version === this.tokens.version) return false;
     this.tokens = tokens;
     this._frame.setTokens(tokens);
@@ -863,7 +866,7 @@ export class SeqViewer extends ReactiveModel {
   /**
    * The picture as an SVG string: the same view, size and window through the context's ports and this viewer's store
    * (data already loaded is shared), at the device pixel ratio of the last frame: the density steps are in device
-   * pixels, so this is the picture the canvas shows (`dpr: 1` for a device independent export).
+   * pixels, so this is the picture the canvas shows (`dpr: 1` for a device independent export), never in forced colors.
    */
   renderSvg(options: Partial<RenderSvgOptions> = {}): Promise<RenderSvgResult> {
     const resolved = this.view.resolved.value;
@@ -882,7 +885,7 @@ export class SeqViewer extends ReactiveModel {
       ...(viewports ? { viewports } : {}),
       store: this.store.store,
       dpr: this.dpr,
-      tokens: this.tokens,
+      tokens: this._ownTokens ?? this.tokens,
       // the navigators as the parts draw them (an included one's zoom strip, its direction)
       navigator: {
         zoomStrip: this.config.navigator.zoomStrip,
