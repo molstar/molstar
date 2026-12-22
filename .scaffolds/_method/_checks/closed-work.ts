@@ -1,12 +1,18 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 // The closed-work check (§reconcile-before-merge, §plan-and-checklist, §state-file; the rule "the fold-back is a step of
 // every close"): a work folder under `<instance>/execution/` whose `state.md` ends with a `Closed` line
 // - has a `foldback.md` that records the author's decision on a line of its own:
-//   `Decided by the author, <date>: <merged | merged in part | not merged>:`. Writing it is required, merging it is not
+//   `Decided by the maintainer, <date>: <merged | merged in part | not merged>:` ("the author" in older folders). Writing it is required, merging it is not
 //   (an exploration's lessons stay in its archive);
 // - has no unticked line (`- [ ]`) in its `checklist.md`: Finalize runs, cuts or carries each item and ticks it so.
 //   A folder closed before checklists existed has none and passes as before.
-// In any folder, open or closed: no item is ticked after an unticked gate (`- [ ] GATE…`): a gate closes its stage
-// before the next stage's first item starts (a stage's later lanes built on what a late gate then found).
+// In any folder, open or closed: no item is ticked after an unticked gate (`- [ ] GATE…`): a gate stands after
+// what it judges, and nothing that goes on without it stands behind it.
 // An open folder's `state.md` past STATE_WORDS words is noted, never failed: it holds the current state only, and
 // history belongs in git, the checklist's ticks, `findings.md` and the record.
 // The method's, not an instance's: every scaffold closes its work the same way. The instance's part is
@@ -23,7 +29,7 @@ const WORK = `${INSTANCE}/execution`;
 const STATE_WORDS = 600;
 
 /** The decision line: who, when, and one of the three outcomes. */
-const DECISION = /^\**Decided by the author\**, \d{4}-\d{2}-\d{2}: (?:merged|merged in part|not merged):/m;
+const DECISION = /^\**Decided by the (?:author|maintainer)s?\**, \d{4}-\d{2}-\d{2}: (?:merged|merged in part|not merged):/m;
 /** An unticked gate: `- [ ] GATE…`, bold or not (a lane named `GATE1-APPLY` is a lane, not a gate). */
 const OPEN_GATE = /^\s*- \[ \]\s*\**GATE(?:\b(?!-)|:)/;
 /** A ticked checklist line. */
@@ -46,7 +52,7 @@ function judge(id: string, f: Folder): { problems: string[]; notes: string[] } {
   for (const line of (f.checklist ?? "").split("\n")) {
     if (gate === undefined && OPEN_GATE.test(line)) gate = line.trim().slice(6, 60);
     else if (gate !== undefined && TICKED.test(line))
-      problems.push(`${WORK}/${id}/checklist.md: "${(line.match(TICKED)![1] as string).slice(0, 60)}" ticked after the unticked gate "${gate}": close the gate first`);
+      problems.push(`${WORK}/${id}/checklist.md: "${(line.match(TICKED)![1] as string).slice(0, 60)}" ticked after the unticked gate "${gate}": close the gate, or move it after what it judges`);
   }
   if (f.state === undefined) return { problems, notes };
   const lines = f.state.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -58,9 +64,9 @@ function judge(id: string, f: Folder): { problems: string[]; notes: string[] } {
   }
   if (f.foldback === undefined) problems.push(`${WORK}/${id}: closed without a foldback.md`);
   else if (!DECISION.test(f.foldback))
-    problems.push(`${WORK}/${id}/foldback.md: no "Decided by the author, <date>: <merged | merged in part | not merged>:" line`);
+    problems.push(`${WORK}/${id}/foldback.md: no "Decided by the maintainer, <date>: <merged | merged in part | not merged>:" line`);
   for (const m of (f.checklist ?? "").matchAll(UNTICKED))
-    problems.push(`${WORK}/${id}/checklist.md: closed with an unticked item "${(m[1] as string).slice(0, 60)}": run it, cut it by the author's word or carry it, and tick it so`);
+    problems.push(`${WORK}/${id}/checklist.md: closed with an unticked item "${(m[1] as string).slice(0, 60)}": run it, cut it by the maintainer's word or carry it, and tick it so`);
   return { problems, notes };
 }
 
@@ -70,6 +76,7 @@ if (flags.has("--self-check")) {
   const long = `# State\n\n${"word ".repeat(STATE_WORDS + 1)}\n`;
   const cases: [string, Folder, number, number][] = [
     ["closed, decided, all ticked", { state: closed, foldback: decided, checklist: "- [x] A (abc)\n- [x] FINALIZE (def)\n" }, 0, 0],
+    ["closed, decided by the maintainer", { state: closed, foldback: decided.replace("author", "maintainer") }, 0, 0],
     ["closed before checklists", { state: closed, foldback: decided }, 0, 0],
     ["closed, an unticked item", { state: closed, foldback: decided, checklist: "- [x] A (abc)\n- [ ] GATE 2\n" }, 1, 0],
     ["closed, FINALIZE unticked", { state: closed, foldback: decided, checklist: "- [ ] FINALIZE: the close\n" }, 1, 0],
