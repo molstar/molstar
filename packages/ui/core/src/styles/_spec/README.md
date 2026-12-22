@@ -29,6 +29,26 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - Four sizes, each with a line height on the 4px grid: 11/16, 12/16 (the UI), 14/20, 16/24. Why: text of different sizes
   in neighboring columns lands on the same grid.
 - Three weights: regular (400); title (500, `--msui-weight-title`) for a view's title, its header and its tabs; strong
+### 1.1 Themes in code, and colors for a drawing
+
+- **The list** (`theme.ts`): `ThemeNames`, their `ThemeLabels`, `nextTheme`, light or dark by name (`themeKind`), the
+  theme set around an element (`themeOf`) and whether it shows light or dark (`themeKindOf`: the computed
+  `color-scheme`, so what is drawn; the name's where no CSS says one). A person's choice is kept by `themeStore(key)`
+  (`read`, `write`, `forget`, `follow`): the app gives the key, and which theme shows without a choice. Why nothing in
+  it throws: a private browser refuses storage, and a theme is never worth a broken page.
+- **Following it** (`watchTheme(el, fn)`; in a scope `onThemeChange`): one definition of when the colors around an
+  element may have changed: a theme set on it or around it, out through shadow roots; a host's own change there (a
+  class, or one of the theme's colors, or a token the caller names, in a `style`); the system's light or dark, contrast
+  or forced colors; the UI's styles adopted after it. A style sheet a host swaps shows on no attribute: the host calls
+  `themeChanged()`. Why by the property's name: a shell writes its layout in `style`s each frame of a drag, and none of
+  it is color.
+- **Colors for a drawing** (`drawing.ts`): what CSS does not paint (a canvas, an exported picture) reads tokens as
+  numbers: `readTokenColors(el, names)`, `resolveColors(el, values)` for any CSS color, `readTokens` for text (a font).
+  A plain color is parsed (`color.ts`, the one parser, DOM-free); any other (`color-mix()`, `light-dark()`, `oklch()`, a
+  system color) the browser computes on probe elements inside `el`, written all, then read all. It is read when the
+  theme changes and kept, never per frame. Why probes and not a 1 px canvas: a canvas knows no `light-dark()` and loses
+  the channels of a faint color.
+
   (600) for a section's header, the one action that matters and the other strong labels. Why the title its own: the
   type's first face, Helvetica Neue, has no 600 on macOS, so 600 draws its Bold, and the titles and tabs read heavy (the
   authors: "the panel and tab headings much more heavier and bigger font than they should be"); why strong stays 600: at

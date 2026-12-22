@@ -130,6 +130,34 @@ describe('Stage', () => {
     expect(ink.getAttribute('data-msui-theme')).toBe('light');
   });
 
+  it('a dark canvas in a high contrast UI: its chrome is high contrast, followed as the UI’s theme switches', async () => {
+    const stage = new StageModel({ empty: false, background: '#000000' });
+    const holder = document.body.appendChild(document.createElement('div'));
+    holder.setAttribute('data-msui-theme', 'contrast');
+    const { root, ink } = mount(stage);
+    holder.append(root);
+    await Promise.resolve();
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+    holder.setAttribute('data-msui-theme', 'blue');
+    await Promise.resolve();
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('dark');
+    holder.setAttribute('data-msui-theme', 'contrast');
+    await Promise.resolve();
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+    // a color only the CSS engine reads: its ink too
+    const computed = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation(() => ({ backgroundColor: 'rgb(12, 12, 14)' }) as CSSStyleDeclaration);
+    stage.setBackground('oklch(0.2 0.01 260)');
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+    computed.mockRestore();
+    holder.remove();
+  });
+
   it('keeps a color the model cannot read, and themes by what the CSS engine makes of it', () => {
     const stage = new StageModel({ empty: false });
     const { root, ink } = mount(stage);
