@@ -182,7 +182,8 @@ Part of the specification indexed in [README.md](README.md).
 - **An element's key (`:id`) is met as a field is** (`operandFits`): a source's id is text, a row without one is keyed
   by its number, and an integer meets both, `(item :id 7)` the id `"7"` and the row 7; text meets text only. No list is
   looked at, so an answer never depends on another row. Its cost: where a source wrote both 7 and `"7"`, or a row 7
-  without an id stands beside an id 7, `(item :id 7)` finds both. Why: an id asked for and not found gives no message.
+  without an id stands beside an id 7, `(item :id 7)` finds both, and that row alone has no address (`addressFor` prints
+  none that finds more). Why: an id asked for and not found gives no message.
 - **Ordered exactly** (`orderValue`, compared with `<`): values that read as numbers order by value, long ids among them
   as bigints; a row column that holds one shows text, never a number.
 - **A column holding one is text**, its short ids too (`isLongId`), so no reader takes it for numbers to color by value,

@@ -134,7 +134,8 @@ describe('dynamic nodes through templates', () => {
       // residues 10 to 20 on the gene, through the codons from 100
       const lay = track.layers[0].lay as RangesLay;
       const axis = layout.sections[0].axis!;
-      expect([lay.mx0[0], lay.mx1[0]].map((x) => Math.round(axis.positionAt(x)))).toEqual([130, 160]);
+      expect(Math.abs(lay.mx0[0] - axis.x(130))).toBeLessThan(0.5);
+      expect(Math.abs(lay.mx1[0] - axis.x(160))).toBeLessThan(0.5);
     }
   });
 
