@@ -13,7 +13,8 @@
 | CUT | 2026-12-22 | 1 ✓ 2 ✓ 3 ✓ 7 commits; 85 of 89 pictures the same, 3 by a spot of 4 × 2 px, the base's own on two retakes | 4, by the review: tests of what still exists gone with removed ones (rings and Shift in lists, a form's search; two more found by a second look), a host without Home given a plain icon, a design naming a parser that is gone, stale citations; fixed | 0 | pictures not taken again after the fixes: LAYERS takes them |
 | SEQOWN | 2026-12-22 | 1 ✓ to 5 ✓ red first; the plasmid's ring looked at in a browser from 340 to 1000 px, before and after | 4, by the review: rings jumping at one size, labels sized from the wrong digits over a far range, "REA" where no pill is drawn, a nameless item said by its row's number; fixed | 1: at 340 px the ring's title lies over its rings, not compared with the base | a legend's eye menu has no title: SEQDOM |
 | IDKEYS | 2026-12-22 | 1 to 5 ✓ 36 of 115 red on the old source; links, marks, bookmarks, a template's track reached | 3, by the review, all from the brief's own rule (a key of its written form): the answer still hung on other rows, saved addresses missed, `#3` could be a real id; the rule replaced by one without a list, less code than before | 0 | pairs read by region: `:id` finds none, as on the base; a numbered row beside an id of its digits has no address |
-| VIDEO | 2026-12-22 | 1 ✓ to 4 ✓ videos decoded frame by frame; Struct\*'s export the base's to the byte (MP4, WebM, WebM at 2 Mbps), the classic one decoded, both cancelled midway | 6, by the review, all on the new entry: frames sharing a time, settings dropped unsaid, a refusal naming the wrong cause, transparency refused by default, bitmaps left open, a reused buffer; fixed | 0 | a WebGPU canvas and a packed install without the optional peers not tried; the classic export not compared with the base's |
+| VIDEO | 2026-12-22 | 1 ✓ to 4 ✓ videos decoded frame by frame; Struct\*'s export the base's to the byte (MP4, WebM, WebM at 2 Mbps), the classic one decoded, both cancelled midway | 6, by the review, all on the new entry: frames sharing a time, settings dropped unsaid, a refusal naming the wrong cause, transparency refused by default, bitmaps left open, a reused buffer; fixed | 0 | the classic export not compared with the base's; both exports look for a stop between frames only |
+| VIDEO, again | 2026-12-22 | a WebGPU canvas: 40 of 40 frames right in Chrome each way it is handed over, blank a task late, said in the README; the packed package with core alone type-checks, bundles and encodes in a browser (`smoke/run.mjs frames`, by hand, not in CI) | 2, found by a hung script: a stop did not end a wait for a frame or the encoder, a lost device gave blank frames; fixed. The hang itself was not seen again | 0 | without a `signal` an encoder that never answers is waited for |
 
 ## Open items
 
@@ -32,8 +33,6 @@
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
-- **failure** until shown otherwise: the video encoder's frames from a WebGPU canvas, whose picture lasts to the end of its task,
-  and a packed install without the optional peers. Done when: both are tried and the README says when a frame is handed over.
 - **failure**: an undo in Struct\* passes its 500 ms in most runs of the history picture since the merges before LAYERS, never on
   the base; its label in the log is empty. Done when: measured side by side, its cause named and fixed (UNDO).
 
