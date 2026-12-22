@@ -295,7 +295,7 @@ export function columnsEqual(a: Column, b: Column): boolean {
 
 /**
  * A plain array as a column of `type`, or undefined when an item does not fit: an integer type takes integers in its
- * range; a float type takes numbers and `null` (missing, NaN); a category takes strings and, with `missing`, `null`.
+ * range; a float type takes numbers, bigints (the nearest number) and `null` (missing, NaN); a category takes strings and, with `missing`, `null`.
  * A column of `type` is taken as it is, no copy: the tree owns it from then on (its NaNs made canonical in place, its
  * hash cached; never mutate it after). A column of another type does not fit.
  */
@@ -315,7 +315,8 @@ export function toColumn(type: ColumnType, value: unknown, missing = false): Col
       if (typeof v !== 'number' || !Number.isInteger(v) || v < range[0] || v > range[1]) return undefined;
       out[i] = v;
     } else if (v === null) out[i] = Number.NaN;
-    else if (typeof v === 'number') out[i] = v;
+    // a bigint: a measured value's nearest number
+    else if (typeof v === 'number' || typeof v === 'bigint') out[i] = Number(v);
     else return undefined;
   }
   return canonicalColumn(out);
@@ -330,7 +331,7 @@ export function columnMisfit(type: ColumnType, value: readonly unknown[], missin
       if (typeof v !== 'string' && !(missing && v === null)) return i;
     } else if (range) {
       if (typeof v !== 'number' || !Number.isInteger(v) || v < range[0] || v > range[1]) return i;
-    } else if (v !== null && typeof v !== 'number') return i;
+    } else if (v !== null && typeof v !== 'number' && typeof v !== 'bigint') return i;
   }
   return -1;
 }

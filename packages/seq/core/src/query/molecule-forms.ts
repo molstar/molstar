@@ -31,7 +31,7 @@ function atomsOf(v: Value | undefined): readonly Atom[] | undefined {
 /** Strings a param names (a list or one), or a form error. */
 function words(form: Node, key: string): readonly string[] | undefined {
   const v = atomsOf(param(form, key));
-  if (v && !v.every((x) => typeof x === 'string' || typeof x === 'number'))
+  if (v && !v.every((x) => typeof x === 'string' || typeof x === 'number' || typeof x === 'bigint'))
     fail('seq.query.form.param', `A form of kind ${form.kind} takes words for :${key}`);
   return v?.map(String);
 }

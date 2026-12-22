@@ -25,6 +25,7 @@ import {
   columnType,
   isColumn,
   isNode,
+  isWholePastExact,
   type Node,
   own,
   printAddressAtom,
@@ -75,8 +76,16 @@ const close = (o: '(' | '[') => (o === '(' ? ')' : ']');
 /** `3000000` as `3,000,000`. */
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-/** A float32 column's word: NaN, the infinities and 0 as every number's, else its shortest text (`float32Text`). */
-const float32Word = (v: number) => (!Number.isFinite(v) || v === 0 ? printAddressAtom(v) : float32Text(v));
+/**
+ * A float32 column's word: NaN, the infinities and 0 as every number's, else its shortest text (`float32Text`), printed
+ * as a number's is (a whole one past the exact range with an exponent).
+ */
+const float32Word = (v: number) =>
+  !Number.isFinite(v) || v === 0
+    ? printAddressAtom(v)
+    : isWholePastExact(v)
+      ? Number(float32Text(v)).toExponential()
+      : float32Text(v);
 
 /** How the printer prints: its options resolved. */
 interface Printing {

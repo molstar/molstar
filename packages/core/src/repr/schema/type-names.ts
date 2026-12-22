@@ -29,7 +29,7 @@ export function typeName(t: ParamType): string {
     case 'number':
     case 'integer': {
       const r = [t.min !== undefined ? `≥ ${t.min}` : '', t.max !== undefined ? `≤ ${t.max}` : ''].filter(Boolean);
-      return [t.type, ...r].join(' ') + (t.unit !== undefined ? ` in ${t.unit}` : '');
+      return [t.long ? `long ${t.type}` : t.type, ...r].join(' ') + (t.unit !== undefined ? ` in ${t.unit}` : '');
     }
     case 'symbol':
       if (t.enum) return t.enum.join(' | ');

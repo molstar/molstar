@@ -25,6 +25,11 @@ export type ParamType =
        * string (`4.2nm`) the hook reads, which normalization makes a quantity.
        */
       readonly unit?: string;
+      /**
+       * An integer that is an id, to 2^64 - 1: a number while exact (to 2^53 - 1), a bigint past it (`integerId`).
+       * Without it an integer past the exact range is refused, never rounded.
+       */
+      readonly long?: boolean;
       /** Whether `+inf` and `-inf` pass where it is a list's item; a single number is read by its range alone. */
       readonly infinite?: boolean;
     }
@@ -248,7 +253,9 @@ export type ParamValue<T, Q = number | Quantity, R = AddressAtom> = T extends {
           : T extends { type: 'number' | 'integer'; unit: string }
             ? Q
             : T extends { type: 'number' | 'integer' }
-              ? number
+              ? T extends { type: 'integer'; long: true }
+                ? number | bigint
+                : number
               : T extends { type: 'boolean' }
                 ? boolean
                 : T extends { type: 'list'; of: infer O }

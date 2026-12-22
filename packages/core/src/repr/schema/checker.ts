@@ -17,6 +17,7 @@ import {
   columnType,
   columnValues,
   IdPattern,
+  integerId,
   type Issue,
   issueOf,
   isColumn,
@@ -31,6 +32,7 @@ import {
   type Value,
 } from '../tree/index.js';
 import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
+import { isPastExact } from '../tree/ids.js';
 import { isAddressAtom, isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
 import { addressValue, type DefResolver } from './definitions.js';
 import { type Code, SchemaIssues } from './issues.js';
@@ -310,7 +312,10 @@ export function checker(language: Language | undefined, options: ValidateOptions
                   isAddressAtom(v) && (v.text === '.' || v.text === '..')
                   ? v.text
                   : undefined;
-        if (text === undefined) return wrong();
+        if (text === undefined) {
+          const hint = typeof v === 'bigint' ? 'quote it to write it as text' : undefined;
+          return report('repr.schema.param.type', `Expected ${typeName(t)}`, hint), false;
+        }
         if (t.enum && !t.enum.includes(text))
           return report('repr.schema.param.enum', 'Not an allowed value', list(t.enum)), false;
         if (t.pattern !== undefined && !pattern(t.pattern).test(text))
@@ -332,7 +337,14 @@ export function checker(language: Language | undefined, options: ValidateOptions
           const q = t.unit !== undefined ? readQuantity(v) : undefined;
           return q ? quantityIn(t, q, finite) : quantity(t, v, finite);
         }
-        if (typeof v !== 'number' || (t.type === 'integer' && !Number.isInteger(v))) return wrong();
+        if (t.type === 'integer') {
+          if (typeof v === 'bigint' ? !t.long && !isPastExact(v) : !Number.isInteger(v)) return wrong();
+          if (t.long) return longInteger(t, v as number | bigint);
+          if (typeof v === 'bigint') return tooLarge();
+        }
+        // a measured value: a bigint is its nearest number, as normalization writes it
+        if (typeof v === 'bigint') v = Number(v);
+        if (typeof v !== 'number') return wrong();
         // a list's item is finite unless its type takes the infinities (NaN is the range's)
         if (finite && infinite(v)) return notFinite();
         return inRange(v, t.min, t.max, 'value');
@@ -484,11 +496,13 @@ export function checker(language: Language | undefined, options: ValidateOptions
       const values = isColumn(k) ? columnValues(k) : Array.isArray(k) ? k : [];
       const seen = new Set<unknown>();
       for (let i = 0; i < values.length; i++) {
-        if (seen.has(values[i])) {
+        // a bigint in an id's one form: 5 and 5n are one key
+        const x = typeof values[i] === 'bigint' ? (integerId(values[i]) ?? values[i]) : values[i];
+        if (seen.has(x)) {
           report('repr.schema.table.key', 'A key value given twice', undefined, t.key, i);
           break;
         }
-        seen.add(values[i]);
+        seen.add(x);
       }
     }
     return issues.length === before;
@@ -529,12 +543,31 @@ export function checker(language: Language | undefined, options: ValidateOptions
     return Number.isNaN(value) || inRange(value, t.min, t.max, 'value');
   }
 
+  /** An id (`integerId`): its range, then the type's own. */
+  function longInteger(t: Extract<ParamType, { type: 'number' | 'integer' }>, v: number | bigint): boolean {
+    const id = integerId(v);
+    if (id !== undefined) return inRange(id, t.min, t.max, 'value');
+    if (typeof v === 'number' && v > Number.MAX_SAFE_INTEGER)
+      report(
+        'repr.schema.param.range',
+        'A number past 2^53 − 1 may be an id already rounded',
+        'its digits, with no exponent',
+      );
+    else report('repr.schema.param.range', 'The value is outside [0, 2^64 − 1]');
+    return false;
+  }
+
+  function tooLarge(): false {
+    report('repr.schema.param.range', 'This integer is too large to be exact here (past 2^53 − 1)');
+    return false;
+  }
+
   function notFinite(): false {
     report('repr.schema.param.range', 'The value is not finite', 'a finite number');
     return false;
   }
 
-  function inRange(v: number, min: number | undefined, max: number | undefined, what: string) {
+  function inRange(v: number | bigint, min: number | undefined, max: number | undefined, what: string) {
     if ((min === undefined || v >= min) && (max === undefined || v <= max) && !Number.isNaN(v)) return true;
     report('repr.schema.param.range', `The ${what} is outside [${min ?? '-∞'}, ${max ?? '∞'}]`);
     return false;

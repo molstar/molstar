@@ -203,7 +203,11 @@ export function themingBehavior(
   /** The fitting scheme whose palette a field form has (its listed values aside): the one a change to it chose. */
   const paletteScheme = (c: Value | undefined, fit: readonly SchemeEntry[]): string | undefined => {
     if (!isNode(c) || c.kind !== 'field' || !isNode(c.params?.palette)) return undefined;
-    const bare = (p: Node) => JSON.stringify({ ...p, params: { ...p.params, values: undefined } });
+    const bare = (p: Node) =>
+      // a stop may be a long integer, which JSON lacks
+      JSON.stringify({ ...p, params: { ...p.params, values: undefined } }, (_, v) =>
+        typeof v === 'bigint' ? String(v) : v,
+      );
     const have = bare(c.params.palette);
     return fit.find((s) => {
       const f = s.expand({ field: typeof c.params?.name === 'string' ? c.params.name : 'category' });

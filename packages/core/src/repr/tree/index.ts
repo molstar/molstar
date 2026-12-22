@@ -72,6 +72,7 @@ export {
   valueRemarks,
   valuesEqual,
 } from './hash.js';
+export { integerId, isPastExact, isWholePastExact, MaxIntegerId } from './ids.js';
 export {
   defineIssues,
   hasErrors,

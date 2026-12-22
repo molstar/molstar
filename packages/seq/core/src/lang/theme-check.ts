@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { heldAtom, measured } from '@molstar/seq-core/theme/ids';
 import { refText } from './refs.js';
 import { CategoryColumn, isColumn, isNode, type Node, type Value } from '@molstar/core/repr/tree';
 import { isColorSpelling } from '@molstar/seq-core/theme/spelling';
@@ -63,7 +64,7 @@ export function checkLayerThemes(
         else if (kind === 'number') report('seq.lang.theme.channel', `The ${name} channel takes a number`, ...tail);
         else if (words && !words.includes(x))
           report('seq.lang.theme.channel', `The ${name} channel takes ${words.join(', ')}`, ...tail);
-      } else if (typeof x === 'number' && kind !== 'number')
+      } else if ((typeof x === 'number' || typeof x === 'bigint') && kind !== 'number')
         report(
           'seq.lang.theme.channel',
           `The ${name} channel takes ${kind === 'color' ? 'a color' : 'a word'}`,
@@ -116,8 +117,8 @@ export function checkLayerThemes(
       const scale = refText(p.scale);
       if (scale !== undefined && !ctx.isScale(scale))
         report('seq.lang.theme.scale', `${scale} names no scale`, ...tail, 'scale');
-      const d = p.domain;
-      if (Array.isArray(d) && typeof d[0] === 'number' && typeof d[1] === 'number' && d[0] > d[1])
+      const d = Array.isArray(p.domain) ? p.domain.map(measured) : undefined;
+      if (d && typeof d[0] === 'number' && typeof d[1] === 'number' && d[0] > d[1])
         report('seq.lang.theme.stops', 'The domain’s ends are out of order', ...tail, 'domain');
       const pal = p.palette;
       if (pal === undefined) return;
@@ -137,7 +138,7 @@ export function checkLayerThemes(
       const colors = p.colors;
       if (Array.isArray(colors)) {
         const stops = colors.every((c) => Array.isArray(c) && c.length === 2);
-        if (stops && !ascending(colors.map((c) => (c as Value[])[1] as number)))
+        if (stops && !ascending(colors.map((c) => measured((c as Value[])[1]) as number)))
           report('seq.lang.theme.stops', 'The stops are out of order', ...tail, 'colors');
         colors.forEach((c, i) => {
           const s = Array.isArray(c) ? c[0] : c;
@@ -166,7 +167,9 @@ export function checkLayerThemes(
               : undefined;
       const numeric = c.kind === 'lt' || c.kind === 'le' || c.kind === 'gt' || c.kind === 'ge';
       for (const x of rest) {
-        const t = typeof x === 'number' ? 'number' : typeof x === 'string' ? 'text' : undefined;
+        // a long id is compared as text, by its digits; a bound is a measured value
+        const y = numeric ? measured(x) : heldAtom(x);
+        const t = typeof y === 'number' ? 'number' : typeof y === 'string' ? 'text' : undefined;
         if ((numeric && t !== 'number') || (declared && t && t !== declared))
           report(
             'seq.lang.theme.type',

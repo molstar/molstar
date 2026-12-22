@@ -30,7 +30,9 @@ export interface StoreOptions {
   readonly maxChain?: number;
 }
 
-const sizeOf = (x: unknown) => JSON.stringify(x, (_k, v) => (ArrayBuffer.isView(v) ? Array.from(v as any) : v)).length;
+const sizeOf = (x: unknown) =>
+  JSON.stringify(x, (_k, v) => (ArrayBuffer.isView(v) ? Array.from(v as any) : typeof v === 'bigint' ? String(v) : v))
+    .length;
 
 const noBase = (p: Patch): Patch => ({ ops: p.ops });
 

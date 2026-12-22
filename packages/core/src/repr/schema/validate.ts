@@ -48,7 +48,8 @@ export function unionMember(of: readonly ParamType[], v: Value, options: Validat
   const quiet = { ...options, maxIssues: 1 };
   const fits = (m: ParamType) => validateValue(m, v, quiet).length === 0;
   // a member of the value's own type first (a symbol a symbol, a quantity a quantity or a number with a unit, a string
-  // a string): a slot's lenient readings (a symbol as its name, a string as a symbol) only when none takes it as it is
+  // a string, a bigint a long integer): a slot's lenient readings (a symbol as its name, a string as a symbol, a
+  // bigint as a measured number) only when none takes it as it is
   const fit = of.find((m) => exactMember(m, v) && fits(m)) ?? of.find(fits);
   if (fit) return fit;
   return typeof v === 'string' ? of.find((m) => m.type === 'ref') : undefined;
@@ -60,5 +61,7 @@ function exactMember(m: ParamType, v: Value): boolean {
   if (isSym(v)) return m.type === 'symbol';
   if (isQuantity(v)) return m.type === 'quantity' || (m.type === 'number' && m.unit !== undefined);
   if (isAddressAtom(v)) return m.type === 'ref' && m.in === undefined;
+  // an id kept whole before a number that rounds it
+  if (typeof v === 'bigint') return m.type === 'any' || (m.type === 'integer' && m.long === true);
   return false;
 }

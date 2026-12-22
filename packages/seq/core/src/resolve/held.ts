@@ -9,6 +9,7 @@
 // never through the store: they are inline, and read by region only with the Genomes milestone.
 
 import { refsAsText } from '@molstar/seq-core/lang';
+import { heldAtom } from '@molstar/seq-core/theme/ids';
 import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
 import { type Issue, issueOf, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import { ResolveIssues } from './issues.js';
@@ -75,7 +76,8 @@ function extraColumn(v: Value | undefined): Extra | undefined {
   if (Array.isArray(v))
     return {
       get: (i) => {
-        const x = v[i];
+        // a long id by its digits
+        const x = heldAtom(v[i]);
         return typeof x === 'string' || (typeof x === 'number' && !Number.isNaN(x)) ? x : null;
       },
     };

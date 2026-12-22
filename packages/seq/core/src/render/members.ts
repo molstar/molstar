@@ -13,6 +13,7 @@
 
 import { CategoryColumn, exactAddress, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import { readNewick } from '@molstar/seq-core/data/alignment-readers';
+import { orderValue } from '@molstar/seq-core/theme/ids';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { MemberAxis, MemberOrder } from '@molstar/seq-core/view';
 
@@ -112,14 +113,14 @@ function treeOrder(model: StaticModel, owner: string, labels: readonly string[])
 
 /** A permutation by a field: numbers by value when every value reads as one, text by code points; missing last. */
 function fieldOrder(values: readonly unknown[], n: number, descending: boolean): Int32Array {
-  const raw: (string | number | undefined)[] = new Array(n);
+  const raw: (string | number | bigint | undefined)[] = new Array(n);
   let numeric = true;
   for (let i = 0; i < n; i++) {
     const v = values[i];
-    raw[i] = v === null || v === undefined || v === '' ? undefined : (v as string | number);
+    raw[i] = v === null || v === undefined || v === '' ? undefined : (v as string | number | bigint);
     if (raw[i] !== undefined && !Number.isFinite(Number(raw[i]))) numeric = false;
   }
-  if (numeric) for (let i = 0; i < n; i++) if (raw[i] !== undefined) raw[i] = Number(raw[i]);
+  if (numeric) for (let i = 0; i < n; i++) if (raw[i] !== undefined) raw[i] = orderValue(raw[i]!) ?? Number(raw[i]);
   const idx = Array.from({ length: n }, (_, i) => i);
   const sign = descending ? -1 : 1;
   idx.sort((a, b) => {
@@ -127,8 +128,12 @@ function fieldOrder(values: readonly unknown[], n: number, descending: boolean):
     const y = raw[b];
     if (x === undefined || y === undefined) return x === y ? a - b : x === undefined ? 1 : -1;
     const c =
-      typeof x === 'number' && typeof y === 'number'
-        ? x - y
+      typeof x !== 'string' && typeof y !== 'string'
+        ? x < y
+          ? -1
+          : x > y
+            ? 1
+            : 0
         : String(x) < String(y)
           ? -1
           : String(x) > String(y)

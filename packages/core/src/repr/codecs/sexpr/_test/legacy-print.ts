@@ -76,7 +76,12 @@ const close = (o: '(' | '[') => (o === '(' ? ')' : ']');
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /** A float32 column's word: NaN, the infinities and 0 as every number's, else its shortest text (`float32Text`). */
-const float32Word = (v: number) => (!Number.isFinite(v) || v === 0 ? printAddressAtom(v) : float32Text(v));
+const float32Word = (v: number) => {
+  if (!Number.isFinite(v) || v === 0) return printAddressAtom(v);
+  const text = float32Text(v);
+  // digits alone past 2^53 - 1 are a bigint: an exponent (_spec/codecs.md "Atoms' spelling")
+  return /^-?[0-9]{16,}$/.test(text) && !Number.isSafeInteger(v) ? Number(text).toExponential() : text;
+};
 
 /** How the printer prints: its options resolved. */
 interface Printing {

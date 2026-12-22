@@ -61,8 +61,7 @@ function deep(t: ParamType, v: Value): Value {
 }
 
 /** A default as JSON, a bigint and an atom object (`(:$sym a)`, `(:$q 7.1 uM)`) as the printing spells them. */
-const json = (v: Value) =>
-  JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? `${x}n` : isAtomObject(x) ? printAtom(x) : x));
+const json = (v: Value) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' || isAtomObject(x) ? printAtom(x) : x));
 
 /** The kind's form, `(kind :required type [:optional type])`. */
 export function signature(language: Language, kind: string): string {

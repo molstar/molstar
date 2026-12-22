@@ -245,7 +245,8 @@ export function ribbonsType(config: RondoConfig = DefaultRondoConfig): LayerType
     ownHover: true,
     prepare(layer, model) {
       const p = layer.params;
-      const theme = JSON.stringify(layer.theme.color ?? '');
+      // read for the hues' name alone; a rule may compare with a long id, which JSON lacks
+      const theme = JSON.stringify(layer.theme.color ?? '', (_, v) => (typeof v === 'bigint' ? String(v) : v));
       const source = PairsReader.source(layer, model);
       return {
         source,

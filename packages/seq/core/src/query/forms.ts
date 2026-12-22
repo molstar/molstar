@@ -28,6 +28,7 @@ import {
   selectAddress,
   type Value,
 } from '@molstar/core/repr/tree';
+import { heldAtom } from '@molstar/seq-core/theme/ids';
 import { type Key, keySet, subtractKeys } from './keys.js';
 import {
   annotationsOf,
@@ -118,7 +119,7 @@ let active: Shared | undefined;
 function numberingId(form: Node): string {
   const v = param(form, 'numbering');
   if (v === undefined) return DefaultNumbering;
-  if (typeof v === 'string' || typeof v === 'number') return `${v}`;
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint') return `${v}`;
   return fail('seq.query.form.param', 'A numbering is named by a word');
 }
 
@@ -280,11 +281,15 @@ function locationForm(on: (ctx: Ctx, form: Node, system: QuerySystem) => Locatio
 
 // ---- element forms ----
 
-/** Whether an item's value fits a param: the same atom, or an atom held by a list param. */
+/**
+ * Whether an item's value fits a param: the same atom, or an atom held by a list param; a long id by its digits,
+ * whichever side holds it as an integer.
+ */
 function fits(v: Value, x: Atom | undefined): boolean {
   if (x === undefined) return false;
-  if (Array.isArray(v)) return v.some((y) => Object.is(y, x));
-  return Object.is(v, x);
+  const held = heldAtom(x);
+  if (Array.isArray(v)) return v.some((y) => Object.is(heldAtom(y), held));
+  return Object.is(heldAtom(v), held);
 }
 
 const item: Resolve = (ctx, form, prefix) => {
