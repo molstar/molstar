@@ -4,28 +4,28 @@
 relies on and why; code comments cite its sections (`commands §3.3`). The code is the truth for how. The command menu
 that draws it is §5.
 
-| File                   | What                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| `types.ts`             | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
-| `registry.ts`          | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
-| `lazy-runs.ts`         | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
-| `query.ts`, `match.ts` | what typed text matches (§4.3), fuzzy scoring                                               |
-| `manager.ts`           | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
-| `run-queue.ts`         | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
-| `group.ts`             | `group`'s types; `RunGroups` (internal): several runs as one step, joining (§4.6, §4.7)     |
-| `validate.ts`          | `checkArgs`, `mergeArgs`: a host's args against the params, every kind (§4.6)               |
-| `browse.ts`            | the menu's highlighted row, previewed and counted (§4.5)                                    |
-| `invocation-state.ts`  | `InvocationState`, `InvocationInit` (§3.1)                                                  |
-| `invocation-model.ts`  | `InvocationModel`: values, derived views, `set`, reshaping, moving, the preview (§3.1–3.7)  |
-| `invocation.ts`        | `CommandInvocation`: typing, choosing, Enter/Tab, the run, the assistant (§3.3, §3.5)       |
-| `sentence.ts`          | pure: building the params, the sentence's fields, the choices, the options (§3.2–3.4)       |
-| `tail.ts`              | reading the words typed after an alias (§3.6)                                               |
-| `keymap.ts`            | the keymap's layers, the per-key index (§6)                                                 |
-| `contexts.ts`          | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
-| `escape.ts`            | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
-| `items.ts`             | `commandItem`, `commandItems` (§7)                                                          |
-| `keys-model.ts`        | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
-| `help-view.tsx`        | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
+| File                  | What                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `types.ts`            | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
+| `registry.ts`         | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
+| `lazy-runs.ts`        | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
+| `query.ts`            | what typed text matches (§4.3; its fit: text §1)                                            |
+| `manager.ts`          | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
+| `run-queue.ts`        | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
+| `group.ts`            | `group`'s types; `RunGroups` (internal): several runs as one step, joining (§4.6, §4.7)     |
+| `validate.ts`         | `checkArgs`, `mergeArgs`: a host's args against the params, every kind (§4.6)               |
+| `browse.ts`           | the menu's highlighted row, previewed and counted (§4.5)                                    |
+| `invocation-state.ts` | `InvocationState`, `InvocationInit` (§3.1)                                                  |
+| `invocation-model.ts` | `InvocationModel`: values, derived views, `set`, reshaping, moving, the preview (§3.1–3.7)  |
+| `invocation.ts`       | `CommandInvocation`: typing, choosing, Enter/Tab, the run, the assistant (§3.3, §3.5)       |
+| `sentence.ts`         | pure: building the params, the sentence's fields, the choices, the options (§3.2–3.4)       |
+| `tail.ts`             | reading the words typed after an alias (§3.6)                                               |
+| `keymap.ts`           | the keymap's layers, the per-key index (§6)                                                 |
+| `contexts.ts`         | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
+| `escape.ts`           | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
+| `items.ts`            | `commandItem`, `commandItems` (§7)                                                          |
+| `keys-model.ts`       | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
+| `help-view.tsx`       | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
 
 ## 1. The layer
 
@@ -249,12 +249,10 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 ### 4.3 Query
 
 `query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases, by
-how well the text's words fit: whole words, then words' starts, then letters together, then scattered ones, a letter
-score only within one of these, so a title with the word comes before one with its letters here and there; equal whole
-scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias followed
-by more text: that command with the rest as its `tail`; the longest alias, one that can run first; none while the text
-is still the start of a title or alias). A preset is listed only when the text says more than the command alone. A
-blocked direct match lists what the whole text matches after it.
+how well the text's words fit, text §1; equal whole scores: a title before an alias, then by priority, then categories
+together, then by title), `direct` (an alias followed by more text: that command with the rest as its `tail`; the
+longest alias, one that can run first; none while the text is still the start of a title or alias). A preset is listed
+only when the text says more than the command alone. A blocked direct match lists what the whole text matches after it.
 
 - **Priority** (`priority?(ctx)`, `manager.priority(command)`): how much a command matters now, read from the context;
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on

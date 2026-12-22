@@ -22,7 +22,10 @@ import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 
 const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
-const hoverCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/hover-label.module.css.ts'), 'utf8');
+const hoverCss = readFileSync(
+  path.resolve(import.meta.dirname, '../../components/hover-label/_generated/hover-label.module.css.ts'),
+  'utf8',
+);
 
 // The stage (stage §2): its layers and their pointer rules, the ink, the band's inset measured into the model, the
 // empty mark, and axe over its states.
@@ -430,9 +433,9 @@ describe('Stage', () => {
     ]);
     // in a column's flow, not placed on its own: what is under the label moves down while it shows
     expect(css).toMatch(/\.msui-stage-topRight \{[^}]*flex-direction: column/);
-    expect(hoverCss).toMatch(/\.msui-stage-hover-label-top \{[^}]*position: relative/);
+    expect(hoverCss).toMatch(/\.msui-hover-label-top \{[^}]*position: relative/);
     // hidden, it leaves the flow after its fade (what is under it never sits under the fading label)
-    expect(hoverCss).toMatch(/\.msui-stage-hover-label-top\.msui-stage-hover-label-out \{[^}]*display: none/);
+    expect(hoverCss).toMatch(/\.msui-hover-label-top\.msui-hover-label-out \{[^}]*display: none/);
     // the label elsewhere: the column holds the app's only
     stage.setHoverPlacement('corner');
     flush();

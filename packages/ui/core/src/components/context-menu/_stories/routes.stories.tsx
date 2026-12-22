@@ -14,7 +14,7 @@ import { CommandManager } from '../../../commands/manager.js';
 import type { CommandDefinition } from '../../../commands/types.js';
 import type { KeyChord } from '../../../keys/keys.js';
 import { For, onCleanup } from '../../../dom/index.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { RowMore } from '../../view/row-more.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { installMenuPress } from '../context-menu.js';

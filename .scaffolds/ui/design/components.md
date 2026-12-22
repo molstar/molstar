@@ -239,7 +239,7 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C17 a zoomable drawing | zoom › 1. The drawing |
 | C18 a timed row for several clocks | playback › 3. Views › Timeline rows' marks |
 | C19 rows moved in a tree | tree › 5. Move |
-| C20 a toggle column painted | tree › 6. Paint |
+| C20 a toggle column painted | paint › 1. A column painted |
 | C21 counts in words | design-only: `@molstar/core`'s `util` spec holds it, outside this package |
 | C22 a row that holds nothing | tree › 2. A row › An empty row |
 | C23 small parts | legend › 1. Entries › Counts |

@@ -15,7 +15,7 @@ import { focusRing } from '../../../_test/focus-ring.js';
 import { domView, render } from '../../../dom/index.js';
 import { ShellModel } from '../../../shell/shell-model.js';
 import { ShellView } from '../../../shell/shell-view.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';

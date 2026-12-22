@@ -115,6 +115,6 @@ shows Lucide's icons where it showed a molecular glyph, and the stand-in's hover
 |---|---|
 | W1 an app's named glyphs, registered | styles › 4.1 Icon sizing |
 | W2 SNFG's symbols in the app | design-only: a move of a part to its one caller, its rule kept in styles › 4.1 |
-| W3 the label rule's words from the app | styles › 2. Type |
+| W3 the label rule's words from the app | text › 2. Labels |
 | W4 the stage's stand-in in generic words | stage › 6 |
 | W5 fixtures | design-only: an edit of tests and stories, no decision |

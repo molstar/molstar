@@ -18,6 +18,6 @@ export * from '../src/keys/keys.js';
 export * from '../src/commands/keys-model.js';
 export * from '../src/commands/lazy-runs.js';
 export * from '../src/commands/manager.js';
-export * from '../src/commands/match.js';
+export * from '../src/text/match.js';
 export * from '../src/commands/query.js';
 export * from '../src/commands/registry.js';

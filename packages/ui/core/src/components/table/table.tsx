@@ -28,7 +28,7 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
-import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
+import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';

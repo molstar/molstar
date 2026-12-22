@@ -12,7 +12,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyPlatform } from '../../../keys/keys.js';
 import { flush, render } from '../../../dom/index.js';
-import type { SelectionPort } from '../../../selection/list-selection.js';
+import type { SelectionPort } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { OptionList, type SelectOption } from '../select.js';
 

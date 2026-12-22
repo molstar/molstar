@@ -12,7 +12,8 @@ import { type Child, deepActiveElement, effect, Show, setAttr, setText, uniqueId
 import { state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon } from '../icon/icon.js';
-import { Floating, OptionList, SelectButton } from '../select/select.js';
+import { Floating } from '../popover/floating.js';
+import { OptionList, SelectButton } from '../select/select.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { Row } from './extra-controls.js';
 import { type FieldBinding, keyBinding, within } from './field-binding.js';

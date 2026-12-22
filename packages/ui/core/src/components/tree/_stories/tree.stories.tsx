@@ -9,7 +9,7 @@
 import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../../_stories/support.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { Button } from '../../button/button.js';
 import { openContextMenu } from '../../context-menu/context-menu.js';

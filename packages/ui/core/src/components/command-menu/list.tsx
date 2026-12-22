@@ -11,7 +11,7 @@
 import { derive, KeyedSelector, type ReadonlyState } from '@molstar/core/reactive';
 import { formatChord } from '../../keys/keys.js';
 import type { CommandManager } from '../../commands/manager.js';
-import { fuzzyScore } from '../../commands/match.js';
+import { fuzzyScore } from '../../text/match.js';
 import type { CommandMatch } from '../../commands/query.js';
 import type { CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../../commands/types.js';
 import {

@@ -11,7 +11,7 @@ import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { KeyPlatform } from '../../../keys/keys.js';
 import { flush, render } from '../../../dom/index.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { RowMore } from '../../view/row-more.js';
 import { state } from '../../../state.js';
 import { Button } from '../../button/button.js';

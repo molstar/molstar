@@ -9,7 +9,7 @@
 // did said once. DOM-free: the view (`help-view.tsx`) renders it, a test or an agent drives it.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { searchTakes } from './match.js';
+import { searchTakes } from '../text/match.js';
 import { chordId, chordKeys, formatChord, type KeyChord } from '../keys/keys.js';
 import type { Keymap, KeyConflict, KeyShadow } from './keymap.js';
 import type { CommandManager } from './manager.js';

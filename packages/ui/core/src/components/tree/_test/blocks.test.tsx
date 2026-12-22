@@ -10,7 +10,7 @@
 import { derive } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { Tree } from '../tree.js';

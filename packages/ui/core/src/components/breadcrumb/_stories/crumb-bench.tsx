@@ -12,7 +12,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { CommandManager } from '../../../commands/manager.js';
 import { onCleanup } from '../../../dom/index.js';
-import type { PickStep } from '../../../selection/pick-path.js';
+import type { PickStep } from '../../selection/pick-path.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Breadcrumb } from '../breadcrumb.js';
 

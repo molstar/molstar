@@ -8,11 +8,10 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
-import { openMenuBelow } from '../components/context-menu/context-menu.js';
+import { type ContextMenuItem, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { onCleanup } from '../dom/index.js';
-import { StageBlock, StageBlockWords } from '../stage/stage-block.js';
+import { StageBlock, StageBlockWords } from '../components/stage-block/stage-block.js';
 import type { ShellModel } from './shell-model.js';
 import { menuRoot } from './view-helpers.js';
 import { paneMenu } from './view-menu.js';

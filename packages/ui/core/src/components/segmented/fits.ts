@@ -4,6 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { textWidth } from '../../styles/measure.js';
+
 /** The most named segments a strip takes (styles §5, when a strip fits). */
 export const SegmentedMostNamed = 4;
 /** The most icon-only segments a strip takes. */
@@ -20,24 +22,6 @@ export const SegmentedCharPx = 7;
 export const SegmentedPadPx = 16;
 /** An icon segment's width, in pixels (a square a row high). */
 export const SegmentedIconPx = 24;
-
-/** East Asian Wide and Fullwidth ranges (Hangul Jamo, CJK and its punctuation, Hangul, compatibility, fullwidth forms). */
-const Wide =
-  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
-const Emoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
-const graphemes = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined;
-
-/**
- * A name's width in characters as a line of text draws it: a grapheme a character (a combining mark or an emoji's
- * joined parts are not more), a wide one two (CJK, fullwidth forms, emoji). Why not `length`: it counts UTF-16 units,
- * so an emoji was two and "表示" two where it draws four.
- */
-export function textWidth(text: string): number {
-  const parts = graphemes ? [...graphemes.segment(text)].map((g) => g.segment) : [...text];
-  let width = 0;
-  for (const g of parts) width += Wide.test(g) || Emoji.test(g) ? 2 : 1;
-  return width;
-}
 
 /**
  * Whether options fit a `Segmented` (styles §5, when a strip fits): two to four one-word names whose count times the

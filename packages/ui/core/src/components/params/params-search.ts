@@ -7,9 +7,9 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { labelOf } from './params-place.js';
-import { searchRest } from '../../commands/match.js';
+import { searchRest } from '../../text/match.js';
 
-export { searchRest, searchTakes } from '../../commands/match.js';
+export { searchRest, searchTakes } from '../../text/match.js';
 
 /**
  * A search over a form's params (styles §8, settings): which rows show, by their path in the form (`/name`, a group's

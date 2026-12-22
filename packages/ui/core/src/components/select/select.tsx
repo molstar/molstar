@@ -21,14 +21,14 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
-import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
+import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/select.module.css.js';
-import { Floating, floatingAnchor, Navigable } from './floating.js';
+import { Floating, floatingAnchor, Navigable } from '../popover/floating.js';
 
 /** An option: its value, its label, and the group it is listed under (Mol*'s option categories), if any. */
 export type SelectOption = readonly [value: string, label: string, group?: string];
@@ -428,6 +428,8 @@ export function OptionList(props: {
         </div>
       ) as HTMLElement)
     : scroller;
+  // An options list itself: what floats it gives it a room (`Floating`).
+  setAttr(list, 'data-floating-list', '');
   if (many) {
     // Each member's place in its run of members as shown (`data-block`): the options and the heads that show, in order;
     // a head, a closed group or a search's misses break a run (written after the folds and the search hid theirs)
@@ -594,5 +596,3 @@ export function MenuPopover(props: {
     </Floating>
   );
 }
-
-export { Floating, floatingAnchor } from './floating.js';

@@ -25,7 +25,7 @@ import { held, state } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { type ContextMenuItem, type MenuLevels, menuLevels } from '../context-menu/menu-level.js';
 import { dismissable } from '../popover/dismiss.js';
-import { Floating } from '../select/floating.js';
+import { Floating } from '../popover/floating.js';
 import { captionName } from './caption-name.js';
 import { classes } from './_generated/toolbar.module.css.js';
 

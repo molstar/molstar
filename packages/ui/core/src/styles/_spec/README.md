@@ -43,16 +43,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   joined, and a titled panel beside a tabbed one read as two kinds (the authors: "the size is bigger?"). Why wells at
   12: a panel of folded wells at a title's old 14 read as a stack of titles (the author: "the font sizing is off, should
   use smaller font").
-- **Labels in sentence case**: a param's label without its own is its name's words, the first capitalized, initialisms
-  in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
-  "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
-- **The rule's words are the web's and drawing's** (`ui`, `id`, `url`, `fps`, `gpu`, `rgb`, `png`, `svg`, `2d`, `3d`,
-  WebGL, WebGPU, XR, and graphics' `ssao`, `wboit`, `dpoit`, `lod`, Hi-Z: the library under every app draws with them);
-  a domain's come from its app, `addLabelWords({ initialisms, spelled })`, once at its composition (a word added twice
-  kept once; the call returns what removes the words it added, for a test that adds its own). Why: `nameToLabel` runs in
-  the forms, the params rows and the command sentences; a word passed to each would be missed once, and a domain's
-  capitals in the package would be another app's to carry.
-- Tabular figures wherever numbers stack (`.msui-num`).
+- **Labels in sentence case**: a param's label without its own is its name's words (`nameToLabel`, text §2). Why: title
+  case reads as a heading on every row, and a name's raw form ("Xr") is no word.
 - **Numbers at a fixed precision** where a field is narrower than its value (a vector's three fields: 2 decimals,
   `Vec3Control`; `NumberInput`'s `digits`, `showNumber`), the full value while the field is focused, so what is typed
   starts from what is held. Why: "-19.0573" was cut mid-digit in Move's Position (the author's review, 2026-11-30).

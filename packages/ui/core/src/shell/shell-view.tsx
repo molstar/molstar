@@ -48,7 +48,7 @@ import { BandsLayer, followBands } from './band-view.js';
 
 // the folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands)
 export { FoldedBands } from './band-view.js';
-import type { CornerPart } from '../stage/corner-stack.js';
+import type { CornerPart } from '../components/corner-stack/corner-stack.js';
 
 export interface ShellViewProps {
   readonly shell: ShellModel;

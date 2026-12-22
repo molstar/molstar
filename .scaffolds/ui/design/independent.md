@@ -22,10 +22,10 @@ A module imports its own layer's folder, and the layers above it in this table; 
 
 | Layer | Folders | What |
 |---|---|---|
-| base | `keys/`, `dom/`, `state`, `contribution-list` | key names and chords; the DOM runtime; small helpers. No styles, no components |
+| base | `keys/`, `text/`, `dom/`, `icons`, `state`, `contribution-list` | key names and chords; how a search fits a text and a name reads as a label; the DOM runtime; icon names; small helpers. No styles, no components |
 | look | `styles/` | tokens, themes, the reset, the registry, text measured and cut, tokens for a drawing |
-| parts | `components/` | a folder a part, each alone: fields without a params model, rows and headings, floating parts, lists, a drawing's chrome |
-| models with views | `forms/`, `commands/`, `selection/`, `log/`, `history/`, `status/` | each a model without DOM and its views. Beside one another only: `status` and `history` read `log` and `commands`; the rest none |
+| parts | `components/` | a folder a part, each alone: fields without a params model, rows and headings, floating parts, lists and how a person selects in one, a drawing's chrome |
+| models with views | `forms/`, `commands/`, `log/`, `history/`, `status/` | each a model without DOM and its views. Beside one another only: `status` and `history` read `log` and `commands`; the rest none |
 | frames | `stage/`, `shell/` | what lays an app out. Neither imports the other: what both draw is a part |
 
 - What stands on a model lies with it: the params form in `forms/`, the command menu and its button in `commands/`. Why: a
@@ -142,4 +142,7 @@ Written by the lanes that build it.
 |---|---|
 | Every part alone, no app inside | design-only: the package's `AGENTS.md` states the rule |
 | Layers, one way | design-only: the package's `AGENTS.md` states the rule, `scripts/workspace/ui-layers.mjs` holds the table |
-| What a view is composed of stands without a shell | styles §8.5 |
+| What a view is composed of stands without a shell | styles › 8. Shell › 8.5 Primitives |
+| A search's fit and a name as a label below every part | text › 1. Matching |
+| What is under the pointer, drawn over any drawing | hover-label › 1. The label |
+| A corner's contributed parts, over any content | corner-stack › 1. The stack |

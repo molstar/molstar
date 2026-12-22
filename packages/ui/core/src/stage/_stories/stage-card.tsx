@@ -17,7 +17,7 @@ import { effect, For, on, onCleanup, Show } from '../../dom/index.js';
 import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { Stage } from '../stage.js';
-import { StageBlock, StageBlockWords } from '../stage-block.js';
+import { StageBlock, StageBlockWords } from '../../components/stage-block/stage-block.js';
 import { StageCard } from '../stage-card.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';

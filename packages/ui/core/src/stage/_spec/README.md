@@ -6,25 +6,23 @@ the empty mark) in the canvas's ink. Its sizes follow the foundations (`styles �
 An app with tools and their options puts them in the toolbar line over its content (§2, §3.2). Code comments cite this
 spec's sections (`stage §2`). The code is the truth for how.
 
-| File                                | What                                                                                                            |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `canvas-ink.ts`                     | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)                |
-| `stage-model.ts`                    | `StageModel`, the hover label's types (§1)                                                                      |
-| `stage.tsx`                         | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                      |
-| `hover-label.tsx`                   | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                                              |
-| `toolbar.tsx`                       | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                               |
-| `toolbar-line.tsx`                  | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
-| `toolbar-line-types.ts`             | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
-| `stage-card.tsx`, `stage-block.tsx` | `StageCard`, the lead's card; `StageBlock`, a block as the line's (§2)                                          |
-| `stage-tools.ts`                    | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
-| `toolbar-line-subject.tsx`          | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
-| `toolbar-line-parts.ts`             | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)    |
-| `toolbar-line-model.ts`             | `lineFit`, `ToolbarLineModel`: the line's fit, DOM-free (§3.2)                                                  |
-| `corner-stack.tsx`                  | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                                       |
-| `stage-labels.ts`                   | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                  |
-| `empty-stage.tsx`                   | `EmptyStage` (§4)                                                                                               |
-| `../styles/theme-change.ts`         | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                  |
-| `_stories/placeholders.tsx`         | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)     |
+| File                        | What                                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `canvas-ink.ts`             | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)                |
+| `stage-model.ts`            | `StageModel` (§1)                                                                                               |
+| `stage.tsx`                 | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                      |
+| `toolbar.tsx`               | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                               |
+| `toolbar-line.tsx`          | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
+| `toolbar-line-types.ts`     | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
+| `stage-card.tsx`            | `StageCard`, the lead's card (§2)                                                                               |
+| `stage-tools.ts`            | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
+| `toolbar-line-subject.tsx`  | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
+| `toolbar-line-parts.ts`     | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)    |
+| `toolbar-line-model.ts`     | `lineFit`, `ToolbarLineModel`: the line's fit, DOM-free (§3.2)                                                  |
+| `stage-labels.ts`           | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                  |
+| `empty-stage.tsx`           | `EmptyStage` (§4)                                                                                               |
+| `../styles/theme-change.ts` | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                  |
+| `_stories/placeholders.tsx` | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)     |
 
 ## 1. The model
 
@@ -86,9 +84,9 @@ spec's sections (`stage §2`). The code is the truth for how.
     the open card covers half the stage.
   - What scrolls is a Tab stop, what does not is none; another title is read from its start. Closed with the focus in
     it, the focus goes to the canvas that takes keys. Escape is not the card's: the app's ladder closes it or not.
-- **A block beside or under the line** (`StageBlock`, `StageBlockWords`, `stage-block.tsx`; a deck, a pane's label): the
-  line's block (§3.2), its buttons and a toolbar in it bare. Why one part: the app draws no surface of its own over the
-  stage.
+- **A block beside or under the line** (`StageBlock`, `StageBlockWords`, `components/stage-block`; a deck, a pane's
+  label): the line's block (§3.2), its buttons and a toolbar in it bare. Why one part: the app draws no surface of its
+  own over the stage.
 - **Idle** (`StageModel.idle`, `stage-idle.ts`): one state for the whole chrome, read by the line, the lead, the corner
   and the bottom row (`data-idle` on the stage), so they fade together. Why one: chrome that hides piece by piece reads
   as broken.
@@ -112,19 +110,10 @@ spec's sections (`stage §2`). The code is the truth for how.
   right edge of the lead's line: the hover label first while it is at the top right, then the app's (legends), each its
   own width. Stacked, never overlapping: what is under the label moves down while it shows, and up once it has faded (it
   leaves the flow after the fade). Why: two things in one corner, each placed on its own, would cover each other.
-- **Corner stacks** (`CornerStack`): a corner's contributed parts (a legend, a folded band's button) after its own
-  chrome (`own`), at most `max` (a value or a state, default 2: the app gives 1 while compact), the rest behind a ghost
-  "N more" at the stack's end and back with "Fewer" (`StageLabels.more(n)`, `fewer`); a part's own `when` decides
-  whether it counts; a part is made when it shows and disposed when it goes (one keyed list: a change of the parts
-  around it keeps its view); "N more" and "Fewer" are one button while anything is left out, its label following (the
-  focus on it stays), and the stack does not stay open once nothing is left out; its `corner` puts its own chrome on the
-  corner's edge (a bottom corner stacks upward). Why: a corner never covers the content, however many parts an app
-  contributes.
-- **The relay** (`relayHover(from, stage)`): pointer moves over an element outside the stage (a band above it, a pane of
-  its own) drive the stage's hover label as a hover source inside it does (§3.1): the last move once a frame
-  (`requestFrameCallback`), dispatched on a hidden `data-msui-hover-source` it puts in the stage at the first move, the
-  leaving at once; its disposer (also its scope's, when made in one) removes the listeners, relays a leave and takes the
-  source out. Why: a band in a pane of its own is outside the stage's element, and its hover is the canvas's.
+- **A corner's contributed parts** (a legend, a folded band's button) are a `CornerStack` (`components/corner-stack`),
+  its words `StageLabels.more(n)` and `fewer`; the app gives `max` 1 while compact.
+- **An element outside the stage** (a band above it, a pane of its own) drives the stage's hover label by `relayHover`
+  (`components/hover-label`, hover-label §2).
 - **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
   bottom row (a selection bar, a playback chip), one slot each, side by side before the corner's toolbar, in the order
   they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and the
@@ -228,27 +217,15 @@ spec's sections (`stage §2`). The code is the truth for how.
 
 ### 3.1 The hover label
 
-- Lines of text or runs (`code`, `sub`, `sup`, `small`, `em`, `strong`, a link's look), written by `textContent` only: a
-  label never parses markup. **The first line is the title**, plain or runs (one way: no role on a line); a line of runs
-  may be an `item` (indented).
-- **No `role="tooltip"`**: nothing it describes is focused (a tooltip is referenced by `aria-describedby`; the canvas
-  under the pointer has no element to reference it). It is plain text while shown, out of the accessibility tree while
-  hidden, and not live (it changes at pointer rate). What is hovered is said the app's way (a status `announce`).
+The stage draws the hover label (`components/hover-label`, hover-label §1) of its model's lines (`setHover`) and says
+where it is (`hoverPlacement`).
+
 - **Auto** (default, `hoverAt`): the corner on a roomy stage, beside the pointer on a narrow (`compactWidth`) or short
   (`shortHeight`) one: a small pane or a window, where a corner label would cover the middle of the canvas or be
   squeezed. The corner while the size is unknown (headless). **Corner**: the stage's bottom right, above the corner's
   toolbar (`--msui-hover-label-*` on the corner), its own width (the cell is as narrow as a folded toolbar); it does not
   move. **Top right** (`top-right`): the first of the top-right column (§2), below the band (`--msui-stage-top-inset`)
-  and the edge, its own width; it does not move. **Cursor**: beside the pointer (`besidePointer`: right of and below it,
-  on its other side on an axis that would cross the stage's edge, then kept inside the stage; never under it while it
-  fits), one read (the layer's box, the label's size) and one write (two offsets as custom properties, from cached `px`
-  strings) a frame, on `frames`; the layer and its box are cached, read again after the stage resizes (`observeResize`),
-  anything scrolls (a capture listener on the document) or the pointer comes in; 0 B a move and its frame
-  (`_test/hover-label.quick.ts`).
-- It appears at once; an emptied label stays one frame (a fast move from one item to the next swaps its text in place,
-  no blink), then fades out with its last text; a held button (a drag, a rotation) hides it at once; out of the
-  accessibility tree while hidden. It shows only over the canvas and `data-msui-hover-source` (the band). Its listeners
-  are attached once, scoped.
+  and the edge, its own width; it does not move. **Cursor**: beside the pointer (hover-label §1).
 
 ### 3.3 The active tool's chip
 
@@ -455,19 +432,17 @@ pane's label goes in its lead (`PaneLabel`, shell §2.1), as the line's block.
 
 ## API
 
-| Part                      | Props and members                                                                                                                                                                                                                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                                                                                                                                                                         |
-| `stageTools`              | `tool`, `mode`, `hit`; `StageTools`: `claimed`, `passing`, `cancel()`; `StagePressTool`, `StagePress`, `StageClaim`, `StagePointer`                                                                                                                                                                           |
-| `ToolbarLine`             | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubject`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
-| `ToolbarLineModel`        | `layout`, `fits`; `setFree`, `setChip`, `setItems`, `dispose`                                                                                                                                                                                                                                                 |
-| `LineSubject`             | `ToolbarLine.subject`'s content (above); `empty` (`LineSubjectEmpty`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                             |
-| `Contributions<T>`        | `contribution-list.ts`: `register(...items)` returns its undo; `items`; `Items<T>`, `itemsOf`                                                                                                                                                                                                                 |
-| `lineFit`                 | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                               |
-| `CornerStack`             | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`                                                                                                                                                                                                          |
-| `relayHover(from, stage)` | returns its disposer                                                                                                                                                                                                                                                                                          |
-| `StageLabels`             | `more(n)` ("N more"), `fewer` ("Fewer"), `fold`, `unfold`, `close` (a card's); `DefaultStageLabels`                                                                                                                                                                                                           |
-| `ToolbarLineLabels`       | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options"), `activity` ("Activity")                                                                                                                                                                                               |
+| Part                | Props and members                                                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Stage`             | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                                                                                                                                                                         |
+| `stageTools`        | `tool`, `mode`, `hit`; `StageTools`: `claimed`, `passing`, `cancel()`; `StagePressTool`, `StagePress`, `StageClaim`, `StagePointer`                                                                                                                                                                           |
+| `ToolbarLine`       | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubject`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
+| `ToolbarLineModel`  | `layout`, `fits`; `setFree`, `setChip`, `setItems`, `dispose`                                                                                                                                                                                                                                                 |
+| `LineSubject`       | `ToolbarLine.subject`'s content (above); `empty` (`LineSubjectEmpty`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                             |
+| `Contributions<T>`  | `contribution-list.ts`: `register(...items)` returns its undo; `items`; `Items<T>`, `itemsOf`                                                                                                                                                                                                                 |
+| `lineFit`           | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                               |
+| `StageLabels`       | `CornerStackLabels`' `more(n)` and `fewer`; `fold`, `unfold`, `close` (a card's); `DefaultStageLabels`                                                                                                                                                                                                        |
+| `ToolbarLineLabels` | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options"), `activity` ("Activity")                                                                                                                                                                                               |
 
 ## Tests
 
@@ -475,10 +450,10 @@ pane's label goes in its lead (`PaneLabel`, shell §2.1), as the line's block.
 (`toolbar-line-model.test.ts`), a line without priorities pinned at 13 widths (`toolbar-line-pinned.test.ts`), items by
 priority (`toolbar-line-priority.test.ts`, a seeded property: no width at which an item yielded while one before it had
 a next form); the views in jsdom (`stage`, `stage-slots` (the insets, the lines at a narrow width, the Slots story),
-`hover-label`, `relay-hover` (frames faked), `toolbar`, `toolbar-line` (the fits, the story's width through the keymap),
+`relay-hover` (frames faked), `toolbar`, `toolbar-line` (the fits, the story's width through the keymap),
 `toolbar-line-items` (tool groups, the activity, the subject, compact keeps four, contributions, the By priority story),
-`corner-stack`, `placeholders`), axe over the stage's states (empty with the mark, loaded with the toolbar, a dark band,
-the label at the cursor); the CSS rules a test cannot see in jsdom read from the generated module. `test:perf`:
+`placeholders`), axe over the stage's states (empty with the mark, loaded with the toolbar, a dark band, the label at
+the cursor); the CSS rules a test cannot see in jsdom read from the generated module. `test:perf`:
 `hover-label.quick.ts` (a cursor move and its frame, with the layer invalidated now and then; a corner move with holds:
 0 B); `toolbar-line.quick.ts` (a pointer frame over the stage with the stage's idle wait told: 0 B, no refit; a resize
 within a fit: 0 B).

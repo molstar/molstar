@@ -272,7 +272,7 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   `max` shown (a state: the app gives 1 while compact), the rest behind "N more" and back with "Fewer"
   (`StageLabels.more(n)`, `fewer`); each part's own `when` decides whether it counts.
 - **The hover relay** (`relayHover(from, stage)`): pointer moves over an element outside the stage (a band above it)
-  drive the stage's hover label, at most once a frame, as stage › 3.1's `data-msui-hover-source` does inside it.
+  drive the stage's hover label, at most once a frame, as hover-label › 1's `data-msui-hover-source` does inside it.
 
 ### D7. Views registered after mount
 

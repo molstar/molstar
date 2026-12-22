@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { SegmentedCharPx, SegmentedIconPx, SegmentedPadPx, segmentedFits, textWidth } from '../fits.js';
+import { SegmentedCharPx, SegmentedIconPx, SegmentedPadPx, segmentedFits } from '../fits.js';
 
 const named = (...labels: string[]) => labels.map((label) => ({ label }));
 
@@ -34,12 +34,6 @@ describe('segmentedFits (styles §5, when a strip fits)', () => {
   });
 
   it('counts what a line draws: a grapheme one, a wide character (CJK, fullwidth, emoji) two', () => {
-    expect(textWidth('Text')).toBe(4);
-    expect(textWidth('表示')).toBe(4);
-    expect(textWidth('ＡＢ')).toBe(4);
-    expect(textWidth('🧬')).toBe(2);
-    expect(textWidth('👩‍🔬')).toBe(2);
-    expect(textWidth('é')).toBe(1);
     // four CJK names of five characters draw 40: no strip; four of four draw 32: a strip
     expect(segmentedFits(named('分子表示法', '原子', '残基', '鎖'))).toBe(false);
     expect(segmentedFits(named('分子表示', '原子', '残基', '鎖'))).toBe(true);

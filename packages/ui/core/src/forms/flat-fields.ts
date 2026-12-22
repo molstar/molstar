@@ -6,7 +6,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { nameToLabel } from './labels.js';
+import { nameToLabel } from '../text/labels.js';
 
 /** A value an inline field holds. */
 export type FieldValue = string | number | boolean;

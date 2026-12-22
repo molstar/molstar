@@ -108,6 +108,11 @@
       "types": "./lib/components/context-menu/context-menu.d.ts",
       "import": "./lib/components/context-menu/context-menu.js"
     },
+    "./components/corner-stack/corner-stack": {
+      "molstar-src": "./src/components/corner-stack/corner-stack.tsx",
+      "types": "./lib/components/corner-stack/corner-stack.d.ts",
+      "import": "./lib/components/corner-stack/corner-stack.js"
+    },
     "./components/cut-text/cut-text": {
       "molstar-src": "./src/components/cut-text/cut-text.tsx",
       "types": "./lib/components/cut-text/cut-text.d.ts",
@@ -127,6 +132,11 @@
       "molstar-src": "./src/components/histogram/histogram.tsx",
       "types": "./lib/components/histogram/histogram.d.ts",
       "import": "./lib/components/histogram/histogram.js"
+    },
+    "./components/hover-label/hover-label": {
+      "molstar-src": "./src/components/hover-label/hover-label.tsx",
+      "types": "./lib/components/hover-label/hover-label.d.ts",
+      "import": "./lib/components/hover-label/hover-label.js"
     },
     "./components/legend/legend": {
       "molstar-src": "./src/components/legend/legend.tsx",
@@ -178,6 +188,11 @@
       "types": "./lib/components/playback/timeline-row.d.ts",
       "import": "./lib/components/playback/timeline-row.js"
     },
+    "./components/popover/floating": {
+      "molstar-src": "./src/components/popover/floating.tsx",
+      "types": "./lib/components/popover/floating.d.ts",
+      "import": "./lib/components/popover/floating.js"
+    },
     "./components/popover/popover": {
       "molstar-src": "./src/components/popover/popover.tsx",
       "types": "./lib/components/popover/popover.d.ts",
@@ -203,11 +218,6 @@
       "types": "./lib/components/segmented/strip.d.ts",
       "import": "./lib/components/segmented/strip.js"
     },
-    "./components/select/floating": {
-      "molstar-src": "./src/components/select/floating.tsx",
-      "types": "./lib/components/select/floating.d.ts",
-      "import": "./lib/components/select/floating.js"
-    },
     "./components/select/select": {
       "molstar-src": "./src/components/select/select.tsx",
       "types": "./lib/components/select/select.d.ts",
@@ -217,6 +227,11 @@
       "molstar-src": "./src/components/skeleton/skeleton.tsx",
       "types": "./lib/components/skeleton/skeleton.d.ts",
       "import": "./lib/components/skeleton/skeleton.js"
+    },
+    "./components/stage-block/stage-block": {
+      "molstar-src": "./src/components/stage-block/stage-block.tsx",
+      "types": "./lib/components/stage-block/stage-block.d.ts",
+      "import": "./lib/components/stage-block/stage-block.js"
     },
     "./components/swatches/swatches": {
       "molstar-src": "./src/components/swatches/swatches.tsx",
@@ -338,30 +353,15 @@
       "types": "./lib/shell/view-frame.d.ts",
       "import": "./lib/shell/view-frame.js"
     },
-    "./stage/corner-stack": {
-      "molstar-src": "./src/stage/corner-stack.tsx",
-      "types": "./lib/stage/corner-stack.d.ts",
-      "import": "./lib/stage/corner-stack.js"
-    },
     "./stage/empty-stage": {
       "molstar-src": "./src/stage/empty-stage.tsx",
       "types": "./lib/stage/empty-stage.d.ts",
       "import": "./lib/stage/empty-stage.js"
     },
-    "./stage/hover-label": {
-      "molstar-src": "./src/stage/hover-label.tsx",
-      "types": "./lib/stage/hover-label.d.ts",
-      "import": "./lib/stage/hover-label.js"
-    },
     "./stage/stage": {
       "molstar-src": "./src/stage/stage.tsx",
       "types": "./lib/stage/stage.d.ts",
       "import": "./lib/stage/stage.js"
-    },
-    "./stage/stage-block": {
-      "molstar-src": "./src/stage/stage-block.tsx",
-      "types": "./lib/stage/stage-block.d.ts",
-      "import": "./lib/stage/stage-block.js"
     },
     "./stage/stage-card": {
       "molstar-src": "./src/stage/stage-card.tsx",
@@ -426,11 +426,14 @@
     "./components/context-menu/_stories/*": null,
     "./components/context-menu/_test/*": null,
     "./components/context-menu/menu-level": null,
+    "./components/corner-stack/_test/*": null,
     "./components/cut-text/_stories/*": null,
     "./components/expandable/_stories/*": null,
     "./components/expandable/_test/*": null,
     "./components/histogram/_stories/*": null,
     "./components/histogram/_test/*": null,
+    "./components/hover-label/_stories/*": null,
+    "./components/hover-label/_test/*": null,
     "./components/icon/_stories/*": null,
     "./components/icon/_test/*": null,
     "./components/legend/_stories/*": null,
@@ -439,6 +442,7 @@
     "./components/markdown/_test/*": null,
     "./components/meter/_stories/*": null,
     "./components/meter/_test/*": null,
+    "./components/paint/_test/*": null,
     "./components/params/_stories/*": null,
     "./components/params/_test/*": null,
     "./components/params/multi-select-dialog": null,
@@ -462,6 +466,7 @@
     "./components/segmented/_test/*": null,
     "./components/select/_stories/*": null,
     "./components/select/_test/*": null,
+    "./components/selection/_test/*": null,
     "./components/skeleton/_stories/*": null,
     "./components/skeleton/_test/*": null,
     "./components/swatches/_stories/*": null,
@@ -496,7 +501,6 @@
     "./log/_stories/*": null,
     "./log/_test/*": null,
     "./react/_test/*": null,
-    "./selection/_test/*": null,
     "./shell/_stories/*": null,
     "./shell/_test/*": null,
     "./shell/badge": null,
@@ -520,7 +524,8 @@
     "./status/_test/*": null,
     "./styles/_test/*": null,
     "./testing/*": null,
-    "./testing/_test/*": null
+    "./testing/_test/*": null,
+    "./text/_test/*": null
   },
   "files": [
     "lib",

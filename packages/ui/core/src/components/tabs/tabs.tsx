@@ -25,7 +25,7 @@ import { type ContextMenuItem, menuLevels } from '../context-menu/menu-level.js'
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { selectLoader } from '../segmented/select-load.js';
-import { Floating } from '../select/floating.js';
+import { Floating } from '../popover/floating.js';
 import { overflowTabs, tabsFit } from './fit.js';
 import { classes } from './_generated/tabs.module.css.js';
 

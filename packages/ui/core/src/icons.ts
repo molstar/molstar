@@ -8,7 +8,7 @@
 // (a plugin whose commands carry icon names) registers its glyphs without loading a view; `Icon`
 // (`components/icon/icon.ts`) reads them when it draws.
 
-import type { LucideIcons } from './components/icon/_generated/lucide.js';
+import type { LucideName } from './icons/_generated/names.js';
 
 /**
  * The names an app registers (`registerIcons`), as keys of this interface the app augments, so a registered name
@@ -20,7 +20,7 @@ export interface AppIconNames {}
 /**
  * A name `Icon` draws: Lucide's, or one an app registered.
  */
-export type IconName = keyof typeof LucideIcons | keyof AppIconNames;
+export type IconName = LucideName | keyof AppIconNames;
 
 /**
  * A glyph an icon set does not have: the inner markup of an SVG on the 24x24 grid (strokes only, drawn to the rule for

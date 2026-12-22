@@ -10,7 +10,7 @@
 
 import type { ReadonlyState, State } from '@molstar/core/reactive';
 import { flush, render } from '../../../dom/index.js';
-import type { SelectionPort } from '../../../selection/list-selection.js';
+import type { SelectionPort } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { Table, type TableColumn, type TableLabels, type TableSort } from '../table.js';
 

@@ -8,7 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { nameToLabel } from '../../forms/labels.js';
+import { nameToLabel } from '../../text/labels.js';
 import type { Child } from '../../dom/index.js';
 import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';

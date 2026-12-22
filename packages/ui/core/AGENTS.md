@@ -2,9 +2,9 @@
 
 `@molstar/ui` is Mol\*'s shared UI: a JSX DOM runtime on `@molstar/core`'s reactive states (`dom/`), the shell
 (`shell/`), the stage (`stage/`), the command layer and its menu (`commands/`), the status line (`status/`), the
-selection grammar (`selection/`) and the components every app composes (`components/`). Its development scaffold is
-[.scaffolds/ui](../../../.scaffolds/ui/AGENTS.md) (agent context, never cited by code: code, stories, tests and specs
-cite the `_spec/` sections).
+selection grammar (`components/selection/`) and the components every app composes (`components/`). Its development
+scaffold is [.scaffolds/ui](../../../.scaffolds/ui/AGENTS.md) (agent context, never cited by code: code, stories, tests
+and specs cite the `_spec/` sections).
 
 - **Invariant from the app layer**: the package holds general mechanisms an app composes; no app's concepts, words,
   defaults or modes, and no API only one app can use. A name must read right in an app with a different domain.

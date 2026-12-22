@@ -34,7 +34,7 @@ import { dismissable } from '../popover/dismiss.js';
 import { Popover } from '../popover/popover.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes as select } from '../select/_generated/select.module.css.js';
-import { Floating } from '../select/select.js';
+import { Floating } from '../popover/floating.js';
 import { checklistSummary } from './checklist.js';
 import { classes } from './_generated/extra-controls.module.css.js';
 import { classes as form } from './_generated/params-form.module.css.js';

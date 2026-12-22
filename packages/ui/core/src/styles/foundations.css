@@ -421,7 +421,7 @@
     }
   }
 
-  /* A toggle column painted by a drag (`paintToggles`, tree §6): each cell crossed drawn as it will be before the
+  /* A toggle column painted by a drag (`paintToggles`, paint §1): each cell crossed drawn as it will be before the
      release sets it: ringed inside in the accent (an outline: an eye's own rule clears its fill and shadow), an off
      one's icon dimmed. */
   [data-paint] {

@@ -10,7 +10,7 @@ import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../components/button/button.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { type Child, effect, onCleanup } from '../../dom/index.js';
-import { type CornerPart, CornerStack } from '../corner-stack.js';
+import { type CornerPart, CornerStack } from '../../components/corner-stack/corner-stack.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { DemoCanvas } from './demo.js';

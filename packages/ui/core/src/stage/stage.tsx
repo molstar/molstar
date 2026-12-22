@@ -29,7 +29,7 @@ import { ScopeAttribute } from '../commands/keymap.js';
 import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
-import { HoverLabel } from './hover-label.js';
+import { HoverLabel } from '../components/hover-label/hover-label.js';
 import { idleChrome } from './stage-idle.js';
 import type { StageModel } from './stage-model.js';
 import type { StageTools } from './stage-tools.js';

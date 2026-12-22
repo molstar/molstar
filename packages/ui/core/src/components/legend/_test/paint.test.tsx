@@ -73,7 +73,7 @@ describe('a legend’s eyes (what stands)', () => {
   });
 });
 
-describe('a legend’s eyes painted by a drag (legend §1, tree §6)', () => {
+describe('a legend’s eyes painted by a drag (legend §1, paint §1)', () => {
   it('a drag down the eyes sets each entry crossed to the pressed one’s new value: one toggle an entry that changes, at the release', () => {
     const l = mountLegend(['a', 'b', 'd']);
     const at = (i: number) => ({ x: 160, y: i * 24 + 12 });

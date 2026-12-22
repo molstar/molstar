@@ -22,7 +22,7 @@ import {
 import { Button } from '../button/button.js';
 import { menuPressActive } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
-import { paintToggles } from '../tree/paint.js';
+import { paintToggles } from '../paint/paint.js';
 import { classes } from './_generated/legend.module.css.js';
 
 /** One entry of a legend: what a color means. */
@@ -331,7 +331,7 @@ export function Legend(props: LegendProps) {
       ref={(el: HTMLElement) => {
         root = el;
         if (!acts) return;
-        // the eyes painted by a drag down their column (legend §1, tree §6): each entry crossed set to the pressed one's
+        // the eyes painted by a drag down their column (legend §1, paint §1): each entry crossed set to the pressed one's
         // new value at the release, in one call (`setShown`), else one toggle an entry that changes
         if (eye)
           paintToggles(el, {

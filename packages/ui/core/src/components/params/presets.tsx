@@ -12,7 +12,8 @@ import { type Child, Show, setAttr, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon } from '../icon/icon.js';
-import { Floating, OptionList } from '../select/select.js';
+import { Floating } from '../popover/floating.js';
+import { OptionList } from '../select/select.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { DefaultParamsFormLabels, type ParamsFormLabels } from './labels.js';
 

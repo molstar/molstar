@@ -12,7 +12,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { isMac } from '../../../keys/keys.js';
-import { ListSelection, type SelectionPort } from '../../../selection/list-selection.js';
+import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { flattenTree, VirtualList } from '../../virtual-list/virtual-list.js';

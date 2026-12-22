@@ -11,7 +11,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { CommandManager } from '../../commands/manager.js';
-import { matchPositions } from '../../commands/match.js';
+import { matchPositions } from '../../text/match.js';
 import type { CommandMatch } from '../../commands/query.js';
 import type { CommandGroup, CommandMenuItem } from '../../commands/types.js';
 import { setAttr, setText, type WatchSource, watch } from '../../dom/index.js';

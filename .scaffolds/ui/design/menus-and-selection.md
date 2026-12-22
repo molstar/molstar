@@ -44,7 +44,7 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
 
 ### M2. One selection grammar in every list
 
-- **`ListSelection<K>`** (`selection/list-selection.ts`, DOM-free): bound to a selection the app owns through a port
+- **`ListSelection<K>`** (`components/selection/list-selection.ts`, DOM-free): bound to a selection the app owns through a port
   (`{ value: ReadonlyState<ReadonlySet<K>>; set(keys: readonly K[]): void; clear(): void }`), over the rows as shown
   (`rows: () => readonly K[]`, the filter's hits); its own state is only the anchor. `click(key)` sets the anchor and
   selects it alone (or the app's `selectOne`); `toggle(key)` (Mod) sets the anchor and toggles; `extend(key)` (Shift)
@@ -95,7 +95,7 @@ the polite status. Why: a thing is found by its name or a query, and the answers
 
 ### M5. A pick along a path, and a breadcrumb
 
-- **A pick is a path from the root** (`steps: readonly PickStep<L>[]`, `{ level; id; label }`, `selection/pick-path.ts`)
+- **A pick is a path from the root** (`steps: readonly PickStep<L>[]`, `{ level; id; label }`, `components/selection/pick-path.ts`)
   and the step it is at (`at`). The app holds it: it moves `at` wider or narrower with no second click and writes its
   selection from the step through its own command; the library's menus and breadcrumb read it.
 - **`Breadcrumb`** (`components/breadcrumb/`): a `nav` of the path's steps, each a button (the app's `go(step)`), the

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { derive } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { DomHost, flush, render } from '../../../dom/index.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { Tree } from '../tree.js';
 

@@ -18,7 +18,7 @@ import { Icon } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes as select } from '../select/_generated/select.module.css.js';
-import { Floating } from '../select/select.js';
+import { Floating } from '../popover/floating.js';
 import { TextInput } from '../text-input/text-input.js';
 import { checklistMatches, ChecklistSearchPast } from './checklist.js';
 import { classes } from './_generated/extra-controls.module.css.js';

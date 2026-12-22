@@ -24,12 +24,16 @@ import { importsFrom } from './imports.mjs';
  * what an area may import beside itself in its own layer: `all`, or by area (one not named: none).
  */
 export const Layers = [
-  { name: 'base', areas: ['keys', 'text', 'dom', 'state', 'contribution-list', 'contribution-order'], among: 'all' },
+  {
+    name: 'base',
+    areas: ['keys', 'text', 'dom', 'icons', 'state', 'contribution-list', 'contribution-order'],
+    among: 'all',
+  },
   { name: 'look', areas: ['styles'], among: {} },
   { name: 'parts', areas: ['components'], among: {} },
   {
     name: 'models with views',
-    areas: ['forms', 'commands', 'selection', 'log', 'history', 'status'],
+    areas: ['forms', 'commands', 'log', 'history', 'status'],
     among: { status: ['log', 'commands'], history: ['log', 'commands'] },
   },
   { name: 'frames', areas: ['stage', 'shell'], among: {} },
