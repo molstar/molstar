@@ -1,0 +1,13 @@
+{
+  "why": "Struct*'s part of the change check: its packages and its app.",
+  "base": "origin/master",
+  "packages": [
+    "packages/struct/plugin",
+    "packages/struct/viewer",
+    "packages/struct/mvs/builder",
+    "packages/struct/mvs/runtime",
+    "packages/struct/query-language",
+    "packages/struct/storybook",
+    "apps/struct-viewer"
+  ]
+}

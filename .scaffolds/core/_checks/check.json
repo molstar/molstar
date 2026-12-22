@@ -1,0 +1,18 @@
+{
+  "why": "@molstar/core's part of the change check: the package, and the libraries straight above it, whose quick tests and types a merge runs too. All that depends on core is the workspace: its quick lane is a gate's.",
+  "base": "origin/master",
+  "packages": [
+    "packages/core"
+  ],
+  "consumers": [
+    "packages/io",
+    "packages/model",
+    "packages/graphics",
+    "packages/ui/core",
+    "packages/seq/core",
+    "packages/struct/query-language"
+  ],
+  "scaffold": {
+    "paths": "^(\\.scaffolds/core|packages/core/src/repr)/"
+  }
+}

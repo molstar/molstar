@@ -1,0 +1,15 @@
+{
+  "why": "@molstar/ui's part of the change check: the package, and the viewers and the app composed from it, whose quick tests and types a merge runs too.",
+  "base": "origin/master",
+  "packages": [
+    "packages/ui/core"
+  ],
+  "consumers": [
+    "packages/struct/plugin",
+    "packages/struct/viewer",
+    "packages/struct/storybook",
+    "packages/seq/viewer",
+    "packages/seq/storybook",
+    "apps/struct-viewer"
+  ]
+}
