@@ -7,7 +7,7 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 | File                | What                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
 | `list-selection.ts` | `ListSelection`, `SelectionPort`, `ListSelectionOptions`, `PointerLike`, `DefaultRangeSaid` (§1) |
-| `pick-path.ts`      | `PickPath`, `PickStep`, `PickPathOptions`, `PickPathValue` (§2)                                  |
+| `pick-path.ts`      | `PickStep`: a step of a pick's path (§2) |
 
 ## 1. The grammar
 
@@ -93,26 +93,11 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 ## 2. A pick along a path
 
 - **A pick is a path from the root** (`steps: readonly PickStep<L>[]`, each `{ level, id, label }`) **and the step it is
-  at** (`at`, -1 with no pick); the app gives the levels in order, the widest first (`levels`), the level picks land on
-  at first (`level`, the finest by default) and, optionally, a level by its measure (`auto(metric) → L`, its thresholds
-  the app's). A starting level not in `levels` is refused (an error); an `auto` level not in them is ignored, the
-  current level kept. Why: a level outside the order has no wider or narrower one, and moved from it the pick jumped to
-  an end. Why the path: what was picked is one thing at several depths (an item, its group, its folder); the depth is a
-  choice made after the click.
-- **`widen()` and `narrow()`** move `at` one step along the path with no second click and return false at its ends;
-  `wider()` and `narrower()` name the level each goes to (a button's name), none at an end. With no pick they move the
-  level the next pick lands on, within the levels. Why: Blender's and Figma's selection depth; depth by repeated clicks
-  was slow and could not go back up.
-- **`pick(steps, { at?, metric? })`** lands on `at` if given, else on `auto(metric)`'s level for a measure, else on the
-  current level; a path not that deep lands on its deepest step above it. An explicit `at` is an integer, clamped into
-  the path (past the end, the last step; below zero, the root); a non-integer (`NaN`, 1.5) is refused with an error and
-  the pick is unchanged. Why: a step index off by one from a shorter path is ordinary, a `NaN` is a bug to surface. The
-  level becomes the step's, so the next pick lands at the depth the person left. `clear()` drops the pick and keeps the
-  level.
+  at** (`at`), the widest step first: what a menu's title row (`MenuPath`, context-menu) and a breadcrumb take. The app
+  holds the path, moves `at` (wider, narrower) and writes its selection from the step. Why the path: what was picked is
+  one thing at several depths (an item, its group, its folder); the depth is a choice made after the click.
 - **Drawn as a breadcrumb** (`components/breadcrumb`, its own spec): the steps up to `at`, a step's button picking at
-  that depth; the path model draws nothing.
-- **It never writes a selection**: it holds none; `value` (a `ReadonlyState`, told on a pick, a clear, a move taken) is
-  read by the app, which writes its selection from `step` through its own command. Why: one owner of the selection (§1).
+  that depth.
 
 ## Configuration
 
@@ -123,5 +108,3 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 | `said`                  | `DefaultRangeSaid`    | generic words for any app          | the app's words   |
 | Shift with no anchor    | a click               | nothing to range from              | none              |
 | `KeyPlatform.mac` (Mod) | detected (⌘ on a Mac) | the platform's own key             | a forced platform |
-| `PickPath` `level`      | the finest level      | a click lands on what was under it | any level         |
-| `auto`                  | none                  | the level as left                  | the app's measure |
