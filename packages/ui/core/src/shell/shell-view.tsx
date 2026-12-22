@@ -9,7 +9,6 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { installMenuPress } from '../components/context-menu/context-menu.js';
 import { type IconRef } from '../components/icon/icon.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
-import { columnWidth } from './card-width.js';
 import {
   activity,
   type Child,
@@ -34,7 +33,7 @@ import { DockTree } from './dock-tree.js';
 import { followPlacements, Region, MaximizedHost, OverHost } from './region-view.js';
 import { MainCorner, Rail } from './rail-view.js';
 import { WindowsLayer } from './windows-view.js';
-import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
+import { CardHost, columnWidth, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
@@ -91,8 +90,8 @@ export interface ShellViewProps {
   readonly fill?: 'shell' | 'page';
   /**
    * The rail can be hidden (default on): a Hide button at its foot, and a button in the main area's corner that shows
-   * it again, with `railToggleIcon` (default the app's Home: the icon of its view at the rail's head, shell › 1; the
-   * Mol* star when it has none).
+   * it again, with `railToggleIcon` (default the app's Home: the icon of its view at the rail's head, shell › 1; a
+   * panel's when it has none).
    */
   readonly railToggle?: boolean;
   readonly railToggleIcon?: IconRef;

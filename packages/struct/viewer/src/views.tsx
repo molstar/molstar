@@ -13,7 +13,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
+import { GlassWordmark } from './parts/logo/glass-wordmark.js';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Granularity, NodeKind, NodeLevel } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';

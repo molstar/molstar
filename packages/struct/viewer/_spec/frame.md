@@ -92,7 +92,8 @@ are `config.<area>.<item>` (plugin › Configuration).
   the rail; its order the `tabs` list's, an extension's after the viewer's own in its part (the PyMOL / VMD console: the
   strip, after Export). The foot is the viewer's (History, Settings, Help); a tool to work with is in the strip. The
   compact bar holds a tab with `compactBar` (default: not at the foot), the rest under its More (the console:
-  `compactBar: false`).
+  `compactBar: false`). The button that brings a hidden rail back wears the icon of the view at the rail's head (Home's,
+  the `molstar` mark), and the same mark where the spec's tabs have none there.
 - **Every side panel docks as Scene does** (the author, 2026-11-30): the `card` parts (Story, an extension's) and the
   docked stage panes are the shell's on-demand views (ui shell §2, hidden views): in the panel, hidden until opened, on
   the rail (after the tabs) while open, resizable with the panel, one at a time; another panel shown over one leaves it
@@ -258,10 +259,22 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   `struct.viewer.embedded-layout`: embedded is the host's, and leaving it would be for good). v5's other regions: the
   top (the sequence) is the Sequence row's style (None hides the band), the left (the state tree) and the bottom (the
   log) are the State tree and History tabs. Not saved: the layout is (Layout).
+- **The empty canvas's mark** is the Mol\* wordmark as glass (`parts/splash/`: `GlassEmptyMark`, given to ui's `Stage`):
+  `GlassSplash`, the wordmark large (`parts/logo/glass.ts`, travel 1, the splash's gathering; `data-msui-splash`): one
+  canvas sized for its pieces; it assembles each time it shows (its scope becomes active), leans under the pointer,
+  shatters on a press and gathers again. It asks for frames only while something moves, never at rest, never while
+  hidden (scope paused) or off screen (`IntersectionObserver`: what was to come is asked for when it is back). Reduced
+  motion (followed as it changes: on, the word whole and still at once) or no 2D canvas: one still frame. Glass only:
+  other fields come with their own spec.
+- **The glass reads the page only at changes**: its colors (CSS probes) and pixel ratio as it shows and again on a theme
+  switch (`onThemeChange`) or a ratio change (a `resolution` query for the ratio now), one frame drawn then; the
+  pointer's box as numbers, read as the pointer comes in and again after a scroll or a resize. A move or a frame
+  allocates nothing. Its name is `labels.mark` (`WordmarkLabels`: the word it draws).
+- The logo's colors are tokens (`--struct-logo-1` … `-4`, `parts/logo/logo.css`; lighter on a dark scheme by
+  `light-dark()`): the wordmark's gradient and its glass read them, and a host may set them.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
-  playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not
-  used: the stage's chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status
-  scope comes with split stages).
+  playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. The status line is one, unscoped: the
+  stage is one pane (a pane's status scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
   cancelled run ("Cancelled … · nothing changed"); a load's or a removal's message stays longer (`costly`, ui's status

@@ -15,13 +15,13 @@ import { Stage, type StageInsets } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { ToolbarLine } from '../../stage/toolbar-line.js';
 import type { Rect } from '../layout.js';
-import { overItem, placementItem } from '../placement-items.js';
 import { shellCommands } from '../shell-commands.js';
 import { type Docking, ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
+import { overItems, viewItem } from './view-items.js';
 
 // The Placements story's shell (shell §2.1, Placements): a stand-in Chart and Properties placed on the stage by their
-// toolbar items (`placementItem`), the content a stand-in scene that draws the content's share and centres on it.
+// toolbar items (`view-items.ts`), the content a stand-in scene that draws the content's share and centres on it.
 
 const rectText = (r: Rect) => `${r.x},${r.y} ${r.width}×${r.height}`;
 const insetsText = (i: StageInsets) => `${i.top ?? 0} ${i.right ?? 0} ${i.bottom ?? 0} ${i.left ?? 0}`;
@@ -129,12 +129,12 @@ function StagedScene(props: { shell: ShellModel }) {
   const { shell } = props;
   const model = new StageModel();
   const items = [
-    placementItem(shell, 'chart'),
-    placementItem(shell, 'crop'),
-    placementItem(shell, 'table'),
-    placementItem(shell, 'legend'),
+    viewItem(shell, 'chart'),
+    viewItem(shell, 'crop'),
+    viewItem(shell, 'table'),
+    viewItem(shell, 'legend'),
   ];
-  const view = derive(overItem(shell), (over) => [...items, ...over]);
+  const view = derive(overItems(shell), (over) => [...items, ...over]);
   return (
     <Stage
       model={model}
@@ -202,7 +202,7 @@ export function PlacementsDemo(
     {
       id: 'views',
       label: 'Views on the stage',
-      items: [placementItem(shell, 'chart'), placementItem(shell, 'properties')],
+      items: [viewItem(shell, 'chart'), viewItem(shell, 'properties')],
     },
   ];
   const sources = [shell.layout, shell.maximized, shell.placements.over];

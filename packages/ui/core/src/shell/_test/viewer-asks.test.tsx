@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
-import { ownCardWidth } from '../card-width.js';
+import { ownCardWidth } from '../layer-hosts.js';
 import { cornerRect, MinWindow } from '../layout.js';
 import { key, microtasks, type Mounted, mountShell, probeView } from './fixture.js';
 

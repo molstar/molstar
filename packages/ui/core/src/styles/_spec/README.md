@@ -21,8 +21,6 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   20 %), in sRGB so it reads on any color. Why a token and the larger dark mix: the wells hardly stood apart on a dark
   canvas at light's mix (the author, 2026-12-01: "the contrast on the wells in the dark mode is really bad").
 - The accent is for actions and the picked item only; separation is by surface first, hairlines second.
-- The Mol\* logo's colors are tokens (`--msui-logo-1` … `-4`, lighter on a dark scheme by `light-dark()`): the
-  wordmark's gradient and its glass read them, and a host may set them.
 - Contrast: the `contrast` theme and `prefers-contrast: more` keep muted text and lines at their contrast, and give a
   surface an edge (`--msui-surface-edge`): its step from a black base does not show.
 
@@ -97,21 +95,20 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   sit in the same rows and strips as Lucide icons at the same size; one drawn larger, heavier or busier reads as more
   important, and detail under a pixel blurs at 12px (the contact sheet: `Components/Icon`, Contact sheet; an app's own
   in its stories).
-- **An icon is a name or a glyph** (`IconRef`): a name of Lucide, the library's mark (`molstar`: Mol\*'s brand, the
-  rail's default) or a name an app registered, or inner SVG markup on the 24-unit grid, a string starting with `<`
-  (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an extension's toolbar button must
-  read as its own, and the set cannot name what only an extension has; a glyph is parsed as SVG and cut to an allowlist
-  (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke attributes), so a script, image, use,
-  handler or href throws instead of rendering. A glyph may fill its shapes in colors of its own (an app's symbols:
-  `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon` fields take either.
+- **An icon is a name or a glyph** (`IconRef`): a name of Lucide or a name an app registered, or inner SVG markup on the
+  24-unit grid, a string starting with `<` (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above.
+  Why: an extension's toolbar button must read as its own, and the set cannot name what only an extension has; a glyph
+  is parsed as SVG and cut to an allowlist (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke
+  attributes), so a script, image, use, handler or href throws instead of rendering. A glyph may fill its shapes in
+  colors of its own (an app's symbols: `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon`
+  fields take either.
 - **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
   markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
   interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken
-  (the set's, the mark's, another registration's) is warned and the first kept; the same glyph again is a no-op; the
-  call returns what removes the names it added (a test that registers its own restores: files share their worker's
-  registry). A name not registered draws Lucide's `circle-help`, warned once. Why: the package names no app's concept;
-  commands, menus and toolbars carry icon names as data, readable and serializable, so a registry and not markup at
-  every site.
+  (the set's, another registration's) is warned and the first kept; the same glyph again is a no-op; the call returns
+  what removes the names it added (a test that registers its own restores: files share their worker's registry). A name
+  not registered draws Lucide's `circle-help`, warned once. Why: the package names no app's concept; commands, menus and
+  toolbars carry icon names as data, readable and serializable, so a registry and not markup at every site.
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.
@@ -467,7 +464,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   author's complaint.
 - **No heading over one row**: a section or a form that shows one row (`shownRows`) draws no heading over it; the row's
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
-  says it twice and costs a line. `SettingsView` and the forms apply it.
+  says it twice and costs a line. The forms apply it, and a view of several forms to each.
 - **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
   layers, the state tree, a list of notes) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's
   start); any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's
@@ -571,9 +568,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   folds read as a card's header (the author).
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
   control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); its focus ring inside
-  it (`outline-offset: -2px`), whole in every list (`components/list/_test/list-rings.browser.ts`: outside, a scrolling
-  list's edges cut it to its top and bottom lines); a row of facts does neither. Why: a list and a tree side by side
-  read as one kind of list; each view drew its own picked row.
+  it (`outline-offset: -2px`), whole in every list (in Chromium, by hand: `tree-focus`, `virtual-list`, `option-list`
+  and `step-list.browser.ts`: outside, a scrolling list's edges cut it to its top and bottom lines); a row of facts does
+  neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.
 - **Many picked rows** (a selection, tree §1): every member takes the selected fill and nothing else; members next to
   each other are one block (no gap, no inner line: the corners square where they meet); a row lit from elsewhere (a
   hover on the canvas, a member of a selected parent) the lit step (`--msui-control-lit`: at least a step above the

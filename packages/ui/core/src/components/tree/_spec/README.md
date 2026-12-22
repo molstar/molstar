@@ -95,6 +95,13 @@ Code comments cite its sections (`tree §3`).
   when the tree goes; a hover another writer set is never its to clear. Why: a canvas and a list light each other's
   things; a write a move would wake every listener at pointer rate; a hover left on a row no list shows stays lit on the
   canvas.
+- **A tree filtered** (`filterTree(roots, kidsOf, match, { keepDescendants? })`, `virtual-list/`, beside `flattenTree`):
+  a node is kept when it matches or something under it is kept, so a match keeps its ancestors and the tree its places;
+  with `keepDescendants` a match keeps everything under it too. Every kept node says how many of its descendants are
+  kept and how many it has (`kept`, `total`: a group reads "3 of 12"). Pure, its result the roots `flattenTree` takes;
+  the walk iterative (a deep tree takes no stack), a cycle not walked twice. A property test holds it: every kept node's
+  ancestors kept, every match kept, the counts adding up. Why: a filtered tree keeps its places, and a group says how
+  many it still holds.
 - **The lists take it too**: `VirtualList`'s `selection` (a `listbox` unless its `role` says otherwise, its name
   required: warned without one; its rows `aria-selected`, a press read on the window, `data-lit` the lit step,
   neighbours one block; on a focused row ↑↓ move the focus a row, scrolled into view, Home and End to the ends,

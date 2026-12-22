@@ -1,12 +1,11 @@
 # Loop: <work id>
 
-<!-- How a work runs. A work's own `loop.md` links here and gives only its values, those in <angle brackets>, and any
-     rule it changes, with why; it is not copied. Nothing here names a scaffold, a package or a person. At most
+<!-- A work's own `loop.md` links here and gives only its values, those in <angle brackets>, and any
+     rule it changes, with why. Nothing here names a scaffold, a package or a person. At most
      1,500 words (`rule-budget.ts`). -->
 
 Governs a work's checklist, item by item. The orchestrator is the session that runs it, a lane an agent it starts, the
-maintainer whoever decides (the principles' "author"). Read `state.md` and `checklist.md` before each step. The plan and
-checklist come first, always.
+maintainer whoever decides (the principles' "author"). Read `state.md` and `checklist.md` before each step.
 
 ## Size decides the process
 
@@ -16,15 +15,15 @@ checklist come first, always.
 | **normal** | a feature, or a fix with a rule of its own                               | one lane in a worktree, a brief of at most a page, one review, one fix round                                           |
 | **core**   | what later lanes build on, or a public API                               | a short design the maintainer agrees first, then as normal, by strong agents                                           |
 
-Small ones are batched under one merge check; one that grows becomes normal. The plan names its core lanes. Why: one
-path for everything gives a one-line fix the cost of a feature.
+Small ones are batched under one merge check; one that grows becomes normal. The plan names its core lanes. Why: else
+a one-line fix costs a feature.
 
 ## Design
 
 A part starts from what already works: the base libraries, the sibling apps and the sources are read for what is reused,
 adapted or written. Needs with one cause are one design. What is drawn is agreed from a played mock, a public API from
-types that compile. A core design is reviewed, revised, its revision reviewed once more. Why: without the survey a
-surface rebuilds what exists, worse.
+types that compile. A core design is reviewed, revised, its revision reviewed once more. Why: else what exists is
+rebuilt, worse.
 
 ## Research
 
@@ -45,16 +44,15 @@ shows them beside those.
 ## Checks, each once
 
 - **While editing**: the touched test, then `check edit`, in seconds.
-- **On each merged tree**: `check merge`, in minutes, not by the lane or its reviewer as well; a red one is undone or
-  fixed first.
+- **On each merged tree**: `check merge`, in minutes, not by the lane or its reviewer as well, a library's size bounds
+  in it; a red one is undone or fixed first. Why: a bound only the slow lane reads stays red unseen.
 - **At a gate and the close**: `check close`, with the slow lane.
 - **Red** goes back once; red twice stops for the maintainer. A test failing once is run again alone: green then, it is
   named in `findings.md`; its second failure is reproduced (a seeded shuffle) and its cause fixed before the merge.
 - **A check that passes where something changed is a finding**: a merge names the test or picture that shows its change,
   or adds it.
 
-Why: one pass run on the lane, for the review and on the merge proves one thing three times; only the merged tree's
-counts. A slow check is not run.
+Why: one pass on the lane, the review and the merge proves one thing three times. A slow check is not run.
 
 ## Measuring
 
@@ -66,7 +64,8 @@ by changing what it measures (§performance-tested).
 
 One a lane, by an agent that did not write it, given the diff, the design and what the change is for, never the lane's
 conclusions. It looks for what tests cannot say: the wrong thing built, a rule of the design or a spec broken or
-rewritten to match, code that need not exist. It asks for no polish. Its fixes are reviewed again on core only.
+rewritten to match, code that need not exist. Of an optimization it asks what is now skipped, and tries the case where
+that changes. It asks for no polish. Its fixes are reviewed again on core only.
 
 ## Findings, and when to stop
 
@@ -76,8 +75,7 @@ rewritten to match, code that need not exist. It asks for no polish. Its fixes a
 - **The novice pass**: a fresh agent does a few tasks, each with what good looks like, from what a newcomer has (the
   app, or the specs and entries of a library). It runs <n> times (1, at most 3), after the last lane that changes what a
   person meets; then its failures are fixed once, and the gate follows, whatever the last pass found. Why: a fresh
-  reader always finds something, so "until a pass finds nothing" never ends: one long piece of work ran 16 rounds, its
-  worst waste, and the maintainer found in minutes what they had missed.
+  reader always finds something: one work ran 16 rounds, and the maintainer found in minutes what they missed.
 - **Raised unasked**: a fix lane whose review finds as much as it fixed; a stage's second fix lane; a lane three times
   over its size. The orchestrator stops, says what does not converge, and recommends.
 
@@ -90,13 +88,13 @@ is evidence, a reading of the code is not. Why: faults of composition pass every
 ## The maintainer's words
 
 A rule, a complaint or a wish becomes an item of `findings.md` the same turn, quoted; said "in general", a rule of the
-design. A brief that changes behaviour reads the design's sentence on it first. Why: what is not written down is said
-twice, and a cure guessed from a complaint can undo a design.
+design. A brief that changes behaviour reads the design's sentence on it first. Why: what is not written is said
+twice, and a guessed cure can undo a design.
 
 ## Gates
 
 A gate stands in the checklist after everything it judges, never before work that goes on without it. Why: work behind
-an open gate looks undone.
+it looks undone.
 
 It brings the close check, a short report (what merged, the figures, what is open) and one sheet of every decision
 needed, the real choices first, each with a recommendation. The maintainer uses what was built. What they decide is
@@ -113,12 +111,13 @@ behaviour. Nothing else is written while the work runs.
 
 - A rule no source gives is asked, not built; a design's or spec's rule changes by asking, not by editing it to match.
 - A package the work does not own is not edited: the need is a row in <the upstream list>, with its evidence.
-- At most <n> agents (3), one wide or slow command at a time on the machine: `check` holds its lock, and has a limit; a
-  lane waiting over ten minutes says so. Why: together they make flakes look real.
+- At most <n> agents (3), one wide or slow command at a time: `check` holds its lock, and has a limit;
+  a lane waiting over ten minutes says so. Hourly the orchestrator looks at a long lane, and reports one that mostly
+  waits. Why: together they make flakes look real; waits hide.
 - Two lanes never write one file. The orchestrator alone writes <the hot files>. No `git stash`: worktrees share it.
 - No push, pull request, download or fetch without the maintainer's word; a refused permission goes to them.
-- What was started here (an agent, a server, a worktree) is stopped and removed here; nothing unmerged is deleted
-  without the maintainer's word.
+- What was started here (an agent, a server, a worktree, a watcher, always with a limit) is stopped and removed here; nothing
+  unmerged is deleted without the maintainer's word.
 
 ## Merging another line
 

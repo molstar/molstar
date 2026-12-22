@@ -101,7 +101,6 @@ export {
   drag,
   frame,
   frames,
-  latest,
   observeIntersection,
   observeResize,
   on,
@@ -109,7 +108,6 @@ export {
   type Restartable,
   restartable,
   timeout,
-  workQueue,
 } from './scoped.js';
 export { TreeNavigation, type TreeNavigationOptions } from './tree-keys.js';
 export { domView, elementView, type ViewRenderer } from './view.js';
@@ -123,12 +121,4 @@ export {
   type WatchSource,
   watch,
 } from './watch.js';
-export {
-  createLatest,
-  createWorkQueue,
-  type Latest,
-  type WantOptions,
-  type WorkLane,
-  WorkQueue,
-} from './work.js';
 export { setAttr, setClass, setShown, setStyle, setText } from './writes.js';

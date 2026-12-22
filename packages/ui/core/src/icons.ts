@@ -18,10 +18,9 @@ import type { LucideIcons } from './components/icon/_generated/lucide.js';
 export interface AppIconNames {}
 
 /**
- * A name `Icon` draws: Lucide's, the library's mark (`molstar`: Mol*'s brand, the rail's default), or one an app
- * registered.
+ * A name `Icon` draws: Lucide's, or one an app registered.
  */
-export type IconName = keyof typeof LucideIcons | 'molstar' | keyof AppIconNames;
+export type IconName = keyof typeof LucideIcons | keyof AppIconNames;
 
 /**
  * A glyph an icon set does not have: the inner markup of an SVG on the 24x24 grid (strokes only, drawn to the rule for
@@ -33,7 +32,7 @@ export type IconGlyph = `<${string}`;
 
 /** The glyphs apps registered, by name. */
 const registered = new Map<string, IconGlyph>();
-/** The names `Icon`'s own set draws (Lucide's, the mark), once its module has loaded. */
+/** The names `Icon`'s own set draws (Lucide's), once its module has loaded. */
 const reserved = new Set<string>();
 
 const taken = (name: string) => console.warn(`registerIcons: the icon "${name}" is taken; the first kept`);

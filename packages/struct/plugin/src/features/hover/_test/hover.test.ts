@@ -184,8 +184,8 @@ describe('label lines', () => {
     }
   });
 
-  it('`html` lines use only the inline parser’s tags, and the data in them is escaped', async () => {
-    // the safe inline parser's allowlist (@molstar/ui's `InlineHtmlTags`; a view, not imported here)
+  it('`html` lines use only inline tags, and the data in them is escaped', async () => {
+    // what a view of a line may allow: inline marks, nothing that loads or runs
     const allowed = new Set(['b', 'strong', 'i', 'em', 'sub', 'sup', 'small', 'br']);
     for (const address of ['A:10', 'A:10.CA', 'A:1-20', 'A']) {
       await p.run('hover.set', { target: address });

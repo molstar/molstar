@@ -15,7 +15,7 @@ import type { ViewRenderer, ViewScope } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { lazyView } from '@molstar/ui/shell/view-frame';
 import { codedError } from '@molstar/struct-plugin';
-import { ordered as orderedBy, overridden as overriddenBy, RestMarker } from '@molstar/ui/shell/contributions';
+import { ordered as orderedBy, overridden as overriddenBy, RestMarker } from '@molstar/ui/contribution-order';
 import type { ExtensionLoadResult } from '@molstar/struct-plugin/extensions/types';
 import { type PlaceEntry, PlacesModel } from '@molstar/struct-plugin/extensions/places';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';

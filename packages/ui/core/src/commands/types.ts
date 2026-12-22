@@ -452,7 +452,7 @@ export interface RecentsStore {
   save(ids: readonly string[]): void;
 }
 
-/** One thing a command-menu prefix offers (a scene node, a snapshot, a completion, …). */
+/** One thing a command-menu prefix offers (an item, a saved view, a completion, …). */
 export interface CommandMenuItem {
   id: string;
   label: string;
@@ -466,7 +466,7 @@ export interface CommandMenuItem {
 }
 
 /**
- * A prefix that turns the menu into another list (`@` a scene node, `#` a snapshot, `pymol ` a PyMOL command); the host
+ * A prefix that turns the menu into another list (`@` an item, `#` a saved view, `calc ` a line of a command language); the host
  * gives them. `char` is matched as the text's start, so a word with its space works.
  */
 export interface CommandMenuPrefix {

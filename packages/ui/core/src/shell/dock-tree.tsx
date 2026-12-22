@@ -32,7 +32,6 @@ import {
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import {
-  acrossAxis,
   containsMain,
   DefaultGroupSize,
   findGroup,
@@ -66,7 +65,7 @@ import {
   sameList,
   shownViews,
 } from './view-helpers.js';
-import { AcrossBar } from './pane-across-bar.js';
+import { AcrossBar, acrossAxis } from './pane-across-bar.js';
 import { ViewBodies } from './view-bodies.js';
 
 export interface DockTreeOptions {

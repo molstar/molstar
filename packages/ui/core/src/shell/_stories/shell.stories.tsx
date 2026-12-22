@@ -31,7 +31,7 @@ export const EmptyStage = shellStory({ empty: true });
 /** Folded to the rail: the main area takes the room; a press on a rail button opens its view. */
 export const Folded = shellStory();
 
-/** The rail and the docked column hidden: the Mol* star in the main area's corner brings them back. */
+/** The rail and the docked column hidden: the button in the main area's corner brings them back. */
 export const RailHidden = shellStory({ setup: (s) => s.toggleRail(false) });
 
 /** The right column split: Inspect moved below Layers (its ⋯ menu: Split below), Settings into the lower group, its tabs. */

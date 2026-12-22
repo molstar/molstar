@@ -7,7 +7,6 @@
 import { cancelFrameCallback, requestFrameCallback } from './frame.js';
 import { DomHost } from './host.js';
 import { requireScope } from './scope.js';
-import { createLatest, createWorkQueue, type Latest, type WorkLane, type WorkQueue } from './work.js';
 
 // What a component attaches imperatively, released by construction (dom §6): each helper ties what it attaches to the
 // current scope, so it goes when the scope ends, and a listener is also detached while the scope is paused (hidden UI
@@ -191,26 +190,6 @@ export function restartable(fn: () => void): Restartable {
     },
     cancel,
   };
-}
-
-/**
- * A queue of work by key (work.ts) owned by the current scope: paused with it (hidden UI computes
- * nothing; what waited runs on resume), dropped when it ends.
- */
-export function workQueue(options?: { lane?: WorkLane; budgetMs?: number }): WorkQueue {
-  const scope = requireScope('workQueue');
-  const q = createWorkQueue(options);
-  scope.onActive((a) => q.setActive(a));
-  scope.onCleanup(() => q.dispose());
-  return q;
-}
-
-/** The latest call only (work.ts, `Latest`), its call in flight aborted when the current scope ends. */
-export function latest<A extends unknown[], R>(fn: (signal: AbortSignal, ...args: A) => R | Promise<R>): Latest<A, R> {
-  const scope = requireScope('latest');
-  const l = createLatest(fn);
-  scope.onCleanup(() => l.abort());
-  return l;
 }
 
 /** A drag's handlers (`drag`). */

@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { StandInBackground, story } from '../../_stories/support.js';
 import { onCleanup } from '../../dom/index.js';
 import { HoverLabel, relayHover } from '../hover-label.js';
-import { standInLines, StagePlaceholder } from '../placeholders.js';
+import { standInLines, StagePlaceholder } from './placeholders.js';
 import { Stage } from '../stage.js';
 import { type HoverLine, StageModel } from '../stage-model.js';
 import { DemoCanvas, StageBox } from './demo.js';

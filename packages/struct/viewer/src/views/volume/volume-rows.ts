@@ -11,7 +11,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import { type ValueUnit, valueText } from '@molstar/ui/components/histogram/histogram';
+import { type LevelUnit, levelText } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { VolumeInfo, VolumeLevelInfo } from '@molstar/struct-plugin/default';
 import { hexOf, VolumeTypeIcons, VolumeTypeWords } from './volume-words.js';
@@ -33,7 +33,7 @@ export class VolumeRows {
   constructor(
     private readonly host: VolumeRowsHost,
     /** σ or map units: the rows' levels and the inspectors' share it (one switch). */
-    readonly unit: State<ValueUnit>,
+    readonly unit: State<LevelUnit>,
   ) {}
 
   /** A volume representation is named by its type (it has no name of its own). */
@@ -72,7 +72,7 @@ export class VolumeRows {
   reprFacts(ref: Ref): ReadonlyState<string> {
     return derive([this.info(ref), this.unit], (v, unit) => {
       const l = v?.levels.find((x) => x.ref === ref);
-      return v && l?.level ? valueText(unit, l.level.value, v.stats) : '';
+      return v && l?.level ? levelText(unit, l.level.value, v.stats) : '';
     });
   }
 

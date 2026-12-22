@@ -18,7 +18,7 @@ import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/commands/keys';
 import { type Child, Show } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
-import { GlassEmptyMark } from '@molstar/ui/stage/glass-empty-mark';
+import { GlassEmptyMark } from './parts/splash/glass-empty-mark.js';
 import { Stage } from '@molstar/ui/stage/stage';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
@@ -262,6 +262,7 @@ export function StructStage(props: StructStageProps) {
       emptyMark={props.splash ? GlassEmptyMark : undefined}
       canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
       canvasLabel={canvasLabel(plugin)}
+      canvasRole="3D view"
       canvasScope="canvas"
       canvasKeys={canvasKeys(plugin)}
       lead={lead}

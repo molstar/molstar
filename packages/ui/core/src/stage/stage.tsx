@@ -24,7 +24,7 @@ import {
 } from '../dom/index.js';
 import { Button } from '../components/button/button.js';
 import { SegmentedStrip } from '../components/segmented/strip.js';
-import { onThemeChange } from '../components/logo/theme-change.js';
+import { onThemeChange } from '../styles/theme-change.js';
 import { ScopeAttribute } from '../commands/keymap.js';
 import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
@@ -75,7 +75,7 @@ export interface StageProps {
   /** The app's canvas (a WebGL canvas, an SVG, a document): it fills the stage; its role and name are the app's. */
   canvas: Child;
   /**
-   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("3D view: Sample A"), given, the canvas's
+   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("Sample A"), given, the canvas's
    * box is a focusable group in the tab order, with `canvasScope` (the keymap's scope of its keys) and `canvasKeys`
    * (`aria-keyshortcuts`). None: the box is not focusable (an app whose canvas takes no keys, or names itself).
    */
@@ -84,21 +84,21 @@ export interface StageProps {
   canvasScope?: string;
   /** The canvas's keys as `aria-keyshortcuts` ("R F B Control+A"). */
   canvasKeys?: MaybeReactive<string>;
-  /** What the canvas is called as a kind (`aria-roledescription`; default "3D view"). */
+  /** What the canvas is called as a kind (`aria-roledescription`: "3D view"); default "Canvas". */
   canvasRole?: string;
   /**
    * The toolbar line (stage §2, §3.2): one line over the content's top, `--msui-stage-edge` in from the insets' top, left
    * and right (a `ToolbarLine`); the chrome under it starts below it while it draws anything.
    */
   toolbar?: Child;
-  /** A band over the canvas's top (the sequences), under the toolbar line: its backdrop the canvas's color, fading out. */
+  /** A band over the canvas's top (tracks, a ruler), under the toolbar line: its backdrop the canvas's color, fading out. */
   top?: Child;
   /** The top left, below the band (a playback deck). */
   lead?: Child;
   /** The bottom left (the status line). */
   status?: Child;
   /**
-   * The bottom centre (what the person works on: chips). The children of a `data-msui-chips` in it (`StatusChips`) are
+   * The bottom centre (what the person works on: chips). The children of a `data-msui-chips` in it are
    * cut to their own `min-width` (px) and no more: without room for that they are hidden whole, the first one first.
    */
   chips?: Child;
@@ -135,8 +135,7 @@ export interface StageProps {
   /** Anything else over the canvas (full size; only its content takes the pointer). */
   overlays?: Child;
   /**
-   * What shows on the empty stage (stage §4), the app's; none by default (the mark's wait and `quiet` still run). The
-   * Mol* glass is `GlassEmptyMark` (`./glass-empty-mark.js`, not bundled unless imported).
+   * What shows on the empty stage (stage §4), the app's; none by default (the mark's wait and `quiet` still run).
    */
   emptyMark?: EmptyMark;
   /** The tools that work by presses and drags (`stageTools`, stage §3.4): offered each press before the canvas. */
@@ -359,7 +358,7 @@ export function Stage(props: StageProps) {
     else unresolved = !root.isConnected;
   };
   // The canvas's color shared with the shell's main area it sits in (stage §2): the area paints it, so what shows past
-  // the stage (a closed panel's room before the canvas follows, the panes beside it, the sequence band's) is the canvas,
+  // the stage (a closed panel's room before the canvas follows, the panes beside it, the top band's) is the canvas,
   // not the shell's gray (the author: "the main part of the shell should have the same background as the canvas").
   // Written where the stage is now (it moves between the desktop and compact layouts), taken back when it goes.
   let color = '';
@@ -391,7 +390,7 @@ export function Stage(props: StageProps) {
   if (props.canvasLabel !== undefined) {
     canvasBox.tabIndex = 0;
     canvasBox.setAttribute('role', 'group');
-    canvasBox.setAttribute('aria-roledescription', props.canvasRole ?? '3D view');
+    canvasBox.setAttribute('aria-roledescription', props.canvasRole ?? 'Canvas');
     if (props.canvasScope) canvasBox.setAttribute(ScopeAttribute, props.canvasScope);
     bind(props.canvasLabel, (l) => setAttr(canvasBox, 'aria-label', l));
     if (props.canvasKeys !== undefined)

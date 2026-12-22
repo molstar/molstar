@@ -30,7 +30,6 @@ import {
   toStream,
   type ViewScope,
 } from './scope.js';
-import { deferTaskWork, hasWork, runWork, TaskLane } from './work.js';
 
 // Updates (dom §2): a `watch` and a binding are sinks of the state graph (reactive §4.1). A sink is a dependent of each
 // state it follows (a slot in the state's array, no object of its own) and is run in the state flush, after the change
@@ -128,14 +127,14 @@ function flushQueued() {
 
 /**
  * Renders now what `watch`es are waiting for (they render in a microtask otherwise): for code that sets state and then
- * reads the DOM in the same task. The task lane's work first, then the watches, parents before children; a disposed or
+ * reads the DOM in the same task. Parents render before children; a disposed or
  * paused watch not at all; renders that mark others are rendered in the same flush. Nested in a flush, it does nothing.
  */
 export function flush(): void {
   if (flushing) return;
   flushing = true;
   try {
-    for (let pass = 0; dirtyCount > 0 || hasWork('task'); pass++) {
+    for (let pass = 0; dirtyCount > 0; pass++) {
       if (pass === MaxPasses) {
         reportUnhandledError(
           new Error(`watch: renders kept marking watches (a render sets what it watches?); dropped ${dirtyCount}`),
@@ -145,12 +144,8 @@ export function flush(): void {
           dirty[i] = undefined;
         }
         dirtyCount = 0;
-        // The work that fed them waits for a macrotask, or the next microtask would start the loop again.
-        deferTaskWork();
         break;
       }
-      runWork('task');
-      if (dirtyCount === 0) continue;
       const list = dirty;
       const n = dirtyCount;
       dirty = running;
@@ -163,7 +158,6 @@ export function flush(): void {
   }
 }
 
-TaskLane.flush = flush;
 /** The frame's tick, after the frame states published: the microtask lane, then the frame lane, once each. */
 FrameLane.after = () => {
   flush();
@@ -592,7 +586,7 @@ function makeBinding<T>(
   let onStop = stopped;
   if (run) {
     const site = new Error().stack ?? '';
-    // A first write since the binding started: made, or resumed (dom §9).
+    // A first write since the binding started: made, or resumed (dom §8).
     let first = true;
     write = (v: T) => {
       const was = first;

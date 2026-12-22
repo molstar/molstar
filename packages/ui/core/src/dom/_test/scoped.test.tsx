@@ -8,12 +8,9 @@
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  createWorkQueue,
   drag,
-  flush,
   frame,
   frames,
-  latest,
   observeIntersection,
   observeResize,
   on,
@@ -22,13 +19,12 @@ import {
   runInScope,
   timeout,
   ViewScope,
-  workQueue,
 } from '../index.js';
 import { Subject } from '@molstar/core/reactive';
 import { held } from '../../state.js';
 import { DomHost } from '../host.js';
 
-// Scoped attachments, gestures and work queues (dom §6, §8).
+// Scoped attachments and gestures (dom §6).
 
 // The page's frame through the host object: a test runs the tick itself.
 const realFrame = DomHost.requestAnimationFrame;
@@ -137,26 +133,6 @@ describe('scoped attachments', () => {
     vi.advanceTimersByTime(10);
     expect(seen).toEqual(['t', 'r']);
   });
-
-  it('latest: only the latest call lands; the scope aborts the one in flight', async () => {
-    const scope = new ViewScope();
-    const signals: AbortSignal[] = [];
-    const call = runInScope(scope, () =>
-      latest(async (signal, x: number) => {
-        signals.push(signal);
-        await Promise.resolve();
-        return x;
-      }),
-    );
-    const first = call(1);
-    const second = call(2);
-    expect(await first).toBeUndefined();
-    expect(await second).toBe(2);
-    const third = call(3);
-    scope.dispose();
-    expect(await third).toBeUndefined();
-    expect(signals[2].aborted).toBe(true);
-  });
 });
 
 describe('drag', () => {
@@ -208,54 +184,6 @@ describe('drag', () => {
   });
 });
 
-describe('work queues', () => {
-  it('runs a key once a burst (the last want), by priority, dropping what is no longer wanted', () => {
-    const q = createWorkQueue({ lane: 'task' });
-    const seen: string[] = [];
-    q.want('a', () => seen.push('a1'));
-    q.want('a', () => seen.push('a2'), { priority: 1 });
-    q.want('b', () => seen.push('b'), { priority: 5 });
-    q.want('c', () => seen.push('c'), { stillWanted: () => false });
-    flush();
-    expect(seen).toEqual(['b', 'a2']);
-    expect(q.size).toBe(0);
-  });
-
-  it('a budget carries the rest to the next run; flush runs all now', () => {
-    let now = 0;
-    const q = createWorkQueue({ lane: 'idle', budgetMs: 5 });
-    const seen: number[] = [];
-    for (let i = 0; i < 4; i++)
-      q.want(i, () => {
-        seen.push(i);
-        now += 3;
-      });
-    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
-    q._runNow(Number.POSITIVE_INFINITY);
-    expect(seen).toEqual([0, 1]);
-    q.flush();
-    expect(seen).toEqual([0, 1, 2, 3]);
-    spy.mockRestore();
-  });
-
-  it('a scope pauses its queue and ends it', () => {
-    const scope = new ViewScope();
-    const q = runInScope(scope, () => workQueue({ lane: 'task' }));
-    const seen: string[] = [];
-    scope.setActive(false);
-    q.want('x', () => seen.push('x'));
-    flush();
-    expect(seen).toEqual([]);
-    scope.setActive(true);
-    flush();
-    expect(seen).toEqual(['x']);
-    scope.dispose();
-    q.want('y', () => seen.push('y'));
-    flush();
-    expect(seen).toEqual(['x']);
-  });
-});
-
 /** The frame's tick, as the page runs it: callbacks, frame states, renders. */
 function flushFrameTick() {
   const t = tick;
@@ -264,26 +192,6 @@ function flushFrameTick() {
 }
 
 describe('review regressions', () => {
-  it('a queue disposed by its own work runs nothing more; paused by it, the rest waits for the resume', () => {
-    const q = createWorkQueue({ lane: 'task' });
-    const seen: string[] = [];
-    q.want('a', () => q.dispose(), { priority: 2 });
-    q.want('b', () => seen.push('b'));
-    flush();
-    expect(seen).toEqual([]);
-    expect(q.size).toBe(0);
-
-    const p = createWorkQueue({ lane: 'task' });
-    p.want('a', () => p.setActive(false), { priority: 2 });
-    p.want('b', () => seen.push('b'));
-    flush();
-    expect(seen).toEqual([]);
-    expect(p.size).toBe(1);
-    p.setActive(true);
-    flush();
-    expect(seen).toEqual(['b']);
-  });
-
   it('restartable: a start after its scope ended arms nothing', () => {
     vi.useFakeTimers();
     const fn = vi.fn();

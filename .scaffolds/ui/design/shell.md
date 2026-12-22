@@ -27,7 +27,7 @@ it. An app keeps its content, its tools, its views, its words and where it store
 - JupyterLab, Linear: taken, contributions ordered by id with a rest marker and overridden by a configuration; a
   failed lazy part showing its own failure line, the rest of the app working.
 - `@molstar/ui` itself: taken, its one docking model, the main area's region (split, top, maximize, grid), its ports
-  (a pane's port, `PaneMap`), its layers and its compact sheet; this design extends them, it never adds a second
+  (a pane's port), its layers and its compact sheet; this design extends them, it never adds a second
   engine.
 
 ## Decision
@@ -201,16 +201,13 @@ the focus on the page too when the shell was the last used. `over` and `replace`
 - **An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`): with `card` the over host
   draws the view's body on a raised card (the surface, its line and shadow) with no header and no ✕, centred in the
   content's rectangle clear of the line and the status row (`contentInsets`), at most `placements.cardMax` (default
-  960 × 640 px), the content dimmed to 60 % behind it. Its name, menu and close are the line's over item. Escape removes
+  960 × 640 px), the content dimmed to 60 % behind it. Its name, menu and close are the app's, on the line. Escape removes
   it as it does a framed one. A property of the view, not of a `place` call: two calls never draw one view two ways.
   Why: a drawing over the content whose marks never mix with the content's, one line over both (the authors,
   2026-12-11).
-- **The over view's item** (`overItem(shell, labels?)`, `shell/placement-items.ts`): one toolbar item for the view that
-  is over (none without one): its icon and title (cut by its form), a press opening its menu (the placements by
-  `placementRows`, then the view's own rows), a trailing ✕ placing it off ("Close <title>", `ShellLabels.closeOver`).
-  For a framed view too; the app puts it where it wants, as `placementItem`. Its face is the view's drag handle (docking
-  L2: a drag from it moves the view, a press opens its menu). Why: the thing in focus puts its name and close on the
-  shared bar, one line over both.
+- **An over view's name and close on the shared bar** are the app's item: the shell gives which view is over
+  (`placements.over`), its places as rows (`placementRows`), its close (`place(ref, 'off')`) and its handle
+  (`viewHandle`, docking L2). Why: the thing in focus puts its name and close on the shared bar, one line over both.
 - **A replace that keeps the content's chrome** (`placements.replaceKeeps?: 'none' | 'chrome'`, default `none`): with
   `chrome`, `place(ref, 'replace')` draws the view in the content's share over the content's ground, the stage's line,
   its status row and its bands kept over it (the content's picture paused under it, its chrome live); the content pane
@@ -227,8 +224,7 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   past the slop starts the shell's drag of that view (docking L2's compass, Over and In place among the targets); a
   press without a drag opens the view's places as a menu (`placementRows`). Why: a view drawn by the app (a grip in a
   body, a chip on the line) moves as one the shell frames.
-- **A view's first placement** (`placements.first?: StagePlacement`): the placement a press of its `placementItem` (and
-  `pressTarget`) takes first, then its others in the order beside, over, replace. Why: a view whose first place is
+- **A view's first placement** (`placements.first?: StagePlacement`): the placement a press takes first (`pressTarget`), then its others in the order beside, over, replace. Why: a view whose first place is
   over.
 - **A docked home** (`placements.home?: true`): a placed view keeps its tab's place in the group it lives in (where
   the person last put it, docking L2's "home follows a move"; else its def's `home`); `place(ref, 'home')`, `off` and
@@ -237,14 +233,8 @@ the focus on the page too when the shell was the last used. `over` and `replace`
 - **Motion** (styles › 7.1): to or from `off`, a cut; into or out of `over`, a fade (`--msui-motion-base`); between
   `beside` and `replace`, a slide; under reduced motion, a fade at most. The panes still show and hide at once where
   shell › 2.1 says (maximize); a placement's motion is the placed view's, never every pane's.
-- **Linked panes** (`PaneLinks`, `shell/pane-map.ts`, app side, DOM-free): sets of pane ids the app keeps in step
-  (`link(a, b)`, `unlink(pane)`, `linked(pane)`); the shell draws a link mark on a linked pane's header and offers
-  Link and Unlink in the pane menu; what is kept in step (a camera, a selection, a range) is the app's. Why: the shell
-  knows panes, not what they show.
-- **The stage's views and the toolbar**: `placementItem(shell, ref, labels)` makes the view segment's item for one
-  view: a press toggles it (off to its last placement, else off), its menu offers the placements as a choice with
-  refused rows greyed. `paneToggle(shell, ref)` makes an item pressed while a view shows (a toolbar part bound to a
-  pane).
+- **The stage's views and a toolbar**: the app makes the item. `placements.pressTarget(ref)` says where a press puts a
+  view (its last placement when it is allowed, else the first it allows) or why nowhere; `placementRows` its menu.
 
 ### D5. Homes at the left, the right and the bottom
 
@@ -332,7 +322,7 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   failed load draws one line in the view ("<what> could not load", `ShellLabels.loadFailed`) with a Retry, and the app
   goes on.
 - **Ordered contributions** (`ordered(entries, order, { rest: RestMarker })`, `overridden(entries, overrides)`,
-  `shell/contributions.ts`): an id list where a rest marker stands for the others in their own order, an unknown id
+  `contribution-order.ts`): an id list where a rest marker stands for the others in their own order, an unknown id
   or a second rest marker refused with a reason; an override `null` removes an entry, an object patches it keeping its
   id, and an override of an unknown id is ignored (a part registered late, D7, may be overridden before it exists). For views, rail items, sections and toolbar items alike. `@molstar/core` is checked first for a fit
   (`data/util/`); none orders by an id list with a rest marker today: both stay in the
@@ -498,16 +488,16 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 
 - **Amends** shell › 1 ("Docked is beside the main area" becomes one of two layouts), › 2 (homes, folds, `free`,
   `places`, `placements`, `badge`, late registration, the fold's `by` in the layout's version), › 2.1 (placements, the
-  `over` home, `PaneLinks`), › 3.1 (the fold button), › 3.3 (edges and headers), › 3.6 (nothing), › 5; stage › 2 (the
+  `over` home), › 3.1 (the fold button), › 3.3 (edges and headers), › 3.6 (nothing), › 5; stage › 2 (the
   `toolbar` slot, four-edge insets, corner stacks, the hover relay), › 3.3 (the chip in the line); styles › 8.1 (the
   edge's and the line's sizes).
 - **Parts added**: bands (the `band` placement, its fit, its fold, its guides), `ToolbarLine`, `CornerStack`, `keepLayout`, `freeCorner`, `lazyView`, `ordered`/`overridden`,
-  `placementItem`, `paneToggle`, `relayHover`, `PaneLinks`.
+  `relayHover`.
 - **Reconciled with Struct\*'s viewer** (each a lane; Struct\* composes the shared part, its defaults stay its own):
   its layout keeper becomes `keepLayout` with its settings group as the store and `freeCorner`; its conditional tabs
   become D9's fallback; its open list of panes uses `ShellModel.float`/`dock` and the kept places; `ordered`,
   `overridden` and `chunkView` become D9's; its corner overlays become `CornerStack`; its toolbar's overflow group and
-  pane items become the toolbar's overflow block and `paneToggle`; its hover relay becomes `relayHover`; its `view.*`
+  pane items become the toolbar's overflow block; its hover relay becomes `relayHover`; its `view.*`
   commands that duplicate `shellCommands` (back, expand, fullscreen, reset layout) are taken from `shellCommands`
   (Struct\*'s `view.set-layout` and `view.show-tabs` stay its own); its sequence band (a `top` view, its kept height, its fit at
   `maxShare` 0.4, its hover relay) becomes a band at the top. Struct\* keeps `docking: 'beside'` and its corner
@@ -517,7 +507,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
   with only `tools`, `options` and `view` lays out as without priorities (a test at 13 widths). `ToolbarLine` is
   composed by the package's stories only: Struct\*'s and Seq\*'s viewers are untouched.
 - **Over, in place, the grid, strips**: `OverHost` reads `overFrame`, `data-dimmed` only when framed; the region's
-  replace has a second form; `PlaceResult` gains `folded`; `ShellLabels` gains `closeOver(title)` and the band header's
+  replace has a second form; `PlaceResult` gains `folded`; `ShellLabels` gains the band header's
   labels; `arrangeGrid` reads the free rectangle under `over`. Struct\*'s placements, bands and grid under `beside` are
   unchanged (its tests).
 - **Edge cases**: a lower group folded under a folded column reports folded and unfolds with it; a moved group folds
@@ -528,7 +518,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
   the main area's canvas never resized (a test: the main area's size unchanged across a fold); a fold's slide reads no
   layout per frame; `_test/free.quick.ts` (allocation, a drag's frame: 0 B warm).
 - **Matrix cells** (§interaction-matrix): a docked part × fold, unfold, reveal, remove, put back; a stage view ×
-  replace, beside, over, off, link; each a test that drives its gesture.
+  replace, beside, over, off; each a test that drives its gesture.
 
 ## Tensions
 

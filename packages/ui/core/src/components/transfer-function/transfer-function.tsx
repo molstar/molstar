@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { clamp } from '@molstar/core/math/interpolate';
 import { Color } from '@molstar/core/util/color/color';
 import { For, type MaybeReactive, Show, setAttr, setClass, setStyle, uniqueId, watch } from '../../dom/index.js';
@@ -23,13 +23,12 @@ import {
   plotGesture,
   statsState,
   UnitSwitch,
-  unitState,
   type ValueAxis,
   type ValueStats,
   type ValueUnit,
+  type ValueUnitProps,
   valueAxis,
-  valueNumber,
-  valueText,
+  valueUnits,
 } from '../histogram/histogram.js';
 import { Icon } from '../icon/icon.js';
 import { PresetsButton } from '../params/presets.js';
@@ -59,11 +58,11 @@ export interface TransferPalette {
   readonly sequential?: boolean;
 }
 
-export interface TransferFunctionProps {
+export interface TransferFunctionProps<Unit extends string = string> extends ValueUnitProps<Unit> {
   /** The header's title (default "Transfer function"); also names the section. */
   title?: string;
   /**
-   * The values' statistics: the axis spans [min, max]; σ is counted from the mean. A state or a stream when they change
+   * The values' statistics: the axis spans [min, max]. A state or a stream when they change
    * (another map): the control is drawn again for them, and only for other numbers (`statsState`: a copy of the same
    * ones, a map read again mid-drag, keeps the control and its drag).
    */
@@ -72,8 +71,6 @@ export interface TransferFunctionProps {
   histogram?: MaybeReactive<Histogram | undefined>;
   /** The control points in order of `x`, with any change made through `onChange` already in (a state the caller sets). */
   points: MaybeReactive<readonly TransferPoint[]>;
-  /** The unit values are written in: shared between controls when given; else the control's own (σ). */
-  unit?: State<ValueUnit>;
   /**
    * The opacity axis: logarithmic from this up to 1 (opacities per step of a volume are small), its bottom band zero;
    * none: linear from 0 to 1.
@@ -173,7 +170,7 @@ const alphaText = (a: number) => (a === 0 ? '0' : a < 0.01 ? a.toPrecision(2) : 
 
 /**
  * A transfer function over a histogram of the values: a "Transfer function" header with the presets, the palette
- * button and the σ / abs switch; over the histogram, the opacity as a polyline through its points (x the value, y the
+ * button and the units' switch (several units); over the histogram, the opacity as a polyline through its points (x the value, y the
  * opacity, a log axis with `logMin`) with the area under it in the points' colors; under the plot the color bar with a
  * handle per point (a click opens its color); the axis' ends in the unit.
  *
@@ -183,16 +180,16 @@ const alphaText = (a: number) => (a === 0 ? '0' : a < 0.01 ? a.toPrecision(2) : 
  * arrows move it (left and right along the axis, up and down in opacity; Shift: further), Enter opens its color.
  * Model-free: the points come in as data (a state the caller sets from `onChange`), the end of a gesture `onCommit`.
  */
-export function TransferFunction(props: TransferFunctionProps) {
+export function TransferFunction<Unit extends string = string>(props: TransferFunctionProps<Unit>) {
   const stats = statsState(props.stats);
   return <Show when={stats}>{(s) => <TransferCurve {...props} stats={s} />}</Show>;
 }
 
 /** The control for one set of statistics. */
-function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
+function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> & { stats: ValueStats }) {
   const { stats } = props;
   const axis = valueAxis(stats);
-  const unit = unitState(props.unit);
+  const { units, id: unitId, unit } = valueUnits(props);
   const points = held<readonly TransferPoint[]>(props.points, []);
   const histogram = held<Histogram | undefined>(props.histogram, undefined);
   const title = props.title ?? 'Transfer function';
@@ -216,7 +213,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
       : y < ZeroBand
         ? 0
         : 10 ** (logLo - logLo * clamp((y - ZeroBand) / (1 - ZeroBand), 0, 1));
-  const pointText = (p: TransferPoint, u: ValueUnit) => `${valueText(u, p.x, stats)}, opacity ${alphaText(p.alpha)}`;
+  const pointText = (p: TransferPoint, u: ValueUnit) => `${u.text(p.x, stats)}, opacity ${alphaText(p.alpha)}`;
 
   /** The point whose color is open. */
   const editing = state<number | undefined>(undefined);
@@ -402,9 +399,9 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
       const u = unit.value;
       setStyle(track, 'transform', `translate(${axis.at(p.x) * 100}%, ${(1 - yOf(p.alpha)) * 100}%)`);
       setClass(el, classes.on, open.value);
-      setAttr(el, 'aria-valuemin', valueNumber(u, stats.min, stats));
-      setAttr(el, 'aria-valuemax', valueNumber(u, stats.max, stats));
-      setAttr(el, 'aria-valuenow', valueNumber(u, p.x, stats));
+      setAttr(el, 'aria-valuemin', u.number(stats.min, stats));
+      setAttr(el, 'aria-valuemax', u.number(stats.max, stats));
+      setAttr(el, 'aria-valuenow', u.number(p.x, stats));
       setAttr(el, 'aria-valuetext', pointText(p, u));
     });
     return track;
@@ -427,7 +424,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
       const p = point.value;
       setStyle(track, 'transform', `translateX(${axis.at(p.x) * 100}%)`);
       setStyle(el, '--msui-stop', colorToHex(p.color));
-      setAttr(el, 'aria-label', `Color at ${valueText(unit.value, p.x, stats)}`);
+      setAttr(el, 'aria-label', `Color at ${unit.value.text(p.x, stats)}`);
       setAttr(el, 'aria-expanded', String(open.value));
     });
     return track;
@@ -464,7 +461,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
             />
           </span>
         ) : null}
-        <UnitSwitch unit={unit} />
+        <UnitSwitch units={units} unit={unitId} />
       </PlotHeader>
       <HistogramPlot
         stats={stats}
@@ -496,7 +493,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
           <PointColor
             anchor={handles[i]}
             point={pointAt(i)}
-            label={derive([pointAt(i), unit], (p, u) => `Color at ${valueText(u, p.x, stats)}`)}
+            label={derive([pointAt(i), unit], (p, u) => `Color at ${u.text(p.x, stats)}`)}
             canRemove={derive(points, (l) => l.length > 2)}
             onColor={(color) => {
               const list = [...points.value];

@@ -120,13 +120,6 @@ export interface ShellLabels {
   readonly resizeBand: (title: string) => string;
   readonly placeViewTitle: string;
   readonly placedMessage: (title: string, where: string) => string;
-  /** A view's toolbar item's menu button (`placementItem`): "Place Chart". */
-  readonly placeView: (title: string) => string;
-  /** Linked panes (`PaneLinks`, shell §2.1): the pane menu's Link › and its rows, Unlink, the mark's name. */
-  readonly linkMenu: string;
-  readonly linkWith: (title: string) => string;
-  readonly unlink: string;
-  readonly linkedWith: (titles: string) => string;
   /** `view.move`: its title, its param's label, why it cannot run or did not. */
   readonly moveViewTitle: string;
   readonly noSuchPlace: string;
@@ -212,9 +205,6 @@ export interface ShellLabels {
   /** Why a place is refused with no rule behind it: the view is there already; a split that would leave the edge. */
   readonly dockUnchanged: (title: string) => string;
   readonly dockNoSplit: string;
-  // The over view's line item (shell §2.1, An over view as a card)
-  /** Its trailing ✕: "Close <title>" (`overItem`). */
-  readonly closeOver: (title: string) => string;
   /** A grid given views its shape does not take (`ShellModel.grid`): how many it takes. */
   readonly gridViews: (shape: string, views: number) => string;
   // a band's header (shell §2.1, A band's header)
@@ -296,11 +286,6 @@ export const DefaultShellLabels: ShellLabels = {
   resizeBand: (title) => `Resize ${title}`,
   placeViewTitle: 'Place a view on the stage',
   placedMessage: (title, where) => `${title}: ${where}`,
-  placeView: (title) => `Place ${title}`,
-  linkMenu: 'Link',
-  linkWith: (title) => `Link with ${title}`,
-  unlink: 'Unlink',
-  linkedWith: (titles) => `Linked with ${titles}`,
   moveViewTitle: 'Move a view to a place',
   noSuchPlace: 'No such place',
   maximize: 'Maximize',
@@ -370,7 +355,6 @@ export const DefaultShellLabels: ShellLabels = {
   dockNowhere: 'Not moved: that place is gone',
   dockUnchanged: (title) => `${title} is already there`,
   dockNoSplit: 'A split on that side would take the edge’s place',
-  closeOver: (title) => `Close ${title}`,
   gridViews: (shape, views) =>
     `A ${shape.replace('x', ' × ')} grid takes ${views === 1 ? 'one view' : `${views} views`} beside the content`,
   // a band's header (shell §2.1, A band's header)

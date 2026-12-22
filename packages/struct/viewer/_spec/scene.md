@@ -343,20 +343,21 @@ person's.
   Value painted from its color list) and Opacity (no Size: a volume's size factor is a line's, in the form); the full
   form. Between them, from the chunk: a slice's **Axis** (X | Y | Z) and **Position** (a slider and a field, "of N"
   planes), grid mode only (frame and plane are placed by the form), another axis keeping the place as a fraction of the
-  grid; the **level** over the histogram (ui's `IsoLevelControl`: this marker, the volume's other levels quiet) and its
-  level row (the color tile opening the picker in place, the type, the level in the other unit, a field in this one that
-  moves with the marker; the same row a streamed channel's, Density); or a direct volume's **transfer function** (ui's
-  `TransferFunction`: its control points over the map, the engine's presets, `ColorLists` as palettes). A level in σ is
-  written relative, in map units absolute (v5's two kinds); the field shows σ to three decimals and map units to six
-  digits, and a typed value is kept as typed, so it reads back as typed. **Every edit is a transaction** (ui commands
-  §4.8): a marker's drag is one on the node's level (`NodeInspector.begin('type:<type>/isoValue')`, the node's param
-  key: Scene's full form and `scene.read-node` read the dragged value in its flush), begun at the first move, committed
-  at the release (`onCommit`, one step), cancelled by a `pointercancel` (no step); the Position slider's press to
-  release one on the node's `dimension`; a typed level, an axis one-shot. The map read again after each run hands the
-  control a copy of the same statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag
-  under the pointer. A curve is one transaction on its own key (`volume-curve:<ref>`), shown at once, not live (a direct
-  volume is made again for a curve): sent once at its release, refused it rolls back with its reason; its points inline
-  and its colors the Volume Value theme over the map's range (custom domain), so they color the volume.
+  grid; the **level** over the histogram (`parts/iso-level`'s `IsoLevelControl`: this marker, the volume's other levels
+  quiet) and its level row (the color tile opening the picker in place, the type, the level in the other unit, a field
+  in this one that moves with the marker; the same row a streamed channel's, Density); or a direct volume's **transfer
+  function** (ui's `TransferFunction`: its control points over the map, the engine's presets, `ColorLists` as palettes),
+  both in σ or map units (`LevelUnits`, given to ui's controls: ui names no σ). A level in σ is written relative, in map
+  units absolute (v5's two kinds); the field shows σ to three decimals and map units to six digits, and a typed value is
+  kept as typed, so it reads back as typed. **Every edit is a transaction** (ui commands §4.8): a marker's drag is one
+  on the node's level (`NodeInspector.begin('type:<type>/isoValue')`, the node's param key: Scene's full form and
+  `scene.read-node` read the dragged value in its flush), begun at the first move, committed at the release (`onCommit`,
+  one step), cancelled by a `pointercancel` (no step); the Position slider's press to release one on the node's
+  `dimension`; a typed level, an axis one-shot. The map read again after each run hands the control a copy of the same
+  statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag under the pointer. A curve is
+  one transaction on its own key (`volume-curve:<ref>`), shown at once, not live (a direct volume is made again for a
+  curve): sent once at its release, refused it rolls back with its reason; its points inline and its colors the Volume
+  Value theme over the map's range (custom domain), so they color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 

@@ -8,12 +8,11 @@
  */
 
 // The grammar's table (selection §1) run against every list that takes it, by real events on its DOM: `Tree`,
-// `VirtualList`, `OptionList` (many and one), `GroupedList`, and a tree of one pick (`selectionOfOne`). A list opting out
+// `VirtualList`, `OptionList` (many and one), and a tree of one pick (`selectionOfOne`). A list opting out
 // of a row names it and why.
 
 import type { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GroupedList } from '../../components/list/grouped-list.js';
 import { OptionList, type SelectOption } from '../../components/select/select.js';
 import { selectionOfOne, Tree } from '../../components/tree/tree.js';
 import { VirtualList } from '../../components/virtual-list/virtual-list.js';
@@ -216,36 +215,6 @@ function mountOptionList(many: boolean, o: MountOptions = {}): MountedList {
   });
 }
 
-function mountGroupedList(_members?: readonly string[], o: MountOptions = {}): MountedList {
-  const groups = state([{ key: 'g', label: 'Rows', rows: Keys.map((id) => ({ id })) }]);
-  const { selected, port } = portOf([]);
-  const c = container();
-  const dispose = render(
-    () => (
-      <GroupedList
-        groups={groups}
-        rowKey={(r) => r.id}
-        selection={port}
-        said={o.said}
-        render={(r) => ({ label: r.id, trailing: r.id === Keys[1] ? field() : undefined })}
-        aria-label="Rows"
-      />
-    ),
-    c.el,
-  );
-  flush();
-  return mounted(c, {
-    row: (k) => c.el.querySelector<HTMLElement>(`[data-entry="r:${k}"] [role="treeitem"]`)!,
-    field: () => c.el.querySelector<HTMLElement>('input')!,
-    members: () => selected.value,
-    replace: (keys) => selected.set(new Set(keys)),
-    keyOf: (el) => el.closest<HTMLElement>('[data-entry^="r:"]')?.dataset.entry?.slice(2),
-    // Home lands on the group's head, before the first row
-    first: (el) => !!el?.closest('[data-entry="g:g"]'),
-    dispose,
-  });
-}
-
 /** A list of one pick has no range, no toggle and no list keys (tree §1, `selectionOfOne`; a select's one value). */
 const OnePick = {
   'Mod+click toggles, keeping the other members': 'one pick: a set of many changes nothing',
@@ -294,7 +263,6 @@ const Lists: GrammarList[] = [
       'a button other than the primary is not taken': 'one pick: a click picks (another button sends no click)',
     },
   },
-  { name: 'GroupedList', mount: mountGroupedList, optOut: { [Disabled]: NoDisabled } },
   {
     name: 'Tree (one pick)',
     mount: () => mountTree(true),
@@ -317,7 +285,6 @@ describe.each([
   ['Tree', (o: MountOptions) => mountTree(false, o)],
   ['VirtualList', (o: MountOptions) => mountVirtualList(undefined, o)],
   ['OptionList (many)', (o: MountOptions) => mountOptionList(true, o)],
-  ['GroupedList', (o: MountOptions) => mountGroupedList(undefined, o)],
 ] as const)('a range said in the list’s own words: %s', (_, mount) => {
   it('its `said` words the count of a range to an end', async () => {
     const t = mount({ said: (n) => `${n} rows picked` });

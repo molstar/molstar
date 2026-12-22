@@ -7,11 +7,11 @@
  */
 
 // The page `tree-focus.browser.ts` builds and loads in Chromium (by hand, `test:browser`): a shell with a tree in a
-// docked view and, in the main area, two plain buttons (the baseline: a key moves the focus from one to the other), a
-// grouped list in a short box (its heads sticky) and a virtual list with a selection in another (Shift+↓ held through
-// it). The tree takes a move (its drops recorded, the rows kept). `window.fixture` measures in the page.
+// docked view and, in the main area, two plain buttons (the baseline: a key moves the focus from one to the other) and a
+// virtual list with a selection in a short box (Shift+↓ held through it). The tree takes a move (its drops recorded, the rows kept). `window.fixture` measures in the page.
 
 import '../../../styles/base.js';
+import { focusRing } from '../../../_test/focus-ring.js';
 import { domView, render } from '../../../dom/index.js';
 import { ShellModel } from '../../../shell/shell-model.js';
 import { ShellView } from '../../../shell/shell-view.js';
@@ -20,7 +20,6 @@ import { ViewRow } from '../../../shell/view-frame.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
 import { openContextMenu } from '../../context-menu/context-menu.js';
-import { GroupedList, type ListGroup } from '../../list/grouped-list.js';
 import { VirtualList } from '../../virtual-list/virtual-list.js';
 import { Tree, type TreeMove } from '../tree.js';
 
@@ -34,14 +33,6 @@ const rows = state<readonly Row[]>(
   Array.from({ length: 200 }, (_, i) => ({
     id: `r${i}`,
     label: i % 2 ? `Item ${i} with a label long enough to be cut short in a docked panel` : `Item ${i}`,
-  })),
-);
-
-const groups = state<readonly ListGroup<Row>[]>(
-  ['First', 'Second', 'Third'].map((label, g) => ({
-    key: `g${g}`,
-    label,
-    rows: Array.from({ length: 12 }, (_, i) => ({ id: `g${g}-${i}`, label: `${label} ${i}` })),
   })),
 );
 
@@ -69,9 +60,6 @@ function Main() {
         <button type="button" id="plain-b" onKeyDown={other}>
           Two
         </button>
-      </div>
-      <div id="grouped" style="display: flex; width: 240px; height: 160px;">
-        <GroupedList groups={groups} rowKey={(r) => r.id} render={(r) => ({ label: r.label })} aria-label="Groups" />
       </div>
       <button type="button" id="before-vlist">
         Before
@@ -224,6 +212,7 @@ function treeViewport(): HTMLElement {
 const fixture = {
   lineState,
   frame,
+  ring: focusRing,
   moves: () => [...moves],
   treeView(): { scrollTop: number; top: number; bottom: number } {
     const v = treeViewport();
@@ -299,29 +288,6 @@ const fixture = {
   tip(): string | undefined {
     const tip = document.querySelector<HTMLElement>('[role="tooltip"]');
     return tip && !tip.hidden && tip.matches(':popover-open') ? (tip.textContent ?? '') : undefined;
-  },
-  /** The grouped list scrolled to `px`: where its first group's head is against the viewport's top. */
-  async scrollGrouped(px: number): Promise<{ scrollTop: number; headTop: number | undefined; viewTop: number }> {
-    const list = document.querySelector<HTMLElement>('#grouped [role="tree"]')!;
-    let viewport: HTMLElement | null = list.querySelector<HTMLElement>('[aria-level="1"]');
-    while (
-      viewport &&
-      !(viewport.scrollHeight > viewport.clientHeight + 1 && getComputedStyle(viewport).overflowY !== 'visible')
-    )
-      viewport = viewport.parentElement;
-    if (!viewport) throw new Error('no scrolling viewport');
-    viewport.scrollTop = px;
-    await frame();
-    await frame();
-    // the first group's head, if it is still in the DOM (a group scrolled past leaves the window)
-    const head = [...list.querySelectorAll<HTMLElement>('[aria-level="1"]')].find((h) =>
-      h.textContent?.includes('First'),
-    );
-    return {
-      scrollTop: viewport.scrollTop,
-      headTop: head?.getBoundingClientRect().top,
-      viewTop: viewport.getBoundingClientRect().top,
-    };
   },
 };
 window.fixture = fixture;

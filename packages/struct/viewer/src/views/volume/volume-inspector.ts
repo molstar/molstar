@@ -12,15 +12,9 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { IsoLevel } from '@molstar/ui/components/iso-level/iso-level';
-import {
-  fromSigma,
-  type Histogram,
-  sigmaOf,
-  type ValueStats,
-  type ValueUnit,
-  valueText,
-} from '@molstar/ui/components/histogram/histogram';
+import type { IsoLevel } from '../../parts/iso-level/iso-level.js';
+import { type Histogram, type ValueStats } from '@molstar/ui/components/histogram/histogram';
+import { fromSigma, sigmaOf, type LevelUnit, levelText } from '../../parts/iso-level/units.js';
 import type { TransferPoint, TransferPreset } from '@molstar/ui/components/transfer-function/transfer-function';
 import type { Transaction } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -41,7 +35,7 @@ export type Axis = 'x' | 'y' | 'z';
 const Axes: readonly Axis[] = ['x', 'y', 'z'];
 
 /** A typed level in a unit to the map's own units; undefined for text that is no number. */
-export function parseLevel(raw: string, unit: ValueUnit, stats: ValueStats): number | undefined {
+export function parseLevel(raw: string, unit: LevelUnit, stats: ValueStats): number | undefined {
   const n = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
   if (!Number.isFinite(n)) return undefined;
   return clamp(unit === 'sigma' ? fromSigma(n, stats) : n, stats.min, stats.max);
@@ -51,16 +45,16 @@ export function parseLevel(raw: string, unit: ValueUnit, stats: ValueStats): num
  * A level as the engine's iso value in the unit shown: σ kept relative, map units absolute (v5's two kinds); `typed`,
  * the number as written in that unit, kept as is (a typed value reads back as typed).
  */
-export function isoIn(unit: ValueUnit, value: number, stats: ValueStats, typed?: number): Iso {
+export function isoIn(unit: LevelUnit, value: number, stats: ValueStats, typed?: number): Iso {
   if (unit === 'sigma') return { kind: 'relative', relativeValue: typed ?? Number(sigmaOf(value, stats).toFixed(3)) };
   return { kind: 'absolute', absoluteValue: typed ?? Number(value.toPrecision(6)) };
 }
 
 /**
  * A level as the field writes it: σ to three decimals, map units to six significant digits, trailing zeros dropped, so
- * what was typed reads back as typed (ui's `formatValue` rounds for display: two decimals, three digits).
+ * what was typed reads back as typed (`levelText` rounds for display: two decimals, three digits).
  */
-export function levelField(unit: ValueUnit, value: number, stats: ValueStats): string {
+export function levelField(unit: LevelUnit, value: number, stats: ValueStats): string {
   const n = unit === 'sigma' ? Number(sigmaOf(value, stats).toFixed(3)) : Number(value.toPrecision(6));
   return String(n).replace('-', '−');
 }
@@ -98,7 +92,7 @@ export function volumeFacts(v: VolumeInfo): string {
 export class VolumeReprModel {
   readonly ref: Ref;
   readonly info: ReadonlyState<VolumeInfo | undefined>;
-  readonly unit: State<ValueUnit>;
+  readonly unit: State<LevelUnit>;
   readonly #params: ReadonlyState<Values | undefined>;
   /** A marker's drag: one transaction on the node's level from its first move to its release (one step). */
   #level: Transaction<unknown> | undefined;
@@ -250,7 +244,7 @@ export class VolumeReprModel {
 
   get otherUnit(): ReadonlyState<string> {
     return derive([this.level, this.info, this.unit], (value, v, unit) =>
-      value === undefined || !v ? '' : valueText(unit === 'sigma' ? 'absolute' : 'sigma', value, v.stats),
+      value === undefined || !v ? '' : levelText(unit === 'sigma' ? 'absolute' : 'sigma', value, v.stats),
     );
   }
 
@@ -416,7 +410,7 @@ export class DensityModel {
   /** The structure's streaming, committed ⊕ pending: an edit here shows at once, in every reader (plugin › Models). */
   readonly state: ReadonlyState<StreamingState | undefined>;
   readonly failure: ReadonlyState<string | undefined>;
-  readonly unit: State<ValueUnit>;
+  readonly unit: State<LevelUnit>;
   /** Each channel's form, made once and loaded in place (viewer › Volume › Density: the control under a drag stays). */
   readonly #forms = new Map<string, ParamsFormModel>();
   /** A marker's drag, by channel: one level transaction from its press to its release (one step). */
@@ -603,7 +597,7 @@ export class DensityModel {
   /** A channel's level in the other unit. */
   otherUnit(name: string): ReadonlyState<string> {
     return derive([this.#levelOf(name), this.unit], (l, unit) =>
-      l ? valueText(unit === 'sigma' ? 'absolute' : 'sigma', l.value, l.stats) : '',
+      l ? levelText(unit === 'sigma' ? 'absolute' : 'sigma', l.value, l.stats) : '',
     );
   }
 

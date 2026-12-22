@@ -89,7 +89,7 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | `when` and `check` may return `{ message, code, data? }`, carried as the outcome's `detail` on `blocked` and `invalid` | commands.md (Results and errors: `struct.command.needs-missing`, `struct.target.ambiguous`, `struct.command.confirm-required`) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
 | params form: an editor registry (type, format, provider) read by every form | commands, extensions | built (FORMS; the inspector, SCENE, binds it) |
-| a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | built in slice-0 (UI-NOW, `7466a572d`; `inlineHtml`); the hover label binds it in slice-1 (SEL) |
+| a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | **no**: a label's `html` line is shown as its text (`lineText`) |
 | params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Viewer/Scene` (the mock retired), `StateTree` | built (FORMS) |
 | params form: "N changed" and `Expandable` `meta` | visual-language B3; `Viewer/Settings` (the mock retired), `Selection` | built (FORMS) |
 | params form: a per-row changed mark and Use default | F-LOOK-2; `Viewer/Settings` (the mock retired), `Scene` | built (FORMS) |
@@ -122,7 +122,6 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | context menu: a title row; per-item picture and description | ux-principles (atom menu); `Viewer/Selection` (the mock retired), `Scene` | built in slice-2 (SELECTION: `title`, `picture`; a description is `disabled`'s reason only) |
 | `Choices` columns by width | `Viewer/Command menu` (the mock retired) | built (MENU) |
 | `ActionFooter`: a disabled reason, a tooltip, no apply action | `Viewer/Selection` (the mock retired), `Home`, `Settings` | built in slice-0 (UI-NOW, `7466a572d`) |
-| `SettingsView` meta and footer slots | `Viewer/Settings` (the mock retired) | built (SETTINGS) |
 | Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `MarkdownLinkState`, `hoverOnly`, `maxImageHeight`) |
 | `StepCard` slots (transition scrubber, audio bar) | views; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `step`, `footer`, `title: false`; the scrubber is the playback bar's, in `step`) |
 | `TimelineRow` actions slot | `Viewer/Sequence` | built (SEQ-BAND) |

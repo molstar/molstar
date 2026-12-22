@@ -12,8 +12,6 @@ export const DomHost: {
   queueMicrotask(fn: () => void): void;
   /** The page's frame. Without `requestAnimationFrame` (Node, a worker), a 16 ms timer. */
   requestAnimationFrame(fn: (time: number) => void): void;
-  /** Idle time. Without `requestIdleCallback`, a 1 ms timer. */
-  requestIdleCallback(fn: (deadline?: { timeRemaining(): number }) => void): void;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
   now(): number;
@@ -22,10 +20,6 @@ export const DomHost: {
   requestAnimationFrame: (fn) => {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fn);
     else setTimeout(() => fn(DomHost.now()), 16);
-  },
-  requestIdleCallback: (fn) => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 200 });
-    else setTimeout(fn, 1);
   },
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),

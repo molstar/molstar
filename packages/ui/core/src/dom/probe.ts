@@ -7,7 +7,7 @@
 import type { ViewScope } from './scope.js';
 
 /**
- * For tests and benches (dom §9): unset, nothing is wrapped or told (one branch a binding write and a render). Set
+ * For tests and benches (dom §8): unset, nothing is wrapped or told (one branch a binding write and a render). Set
  * before rendering:
  * - `on` is told every binding write and `watch` render with its scope (a test counts those in paused scopes);
  * - `run` runs each write and render (`fn`) with where it was made (`site`, a stack) and whether it is a binding's
