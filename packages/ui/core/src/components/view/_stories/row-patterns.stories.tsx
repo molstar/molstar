@@ -8,16 +8,16 @@
 
 import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { Heading, Note, page, story, ThemePair } from '../../_stories/support.js';
-import { Button } from '../../components/button/button.js';
-import { Pending } from '../../components/button/pending.js';
-import { Icon } from '../../components/icon/icon.js';
-import { installTooltips } from '../../components/tooltip/tooltip.js';
-import { Tree } from '../../components/tree/tree.js';
-import { type Child, For, onCleanup, Show } from '../../dom/index.js';
-import { state } from '../../state.js';
+import { Heading, Note, page, story, ThemePair } from '../../../_stories/support.js';
+import { Button } from '../../button/button.js';
+import { Pending } from '../../button/pending.js';
+import { Icon } from '../../icon/icon.js';
+import { installTooltips } from '../../tooltip/tooltip.js';
+import { Tree } from '../../tree/tree.js';
+import { type Child, For, onCleanup, Show } from '../../../dom/index.js';
+import { state } from '../../../state.js';
 import { ViewSplit } from '../view-split.js';
-import { ViewRow } from '../view-frame.js';
+import { ViewRow } from '../row.js';
 
 /** The row and part patterns every view shares (styles §8.4, §8.5): where a row's actions show, a view's split. */
 const meta: Meta = { title: 'Shell/Row patterns' };

@@ -1,5 +1,4 @@
 [
-  "commands/help-view.tsx -> shell/view-frame.tsx",
   "commands/invocation-model.ts -> forms/flat-fields.ts",
   "commands/invocation-state.ts -> forms/flat-fields.ts",
   "commands/manager.ts -> forms/flat-fields.ts",
@@ -45,18 +44,14 @@
   "components/params/params-search.ts -> commands/match.ts",
   "components/select/select.tsx -> selection/list-selection.ts",
   "components/table/table.tsx -> selection/list-selection.ts",
-  "components/tree/row.tsx -> shell/view-frame.tsx",
   "components/tree/tree.tsx -> selection/list-selection.ts",
   "components/virtual-list/virtual-list.tsx -> selection/list-selection.ts",
   "forms/params-form.ts -> commands/transactions.ts",
-  "history/history-view.tsx -> shell/view-frame.tsx",
   "icons.ts -> components/icon/_generated/lucide.ts",
-  "log/log-view.tsx -> shell/view-frame.tsx",
   "shell/band-view.tsx -> stage/corner-stack.tsx",
   "shell/band-view.tsx -> stage/hover-label.tsx",
   "shell/pane-label.tsx -> stage/stage-block.tsx",
   "shell/shell-model.ts -> stage/stage.tsx",
   "shell/shell-view.tsx -> stage/corner-stack.tsx",
-  "status/task-list.tsx -> shell/view-frame.tsx",
   "styles/measure.ts -> components/segmented/fits.ts"
 ]

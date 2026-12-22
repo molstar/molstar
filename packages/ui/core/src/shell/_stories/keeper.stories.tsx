@@ -14,7 +14,8 @@ import { domView } from '../../dom/index.js';
 import { keepLayout } from '../keep.js';
 import { SectionList } from '../section-list.js';
 import type { ShellModel, ShellViewContext, ShellViewDef } from '../shell-model.js';
-import { lazyView, ViewStack } from '../view-frame.js';
+import { lazyView } from '../view-frame.js';
+import { ViewStack } from '../../components/view/blocks.js';
 import { type DemoOptions, DemoShell } from './demo.js';
 
 /**

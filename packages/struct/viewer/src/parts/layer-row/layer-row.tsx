@@ -20,7 +20,7 @@ import { Popover } from '@molstar/ui/components/popover/popover';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
-import { ViewRow } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { classes } from './_generated/layer-row.module.css.js';
 import {
   type LayerItem,

@@ -12,13 +12,12 @@
 import { chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { ViewRow } from '../../view/row.js';
 import { styleText } from '../../../styles/registry.js';
 import '../../../styles/base.js';
 import { PlaybackBar } from '../playback.js';
 import { ReferenceStory } from '../bar-model.js';
-import type { PositionFormat } from '../timeline-model.js';
-import { Durationless, Timeline, type TimelineModel } from '../timeline-model.js';
+import { Durationless, type PositionFormat, Timeline, type TimelineModel } from '../timeline-model.js';
 import { TimelineRow } from '../timeline-row.js';
 
 // The playback parts within their boxes (playback §3, §4), read in a laid-out page: the components' own markup and CSS

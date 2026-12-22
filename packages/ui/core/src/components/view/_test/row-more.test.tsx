@@ -9,10 +9,10 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, render } from '../../../dom/index.js';
-import { RowMore } from '../../../shell/view-frame.js';
-import { installMenuPress } from '../context-menu.js';
-import { HoldMs, installMenuRoutes } from '../menu-routes.js';
-import { ContextMenus } from '../routes.js';
+import { RowMore } from '../row-more.js';
+import { installMenuPress } from '../../context-menu/context-menu.js';
+import { HoldMs, installMenuRoutes } from '../../context-menu/menu-routes.js';
+import { ContextMenus } from '../../context-menu/routes.js';
 
 interface Thing {
   readonly kind: string;

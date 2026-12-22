@@ -10,7 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
-import { fitSize } from './fit.js';
+import { fitSize } from '../components/view/fit.js';
 import { Badge, badgedLabel, changedProps } from './badge.js';
 import { columnFolded, foldedToHeader, foldIcon, foldPlace, foldsContainer, isFolded } from './folds.js';
 import {

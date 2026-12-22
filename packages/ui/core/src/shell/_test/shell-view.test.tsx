@@ -1118,7 +1118,7 @@ describe('ShellView: a view moved into a folded group after a restore', () => {
 
 describe('ShellView: a view’s footer', () => {
   it('moves under the body’s scroll, wherever the view writes it', async () => {
-    const { ViewFooter, ViewStack } = await import('../view-frame.js');
+    const { ViewFooter, ViewStack } = await import('../../components/view/blocks.js');
     const { domView } = await import('../../dom/index.js');
     const m = mountShell([
       probeView('form', {

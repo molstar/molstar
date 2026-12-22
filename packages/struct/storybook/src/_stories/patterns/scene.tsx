@@ -21,7 +21,7 @@ import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/t
 import { keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { type Child, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewEmpty, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import { optionsParams, optionsUnits, patternCommands } from './commands.js';
 import { lazyChildren, type PatternNode } from './data.js';
 import { openRowMenu, rowMenu } from './support.js';

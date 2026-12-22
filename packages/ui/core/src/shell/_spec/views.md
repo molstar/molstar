@@ -205,9 +205,9 @@ keeps its state (a canvas is not rebuilt).
   still laying out) must not fold a panel for good.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
-  (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by along the axis: a
-  side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows rather than
-  cuts), clamped as a resize.
+  (`fitSize`, `components/view/fit.ts`: the node put at its least for one read, plus the most anything in it is cut by
+  along the axis: a side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows
+  rather than cuts), clamped as a resize.
 
 ### 3.4 Windows
 
@@ -278,18 +278,18 @@ keeps its state (a canvas is not rebuilt).
 - **Modal** (`home: 'modal'`): centered over the whole shell on a scrim, at most 480 px wide, `role="dialog"`,
   `aria-modal="true"`; Tab stays in it (`trapTab`), the rest of the shell is `inert` (its layout wrapper, whatever is in
   it as it changes); Escape or ✕ close it. For a confirmation or a short task. Every layer closes by `close(ref)`.
-- **Busy** (`busy` prop, a `ShellBusy`): a scrim and one card holding the app (`role="alertdialog"`): the current
-  value's label, a progress bar (indeterminate without `progress`), Cancel while the current value has `cancel`
-  (pressed, that one's). Why: the card says one task; its Cancel must stop what it says, not the first task's. The rest
-  of the shell is inert; the focus goes to it (Cancel, else the card), stays in it, and goes back when it ends. The
-  scrim covers the shell, the card is centred on the main area (measured, again as it resizes). Why: the task draws
+- **Busy** (`busy` prop; `BusyOverlay`, `components/busy`): a scrim and one card holding the app (`role="alertdialog"`):
+  the current value's label, a progress bar (indeterminate without `progress`), Cancel while the current value has
+  `cancel` (pressed, that one's). Why: the card says one task; its Cancel must stop what it says, not the first task's.
+  The rest of the shell is inert; the focus goes to it (Cancel, else the card), stays in it, and goes back when it ends.
+  The scrim covers the shell, the card is centred on the main area (measured, again as it resizes). Why: the task draws
   there (a video's frames), and the panel that started it (Export's form) stays in sight beside it. The overlay is a
   compositing layer of its own (`will-change: transform`). Why: a GPU canvas under it (the stage's, drawing each frame
   of a video) is composited as its own layer, and the scrim and the card painted with the page went under it, the scene
   over the card.
-- **File drop** (`onDropFiles`): files dragged over the shell show one overlay (`labels.dropFiles`, and `dropFormats`
-  under it: what can be dropped); the cursor says copy; dropped, they go to `onDropFiles`, unless a view under the drop
-  took it (prevented its default). Without it, no overlay and no handling.
+- **File drop** (`onDropFiles`; `FileDrop`, `components/file-drop`): files dragged over the shell show one overlay
+  (`labels.dropFiles`, and `dropFormats` under it: what can be dropped); the cursor says copy; dropped, they go to
+  `onDropFiles`, unless a view under the drop took it (prevented its default). Without it, no overlay and no handling.
 - **No status slot**: the main area's chrome (status, chips, its toolbar) is the stage's (`stage/`), placed in the main
   area by the app.
 

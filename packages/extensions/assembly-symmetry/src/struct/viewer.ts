@@ -18,7 +18,8 @@ import { FormGroup } from '@molstar/ui/components/params/params-form';
 import { Select } from '@molstar/ui/components/select/select';
 import { domView, Match, Switch } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';
-import { SwitchRow, ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
+import { SwitchRow } from '@molstar/ui/components/view/switch-row';
+import { ViewEmpty, ViewError } from '@molstar/ui/components/view/blocks';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
 import {

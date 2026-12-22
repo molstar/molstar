@@ -16,7 +16,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import type { Child } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Docked, MockPage, Molecule, mocks, Place, Stage, View } from './support.js';
 

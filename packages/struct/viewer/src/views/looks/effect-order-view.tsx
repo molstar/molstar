@@ -17,7 +17,7 @@ import type { ParamEditor } from '@molstar/ui/components/params/params-editors';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { For, uniqueId } from '@molstar/ui/dom';
-import { ViewRow } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { EffectOrderModel } from './effect-order.js';
 
 /** The row's control (an editor on its value column) and the list it opens: one pair per drawn form. */

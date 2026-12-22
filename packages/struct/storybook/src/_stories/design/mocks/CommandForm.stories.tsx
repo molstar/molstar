@@ -18,7 +18,7 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { type Child, onCleanup } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { ConciseFold, MockPage, mocks, Place } from './support.js';
 

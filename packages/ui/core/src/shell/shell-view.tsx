@@ -34,7 +34,8 @@ import { followPlacements, Region, MaximizedHost, OverHost } from './region-view
 import { MainCorner, Rail } from './rail-view.js';
 import { WindowsLayer } from './windows-view.js';
 import { CardHost, columnWidth, PageHost, ModalHost } from './layer-hosts.js';
-import { BusyOverlay, FileDrop } from './shell-overlays.js';
+import { type Busy, BusyOverlay } from '../components/busy/busy.js';
+import { FileDrop } from '../components/file-drop/file-drop.js';
 import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
 import { handleMenus } from './handle-menu.js';
@@ -48,16 +49,6 @@ import { BandsLayer, followBands } from './band-view.js';
 // the folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands)
 export { FoldedBands } from './band-view.js';
 import type { CornerPart } from '../stage/corner-stack.js';
-
-/**
- * What holds the app (shell §3.6, busy): a label, a progress 0–1 (none: indeterminate), a cancel. The overlay shows the
- * current value: a task replacing another changes its label, its progress and its Cancel (shown while it has one).
- */
-export interface ShellBusy {
-  readonly label: string;
-  readonly progress?: number;
-  cancel?(): void;
-}
 
 export interface ShellViewProps {
   readonly shell: ShellModel;
@@ -78,7 +69,7 @@ export interface ShellViewProps {
    */
   readonly bandCorner?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>;
   /** While set, a scrim and its card hold the app. */
-  readonly busy?: ReadonlyState<ShellBusy | undefined>;
+  readonly busy?: ReadonlyState<Busy | undefined>;
   /** Files dropped anywhere on the shell; without it, no drop overlay (it says `labels.dropFiles`). */
   readonly onDropFiles?: (files: File[]) => void;
   /** What can be dropped, a hint under the overlay's words (a list of formats). */

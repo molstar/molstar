@@ -13,7 +13,7 @@ import '../../../styles/base.js';
 import { focusRing, nextFrame } from '../../../_test/focus-ring.js';
 import { render } from '../../../dom/index.js';
 import { ListSelection } from '../../../selection/list-selection.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
 import { VirtualList } from '../virtual-list.js';

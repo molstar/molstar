@@ -21,16 +21,9 @@ import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { type Child, domView, For, onCleanup } from '../../dom/index.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { ShellModel, type ShellViewDef, type ViewPlacement } from '../shell-model.js';
-import {
-  ViewEmpty,
-  ViewError,
-  ViewFooter,
-  ViewFrame,
-  ViewHeading,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '../view-frame.js';
+import { ViewEmpty, ViewError, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../../components/view/blocks.js';
+import { ViewFrame } from '../view-frame.js';
+import { ViewRow } from '../../components/view/row.js';
 import { viewMenu } from '../view-menu.js';
 
 /**

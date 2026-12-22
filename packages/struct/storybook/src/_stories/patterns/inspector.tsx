@@ -29,7 +29,8 @@ import { ColorTile, Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import { AllThemes, AllTypes, density, ReprTypes, Themes } from './data.js';
 
 /** A block with no label of its own (a strip under its caption) on the text column: `.msui-block` (styles §8.2). */

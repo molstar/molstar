@@ -18,7 +18,7 @@ import { flush } from '../../dom/index.js';
 import { dockBoxes } from '../dock-read.js';
 import { dockTargets } from '../dock-targets.js';
 import type { ShellOptions } from '../shell-model.js';
-import type { ShellBusy } from '../shell-view.js';
+import type { Busy } from '../../components/busy/busy.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
 let m: Mounted | undefined;
@@ -37,7 +37,7 @@ afterEach(() => {
   m = undefined;
 });
 
-function mount(options: ShellOptions = {}, busy?: State<ShellBusy | undefined>) {
+function mount(options: ShellOptions = {}, busy?: State<Busy | undefined>) {
   m = mountShell(
     [probeView('files', { home: 'left' }), probeView('properties'), probeView('outline'), probeView('notes')],
     { moves: 'all', sizes: { left: 200, right: 220, bottom: 120 }, ...options },
@@ -87,7 +87,7 @@ describe('drag targets in over', () => {
 
 describe('the busy card in over', () => {
   it('is centred on the free rectangle (placed by its edges in the overlay)', async () => {
-    const busy = new State<ShellBusy | undefined>(undefined);
+    const busy = new State<Busy | undefined>(undefined);
     const m = mount({ docking: 'over' }, busy);
     busy.set({ label: 'Loading' });
     flush();

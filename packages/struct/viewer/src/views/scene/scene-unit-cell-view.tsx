@@ -16,7 +16,7 @@ import { derive, State } from '@molstar/core/reactive';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { Ref, SceneNodeParams, StructResult } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext } from '../../spec.js';
 

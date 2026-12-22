@@ -12,7 +12,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { For } from '@molstar/ui/dom';
-import { ViewEmpty } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty } from '@molstar/ui/components/view/blocks';
 import { HeaderEye, ReprInspector } from './inspector.js';
 import { type PatternScene, SceneToolbar, SceneTree } from './scene.js';
 import { DefaultWidth, Docked, View } from './support.js';

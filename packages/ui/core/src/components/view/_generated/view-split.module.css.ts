@@ -6,17 +6,17 @@
 
 // Generated from view-split.module.css by scripts/css.mjs; do not edit.
 
-import { defineStyles } from '../../styles/registry.js';
+import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
-  'bottom': 'msui-shell-view-split-bottom',
-  'divider': 'msui-shell-view-split-divider',
-  'split': 'msui-shell-view-split-split',
-  'top': 'msui-shell-view-split-top',
+  'bottom': 'msui-view-view-split-bottom',
+  'divider': 'msui-view-view-split-divider',
+  'split': 'msui-view-view-split-split',
+  'top': 'msui-view-view-split-top',
 } as const;
 
-defineStyles('shell/view-split.module.css', `@layer msui.components {
-.msui-shell-view-split-split {
+defineStyles('components/view/view-split.module.css', `@layer msui.components {
+.msui-view-view-split-split {
   flex-direction: column;
   flex: 1 1 0;
   min-width: 0;
@@ -24,7 +24,7 @@ defineStyles('shell/view-split.module.css', `@layer msui.components {
   display: flex;
 }
 
-.msui-shell-view-split-top, .msui-shell-view-split-bottom {
+.msui-view-view-split-top, .msui-view-view-split-bottom {
   min-width: 0;
   min-height: 0;
   flex-direction: column;
@@ -36,7 +36,7 @@ defineStyles('shell/view-split.module.css', `@layer msui.components {
   container-type: size;
 }
 
-.msui-shell-view-split-divider {
+.msui-view-view-split-divider {
   height: 0;
   margin-inline: calc(-1 * var(--msui-view-pad, 0px));
   border-top: 1px solid var(--msui-shell-line, var(--msui-line));

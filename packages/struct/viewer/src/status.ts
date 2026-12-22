@@ -12,7 +12,7 @@
 // What holds the app (a task that holds it: an export, an alignment) is the busy overlay's (F-SHELL-12).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ShellBusy } from '@molstar/ui/shell/shell-view';
+import type { Busy } from '@molstar/ui/components/busy/busy';
 import { StatusModel, type StatusTask, type StatusTimers } from '@molstar/ui/status/status-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { gestureWords } from './gesture-words.js';
@@ -160,7 +160,7 @@ export function followMessageSeconds(plugin: StructPlugin, status: StatusModel):
 export function statusBridge(
   plugin: StructPlugin,
   options: StatusBridgeOptions = {},
-): { status: StatusModel; busy: ReadonlyState<ShellBusy | undefined>; dispose(): void } {
+): { status: StatusModel; busy: ReadonlyState<Busy | undefined>; dispose(): void } {
   const timers = options.timers ?? {
     setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
     clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
@@ -338,7 +338,7 @@ export function statusBridge(
     }
   });
   const heldShown = held.subscribe(() => mirror());
-  const busy = derive([tasks.list, held], (list, id): ShellBusy | undefined => {
+  const busy = derive([tasks.list, held], (list, id): Busy | undefined => {
     if (id === undefined) return undefined;
     // a holding task that ended while another runs: the overlay follows the one running now
     const t = list.find((x) => x.id === id) ?? list.find((x) => x.holds && !x.parent);

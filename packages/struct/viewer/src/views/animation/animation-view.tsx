@@ -15,7 +15,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView, Show } from '@molstar/ui/dom';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { Choice } from '../field-row.js';

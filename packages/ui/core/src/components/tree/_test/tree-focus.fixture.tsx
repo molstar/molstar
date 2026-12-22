@@ -16,7 +16,7 @@ import { domView, render } from '../../../dom/index.js';
 import { ShellModel } from '../../../shell/shell-model.js';
 import { ShellView } from '../../../shell/shell-view.js';
 import { ListSelection } from '../../../selection/list-selection.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
 import { openContextMenu } from '../../context-menu/context-menu.js';

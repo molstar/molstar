@@ -20,7 +20,8 @@ import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Docked, Hint, MockPage, Molecule, mocks, Place, Stage, View } from './support.js';
 

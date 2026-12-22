@@ -19,7 +19,8 @@ import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
 import { type Child, For, onCleanup, rovingOptions, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
 import { ParticleFrameWord, particleTimeline } from './particle-frames.js';

@@ -12,6 +12,7 @@ import { derive } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
 import { filePickerAccept } from '@molstar/core/util/browser';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Switch } from '../switch/switch.js';
 import { type Child, dropTarget, on, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../color/color-picker.js';
@@ -259,19 +260,7 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
 
 export function Toggle(props: { binding: FieldBinding<boolean>; labelId?: string }) {
   const { binding } = props;
-  const el = (
-    <button
-      type="button"
-      role="switch"
-      class={classes.switch}
-      aria-labelledby={props.labelId}
-      onClick={() => binding.set(!binding.value.value)}
-    >
-      <span class={classes.knob} />
-    </button>
-  ) as HTMLElement;
-  watch([binding.value], () => setAttr(el, 'aria-checked', String(!!binding.value.value)));
-  return el;
+  return <Switch on={binding.value} onChange={(on) => binding.set(on)} aria-labelledby={props.labelId} />;
 }
 
 /** The keys that move a slider (a keyboard drag: begun at the first, committed at its key's release). */

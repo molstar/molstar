@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
-import { ViewStack } from '../../../shell/view-frame.js';
+import { ViewStack } from '../../view/blocks.js';
 import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { Expandable } from '../../expandable/expandable.js';
 import { ActionFooter } from '../../action-footer/action-footer.js';
@@ -56,7 +56,7 @@ describe('a section’s body is one inset', () => {
 
   it('a stack and a section’s body pad a strip by the forms’ inset', () => {
     const removes = [
-      'shell/_generated/view.module.css.ts',
+      'components/view/_generated/blocks.module.css.ts',
       'components/expandable/_generated/expandable.module.css.ts',
     ].map((file) => applyGeneratedSheet(path.resolve(import.meta.dirname, '../../..', file)));
     try {
@@ -78,7 +78,7 @@ describe('a section’s body is one inset', () => {
         box,
       );
       flush();
-      const stack = box.querySelector('[class*="shell-view-stack"]')!;
+      const stack = box.querySelector('[class*="view-blocks-stack"]')!;
       const body = box.querySelector('[class*="expandable-body"]')!;
       expect(padding(strip(stack))).toBe('var(--msui-inner)');
       expect(padding(strip(body))).toBe('var(--msui-inner)');

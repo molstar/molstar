@@ -23,16 +23,11 @@ import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewSplit } from '@molstar/ui/shell/view-split';
-import {
-  PinnedHeader,
-  RowMore,
-  ViewEmpty,
-  ViewError,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '@molstar/ui/shell/view-frame';
+import { ViewSplit } from '@molstar/ui/components/view/view-split';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { RowMore } from '@molstar/ui/components/view/row-more';
+import { ViewEmpty, ViewError, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StateNode } from '@molstar/struct-plugin/default';
 import type { StructViewContext } from '../../spec.js';

@@ -11,7 +11,7 @@ import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import { Select } from '../components/select/select.js';
 import { announce, type Child, For, follow, requireScope, Show, timeout } from '../dom/index.js';
-import { ViewEmpty, ViewHeading, ViewStack } from '../shell/view-frame.js';
+import { ViewEmpty, ViewHeading, ViewStack } from '../components/view/blocks.js';
 import { classes } from './_generated/help-view.module.css.js';
 import { chordFromEvent, chordId, chordKeys, type KeyChord } from '../keys/keys.js';
 import type { InputBinding, InputBindingGroup, InputBindingTable, KeyArea, KeysModel } from './keys-model.js';

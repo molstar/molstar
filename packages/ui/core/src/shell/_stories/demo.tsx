@@ -29,9 +29,11 @@ import { StatusModel } from '../../status/status-model.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { PaneLabel } from '../pane-label.js';
 import { type PanePort, ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
-import { type ShellBusy, ShellView } from '../shell-view.js';
+import type { Busy } from '../../components/busy/busy.js';
+import { ShellView } from '../shell-view.js';
 import { SectionList } from '../section-list.js';
-import { ViewEmpty, ViewFooter, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '../view-frame.js';
+import { ViewEmpty, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../../components/view/blocks.js';
+import { ViewRow } from '../../components/view/row.js';
 import { StandInBackground } from '../../_stories/support.js';
 
 // Generic views for the shell's stories: what an app (or an extension) contributes, written only with the view
@@ -526,7 +528,7 @@ function stageViews(
 export interface DemoOptions extends ShellOptions {
   /** Called with the shell once its views are registered (to put it in a state). */
   setup?(shell: ShellModel): void;
-  busy?: ReadonlyState<ShellBusy | undefined>;
+  busy?: ReadonlyState<Busy | undefined>;
   width?: string;
   height?: string;
   /** The stage starts empty (the glass mark) until files are dropped. */

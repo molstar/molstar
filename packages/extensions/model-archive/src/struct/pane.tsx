@@ -20,7 +20,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { Row } from '@molstar/ui/components/params/extra-controls';
 import { Select } from '@molstar/ui/components/select/select';
 import { bind, domView, Match, Show, Switch } from '@molstar/ui/dom';
-import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewError } from '@molstar/ui/components/view/blocks';
 import type { Ref, StructPlugin, Target } from '@molstar/struct-plugin';
 import { engineLook, markTonesOf } from '@molstar/struct-plugin/features/canvas/look';
 import type { StructViewContext } from '@molstar/struct-viewer';

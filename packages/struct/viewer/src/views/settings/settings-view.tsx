@@ -22,7 +22,9 @@ import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, flush, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { SwitchRow, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { SwitchRow } from '@molstar/ui/components/view/switch-row';
+import { ViewEmpty, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import type { StructViewContext } from '../../spec.js';

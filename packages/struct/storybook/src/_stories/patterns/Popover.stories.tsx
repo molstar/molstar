@@ -17,7 +17,7 @@ import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { optionsParams, optionsUnits } from './commands.js';
 import { Docked, Page, Place, pattern, View } from './support.js';
 

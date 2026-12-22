@@ -9,7 +9,7 @@
 import { derive } from '@molstar/core/reactive';
 import { isMenuKey } from '../../keys/keys.js';
 import { deepActiveElement } from '../../dom/index.js';
-import { ViewRow } from '../../shell/view-frame.js';
+import { ViewRow } from '../view/row.js';
 import { held } from '../../state.js';
 import type { ContextMenuItem } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';

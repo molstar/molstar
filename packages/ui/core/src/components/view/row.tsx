@@ -1,0 +1,96 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import type { Child, ElementProps, MaybeReactive } from '../../dom/index.js';
+import { Icon, type IconRef } from '../icon/icon.js';
+import { classes } from './_generated/row.module.css.js';
+
+/**
+ * A list or tree row (styles §8.5): an icon slot (kept when empty), the label, then a muted description on the same line,
+ * what trails (a count, an action). Its label and description fade where they are cut off, and the row carries the
+ * shell's side tooltip: while either is cut off, a card beside the view shows both whole (`data-tip-row`, from a pointer
+ * over the text or the keyboard's focus on the row). `level` indents it a step per level (a tree: `--msui-tree-indent`).
+ * `size: 'lg'` is a list's expanded view: a picture and two lines.
+ */
+export function ViewRow(
+  props: {
+    icon?: IconRef | Child;
+    label: MaybeReactive<string>;
+    description?: MaybeReactive<string>;
+    trailing?: Child;
+    /**
+     * Content of the host's own in place of the label and description (a playback row in a tree): it fills the text
+     * column and shrinks with it, its own sides the row's; `label` still names the row for a reader.
+     */
+    content?: Child;
+    /**
+     * No icon slot (`.msui-row-plain`): a list of facts, its text on the column; a list of things keeps the slot. A state
+     * switches it in place (`data-plain`: a list whose compact view has no icons, its expanded view a picture).
+     */
+    plain?: boolean | ReadonlyState<boolean>;
+    /**
+     * `md` (default): one line, a row high (24). `lg`: a list's expanded view (styles §8.5), two rows high (48): a media
+     * slot (64 × 44, a picture at its aspect, clipped to the small radius; kept when empty) in place of the icon slot,
+     * the label over the description, each one line; what trails centred on the trailing column. A state switches it in
+     * place (a list's view switch: no row is made again, the focus stays).
+     */
+    size?: MaybeReactive<'md' | 'lg'>;
+    level?: number;
+    class?: string;
+  } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children'>,
+) {
+  const { icon, label, description, trailing, content, plain, size, level, class: cls, ...rest } = props;
+  const fixedPlain = plain === true;
+  const base = fixedPlain ? `msui-row msui-row-plain ${classes.row}` : `msui-row ${classes.row}`;
+  return (
+    <div
+      {...rest}
+      class={cls ? `${base} ${cls}` : base}
+      data-tip-row=""
+      data-size={size === 'md' ? undefined : size}
+      data-plain={typeof plain === 'object' ? derive(plain, (p) => (p ? '' : undefined)) : undefined}
+      style={level ? `--msui-level: ${level}` : undefined}
+    >
+      {fixedPlain ? null : (
+        <span class="msui-slot">{typeof icon === 'string' ? <Icon name={icon as IconRef} /> : (icon ?? null)}</span>
+      )}
+      {content !== undefined ? (
+        <span class={classes.rowContent} aria-label={label}>
+          {content}
+        </span>
+      ) : (
+        <span class={classes.rowText}>
+          <span class={classes.rowLabel} data-tip-part="">
+            {label}
+          </span>
+          {description !== undefined ? (
+            <span class={classes.rowDescription} data-tip-part="">
+              {description}
+            </span>
+          ) : null}
+        </span>
+      )}
+      {trailing !== undefined ? <span class={classes.rowTrailing}>{trailing}</span> : null}
+    </div>
+  );
+}
+
+/**
+ * A row's own options unfolded under it (styles §8.5, the row pattern): a well a form level in from the row's start
+ * (under its icon), its content at the normal inner padding; a form in it keeps its section's value column (its box at
+ * the section's edge, its labels a level in), so options and the section's forms read as one form. Opened by the row's
+ * options toggle (pressed while open); mirrored right to left (logical sides).
+ */
+export function RowOptions(props: { children: Child; label?: string; id?: string }) {
+  return (
+    <div class={classes.rowOptions} role="group" aria-label={props.label} id={props.id} data-row-options="">
+      {props.children}
+    </div>
+  );
+}

@@ -14,7 +14,8 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView, Show } from '@molstar/ui/dom';
-import { ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { ZenodoSectionModel } from './section-model.js';
 

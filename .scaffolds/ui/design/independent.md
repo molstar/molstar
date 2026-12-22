@@ -142,3 +142,4 @@ Written by the lanes that build it.
 |---|---|
 | Every part alone, no app inside | design-only: the package's `AGENTS.md` states the rule |
 | Layers, one way | design-only: the package's `AGENTS.md` states the rule, `scripts/workspace/ui-layers.mjs` holds the table |
+| What a view is composed of stands without a shell | styles §8.5 |

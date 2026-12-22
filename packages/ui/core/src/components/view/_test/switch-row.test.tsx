@@ -8,9 +8,9 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { flush, render } from '../../dom/index.js';
-import { state } from '../../state.js';
-import { SwitchRow } from '../view-frame.js';
+import { flush, render } from '../../../dom/index.js';
+import { state } from '../../../state.js';
+import { SwitchRow } from '../switch-row.js';
 
 // A switch row's `onChange` is the row's own, typed `(on: boolean) => void`: the state the press asks for, never the
 // element's event handler.

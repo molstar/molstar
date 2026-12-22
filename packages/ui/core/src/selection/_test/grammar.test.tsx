@@ -17,7 +17,7 @@ import { OptionList, type SelectOption } from '../../components/select/select.js
 import { selectionOfOne, Tree } from '../../components/tree/tree.js';
 import { VirtualList } from '../../components/virtual-list/virtual-list.js';
 import { DomHost, flush, render } from '../../dom/index.js';
-import { ViewRow } from '../../shell/view-frame.js';
+import { ViewRow } from '../../components/view/row.js';
 import { state } from '../../state.js';
 import { ListSelection, type SelectionPort } from '../list-selection.js';
 import { type GrammarList, grammarCases, heard, type MountedList, type MountOptions } from './grammar-table.js';

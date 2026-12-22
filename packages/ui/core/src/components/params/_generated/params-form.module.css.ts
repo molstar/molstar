@@ -33,7 +33,6 @@ export const classes = {
   'itemAction': 'msui-params-params-form-itemAction',
   'itemLabel': 'msui-params-params-form-itemLabel',
   'itemRow': 'msui-params-params-form-itemRow',
-  'knob': 'msui-params-params-form-knob',
   'label': 'msui-params-params-form-label',
   'labelText': 'msui-params-params-form-labelText',
   'meta': 'msui-params-params-form-meta',
@@ -49,7 +48,6 @@ export const classes = {
   'rowEnd': 'msui-params-params-form-rowEnd',
   'slider': 'msui-params-params-form-slider',
   'swatch': 'msui-params-params-form-swatch',
-  'switch': 'msui-params-params-form-switch',
   'textarea': 'msui-params-params-form-textarea',
   'unit': 'msui-params-params-form-unit',
 } as const;
@@ -314,42 +312,6 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   }
 }
 
-.msui-params-params-form-switch {
-  width: 28px;
-  height: 16px;
-  background: var(--msui-control-active);
-  box-shadow: inset 0 0 0 1px var(--msui-field-edge);
-  border-radius: 8px;
-  flex: none;
-  margin-inline-start: var(--msui-control-inset);
-  position: relative;
-
-  &[aria-checked="true"] {
-    background: var(--msui-text-muted);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: 2px;
-  }
-}
-
-.msui-params-params-form-knob {
-  background: var(--msui-bg);
-  width: 12px;
-  height: 12px;
-  transition: transform var(--msui-motion-fast) var(--msui-ease);
-  border-radius: 50%;
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  box-shadow: 0 1px 1px #0000001f;
-
-  [aria-checked="true"] > & {
-    transform: translateX(12px);
-  }
-}
-
 .msui-params-params-form-swatch {
   border-radius: var(--msui-radius-sm);
   width: 12px;
@@ -416,7 +378,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
   }
 }
 
-.msui-params-params-form-switch ~ .msui-params-params-form-expand {
+[role="switch"] ~ .msui-params-params-form-expand {
   margin-inline-start: auto;
 }
 
@@ -582,7 +544,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
       margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
     }
 
-    &:has( > .msui-params-params-form-control > .msui-params-params-form-switch) {
+    &:has( > .msui-params-params-form-control > [role="switch"]) {
       grid-template-columns: minmax(0, 1fr) auto;
 
       & > .msui-params-params-form-control {

@@ -8,20 +8,20 @@
  */
 
 // `ViewRow`'s sizes (styles §8.5): compact (md, one line) and expanded (lg, a picture and two lines). jsdom lays nothing
-// out, so the layout is read from the generated CSS's text, as `view-css.test.ts` does.
+// out, so the layout is read from the generated CSS's text, as `row-css.test.ts` does.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterAll, describe, expect, it } from 'vitest';
-import { Button } from '../../components/button/button.js';
-import { Icon } from '../../components/icon/icon.js';
-import { flush, render } from '../../dom/index.js';
-import { applyGeneratedSheet } from '../../testing/sheet.js';
-import { ViewRow } from '../view-frame.js';
+import { Button } from '../../button/button.js';
+import { Icon } from '../../icon/icon.js';
+import { flush, render } from '../../../dom/index.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
+import { ViewRow } from '../row.js';
 
-const viewModule = path.resolve(import.meta.dirname, '..', '_generated', 'view.module.css.ts');
-const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'view.module.css.ts'), 'utf8');
+const viewModule = path.resolve(import.meta.dirname, '..', '_generated', 'row.module.css.ts');
+const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'row.module.css.ts'), 'utf8');
 const block = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   return at < 0 ? '' : css.slice(at, css.indexOf('\n}', at));
@@ -62,10 +62,10 @@ describe('ViewRow sizes (styles §8.5)', () => {
     const parts = [...row.querySelectorAll('[data-tip-part]')].map((p) => p.textContent);
     expect(parts).toEqual(['2. The contact site', '#contact site · The pocket']);
     // The text column stacks its parts (two lines) and each stays one line, cut and faded, not wrapped.
-    const lg = block('.msui-shell-view-row[data-size="lg"]');
+    const lg = block('.msui-view-row-row[data-size="lg"]');
     expect(lg).toContain('height: calc(2 * var(--msui-row))');
-    expect(lg).toMatch(/\.msui-shell-view-rowText \{[^}]*flex-direction: column/);
-    expect(block('.msui-shell-view-rowText')).toContain('white-space: nowrap');
+    expect(lg).toMatch(/\.msui-view-row-rowText \{[^}]*flex-direction: column/);
+    expect(block('.msui-view-row-rowText')).toContain('white-space: nowrap');
     dispose();
   });
 
@@ -74,7 +74,7 @@ describe('ViewRow sizes (styles §8.5)', () => {
     const slot = row.querySelector('.msui-slot');
     expect(slot).not.toBeNull();
     expect(slot!.childNodes.length).toBe(0);
-    const lg = block('.msui-shell-view-row[data-size="lg"]');
+    const lg = block('.msui-view-row-row[data-size="lg"]');
     expect(lg).toContain('--msui-row-media-width: calc(16 * var(--msui-unit))');
     expect(lg).toContain('--msui-row-media-height: calc(11 * var(--msui-unit))');
     expect(lg).toContain('grid-template-columns: var(--msui-row-media-width) minmax(0, 1fr) auto');
@@ -84,12 +84,12 @@ describe('ViewRow sizes (styles §8.5)', () => {
 
   it('lg actions follow the row rule: the trailing column is the same, and nothing in lg changes when they show', () => {
     const { row, dispose } = mount(() => <ViewRow size="lg" label="4. A step" trailing={more()} />);
-    const trailing = row.querySelector('.msui-shell-view-rowTrailing');
+    const trailing = row.querySelector('.msui-view-row-rowTrailing');
     expect(trailing?.querySelector('button')).not.toBeNull();
     expect(css).toMatch(
-      /\.msui-shell-view-row\[role="treeitem"\] \.msui-shell-view-rowTrailing :is\(button, \[role="button"\]\):not\(\[data-row-state\][^{]*\) \{\s*opacity: 0/,
+      /\.msui-view-row-row\[role="treeitem"\] \.msui-view-row-rowTrailing :is\(button, \[role="button"\]\):not\(\[data-row-state\][^{]*\) \{\s*opacity: 0/,
     );
-    expect(block('.msui-shell-view-row[data-size="lg"]')).not.toContain('opacity');
+    expect(block('.msui-view-row-row[data-size="lg"]')).not.toContain('opacity');
     dispose();
   });
 
@@ -132,7 +132,7 @@ describe('ViewRow sizes (styles §8.5)', () => {
     action.setAttribute('aria-expanded', 'true');
     expect(getComputedStyle(action).opacity).toBe('1');
     // always on a coarse pointer: jsdom cannot match the media, so the rule's text holds it
-    const at = css.indexOf('.msui-shell-view-row[role="treeitem"] .msui-shell-view-rowTrailing :is(button');
+    const at = css.indexOf('.msui-view-row-row[role="treeitem"] .msui-view-row-rowTrailing :is(button');
     const rule = css.slice(at, css.indexOf('\n}\n', at));
     expect(rule).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*opacity: 1/);
     dispose();

@@ -18,7 +18,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';
-import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
 import { AnimationModel, type AnimationPorts } from './animation-model.js';
 import { VideoExportId } from './types.js';
 

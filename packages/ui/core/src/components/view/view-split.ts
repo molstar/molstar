@@ -5,10 +5,10 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { drag, effect, observeResize, on, setAttr } from '../dom/index.js';
+import { drag, effect, observeResize, on, setAttr } from '../../dom/index.js';
 import { classes } from './_generated/view-split.module.css.js';
 
-// A module of its own (not `view-frame`): only a view that splits loads it, so an app's start does not carry it.
+// A module of its own: only a view that splits loads it, so an app's start does not carry it.
 
 /** A key press's step (px), and with Shift. */
 const Step = 16;

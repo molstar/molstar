@@ -13,7 +13,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { chordFromEvent, chordId, formatChord } from '@molstar/ui/keys/keys';
 import { type Child, domView, effect, For, frames, observeResize, Show, watch } from '@molstar/ui/dom';
-import { ViewEmpty, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import type { Signature } from '../language/completion.js';
 import { type Dialect, DialectNames, Dialects } from '../language/ir.js';
 import { dialectPrefix } from '../language/script.js';

@@ -375,9 +375,9 @@ What enters and leaves the UI, one vocabulary (tokens `--msui-enter`, `--msui-ex
 
 ## 8. Shell
 
-The shell's sizes and how a view's content is composed (`shell/shell.module.css`, `shell/view.module.css`,
-`shell/view-frame.tsx`); the shell's behaviour is its own spec (`shell/_spec/README.md`). Why: views from different apps
-and extensions, docked or in a window, line up as one UI only if none sets its own padding, gaps or type.
+The shell's sizes and how a view's content is composed (`shell/shell.module.css`, `shell/view-frame.tsx`,
+`components/view/`); the shell's behaviour is its own spec (`shell/_spec/README.md`). Why: views from different apps and
+extensions, docked or in a window, line up as one UI only if none sets its own padding, gaps or type.
 
 ### 8.1 Sizes
 
@@ -466,26 +466,26 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
   says it twice and costs a line. The forms apply it, and a view of several forms to each.
 - **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
-  layers, the state tree, a list of notes) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's
-  start); any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's
-  share, half by default: each part's share its grow factor over a zero basis, each scrolling inside its part, a size
-  container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven rows), so what a
-  part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel keeps the ratio;
-  the divider the footer's hairline across the view's width with a hit area, the part under it a step below it, a
-  focusable `separator` (its value, least and most in percent, said from the start) moved by drag, ArrowUp/ArrowDown (16
-  px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as it resizes; a panel
-  shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a gesture (`onResize`)
-  for the app to keep. Where it was let go it stays: a release that comes as a cancel (a capture lost) is kept as one,
-  and a resize before the app's keep comes back shows the share let go (the author: "trying to resize the inspect panel
-  often snaps back"). Each part's clip box takes the panel's end padding (`--msui-scroll-edge`), so a list's bar at the
-  panel's edge is not cut off (the author: "scene tree is missing slider"); a list that fills a panel (`ScrollArea`'s
-  `edge`) keeps its bar shown while it overflows. Why: the author, "maybe add border between the scene tree and
-  inspect?", "the log we should show together with history"; neither list fits its content; a tree that hugged its rows
-  moved the inspector under it as rows folded (the author: "i would like to ratio between the tree and inspect to stay
-  the same so it the ui doesn't move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to
-  scroll when the parts under it leave less), the room left under the last part; `ViewPart fill`
-  (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list of a few rows filling its
-  part left an empty band over its editor (a list of notes).
+  layers, the state tree, a list of notes) are a `ViewSplit` (`components/view/view-split.ts`, a module of its own, off
+  an app's start); any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the
+  lower part's share, half by default: each part's share its grow factor over a zero basis, each scrolling inside its
+  part, a size container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven
+  rows), so what a part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel
+  keeps the ratio; the divider the footer's hairline across the view's width with a hit area, the part under it a step
+  below it, a focusable `separator` (its value, least and most in percent, said from the start) moved by drag,
+  ArrowUp/ArrowDown (16 px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as
+  it resizes; a panel shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a
+  gesture (`onResize`) for the app to keep. Where it was let go it stays: a release that comes as a cancel (a capture
+  lost) is kept as one, and a resize before the app's keep comes back shows the share let go (the author: "trying to
+  resize the inspect panel often snaps back"). Each part's clip box takes the panel's end padding
+  (`--msui-scroll-edge`), so a list's bar at the panel's edge is not cut off (the author: "scene tree is missing
+  slider"); a list that fills a panel (`ScrollArea`'s `edge`) keeps its bar shown while it overflows. Why: the author,
+  "maybe add border between the scene tree and inspect?", "the log we should show together with history"; neither list
+  fits its content; a tree that hugged its rows moved the inspector under it as rows folded (the author: "i would like
+  to ratio between the tree and inspect to stay the same so it the ui doesn't move"). **A part is as tall as its
+  content** (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the
+  last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list
+  of a few rows filling its part left an empty band over its editor (a list of notes).
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
@@ -499,11 +499,13 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 
 ### 8.5 Primitives
 
-`shell/view-frame.tsx`, so a view (an extension's too) composes these and sets no padding, gap or type of its own:
+A view (an extension's too) composes these and sets no padding, gap or type of its own:
 
-- `ViewFrame` (header and body; `viewBody`), `ViewStack` (a run of blocks, `gap` `blocks` or `sections`), `ViewToolbar`,
-  `ViewEmpty`, `ViewError`, `ViewFooter`, `ViewHeading`, `ViewRow`, and `SectionList` (`shell/section-list.tsx`: a
-  slot's sections as `Expandable`s).
+- `components/view/`, each file taken alone and none knowing a shell: `ViewStack` (a run of blocks, `gap` `blocks` or
+  `sections`), `ViewToolbar`, `ViewEmpty`, `ViewError`, `ViewPart`, `ViewFooter`, `ViewHeading` (`blocks.tsx`),
+  `PinnedHeader`, `ViewSplit`, `ViewRow` and `RowOptions` (`row.tsx`), `SwitchRow`, `RowMore`. Around them the shell's
+  `ViewFrame` (header and body; `viewBody`) and `SectionList` (`shell/section-list.tsx`: a slot's sections as
+  `Expandable`s). Why apart: a list or a log outside a shell needs a row and an empty line, not a shell.
 - **A row** (`ViewRow`): the `.msui-row` columns (a slot kept when empty, the text, what trails), `level` indenting a
   slot per level; its text one line, the label then a muted description, each fading where it is cut off, the label
   keeping its width first. It carries the side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut
@@ -705,7 +707,7 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   tokens), never its position, size or transform. Why: a menu sent to the body to escape the transform was on its anchor
   but at the page's size, larger than the app around it.
 - **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
-  (`shell/view-frame`): a menu button whose slot stays when the row has no menu.
+  (`components/view/row-more`): a menu button whose slot stays when the row has no menu.
 - **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at
   once while the pointer stays in the group, however long it rests on a gap; out of it, a short grace, then they wait
   (`tooltip.ts`).

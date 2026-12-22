@@ -20,7 +20,8 @@ import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView, dropTarget, For, onCleanup, Show } from '@molstar/ui/dom';
 import { findView } from '@molstar/ui/shell/layout';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewFooter, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewFooter, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { StructViewContext } from '../../spec.js';
 import { type HomeModel, type HomeWell, HomeModel as Model } from './home-model.js';
 

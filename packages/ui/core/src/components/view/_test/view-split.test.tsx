@@ -11,8 +11,8 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush, render } from '../../dom/index.js';
-import { lostReleases, pointer, stubPointerCapture } from '../../testing/gestures.js';
+import { flush, render } from '../../../dom/index.js';
+import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
 import { ViewSplit } from '../view-split.js';
 
 beforeAll(() => stubPointerCapture());

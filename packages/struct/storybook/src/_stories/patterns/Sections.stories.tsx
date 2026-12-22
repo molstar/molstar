@@ -16,7 +16,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import { Docked, NarrowWidth, Page, pattern, View } from './support.js';
 
 const meta: Meta = { title: 'Viewer/Design/Patterns/Sections', parameters: { layout: 'fullscreen' } };

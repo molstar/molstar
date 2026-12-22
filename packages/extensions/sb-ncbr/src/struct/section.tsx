@@ -15,7 +15,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { SbNcbrCommandIds as Ids } from './types.js';
 

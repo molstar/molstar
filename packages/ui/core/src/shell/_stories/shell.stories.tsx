@@ -12,7 +12,7 @@ import { Note, page, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
 import { findView, type Rect, RightGroup } from '../layout.js';
 import type { ShellModel } from '../shell-model.js';
-import type { ShellBusy } from '../shell-view.js';
+import type { Busy as BusyTask } from '../../components/busy/busy.js';
 import { DemoShell, type DemoOptions } from './demo.js';
 
 const meta: Meta = { title: 'Shell/Shell', parameters: { layout: 'fullscreen' } };
@@ -140,7 +140,7 @@ export const Modal = shellStory({ setup: (s) => s.show('confirm') });
 /** A task holding the app: its progress and Cancel. */
 export const Busy: StoryObj = {
   render: () => {
-    const busy = new State<ShellBusy | undefined>({
+    const busy = new State<BusyTask | undefined>({
       label: 'Loading 3 files…',
       progress: 0.4,
       cancel: () => busy.set(undefined),

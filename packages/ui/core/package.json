@@ -33,6 +33,11 @@
       "types": "./lib/components/breadcrumb/breadcrumb.d.ts",
       "import": "./lib/components/breadcrumb/breadcrumb.js"
     },
+    "./components/busy/busy": {
+      "molstar-src": "./src/components/busy/busy.tsx",
+      "types": "./lib/components/busy/busy.d.ts",
+      "import": "./lib/components/busy/busy.js"
+    },
     "./components/button/button": {
       "molstar-src": "./src/components/button/button.tsx",
       "types": "./lib/components/button/button.d.ts",
@@ -113,6 +118,11 @@
       "types": "./lib/components/expandable/expandable.d.ts",
       "import": "./lib/components/expandable/expandable.js"
     },
+    "./components/file-drop/file-drop": {
+      "molstar-src": "./src/components/file-drop/file-drop.tsx",
+      "types": "./lib/components/file-drop/file-drop.d.ts",
+      "import": "./lib/components/file-drop/file-drop.js"
+    },
     "./components/histogram/histogram": {
       "molstar-src": "./src/components/histogram/histogram.tsx",
       "types": "./lib/components/histogram/histogram.d.ts",
@@ -138,15 +148,15 @@
       "types": "./lib/components/params/help.d.ts",
       "import": "./lib/components/params/help.js"
     },
-    "./components/params/number-input": {
-      "molstar-src": "./src/components/params/number-input.tsx",
-      "types": "./lib/components/params/number-input.d.ts",
-      "import": "./lib/components/params/number-input.js"
-    },
     "./components/params/number-field": {
       "molstar-src": "./src/components/params/number-field.tsx",
       "types": "./lib/components/params/number-field.d.ts",
       "import": "./lib/components/params/number-field.js"
+    },
+    "./components/params/number-input": {
+      "molstar-src": "./src/components/params/number-input.tsx",
+      "types": "./lib/components/params/number-input.d.ts",
+      "import": "./lib/components/params/number-input.js"
     },
     "./components/params/params-form": {
       "molstar-src": "./src/components/params/params-form.tsx",
@@ -213,6 +223,11 @@
       "types": "./lib/components/swatches/swatches.d.ts",
       "import": "./lib/components/swatches/swatches.js"
     },
+    "./components/switch/switch": {
+      "molstar-src": "./src/components/switch/switch.tsx",
+      "types": "./lib/components/switch/switch.d.ts",
+      "import": "./lib/components/switch/switch.js"
+    },
     "./components/table/table": {
       "molstar-src": "./src/components/table/table.tsx",
       "types": "./lib/components/table/table.d.ts",
@@ -242,6 +257,31 @@
       "molstar-src": "./src/components/tree/tree.tsx",
       "types": "./lib/components/tree/tree.d.ts",
       "import": "./lib/components/tree/tree.js"
+    },
+    "./components/view/blocks": {
+      "molstar-src": "./src/components/view/blocks.tsx",
+      "types": "./lib/components/view/blocks.d.ts",
+      "import": "./lib/components/view/blocks.js"
+    },
+    "./components/view/pinned-header": {
+      "molstar-src": "./src/components/view/pinned-header.tsx",
+      "types": "./lib/components/view/pinned-header.d.ts",
+      "import": "./lib/components/view/pinned-header.js"
+    },
+    "./components/view/row": {
+      "molstar-src": "./src/components/view/row.tsx",
+      "types": "./lib/components/view/row.d.ts",
+      "import": "./lib/components/view/row.js"
+    },
+    "./components/view/row-more": {
+      "molstar-src": "./src/components/view/row-more.tsx",
+      "types": "./lib/components/view/row-more.d.ts",
+      "import": "./lib/components/view/row-more.js"
+    },
+    "./components/view/switch-row": {
+      "molstar-src": "./src/components/view/switch-row.tsx",
+      "types": "./lib/components/view/switch-row.d.ts",
+      "import": "./lib/components/view/switch-row.js"
     },
     "./components/virtual-list/recycled-list": {
       "molstar-src": "./src/components/virtual-list/recycled-list.tsx",
@@ -278,6 +318,11 @@
       "types": "./lib/react/index.d.ts",
       "import": "./lib/react/index.js"
     },
+    "./shell/pane-label": {
+      "molstar-src": "./src/shell/pane-label.tsx",
+      "types": "./lib/shell/pane-label.d.ts",
+      "import": "./lib/shell/pane-label.js"
+    },
     "./shell/section-list": {
       "molstar-src": "./src/shell/section-list.tsx",
       "types": "./lib/shell/section-list.d.ts",
@@ -293,10 +338,10 @@
       "types": "./lib/shell/view-frame.d.ts",
       "import": "./lib/shell/view-frame.js"
     },
-    "./shell/pane-label": {
-      "molstar-src": "./src/shell/pane-label.tsx",
-      "types": "./lib/shell/pane-label.d.ts",
-      "import": "./lib/shell/pane-label.js"
+    "./stage/corner-stack": {
+      "molstar-src": "./src/stage/corner-stack.tsx",
+      "types": "./lib/stage/corner-stack.d.ts",
+      "import": "./lib/stage/corner-stack.js"
     },
     "./stage/empty-stage": {
       "molstar-src": "./src/stage/empty-stage.tsx",
@@ -313,6 +358,16 @@
       "types": "./lib/stage/stage.d.ts",
       "import": "./lib/stage/stage.js"
     },
+    "./stage/stage-block": {
+      "molstar-src": "./src/stage/stage-block.tsx",
+      "types": "./lib/stage/stage-block.d.ts",
+      "import": "./lib/stage/stage-block.js"
+    },
+    "./stage/stage-card": {
+      "molstar-src": "./src/stage/stage-card.tsx",
+      "types": "./lib/stage/stage-card.d.ts",
+      "import": "./lib/stage/stage-card.js"
+    },
     "./stage/toolbar": {
       "molstar-src": "./src/stage/toolbar.tsx",
       "types": "./lib/stage/toolbar.d.ts",
@@ -323,25 +378,10 @@
       "types": "./lib/stage/toolbar-line.d.ts",
       "import": "./lib/stage/toolbar-line.js"
     },
-    "./stage/corner-stack": {
-      "molstar-src": "./src/stage/corner-stack.tsx",
-      "types": "./lib/stage/corner-stack.d.ts",
-      "import": "./lib/stage/corner-stack.js"
-    },
     "./stage/toolbar-line-subject": {
       "molstar-src": "./src/stage/toolbar-line-subject.tsx",
       "types": "./lib/stage/toolbar-line-subject.d.ts",
       "import": "./lib/stage/toolbar-line-subject.js"
-    },
-    "./stage/stage-card": {
-      "molstar-src": "./src/stage/stage-card.tsx",
-      "types": "./lib/stage/stage-card.d.ts",
-      "import": "./lib/stage/stage-card.js"
-    },
-    "./stage/stage-block": {
-      "molstar-src": "./src/stage/stage-block.tsx",
-      "types": "./lib/stage/stage-block.d.ts",
-      "import": "./lib/stage/stage-block.js"
     },
     "./status/selection-bar": {
       "molstar-src": "./src/status/selection-bar.tsx",
@@ -441,6 +481,8 @@
     "./components/tree/_stories/*": null,
     "./components/tree/_test/*": null,
     "./components/tree/row": null,
+    "./components/view/_stories/*": null,
+    "./components/view/_test/*": null,
     "./components/virtual-list/_stories/*": null,
     "./components/virtual-list/_test/*": null,
     "./components/zoom/_stories/*": null,
@@ -471,14 +513,14 @@
     "./shell/pane-across-bar": null,
     "./shell/rail-view": null,
     "./shell/region-view": null,
-    "./shell/shell-overlays": null,
     "./shell/windows-view": null,
     "./stage/_stories/*": null,
     "./stage/_test/*": null,
     "./status/_stories/*": null,
     "./status/_test/*": null,
     "./styles/_test/*": null,
-    "./testing/*": null
+    "./testing/*": null,
+    "./testing/_test/*": null
   },
   "files": [
     "lib",

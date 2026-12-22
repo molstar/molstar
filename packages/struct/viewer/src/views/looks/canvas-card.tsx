@@ -22,7 +22,7 @@ import {
 } from '@molstar/ui/components/params/params-form';
 import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewHeading } from '@molstar/ui/shell/view-frame';
+import { ViewHeading } from '@molstar/ui/components/view/blocks';
 import type { StructViewContext } from '../../spec.js';
 import type { CanvasCardForm, CanvasCardModel, CanvasCardSection } from './canvas-card-model.js';
 import { EffectOrderList, effectOrderParts } from './effect-order-view.js';
