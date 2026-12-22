@@ -511,3 +511,94 @@ describe("a canvas's picture is sure only until the task that drew it ends (a We
     for (const frame of c.made) expect(frame.close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a wait that would never end', () => {
+  const never = new Promise<never>(() => {});
+  /** An encoder that answers neither a frame, the end nor its own closing, where told. */
+  function stuck(...at: ('create' | 'add' | 'finish')[]) {
+    const f = fixture();
+    const create = f.backend.create;
+    f.backend.create = async (...args) => {
+      const s = await create(...args);
+      if (at.includes('create')) return never;
+      return {
+        ...s,
+        ...(at.includes('add') ? { addFrame: () => never } : {}),
+        ...(at.includes('finish') ? { finalize: () => never } : {}),
+        dispose: () => {
+          f.dispose();
+          return never;
+        },
+      };
+    };
+    return f;
+  }
+  const soon = () => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(new Error('device lost')), 5);
+    return stop.signal;
+  };
+
+  it.each(['create', 'add', 'finish'] as const)(
+    'the signal ends a wait for the encoder (%s), with its reason',
+    async (at) => {
+      const f = stuck(at);
+      const run = encodeFrames({ ...Size, count: 2, backend: f.backend, signal: soon(), frame: () => rgba() });
+      await expect(run).rejects.toThrow('device lost');
+      if (at !== 'create') expect(f.dispose).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('the signal ends a wait for a frame; one that comes after is closed', async () => {
+    const f = fixture({ gpu: true });
+    const late = videoFrame();
+    let give = (_: VideoFrame) => {};
+    const frame = () => new Promise<VideoFrame>((r) => (give = r));
+    await expect(encodeFrames({ ...Size, count: 2, backend: f.backend, signal: soon(), frame })).rejects.toThrow(
+      'device lost',
+    );
+    expect(f.dispose).toHaveBeenCalledTimes(1);
+    give(late);
+    await turns();
+    expect(late.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('dispose ends the waits of add and finish', async () => {
+    const f = stuck('add');
+    const video = await openVideo({ ...Size, backend: f.backend });
+    const waits = [video.add(rgba()), video.finish()];
+    void video.dispose();
+    for (const wait of waits) await expect(wait).rejects.toThrow('The video was disposed');
+  });
+});
+
+describe('a frame that has no picture any more', () => {
+  it('a VideoFrame closed before it is given is refused as that', async () => {
+    const f = fixture({ gpu: true });
+    const video = await openVideo({ ...Size, backend: f.backend });
+    const closed = { displayWidth: 0, displayHeight: 0, close() {} } as unknown as VideoFrame;
+    await expect(video.add(closed)).rejects.toThrow('A frame was closed before it was given');
+  });
+
+  it("a WebGPU canvas whose device is lost is refused with the device's words, not encoded blank", async () => {
+    vi.stubGlobal(
+      'VideoFrame',
+      class {
+        close() {}
+      },
+    );
+    const f = fixture({ gpu: true });
+    const video = await openVideo({ ...Size, backend: f.backend });
+    let lose = (_: { reason: string; message: string }) => {};
+    const device = { lost: new Promise((r) => (lose = r)) };
+    const canvas = {
+      ...Size,
+      getContext: (type: string) => (type === 'webgpu' ? { getConfiguration: () => ({ device }) } : null),
+    } as unknown as HTMLCanvasElement;
+    await video.add(canvas);
+    lose({ reason: 'unknown', message: 'GPU reset' });
+    await turns();
+    await expect(video.add(canvas)).rejects.toThrow("The canvas's WebGPU device was lost: GPU reset");
+    expect(f.added).toHaveLength(1);
+  });
+});
