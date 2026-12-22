@@ -378,8 +378,7 @@ export const CanvasFeature: StructFeature = {
           };
         }
         // whose the background is stays too
-        const whose = now.background.own;
-        if (whose !== undefined) next = { ...next, background: { ...next.background, own: whose } };
+        next = { ...next, background: { ...next.background, own: now.background.own } };
         // the effects' order is the person's or a session's, never an engine write's (a reset to the defaults would
         // write the listed effects' own order into the look: a change no one made)
         const { effectOrder: written, ...rest } = next;

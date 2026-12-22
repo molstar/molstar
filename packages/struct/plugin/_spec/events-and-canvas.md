@@ -155,7 +155,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   it. A second view starts with a copy of the first's.
 - **The session keeps the look per view, never the device**: the `scene` level's `look` nodes (`params.props`: the look
   by section, with `background.own`, whether a person set the background's color: optional, a look without it judged by
-  its color; an engine props object's leaves it as it was). The canvas feature gives them (`provideLooks`,
+  its color; an engine props object's leaves it as it was). The model's look always says it, so a checkpoint takes the
+  look itself and undoing another step writes nothing to the canvas. The canvas feature gives them (`provideLooks`,
   `session/looks.ts`, apart from the session's lazy code); an engine props object (a v5 session's) is read as its look
   items, the device's dropped. A snapshot step keeps the look as the engine's custom state (`struct:canvas-look`), never
   Canvas3D's props or its context; showing a step restores its look through the model. Without the canvas feature
