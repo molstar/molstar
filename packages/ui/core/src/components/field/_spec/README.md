@@ -68,8 +68,15 @@ drawn as a generated one, and the one edit of every field that a press or a drag
   lost capture, a move with no button down (the release was missed), another press, the field gone or paused. What a
   press does after its Escape changes nothing until its release. Why not the views: a press caught around a field
   guessed its end with timers and missed the keys.
-- **One write a frame** (`frameInput`, dom §3), the last place written at the release. A press that moves nothing, or
-  ends where it began, sets nothing.
+- **One end** (`FieldEdit.end(how)`): every way above goes through it, a throw at any of the host's or the field's
+  callbacks too. It drops the value waiting for its frame (a commit tells it first), gives up Escape and what the edit
+  listened to, and ends the transaction, so nothing is held or sent afterwards; a host whose `begin` throws has begun
+  nothing.
+- **A key's keyup can go missing**: macOS sends none for a key let go while Cmd is held, nor does another window. So an
+  arrow with Cmd, Ctrl or Alt begins no edit, and one of these pressed or the window's blur commits the edit open; Shift
+  only makes the step larger.
+- **One write a frame** (`FieldEdit.offer`, dom §3), the last place written at the release. A press that moves nothing,
+  or ends where it began, sets nothing.
 - **A host may answer late** (a run a value, an engine's frame): a field compares with, shows and goes on from the last
   value it told, until the host has it (`FieldEdit.value`): there and back again, Escape before the first one landed and
   quick arrow taps are each right, and a knob never jumps to an older value. A value of the host's that was never told
@@ -77,8 +84,7 @@ drawn as a generated one, and the one edit of every field that a press or a drag
   host's again. In the edit, not in a host: any host may be late.
 - **An edit is one pointer's**: a second finger's press on the same edit (an `Interval`'s other knob) waits for its own
   next press, its knob where it was.
-- **A throw of the host's lets go too**: at the last value, the edit still ends (its transaction, Escape's claim), and
-  the error goes on to the app.
+- **A throw of the host's lets go too**: the edit ends (One end), and the error goes on to the app.
 - **The host's side is a `FieldGesture`** (`FieldBinding.gesture`, a form's `gesture(path)`; a binding made from another
   passes its parent's on, `within`): a transaction, whose `cancel` puts the value back. Without one a cancel tells
   `onChange` the value before. `heldEdit` makes one of a transaction that is begun at the first change (a list's row, a
