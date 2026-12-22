@@ -13,7 +13,8 @@ import { derive } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import { For, Show } from '../dom/index.js';
-import { ViewEmpty, ViewRow } from '../shell/view-frame.js';
+import { ViewEmpty } from '../components/view/blocks.js';
+import { ViewRow } from '../components/view/row.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-line.js';
 import type { StatusModel } from './status-model.js';
 

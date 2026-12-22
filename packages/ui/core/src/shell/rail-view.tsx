@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { isMenuKey } from '../keys/keys.js';
 import { Button } from '../components/button/button.js';
 import { openContextMenu, openMenuBeside, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
@@ -141,7 +142,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
             openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref, isRtl(rail)));
           }}
           onKeyDown={(ev: KeyboardEvent) => {
-            if ((ev.key === 'F10' && ev.shiftKey) || ev.key === 'ContextMenu') {
+            if (isMenuKey(ev)) {
               ev.preventDefault();
               const r = (ev.currentTarget as Element).getBoundingClientRect();
               openContextMenu(menuRoot(rail), { x: r.left, y: r.bottom }, railMenu(shell, ref, isRtl(rail)));

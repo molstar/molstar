@@ -7,7 +7,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { chordFromEvent, chordId } from '../keys.js';
+import { chordFromEvent, chordId } from '../../keys/keys.js';
 import { Keymap } from '../keymap.js';
 import { CommandManager } from '../manager.js';
 import type { CommandArgs, CommandDefinition, KeyBindings, KeymapStore } from '../types.js';

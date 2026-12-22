@@ -13,6 +13,7 @@ import {
   measuredCount,
   measureText,
   measureTextOnce,
+  textWidth,
   useMeasureContext,
 } from '../measure.js';
 
@@ -110,5 +111,16 @@ describe('measureText', () => {
     measureTextOnce('candidate');
     expect(seen).toEqual(['candidate', 'candidate']);
     expect(measuredCount()).toBe(0);
+  });
+});
+
+describe('a width in characters', () => {
+  it('counts what a line draws: a grapheme one, a wide character (CJK, fullwidth, emoji) two', () => {
+    expect(textWidth('Text')).toBe(4);
+    expect(textWidth('表示')).toBe(4);
+    expect(textWidth('ＡＢ')).toBe(4);
+    expect(textWidth('🧬')).toBe(2);
+    expect(textWidth('👩‍🔬')).toBe(2);
+    expect(textWidth('é')).toBe(1);
   });
 });

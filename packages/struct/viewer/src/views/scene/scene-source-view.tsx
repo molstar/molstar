@@ -11,9 +11,11 @@
 
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { For, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewHeading, ViewStack } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { StructViewContext } from '../../spec.js';
 import type { StructureSource } from './scene-source.js';
 

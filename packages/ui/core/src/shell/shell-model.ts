@@ -58,7 +58,6 @@ import {
   viewIdOf,
   viewRef,
 } from './shell-types.js';
-import type { StageChrome, StageInsets } from '../stage/stage.js';
 
 export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 export {
@@ -88,9 +87,28 @@ export {
   viewRef,
 } from './shell-types.js';
 
-const NoChrome: StageChrome = Object.freeze({ top: 0, bottom: 0 });
+/**
+ * What covers the main area's content (px, shell §2.1, The content share's insets): its four edges, and the bottom edge
+ * from its two corners; each 0 when not given. What a stage takes as its `insets`.
+ */
+export interface ContentInsets {
+  readonly top?: number;
+  readonly right?: number;
+  readonly bottom?: number;
+  readonly left?: number;
+  readonly bottomLeft?: number;
+  readonly bottomRight?: number;
+}
 
-const sameStageInsets = (a: StageInsets, b: StageInsets) =>
+/** What the content's own chrome takes (px): a stage's line above and its bottom row (`onStageChrome`). */
+export interface ContentChrome {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+const NoChrome: ContentChrome = Object.freeze({ top: 0, bottom: 0 });
+
+const sameInsets = (a: ContentInsets, b: ContentInsets) =>
   a.top === b.top &&
   a.right === b.right &&
   a.bottom === b.bottom &&
@@ -163,17 +181,17 @@ export class ShellModel extends ShellRegion {
    * (`bottomLeft`, `bottomRight`, its port's), the stage's line (`top`) and bottom row (`bottom`, `setStageChrome`). Where a
    * camera centres and a card lies.
    */
-  readonly contentInsets: ReadonlyState<StageInsets>;
+  readonly contentInsets: ReadonlyState<ContentInsets>;
   // A stage's slot insets (shell §2.1)
   /**
    * `contentInsets` less the stage's own line and bottom row (`stageChrome`): the insets a stage on the content takes,
    * its slots inside the content's clear rectangle and its own chrome not counted twice, under `beside` and `over` alike.
    * A new value only when an edge moves (a change of the stage's chrome moves none of them).
    */
-  readonly stageInsets: ReadonlyState<StageInsets>;
+  readonly stageInsets: ReadonlyState<ContentInsets>;
   /** The part of the main area no docked part covers (the region's box: a grid is even over it). */
   readonly #docked: ReadonlyState<Rect>;
-  readonly #stageChrome = new State<StageChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
+  readonly #stageChrome = new State<ContentChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
 
   constructor(options: ShellOptions = {}) {
     const labels: ShellLabels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
@@ -253,7 +271,7 @@ export class ShellModel extends ShellRegion {
     this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
     this.stageInsets = derive(
       [f.contentBoxInsets, this.#panes.insets('content')],
-      (b, covers): StageInsets => ({
+      (b, covers): ContentInsets => ({
         top: b.top,
         right: b.right,
         bottom: b.bottom,
@@ -261,12 +279,12 @@ export class ShellModel extends ShellRegion {
         bottomLeft: covers.bottomLeft,
         bottomRight: covers.bottomRight,
       }),
-      sameStageInsets,
+      sameInsets,
     );
     this.contentInsets = derive(
       [this.stageInsets, this.#stageChrome],
-      (i, c): StageInsets => ({ ...i, top: (i.top ?? 0) + c.top, bottom: (i.bottom ?? 0) + c.bottom }),
-      sameStageInsets,
+      (i, c): ContentInsets => ({ ...i, top: (i.top ?? 0) + c.top, bottom: (i.bottom ?? 0) + c.bottom }),
+      sameInsets,
     );
     this.#store = new LayoutStore(
       {
@@ -713,7 +731,7 @@ export class ShellModel extends ShellRegion {
   // The content share's insets (shell §2.1)
 
   /** What the stage's line and bottom row take (`Stage`'s `onStageChrome`): `contentInsets` keeps clear of them. */
-  setStageChrome(chrome: StageChrome): void {
+  setStageChrome(chrome: ContentChrome): void {
     this.#stageChrome.set({ top: Math.max(0, chrome.top), bottom: Math.max(0, chrome.bottom) });
   }
 
@@ -730,7 +748,7 @@ export class ShellModel extends ShellRegion {
   }
 
   /** The stage's chrome as last told (`setStageChrome`). */
-  get stageChrome(): ReadonlyState<StageChrome> {
+  get stageChrome(): ReadonlyState<ContentChrome> {
     return this.#stageChrome.asReadonly;
   }
 }

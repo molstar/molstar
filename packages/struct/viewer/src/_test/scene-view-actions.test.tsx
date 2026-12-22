@@ -9,19 +9,17 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DoubleClickMs } from '../views/scene/scene-pick.js';
-import { DomProbe, flush } from '@molstar/ui/dom';
+import { describe, expect, it } from 'vitest';
+import { DomProbe, flush, render } from '@molstar/ui/dom';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { render } from '@molstar/ui/dom';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { whereItLives } from '../views/scene/scene-inspector-view.js';
-import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
+import { crowdedCif, key, microtasks } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
-import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
-import { isMac } from '@molstar/ui/commands/keys';
+import { entitiesCif } from '@molstar/struct-plugin/testing';
+import { isMac } from '@molstar/ui/keys/keys';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, the rows' actions: F-SCENE-2 (eyes), F-SCENE-4
 // (search), F-LOOK-1 (Component options), the menus, the keys, EC-31, EC-35, EC-37, EC-248, F-FOCUS, and the

@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { CommandDefinition, KeyChord } from '../commands/types.js';
+import type { CommandDefinition } from '../commands/types.js';
+import type { KeyChord } from '../keys/keys.js';
 import type { HistoryModel, UndoResult } from './history-model.js';
 
 /** The commands' ids: a view reads their keys from the app's command manager by these (history §4). */

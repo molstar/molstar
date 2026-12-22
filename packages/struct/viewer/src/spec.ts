@@ -13,7 +13,7 @@ import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effect
 import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconRef } from '@molstar/ui/components/icon/icon';
-import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
+import type { ParamEditor, ParamEditorKey } from '@molstar/ui/forms/params/params-editors';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';

@@ -15,7 +15,7 @@ import { DomHost, flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { foldOf } from '../fold.js';
-import { RowMore } from '../../../shell/view-frame.js';
+import { RowMore } from '../../view/row-more.js';
 import { selectionOfOne, Tree, type TreeProps } from '../tree.js';
 
 // The tree (tree §1–§3): the chevron is the row's toggle and never picks it; `aria-expanded` follows the host; only a

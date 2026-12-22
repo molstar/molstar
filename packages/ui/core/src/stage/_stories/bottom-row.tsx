@@ -7,6 +7,7 @@
  */
 
 import { State } from '@molstar/core/reactive';
+import { stageCanvas } from '../stage-canvas.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { onCleanup } from '../../dom/index.js';
 import { StatusLine } from '../../status/status-line.js';
@@ -45,7 +46,7 @@ export function BottomRowDemo(props: { width: number; message: keyof typeof Mess
         canvas={<DemoCanvas stage={stage} />}
         insets={{ left: DockedWidth }}
         reserve={props.reserve}
-        status={<StatusLine status={status} onOpenLog={() => {}} />}
+        status={<StatusLine status={status} returnFocus={stageCanvas} onOpenLog={() => {}} />}
         chips={<DemoChips chips={chips.asReadonly} clear={() => {}} />}
         corner={<StageToolbar groups={demoGroups()} stage={stage} />}
       />

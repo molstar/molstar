@@ -11,14 +11,17 @@
 // draw no control of their own.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
 import { type Child, For, onCleanup, rovingOptions, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
 import { ParticleFrameWord, particleTimeline } from './particle-frames.js';
@@ -104,7 +107,7 @@ export function Targets(props: { i: ParticleListInspector }) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           i.pick(t.id);
-        } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && reset(t)) {
+        } else if (isMenuKey(e) && reset(t)) {
           e.preventDefault();
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           menu(e.currentTarget as HTMLElement, t, { x: r.left, y: r.bottom });

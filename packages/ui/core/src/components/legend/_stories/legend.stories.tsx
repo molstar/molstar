@@ -162,7 +162,7 @@ export const Acting: StoryObj = {
           {() => (
             <>
               <ActingLegend answers={answers} />
-              <div style="width: 200px; height: 120px; display: grid; align-content: start; outline: 1px dashed var(--msui-border);">
+              <div style="width: 200px; height: 120px; display: grid; align-content: start;">
                 <ActingLegend answers={{ kind: twice(answers.kind), state: twice(answers.state) }} />
               </div>
             </>
@@ -206,7 +206,7 @@ export const Counts: StoryObj = {
 };
 
 /**
- * Paint (legend §1, tree §6): press an eye and drag down the column: every entry crossed takes the pressed entry's new
+ * Paint (legend §1, paint §1): press an eye and drag down the column: every entry crossed takes the pressed entry's new
  * value, drawn as it goes, set at the release in one call (`setShown`); Escape puts them back. A press without a move is a press.
  */
 export const Paint: StoryObj = {

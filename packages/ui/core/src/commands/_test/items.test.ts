@@ -8,10 +8,10 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commandItem, commandItems } from '../items.js';
-import { chordKeys, formatChord, KeyPlatform } from '../keys.js';
+import { chordKeys, formatChord, KeyPlatform } from '../../keys/keys.js';
 import { CommandManager } from '../manager.js';
 
-// Menu entries by command id and chord display (commands §6.5, §7).
+// Menu entries by command id and chord display (keys §1, commands §7).
 
 // The platform is detected from the host (a Mac runs the tests as well as Linux): a test that shows a chord sets it, and
 // the file restores what it found.

@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { SelectionBar } from '../../../status/selection-bar.js';
 import { Toolbar } from '../../toolbar/toolbar.js';
@@ -77,11 +77,11 @@ const leave = (el: Element) => el.dispatchEvent(new PointerEvent('pointerout', {
 const shown = () => (tip().hidden ? undefined : tip().textContent);
 
 describe('a row (ViewRow)', () => {
-  const css = generated('shell', 'view.module.css.ts');
+  const css = generated('components/view', 'row.module.css.ts');
 
   it('its label and description clip on one line (the styles a cut needs)', () => {
-    expect(rule(css, '.msui-shell-view-rowText')).toContain('white-space: nowrap');
-    const part = rule(css, '.msui-shell-view-rowLabel, .msui-shell-view-rowDescription');
+    expect(rule(css, '.msui-view-row-rowText')).toContain('white-space: nowrap');
+    const part = rule(css, '.msui-view-row-rowLabel, .msui-view-row-rowDescription');
     expect(part).toContain('overflow: hidden');
     expect(part).toContain('min-width: 0');
   });

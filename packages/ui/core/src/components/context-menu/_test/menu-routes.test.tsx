@@ -7,7 +7,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { createRoot } from '../../../dom/index.js';
 import { DragSlopPx } from '../context-menu.js';
 import { HoldMs, installMenuRoutes, type MenuRoutesOptions, openRouteMenu } from '../menu-routes.js';

@@ -12,13 +12,17 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { ViewEmpty } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { StructViewContext } from '../../spec.js';
 import type { RecentFocus, SceneFocusHost } from './scene-focus.js';
 import type { SceneTreeModel } from './scene-tree.js';
@@ -249,7 +253,7 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
         }
       />
       <Show when={derive(model.on, (on) => on === true)}>
-        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>}
+        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} legend={LegendView} />}</Show>}
       </Show>
     </FormGroupSection>
   );

@@ -22,17 +22,10 @@ export const classes = {
   'bandStack': 'msui-shell-bandStack',
   'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
-  'busy': 'msui-shell-busy',
-  'busyCard': 'msui-shell-busyCard',
-  'busyPlace': 'msui-shell-busyPlace',
-  'busyRow': 'msui-shell-busyRow',
   'card': 'msui-shell-card',
   'cardSlot': 'msui-shell-cardSlot',
   'compact': 'msui-shell-compact',
   'dock': 'msui-shell-dock',
-  'drop': 'msui-shell-drop',
-  'dropFormats': 'msui-shell-dropFormats',
-  'dropText': 'msui-shell-dropText',
   'edge': 'msui-shell-edge',
   'edgeButton': 'msui-shell-edgeButton',
   'edgeGroup': 'msui-shell-edgeGroup',
@@ -54,7 +47,6 @@ export const classes = {
   'overStatus': 'msui-shell-overStatus',
   'overView': 'msui-shell-overView',
   'page': 'msui-shell-page',
-  'progress': 'msui-shell-progress',
   'rail': 'msui-shell-rail',
   'railButton': 'msui-shell-railButton',
   'railCaption': 'msui-shell-railCaption',
@@ -406,10 +398,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   display: flex;
   position: absolute;
   inset: auto 0 0;
+}
 
-  & > * > * {
-    pointer-events: auto;
-  }
+:where(.msui-shell-over) > * > * {
+  pointer-events: auto;
 }
 
 .msui-shell-overStatus {
@@ -574,7 +566,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-bandButton {
+.msui-shell-bandButton.msui-button-button:where(:not([aria-pressed])) {
   background: var(--msui-surface-raised);
   box-shadow: inset 0 0 0 1px var(--msui-line),
     var(--msui-shadow-float);
@@ -1169,105 +1161,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   box-shadow: var(--msui-edge), var(--msui-shadow-overlay);
   display: flex;
   overflow: hidden;
-}
-
-.msui-shell-busy {
-  z-index: var(--msui-z-dialog);
-  will-change: transform;
-  background: var(--msui-scrim);
-  place-items: center;
-  display: grid;
-  position: absolute;
-  inset: 0;
-}
-
-.msui-shell-busyPlace {
-  place-items: center;
-  display: grid;
-  position: absolute;
-  inset: 0;
-}
-
-.msui-shell-busyCard {
-  gap: var(--msui-space-2);
-  width: min(320px, calc(100% - 2 * var(--msui-space-4)));
-  padding: var(--msui-space-3) var(--msui-inset);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-edge), var(--msui-shadow-overlay);
-  display: grid;
-}
-
-.msui-shell-busyRow {
-  align-items: center;
-  gap: var(--msui-space-2);
-  display: flex;
-}
-
-.msui-shell-progress {
-  height: var(--msui-space-1);
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-control);
-  overflow: hidden;
-
-  & > span {
-    background: var(--msui-accent);
-    block-size: 100%;
-    max-inline-size: 100%;
-    transition: width var(--msui-motion-fast) var(--msui-ease);
-    margin-inline-end: auto;
-    display: block;
-  }
-
-  &[data-indeterminate] > span {
-    background: linear-gradient(to right, transparent 35%, var(--msui-accent) 35% 65%, transparent 65%) 100% 0 / 300% 100%
-      no-repeat;
-    animation: msui-shell-indeterminate 1.2s var(--msui-ease-in-out) infinite;
-    transition: none;
-    inline-size: 100% !important;
-  }
-
-  &[data-indeterminate]:dir(rtl) > span {
-    animation-direction: reverse;
-  }
-}
-
-@keyframes msui-shell-indeterminate {
-  from {
-    background-position-x: 100%;
-  }
-
-  to {
-    background-position-x: 0%;
-  }
-}
-
-.msui-shell-drop {
-  inset: var(--msui-space-2);
-  z-index: var(--msui-z-overlay);
-  border: 2px dashed var(--msui-accent);
-  border-radius: var(--msui-radius-lg);
-  background: color-mix(in oklab, var(--msui-bg) 80%, transparent);
-  color: var(--msui-text);
-  font-size: var(--msui-text-md);
-  font-weight: var(--msui-weight-strong);
-  pointer-events: none;
-  place-items: center;
-  display: grid;
-  position: absolute;
-}
-
-.msui-shell-dropText {
-  gap: var(--msui-space-1);
-  text-align: center;
-  justify-items: center;
-  display: grid;
-}
-
-.msui-shell-dropFormats {
-  color: var(--msui-text-muted);
-  font-size: var(--msui-text-sm);
-  font-weight: var(--msui-weight-regular);
 }
 
 .msui-shell-shell[data-fill="page"] {

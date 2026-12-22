@@ -17,10 +17,11 @@
 import { derive, State } from '@molstar/core/reactive';
 import { EasingParamDefinition } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
@@ -28,11 +29,14 @@ import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { deepActiveElement, domView, flush, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { RowMore } from '@molstar/ui/components/view/row-more';
+import { ViewEmpty, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { keptSplit } from '../kept-split.js';
-import { ViewSplit } from '@molstar/ui/shell/view-split';
+import { ViewSplit } from '@molstar/ui/components/view/view-split';
 import { browserPorts } from '../export/browser-ports.js';
 import { readFiles } from '../home/home-model.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
@@ -171,7 +175,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           void model.pick(key);
-        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+        } else if (isMenuKey(e)) {
           e.preventDefault();
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           menu(e.currentTarget as HTMLElement, { x: r.left, y: r.bottom });

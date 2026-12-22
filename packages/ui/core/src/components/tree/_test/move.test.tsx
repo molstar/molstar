@@ -12,7 +12,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { flushAnnouncements } from '../../../dom/announce.js';
 import { DomHost, flush, getScope, render, type ViewScope } from '../../../dom/index.js';
 import type { ContextMenuItem } from '../../context-menu/context-menu.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { announcerRegion } from '../../../testing/announcer.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';

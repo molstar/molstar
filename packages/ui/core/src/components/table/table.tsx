@@ -8,6 +8,7 @@
 
 import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
+import { isMenuKey } from '../../keys/keys.js';
 import {
   bind,
   type Child,
@@ -27,7 +28,7 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
-import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
+import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
@@ -304,7 +305,6 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     if (at) openContextMenu(root, at, items, undefined, { pointer: true, from: anchor });
     else openMenuBelow(root, anchor, items);
   };
-  const isMenuKey = (e: KeyboardEvent) => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
 
   /** A row's keys (table §1): the cursor's moves, with Shift the selection's range. True when taken. */
   const move = (e: KeyboardEvent, at: At<K>, gone?: number): boolean => {

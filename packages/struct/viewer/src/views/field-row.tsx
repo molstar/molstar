@@ -11,7 +11,7 @@
 // strip that wraps to a tall block. The rows are those of one `FormGroup` (a section's body holds its rows in one).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Row } from '@molstar/ui/components/params/extra-controls';
+import { Row } from '@molstar/ui/components/field/row';
 import { Select } from '@molstar/ui/components/select/select';
 import type { Child } from '@molstar/ui/dom';
 

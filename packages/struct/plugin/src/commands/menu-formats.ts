@@ -12,7 +12,7 @@
 // exists (`structure` before one too).
 
 import type { CommandFormat, CommandFormats, FormatCompletion } from '@molstar/ui/commands/types';
-import { fuzzyScore } from '@molstar/ui/commands/match';
+import { fuzzyScore } from '@molstar/ui/text/match';
 import { isCodedError } from '../reporting/errors.js';
 import type { Counts, QueryLanguage, ResolvedTarget, Target } from '../selection/types.js';
 import type { StructMenuContribution } from './menu-contribution.js';

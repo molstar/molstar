@@ -7,7 +7,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { isMac } from '@molstar/ui/commands/keys';
+import { isMac } from '@molstar/ui/keys/keys';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { DomCounts, domView, flush } from '@molstar/ui/dom';
 import { dockPlaces } from '@molstar/ui/shell/dock-read';

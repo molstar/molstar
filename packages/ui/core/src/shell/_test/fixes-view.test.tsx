@@ -14,7 +14,7 @@ import { flush, render } from '../../dom/index.js';
 import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { announcerRegion } from '../../testing/announcer.js';
-import type { ShellBusy } from '../shell-view.js';
+import type { Busy } from '../../components/busy/busy.js';
 import { mountShell, probeView } from './fixture.js';
 
 // Regressions of the shell's review, in the view: the compact sheet leaves the panes' bodies where they are, the busy
@@ -38,7 +38,7 @@ describe('the shell view’s review regressions', () => {
   });
 
   it('the busy overlay’s Cancel shows while the current task has one, and cancels that one', () => {
-    const busy = new State<ShellBusy | undefined>(undefined);
+    const busy = new State<Busy | undefined>(undefined);
     const m = mountShell([probeView('home')], {}, { busy });
     const cancel = () => m.q<HTMLButtonElement>('[role="alertdialog"] button');
     busy.set({ label: 'First' });
@@ -57,7 +57,7 @@ describe('the shell view’s review regressions', () => {
   });
 
   it('the busy overlay is the modal the announcer speaks in: the status line’s words land in it (dom §7)', () => {
-    const busy = new State<ShellBusy | undefined>(undefined);
+    const busy = new State<Busy | undefined>(undefined);
     const m = mountShell([probeView('home')], {}, { busy });
     const status = new StatusModel();
     const line = document.createElement('div');
@@ -83,7 +83,7 @@ describe('the shell view’s review regressions', () => {
   });
 
   it('the busy card is centred on the main area (the canvas), not the shell: the panels beside it stay in sight', async () => {
-    const busy = new State<ShellBusy | undefined>(undefined);
+    const busy = new State<Busy | undefined>(undefined);
     const m = mountShell([probeView('home')], {}, { busy });
     const rect = (x: number, y: number, width: number, height: number) =>
       ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect;

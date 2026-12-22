@@ -11,7 +11,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition, CommandValues } from '@molstar/ui/commands/types';
-import type { CommandFormView } from '@molstar/ui/components/command-menu/types';
+import type { CommandFormView } from '@molstar/ui/commands/command-menu/types';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { createStructMenu, type StructMenu } from '@molstar/struct-plugin/commands/menu';
 

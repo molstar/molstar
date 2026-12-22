@@ -15,10 +15,11 @@ import type { ExportOutputContext } from '@molstar/struct-viewer';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { browserPorts } from '@molstar/struct-viewer/views/export/browser-ports';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';
-import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
 import { AnimationModel, type AnimationPorts } from './animation-model.js';
 import { VideoExportId } from './types.js';
 

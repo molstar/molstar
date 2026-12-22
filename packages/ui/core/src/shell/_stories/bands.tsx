@@ -12,7 +12,7 @@ import { Icon } from '../../components/icon/icon.js';
 import { domView, For, onCleanup } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
-import type { CornerPart } from '../../stage/corner-stack.js';
+import type { CornerPart } from '../../components/corner-stack/corner-stack.js';
 import type { Rect } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';

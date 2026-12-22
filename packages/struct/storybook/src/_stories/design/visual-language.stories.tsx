@@ -21,7 +21,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import {
@@ -34,7 +34,8 @@ import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { Loading, SkeletonRows } from '@molstar/ui/components/skeleton/skeleton';
 import { type Child, onCleanup } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewEmpty, ViewError, ViewFooter, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewError, ViewFooter, ViewHeading, ViewStack } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import {
   type CropBox,

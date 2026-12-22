@@ -14,7 +14,8 @@ import { TextInput } from '../components/text-input/text-input.js';
 import { RecycledList, type VirtualSlot } from '../components/virtual-list/recycled-list.js';
 import type { VirtualListHandle } from '../components/virtual-list/virtual-list.js';
 import { effect, frames, on, onCleanup, setAttr, Show } from '../dom/index.js';
-import { ViewEmpty, ViewRow, ViewToolbar } from '../shell/view-frame.js';
+import { ViewEmpty, ViewToolbar } from '../components/view/blocks.js';
+import { ViewRow } from '../components/view/row.js';
 import { classes } from './_generated/log-view.module.css.js';
 import { LogKindIcons } from './log-icons.js';
 import {

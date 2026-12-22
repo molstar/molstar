@@ -5,7 +5,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { FieldHint, FormOption } from '../../forms/flat-fields.js';
+import type { FieldHint, FormOption } from '../flat-fields.js';
 
 /** A field in test shorthand: a text param, a string select (`options`), or a bounded number (`slider`). */
 export interface TestField {

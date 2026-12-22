@@ -14,7 +14,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { escapeLadder } from '@molstar/ui/commands/escape';
-import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/commands/keys';
+import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/keys/keys';
 import { domView, type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
@@ -23,7 +23,7 @@ import { BandMaxShare, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
-import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
+import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import type { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type CanvasHost,

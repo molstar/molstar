@@ -13,14 +13,15 @@
 import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { ariaKeyShortcut, formatChord } from '@molstar/ui/commands/keys';
+import { ariaKeyShortcut, formatChord } from '@molstar/ui/keys/keys';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, dropTarget, For, onCleanup, Show } from '@molstar/ui/dom';
 import { findView } from '@molstar/ui/shell/layout';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewFooter, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewFooter, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { StructViewContext } from '../../spec.js';
 import { type HomeModel, type HomeWell, HomeModel as Model } from './home-model.js';
 

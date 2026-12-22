@@ -28,7 +28,7 @@
   flex-wrap: wrap;
 }
 
-.search {
+.search.msui-text-input-input {
   flex: 1 1 8rem;
   min-width: 8rem;
 }

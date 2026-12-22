@@ -14,8 +14,8 @@
 // had it before.
 
 import { derive, State } from '@molstar/core/reactive';
-import type { CommandMenu as CommandMenuView } from '@molstar/ui/components/command-menu/command-menu';
 import { deepActiveElement, effect, Show } from '@molstar/ui/dom';
+import type { CommandMenu as CommandMenuView } from './command-menu.js';
 import type { CommandMenuModel } from './menu-model.js';
 
 let view: typeof CommandMenuView | undefined;
@@ -23,7 +23,7 @@ let loading: Promise<typeof CommandMenuView> | undefined;
 
 /** The menu's view, loaded once (a failed load is tried again at the next open). */
 export function loadCommandMenu(): Promise<typeof CommandMenuView> {
-  return (loading ??= import('@molstar/ui/components/command-menu/command-menu').then(
+  return (loading ??= import('./command-menu.js').then(
     (m) => (view = m.CommandMenu),
     (e: unknown) => {
       loading = undefined;

@@ -1,0 +1,167 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A header that stays while its body scrolls (`PinnedHeader`, shell §3.1): the header outside the scrolling element. */
+.pinned {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pinnedHeader {
+  flex: none;
+  min-width: 0;
+}
+
+.pinnedBody {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* A stacked part (`ViewPart`, styles §8.4): its content's height, shrinking to scroll; `fill` all the room. */
+.part {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+
+  &[data-view-part="fill"] {
+    flex: 1 1 0;
+  }
+}
+
+/* A run of content: blocks two units apart, sections one (an `ExpandableList`'s rhythm). A column that fills the body,
+   so a `ViewFooter` in it still goes to the bottom. */
+.stack {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--msui-space-2);
+  min-width: 0;
+
+  &[data-gap="sections"] {
+    gap: var(--msui-space-1);
+  }
+
+  /* A stack inside a stack takes its content's height: only the outermost fills the body. Two growing siblings would
+     split the free space, so a section header below one would sit lower while its fold is closed and jump up when it
+     opens (styles §8.3). */
+  & .stack {
+    flex-grow: 0;
+  }
+
+  /* A strip (a `Segmented`, a `Swatches`: `data-strip`) is a block too: at the inset, as the forms and rows around it,
+     so a section's strips, forms and footer share one left edge (styles §8.3). */
+  && > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
+
+  /* A bare field (a `TextInput`, a name to type) is a block as well: its box on the inset, as a strip's well is (styles
+     §8.2); a field that pads its own text against the edge is a `ViewToolbar`'s (a search). */
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
+  }
+}
+
+/* Tools for the whole view: a row high, its text at the inset (the surface pad is the body's). */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+
+  /* A field at an end (a search) pads its own text: its box sits at the block edge, lined up with the sections'
+     wells, and its text lands on the text column (styles §8.2). */
+  &:has(> :is(input, textarea):first-child) {
+    padding-inline-start: 0;
+  }
+
+  /* So does a labelled button at its start (Preset): its box at the edge, its icon on the text column, over the rows'
+     icons. An icon-only button keeps the inset: its box is the icon's, as the header's buttons. */
+  &:has(> button:first-child:not([data-icon-only])) {
+    padding-inline-start: 0;
+  }
+
+  /* A labelled button's icon in a row's icon slot (`--msui-icon-slot`), the icon centred in it: the toolbar's first
+     icon and the tree's chevrons under it share a centre line, and its label starts on the rows' text column (styles §5,
+     icon slots). Why: a 12px icon at the slot's start sat left of the rows' 16px slots (the author: "the chevron on the
+     left and the button icon over it should also line up"). */
+  & > button:not([data-icon-only]) > :global(.msui-button-icon) {
+    justify-content: center;
+    inline-size: var(--msui-icon-slot);
+  }
+
+  &:has(> :is(input, textarea):last-child) {
+    padding-inline-end: 0;
+  }
+
+  /* A field takes the room the tools leave, as given: no wrapper (a wrapper would hide it from the rules above). */
+  & > :is(input, textarea) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* A field of several lines (a console's composer) grows the toolbar; its tools stay at its last line, where the
+     caret usually is, on the trailing column (styles §8.2). */
+  &:has(> textarea) {
+    align-items: end;
+  }
+}
+
+.empty {
+  display: grid;
+  gap: var(--msui-space-2);
+  justify-items: start;
+  padding: var(--msui-space-2) var(--msui-inner);
+}
+
+.emptyText {
+  margin: 0;
+  color: var(--msui-text-muted);
+}
+
+.emptyAction {
+  display: flex;
+  gap: var(--msui-space-1);
+}
+
+.error {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  color: var(--msui-danger);
+
+  /* The message takes the room the action leaves and wraps, a long word (a URL) too: the action stays in the view. */
+  & > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & > :not(span, svg) {
+    flex: none;
+  }
+}
+
+.footer {
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  padding: var(--msui-space-2) var(--msui-inner) 0;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-weight: var(--msui-weight-strong);
+  line-height: var(--msui-leading-xs);
+}

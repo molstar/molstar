@@ -12,7 +12,6 @@ export const classes = {
   'button': 'msui-select-button',
   'check': 'msui-select-check',
   'chevron': 'msui-select-chevron',
-  'floating': 'msui-select-floating',
   'group': 'msui-select-group',
   'groupBody': 'msui-select-groupBody',
   'groupChevron': 'msui-select-groupChevron',
@@ -264,60 +263,23 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   }
 }
 
-.msui-select-floating {
-  color: inherit;
-  --msui-rise-x: 0px;
-  --msui-rise-y: 0px;
-  --msui-floating-room: 100vh;
-  width: max-content;
-  max-width: calc(100vw - 16px);
-  animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
-  background: none;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  position: fixed;
-  inset: auto;
-  overflow: visible;
+[data-floating] .msui-select-option {
+  white-space: nowrap;
+}
 
-  &:has( > [role="dialog"]) {
-    animation: msui-float-in var(--msui-enter);
-  }
+[data-floating] .msui-select-optionLabel {
+  white-space: normal;
+}
 
-  &[data-side="below"] {
-    --msui-rise-y: calc(-1 * var(--msui-rise));
-  }
+[data-floating] > .msui-select-list {
+  max-height: min(240px, var(--msui-floating-room));
+  background: var(--msui-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-overlay);
+}
 
-  &[data-side="above"] {
-    --msui-rise-y: var(--msui-rise);
-  }
-
-  &[data-side="right"] {
-    --msui-rise-x: calc(-1 * var(--msui-rise));
-  }
-
-  &[data-side="left"] {
-    --msui-rise-x: var(--msui-rise);
-  }
-
-  & .msui-select-option {
-    white-space: nowrap;
-  }
-
-  & .msui-select-optionLabel {
-    white-space: normal;
-  }
-
-  & > .msui-select-list {
-    max-height: min(240px, var(--msui-floating-room));
-    background: var(--msui-surface-raised);
-    box-shadow: inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-overlay);
-  }
-
-  & > .msui-select-withSearch {
-    max-height: min(276px, var(--msui-floating-room));
-  }
+[data-floating] > .msui-select-withSearch {
+  max-height: min(276px, var(--msui-floating-room));
 }
 
 .msui-select-menuPopover {

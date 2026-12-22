@@ -11,11 +11,11 @@ import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import { Select } from '../components/select/select.js';
 import { announce, type Child, For, follow, requireScope, Show, timeout } from '../dom/index.js';
-import { ViewEmpty, ViewHeading, ViewStack } from '../shell/view-frame.js';
+import { ViewEmpty, ViewHeading, ViewStack } from '../components/view/blocks.js';
 import { classes } from './_generated/help-view.module.css.js';
-import { chordFromEvent, chordId, chordKeys } from './keys.js';
+import { chordFromEvent, chordId, chordKeys, type KeyChord } from '../keys/keys.js';
 import type { InputBinding, InputBindingGroup, InputBindingTable, KeyArea, KeysModel } from './keys-model.js';
-import type { CommandDefinition, KeyChord } from './types.js';
+import type { CommandDefinition } from './types.js';
 
 export type { InputBinding, InputBindingGroup, InputBindingTable } from './keys-model.js';
 
@@ -30,7 +30,7 @@ export interface HelpLabels {
   readonly conflict: (commands: readonly string[], scope: string | undefined) => string;
   /** After a shadowed key: the command that runs inside its scope, the scope (as `scope` says it), the others. */
   readonly shadow: (runs: string, scope: string, shadowed: readonly string[]) => string;
-  /** A key scope as an area's heading says it after the area (undefined: global, nothing said). */
+  /** A key scope as an area's heading says it after the area (undefined: global, nothing said); the app's words, default its id. */
   readonly scope: (scope: string) => string | undefined;
   /** A key context, by its title (`contexts.contextTitle`), as a row or an area's heading says it ("in Recording"). */
   readonly inContext: (title: string) => string;
@@ -71,8 +71,7 @@ export const DefaultHelpLabels: HelpLabels = {
   conflict: (commands, scope) =>
     ` is used by ${commands.join(' and ')}${scope ? ` (in ${scope})` : ''}: ${commands[0]} runs, as only the first that can run takes it.`,
   shadow: (runs, scope, shadowed) => ` runs ${runs} ${scope}, ${shadowed.join(' and ')} elsewhere.`,
-  scope: (scope) =>
-    scope === 'global' ? undefined : scope === 'canvas' ? 'on the canvas' : `in ${scope.replace(/^panel:/, '')}`,
+  scope: (scope) => (scope === 'global' ? undefined : `in ${scope}`),
   inContext: (title) => `in ${title}`,
   contexts: 'Contexts',
   input: 'Input',

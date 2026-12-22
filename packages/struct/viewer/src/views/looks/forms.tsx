@@ -13,7 +13,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { LayerList } from '../../parts/layer-row/layer-row.js';
-import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
+import type { CommandFormView, CommandViewProps } from '@molstar/ui/commands/command-menu/types';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { For, onCleanup, Show } from '@molstar/ui/dom';

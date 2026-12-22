@@ -14,23 +14,16 @@ import { ActionFooter } from '../../components/action-footer/action-footer.js';
 import { Button } from '../../components/button/button.js';
 import { Expandable, ExpandableList } from '../../components/expandable/expandable.js';
 import { Icon } from '../../components/icon/icon.js';
-import { ParamsForm } from '../../components/params/params-form.js';
+import { ParamsForm } from '../../forms/params/params-form.js';
 import { SkeletonRows } from '../../components/skeleton/skeleton.js';
 import { TextInput } from '../../components/text-input/text-input.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { type Child, domView, For, onCleanup } from '../../dom/index.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { ShellModel, type ShellViewDef, type ViewPlacement } from '../shell-model.js';
-import {
-  ViewEmpty,
-  ViewError,
-  ViewFooter,
-  ViewFrame,
-  ViewHeading,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '../view-frame.js';
+import { ViewEmpty, ViewError, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../../components/view/blocks.js';
+import { ViewFrame } from '../view-frame.js';
+import { ViewRow } from '../../components/view/row.js';
 import { viewMenu } from '../view-menu.js';
 
 /**

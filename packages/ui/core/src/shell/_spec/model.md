@@ -434,11 +434,11 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   there). Marked on the view's box (`data-placement-motion`). The panes still show and hide at once (maximize).
 - **The pane's label** (`PaneLabel`, `pane-label.tsx`): the app puts it in the lead of a pane's stage (stage §2), at its
   top left, as the toolbar line's block (stage §3.2). It says what the pane shows (`paneTitle`); its button's menu is
-  the app's rows first (what the pane shows, as choices), then the pane menu (Maximize first; for the content, Maximize
-  alone); a double click on the block beside the button fills the area with the pane and back (`toggleMaximize`). Why
-  beside: on the button the first click opens the menu; the menu's Maximize is the keyboard's path. The shell draws no
-  grid of panes for a stage: the region splits, grids and resizes them. One toolbar, the active pane's: the stage's
-  `toolbarShown` from its port's `active`.
+  the app's rows first (what the pane shows, as choices), then the rows it is given (`menu`: `paneMenu(shell, pane)`,
+  Maximize first; for the content, or with none given, Maximize alone); a double click on the block beside the button
+  fills the area with the pane and back (`toggleMaximize`). Why beside: on the button the first click opens the menu;
+  the menu's Maximize is the keyboard's path. The shell draws no grid of panes for a stage: the region splits, grids and
+  resizes them. One toolbar, the active pane's: the stage's `toolbarShown` from its port's `active`.
 
 **An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`; `placements.cardMax`, default
 `CardMax` 960 × 640 px; `OverHost`): with `card` the over host draws the view's body on a raised card (the surface, its
@@ -565,9 +565,9 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
 - **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
   step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
   (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or
-  Shift+F10, Unfold first) joins one corner stack (`CornerStack`, stage §2) at the app's corner of the content's share
-  (`contentRect`) (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over
-  every band and its fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their
+  Shift+F10, Unfold first) joins one corner stack (`CornerStack`, corner-stack §1) at the app's corner of the content's
+  share (`contentRect`) (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in,
+  over every band and its fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their
   order. Never gone: a folded band always has its button (past `max`, behind "N more"); folded with the focus in its
   body, the focus goes to that button once drawn (the app's place too), else to the "N more" it is behind, else (no
   stack: a pane maximized over the content) the main area (dom §7). With `band.foldTo: 'app'` the shell draws no stack:

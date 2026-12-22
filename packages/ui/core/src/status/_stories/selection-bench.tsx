@@ -15,7 +15,7 @@ import { CommandManager } from '../../commands/manager.js';
 import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { For, onCleanup, setAttr, watch } from '../../dom/index.js';
-import { ListSelection } from '../../selection/list-selection.js';
+import { ListSelection } from '../../components/selection/list-selection.js';
 import { SelectionBar } from '../selection-bar.js';
 
 interface Item {

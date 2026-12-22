@@ -3,10 +3,11 @@
 `packages/ui/core/src/components/legend/`: a key to the marks a view draws (a color per class, a ramp per scale) that
 acts on what it lists when the app asks it to. Code comments cite its sections (`legend §1`).
 
-| File                | What                                                             |
-| ------------------- | ---------------------------------------------------------------- |
-| `legend.tsx`        | `Legend`, `LegendItem`, `LegendRamp`, `LegendMenuOpen` (§1, §2)  |
-| `legend.module.css` | its look: entries on one label column, the glyphs, its size (§2) |
+| File                | What                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `legend.tsx`        | `Legend`, `LegendItem`, `LegendRamp`, `LegendMenuOpen` (§1, §2)                                                          |
+| `color-legend.tsx`  | `LegendView`, `legendRamp`: a Mol\* table or scale legend as these entries and ramps (a form's help draws it: params §1) |
+| `legend.module.css` | its look: entries on one label column, the glyphs, its size (§2)                                                         |
 
 ## 1. Entries
 
@@ -31,7 +32,7 @@ acts on what it lists when the app asks it to. Code comments cite its sections (
     hidden entry (`data-legend-hidden`) draws its mark and label in the muted ink, over a selected one's accent (the
     color is set on the mark's slot, so the entry's rule can set the mark's own). Why: a hidden entry reads hidden at a
     glance, as a hidden layer does, not only by its eye.
-  - **Paint**: the eyes are a column painted by a drag (`paintToggles`, tree §6): a press on an eye dragged along the
+  - **Paint**: the eyes are a column painted by a drag (`paintToggles`, paint §1): a press on an eye dragged along the
     column sets each entry crossed to the pressed entry's new value, drawn as it goes; at the release
     `setShown(ids, show)` is called once with the entries crossed (one step), or without it `toggle` once for each entry
     crossed whose state changes; Escape puts them back; said "Shown: n" or "Hidden: n". Why one call: an app's undo

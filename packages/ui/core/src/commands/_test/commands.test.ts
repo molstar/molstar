@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { formFields } from '../../forms/flat-fields.js';
+import { formFields } from '../flat-fields.js';
 import { CommandManager } from '../manager.js';
 import type { CommandAssistant, CommandDefinition, CommandFormats } from '../types.js';
 import { hintsOf, inline, paramsOf, type TestField } from './inline.js';

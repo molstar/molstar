@@ -87,7 +87,7 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | `CommandManager.group(label, fn({ signal, run }), hooks?, options?)`: runs through its bound `run` pass its lane inline; a group given a running lane run's signal joins it; the checkpoint as hooks (`begin`, `commit`, `rollback`); one outcome; any other nested lane run refused (`blocked`) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); presets and loaders that compose commands | slice-1, its first lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated (its "until a design says…" line replaced) |
 | `CommandResult.changed`; `CommandRunOptions` `origin`, `gesture`, `onProgress`, passed to a command as `run`'s fourth argument | commands.md (Results and errors, Running from a host), security.md (`safe`), reporting.md (progress) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | `when` and `check` may return `{ message, code, data? }`, carried as the outcome's `detail` on `blocked` and `invalid` | commands.md (Results and errors: `struct.command.needs-missing`, `struct.target.ambiguous`, `struct.command.confirm-required`) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
-| params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
+| params form: every `ParamDefinition` type, nested (`forms/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
 | params form: an editor registry (type, format, provider) read by every form | commands, extensions | built (FORMS; the inspector, SCENE, binds it) |
 | a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | **no**: a label's `html` line is shown as its text (`lineText`) |
 | params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Viewer/Scene` (the mock retired), `StateTree` | built (FORMS) |
@@ -143,7 +143,7 @@ status, log and toasts.
 ### The params form: one control per parameter type
 
 What the form draws for each `ParamDefinition` type, and where the control lives. "ui" is `@molstar/ui`
-(generic, built on its components; the form draws every type, nested, today: `components/params/params-form.tsx`); "viewer" is `@molstar/struct-viewer`'s editor registered by type, format or
+(generic, built on its components; the form draws every type, nested, today: `forms/params/params-form.tsx`); "viewer" is `@molstar/struct-viewer`'s editor registered by type, format or
 provider ([commands.md](commands.md), Parameter UI everywhere). A type no editor claims shows its value read-only with
 "Open where it lives" when a command or node edits it elsewhere, never "unsupported" (EC-248).
 

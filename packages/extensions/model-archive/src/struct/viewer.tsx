@@ -14,7 +14,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { domView, Show } from '@molstar/ui/dom';
-import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewError } from '@molstar/ui/components/view/blocks';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
 import { paeWhen } from '../struct-viewer.js';

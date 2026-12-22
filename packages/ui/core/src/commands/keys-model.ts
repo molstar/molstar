@@ -9,11 +9,11 @@
 // did said once. DOM-free: the view (`help-view.tsx`) renders it, a test or an agent drives it.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { searchTakes } from './match.js';
-import { chordId, chordKeys, formatChord } from './keys.js';
+import { searchTakes } from '../text/match.js';
+import { chordId, chordKeys, formatChord, type KeyChord } from '../keys/keys.js';
 import type { Keymap, KeyConflict, KeyShadow } from './keymap.js';
 import type { CommandManager } from './manager.js';
-import type { CommandDefinition, KeyChord } from './types.js';
+import type { CommandDefinition } from './types.js';
 
 /** A mouse or touch binding as Help lists it: what it does, and the input (keys and a gesture, in order). */
 export interface InputBinding {

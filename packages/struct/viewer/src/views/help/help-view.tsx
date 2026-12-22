@@ -13,12 +13,13 @@
 
 import { derive } from '@molstar/core/reactive';
 import { HelpView } from '@molstar/ui/commands/help-view';
-import { formatChord } from '@molstar/ui/commands/keys';
+import { formatChord } from '@molstar/ui/keys/keys';
 import type { InputBinding } from '@molstar/ui/commands/keys-model';
 import { Button } from '@molstar/ui/components/button/button';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, For, onCleanup, watch } from '@molstar/ui/dom';
-import { PinnedHeader, ViewHeading, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { ViewHeading, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import type { StructViewContext } from '../../spec.js';
 import { StatusBadge } from '../status-badge.js';
 import { type HelpBasic, HelpModel, type HelpReaders } from './help-model.js';
@@ -58,6 +59,10 @@ function Basic(props: { model: HelpModel; basic: HelpBasic }) {
   );
 }
 
+/** A key scope in the viewer's words: the canvas, a panel by its id. */
+const keyScope = (scope: string) =>
+  scope === 'global' ? undefined : scope === 'canvas' ? 'on the canvas' : `in ${scope.replace(/^panel:/, '')}`;
+
 /** The panel over the engine's and the plugin's readers (`help-tab.ts` hands them in). */
 export const helpPanel = (readers: HelpReaders) =>
   domView<StructViewContext>(({ ctx }) => {
@@ -92,6 +97,7 @@ export const helpPanel = (readers: HelpReaders) =>
             tables={model.clicks}
             bindings={[model.camera]}
             global={Everywhere}
+            labels={{ scope: keyScope }}
             introMatches={derive(model.basics, (b) => b.length > 0)}
             intro={() => (
               <section aria-label="Basics">

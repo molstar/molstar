@@ -949,7 +949,8 @@
 }
 
 /* "3 / 8": figures in place, so the bar does not shift as it counts. */
-.barPosition,
+.barPosition:where(:not(.msui-button-button)),
+.barPosition.msui-button-button:where(:not(:disabled, [aria-disabled])),
 .barTime {
   flex: none;
   min-width: 40px;
@@ -1002,7 +1003,8 @@
 }
 
 @container msui-playback (width < 280px) {
-  .barPosition,
+  .barPosition:where(:not(.msui-button-button)),
+  .barPosition.msui-button-button,
   .barMark {
     display: none;
   }

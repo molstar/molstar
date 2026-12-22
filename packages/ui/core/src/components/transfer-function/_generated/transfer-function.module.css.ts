@@ -30,7 +30,7 @@ export const classes = {
 } as const;
 
 defineStyles('components/transfer-function/transfer-function.module.css', `@layer msui.components {
-.msui-transfer-function-plot {
+.msui-transfer-function-plot.msui-histogram-plot {
   border-radius: var(--msui-radius-sm) var(--msui-radius-sm) 0 0;
   cursor: crosshair;
 }

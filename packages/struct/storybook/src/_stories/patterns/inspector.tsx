@@ -22,14 +22,15 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import { sigmaOf, type LevelUnit, levelText } from '@molstar/struct-viewer/parts/iso-level/units';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { IsoLevelControl } from '@molstar/struct-viewer/parts/iso-level/iso-level';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { ColorTile, Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import { AllThemes, AllTypes, density, ReprTypes, Themes } from './data.js';
 
 /** A block with no label of its own (a strip under its caption) on the text column: `.msui-block` (styles §8.2). */

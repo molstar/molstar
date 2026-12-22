@@ -11,7 +11,7 @@
 // minimal bundle carries none of it.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { nameToLabel } from '@molstar/ui/forms/labels';
+import { nameToLabel } from '@molstar/ui/text/labels';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import {
   type CanvasLook,

@@ -13,8 +13,9 @@
 // mark when empty (F-SHELL-13), shown for the sequence band's pointer too (the shell's band relays it, ui shell §2.1 Bands). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { stageCanvas } from '@molstar/ui/stage/stage-canvas';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/commands/keys';
+import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/keys/keys';
 import { type Child, Show } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
@@ -24,7 +25,6 @@ import type { StageModel } from '@molstar/ui/stage/stage-model';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
-import type {} from '@molstar/struct-plugin/default';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
@@ -266,7 +266,11 @@ export function StructStage(props: StructStageProps) {
       canvasScope="canvas"
       canvasKeys={canvasKeys(plugin)}
       lead={lead}
-      status={column(at('bottom-left'), <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />, false)}
+      status={column(
+        at('bottom-left'),
+        <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} returnFocus={stageCanvas} />,
+        false,
+      )}
       corner={column(
         at('bottom-right'),
         <Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>,

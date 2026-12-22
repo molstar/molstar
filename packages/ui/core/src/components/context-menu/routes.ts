@@ -8,7 +8,7 @@
 // contributors add rows to a kind by name. DOM-free: what a menu holds is a pure function of the target and the
 // registrations; `menu-routes.ts` opens it.
 
-import type { PickStep } from '../../selection/pick-path.js';
+import type { PickStep } from '../selection/pick-path.js';
 import type { ContextMenuItem } from './context-menu.js';
 
 /** A row: a command row (`commandItem`, commands §7: its title, icon, key and `when` reason) or a choice (`items`). */

@@ -26,7 +26,7 @@ import {
   setAttr,
   watch,
 } from '../../dom/index.js';
-import { keyHint } from '../../commands/keys.js';
+import { keyHint } from '../../keys/keys.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { classes } from './_generated/context-menu.module.css.js';

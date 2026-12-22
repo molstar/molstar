@@ -7,34 +7,17 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { ariaKeyShortcut, formatChord, keyHint } from '../commands/keys.js';
+import { ariaKeyShortcut, formatChord, type KeyChord, keyHint } from '../keys/keys.js';
 import type { CommandManager } from '../commands/manager.js';
-import type { KeyChord } from '../commands/types.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { VirtualList, type VirtualListHandle } from '../components/virtual-list/virtual-list.js';
 import { effect, frames, Show } from '../dom/index.js';
-import { ViewEmpty, ViewRow, ViewToolbar } from '../shell/view-frame.js';
+import { ViewEmpty, ViewToolbar } from '../components/view/blocks.js';
+import { ViewRow } from '../components/view/row.js';
 import { classes } from './_generated/history-view.module.css.js';
 import { HistoryCommandIds, HistoryShortcuts } from './history-commands.js';
 import type { HistoryModel, HistoryStep, UndoResult } from './history-model.js';
-
-/** An origin's icon in History, by its kind (an unknown kind: a history icon). Its name is the labels' (`origin`). */
-export const DefaultHistoryOriginIcons: Readonly<Record<string, IconName>> = {
-  person: 'user',
-  agent: 'bot',
-  script: 'file-code',
-  url: 'download',
-  link: 'link',
-};
-
-const DefaultOriginNames: Readonly<Record<string, string>> = {
-  person: 'You',
-  agent: 'The assistant',
-  script: 'A script',
-  url: 'A link',
-  link: 'A linked view',
-};
 
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -71,7 +54,7 @@ export interface HistoryViewLabels {
   readonly showRuns: string;
   /** The toggle's accessible name, by its step (one per group: "Show all" alone told them apart by nothing). */
   readonly showRunsName: (step: string) => string;
-  /** An origin's name by its kind ("You", "The assistant"; an unknown kind: itself). */
+  /** An origin's name by its kind (the app's words: "You", "The assistant"; default the kind). */
   readonly origin: (kind: string) => string;
   /** A step's description: what it changed (its `target`, if any), its origin's name and its time (ms, the model's `now`). */
   readonly description: (origin: string, time: number, target?: string) => string;
@@ -102,7 +85,7 @@ export const DefaultHistoryViewLabels: HistoryViewLabels = {
   allRuns: (n) => `All ${n} runs`,
   showRuns: 'Show all',
   showRunsName: (step) => `Show all runs of ${step}`,
-  origin: (kind) => DefaultOriginNames[kind] ?? kind,
+  origin: (kind) => kind,
   description: (origin, at, target) => `${target ? `${target} · ` : ''}${origin} · ${time.format(at)}`,
   log: 'Log',
   logTip: 'Show the log: every message, warning and error',
@@ -356,7 +339,7 @@ function keyOf(
 
 export interface HistoryViewProps {
   history: HistoryModel<any>;
-  /** The origins' icons by kind (`DefaultHistoryOriginIcons`); their names are the labels' (`origin`). */
+  /** The origins' icons by kind (the app's; one without: `history`); their names are the labels' (`origin`). */
   originIcons?: Readonly<Record<string, IconName>>;
   /** The command manager `historyCommands` are registered with: Undo's and Redo's keys are read from it. */
   commands?: CommandManager<any>;
@@ -385,7 +368,7 @@ export interface HistoryViewProps {
 export function HistoryView(props: HistoryViewProps) {
   const { history } = props;
   const l = { ...DefaultHistoryViewLabels, ...props.labels };
-  const icons = props.originIcons ?? DefaultHistoryOriginIcons;
+  const icons = props.originIcons;
   const undoKey = keyOf('undo', props.keys?.undo, props.commands);
   const redoKey = keyOf('redo', props.keys?.redo, props.commands);
   const expanded = new State<ReadonlySet<number>>(new Set());
@@ -520,7 +503,7 @@ export function HistoryView(props: HistoryViewProps) {
       <ViewRow
         class={classes.row}
         role="listitem"
-        icon={icons[step.origin.kind] ?? 'history'}
+        icon={icons?.[step.origin.kind] ?? 'history'}
         label={step.label}
         description={l.description(l.origin(step.origin.kind), step.time, step.target)}
         data-state={r.undone ? 'undone' : r.current ? 'current' : 'done'}

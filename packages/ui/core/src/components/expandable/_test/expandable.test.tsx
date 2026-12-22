@@ -296,7 +296,7 @@ describe('Expandable concise (a sub-panel’s fold, styles §8.5)', () => {
     const concise = css.slice(css.indexOf('[data-variant="concise"]'));
     expect(concise).toContain('order: 1');
     expect(concise).toContain('padding-inline-start: var(--msui-form-indent)');
-    expect(concise).toContain('--msui-params-level: 1');
+    expect(concise).toContain('--msui-form-level: 1');
     expect(concise).not.toContain('var(--msui-accent)');
   });
 });

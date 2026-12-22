@@ -9,12 +9,12 @@
 // `group.ts`.
 
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
-import { argsFor } from '../forms/flat-fields.js';
+import { argsFor } from './flat-fields.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
 import { KeyContexts } from './contexts.js';
 import { CommandInvocation } from './invocation.js';
 import { errorMessage } from './invocation-model.js';
-import { isMac, isPlainChord, type KeyEventLike } from './keys.js';
+import { isMac, isPlainChord, type KeyChord, type KeyEventLike } from '../keys/keys.js';
 import { KeyIndex, Keymap, type KeymapOptions } from './keymap.js';
 import { type CommandMatch, type CommandQuery, isListed, queryCommands } from './query.js';
 import { CommandRegistry, type LazyCommands, type LazyRegistration } from './registry.js';
@@ -35,7 +35,6 @@ import type {
   CommandRefusal,
   CommandResult,
   CommandValues,
-  KeyChord,
   PreviewSink,
   RecentsStore,
   CommandRunOptions,

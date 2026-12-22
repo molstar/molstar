@@ -20,7 +20,7 @@ import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { type Child, defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
-import { RowOptions as UiRowOptions } from '@molstar/ui/shell/view-frame';
+import { RowOptions as UiRowOptions } from '@molstar/ui/components/view/row';
 
 export { openRowMenu, rowMenu, View } from '../../patterns/support.js';
 

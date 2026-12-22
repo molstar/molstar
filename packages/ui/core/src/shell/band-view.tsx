@@ -11,6 +11,7 @@
 // pointer) or pushing it (a pane at that edge, its hairline; the region's tree inset by the pushing bands).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { isMenuKey } from '../keys/keys.js';
 import {
   bind,
   drag,
@@ -30,8 +31,8 @@ import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
 import { putBackMenu } from './view-menu.js';
-import { type CornerPart, CornerStack, type StageCorner } from '../stage/corner-stack.js';
-import { relayHover } from '../stage/hover-label.js';
+import { type CornerPart, CornerStack, type StageCorner } from '../components/corner-stack/corner-stack.js';
+import { relayHover } from '../components/hover-label/hover-label.js';
 import { type BandHeader, DefaultBandEdges, UnmeasuredArea } from './shell-types.js';
 import { bandOf, bandsOf, type Side, type ViewRef } from './layout.js';
 import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
@@ -115,7 +116,7 @@ export function FoldedBands(props: { shell: ShellModel; corner?: StageCorner }) 
 const NoParts: readonly CornerPart[] = [];
 
 /**
- * The folded bands' buttons (shell §2.1, Bands): one corner stack (`CornerStack`, stage §2) in the corner the app picks
+ * The folded bands' buttons (shell §2.1, Bands): one corner stack (`CornerStack`, corner-stack §1) in the corner the app picks
  * (`band.foldTo`), `--msui-stage-edge` in from the content's share, over every band and its fade; the app's own parts in
  * it after the folded bands, in their order. A folded band always has its button (behind "N more" past `max`).
  */
@@ -178,7 +179,7 @@ function FoldedBand(props: { shell: ShellModel; ref: ViewRef }) {
     openBandMenu(shell, ref, el, { x: e.clientX, y: e.clientY });
   });
   on<KeyboardEvent>(el, 'keydown', (e) => {
-    if (!((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+    if (!isMenuKey(e)) return;
     e.preventDefault();
     const r = el.getBoundingClientRect();
     openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });
@@ -254,7 +255,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
     openBandMenu(shell, ref, el, { x: e.clientX, y: e.clientY });
   });
   on<KeyboardEvent>(el, 'keydown', (e) => {
-    if (e.defaultPrevented || !((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+    if (e.defaultPrevented || !isMenuKey(e)) return;
     e.preventDefault();
     const r = (e.target as Element).getBoundingClientRect();
     openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });

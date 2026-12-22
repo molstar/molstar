@@ -11,14 +11,15 @@ import { State } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush, render } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
+import { showPopovers } from '@molstar/ui/testing/popovers';
 import { type LayerItem, LayerListModel } from '../layer-list-model.js';
 import { LayerList } from '../layer-row.js';
 
-// jsdom has no popover API: every popover that is not `hidden` shown while this file runs.
-const shown = document.createElement('style');
-shown.textContent = '[popover]:not([hidden]) { display: block !important; }';
-beforeAll(() => document.head.append(shown));
-afterAll(() => shown.remove());
+let hidePopovers = () => {};
+beforeAll(() => {
+  hidePopovers = showPopovers();
+});
+afterAll(() => hidePopovers());
 afterEach(() => {
   document.body.innerHTML = '';
 });
@@ -104,12 +105,12 @@ describe('LayerList', () => {
     // nothing), applied to this list as if its rows were a tree's (`treeitem`): the row's own Remove matches it, no
     // swatch of the popover in the row's slot does
     const hidden =
-      /\n(\.msui-shell-view-row\[role="treeitem"\] \.msui-shell-view-rowTrailing :is\(button[^{]*?) \{\n {2}opacity: 0;/
+      /\n(\.msui-view-row-row\[role="treeitem"\] \.msui-view-row-rowTrailing :is\(button[^{]*?) \{\n {2}opacity: 0;/
         .exec(styleText())![1]
         .replace('[role="treeitem"]', '');
     // the popover is not portaled: it is drawn in the row's trailing slot, where the rule reaches
-    const trailing = rows()[0].querySelector('.msui-shell-view-rowTrailing')!;
-    expect(picker().closest('.msui-shell-view-rowTrailing')).toBe(trailing);
+    const trailing = rows()[0].querySelector('.msui-view-row-rowTrailing')!;
+    expect(picker().closest('.msui-view-row-rowTrailing')).toBe(trailing);
     // the rule applied as the page applies it (its selector as generated, the row neither hovered nor focused: jsdom
     // cannot parse the nested reveal), then the computed opacity read: the row's Remove hidden, every swatch drawn
     const style = document.createElement('style');

@@ -10,7 +10,7 @@
 // them.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { nameToLabel } from '../forms/labels.js';
+import { nameToLabel } from '../text/labels.js';
 import {
   type FieldKind,
   type FieldValue,
@@ -20,8 +20,8 @@ import {
   formOnlyParams,
   readValue,
   valueLabel,
-} from '../forms/flat-fields.js';
-import { rankBy } from './match.js';
+} from './flat-fields.js';
+import { rankBy } from '../text/match.js';
 import { checkFormat } from './format.js';
 import type { CommandDefinition, CommandFieldHint, CommandFormat, CommandValues, FormatCompletion } from './types.js';
 

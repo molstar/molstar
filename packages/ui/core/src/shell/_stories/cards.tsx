@@ -17,7 +17,7 @@ import { CommandManager } from '../../commands/manager.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
-import { ViewEmpty, ViewStack } from '../view-frame.js';
+import { ViewEmpty, ViewStack } from '../../components/view/blocks.js';
 
 /** What the cards show: a step's name, renamed in its card. */
 export interface CardsModel {

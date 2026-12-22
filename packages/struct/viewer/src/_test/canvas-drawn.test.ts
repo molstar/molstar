@@ -5,7 +5,7 @@
  */
 
 import { ParamDefinition as PDValue, type ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { nameToLabel } from '@molstar/ui/forms/labels';
+import { nameToLabel } from '@molstar/ui/text/labels';
 import { LookEffectIds } from '@molstar/struct-plugin/features/canvas/look';
 import { canvasLookParams, EffectNames, effectName } from '@molstar/struct-plugin/features/canvas/look-params';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';

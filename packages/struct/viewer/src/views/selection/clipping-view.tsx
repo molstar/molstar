@@ -18,10 +18,13 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, onActive, onCleanup, Show, uniqueId } from '@molstar/ui/dom';
-import { RowOptions, SwitchRow, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { RowOptions, ViewRow } from '@molstar/ui/components/view/row';
+import { SwitchRow } from '@molstar/ui/components/view/switch-row';
+import { ViewHeading, ViewStack } from '@molstar/ui/components/view/blocks';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
   type ClippingSectionModel,

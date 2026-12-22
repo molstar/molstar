@@ -7,6 +7,8 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { paneMenu } from '../view-menu.js';
+import { stageCanvas } from '../../stage/stage-canvas.js';
 import { CommandManager } from '../../commands/manager.js';
 import { shellCommands } from '../shell-commands.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -14,7 +16,7 @@ import { ActionFooter } from '../../components/action-footer/action-footer.js';
 import { Button } from '../../components/button/button.js';
 import { Expandable, ExpandableList } from '../../components/expandable/expandable.js';
 import { Icon } from '../../components/icon/icon.js';
-import { ParamsForm } from '../../components/params/params-form.js';
+import { ParamsForm } from '../../forms/params/params-form.js';
 import { SkeletonRows } from '../../components/skeleton/skeleton.js';
 import { TextInput } from '../../components/text-input/text-input.js';
 import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';
@@ -29,9 +31,11 @@ import { StatusModel } from '../../status/status-model.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { PaneLabel } from '../pane-label.js';
 import { type PanePort, ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
-import { type ShellBusy, ShellView } from '../shell-view.js';
+import type { Busy } from '../../components/busy/busy.js';
+import { ShellView } from '../shell-view.js';
 import { SectionList } from '../section-list.js';
-import { ViewEmpty, ViewFooter, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '../view-frame.js';
+import { ViewEmpty, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../../components/view/blocks.js';
+import { ViewRow } from '../../components/view/row.js';
 import { StandInBackground } from '../../_stories/support.js';
 
 // Generic views for the shell's stories: what an app (or an extension) contributes, written only with the view
@@ -414,7 +418,7 @@ function DemoStage(props: {
           {() => <StagePlaceholder empty />}
         </Show>
       }
-      status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} />}
+      status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} returnFocus={stageCanvas} />}
       corner={groups.length ? <StageToolbar groups={groups} stage={stage} /> : undefined}
       toolbarShown={
         props.label
@@ -444,6 +448,7 @@ function DemoLabel(props: { shell: ShellModel; port: PanePort; name: string }) {
       rows={() =>
         Shows.map((s) => ({ id: `shows:${s}`, label: s, checked: shows.value === s, run: () => shows.set(s) }))
       }
+      menu={() => paneMenu(props.shell, props.port.id)}
     />
   );
 }
@@ -526,7 +531,7 @@ function stageViews(
 export interface DemoOptions extends ShellOptions {
   /** Called with the shell once its views are registered (to put it in a state). */
   setup?(shell: ShellModel): void;
-  busy?: ReadonlyState<ShellBusy | undefined>;
+  busy?: ReadonlyState<Busy | undefined>;
   width?: string;
   height?: string;
   /** The stage starts empty (the glass mark) until files are dropped. */
@@ -676,7 +681,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
           toolbars === 'pane'
             ? undefined
             : {
-                status: () => <StatusLine status={status} scope={{ rest: true }} />,
+                status: () => <StatusLine status={status} scope={{ rest: true }} returnFocus={stageCanvas} />,
                 corner: () => (
                   <StageToolbar
                     groups={[...(toolbars === 'shared' ? [cameraGroup(activeTarget, status)] : []), viewGroup(shell)]}

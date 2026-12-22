@@ -259,6 +259,11 @@ run by the tests through `DomHost.requestAnimationFrame`. `pnpm -C packages/ui/c
 quick allocation tier (`*.quick.ts`, `src/_test/perf-baseline.json`): a binding's write, a watch of five states, a set
 back in a batch, ten frame offers: 0 bytes a step, each with its positive control.
 
+**Helpers** (`testing/`): what a test of any package here needs of a view (axe, the announcer's region, gestures,
+popovers in jsdom, a virtual list's rows, a sheet as jsdom applies it), imported as `@molstar/ui/testing/<file>`. Its
+export has the workspace's source condition alone and the package ships none of it. Why: an app's own copy drifts from
+the helper it copied, and a canary guards one of the two.
+
 **Canaries**: every check helper the tests share has one, a test that plants what the check must report inside the real
 composition it guards and fails when the check reports nothing (`testing/_test/`); each helper's comment names it. Why:
 a check that reports nothing passes every test that uses it, and a change to the test environment (its sheets, jsdom's

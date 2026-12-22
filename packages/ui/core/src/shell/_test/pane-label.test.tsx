@@ -8,6 +8,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { paneMenu } from '../view-menu.js';
 import { flush, render } from '../../dom/index.js';
 import { PaneLabel } from '../pane-label.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
@@ -49,6 +50,7 @@ function mount(pane = 'left') {
           pane={pane}
           icon="eye"
           rows={() => [{ id: 'side', label: 'Side', run: () => (picked = 'side') }]}
+          menu={() => paneMenu(shell, pane)}
         />
       ),
       box,

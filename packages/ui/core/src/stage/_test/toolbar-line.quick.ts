@@ -13,7 +13,7 @@ import { quickCase } from '@molstar/test-harness/quick';
 import { State } from '@molstar/core/reactive';
 import { expect, it } from 'vitest';
 import { createRoot, DomHost } from '../../dom/index.js';
-import { type FollowedLabel, type FollowedLayer, HoverFollower } from '../hover-label.js';
+import { type FollowedLabel, type FollowedLayer, HoverFollower } from '../../components/hover-label/hover-label.js';
 import { idleChrome } from '../stage-idle.js';
 import { StageModel } from '../stage-model.js';
 import { plainItems, ToolbarLineModel } from '../toolbar-line-model.js';

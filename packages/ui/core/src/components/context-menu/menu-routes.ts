@@ -7,7 +7,7 @@
 // The routes to a thing's menu (context-menu §3): a right-click, the menu key, a held press, a row's ⋯; each opens the
 // one menu its kind has (`ContextMenus`).
 
-import { KeyPlatform, keyHint } from '../../commands/keys.js';
+import { KeyPlatform, keyHint, isMenuKey } from '../../keys/keys.js';
 import { DomHost, on } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/title.module.css.js';
@@ -251,9 +251,7 @@ export function installMenuRoutes<T>(
     }),
     on<KeyboardEvent>(el, 'keydown', (e) => {
       if (e.defaultPrevented || e.isComposing) return;
-      const menuKey =
-        e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey);
-      if (!menuKey) return;
+      if (!isMenuKey(e)) return;
       const found = find(e.target);
       if (!found) return;
       e.preventDefault();

@@ -40,7 +40,7 @@ defineStyles('shell/dock.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-dock-overlay > *, .msui-shell-dock-marks > * {
+:where(.msui-shell-dock-overlay, .msui-shell-dock-marks) > * {
   box-sizing: border-box;
   position: absolute;
 }

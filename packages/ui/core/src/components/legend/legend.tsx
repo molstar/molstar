@@ -8,6 +8,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
+import { isMenuKey } from '../../keys/keys.js';
 import {
   type Child,
   DomHost,
@@ -21,7 +22,7 @@ import {
 import { Button } from '../button/button.js';
 import { menuPressActive } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
-import { paintToggles } from '../tree/paint.js';
+import { paintToggles } from '../paint/paint.js';
 import { classes } from './_generated/legend.module.css.js';
 
 /** One entry of a legend: what a color means. */
@@ -202,7 +203,7 @@ export function Legend(props: LegendProps) {
     } else if (e.key === ' ' && eye) {
       e.preventDefault();
       props.toggle!(id);
-    } else if (props.menu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+    } else if (props.menu && isMenuKey(e)) {
       e.preventDefault();
       openMenu(item, e.currentTarget as HTMLElement, true);
     }
@@ -330,7 +331,7 @@ export function Legend(props: LegendProps) {
       ref={(el: HTMLElement) => {
         root = el;
         if (!acts) return;
-        // the eyes painted by a drag down their column (legend §1, tree §6): each entry crossed set to the pressed one's
+        // the eyes painted by a drag down their column (legend §1, paint §1): each entry crossed set to the pressed one's
         // new value at the release, in one call (`setShown`), else one toggle an entry that changes
         if (eye)
           paintToggles(el, {

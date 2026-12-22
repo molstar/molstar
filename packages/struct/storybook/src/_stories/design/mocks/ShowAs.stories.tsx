@@ -16,11 +16,12 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Docked, Hint, MockPage, Molecule, mocks, Place, Stage, View } from './support.js';
 

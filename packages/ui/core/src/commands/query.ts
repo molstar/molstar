@@ -7,7 +7,7 @@
 // What typed text matches (commands §4.3): suggested and recent commands, fuzzy matches with presets (equal ones by
 // priority), a direct alias with its tail.
 
-import { fuzzyScore } from './match.js';
+import { fuzzyScore } from '../text/match.js';
 import type { CommandDefinition, CommandPreset } from './types.js';
 
 export interface CommandMatch<Ctx> {

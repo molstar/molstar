@@ -11,17 +11,18 @@
 // labelled first button, icon buttons at the end, a search that swaps in as the toolbar's own child).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { OptionsForm } from '@molstar/ui/forms/params/options-form';
 import { Button } from '@molstar/ui/components/button/button';
-import { CommandMenu } from '@molstar/ui/components/command-menu/command-menu';
+import { CommandMenu } from '@molstar/ui/commands/command-menu/command-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { type Child, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewEmpty, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import { optionsParams, optionsUnits, patternCommands } from './commands.js';
 import { lazyChildren, type PatternNode } from './data.js';
 import { openRowMenu, rowMenu } from './support.js';
@@ -340,7 +341,7 @@ export function SceneToolbar(props: {
       <Show when={menu}>
         {() => (
           <Portal target={props.stage}>
-            <CommandMenu manager={manager} group="preset" onClose={() => menu.set(false)} />
+            <CommandMenu manager={manager} options={OptionsForm} group="preset" onClose={() => menu.set(false)} />
           </Portal>
         )}
       </Show>

@@ -11,7 +11,7 @@
 // the scope the nearest `data-msui-scope` around the target. DOM-free: an event is
 // the fields it has. (ui keeps these readers private; exported, this would reuse them.)
 
-import { chordFromEvent, chordId, type KeyEventLike } from '@molstar/ui/commands/keys';
+import { chordFromEvent, chordId, type KeyEventLike } from '@molstar/ui/keys/keys';
 import { ScopeAttribute } from '@molstar/ui/commands/keymap';
 import type { ModifierKeys } from '../../behaviors/types.js';
 

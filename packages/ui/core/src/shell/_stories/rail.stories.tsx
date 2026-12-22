@@ -9,10 +9,9 @@
 import { State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, page, story } from '../../_stories/support.js';
-import type { Child } from '../../dom/index.js';
-import { domView } from '../../dom/index.js';
+import { type Child, domView } from '../../dom/index.js';
 import { findView } from '../layout.js';
-import { ViewEmpty, ViewStack } from '../view-frame.js';
+import { ViewEmpty, ViewStack } from '../../components/view/blocks.js';
 import { type DemoOptions, DemoShell } from './demo.js';
 
 /**

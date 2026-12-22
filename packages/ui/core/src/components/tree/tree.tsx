@@ -22,7 +22,7 @@ import {
   TreeNavigation,
   type ViewScope,
 } from '../../dom/index.js';
-import { ListSelection } from '../../selection/list-selection.js';
+import { ListSelection } from '../selection/list-selection.js';
 import { state } from '../../state.js';
 import { milliseconds } from '../../styles/transitions.js';
 import type { IconRef } from '../icon/icon.js';
@@ -36,7 +36,7 @@ import { type FocusAt, focusIn, RowControls, type RowContext, refocus, rowView }
 
 export { type CascadePress, type CascadeShown, cascadeShown } from './cascade.js';
 export { type Fold, foldOf } from './fold.js';
-export { DefaultPaintLabels, type PaintLabels, type PaintTogglesOptions, paintToggles } from './paint.js';
+export { DefaultPaintLabels, type PaintLabels, type PaintTogglesOptions, paintToggles } from '../paint/paint.js';
 export {
   DefaultTreeMoveLabels,
   type TreeDropWhere,

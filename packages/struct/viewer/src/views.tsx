@@ -11,12 +11,11 @@
 // the canvas's settings, Help); the toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { formatChord } from '@molstar/ui/commands/keys';
+import { formatChord } from '@molstar/ui/keys/keys';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { GlassWordmark } from './parts/logo/glass-wordmark.js';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Granularity, NodeKind, NodeLevel } from '@molstar/struct-plugin';
-import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution } from './spec.js';
 import { StatusBadge } from './views/status-badge.js';
 import { HistoryTabView } from './views/history/history-tab.js';

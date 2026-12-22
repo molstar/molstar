@@ -16,12 +16,15 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { FormGroup } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { listHeight, VirtualList } from '@molstar/ui/components/virtual-list/virtual-list';
 import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
-import { PinnedHeader, SwitchRow, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { SwitchRow } from '@molstar/ui/components/view/switch-row';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SequenceChain } from '@molstar/struct-plugin/default';
 import { Choice } from '../field-row.js';

@@ -17,7 +17,7 @@ import { type Child, flush, render } from '../../dom/index.js';
 import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
 import { Icon } from '../../components/icon/icon.js';
-import { KeyPlatform } from '../../commands/keys.js';
+import { KeyPlatform } from '../../keys/keys.js';
 import { axeViolations } from '../../testing/axe.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { SelectionBench } from '../_stories/selection-bench.js';
@@ -169,20 +169,12 @@ describe('SelectionBar', () => {
     expect(bar(other.host)!.querySelector('[data-part="more"]')).toBeNull();
   });
 
-  it('⋯’s menu opens above in a stage’s bottom row by default; `menuSide` decides over the slot', () => {
-    const count = new State(1);
+  it('⋯’s menu opens on `menuSide`', () => {
     const more = vi.fn();
-    const row = document.createElement('div');
-    row.setAttribute('data-msui-stage-row', '');
-    document.body.append(row);
-    render(() => <SelectionBar count={count} clear={() => {}} onMore={more} />, row);
-    const inRow = row.querySelector<HTMLElement>('[data-part="more"]')!;
-    inRow.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    expect(more).toHaveBeenLastCalledWith(inRow, { side: 'above', keyboard: false });
-    const { host } = mount(() => <SelectionBar count={count} clear={() => {}} onMore={more} menuSide="above" />);
-    const own = bar(host)!.querySelector<HTMLElement>('[data-part="more"]')!;
-    own.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    expect(more).toHaveBeenLastCalledWith(own, { side: 'above', keyboard: false });
+    const { host } = mount(() => <SelectionBar count={new State(1)} clear={() => {}} onMore={more} menuSide="above" />);
+    const button = bar(host)!.querySelector<HTMLElement>('[data-part="more"]')!;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(more).toHaveBeenLastCalledWith(button, { side: 'above', keyboard: false });
   });
 
   it('a toolbar: one Tab stop, ← → between its buttons (wrapping), Home and End', () => {

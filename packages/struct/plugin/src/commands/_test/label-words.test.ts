@@ -7,7 +7,7 @@
 // Struct*'s words in labels (plugin › Commands, Label words): added by the plugin, so ui's rule writes the structure
 // domain's capitals and spellings.
 
-import { nameToLabel } from '@molstar/ui/forms/labels';
+import { nameToLabel } from '@molstar/ui/text/labels';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';

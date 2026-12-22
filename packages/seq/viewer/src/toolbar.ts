@@ -6,7 +6,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { collapsedSection } from '@molstar/seq-core/render';
-import { formatChord } from '@molstar/ui/commands/keys';
+import { formatChord } from '@molstar/ui/keys/keys';
 import { parseChord } from './bindings.js';
 import type { SeqViewer } from './viewer.js';
 

@@ -55,7 +55,7 @@ export interface SelectionSummaryProps {
    * `options.keyboard` (context-menu §3, Its first focus). None: no ⋯.
    */
   onMore?(anchor: HTMLElement, options: SelectionMoreOptions): void;
-  /** The side ⋯'s menu opens on; default by the slot: `above` in a stage's bottom row, else `below`. */
+  /** The side ⋯'s menu opens on; default `below` (`above` where the bar lies at the bottom, a stage's row). */
   menuSide?: 'above' | 'below';
   /**
    * Where the focus goes when the bar goes while it held it (its ✕ cleared the selection): the app's (the list the
@@ -80,7 +80,7 @@ export interface SelectionSummaryProps {
 
 /** How the app opens the selection's menu from ⋯ (`SelectionBar`'s `onMore`). */
 export interface SelectionMoreOptions {
-  /** Above or below ⋯ (`menuSide`, else by the slot). */
+  /** Above or below ⋯ (`menuSide`; `below` by default). */
   readonly side: 'above' | 'below';
   /** Pressed from the keyboard (a key's click): the menu rings its first row. */
   readonly keyboard: boolean;
@@ -229,7 +229,7 @@ export function SelectionSummary(props: SelectionSummaryProps) {
           data-tip={labels.moreSelection}
           onClick={(e) => {
             const anchor = e.currentTarget as HTMLElement;
-            const side = props.menuSide ?? (anchor.closest('[data-msui-stage-row]') ? 'above' : 'below');
+            const side = props.menuSide ?? 'below';
             // a key's click (Enter, Space) has no press count (context-menu §3)
             props.onMore?.(anchor, { side, keyboard: e.detail === 0 });
           }}

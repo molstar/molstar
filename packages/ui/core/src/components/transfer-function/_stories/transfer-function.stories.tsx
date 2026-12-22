@@ -8,6 +8,7 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { derive } from '@molstar/core/reactive';
+import { PresetsButton } from '../../../forms/params/presets.js';
 import { onCleanup } from '../../../dom/index.js';
 import { story } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
@@ -86,7 +87,7 @@ export const DirectVolume: StoryObj = {
             points={points}
             logMin={1e-3}
             units={[Deviations, AbsoluteUnit]}
-            presets={presets}
+            presets={{ list: presets, button: PresetsButton }}
             palettes={Palettes}
             onChange={(p) => points.set(p)}
             onCommit={() => commits.set(commits.value + 1)}

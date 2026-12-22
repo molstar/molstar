@@ -6,7 +6,7 @@
 
 // The words typed after a command's alias, read into its fields (commands §3.6).
 
-import { type FieldValue, type FormFieldView, fits, isStringField, readValue } from '../forms/flat-fields.js';
+import { type FieldValue, type FormFieldView, fits, isStringField, readValue } from './flat-fields.js';
 import type { CommandFormats } from './types.js';
 import { checkFormat } from './format.js';
 

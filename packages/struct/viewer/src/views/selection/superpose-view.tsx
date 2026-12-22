@@ -14,10 +14,11 @@
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
-import { FormGroup } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
 import { Select } from '@molstar/ui/components/select/select';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
+import { ViewHeading } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { Choice, FieldRow } from '../field-row.js';
 import {
   SuperposeListed,

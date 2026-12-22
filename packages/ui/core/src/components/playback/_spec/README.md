@@ -4,16 +4,19 @@
 only what that allows. Code comments cite its sections (`playback §2`). No app's names: what is stepped or played (a
 story's scenes, a recording's frames, a spin) is the app's.
 
-| File                | What                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `stepper-model.ts`  | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3)                               |
-| `timeline-model.ts` | `TimelineModel`, `timelineKind`, what a row shows and says, `TimelineMark`, `TimelineLane`, `Timeline`, `Durationless` (§1–3) |
-| `clock.ts`          | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                                               |
-| `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)                                     |
-| `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                                               |
-| `timeline-row.tsx`  | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row; its lanes live in it too    |
-| `step-list.tsx`     | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                                             |
-| `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)                                 |
+| File                 | What                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stepper-model.ts`   | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3)                                               |
+| `timeline-model.ts`  | `TimelineModel`, `timelineKind`, what a row shows and says, `TimelineMark`, `TimelineLane`, `Timeline`, `Durationless` (§1–3)                 |
+| `clock.ts`           | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                                                               |
+| `labels.ts`          | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)                                                     |
+| `playback-parts.tsx` | `PlaybackDeck`, `MuteButton`, and what the views share (`PlayButton`, `Lead`) (§3)                                                            |
+| `stepper.tsx`        | `StepperRow`, `StepperBar` (a card's too), `MaxDots` (§3)                                                                                     |
+| `step-card.tsx`      | `StepCard` (§4): a file of its own, so only it brings the markdown                                                                            |
+| `playback-bar.tsx`   | `PlaybackBar` (§4)                                                                                                                            |
+| `timeline-row.tsx`   | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row, nor a row the bar; its lanes live in it too |
+| `step-list.tsx`      | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                                                             |
+| `bar-model.ts`       | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)                                                 |
 
 ## 1. Three kinds
 

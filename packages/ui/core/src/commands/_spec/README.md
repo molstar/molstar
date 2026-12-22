@@ -4,28 +4,28 @@
 relies on and why; code comments cite its sections (`commands §3.3`). The code is the truth for how. The command menu
 that draws it is §5.
 
-| File                   | What                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| `types.ts`             | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
-| `registry.ts`          | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
-| `lazy-runs.ts`         | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
-| `query.ts`, `match.ts` | what typed text matches (§4.3), fuzzy scoring                                               |
-| `manager.ts`           | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
-| `run-queue.ts`         | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
-| `group.ts`             | `group`'s types; `RunGroups` (internal): several runs as one step, joining (§4.6, §4.7)     |
-| `validate.ts`          | `checkArgs`, `mergeArgs`: a host's args against the params, every kind (§4.6)               |
-| `browse.ts`            | the menu's highlighted row, previewed and counted (§4.5)                                    |
-| `invocation-state.ts`  | `InvocationState`, `InvocationInit` (§3.1)                                                  |
-| `invocation-model.ts`  | `InvocationModel`: values, derived views, `set`, reshaping, moving, the preview (§3.1–3.7)  |
-| `invocation.ts`        | `CommandInvocation`: typing, choosing, Enter/Tab, the run, the assistant (§3.3, §3.5)       |
-| `sentence.ts`          | pure: building the params, the sentence's fields, the choices, the options (§3.2–3.4)       |
-| `tail.ts`              | reading the words typed after an alias (§3.6)                                               |
-| `keys.ts`, `keymap.ts` | chords, the keymap's layers, the per-key index (§6)                                         |
-| `contexts.ts`          | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
-| `escape.ts`            | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
-| `items.ts`             | `commandItem`, `commandItems` (§7)                                                          |
-| `keys-model.ts`        | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
-| `help-view.tsx`        | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
+| File                  | What                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `types.ts`            | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
+| `registry.ts`         | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
+| `lazy-runs.ts`        | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
+| `query.ts`            | what typed text matches (§4.3; its fit: text §1)                                            |
+| `manager.ts`          | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
+| `run-queue.ts`        | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
+| `group.ts`            | `group`'s types; `RunGroups` (internal): several runs as one step, joining (§4.6, §4.7)     |
+| `validate.ts`         | `checkArgs`, `mergeArgs`: a host's args against the params, every kind (§4.6)               |
+| `browse.ts`           | the menu's highlighted row, previewed and counted (§4.5)                                    |
+| `invocation-state.ts` | `InvocationState`, `InvocationInit` (§3.1)                                                  |
+| `invocation-model.ts` | `InvocationModel`: values, derived views, `set`, reshaping, moving, the preview (§3.1–3.7)  |
+| `invocation.ts`       | `CommandInvocation`: typing, choosing, Enter/Tab, the run, the assistant (§3.3, §3.5)       |
+| `sentence.ts`         | pure: building the params, the sentence's fields, the choices, the options (§3.2–3.4)       |
+| `tail.ts`             | reading the words typed after an alias (§3.6)                                               |
+| `keymap.ts`           | the keymap's layers, the per-key index (§6)                                                 |
+| `contexts.ts`         | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
+| `escape.ts`           | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
+| `items.ts`            | `commandItem`, `commandItems` (§7)                                                          |
+| `keys-model.ts`       | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
+| `help-view.tsx`       | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
 
 ## 1. The layer
 
@@ -57,7 +57,7 @@ that draws it is §5.
   run it is part of by it, to carry its origin). `dryRun` gets the caller's options too (a policy check reads the
   origin). Optional in the type so a command written for three arguments, and a direct call, stay valid.
 
-- **Arguments are PD params.** `formFields` (`forms/flat-fields.ts`) reads the sentence's: text, string selects,
+- **Arguments are PD params.** `formFields` (`commands/flat-fields.ts`) reads the sentence's: text, string selects,
   booleans, numbers, and a free value (`PD.Value`) whose field hint names a format, read as its text (a target: text or
   a host's object, which no field holds). Every other param that is not hidden is an option (§3.4). `CommandValues` are
   the sentence's flat values; `CommandArgs` what a run gets (§3.5).
@@ -249,12 +249,10 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 ### 4.3 Query
 
 `query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases, by
-how well the text's words fit: whole words, then words' starts, then letters together, then scattered ones, a letter
-score only within one of these, so a title with the word comes before one with its letters here and there; equal whole
-scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias followed
-by more text: that command with the rest as its `tail`; the longest alias, one that can run first; none while the text
-is still the start of a title or alias). A preset is listed only when the text says more than the command alone. A
-blocked direct match lists what the whole text matches after it.
+how well the text's words fit, text §1; equal whole scores: a title before an alias, then by priority, then categories
+together, then by title), `direct` (an alias followed by more text: that command with the rest as its `tail`; the
+longest alias, one that can run first; none while the text is still the start of a title or alias). A preset is listed
+only when the text says more than the command alone. A blocked direct match lists what the whole text matches after it.
 
 - **Priority** (`priority?(ctx)`, `manager.priority(command)`): how much a command matters now, read from the context;
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
@@ -436,11 +434,11 @@ the host and an agent reach it.
 
 ## 5. The command menu
 
-`components/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
+`commands/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
 `sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
 `find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
 `anchor?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`, `findMode?`.
-`CommandButton` is in `components/button/command-button.tsx` (§7's rules, as a button).
+`CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
 
 ### 5.1 The shell and the list
 
@@ -523,8 +521,10 @@ the footer says which.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`): the concise `Expandable` (styles
   §8.5), closed by default; after its label how many differ from the defaults ("2 changed", `options.changed`), what
   differs on that text's tooltip. Its open state outlives a reshape (the form made again), and the control that had the
-  focus has it again. Open, a `ParamsForm` whose edits go to `set` (so the run, the preview and `check` see them); made
-  again only when the command reshapes, and told of values set elsewhere.
+  focus has it again. Open, the form the app gives draws them (`CommandMenuProps.options`: `CommandOptions`, their
+  params, values and `set`; `OptionsForm`, params §5, or its own): its edits go to `set` (so the run, the preview and
+  `check` see them); made again only when the command reshapes. None given: no fold. Why given: the menu then loads no
+  form.
 - **Outcomes**: done closes the menu; a failure keeps the sentence with its error.
 
 ### 5.4 Custom UIs
@@ -598,10 +598,10 @@ Runs a command's key from a keydown the host forwards while the menu is closed; 
 - Ignored: IME composition, handled events, and a held key's repeats unless its command `repeats`. In a text field only
   ⌘/Ctrl chords without Alt run, and the field keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS,
   Mod+A, C, X, V, Mod+Shift+V: paste as plain text, no other modifier; a `<select>` keeps none:
-  `fieldKeepsChord(event)`, exported from `commands/keys` for a host that forwards keys itself); a control that steps
-  with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or digit
-  (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why
-  public: two apps had copies of the field rule.
+  `fieldKeepsChord(event)`, exported from `keys/keys` for a host that forwards keys itself); a control that steps with
+  arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or digit (⌥T is
+  "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why public:
+  two apps had copies of the field rule.
 - **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
   before is in flight is taken and dropped, and a refusal is said at the press, never at a repeat. A command with
   `params` never repeats: its key opens its form. **A repeat is its press's**: only the command that took the press (run
@@ -657,16 +657,7 @@ it").
 
 ### 6.5 Chords
 
-Written once with `mod` (⌘ on macOS, Ctrl elsewhere); `chordKeys` (one cap per `kbd`) and `formatChord` show them per
-platform, `chordId` compares them (a symbol's Shift is part of it). **The platform** is `KeyPlatform.mac`, detected once
-from the browser by core's `isApplePlatform` (false outside a browser) and settable by a host (tests, a forced
-platform); every default `mac` reads it. Why: one detection for the whole UI, in core with the other browser checks.
-`ariaKeyShortcut` writes a chord in `aria-keyshortcuts`' syntax (`Meta+Z` on macOS, `Control+Z` elsewhere; the plus key
-`Plus`, as `+` separates keys: `Control+Plus`). `keyShortcutOf` reads a key hint as shown (`⇧⌘Z`, `Ctrl+Shift+Z`) back
-in that syntax, undefined for text that is no chord with a modifier: a caption that is a key becomes its button's
-shortcut, drawn as a hint, its name the action's (styles §10, a name holds the visible words). `parseChord(id)` is
-`chordId`'s inverse (`mod+shift+z`, `mod++`): an app storing keys by id reads them back with it. Why public: two apps
-had copies.
+A command's key is a `KeyChord`: how one is written, shown, compared and read back is keys §1.
 
 ### 6.6 Help and changing keys
 
@@ -700,18 +691,18 @@ built over the app's manager with its `KeysLabels`, so what a change says is rel
 first, the app's `intro` (shown while the search is blank, or as `introMatches` says), its bindings as tables by mode
 (`InputBindingTable`: an input per row, a column per mode, a dash where it does nothing; a gesture whose meaning follows
 the mode is one row) and as groups (`InputBindingGroup`), the keys that work everywhere, then the commands under their
-area's caption with its scope ("Camera · on the canvas") or its context ("Recording · in Recording"), each key a cap,
-"or" between several; a global command's row names the contexts' commands on its key ("Play · in Recording: Mark the
-take"), the shared key named when the row has others (none of them implied to work in the context), each context by
-`manager.contexts.contextTitle(id)` (its registered title, else its id). The contexts an app registers
-(`contexts.register([{ id, title, caption? }])`) are listed with their captions; none registered, none. Tables and
-groups may be states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear
-the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it
-leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` by the announcer (dom §7).
-"Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder again after a key is
-taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a
-view's body is the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to
-`keys.query`).
+area's caption with its scope ("Camera · on the canvas": the app's words, the labels' `scope`; default "in <id>") or its
+context ("Recording · in Recording"), each key a cap, "or" between several; a global command's row names the contexts'
+commands on its key ("Play · in Recording: Mark the take"), the shared key named when the row has others (none of them
+implied to work in the context), each context by `manager.contexts.contextTitle(id)` (its registered title, else its
+id). The contexts an app registers (`contexts.register([{ id, title, caption? }])`) are listed with their captions; none
+registered, none. Tables and groups may be states (a behavior replaced draws again). The search narrows every part;
+nothing taken says so, with Clear the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder
+takes every key but Tab (no chord: it leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels
+too), `said` by the announcer (dom §7). "Give a key to…" is controlled: it names the keyless command while it is
+recorded, its placeholder again after a key is taken or the recording is cancelled. Every word is `HelpLabels`'
+(`DefaultHelpLabels`). It has no scroll of its own (a view's body is the one, styles §8.4); the search field is the
+app's (a `ViewToolbar` over the scroll, bound to `keys.query`).
 
 ## 7. Menus and buttons by command id
 

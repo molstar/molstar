@@ -239,12 +239,12 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C17 a zoomable drawing | zoom › 1. The drawing |
 | C18 a timed row for several clocks | playback › 3. Views › Timeline rows' marks |
 | C19 rows moved in a tree | tree › 5. Move |
-| C20 a toggle column painted | tree › 6. Paint |
+| C20 a toggle column painted | paint › 1. A column painted |
 | C21 counts in words | design-only: `@molstar/core`'s `util` spec holds it, outside this package |
 | C22 a row that holds nothing | tree › 2. A row › An empty row |
 | C23 small parts | legend › 1. Entries › Counts |
 | C24 a history step for a change made | history › Record |
 | C25 a command's values as rows | commands › 5.6 Find › Values as rows |
-| C26 a form row that wraps | params › 2. A row's control › A row that wraps |
+| C26 a form row that wraps | field › 1. A row › A row that wraps |
 | C28 a tree filtered | tree › 1. The tree › A tree filtered |
 | C27 menus under a scaled root | styles › 10. Shared patterns › Menus under a scaled root |

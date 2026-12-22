@@ -11,12 +11,11 @@
 // Stand-ins are neutral (folders, files, shapes); no app's words.
 
 import { derive } from '@molstar/core/reactive';
-import { isMac } from '../../../commands/keys.js';
-import { ListSelection, type SelectionPort } from '../../../selection/list-selection.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { isMac } from '../../../keys/keys.js';
+import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
+import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
-import { flattenTree } from '../../virtual-list/virtual-list.js';
-import { VirtualList } from '../../virtual-list/virtual-list.js';
+import { flattenTree, VirtualList } from '../../virtual-list/virtual-list.js';
 import { Tree } from '../tree.js';
 
 interface Item {

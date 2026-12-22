@@ -10,8 +10,8 @@
 // (⌘ on macOS, Ctrl elsewhere) and compared by `@molstar/ui`'s chord id. Pure and DOM-free: the keys behavior runs
 // what it gives, `plugin.models.keys` lists it for Help.
 
-import { chordId } from '@molstar/ui/commands/keys';
-import type { CommandDefinition, KeyChord } from '@molstar/ui/commands/types';
+import { chordId, type KeyChord } from '@molstar/ui/keys/keys';
+import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { KeyTable } from '../../behaviors/types.js';
 
 /**

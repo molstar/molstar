@@ -382,10 +382,10 @@
   gap: var(--msui-space-2);
   padding: var(--msui-space-2);
   pointer-events: none;
+}
 
-  & > * > * {
-    pointer-events: auto;
-  }
+:where(.over) > * > * {
+  pointer-events: auto;
 }
 
 .overStatus {
@@ -578,7 +578,7 @@
 }
 
 /* As the stage's pills: its ring inside its box (never cut by a column's edge), its shadow beneath. */
-.bandButton {
+.bandButton.msui-button-button:where(:not([aria-pressed])) {
   background: var(--msui-surface-raised);
   box-shadow:
     inset 0 0 0 1px var(--msui-line),
@@ -1239,117 +1239,6 @@
   background: var(--msui-surface);
   box-shadow: var(--msui-edge), var(--msui-shadow-overlay);
   overflow: hidden;
-}
-
-/* What holds the app (a task with `busy`): a scrim and one card with its progress and Cancel. Its own compositing
-   layer (`will-change: transform`): a GPU canvas under it (the stage's WebGPU or WebGL one, drawing each frame of a
-   video) is composited as a layer of its own, and a scrim and card painted with the page went under it, the scene
-   drawn over the card. */
-.busy {
-  position: absolute;
-  inset: 0;
-  z-index: var(--msui-z-dialog);
-  will-change: transform;
-  display: grid;
-  place-items: center;
-  background: var(--msui-scrim);
-}
-
-/* The card's place: the main area's box (the canvas), measured by the script; the whole overlay until then. */
-.busyPlace {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-
-.busyCard {
-  display: grid;
-  gap: var(--msui-space-2);
-  width: min(320px, calc(100% - 2 * var(--msui-space-4)));
-  padding: var(--msui-space-3) var(--msui-inset);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-edge), var(--msui-shadow-overlay);
-}
-
-.busyRow {
-  display: flex;
-  align-items: center;
-  gap: var(--msui-space-2);
-}
-
-/* The busy card's bar: the fill never leaves its track, either direction (a box past the track, clipped or not, is
-   past the card). Determinate: its inline size a share of the track's, from the line's start (logical: the right in
-   RTL). Indeterminate: the fill spans the track, its band moving in its background. */
-.progress {
-  height: var(--msui-space-1);
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-control);
-  overflow: hidden;
-
-  & > span {
-    display: block;
-    max-inline-size: 100%;
-    block-size: 100%;
-    margin-inline-end: auto;
-    background: var(--msui-accent);
-    transition: width var(--msui-motion-fast) var(--msui-ease);
-  }
-
-  &[data-indeterminate] > span {
-    inline-size: 100% !important;
-    background:
-      linear-gradient(to right, transparent 35%, var(--msui-accent) 35% 65%, transparent 65%) 100% 0 / 300% 100%
-      no-repeat;
-    transition: none;
-    animation: msui-shell-indeterminate 1.2s var(--msui-ease-in-out) infinite;
-  }
-
-  &[data-indeterminate]:dir(rtl) > span {
-    animation-direction: reverse;
-  }
-}
-
-/* The band from the line's start to its end (reversed right to left): only the background moves, never the box. */
-@keyframes msui-shell-indeterminate {
-  from {
-    background-position-x: 100%;
-  }
-
-  to {
-    background-position-x: 0%;
-  }
-}
-
-/* Files dragged over the shell: one overlay saying what a drop does. */
-.drop {
-  position: absolute;
-  inset: var(--msui-space-2);
-  z-index: var(--msui-z-overlay);
-  display: grid;
-  place-items: center;
-  border: 2px dashed var(--msui-accent);
-  border-radius: var(--msui-radius-lg);
-  background: color-mix(in oklab, var(--msui-bg) 80%, transparent);
-  color: var(--msui-text);
-  font-size: var(--msui-text-md);
-  font-weight: var(--msui-weight-strong);
-  pointer-events: none;
-}
-
-/* The drop overlay's words: what a drop does, then what can be dropped (quiet). */
-.dropText {
-  display: grid;
-  gap: var(--msui-space-1);
-  justify-items: center;
-  text-align: center;
-}
-
-.dropFormats {
-  color: var(--msui-text-muted);
-  font-size: var(--msui-text-sm);
-  font-weight: var(--msui-weight-regular);
 }
 
 /* Expanded with `fill: 'page'` (shell §3.9): the shell over the page (no change to the page itself). */

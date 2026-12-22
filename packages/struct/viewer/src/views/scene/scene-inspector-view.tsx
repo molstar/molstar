@@ -10,17 +10,19 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { Button, passFocus } from '@molstar/ui/components/button/button';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { For, on, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import { PinnedHeader, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
-import { viewPart } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { ViewEmpty, viewPart, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
@@ -211,7 +213,7 @@ function NodeView(props: {
         }
       </For>
       <For each={derive(i.quick, (q) => (q ? [q] : []))} by={(q) => q}>
-        {(q) => <ParamsForm form={q} units={{ opacity: '%', size: '×' }} />}
+        {(q) => <ParamsForm form={q} units={{ opacity: '%', size: '×' }} legend={LegendView} />}
       </For>
     </ViewStack>
   ) : null;
@@ -227,6 +229,7 @@ function NodeView(props: {
         return param.type === 'mapped' && kind && name ? { provider: `${kind}:${name}` } : undefined;
       }}
       help={(path) => (path === 'colorTheme' ? colorHelp : undefined)}
+      legend={LegendView}
     />
   ) : null;
   // the forms' rows edit by transactions of their own (params §2–4: a slider's drag one step, a held row never

@@ -7,6 +7,7 @@
 // A view's handle's press (shell §2.1, A view's handle): its view's places as a menu, in every layout (the compact one
 // too: the drag is the desktop's, `DockDrag`; the menu is not). A click after a drag never reaches it (the drag's).
 
+import { isMenuKey } from '../keys/keys.js';
 import { openMenuBelow } from '../components/context-menu/context-menu.js';
 import { eventTarget, on } from '../dom/index.js';
 import { placementRows } from './placement-items.js';
@@ -30,6 +31,6 @@ export function handleMenus(shell: ShellModel, root: HTMLElement): void {
   };
   on<MouseEvent>(root, 'click', places);
   on<KeyboardEvent>(root, 'keydown', (e) => {
-    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') places(e);
+    if (isMenuKey(e)) places(e);
   });
 }

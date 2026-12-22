@@ -8,7 +8,7 @@
 // invocation, the history, the log, the status line's model and the params form model. Measured by `sizes.mjs`.
 
 export * from './commands.js';
-export * from '../src/forms/flat-fields.js';
+export * from '../src/commands/flat-fields.js';
 export * from '../src/forms/params-form.js';
 export * from '../src/history/history-commands.js';
 export * from '../src/history/history-model.js';

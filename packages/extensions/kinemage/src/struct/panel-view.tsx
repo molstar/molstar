@@ -17,7 +17,8 @@ import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/u
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
-import { RowMore, ViewEmpty, ViewToolbar, viewPart } from '@molstar/ui/shell/view-frame';
+import { RowMore } from '@molstar/ui/components/view/row-more';
+import { ViewEmpty, ViewToolbar, viewPart } from '@molstar/ui/components/view/blocks';
 import { type KinemageRow, KinemagePanelModel } from './panel-model.js';
 import { KinemageId, type KinemageModel } from './types.js';
 

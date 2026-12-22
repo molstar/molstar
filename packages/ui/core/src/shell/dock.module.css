@@ -28,8 +28,7 @@
   }
 }
 
-.overlay > *,
-.marks > * {
+:where(.overlay, .marks) > * {
   position: absolute;
   box-sizing: border-box;
 }

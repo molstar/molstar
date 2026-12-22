@@ -143,7 +143,7 @@
   }
 
   /* A strip the body holds itself (`data-strip`): at the inset, as a form is. */
-  & > [data-strip] {
+  && > [data-strip] {
     padding-inline: var(--msui-inner);
   }
 
@@ -218,15 +218,15 @@
     /* a form keeps its section's columns (styles §5): its box back at the section's edge, its labels a level in and
        capped at the least width (params-form's label), so its values stay on the section's column; a bare wrapper's
        form too (a gesture's listener) */
-    & > :where(.msui-params-params-form-form, .msui-params-params-form-group),
-    & > :where(div:not([class])) > .msui-params-params-form-form {
-      --msui-params-level: 1;
-      --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+    & > :where(.msui-field-form, .msui-field-group),
+    & > :where(div:not([class])) > :where(.msui-field-form) {
+      --msui-form-level: 1;
+      --msui-form-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
       margin-inline-start: calc(-1 * var(--msui-form-indent));
     }
 
-    & > :where(.msui-params-params-form-group) > * {
-      --msui-params-level: 1;
+    & > :where(.msui-field-group) > * {
+      --msui-form-level: 1;
     }
   }
 }

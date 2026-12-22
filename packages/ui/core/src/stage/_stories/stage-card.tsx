@@ -7,6 +7,7 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
+import { stageCanvas } from '../stage-canvas.js';
 import { escapeLadder } from '../../commands/escape.js';
 import { Button } from '../../components/button/button.js';
 import { Icon } from '../../components/icon/icon.js';
@@ -17,7 +18,7 @@ import { effect, For, on, onCleanup, Show } from '../../dom/index.js';
 import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { Stage } from '../stage.js';
-import { StageBlock, StageBlockWords } from '../stage-block.js';
+import { StageBlock, StageBlockWords } from '../../components/stage-block/stage-block.js';
 import { StageCard } from '../stage-card.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
@@ -216,7 +217,7 @@ export function StageCardDemo(props: StageCardDemoProps) {
               </Show>
             </>
           }
-          status={<StatusLine status={status} />}
+          status={<StatusLine status={status} returnFocus={stageCanvas} />}
           corner={<StageToolbar groups={demoGroups()} stage={stage} />}
         />
       </div>

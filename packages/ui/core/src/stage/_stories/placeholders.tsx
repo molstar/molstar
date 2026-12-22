@@ -8,7 +8,7 @@
 
 import { frames, on, uniqueId } from '../../dom/index.js';
 import { classes } from './_generated/placeholders.module.css.js';
-import type { HoverLine } from '../stage-model.js';
+import type { HoverLine } from '../../components/hover-label/hover-label-model.js';
 
 // Stand-ins for stories and tests (stage §6): a canvas and a band of the right shape, with no WebGL and no app's view.
 // They feed the stage's hover lines as the real ones would.

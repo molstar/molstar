@@ -20,7 +20,7 @@ let before: { icon: string | undefined; label: string };
 beforeAll(async () => {
   vi.resetModules();
   ({ registeredIcon } = await import('@molstar/ui/icons'));
-  ({ nameToLabel } = await import('@molstar/ui/forms/labels'));
+  ({ nameToLabel } = await import('@molstar/ui/text/labels'));
   ({ StructIcons } = await import('../icons.js'));
   before = { icon: registeredIcon('cartoon'), label: nameToLabel('rmsdValue') };
   const { testStructPlugin } = await import('../../testing.js');

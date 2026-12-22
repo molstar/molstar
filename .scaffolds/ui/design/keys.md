@@ -54,7 +54,7 @@ paste (Mod+Y not on a Mac), no other modifier; a `<select>` keeps none.
 ### K3. The chord rules public
 
 `parseChord(id): Chord` (the inverse of `chordId`, commands › 6.5) and `fieldKeepsChord(event): boolean` (a text field
-keeps its editing chords: undo, redo, select all, copy, cut, paste) are exported from `commands/keys`; the keymap's
+keeps its editing chords: undo, redo, select all, copy, cut, paste) are exported from `keys/keys`; the keymap's
 private copy is that function. Why: two apps had copies.
 
 ## Defaults
@@ -104,4 +104,4 @@ Code's keybindings view.
 |---|---|
 | K1 contexts | commands › 6.2 Scopes |
 | K2 the Escape ladder | shell/keyboard-and-labels › 4. Keyboard and accessibility |
-| K3 the chord rules public | commands › 6.5 Chords |
+| K3 the chord rules public | keys › 1. Chords |

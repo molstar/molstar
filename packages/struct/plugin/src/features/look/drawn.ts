@@ -14,7 +14,7 @@ import { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { nameToLabel } from '@molstar/ui/forms/labels';
+import { nameToLabel } from '@molstar/ui/text/labels';
 import type { Legend, LegendCut } from './themes.js';
 
 /** The common elements first in a legend by element (then the table's own order). */

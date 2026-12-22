@@ -6,7 +6,7 @@
  */
 
 import { uiHistory } from '../ui-history.js';
-import { KeyPlatform } from '@molstar/ui/commands/keys';
+import { KeyPlatform } from '@molstar/ui/keys/keys';
 import { loadLegendEyes } from '../mount-legend.js';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';

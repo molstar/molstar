@@ -26,7 +26,7 @@ import { hiddenTrackName, hiddenTracksOf, layerName, sectionName } from '@molsta
 import { actionsShown } from '@molstar/seq-core/render/headers-draw';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedSection, type ResolvedTrack, splitDataForms } from '@molstar/seq-core/view';
-import { formatChord, isMac } from '@molstar/ui/commands/keys';
+import { formatChord, isMac } from '@molstar/ui/keys/keys';
 import type { CommandResult } from '@molstar/ui/commands/types';
 import { DomHost } from '@molstar/ui/dom/host';
 import { parseChord } from '@molstar/seq-viewer/bindings';

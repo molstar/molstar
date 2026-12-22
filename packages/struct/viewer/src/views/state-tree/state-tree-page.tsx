@@ -14,25 +14,21 @@
 // state is `StateTreePageModel`'s; every action a command. A chunk of its own (`state-tree-view.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewSplit } from '@molstar/ui/shell/view-split';
-import {
-  PinnedHeader,
-  RowMore,
-  ViewEmpty,
-  ViewError,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '@molstar/ui/shell/view-frame';
+import { ViewSplit } from '@molstar/ui/components/view/view-split';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { RowMore } from '@molstar/ui/components/view/row-more';
+import { ViewEmpty, ViewError, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StateNode } from '@molstar/struct-plugin/default';
 import type { StructViewContext } from '../../spec.js';
@@ -326,6 +322,7 @@ function ParamsWell(props: {
                 <ParamsForm
                   form={form}
                   editors={editors}
+                  legend={LegendView}
                   describe={(path, param) => {
                     // a representation's choice: an extension's editor claims its params by its provider
                     const kind = Providers[path];
@@ -469,7 +466,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
               {() =>
                 Object.keys(form.params).length ? (
                   <div style="display: grid;" data-state-tree-form="">
-                    <ParamsForm form={form} />
+                    <ParamsForm form={form} legend={LegendView} />
                   </div>
                 ) : (
                   <ViewRow label="No parameters" description="It takes none." />

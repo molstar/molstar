@@ -14,7 +14,7 @@ import { flush, flushFrame, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import { generatedCss } from '../../../testing/sheet.js';
 import { ReferenceStory } from '../bar-model.js';
-import { PlaybackBar, type PlaybackBarLayout } from '../playback.js';
+import { PlaybackBar, type PlaybackBarLayout } from '../playback-bar.js';
 import { Stepper } from '../stepper-model.js';
 
 // The playback bar over its models (playback §4): when it shows, its groups in order, what a press or a scrub does, the

@@ -4,10 +4,26 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { textWidth } from '../components/segmented/fits.js';
-
 // Text measured without a layout (styles §10, A middle cut): one 2D canvas context, widths cached per font and string
 // (the least recently used dropped first); headless, a per-size average advance.
+
+/** East Asian Wide and Fullwidth ranges (Hangul Jamo, CJK and its punctuation, Hangul, compatibility, fullwidth forms). */
+const Wide =
+  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
+const Emoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+const graphemes = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined;
+
+/**
+ * A name's width in characters as a line of text draws it: a grapheme a character (a combining mark or an emoji's
+ * joined parts are not more), a wide one two (CJK, fullwidth forms, emoji). Why not `length`: it counts UTF-16 units,
+ * so an emoji was two and "表示" two where it draws four.
+ */
+export function textWidth(text: string): number {
+  const parts = graphemes ? [...graphemes.segment(text)].map((g) => g.segment) : [...text];
+  let width = 0;
+  for (const g of parts) width += Wide.test(g) || Emoji.test(g) ? 2 : 1;
+  return width;
+}
 
 /** A type size (styles §2): `--msui-text-xs` to `--msui-text-lg`. */
 export type TypeSize = 'xs' | 'sm' | 'md' | 'lg';

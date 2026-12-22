@@ -10,7 +10,8 @@ import { derive, listen, State } from '@molstar/core/reactive';
 import { Expandable, ExpandableList } from '../components/expandable/expandable.js';
 import { effect, onCleanup, For, Show } from '../dom/index.js';
 import type { ShellModel, ShellSection, ShellViewContext } from './shell-model.js';
-import { ViewEmpty, ViewHost } from './view-frame.js';
+import { ViewEmpty } from '../components/view/blocks.js';
+import { ViewHost } from './view-frame.js';
 
 /**
  * The sections of a slot (shell §2: extensions add sections to a view, not views), as expandable panels in order: each

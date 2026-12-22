@@ -135,8 +135,9 @@
   flex: none;
 }
 
-.options .more > *,
-.options .more [role="group"] {
+/* (`.more` said three times: over the toolbar's own surface, an elevated one's too) */
+.options .more.more.more > *,
+.options .more.more.more [role="group"] {
   padding: 0;
   background: none;
   box-shadow: none;
@@ -154,7 +155,7 @@
 
 /* A toolbar of the line draws a block per item (kept as others come and go); a separator only before a group's first,
    the one with a name (`aria-label`): over the toolbar's rule for its separators. */
-.line
+.line.line
   [role="toolbar"][aria-orientation][data-grouping="separators"][data-elevated]
   > [role="group"]:not([aria-label])::before {
   content: none;

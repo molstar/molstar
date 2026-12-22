@@ -18,7 +18,7 @@ import {
   setAttr,
   watch,
 } from '../../dom/index.js';
-import type { ListSelection } from '../../selection/list-selection.js';
+import type { ListSelection } from '../selection/list-selection.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/virtual-list.module.css.js';
 import { listWindow, revealMs, type VirtualListHandle } from './list-window.js';

@@ -14,11 +14,13 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ColorLists } from '@molstar/core/util/color/lists';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { PresetsButton } from '@molstar/ui/forms/params/presets';
 import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker } from '@molstar/ui/components/color/color-picker';
 import { type LevelUnit, LevelUnits } from '../../parts/iso-level/units.js';
 import { IsoLevelControl } from '../../parts/iso-level/iso-level.js';
-import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Skeleton } from '@molstar/ui/components/skeleton/skeleton';
@@ -27,7 +29,9 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TransferFunction, type TransferPalette } from '@molstar/ui/components/transfer-function/transfer-function';
 import { type Child, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, ViewEmpty, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
 import { Eye } from '../scene/scene-eye.js';
 import type { NodeInspector } from '../scene/scene-inspector.js';
@@ -236,7 +240,7 @@ function Transfer(props: { m: VolumeReprModel }) {
           units={LevelUnits}
           unit={m.unit}
           logMin={1e-3}
-          presets={m.presets}
+          presets={{ list: m.presets, button: PresetsButton }}
           palettes={Palettes}
           onChange={(points) => m.changePoints(points)}
           onCommit={() => void m.commitPoints()}

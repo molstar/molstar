@@ -9,7 +9,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { onCleanup } from '../../../dom/index.js';
 import { story } from '../../../_stories/support.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { SelectionBar } from '../../../status/selection-bar.js';
 import { Icon } from '../../icon/icon.js';
