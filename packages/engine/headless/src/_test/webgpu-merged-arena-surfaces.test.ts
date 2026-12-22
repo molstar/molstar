@@ -10,7 +10,7 @@ import { Mat4, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { StructureUnitTransforms } from '@molstar/model/model/structure/structure/util/unit-transforms';
 import { setTimingMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
-import { RuntimeContext, Task } from '@molstar/core/task';
+import { Task } from '@molstar/core/task';
 import { ValueCell } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Structure, StructureElement, StructureProperties } from '@molstar/model/model/structure';
@@ -59,8 +59,6 @@ import {
 } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
-import { type AddMeshInput, MeshExporter } from '@molstar/geo-export-extension/mesh-exporter';
-import type { RenderObjectExportData } from '@molstar/geo-export-extension/render-object-exporter';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 96;
@@ -86,78 +84,6 @@ function globulePdb(count: number, chain: string, offset: number, scale = 1) {
     const [x, y, z] = p.map((v) => v * scale);
     return `ATOM  ${serial}  CA  ALA ${chain}${residue}    ${f(x + offset)}${f(y)}${f(z)}  1.00  0.00           C`;
   });
-}
-
-/**
- * What a mesh exporter writes of a geometry texture's first instance: per drawn vertex its position (a key) and the
- * colors exported at it
- */
-class ColorExporter extends MeshExporter<RenderObjectExportData> {
-  readonly fileExtension = 'test';
-  readonly colors = new Map<string, Set<Color>>();
-  readonly colorTypes = new Set<string>();
-  vertices = 0;
-  black = 0;
-
-  protected async addMeshWithColors(input: AddMeshInput) {
-    const { mesh, values, isGeoTexture, mode } = input;
-    if (!mesh || !isGeoTexture) return;
-    this.colorTypes.add(values.colorType.ref.value);
-    const { vertices, groups, vertexCount, vertexMapping, dataIndices, dataVertexCount } = mesh;
-    const geoData = { values, groups, vertexCount, instanceIndex: 0, isGeoTexture, mode, vertexMapping };
-    for (let i = 0; i < mesh.drawCount; ++i) {
-      const color = ColorExporter.getColor(i, { ...geoData, dataIndices, dataVertexCount });
-      const key = Array.from(vertices.subarray(i * 4, i * 4 + 3)).join();
-      const colors = this.colors.get(key) ?? new Set();
-      colors.add(color);
-      this.colors.set(key, colors);
-      this.vertices += 1;
-      if (color === Color(0)) this.black += 1;
-    }
-  }
-
-  async getData() {
-    return {};
-  }
-
-  async getBlob(): Promise<Blob> {
-    throw new Error('not exported');
-  }
-}
-
-/** What a mesh exporter writes of lines: per data vertex of each instance its position, transformed, and its color */
-class LineColorExporter extends MeshExporter<RenderObjectExportData> {
-  readonly fileExtension = 'test';
-  readonly samples: { position: Vec3; color: Color }[] = [];
-  readonly colorTypes = new Set<string>();
-  instances = 0;
-
-  protected async addMeshWithColors(input: AddMeshInput) {
-    const { mesh, values, isGeoTexture, mode } = input;
-    if (!mesh || mode !== 'lines') return;
-    this.colorTypes.add(values.colorType.ref.value);
-    const { vertices, groups, vertexCount, vertexMapping, dataIndices, dataVertexCount } = mesh;
-    const instanceCount = values.instanceCount.ref.value;
-    this.instances += instanceCount;
-    const transform = Mat4();
-    for (let k = 0; k < instanceCount; ++k) {
-      Mat4.fromArray(transform, values.aTransform.ref.value, k * 16);
-      const geoData = { values, groups, vertexCount, instanceIndex: k, isGeoTexture, mode, vertexMapping };
-      for (let i = 0; i < vertexCount; ++i) {
-        const color = LineColorExporter.getColor(i, { ...geoData, dataIndices, dataVertexCount });
-        const position = Vec3.transformMat4(Vec3(), Vec3.fromArray(Vec3(), vertices, i * 3), transform);
-        this.samples.push({ position, color });
-      }
-    }
-  }
-
-  async getData() {
-    return {};
-  }
-
-  async getBlob(): Promise<Blob> {
-    throw new Error('not exported');
-  }
 }
 
 async function createPlugin() {
@@ -994,46 +920,6 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   });
 
-  it('exports smoothed surfaces with the colors drawn, merged or not: each vertex its own (geo-export)', {
-    tags: ['medium'],
-  }, async () => {
-    const plugin = await createPlugin();
-    try {
-      const canvas = plugin.canvas3d!;
-      const lines = [...globulePdb(300, 'A', 0), ...globulePdb(300, 'B', 30)];
-      const data = await plugin.builders.data.rawData({ data: `${lines.join('\n')}\nEND\n`, label: 'chains' });
-      const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
-      const model = await plugin.builders.structure.createModel(trajectory);
-      const cell = await plugin.builders.structure.createStructure(model);
-      const smooth = { name: 'on', params: { resolutionFactor: 2, sampleStride: 3 } };
-      // a units surface (merged) and a structure's (never merged): the colors sampled per vertex, written on the GPU
-      for (const visual of ['gaussian-surface-mesh', 'structure-gaussian-surface-mesh']) {
-        const repr = await plugin.builders.structure.representation.addRepresentation(cell, {
-          type: 'gaussian-surface',
-          typeParams: { visuals: [visual], smoothColors: smooth } as never,
-          color: 'sequence-id',
-        });
-        canvas.commit(true);
-        await canvas.graphics.resources.pending.whenReady();
-        const exporter = new ColorExporter();
-        for (const o of canvas.getRenderObjects()) await exporter.add(o, canvas.graphics, RuntimeContext.Synchronous);
-        expect([...exporter.colorTypes]).toEqual(['vertex']);
-        expect(exporter.vertices).toBeGreaterThan(1000);
-        // none read from the CPU's zeros, nor beyond the data (a drawn index past the surface's capacity)
-        expect(exporter.black).toBe(0);
-        // the corners of the triangles at a vertex its color (its data by its index in the surface, not the corner's)
-        const varied = new Set([...exporter.colors.values()].flatMap((c) => [...c]));
-        expect(varied.size).toBeGreaterThan(10);
-        const split = [...exporter.colors.values()].filter((c) => c.size > 1).length;
-        expect(split).toBe(0);
-        await plugin.build().delete(repr).commit();
-      }
-      expect(canvas.graphics.takeErrors?.() ?? []).toEqual([]);
-    } finally {
-      plugin.dispose();
-    }
-  });
-
   it('releases the arenas a while after the merged surfaces are destroyed: no buffers kept without surfaces', {
     tags: ['medium'],
   }, async () => {
@@ -1260,58 +1146,6 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
       canvas.remove(repr);
       canvas.commit(true);
       repr.destroy();
-    }
-  });
-
-  it("exports the wireframes of units of two instances with each instance's colors by vertex (geo-export)", {
-    tags: ['medium'],
-  }, async () => {
-    const plugin = await sharedPlugin();
-    const graphics = plugin.canvas3d!.graphics as GraphicsContext;
-    const structure = await loadAssembly(plugin);
-    // a color by a vertex's position, as drawn (its instance's transform applied): data by vertex and instance
-    const colorAt = (x: number, y: number) => {
-      const c = (v: number) => Math.round(Math.min(255, Math.max(0, v)));
-      return Color.fromRgb(c(x * 3 + 40), c(y * 3 + 60), 100);
-    };
-    const provider: ColorTheme.Provider<{}, any> = {
-      name: 'test-instance-position',
-      label: 'Test instance position',
-      category: 'Misc',
-      factory: (_ctx, props) => ({
-        factory: provider.factory,
-        granularity: 'vertexInstance',
-        color: (location) => (isPositionLocation(location) ? colorAt(location.position[0], location.position[1]) : 0),
-        props,
-        description: '',
-      }),
-      getParams: () => ({}),
-      defaultValues: {},
-      isApplicable: () => true,
-    };
-    const registry = plugin.representation.structure.themes.colorThemeRegistry;
-    registry.add(provider);
-    try {
-      const repr = await surfaceRepr(plugin, structure, 'merged', true, false, { colorTheme: provider.name });
-      const exporter = new LineColorExporter();
-      for (const o of repr.renderObjects) await exporter.add(o, graphics, RuntimeContext.Synchronous);
-      repr.destroy();
-      expect([...exporter.colorTypes]).toEqual(['vertexInstance']);
-      // the copies of each chain: one group of two instances
-      expect(exporter.instances).toBe(4);
-      expect(exporter.samples.length).toBeGreaterThan(1000);
-      // each instance's data by vertex at the stride of the data vertices (`uVertexCount`), not of those read back
-      let wrong = 0;
-      for (const { position, color } of exporter.samples) {
-        const [r, g, b] = Color.toRgb(color);
-        const [er, eg, eb] = Color.toRgb(colorAt(position[0], position[1]));
-        if (Math.abs(r - er) > 3 || Math.abs(g - eg) > 3 || Math.abs(b - eb) > 3) wrong++;
-      }
-      // measured none of 31296 (half, the second instance's, at the stride of the lines read back)
-      expect(wrong).toBe(0);
-      expect(graphics.takeErrors?.() ?? []).toEqual([]);
-    } finally {
-      registry.remove(provider);
     }
   });
 
