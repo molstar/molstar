@@ -279,6 +279,9 @@ together, then by title), `direct` (an alias followed by more text: that command
 longest alias, one that can run first; none while the text is still the start of a title or alias). A preset is listed
 only when the text says more than the command alone. A blocked direct match lists what the whole text matches after it.
 
+- **A preset's title** (`rowTitle`) follows its command's ("Download sample from Model DB"), or stands by itself
+  (`alone`: "Side view" of "Set the camera"); either way both are searched, so the command's words still find it. Why: a
+  way in may have a name of its own, and its command's before it reads as noise.
 - **Priority** (`priority?(ctx)`, `manager.priority(command)`): how much a command matters now, read from the context;
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
   a tie), and neither `recent` nor `matches` lists them again. Why from the context: what comes first depends on the

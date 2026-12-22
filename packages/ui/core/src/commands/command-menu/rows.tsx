@@ -12,7 +12,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { CommandManager } from '../manager.js';
 import { matchPositions } from '../../text/match.js';
-import type { CommandMatch } from '../query.js';
+import { type CommandMatch, rowTitle } from '../query.js';
 import type { CommandGroup, CommandMenuItem } from '../types.js';
 import { setAttr, setText, type WatchSource, watch } from '../../dom/index.js';
 import { Icon } from '../../components/icon/icon.js';
@@ -149,7 +149,7 @@ export function CommandRow(
   const { manager, query } = props;
   const { match, tail } = props.row;
   const c = match.command;
-  const title = match.preset ? `${c.title.replace(/…$/, '')} ${match.preset.title}` : c.title;
+  const title = rowTitle(c, match.preset);
   // several keys per command: the first, "+N", every one in its title (commands §6.3)
   const chords = manager.shortcuts(c);
   const chord = chords[0];

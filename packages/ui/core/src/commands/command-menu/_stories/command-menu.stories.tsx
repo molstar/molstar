@@ -87,6 +87,9 @@ export const Browsing = make({ menu: { prefixes } });
 /** Typed: every command at any depth, the matched letters marked; a direct alias ("show surface") first. */
 export const Search = make({ menu: { initial: 'col', prefixes } });
 
+/** Ways into a command with names of their own: "Side view", "Top view" of "Set the camera"; picked, they run. */
+export const PresetsByName = make({ menu: { initial: 'view' } });
+
 /** Inside a group with a shared argument: the mode as toggles; the highlighted row counted ("3 beads"). */
 export const GroupWithSharedMode = make({ menu: { group: 'select' } });
 

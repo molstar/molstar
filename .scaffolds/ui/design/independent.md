@@ -161,3 +161,4 @@ Written by the lanes that build it.
 | The tests' helpers open to the workspace, unpublished | dom › Tests |
 | A run's arguments, one way for every way in | commands › 2.5 The arguments: one way in |
 | What a command takes, apart from whether the menu asks | commands › 2.1 How a command runs |
+| A preset's title, alone | commands › 4.3 Query |

@@ -44,6 +44,12 @@ export function aliases(c: { alias?: string | readonly string[] }): readonly str
   return c.alias === undefined ? [] : typeof c.alias === 'string' ? [c.alias] : c.alias;
 }
 
+/** What a row says of a command, or of one of its ways in: the preset's words after the command's, or alone. */
+export function rowTitle(c: { title: string }, preset?: Pick<CommandPreset, 'title' | 'alone'>): string {
+  if (!preset) return c.title;
+  return preset.alone ? preset.title : `${c.title.replace(/…$/, '')} ${preset.title}`;
+}
+
 /** Whether the menu may list it (commands §4.3). */
 export function isListed(c: CommandDefinition<any>): boolean {
   return c.listed !== false;
@@ -193,7 +199,7 @@ function ranked<Ctx>(all: readonly CommandDefinition<Ctx>[], q: string, source: 
     if (p === undefined) priorities.set(c, (p = source.priority(c)));
     return p;
   };
-  const title = (x: (typeof hits)[number]) => (x.p ? `${x.c.title} ${x.p.title}` : x.c.title);
+  const title = (x: (typeof hits)[number]) => rowTitle(x.c, x.p);
   hits.sort(
     (a, b) =>
       Math.floor(b.s) - Math.floor(a.s) ||

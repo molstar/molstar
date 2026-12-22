@@ -119,6 +119,19 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       run: () => done('Camera reset.'),
     },
     {
+      id: 'view.from',
+      title: 'Set the camera…',
+      category: 'View',
+      icon: 'camera',
+      params: () => ({ from: PD.Select('front', PD.arrayToOptions(['front', 'side', 'top'])) }),
+      ask: false,
+      presets: () => [
+        { id: 'side', title: 'Side view', alone: true, values: { from: 'side' } },
+        { id: 'top', title: 'Top view', alone: true, values: { from: 'top' } },
+      ],
+      run: (args) => done(`Seen from the ${args.from}.`),
+    },
+    {
       id: 'view.focus',
       title: 'Focus on…',
       category: 'View',

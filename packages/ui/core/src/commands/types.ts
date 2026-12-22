@@ -331,6 +331,8 @@ export interface CommandPreset {
   id: string;
   /** Said after the command's title: "from Model DB". */
   title: string;
+  /** Its title stands by itself: its row says it alone ("Side view", not "Set the camera Side view"). */
+  alone?: boolean;
   values: CommandArgs;
   /** Other words it is found by (a source's id). */
   keywords?: readonly string[];
