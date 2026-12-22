@@ -33,8 +33,10 @@ npm install @molstar/video-export-extension@dev @molstar/core@dev
 ```
 
 `encodeFrames` asks for each frame at its time: a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's
-size. A canvas goes to the encoder without a copy to the CPU where the encoder takes it so. A WebGL or WebGPU canvas is
-returned in the task that drew it.
+size. A canvas goes to the encoder without a copy to the CPU where the encoder takes it so. Hand a WebGL or WebGPU
+canvas over in the task that drew it: return it, or give it to `add`, with no wait after the drawing (a timer, an
+animation frame, `onSubmittedWorkDone`). Its picture is taken there and then; later the browser may have cleared it, and
+the frame is empty.
 
 ```ts
 import { encodeFrames } from '@molstar/video-export-extension/frames';

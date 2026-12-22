@@ -25,7 +25,9 @@ declaration file that names an absent package does not type-check.
   queued in their order (a backend's session takes one frame at a time), each with its own time, counted at the call; a
   frame that fails to encode ends the video.
 - **A frame** is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size (another is refused,
-  never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back.
+  never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back. A canvas is
+  read in the call of `add`, before any wait and whatever is queued: a WebGPU canvas on the page is empty once the task
+  that drew it ends.
 - **Whose a frame is**: a `VideoFrame` is closed on every outcome; a canvas stays the app's, an `ImageBitmap` too unless
   `closeFrames` hands the frames over. Bytes may be transferred to the encoder (no copy); a buffer given again is
   refused with that cause, not copied: the copy would cost every caller.

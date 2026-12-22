@@ -435,3 +435,79 @@ describe('an odd side', () => {
     await expect(openVideo({ width: 15, height: 16, backend: f.backend })).rejects.toThrow('No video encoder');
   });
 });
+
+describe("a canvas's picture is sure only until the task that drew it ends (a WebGPU canvas)", () => {
+  /** A canvas that shows what was drawn until its task ends, then nothing (-1), and an encoder slower than a task. */
+  function drawnCanvas(gpu: boolean) {
+    const canvas = { ...Size, drawn: -1 };
+    const draw = (i: number) => {
+      canvas.drawn = i;
+      setImmediate(() => (canvas.drawn = -1));
+      return canvas as unknown as HTMLCanvasElement;
+    };
+    const made: { picture: number; close: () => void }[] = [];
+    vi.stubGlobal(
+      'VideoFrame',
+      class {
+        picture: number;
+        close = vi.fn();
+        constructor(source: typeof canvas) {
+          this.picture = source.drawn;
+          made.push(this);
+        }
+      },
+    );
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          let picture = -1;
+          return {
+            clearRect() {},
+            drawImage: (source: typeof canvas) => void (picture = source.drawn),
+            getImageData: () => ({ data: rgba(picture) }),
+          };
+        }
+      },
+    );
+    const encoded: number[] = [];
+    const slow = () => new Promise((r) => setTimeout(r, 2));
+    const f = fixture();
+    const create = f.backend.create;
+    f.backend.create = async (...args) => ({
+      ...(await create(...args)),
+      addFrame: async (d) => {
+        await slow();
+        encoded.push(d[0]);
+      },
+      ...(gpu
+        ? {
+            addVideoFrame: async (frame: VideoFrame) => {
+              await slow();
+              encoded.push((frame as unknown as { picture: number }).picture);
+              frame.close();
+            },
+          }
+        : {}),
+    });
+    return { backend: f.backend, draw, encoded, made };
+  }
+
+  it.each([
+    ['kept on the GPU', true],
+    ['read back', false],
+  ])('%s: taken at the call, whatever the queue, and our frames closed', async (_, gpu) => {
+    const c = drawnCanvas(gpu);
+    await encodeFrames({ ...Size, count: 3, backend: c.backend, frame: async ({ index }) => c.draw(index) });
+    expect(c.encoded).toEqual([0, 1, 2]);
+    const video = await openVideo({ ...Size, backend: c.backend });
+    for (let i = 3; i < 7; i++) {
+      await new Promise((r) => setImmediate(r));
+      void video.add(c.draw(i));
+    }
+    await video.finish();
+    expect(c.encoded).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(c.made).toHaveLength(gpu ? 7 : 0);
+    for (const frame of c.made) expect(frame.close).toHaveBeenCalledTimes(1);
+  });
+});
