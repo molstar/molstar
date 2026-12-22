@@ -47,6 +47,8 @@ import { finish, instanceFile, methodArgs, usage } from "./lib.ts";
 interface Check {
   name: string;
   steps: string[][];
+  /** Its steps do not build on each other: all run, and all that fail are said. */
+  each?: boolean;
   /** Said after its line: what it ran on. */
   about?: string;
   after?: string[];
@@ -113,6 +115,7 @@ async function runCheck(root: string, logs: string, c: Check, end: number): Prom
     const why = now - from > minutes * 60_000 ? `stopped after ${minutes} min` : now > end ? "stopped: the whole run is over its time" : undefined;
     return why && `${why}${files.length ? `, in ${files.map(([f]) => f).join(", ")}` : ""}`;
   };
+  const bad: string[] = [];
   try {
     for (const argv of c.steps) {
       const words = argv.join(" ").slice(0, 200);
@@ -135,9 +138,11 @@ async function runCheck(root: string, logs: string, c: Check, end: number): Prom
         child.once("error", (e) => ended(`${words}: ${e.message}`));
         child.once("close", (code, signal) => ended(code === 0 ? undefined : `${words}: exit ${signal ?? code}`));
       });
-      if (failed) return { failed, log };
+      if (!failed) continue;
+      bad.push(failed);
+      if (!c.each || failed.startsWith("stopped")) break;
     }
-    return { log };
+    return bad.length ? { failed: bad.join("\n    "), log } : { log };
   } finally {
     closeSync(out);
   }
@@ -267,6 +272,7 @@ function scaffoldCheck(root: string, instance: string, set: Instance): Check {
   const paths = set.scaffold?.paths ?? `^(${[instance, ...set.packages].map((d) => d.replaceAll(".", "\\.")).join("|")})/`;
   return {
     name: "scaffold",
+    each: true,
     steps: [
       ["node", `${package_}/_checks/principles-ids.ts`, "--package", package_, "--instance", instance, "--allow", `^(?!\\.scaffolds/(principles|_method|${name})/)`],
       ["node", `${package_}/_checks/paths-check.ts`, "--allow", `^(?!${paths.replace(/^\^/, "")})`],
@@ -287,7 +293,7 @@ function editChecks(root: string, instance: string, set: Instance, base: string)
   const of = (p: Package) => files.filter((f) => f.startsWith(`${p.dir}/`));
   const touched = all.filter((p) => of(p).length);
   const inside = touched.flatMap(of);
-  const said = [`${inside.length} files touched since ${base}: ${touched.map((p) => p.name).join(", ") || "none"}`];
+  const said = [inside.length ? `${inside.length} files touched since ${base}: ${touched.map((p) => p.name).join(", ")}` : `no package of this scaffold touched since ${base}`];
   const outside = files.filter((f) => !inside.includes(f) && !f.startsWith("."));
   if (outside.length) said.push(`not checked here, in no package named: ${outside.slice(0, 4).join(", ")}${outside.length > 4 ? ` and ${outside.length - 4} more` : ""}`);
   const scaffold = files.some((f) => f.startsWith(".scaffolds/")) ? [scaffoldCheck(root, instance, set)] : [];
@@ -416,6 +422,7 @@ async function selfCheck(): Promise<void> {
       { name: "good", steps: [node(`console.log("quiet"); console.log("note: skipped one"); ${nap}`)] },
       { name: "wide", steps: [node(nap)], slots: 2 },
       { name: "bad", steps: [node(""), node("console.log('the reason'); process.exit(3)"), node("console.log('never')")] },
+      { name: "each", steps: [node("process.exit(4)"), node("console.log('all said'); process.exit(5)")], each: true },
       { name: "after bad", steps: [node("")], after: ["bad"] },
       { name: "after good", steps: [node("")], after: ["good"] },
       { name: "hung", steps: [node("setInterval(() => {}, 1000)")], minutes: 0.5 / 60 },
@@ -424,9 +431,9 @@ async function selfCheck(): Promise<void> {
     ];
     const out = await runAll(dir, planted, 2, join(dir, "logs"), (l) => lines.push(l), 1);
     const state = (n: string) => out.find((o) => o.name === n)?.state;
-    expect("each check's end", planted.map((c) => state(c.name)), ["ok", "ok", "failed", "not run", "ok", "failed", "ok", "failed"]);
+    expect("each check's end", planted.map((c) => state(c.name)), ["ok", "ok", "failed", "failed", "not run", "ok", "failed", "ok", "failed"]);
     const said = lines.join("\n");
-    expect("said: a failure's output and step, a note; not said: what passed, what did not run", ["the reason", "exit 3", "note: skipped one", "after bad", "stopped after", "quiet", "never"].map((w) => said.includes(w)), [true, true, true, true, true, false, false]);
+    expect("said: a failure's output and step, a note; not said: what passed, what did not run", ["the reason", "exit 3", "exit 4", "all said", "exit 5", "note: skipped one", "after bad", "stopped after", "quiet", "never"].map((w) => said.includes(w)), [true, true, true, true, true, true, true, true, false, false]);
     const at = (n: string) => out.find((o) => o.name === n)!;
     const beside = (a: Outcome, b: Outcome) => a.name !== b.name && a.from < b.to && b.from < a.to;
     expect("two slots taken: nothing beside", out.filter((o) => o.state !== "not run" && beside(o, at("wide"))).map((o) => o.name), []);
