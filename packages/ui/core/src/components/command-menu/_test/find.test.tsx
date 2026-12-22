@@ -134,7 +134,7 @@ describe('find in the command menu', () => {
 
   it('nothing found is shown where the answers would be, until the query changes; not beside a source’s failure', async () => {
     const t = open();
-    const nothing = () => t.container.querySelector('[data-find-nothing]')?.textContent;
+    const nothing = () => t.container.querySelector('[data-find-status]')?.textContent;
     t.type('/a');
     expect(nothing()).toBeUndefined();
     t.type('/zzzz');
@@ -154,7 +154,29 @@ describe('find in the command menu', () => {
     await vi.advanceTimersByTimeAsync(20);
     flush();
     expect(failed.container.querySelector('[data-find-error]')?.textContent).toBe('Offline');
-    expect(failed.container.querySelector('[data-find-nothing]')).toBeNull();
+    expect(failed.container.querySelector('[data-find-status]')).toBeNull();
+    // and it is what is said
+    expect(failed.status()).toBe('Down: Offline');
+  });
+
+  it('what is seen is what is said: "Searching…" takes the place of "Nothing found." while the next search runs', async () => {
+    const t = open();
+    const seen = () => t.container.querySelector('[data-find-status]')?.textContent;
+    t.type('@zzzz');
+    await vi.advanceTimersByTimeAsync(120);
+    flush();
+    expect([seen(), t.status()]).toEqual(['Nothing found.', 'Nothing found.']);
+    t.type('@eta');
+    expect([seen(), t.status()]).toEqual(['Searching…', 'Searching…']);
+    await vi.advanceTimersByTimeAsync(120);
+    flush();
+    expect(t.captions()).toEqual(['Functions4', 'Types2']);
+    expect(seen()).toBeUndefined();
+    // the answers before stay while the next search runs: nothing is written under them
+    t.type('@et');
+    expect(t.status()).toBe('Searching…');
+    expect(t.captions()).toEqual(['Functions4', 'Types2']);
+    expect(seen()).toBeUndefined();
   });
 
   it('a source giving the first of many says how many there are: the caption, aloud, and its Show row', () => {

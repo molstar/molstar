@@ -574,18 +574,20 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each
   with its count (the group's `count` when it gives one, in what is said too); a group shows `FindMostRows` (8) rows,
   then a **Show all N** row that shows every answer given ("Show 50 of 1234" when there are more), the highlight staying
-  at its place. None: `labels.nothing` where they would be (not beside a source's error). Why: a box that only goes
-  empty reads as a search still running. Rows are the list's (`option`s of the box's `listbox`, the box names the
-  highlighted one; captions `presentation`); ↑↓ move, Enter or a click picks (`pick`, then the menu closes); an Enter
-  while this query's search runs waits for it and picks its first answer (none: nothing), never an answer to the query
-  before. A row's menu (`menu`): its ⋯ (shown on hover and highlight; not a button inside the option, so a reader meets
-  one control a row), a right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
+  at its place. None: `labels.nothing` where they would be (not beside a source's error), `labels.searching` there while
+  a search runs with none shown; what is seen and what is said are one state. Why: a box that only goes empty reads as a
+  search still running. Rows are the list's (`option`s of the box's `listbox`, the box names the highlighted one;
+  captions `presentation`); ↑↓ move, Enter or a click picks (`pick`, then the menu closes); an Enter while this query's
+  search runs waits for it and picks its first answer (none: nothing), never an answer to the query before. A row's menu
+  (`menu`): its ⋯ (shown on hover and highlight; not a button inside the option, so a reader meets one control a row), a
+  right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
 - **Searching**: the query is a frame state (§5.1's filter): keys faster than frames search once; each search aborts the
   one before through its `signal`, and what an aborted one answers is dropped (only when the menu aborted it: a source's
   own `AbortError`, a timeout, is that source's failure). While a promise runs the announcer says `labels.searching`,
-  then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept (still in find, whichever way
-  it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the list (not when opened
-  for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
+  then `labels.found(n)`, `labels.nothing` or, no source answering, their errors. Escape with a query clears it, a
+  prefix kept (still in find, whichever way it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty
+  box goes back to the list (not when opened for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels`
+  English).
 
 ## 6. Keys
 

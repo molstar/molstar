@@ -94,13 +94,16 @@ export function FindMode(props: FindModeProps) {
   const groups = state<readonly Shown[]>([]);
   // a set has no own keys: compared by identity (the shallow default would call every set equal)
   const expanded = state<ReadonlySet<string>>(new Set(), Object.is);
-  // This query's search answered nothing: said where the answers would be.
-  const nothing = state(false);
   const highlight = state(0);
   // The line under the box: the source's hint, or the query's parse error.
   const note = state<{ text: string; error?: boolean }>({ text: labels.hint });
-  // What is said (the announcer: dom §7): "Searching…", then what was found.
-  const spoken = state('');
+  // Where this query's search is, and its words: said (the announcer: dom §7), and shown where the answers would be while
+  // it runs with none there, or found nothing.
+  type Status = { readonly at: 'idle' | 'searching' | 'found' | 'nothing' | 'failed'; readonly text: string };
+  const status = state<Status>({ at: 'idle', text: '' });
+  const seen = derive([status, groups], ({ at, text }, gs) =>
+    at === 'nothing' || (at === 'searching' && !gs.length) ? text : '',
+  );
   const listId = uniqueId('msui-find-list');
   const noteId = `${listId}-note`;
   const optionId = (i: number) => `${listId}-${i}`;
@@ -132,16 +135,16 @@ export function FindMode(props: FindModeProps) {
     highlight.set(0);
     groups.set(out);
     const n = out.reduce((k, g) => k + g.count, 0);
-    spoken.set(n ? labels.found(n) : labels.nothing);
-    // a source that failed shows why: "Nothing found." only where every one answered
-    nothing.set(!out.length);
+    // a source that failed shows why, under its caption: "Nothing found." is seen only where every one answered
+    if (n) status.set({ at: 'found', text: labels.found(n) });
+    else if (!out.length) status.set({ at: 'nothing', text: labels.nothing });
+    else status.set({ at: 'failed', text: out.map((g) => `${g.title}: ${g.error}`).join('. ') });
   };
   const fail = (e: unknown) => {
     groups.set([]);
-    nothing.set(false);
     const message = messageOf(e);
     note.set({ text: message, error: true });
-    spoken.set(message);
+    status.set({ at: 'failed', text: message });
   };
   // A search for the published text: the one before aborted; a parse error searches nothing; each source on its own
   // (one failing shows its error, the others answer); sync answers land now, async ones after "Searching…", ignored
@@ -157,9 +160,8 @@ export function FindMode(props: FindModeProps) {
     const own = from.length === 1 ? from[0].hint : undefined;
     if (!q) {
       groups.set([]);
-      nothing.set(false);
       note.set({ text: own ?? labels.hint });
-      spoken.set('');
+      status.set({ at: 'idle', text: '' });
       return;
     }
     for (const s of from) {
@@ -183,7 +185,7 @@ export function FindMode(props: FindModeProps) {
       }
     });
     if (!outcomes.some(isPromise)) return land(from, outcomes as Outcome[]);
-    spoken.set(labels.searching);
+    status.set({ at: 'searching', text: labels.searching });
     pending = mine;
     // never rejects: each outcome holds its own failure
     void Promise.all(outcomes).then((r) => {
@@ -319,6 +321,7 @@ export function FindMode(props: FindModeProps) {
   });
   const owner = requireScope('FindMode');
   // from its box: heard inside the menu's modal (dom §7)
+  const spoken = derive(status, (s) => s.text);
   follow(spoken, (t, first) => !first && announce(t, { scope: owner, from: input }));
 
   return (
@@ -391,10 +394,10 @@ export function FindMode(props: FindModeProps) {
         </For>
       </ScrollArea>
       {/* beside the listbox, which holds options only; said by the announcer, so not read again here */}
-      <Show when={nothing}>
+      <Show when={derive(seen, (t) => t !== '')}>
         {() => (
-          <p class={classes.empty} data-find-nothing="">
-            {labels.nothing}
+          <p class={classes.empty} data-find-status="">
+            {seen}
           </p>
         )}
       </Show>
