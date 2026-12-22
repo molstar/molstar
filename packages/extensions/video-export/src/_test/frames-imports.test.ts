@@ -40,6 +40,14 @@ function outside(entry: string, read = (file: string) => readFileSync(file, 'utf
 const refused = (found: string[]) => found.filter((f) => !Allowed.test(f.slice(f.indexOf(': ') + 2)));
 
 describe('the frames entry and the encoders', () => {
+  it('need no other peer than core: what only the other entries need is optional', () => {
+    const manifest = JSON.parse(readFileSync(resolve(Src, '../package.json'), 'utf8'));
+    const optional = manifest.peerDependenciesMeta;
+    const needed = Object.keys(manifest.peerDependencies).filter((name) => !optional[name]?.optional);
+    expect(needed).toEqual(['@molstar/core']);
+    expect(Object.keys(manifest.dependencies).filter((name) => name.startsWith('@molstar/'))).toEqual([]);
+  });
+
   it.each(Entries)('%s imports only core and the encoders, types too', (entry) => {
     const found = outside(entry);
     expect(found.length).toBeGreaterThan(0);

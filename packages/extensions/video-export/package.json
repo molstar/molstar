@@ -94,6 +94,18 @@
     "tag": "dev"
   },
   "peerDependenciesMeta": {
+    "@molstar/graphics": {
+      "optional": true
+    },
+    "@molstar/engine": {
+      "optional": true
+    },
+    "@molstar/engine-headless": {
+      "optional": true
+    },
+    "@molstar/plugin-ui-v5": {
+      "optional": true
+    },
     "@molstar/struct-plugin": {
       "optional": true
     },

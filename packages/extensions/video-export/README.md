@@ -8,15 +8,21 @@ Struct*.
 
 ## Install
 
+For the classic plugin:
+
 ```sh
 npm install @molstar/video-export-extension@dev @molstar/core@dev @molstar/graphics@dev @molstar/engine@dev @molstar/engine-headless@dev @molstar/plugin-ui-v5@dev
 ```
 
-It plugs into your app's plugin and takes the packages it plugs into as peers: install them at the same version, so the
-app has one copy of each.
+The packages an entry uses are peers: install them at the same version, so the app has one copy of each. All but
+`@molstar/core` are optional, as each entry needs its own:
 
-Its Struct\* entry (`@molstar/video-export-extension/struct-plugin`) also needs `@molstar/struct-plugin`,
-`@molstar/struct-viewer`, `@molstar/ui`: optional peers, installed only by an app that uses Struct\*.
+| Entry                                | Packages                                                                                                |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `/frames`, `/backend`, `/backends/*` | `@molstar/core`                                                                                         |
+| `.`, `/ui`, `/controls`, `/encoder`  | `@molstar/core`, `@molstar/graphics`, `@molstar/engine`, `@molstar/plugin-ui-v5`                        |
+| `/headless`                          | those and `@molstar/engine-headless`                                                                    |
+| `/struct-plugin`, `/struct-viewer`   | `@molstar/core`, `@molstar/graphics`, `@molstar/struct-plugin`, `@molstar/struct-viewer`, `@molstar/ui` |
 
 ## About
 
