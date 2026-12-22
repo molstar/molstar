@@ -11,13 +11,16 @@ orchestrator.
 
 ## In progress
 
-- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`.
-- FIELDS, `upstream/fields`, `.claude/worktrees/iui-fields`.
+- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`: in its fix round.
+- FIELDS, `upstream/fields`, `.claude/worktrees/iui-fields`: in its fix round.
+- THEME, `upstream/theme`, `.claude/worktrees/iui-theme`: written, in its tests.
 
 ## Next
 
-1. LAYERS reviewed, reviewed again and merged; then CMD and FIELDS (two agents that test at most).
+1. FIELDS and CMD reviewed, fixed, reviewed again (core) and merged; then INPUT and DOORS.
 
 ## Blocked
 
 Nothing.
+
+Stage 2 is done (`95b8ebf10`): merge checks of ui, struct, seq pass; both apps used by mouse and keys, Seq\* beside the base.

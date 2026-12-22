@@ -35,5 +35,11 @@
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
+- **failure**, on the base too: the genome ring's story at 420 px usually has no legend, now and then it has (0 of 4 loads over ten
+  seconds, 1 of 4 pictures); it never comes later, a resize does not bring it. So `seq-ring-small` differs by chance. Done when:
+  the cause is named, and the legend is there on every load, or never by a rule (SEQDOM).
+- On the base too: in Struct\*'s command menu "spacefill" finds nothing, and "cartoon" lists "Clear the focus" and other
+  scattered letters under its one true match. Done when: a representation's name finds its command, and scattered letters do not
+  follow a whole word (CMD, FIND).
 
 ## Questions for the next gate
