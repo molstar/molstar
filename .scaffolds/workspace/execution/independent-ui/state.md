@@ -11,7 +11,7 @@ orchestrator.
 
 ## In progress
 
-- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`: in its fix round.
+- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`: fixed, in its second review.
 - THEME, `upstream/theme`, `.claude/worktrees/iui-theme`: in its fix round.
 - SEQALLOC, `upstream/seqalloc`, `.claude/worktrees/iui-seqalloc`: what Seq\* allocates a pan more than the base.
 
