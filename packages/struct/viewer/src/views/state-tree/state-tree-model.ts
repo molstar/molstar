@@ -194,6 +194,10 @@ export class CellDraft {
 export class ApplyDraft {
   readonly form = new State<ParamsFormModel<PD.Params> | undefined>(undefined);
   readonly busy = new State(false);
+  /** Why it cannot be cancelled now: a run of the engine's state ends, it is never cut short. */
+  readonly held: ReadonlyState<string | undefined> = derive(this.busy, (b) =>
+    b ? 'It is being applied: undo it once it is done' : undefined,
+  );
   #disposed = false;
 
   constructor(
@@ -410,10 +414,10 @@ export class StateTreePageModel {
     this.adding.set(a);
   }
 
-  /** Cancel: the form shown goes, its values with it. */
+  /** Cancel: the form shown goes, its values with it; not while it is applied (`held`). */
   cancelAdding() {
     const a = this.adding.value;
-    if (!a) return;
+    if (!a || a.busy.value) return;
     const key = [...this.#adds].find(([, x]) => x === a)?.[0];
     if (key) this.#dropAdd(key, a);
     else this.adding.set(undefined);

@@ -32,7 +32,8 @@ command run as the person's.
   `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
   nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column
   (`state.read-params`, at its defaults): Apply (`state.run-action`) or Add (`state.apply`, the new cell picked),
-  Cancel. Why: v5's state actions stay usable here (the author: "details should be accessible").
+  Cancel, greyed with why while it is applied. Why: v5's state actions stay usable here (the author: "details should be
+  accessible"); a run of the engine's state is not cut short, so a Cancel then would close the form and add the cell.
 - **The cell** (the part below): a pinned header (the kind's icon, the label, the kind in a word, the eye, "…"), the
   error with **Retry** (`state.update { ref, force: true }`, no step) when failed, Parameters, Details (transformer,
   reference, tags, flags). **Parameters are a draft** (`CellDraft`, `state.read-params`): edits stay in the form;
