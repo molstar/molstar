@@ -25,6 +25,9 @@ declaration file that names an absent package does not type-check.
   frame that fails to encode ends the video.
 - **A frame** is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size (another is refused,
   never scaled). It stays on the GPU where the encoder takes it so (`addVideoFrame`), else it is read back.
+- **Whose a frame is**: a `VideoFrame` is closed on every outcome; a canvas stays the app's, an `ImageBitmap` too unless
+  `closeFrames` hands the frames over. Bytes may be transferred to the encoder (no copy); a buffer given again is
+  refused with that cause, not copied: the copy would cost every caller.
 - **A refusal comes before any frame** (`chosenValues`): the encoder is asked with the settings at the size. MP4 is
   H.264 unless another codec is chosen; an odd side, a bitrate for the H.264 WASM encoder and transparency outside VP9
   are refused, never dropped silently. What is left out is the backend's own default. `backendParams` gives the

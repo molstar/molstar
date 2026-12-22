@@ -32,7 +32,8 @@ export type VideoBackendOption = VideoRendererBackend | (() => Promise<VideoRend
 /**
  * A frame, of the video's size:
  * - a canvas or an `ImageBitmap`, read when it is given (a WebGL or WebGPU canvas is given in the task that drew it);
- *   it stays the caller's
+ *   it stays the caller's: an `ImageBitmap` made for the frame is closed by who made it, or by `encodeFrames` with
+ *   `closeFrames`
  * - a `VideoFrame`, which is closed
  * - bytes: RGBA, rows top to bottom, straight alpha. The encoder may take their buffer (transferred, the array
  *   empty after), so each frame is an array of its own, or a copy (`bytes.slice()`)
@@ -94,6 +95,11 @@ export interface EncodeFramesOptions extends VideoOptions {
   readonly count: number;
   /** Draws a frame; asked in order, the next once the last is encoded. */
   readonly frame: (at: FrameRequest) => FrameSource | Promise<FrameSource>;
+  /**
+   * The frames are handed over: an `ImageBitmap` is closed once it is encoded, or on whatever ends the video. Without
+   * it (the default) `frame`'s bitmaps are the app's to close.
+   */
+  readonly closeFrames?: boolean;
   /** After each frame, and before the first (0); awaited, so it may let the page paint. */
   readonly onProgress?: (done: number, count: number) => void | Promise<void>;
   /** Stops between frames, with the signal's reason; no file. */
@@ -102,7 +108,7 @@ export interface EncodeFramesOptions extends VideoOptions {
 
 /** Encodes `count` frames of the app's own as a video file. */
 export async function encodeFrames(options: EncodeFramesOptions): Promise<VideoResult> {
-  const { count, frame, onProgress, signal } = options;
+  const { count, frame, closeFrames, onProgress, signal } = options;
   if (!Number.isInteger(count) || count <= 0) throw new Error('The frame count must be a positive integer.');
   signal?.throwIfAborted();
   const video = await openVideo(options);
@@ -112,11 +118,14 @@ export async function encodeFrames(options: EncodeFramesOptions): Promise<VideoR
     for (let index = 0; index < count; index++) {
       signal?.throwIfAborted();
       const source = await frame({ index, time: index / fps, takesVideoFrames: video.takesVideoFrames });
-      if (signal?.aborted) {
-        if (isVideoFrame(source)) source.close();
-        signal.throwIfAborted();
+      try {
+        if (signal?.aborted && isVideoFrame(source)) source.close();
+        signal?.throwIfAborted();
+        await video.add(source);
+      } finally {
+        // an `ImageBitmap`: a canvas and bytes have nothing to close, a `VideoFrame` is closed already
+        if (closeFrames && 'close' in source) source.close();
       }
-      await video.add(source);
       await onProgress?.(index + 1, count);
     }
     signal?.throwIfAborted();

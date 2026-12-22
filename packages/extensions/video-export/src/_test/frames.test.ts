@@ -277,6 +277,39 @@ describe('frames added without waiting', () => {
 });
 
 describe('whose a frame is', () => {
+  const bitmap = (width = Size.width) => ({ width, height: Size.height, close: vi.fn() }) as unknown as ImageBitmap;
+
+  it("an ImageBitmap is the app's, unless closeFrames hands it over: closed on every outcome", async () => {
+    vi.stubGlobal(
+      'VideoFrame',
+      class {
+        displayWidth = Size.width;
+        close() {}
+      },
+    );
+    const f = fixture({ gpu: true });
+    const run = async (closeFrames: boolean | undefined, widths: number[], signal?: AbortController) => {
+      const made: ImageBitmap[] = [];
+      await encodeFrames({
+        ...Size,
+        count: widths.length,
+        backend: f.backend,
+        closeFrames,
+        signal: signal?.signal,
+        frame: ({ index }) => {
+          made.push(bitmap(widths[index]));
+          if (index === 1) signal?.abort();
+          return made[index];
+        },
+      }).catch(() => {});
+      return made.map((b) => vi.mocked(b.close).mock.calls.length);
+    };
+    expect(await run(undefined, [16, 16])).toEqual([0, 0]);
+    expect(await run(true, [16, 16])).toEqual([1, 1]);
+    expect(await run(true, [16, 20])).toEqual([1, 1]);
+    expect(await run(true, [16, 16, 16], new AbortController())).toEqual([1, 1]);
+  });
+
   it('bytes whose buffer the encoder took are refused with the cause', async () => {
     const f = fixture();
     const create = f.backend.create;
