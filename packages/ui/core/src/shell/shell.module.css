@@ -887,6 +887,8 @@
   &[aria-pressed="true"] {
     background: var(--msui-control-active);
     color: var(--msui-text);
+    /* the caption: subtle text is too faint on the active fill (styles §1) */
+    --msui-text-subtle: var(--msui-text-muted);
   }
 
   &[data-captioned] {

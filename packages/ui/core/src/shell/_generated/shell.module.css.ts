@@ -848,6 +848,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   &[aria-selected="true"], &[aria-pressed="true"] {
     background: var(--msui-control-active);
     color: var(--msui-text);
+    --msui-text-subtle: var(--msui-text-muted);
   }
 
   &[data-captioned] {

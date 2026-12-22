@@ -53,9 +53,10 @@
     /* A row lit from elsewhere (a member of a selected parent, a hover on the canvas): nearer the surface than the
        selected fill, so the two read apart (styles §8.5). */
     --msui-step-lit: 7%;
-    /* How far muted and subtle text go toward the background, keeping 4.5:1 on a surface. */
-    --msui-mix-muted: 25%;
-    --msui-mix-subtle: 32%;
+    /* How far muted and subtle text go toward the background: muted keeps 4.5:1 on every fill, subtle on every one but
+       the active (styles §1, held by a test). */
+    --msui-mix-muted: 24%;
+    --msui-mix-subtle: 27%;
     /* How far a well on content's own color goes toward the text (a band's tracks over a canvas). */
     --msui-well-mix: 8%;
   }
@@ -76,8 +77,8 @@
     --msui-step-3: 14%;
     --msui-step-4: 19%;
     --msui-step-lit: 11%;
-    --msui-mix-muted: 26%;
-    --msui-mix-subtle: 36%;
+    --msui-mix-muted: 23%;
+    --msui-mix-subtle: 29%;
     --msui-well-mix: 14%;
   }
 
@@ -98,8 +99,8 @@
     --msui-step-4: 19%;
     --msui-step-lit: 11%;
     /* A mid-tone base leaves less room: muted text stays nearer the text. */
-    --msui-mix-muted: 18%;
-    --msui-mix-subtle: 30%;
+    --msui-mix-muted: 13%;
+    --msui-mix-subtle: 20%;
     --msui-well-mix: 14%;
   }
 
@@ -141,8 +142,8 @@
       --msui-step-3: 14%;
       --msui-step-4: 19%;
       --msui-step-lit: 11%;
-      --msui-mix-muted: 26%;
-      --msui-mix-subtle: 36%;
+      --msui-mix-muted: 23%;
+      --msui-mix-subtle: 29%;
       --msui-well-mix: 14%;
     }
   }
@@ -307,8 +308,8 @@
 
   @media (prefers-contrast: more) {
     [data-msui-theme] {
-      --msui-text-muted: color-mix(in oklab, var(--msui-fg), var(--msui-bg) 15%);
-      --msui-text-subtle: color-mix(in oklab, var(--msui-fg), var(--msui-bg) 25%);
+      --msui-text-muted: color-mix(in oklab, var(--msui-fg), var(--msui-bg) calc(0.6 * var(--msui-mix-muted)));
+      --msui-text-subtle: color-mix(in oklab, var(--msui-fg), var(--msui-bg) calc(0.6 * var(--msui-mix-subtle)));
       --msui-line: color-mix(in oklab, var(--msui-bg), var(--msui-shade) 40%);
       --msui-line-strong: color-mix(in oklab, var(--msui-bg), var(--msui-shade) 60%);
       --msui-surface-edge: inset 0 0 0 1px var(--msui-line-strong);
