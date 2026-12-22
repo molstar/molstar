@@ -83,8 +83,6 @@ export interface QueryAnnotation {
   readonly target: string;
   /** The fields its items have: `(item :<field> v)` names one of them or `id`, else it is an issue. */
   readonly fields: readonly string[];
-  /** Its items' ids are all text: `(item :id 7)` finds `"7"` too (absent: a key is met as it is, 1 is not `"1"`). */
-  readonly textIds?: boolean;
   /** Its rows overlapping a location on their systems (every row when undefined), with what is pending. */
   items(over?: Location): ItemsRead;
 }

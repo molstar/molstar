@@ -8,7 +8,7 @@
 // A range item's strand in the hover card and the announcer (_spec/composition.md "Hover card"): a gene on the minus strand
 // of a source's ranges says `Strand −`, as an inline annotation's item does; one with no strand says none.
 
-import { categoryColumn, type Node } from '@molstar/core/repr/tree';
+import { categoryColumn } from '@molstar/core/repr/tree';
 import type { FormatRuntime, RegionAnswer, RegionRequest } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import type { Hit as RenderHit } from '@molstar/seq-core/render';
@@ -106,7 +106,7 @@ afterEach(() => {
   frames = undefined;
 });
 
-async function make(from: 'source' | 'inline' | Node) {
+async function make(from: 'source' | 'inline') {
   frames = installFrames();
   const v = createSeqViewer({
     ...DefaultSeqViewerSpec(),
@@ -115,7 +115,7 @@ async function make(from: 'source' | 'inline' | Node) {
     config: [[viewerItem('viewport.maxPxPerPosition'), 1000]] as never,
   });
   viewers.push(v);
-  await v.load(typeof from === 'string' ? spec(from) : from);
+  await v.load(spec(from));
   v.resize(600);
   await v.settle();
   frames.flush();
@@ -128,7 +128,7 @@ async function make(from: 'source' | 'inline' | Node) {
   return v;
 }
 
-function cardOf(v: SeqViewer, key: string | number) {
+function cardOf(v: SeqViewer, key: string) {
   const s = v.frame!.layout.sections[0];
   const l = s.tracks[0].layers[0];
   const owner = {};
@@ -164,57 +164,5 @@ describe.each(['source', 'inline'] as const)('a range’s strand in the card and
     const none = cardOf(v, 'none');
     expect(none.card!.rows.map((r) => r.label)).not.toContain('Strand');
     expect(none.said).toBe(none.card!.text);
-  });
-});
-
-describe('a range named by an integer id beside a long one', () => {
-  const Long = 720575940623626001n;
-  const ids = (source: boolean) => {
-    const b = createSeqSpec({ title: 'cells' });
-    const c = b.data.sequence('chr', { alphabet: 'dna', letters: Letters });
-    const rows = [
-      { start: 20, end: 80, id: Long, strand: '+' },
-      { start: 120, end: 180, id: 7, strand: '-' },
-    ];
-    const cells = source
-      ? b.data.ranges('cells', {
-          target: c,
-          source: b.data.source('file', { format: 'json', value: rows as never, system: 'chr' }),
-        })
-      : b.data.ranges('cells', {
-          target: c,
-          rows: {
-            start: rows.map((r) => r.start),
-            end: rows.map((r) => r.end),
-            id: rows.map((r) => String(r.id)),
-            strand: rows.map((r) => r.strand),
-          },
-        });
-    b.views.view('v', (v) =>
-      v.section('s', { of: c }).track('cells', { height: 40 }).layer('cells', { type: 'ranges', data: cells }),
-    );
-    return b.build();
-  };
-
-  it('has its card from its source’s row', async () => {
-    const v = await make(ids(true));
-    expect(cardOf(v, 7).card!.rows).toContainEqual({ label: 'Strand', value: '−' });
-    expect(cardOf(v, `${Long}`).card!.rows).toContainEqual({ label: 'Strand', value: '+' });
-  });
-
-  it('is selected by the integer, and again by the address of what is selected', async () => {
-    const v = await make(ids(false));
-    for (const [id, key] of [
-      ['7', '7'],
-      [`${Long}`, `${Long}`],
-    ]) {
-      expect(v.addresses.select(`/data/cells/(item :id ${id})`).done).toBe(true);
-      const { elements } = v.selection.value.value;
-      expect(elements.keys).toEqual([{ owner: '/data/cells', key }]);
-      const address = v.addresses.addressOf({ type: 'keys', keys: elements })!;
-      v.selection.clear();
-      expect(v.addresses.select(address).done).toBe(true);
-      expect(v.selection.value.value.elements.keys).toEqual([{ owner: '/data/cells', key }]);
-    }
   });
 });

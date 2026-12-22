@@ -97,31 +97,6 @@ describe('the overlay', () => {
     expect(o2.path('/data/gene', '/data/other')).toBe(m.path('/data/gene', '/data/other'));
   });
 
-  it('gives an item whose id is digits its system by the integer too, short or long, and a node on it its target', () => {
-    const A = 720575940623626001n;
-    for (const id of [7, 7n, A]) {
-      const coding = transcript();
-      (coding.params!.rows as Record<string, unknown>).id = [String(id), String(id)];
-      const at = nodeAddress(S, 'T1');
-      const domains = (key: string): Node => ({
-        kind: 'ranges',
-        params: { target: `${at}/(item :id ${key})`, rows: { start: [0], end: [5] } },
-      });
-      const o = buildOverlay(
-        model(),
-        reader([
-          [S, 'T1', coding],
-          [S, 'd', domains(`${id}`)],
-        ]),
-      );
-      expect(o.issues).toEqual([]);
-      const item = itemAddress(at, String(id));
-      expect(o.system(`${at}/(item :id ${id})`)?.address).toBe(item);
-      expect(o.annotation(nodeAddress(S, 'd'))?.target).toBe(item);
-      expect(o.system(`${at}/(item :id 8)`)).toBeUndefined();
-    }
-  });
-
   it('checks each node by the language’s own rules too: a range ending before it starts is refused, no item made', () => {
     const backwards: Node = {
       kind: 'ranges',

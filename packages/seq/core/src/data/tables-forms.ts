@@ -223,7 +223,6 @@ export const RangesListForm: RowForm = {
     ['end', 'i32', 1],
     ['strand', 'i8'],
     ['id', 'cat'],
-    ['idNumber', 'u8'],
     ['row', 'i32'],
     ['itemStart', 'i32'],
     ['itemEnd', 'i32'],

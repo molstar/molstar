@@ -17,7 +17,6 @@ import {
   defineIssues,
   type Issue,
   issueOf,
-  isWholePastExact,
   type Value,
 } from '@molstar/core/repr/tree';
 import { isLongId } from '../theme/ids.js';
@@ -533,10 +532,6 @@ function textOf(cell: unknown): string | null | false {
   return false;
 }
 
-/** Whether an id was written as a number its text gives back exactly: a long one is its digits. */
-const isNumberId = (v: unknown): boolean =>
-  typeof v === 'number' ? Number.isFinite(v) && !isWholePastExact(v) : typeof v === 'bigint' && !isLongId(v);
-
 // ---- issues ----
 
 interface Cause {
@@ -995,7 +990,6 @@ function rangesTable(
     }
   }
   let id: CategoryColumn | undefined;
-  let idNumber: Uint8Array | undefined;
   const ic = roles.id;
   if (ic) {
     if (identity && ic.column instanceof CategoryColumn) id = ic.column;
@@ -1006,11 +1000,6 @@ function rangesTable(
           return t === false ? null : t;
         }),
       );
-    // the column is text: which ids were numbers keeps 7 and "7" two (`rowKey`)
-    if (!(ic.column instanceof CategoryColumn)) {
-      const numbers = Uint8Array.from(rows, (r) => (isNumberId(ic.get(r)) ? 1 : 0));
-      if (numbers.includes(1)) idNumber = numbers;
-    }
   }
   const out: RangesField[] = [];
   const vc = roles.value;
@@ -1025,7 +1014,6 @@ function rangesTable(
     end,
     ...(strand && { strand }),
     ...(id && { id }),
-    ...(idNumber && { idNumber }),
     row: rows,
     ...(out.length && { fields: out }),
   };

@@ -11,7 +11,6 @@
 
 import { CategoryColumn, type Atom, type Issue, issueOf } from '@molstar/core/repr/tree';
 import type { Want } from '@molstar/seq-core/data';
-import { rowKey } from '@molstar/seq-core/data/row-key';
 import {
   type LayerSource,
   readTiles,
@@ -151,8 +150,8 @@ export function annotationItems(
       const t = e.tables.ranges;
       if (t?.form !== 'list') continue;
       for (let i = 0; i < t.start.length; i++) {
-        const key = rowKey(t, i) ?? `${t.start[i]}:${t.end[i]}`;
-        const k = `${typeof key} ${key}\u0000${t.start[i]}`;
+        const key = t.id?.get(i) ?? t.row?.[i] ?? `${t.start[i]}:${t.end[i]}`;
+        const k = `${key}\u0000${t.start[i]}`;
         if (seen.has(k)) continue;
         seen.add(k);
         const fields: Record<string, Atom> = {};

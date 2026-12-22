@@ -167,7 +167,7 @@ export interface RangesField {
 
 /**
  * `ranges` as a list: `strand` −1, 0, 1 (absent: 0); `fields` the columns the coverage lists. A row's identity is its
- * `id`, else `row` (stable across the tiles it is cut into; `rowKey`): readers dedupe a range over a tile's edge by it and its
+ * `id`, else `row` (stable across the tiles it is cut into): readers dedupe a range over a tile's edge by it and its
  * start; rows of one id with other starts are pieces of one item.
  */
 export interface RangesList {
@@ -176,11 +176,6 @@ export interface RangesList {
   readonly end: Int32Array;
   readonly strand?: Int8Array;
   readonly id?: CategoryColumn;
-  /**
-   * 1 where the source wrote the id as a number (`7`, not `"7"`), so its key is that number (`rowKey`). Absent: every id
-   * is text. A long id is its digits either way (_spec/data.md "Data", Long integers).
-   */
-  readonly idNumber?: Uint8Array;
   readonly row?: Int32Array;
   readonly fields?: readonly RangesField[];
   /**

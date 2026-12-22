@@ -5,7 +5,6 @@
  */
 
 import type { RangesList } from '@molstar/seq-core/data';
-import { rowKey } from '@molstar/seq-core/data/row-key';
 import type { Key, Location } from '@molstar/seq-core/query';
 import { DefaultNumbering, findNumbering, numberingIds } from '@molstar/seq-core/query';
 import { extentText, systemName } from '@molstar/seq-core/render/accessibility';
@@ -322,7 +321,8 @@ class Words implements CardReads {
         const e = store.get(k);
         const t = e?.status === 'loaded' ? e.tables.ranges : undefined;
         if (!t || t.form !== 'list') continue;
-        for (let i = 0; i < t.start.length; i++) if (t.start[i] === start && rowKey(t, i) === key) return { t, i };
+        for (let i = 0; i < t.start.length; i++)
+          if (t.start[i] === start && (t.id ? t.id.get(i) : t.row?.[i]) === key) return { t, i };
       }
     return undefined;
   }

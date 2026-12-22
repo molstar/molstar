@@ -22,7 +22,6 @@ import {
   type ValuesBins,
   type ValuesPositions,
 } from './protocol.js';
-import { rowKey } from './row-key.js';
 import { concatColumns, gather, isInt, isObject, sameLength } from './tables-columns.js';
 import {
   checkForm,
@@ -136,17 +135,6 @@ export function checkTables(tables: Tables): string | undefined {
   return undefined;
 }
 
-/** What is wrong with a list's `idNumber`, as a message: an id it marks is a number's own text, so a key is no NaN. */
-function notNumberIds(t: RangesList): string | undefined {
-  if (!t.idNumber) return undefined;
-  for (let i = 0; i < t.idNumber.length; i++) {
-    const id = t.idNumber[i] ? t.id?.get(i) : undefined;
-    if (id === null || (id !== undefined && String(Number(id)) !== id))
-      return '`idNumber` marks an id that is no number';
-  }
-  return undefined;
-}
-
 function checkTable(t: LineTable): string | undefined {
   switch (t.form) {
     case 'letters':
@@ -155,7 +143,7 @@ function checkTable(t: LineTable): string | undefined {
       if (!(t.letters instanceof Uint8Array)) return '`letters` is neither a string nor uint8 codes';
       return typeof t.alphabet === 'string' ? undefined : 'codes without an `alphabet`';
     case 'list':
-      return checkForm(t, RangesListForm) ?? notNumberIds(t);
+      return checkForm(t, RangesListForm);
     case 'density':
       return checkForm(t, DensityForm);
     case 'positions':
@@ -446,12 +434,12 @@ function sliceList(t: RangesList, cut: Cut, anchored: (s: number) => boolean): R
     }
   }
   if (t.itemStart && t.itemEnd) {
-    // an item: its key, else its index; seen with a piece in the whole region, or not
-    const keyOf = (i: number) => rowKey(t, i) ?? `#${i}`;
-    const hasPiece = new Set<string | number>();
+    // an item: its id, else its row, else its index; seen with a piece in the whole region, or not
+    const keyOf = (i: number) => (t.id ? `i${t.id.codes[i]}` : t.row ? `r${t.row[i]}` : `#${i}`);
+    const hasPiece = new Set<string>();
     for (let i = 0; i < t.start.length; i++)
       if (t.start[i] < end && Math.max(t.end[i], t.start[i] + 1) > start) hasPiece.add(keyOf(i));
-    const spanned = new Set<string | number>();
+    const spanned = new Set<string>();
     for (let i = 0; i < t.start.length; i++) {
       const k = keyOf(i);
       if (hasPiece.has(k) || spanned.has(k)) continue;
