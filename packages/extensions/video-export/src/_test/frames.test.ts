@@ -415,3 +415,17 @@ describe('settings that cannot be kept', () => {
     );
   });
 });
+
+describe('an odd side', () => {
+  it('is the reason only where the even size encodes; another refusal keeps its own words', async () => {
+    const f = containersFixture();
+    f.backend.validate = async (c) => (c.width % 2 ? 'Cannot be encoded.' : undefined);
+    await expect(openVideo({ width: 15, height: 16, backend: f.backend })).rejects.toThrow('even sides, not 15 × 16');
+    f.backend.validate = async () => 'Too large.';
+    await expect(openVideo({ width: 15, height: 16, backend: f.backend })).rejects.toThrow('Too large.');
+    f.backend.getParams = async () => {
+      throw new Error('No video encoder is available.');
+    };
+    await expect(openVideo({ width: 15, height: 16, backend: f.backend })).rejects.toThrow('No video encoder');
+  });
+});

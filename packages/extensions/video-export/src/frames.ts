@@ -171,7 +171,7 @@ async function loadBackend(option: VideoBackendOption | undefined): Promise<Vide
 
 async function valuesOf(backend: VideoRendererBackend, config: VideoRendererConfig, options: VideoOptions) {
   const { format = 'mp4', codec, settings } = options;
-  const chosen = async () => {
+  const chosen = async (config: VideoRendererConfig) => {
     const kind = await backendKind(backend, config);
     // what the file is cannot be asked of a backend with no formats: refused, not found out at the end
     if (kind === 'plain')
@@ -186,10 +186,18 @@ async function valuesOf(backend: VideoRendererBackend, config: VideoRendererConf
     return { values: r.values, unused: unusedSettings(kind, r.codec, options.quality, settings) };
   };
   try {
-    return await chosen();
+    return await chosen(config);
   } catch (e) {
     const { width, height } = config;
-    if ((width % 2 || height % 2) && takesEvenSides(codec ?? (format === 'mp4' ? 'avc' : undefined)))
+    const odd = (width % 2 || height % 2) && takesEvenSides(codec ?? (format === 'mp4' ? 'avc' : undefined));
+    // the side is the reason only where the same encodes at even ones
+    const even = { ...config, width: width + (width % 2), height: height + (height % 2) };
+    const encodes = (c: VideoRendererConfig) =>
+      chosen(c).then(
+        () => true,
+        () => false,
+      );
+    if (odd && (await encodes(even)))
       throw new Error(`H.264 and H.265 take even sides, not ${width} × ${height}`, { cause: e });
     throw e;
   }
