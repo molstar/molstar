@@ -44,6 +44,7 @@ export {
   type Column,
   type ColumnType,
   ColumnTypes,
+  columnItem,
   categoryColumn,
   canonicalColumn,
   canonicalView,
@@ -57,6 +58,7 @@ export {
   integerRange,
   isColumn,
   isFloatType,
+  type IdColumn,
   type NumericColumn,
   type NumericColumnType,
   toColumn,
@@ -72,6 +74,7 @@ export {
   valueRemarks,
   valuesEqual,
 } from './hash.js';
+export { integerId, isPastExact, isWholePastExact, MaxIntegerId } from './ids.js';
 export {
   defineIssues,
   hasErrors,

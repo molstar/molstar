@@ -5,6 +5,7 @@
  */
 
 import { refsAsText } from '@molstar/seq-core/lang';
+import { measured } from '@molstar/seq-core/theme/ids';
 import type { ValuesTable } from '@molstar/seq-core/data';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer } from '@molstar/seq-core/view';
@@ -780,7 +781,7 @@ function yDomain(prep: ValuesPrep, ctx: LayoutContext, lay: ValuesLay): [number,
   if (!prep.scale) return own;
   // a layer with no value in view still gives its lines to the shared scale (two tracks on one scale agree)
   if (lay.n || lay.ref?.lines.length) ctx.theme.extent(prep.scale, own[0], own[1]);
-  const d = ctx.theme.scale(prep.scale)?.domain;
+  const d = ctx.theme.scale(prep.scale)?.domain?.map(measured);
   const held = ctx.theme.domain(prep.scale) ?? own;
   const lo = typeof d?.[0] === 'number' ? d[0] : held[0];
   const hi = typeof d?.[1] === 'number' ? d[1] : held[1];

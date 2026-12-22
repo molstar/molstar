@@ -4,12 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { printJson } from '@molstar/core/repr/codecs/json';
 import type { Node } from '@molstar/core/repr/tree';
 import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import { sessionCodecs } from '../codecs.js';
+import { readSession } from '../io.js';
 import { kindOfTransformer } from '../language.js';
 import { SessionReader } from '../read.js';
 import { builtInTransformers } from '../transformers.js';
@@ -119,5 +121,23 @@ describe('save then open over every built-in transformer', () => {
       expect(codes).toContain('struct.session.unsaved-input');
       expect(codes.length).toBe(2);
     });
+  });
+
+  it('a whole number past 2^53 stays a number, saved by us or written as digits; a bigint is dropped, said', async () => {
+    const w = new SessionWriter(SessionConfigDefaults().session);
+    const params = { label: 'a', big: 1e20, list: [2 ** 60], id: 720575940623626001n };
+    const cell = cellNode({ ref: 'b', parent: 'r', transformer: 'ms-plugin.create-group', params }, w)!;
+    expect(w.issues.map((i) => i.code)).toEqual(['struct.session.param-dropped']);
+    const text = printJson({ kind: 'session', children: [cell] });
+    expect(text).toContain('1e+20');
+    // the same file as a writer without the tag would give it
+    const digits = text.replace('{"$number":"1e+20"}', '100000000000000000000');
+    expect(digits).not.toBe(text);
+    for (const file of [text, digits]) {
+      const read = await readSession(new TextEncoder().encode(file), p.plugin.config);
+      const back = 'root' in read ? read.root.children![0] : undefined;
+      expect(back).toEqual(cell);
+      expect(JSON.stringify(back)).toContain('100000000000000000000');
+    }
   });
 });

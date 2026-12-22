@@ -5,6 +5,7 @@
  */
 
 import type { Node, Value } from '@molstar/core/repr/tree';
+import { heldAtom } from '@molstar/seq-core/theme/ids';
 
 // A layer's data filter read row by row (_spec/themes-and-queries.md "Themes", Filters): the query's form after its annotation,
 // as the query sublanguage evaluates it on items (`item` by `:id` or a field, `except`, `intersect`, `merge`), compiled once a
@@ -34,8 +35,11 @@ export function compileRowFilter(form: Node): RowFilter | undefined {
     case 'item': {
       const keys = Object.keys(params);
       if (!keys.length) return undefined;
+      // a long id as a row holds it, by its digits
+      const values: Record<string, Value> = {};
+      for (const k of keys) values[k] = Array.isArray(params[k]) ? params[k].map(heldAtom) : heldAtom(params[k]);
       return (row) => {
-        for (const k of keys) if (!fits(params[k], k === 'id' ? row.key : row.field(k))) return false;
+        for (const k of keys) if (!fits(values[k], k === 'id' ? row.key : row.field(k))) return false;
         return true;
       };
     }

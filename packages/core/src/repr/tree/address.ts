@@ -574,7 +574,9 @@ export function readTaggedAtom(tag: string, items: readonly TaggedItem[]): Atom 
   if (tag === '$sym') return items.length === 1 ? sym(text(items[0])!) : undefined;
   if (tag === '$q') {
     const unit = text(items[1]);
-    const value = items[0]?.t === 'word' ? items[0].value : undefined;
+    const word = items[0]?.t === 'word' ? items[0].value : undefined;
+    // a measure, not an id: digits past the exact range are the nearest number
+    const value = typeof word === 'bigint' ? Number(word) : word;
     return items.length === 2 && typeof value === 'number' && unit !== undefined && UnitPattern.test(unit)
       ? quantity(value, unit)
       : undefined;

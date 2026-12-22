@@ -15,6 +15,7 @@ import {
 } from '@molstar/core/repr/tree';
 import { type SequenceAlphabet, standardComponent, standardLetter } from '@molstar/core/util/sequence-constants';
 import type { DynamicNode, SystemInfo } from '@molstar/seq-core/data';
+import { measured } from '@molstar/seq-core/theme/ids';
 import { StructureIssues } from './issues.js';
 import type { StructureDescription } from './structure-description.js';
 import {
@@ -310,7 +311,7 @@ function unitValues(
   for (const u of units) {
     const v = new Float32Array(u.entity.length).fill(Number.NaN);
     for (const [p, r] of u.residues) {
-      const x = col[r.row];
+      const x = measured(col[r.row]);
       if (typeof x === 'number') v[p] = x;
     }
     out.set(u.id, v);

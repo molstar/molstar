@@ -9,6 +9,7 @@
 // never through the store: they are inline, and read by region only with the Genomes milestone.
 
 import { refsAsText } from '@molstar/seq-core/lang';
+import { heldAtom, isLongId } from '@molstar/seq-core/theme/ids';
 import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
 import { type Issue, issueOf, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import { ResolveIssues } from './issues.js';
@@ -70,15 +71,21 @@ function category(v: Value | undefined): Category | undefined {
 
 type Extra = { get(i: number): string | number | null };
 
-/** A column past the pairs' own: text (a category column or a list), or numbers (a list or a typed column). */
+/** A column past the pairs' own: text (a category column, a list or ids), or numbers (a list or a typed column). */
 function extraColumn(v: Value | undefined): Extra | undefined {
-  if (Array.isArray(v))
+  if (Array.isArray(v)) {
+    // one long id: the field holds ids, all text (_spec/data.md "Data", Long integers)
+    const ids = v.some(isLongId);
     return {
       get: (i) => {
-        const x = v[i];
-        return typeof x === 'string' || (typeof x === 'number' && !Number.isNaN(x)) ? x : null;
+        const x = heldAtom(v[i]);
+        if (typeof x === 'number') return Number.isNaN(x) ? null : ids ? String(x) : x;
+        return typeof x === 'string' ? x : null;
       },
     };
+  }
+  // a column of 64-bit ids: text
+  if (v instanceof BigUint64Array) return { get: (i) => String(v[i]) };
   if (isColumn(v) && typeof (v as unknown as Category).get !== 'function') {
     const a = v as unknown as ArrayLike<number>;
     return { get: (i) => (Number.isNaN(a[i]) ? null : a[i]) };

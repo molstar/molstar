@@ -5,13 +5,14 @@
  */
 
 // Typed columns (_spec/README.md "Values", Typed columns): real data without a per-value cost. A column is a typed
-// array of one of eight element types, or a dictionary-coded category. Its identity is its element type and its bytes:
+// array of one of eight numeric element types, one of 64-bit ids (`uint64`), or a dictionary-coded category. Its identity is its element type and its bytes:
 // two columns are equal when both are, and its hash is over them, computed once per column object (a column is never
 // mutated once it is in a tree). A category is kept canonical (its dictionary in the order of first use, no unused
 // entry), so its identity is the sequence of its values and any encoding that writes the values gives it back.
 
 import { murmurHash3_128, murmurHash3_128_fromBytes } from '../../data/util/hash-functions.js';
 import { arrayEqual } from '../../util/array.js';
+import { integerId } from './ids.js';
 
 export type NumericColumn =
   | Int8Array
@@ -25,7 +26,13 @@ export type NumericColumn =
 
 export type NumericColumnType = 'int8' | 'uint8' | 'int16' | 'uint16' | 'int32' | 'uint32' | 'float32' | 'float64';
 
-export type ColumnType = NumericColumnType | 'category';
+/**
+ * A column of 64-bit ids (_spec/README.md "Values", Integer ids), apart from the numeric ones: their code does
+ * arithmetic, and a bigint times a number throws. `columnItem` reads an id in its one form.
+ */
+export type IdColumn = BigUint64Array;
+
+export type ColumnType = NumericColumnType | 'category' | 'uint64';
 
 export const ColumnTypes: readonly ColumnType[] = [
   'int8',
@@ -37,6 +44,8 @@ export const ColumnTypes: readonly ColumnType[] = [
   'float32',
   'float64',
   'category',
+  // a type's place is in its columns' hash: a new one goes last
+  'uint64',
 ];
 
 /**
@@ -61,7 +70,7 @@ export class CategoryColumn {
   }
 }
 
-export type Column = NumericColumn | CategoryColumn;
+export type Column = NumericColumn | IdColumn | CategoryColumn;
 
 const Constructors = {
   int8: Int8Array,
@@ -116,11 +125,19 @@ export function columnType(value: unknown): ColumnType | undefined {
   if (value instanceof Int8Array) return 'int8';
   // a Uint8ClampedArray is no column: its writes clamp, so its bytes are not what was written
   if (value instanceof Uint8Array && !(value instanceof Uint8ClampedArray)) return 'uint8';
+  if (value instanceof BigUint64Array) return 'uint64';
   return undefined;
 }
 
 export function isColumn(value: unknown): value is Column {
   return columnType(value) !== undefined;
+}
+
+/** The value at `i`: a category's string or `null`, a `uint64`'s id in its one form (`integerId`), else the number. */
+export function columnItem(column: Column, i: number): number | bigint | string | null {
+  if (column instanceof CategoryColumn) return column.get(i);
+  const v = column[i];
+  return typeof v === 'bigint' ? integerId(v)! : v;
 }
 
 /** A canonical category column of `values` (`null`: missing). */
@@ -186,13 +203,14 @@ export function categoryFromCodes(dict: readonly string[], codes: ArrayLike<numb
   return categoryColumn(values);
 }
 
-/** A column's values as a plain array (a category's as strings and `null`). */
-export function columnValues(column: Column): (number | string | null)[] {
+/** A column's values as a plain array (a category's as strings and `null`, ids in their one form). */
+export function columnValues(column: Column): (number | bigint | string | null)[] {
   if (column instanceof CategoryColumn) {
     const out: (string | null)[] = new Array(column.length);
     for (let i = 0; i < column.length; i++) out[i] = column.get(i);
     return out;
   }
+  if (column instanceof BigUint64Array) return Array.from(column, (v) => integerId(v)!);
   return Array.from(column);
 }
 
@@ -290,12 +308,13 @@ export function columnsEqual(a: Column, b: Column): boolean {
   }
   canonicalColumn(a);
   canonicalColumn(b);
-  return arrayEqual(bytesOf(a), bytesOf(b as NumericColumn));
+  return arrayEqual(bytesOf(a), bytesOf(b as NumericColumn | IdColumn));
 }
 
 /**
  * A plain array as a column of `type`, or undefined when an item does not fit: an integer type takes integers in its
- * range; a float type takes numbers and `null` (missing, NaN); a category takes strings and, with `missing`, `null`.
+ * range (`uint64`: ids, `integerId`); a float type takes numbers, bigints (the nearest number) and `null` (missing,
+ * NaN); a category takes strings and, with `missing`, `null`.
  * A column of `type` is taken as it is, no copy: the tree owns it from then on (its NaNs made canonical in place, its
  * hash cached; never mutate it after). A column of another type does not fit.
  */
@@ -307,6 +326,15 @@ export function toColumn(type: ColumnType, value: unknown, missing = false): Col
     for (const v of value) if (typeof v !== 'string' && !(missing && v === null)) return undefined;
     return categoryColumn(value as (string | null)[]);
   }
+  if (type === 'uint64') {
+    const ids = new BigUint64Array(value.length);
+    for (let i = 0; i < value.length; i++) {
+      const id = integerId(value[i]);
+      if (id === undefined) return undefined;
+      ids[i] = BigInt(id);
+    }
+    return ids;
+  }
   const out = new Constructors[type](value.length);
   const range = integerRange(type);
   for (let i = 0; i < value.length; i++) {
@@ -315,7 +343,8 @@ export function toColumn(type: ColumnType, value: unknown, missing = false): Col
       if (typeof v !== 'number' || !Number.isInteger(v) || v < range[0] || v > range[1]) return undefined;
       out[i] = v;
     } else if (v === null) out[i] = Number.NaN;
-    else if (typeof v === 'number') out[i] = v;
+    // a bigint: a measured value's nearest number
+    else if (typeof v === 'number' || typeof v === 'bigint') out[i] = Number(v);
     else return undefined;
   }
   return canonicalColumn(out);
@@ -323,14 +352,16 @@ export function toColumn(type: ColumnType, value: unknown, missing = false): Col
 
 /** The index of the first item of a plain array that does not fit a column of `type`, or -1 (see `toColumn`). */
 export function columnMisfit(type: ColumnType, value: readonly unknown[], missing = false): number {
-  const range = type === 'category' ? undefined : integerRange(type);
+  const range = type === 'category' || type === 'uint64' ? undefined : integerRange(type);
   for (let i = 0; i < value.length; i++) {
     const v = value[i];
     if (type === 'category') {
       if (typeof v !== 'string' && !(missing && v === null)) return i;
+    } else if (type === 'uint64') {
+      if (integerId(v) === undefined) return i;
     } else if (range) {
       if (typeof v !== 'number' || !Number.isInteger(v) || v < range[0] || v > range[1]) return i;
-    } else if (v !== null && typeof v !== 'number') return i;
+    } else if (v !== null && typeof v !== 'number' && typeof v !== 'bigint') return i;
   }
   return -1;
 }

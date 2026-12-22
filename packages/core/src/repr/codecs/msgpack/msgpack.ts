@@ -95,6 +95,8 @@ export const MsgPackExt = {
   quantity: 0x1c,
   /** An address: its canonical text, UTF-8. */
   address: 0x1d,
+  /** A column of 64-bit ids, little-endian. */
+  uint64: 0x1e,
 } as const;
 
 /** The codes of reading bytes that are no tree. */
@@ -113,7 +115,8 @@ export const MsgPackIssues = defineIssues('repr.codec.msgpack', {
   },
 });
 
-const ColumnExt: Readonly<Record<NumericColumnType, number>> = {
+type TypedType = NumericColumnType | 'uint64';
+const ColumnExt: Readonly<Record<TypedType, number>> = {
   int8: MsgPackExt.int8,
   uint8: MsgPackExt.uint8,
   int16: MsgPackExt.int16,
@@ -122,10 +125,9 @@ const ColumnExt: Readonly<Record<NumericColumnType, number>> = {
   uint32: MsgPackExt.uint32,
   float32: MsgPackExt.float32,
   float64: MsgPackExt.float64,
+  uint64: MsgPackExt.uint64,
 };
-const ColumnOfExt = new Map<number, NumericColumnType>(
-  (Object.keys(ColumnExt) as NumericColumnType[]).map((t) => [ColumnExt[t], t]),
-);
+const ColumnOfExt = new Map<number, TypedType>((Object.keys(ColumnExt) as TypedType[]).map((t) => [ColumnExt[t], t]));
 const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args', 'remarks']);
 const Specials = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0];
 
@@ -211,7 +213,7 @@ function columnExt(column: Column): Ext {
   if (column instanceof CategoryColumn) return new Ext({ type: MsgPackExt.category, data: categoryBytes(column) });
   const view = new Uint8Array(column.buffer, column.byteOffset, column.byteLength);
   const data = HostLittleEndian ? view : swapBytes(view, column.BYTES_PER_ELEMENT);
-  return new Ext({ type: ColumnExt[columnType(column) as NumericColumnType], data });
+  return new Ext({ type: ColumnExt[columnType(column) as TypedType], data });
 }
 
 function categoryBytes(column: CategoryColumn): Uint8Array {
@@ -333,8 +335,8 @@ function extensionDecoder(made: WeakSet<object>) {
  * A view into the payload when it is aligned for the element type, the host is little-endian and a float column holds
  * no NaN (`canonicalView`: one scan, a NaN column copied canonical, never written into the input); else one copy.
  */
-function numericColumn(type: NumericColumnType, data: Uint8Array): Column | undefined {
-  const Ctor = columnConstructor(type);
+function numericColumn(type: TypedType, data: Uint8Array): Column | undefined {
+  const Ctor = type === 'uint64' ? BigUint64Array : columnConstructor(type);
   const size = Ctor.BYTES_PER_ELEMENT;
   if (data.length % size !== 0) return undefined;
   if (HostLittleEndian && data.byteOffset % size === 0) {

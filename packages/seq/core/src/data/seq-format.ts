@@ -141,6 +141,8 @@ function readSystem(v: unknown, path: TreePath): SystemInfo {
 function readField(v: unknown, path: TreePath): FieldInfo {
   const r = rec(v, path);
   str(r.name, [...path, 'name']);
+  // no column of 64-bit ids: a source gives an id as text (_spec/data.md "Data", Long integers)
+  if (r.type === 'uint64') fail([...path, 'type'], 'a field of uint64: give ids as text');
   oneOf(r.type, ColumnTypes, [...path, 'type']);
   opt(r, 'doc', path, str);
   return r as unknown as FieldInfo;

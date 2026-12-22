@@ -4,8 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { isAddressAtom } from '@molstar/core/repr/tree';
+import { isAddressAtom, printAtom } from '@molstar/core/repr/tree';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
+import { heldAtom, jsonText, measured } from './ids.js';
 import { contrastRgba, fromRgb, resolveColor, type TokenTable, toRgb } from './colors.js';
 import {
   type ChannelName,
@@ -153,21 +154,21 @@ export function compileChannel(
       if (c === undefined)
         report(
           typeof v === 'string' && v.startsWith('token:') ? 'seq.render.color' : 'seq.render.theme.color',
-          `The ${name} ${JSON.stringify(v)} is no color this table resolves`,
+          `The ${name} ${said(v)} is no color this table resolves`,
         );
       return c;
     }
     if (kind === 'number') {
-      const n = typeof v === 'number' ? v : Number.NaN;
-      if (Number.isNaN(n))
-        report('seq.render.theme.channel', `The ${name} channel takes a number, not ${JSON.stringify(v)}`);
+      const x = measured(v);
+      const n = typeof x === 'number' ? x : Number.NaN;
+      if (Number.isNaN(n)) report('seq.render.theme.channel', `The ${name} channel takes a number, not ${said(v)}`);
       return Number.isNaN(n) ? undefined : n;
     }
     const words = ChannelWords[name as keyof typeof ChannelWords];
     if (typeof v !== 'string' || !words.includes(v)) {
       report(
         name === 'line' ? 'seq.render.line-style' : 'seq.render.theme.channel',
-        `The ${name} channel takes ${words.join(', ')}, not ${JSON.stringify(v)}`,
+        `The ${name} channel takes ${words.join(', ')}, not ${said(v)}`,
       );
       return undefined;
     }
@@ -351,7 +352,8 @@ export function compileChannel(
     }
     const m = measure(args[0]);
     if (!m) return () => false;
-    const rest = args.slice(1);
+    // a long id is compared as a field holds it, by its digits
+    const rest = args.slice(1).map(heldAtom);
     const x = rest[0];
     // a comparison across types is false; NaN fails every clause (a measure that does not apply)
     const same = (v: unknown, w: unknown) =>
@@ -377,7 +379,7 @@ export function compileChannel(
       case 'gt':
       case 'ge': {
         const k = c.kind;
-        const t = num(x);
+        const t = num(measured(args[1]));
         if (t === undefined) return () => false;
         return (d) => {
           const v = num(m(d));
@@ -516,8 +518,8 @@ export function compileChannel(
 /** A domain: the scale's ends, an open end from the held union (the data in view), `[0, 1]` until known. */
 function resolveDomain(sc: ScaleParams, key: string, env: ThemeEnv): { value: [number, number]; open: boolean } {
   const d = sc.domain;
-  const lo = d?.[0] ?? null;
-  const hi = d?.[1] ?? null;
+  const lo = measured(d?.[0]) ?? null;
+  const hi = measured(d?.[1]) ?? null;
   if (lo !== null && hi !== null) return { value: [lo, hi], open: false };
   const held = env.domain?.(key);
   let a = lo ?? held?.[0] ?? (hi !== null ? Math.min(0, hi) : 0);
@@ -531,6 +533,9 @@ function resolveDomain(sc: ScaleParams, key: string, env: ThemeEnv): { value: [n
 function toNumber(v: string | number | undefined): number {
   return typeof v === 'number' ? v : v === undefined ? Number.NaN : Number.parseFloat(v);
 }
+
+/** A value in a message: a bigint its digits, anything else as JSON. */
+const said = (v: unknown) => (typeof v === 'bigint' ? printAtom(v) : jsonText(v));
 
 const ClauseWords: Readonly<Record<string, string>> = {
   eq: '=',
@@ -552,7 +557,10 @@ function ruleLabel(r: ThemeNode): string {
     if (!isThemeNode(c)) continue;
     const [m, ...rest] = c.args ?? [];
     // a location ref is an address atom once normalized: read as its text
-    const text = (x: unknown) => (typeof x === 'string' ? x : isAddressAtom(x) ? x.text : JSON.stringify(x));
+    const text = (x: unknown) => {
+      const v = heldAtom(x);
+      return typeof v === 'string' ? v : isAddressAtom(v) ? v.text : said(v);
+    };
     const what = isThemeNode(m)
       ? m.kind === 'field'
         ? String(param(m, 'name'))

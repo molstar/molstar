@@ -249,7 +249,7 @@ const expand: Resolve = (ctx, form, prefix) => {
 function wordsOf(v: Value | undefined, kind: string, key: string): ReadonlySet<Atom> | undefined {
   if (v === undefined) return undefined;
   const list = (Array.isArray(v) ? v : [v]) as Atom[];
-  if (!list.every((x) => typeof x === 'string' || typeof x === 'number'))
+  if (!list.every((x) => typeof x === 'string' || typeof x === 'number' || typeof x === 'bigint'))
     fail('seq.query.form.param', `A form of kind ${kind} takes words for :${key}`);
   return new Set(list.map(String));
 }

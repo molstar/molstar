@@ -165,6 +165,25 @@ Part of the specification indexed in [README.md](README.md).
   a coarser level than the finest is asked at the finest and does not arrive (a `NameHit.level` is a protocol change,
   not made).
 
+### Long integers
+
+- **An id is a name**: an integer past 2^53 − 1 (a bigint, however it came: text, an address, JSON, a list, a `uint64`
+  column) is held by a field as its digits, as text (`heldAtom`, `theme/ids.ts`); up to there it is a number. A
+  **measured value** (a number role, a matrix cell, a domain's end, a bound of `lt`, `le`, `gt`, `ge`, a stop) is its
+  nearest number (`measured`). Why: a field's readers (rules, filters, tooltips, legends) know numbers and text, and
+  digits as text keep two neighbouring ids apart.
+- **Compared by its digits** in a theme's `eq`, `ne` and `one-of`, a filter, `(item …)`, a word property and a
+  template's filter, whichever side holds the bigint; an integer property refuses it. Labels and messages show the
+  digits.
+- **Ordered exactly** (`orderValue`, compared with `<`): values that read as numbers order by value, long ids among them
+  as bigints; a row column that holds one shows text, never a number.
+- **A column holding one is text**, its short ids too (`isLongId`), so no reader takes it for numbers to color by value,
+  sum or size by: an undeclared field of records or a pairs column with a long integer in any row (the first row alone
+  does not decide), and every `uint64` column, whatever its values (to a theme's check, the pairs' extra columns, inline
+  ranges and records). Seq data (a file or a runtime's table) refuses a `uint64` field by name: it gives ids as text.
+- **Records in JSON** are read by `parseJsonExact` ([codecs.md](../../../core/src/repr/_spec/codecs.md) "Codecs", Long
+  integers in JSON).
+
 ### Asynchronous sources
 
 - **A region's answer holds the items overlapping it**, not only those starting in it: the store reads whole tiles, and
@@ -271,12 +290,13 @@ by fuzz tests (mutated text read without a throw).
   CRLF and CR, quoted cells, empty lines skipped; TSV quoted as CSV is); the first row the header, a name twice
   malformed; a row with another count of cells read with the missing ones empty and the extra dropped
   (`seq.source.records.cells`). Cells are text, never trimmed (EC-92 changed: the RFC's rule); a number or position
-  parses past the spaces around it. JSON is `JSON.parse` over the text, a plain value (never the tree's codec: a member
-  `kind` would read as a node); MessagePack is `@molstar/core/data/msgpack`'s decoder with the tree codec's column
-  extensions (`msgPackColumnDecoder`) and nothing else of it. Members are read own only (`__proto__`, `constructor`
-  ordinary names, EC-50; a transform's maps are read own only too). A document that does not parse, or a MessagePack one
-  deeper than the stack (its decoder recurses; `JSON.parse` does not), is malformed, never a crash (EC-76). Text holding
-  U+FFFD is said once (`seq.source.records.encoding`, info): UTF-8 only.
+  parses past the spaces around it. JSON is `parseJsonExact` over the text (`JSON.parse`, long integers exact), a plain
+  value (never the tree's codec: a member `kind` would read as a node); MessagePack is `@molstar/core/data/msgpack`'s
+  decoder with the tree codec's column extensions (`msgPackColumnDecoder`) and nothing else of it. Members are read own
+  only (`__proto__`, `constructor` ordinary names, EC-50; a transform's maps are read own only too). A document that
+  does not parse, or a MessagePack one deeper than the stack (its decoder recurses, as JSON's does over a long integer),
+  is malformed, never a crash (EC-76). Text holding U+FFFD is said once (`seq.source.records.encoding`, info): UTF-8
+  only.
 - **GFF3**, a preset of the same reader (the format fixes its columns, base 1 and inclusive ends: a transform's `base`
   and `ends` are not read): nine tab-separated columns (`seqid` the `target`, `source`, `type`, `start`, `end`, `score`,
   `strand`, `phase`, `attributes`), headerless; blank lines, `#` lines and `##` directives are read past and everything
@@ -321,8 +341,8 @@ by fuzz tests (mutated text read without a throw).
   listed only when a row names no target, the source holds letters, or no row names any), `start`, `end`, `position` (a
   row `[p, p + 1)`), `strand` (`+`, `-`, `.`, `?`, `1`, `-1`, `0`; anything else 0, said once), `id` (a category),
   `value` (float32). Another field's type is `types`', else its typed column's, else a text cell's or a boolean's
-  `category`, a JSON number's `float64` (`string` held as a category). A path that reaches an object or a list is `null`
-  in that row, said once (`.cell`).
+  `category`, a JSON number's `float64`, one with a long integer `category` (`string` held as a category). A path that
+  reaches an object or a list is `null` in that row, said once (`.cell`).
 - **Positions**: `base: 1` subtracts one, an `inclusive` end adds one (the file defaults, as people, UniProt, GFF3 and
   VCF count; EC-195); an inline `value` defaults to `0` and `exclusive`, as `ranges.rows`, but an inline string `value`
   is a file's text and takes the file defaults. Converted once, at the edge; an end past int32 leaves the row out

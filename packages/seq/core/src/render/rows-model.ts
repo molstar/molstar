@@ -5,6 +5,7 @@
  */
 
 import type { TreeRead } from '@molstar/seq-core/data/alignment-readers';
+import { orderValue } from '@molstar/seq-core/theme/ids';
 import type { MeasureEntry, ThemeDatum } from '@molstar/seq-core/theme/index';
 
 // The rows' model (_spec/render-rows.md "Render", The rows layer): what the rows layer and its readers (the viewer's
@@ -704,24 +705,29 @@ export function columnsRoom(
 
 /**
  * Values that all read as numbers (a number, or text that parses as a finite one; missing ones `null`) as numbers;
- * undefined when one does not, or none is given. What a row column treats as a number (a `#=GS` TAXID, an untyped
- * table's field), its data's own types unchanged.
+ * undefined when one does not, or none is given, or one is digits past 2^53 - 1 (an id, shown as its text). What a row
+ * column treats as a number (a `#=GS` TAXID, an untyped table's field), its data's own types unchanged.
  */
 export function numericValues(values: readonly (string | number | null)[]): (number | null)[] | undefined {
-  let any = false;
-  for (const v of values) {
-    if (v === null || typeof v === 'number') {
-      if (v !== null) any = true;
-      continue;
-    }
-    if (!NumberText.test(v)) return undefined;
-    any = true;
-  }
-  if (!any) return undefined;
-  return values.map((v) => (v === null ? null : typeof v === 'number' ? v : Number(v)));
+  const out = orderValues(values);
+  return out?.some((v) => typeof v === 'bigint') ? undefined : (out as (number | null)[] | undefined);
 }
 
-const NumberText = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/;
+/** Values that all read as numbers as what orders them (`orderValue`: ids past 2^53 - 1 exact, compared with `<`). */
+export function orderValues(
+  values: readonly (string | number | bigint | null)[],
+): (number | bigint | null)[] | undefined {
+  const out: (number | bigint | null)[] = new Array(values.length);
+  let any = false;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    const x = v === null ? null : orderValue(v);
+    if (x === undefined) return undefined;
+    if (x !== null) any = true;
+    out[i] = x;
+  }
+  return any ? out : undefined;
+}
 
 /**
  * A row column's value as text: a number (`measure` the measure's name it is: `identity` a percent), an integer whole,

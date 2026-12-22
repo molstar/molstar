@@ -115,7 +115,7 @@ function fieldColumns(
     out.push({
       name,
       column: numeric
-        ? Float32Array.from(v, (x) => (typeof x === 'number' ? x : Number.NaN))
+        ? Float64Array.from(v, (x) => (typeof x === 'number' ? x : Number.NaN))
         : categoryColumn(v.map((x) => (x === null || x === undefined ? null : String(x)))),
     });
   }
@@ -123,7 +123,7 @@ function fieldColumns(
 }
 
 function sliceColumn(c: Column, start: number, end: number): Column {
-  if (c instanceof Float32Array) return c.subarray(start, end);
+  if (c instanceof Float64Array) return c.subarray(start, end);
   const cat = c as ReturnType<typeof categoryColumn>;
   return categoryColumn(Array.from(cat.codes.subarray(start, end), (k) => (k < 0 ? null : cat.dict[k])));
 }

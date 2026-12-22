@@ -101,6 +101,7 @@ function readAllele(t: RangesList, i: number): Allele | undefined {
 function cellText(c: Column, i: number): string {
   if (c instanceof CategoryColumn) return c.get(i) ?? '';
   const v = c[i];
+  if (typeof v === 'bigint') return String(v);
   if (v === undefined || Number.isNaN(v) || v === -2147483648) return '';
   if (Number.isInteger(v) || !Number.isFinite(v)) return String(v);
   const a = Math.abs(v);

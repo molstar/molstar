@@ -259,10 +259,10 @@ export class RowDatum implements ThemeDatum {
     return typeof v === 'number' ? v : v === null || v === undefined ? undefined : String(v);
   }
 
-  /** Whether a field's column holds numbers (its declared type: a typed array), for the default palette. */
+  /** Whether a field's column holds numbers (its declared type: a typed array, not of ids), for the default palette. */
   numeric(name: string): boolean {
     const c = this.column(name);
-    return c !== undefined && !(c instanceof CategoryColumn) && !Array.isArray(c);
+    return c !== undefined && !(c instanceof CategoryColumn) && !Array.isArray(c) && !(c instanceof BigUint64Array);
   }
 }
 

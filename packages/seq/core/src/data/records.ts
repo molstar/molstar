@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { parseJsonExact } from '@molstar/core/repr/codecs/json';
 import { decodeMsgPack } from '@molstar/core/data/msgpack';
 import { readDelimited } from '@molstar/core/data/text/delimited';
 import { msgPackColumnDecoder } from '@molstar/core/repr/codecs/msgpack';
@@ -18,6 +19,7 @@ import {
   issueOf,
   type Value,
 } from '@molstar/core/repr/tree';
+import { isLongId } from '../theme/ids.js';
 import { SourceIssues } from './issues.js';
 import type {
   FieldInfo,
@@ -393,7 +395,9 @@ function soaRecords(columns: Record<string, unknown>): Records {
       ? { get: (i) => c.get(i), column: c }
       : Array.isArray(c)
         ? { get: (i) => c[i] }
-        : { get: (i) => (c as ArrayLike<number>)[i], column: c as Column };
+        : c instanceof BigUint64Array
+          ? { get: (i) => c[i], column: c }
+          : { get: (i) => (c as ArrayLike<number>)[i], column: c as Column };
   return {
     count: count ?? 0,
     place: (i) => `record ${i}`,
@@ -427,7 +431,8 @@ function parseDocument(input: RecordsInput): unknown {
   try {
     if ('value' in input) return input.value;
     if (input.format === 'msgpack') return decodeMsgPack(input.bytes, msgPackColumnDecoder);
-    return JSON.parse(input.text);
+    // an id past 2^53 - 1 keeps its digits
+    return parseJsonExact(input.text);
   } catch (e) {
     // both parsers recurse: a document deeper than the stack is malformed, never a crash
     const deep = e instanceof RangeError && /call stack/i.test(e.message);
@@ -484,7 +489,7 @@ function integerText(s: string): number | undefined {
 /** A number: one, or text of one; `undefined` missing, `NaN` not a number. */
 function numberOf(cell: unknown): number | undefined {
   if (cell === null || cell === undefined) return undefined;
-  if (typeof cell === 'number') return cell;
+  if (typeof cell === 'number' || typeof cell === 'bigint') return Number(cell);
   if (typeof cell === 'string') {
     const s = cell.trim();
     if (s === '') return undefined;
@@ -586,18 +591,25 @@ const DeclaredTypes: Readonly<Record<RecordsFieldType, ColumnType>> = {
   string: 'category',
 };
 
-/** A field's type: declared, else its column's, else a text cell's `category`, a number's `float64`. */
+/**
+ * A field's type: declared, else its column's, else a text cell's `category`, a number's `float64`; one with an integer
+ * past 2^53 - 1 anywhere holds ids, so it is text (`_spec/data.md` "Data", Long integers).
+ */
 function fieldType(records: Records, cells: Cells, declared: RecordsFieldType | undefined): ColumnType {
   const type = declared === undefined ? undefined : own(DeclaredTypes, declared);
   if (type) return type;
-  if (cells.column) return columnType(cells.column)!;
+  // a column of 64-bit ids is text, as a list of them
+  if (cells.column) return cells.column instanceof BigUint64Array ? 'category' : columnType(cells.column)!;
   if (cells.text) return 'category';
+  let numbers = false;
   for (let i = 0; i < records.count; i++) {
     const v = cells.get(i);
-    if (v === null || v === undefined) continue;
-    return typeof v === 'number' ? 'float64' : 'category';
+    if (isLongId(v)) return 'category';
+    if (v === null || v === undefined || numbers) continue;
+    if (typeof v !== 'number' && typeof v !== 'bigint') return 'category';
+    numbers = true;
   }
-  return 'category';
+  return numbers ? 'float64' : 'category';
 }
 
 const Constructors = {
@@ -1082,7 +1094,7 @@ export function findMatrix(input: RecordsInput, transform: RecordsTransform): { 
 function isFlat(at: unknown): boolean {
   if (ArrayBuffer.isView(at)) return true;
   if (!Array.isArray(at) || at.length === 0) return false;
-  for (const v of at) if (v !== null && typeof v !== 'number') return false;
+  for (const v of at) if (v !== null && typeof v !== 'number' && typeof v !== 'bigint') return false;
   return true;
 }
 
@@ -1154,7 +1166,7 @@ export function matrixOf(
 
 /** A matrix cell: a number, NaN for `null`, missing and anything else (said once). */
 function cellNumber(cell: unknown, row: number, causes: Causes): number {
-  if (typeof cell === 'number') return cell;
+  if (typeof cell === 'number' || typeof cell === 'bigint') return Number(cell);
   if (cell !== null && cell !== undefined)
     causes.add('seq.source.records.cell', 'A matrix cell is not a number: missing', `row ${row}`);
   return Number.NaN;

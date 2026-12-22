@@ -449,9 +449,11 @@ export function refResults(
   return refs;
 }
 
-/** A label as a form value: an integer label is a number, any other a string (quoted when it must be). */
+/** A label or a numbering's name as a form value: whole digits an integer, exact; any other a string (quoted if need be). */
 function labelValue(label: string): Value {
-  return /^(0|-?[1-9]\d*)$/.test(label) ? Number(label) : label;
+  if (!/^(0|-?[1-9]\d*)$/.test(label)) return label;
+  const n = Number(label);
+  return Number.isSafeInteger(n) ? n : BigInt(label);
 }
 
 /**

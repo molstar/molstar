@@ -25,17 +25,22 @@ export function templateNeeds(view: ResolvedView): Map<string, number> {
   return out;
 }
 
-function atom(written: Value | undefined): string | number | undefined {
+function atom(written: Value | undefined): string | number | bigint | undefined {
   // a ref (an address atom once normalized) compares by its text
   const v = refsAsText(written);
-  return typeof v === 'string' || typeof v === 'number' ? v : typeof v === 'boolean' ? String(v) : undefined;
+  return typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint'
+    ? v
+    : typeof v === 'boolean'
+      ? String(v)
+      : undefined;
 }
 
-function compare(a: string | number | undefined, b: string | number | undefined): number {
+function compare(a: string | number | bigint | undefined, b: string | number | bigint | undefined): number {
   if (a === b) return 0;
   if (a === undefined) return 1;
   if (b === undefined) return -1;
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  // `<`, never a difference: a bigint minus a number throws
+  if (typeof a !== 'string' && typeof b !== 'string') return a < b ? -1 : a > b ? 1 : 0;
   const x = String(a);
   const y = String(b);
   return x < y ? -1 : x > y ? 1 : 0;

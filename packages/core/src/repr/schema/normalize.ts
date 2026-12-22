@@ -11,14 +11,16 @@
 // a tree that is already normalized comes back as the same object. Atoms are read by their slot's type: a string in a
 // `symbol` slot is a symbol, a symbol in a `string` slot its name and a quantity its printing (`7.1uM`), a quantity
 // string in a `number` slot with a unit a quantity (kept as written, never converted), an address string in a `ref`
-// slot (not with `in`: that is a bare id) an address atom. Elsewhere (`any`, `custom`, a data form's untyped args) a
-// value is what the text wrote.
+// slot (not with `in`: that is a bare id) an address atom, a bigint in a `number` slot its nearest number and in a
+// `long` integer slot an id's one form. Elsewhere (`any`, `custom`, a data form's untyped args) a value is what the
+// text wrote.
 
 import {
   type AddressAtom,
   type Column,
   columnType,
   hasErrors,
+  integerId,
   type Issue,
   isColumn,
   isNode,
@@ -46,7 +48,7 @@ export interface NormalizeOptions {
 
 /**
  * Whether values of a type may hold something to normalize: a column, a table, a slot's node, an atom its slot reads
- * by type (a string, a symbol, a number with a unit), a union's member.
+ * by type (a string, a symbol, a number, a long integer), a union's member.
  */
 const Needs = new WeakMap<object, boolean>();
 function needs(t: ParamType): boolean {
@@ -61,10 +63,11 @@ function needs(t: ParamType): boolean {
       n = true;
       break;
     case 'number':
-      n = t.unit !== undefined;
-      break;
     case 'ref':
       n = true;
+      break;
+    case 'integer':
+      n = t.long === true;
       break;
     case 'list':
     case 'map':
@@ -209,7 +212,8 @@ function normalizer(resolve: (id: string) => Language | undefined, shared = fals
   }
 
   function value(t: ParamType, v: Value): Value {
-    if (!needs(t)) return v;
+    // no type changes a number
+    if (typeof v === 'number' || !needs(t)) return v;
     // a list or record by its type, once an object (a node by its language, in `node`)
     if (values && v !== null && typeof v === 'object' && !isNode(v) && (Array.isArray(v) || isRecord(v))) {
       const known = memoGet(values, t, v);
@@ -228,8 +232,13 @@ function normalizer(resolve: (id: string) => Language | undefined, shared = fals
       case 'number': {
         // a quantity string (`4.2nm`) in a slot with a unit: the quantity, as written
         // by the unit grammar alone, hook or not (validation reads it the same way)
-        return (typeof v === 'string' && readQuantity(v)) || v;
+        if (typeof v === 'string') return (t.unit !== undefined && readQuantity(v)) || v;
+        // a measured value: a bigint is its nearest number
+        return typeof v === 'bigint' ? Number(v) : v;
       }
+      case 'integer':
+        // an id in its one form
+        return typeof v === 'bigint' ? (integerId(v) ?? v) : v;
       case 'ref':
         // a bare id read as a symbol (`typed`) is its name; an address string in a plain ref is its atom
         if (t.in !== undefined) return isSym(v) ? v.name : v;
@@ -260,8 +269,8 @@ function normalizer(resolve: (id: string) => Language | undefined, shared = fals
         return out ?? v;
       }
       case 'union': {
-        // a number, a boolean, null or a bigint is never changed: no member is looked up for it
-        if (v === null || (typeof v !== 'object' && typeof v !== 'string')) return v;
+        // a number, a boolean or null is never changed: no member is looked up for it
+        if (v === null || typeof v === 'number' || typeof v === 'boolean') return v;
         // the member validation reads it by
         const m = unionMember(t.of, v, { languages: resolve });
         return m ? value(m, v) : v;
