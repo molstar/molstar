@@ -80,6 +80,10 @@ React page, and it costs nobody who does not import it. It gets one example that
 Struct\*: names end in "…" where many fade today; a count stands beside a tab's name; larger targets; one scroll bar.
 Seq\*: the theme's accent; the shared keys help and card. Anything else that shows is a regression, or is added here.
 
+Added, each a fault put right: Seq\*, and the strip in Struct\*: a ligand's name on the ruler is in its pill, not over the
+numbers; a header's menu has a title that says what it is about; ring labels stand clear. Struct\*: Settings shows the
+canvas's true background color; a command search puts a whole word above scattered letters.
+
 ## Cut first, if it grows too large
 
 16, 18's legend, 19, then 15. Never cut: 1 to 9, 14's holds, the tests before the moves.
