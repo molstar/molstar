@@ -54,7 +54,14 @@ describe('the Complex’s 200 copies', () => {
         editing.preview(patch(i % 2 ? 'merge' : 'each'));
         v.draw();
       },
-      { warmSteps: 20, steps: 20, windows: 3, maxWarmSteps: 100, control: false },
+      {
+        warmSteps: 20,
+        steps: 20,
+        windows: 3,
+        maxWarmSteps: 100,
+        control: false,
+        why: 'a step makes megabytes of lays: a leak of a control is within their spread',
+      },
     ).r;
     console.info(`200 copies, a split and a merge: ${(r.bytesPerStep / 1024).toFixed(0)} kB a step`);
     expect(v.frame!.layout.sections[0].section.blocks!.length).toBe(1);

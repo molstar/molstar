@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
+import { CategoryColumn, issueOf } from '@molstar/core/repr/tree';
 import { RenderIssues } from './issues.js';
-import type { DataEntry, RangesDensity, RangesList } from '@molstar/seq-core/data';
+import type { FieldColumn, DataEntry, RangesDensity, RangesList } from '@molstar/seq-core/data';
 import { type QueryItem, rangesLocation } from '@molstar/seq-core/query';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { axisBreaks, breakHolding, type ResolvedLayer } from '@molstar/seq-core/view';
@@ -90,13 +90,13 @@ export function newItemRows(): ItemRows {
 }
 
 /** A table's field by name. */
-function fieldOf(fields: RangesList['fields'], name: string): Column | undefined {
+function fieldOf(fields: RangesList['fields'], name: string): FieldColumn | undefined {
   if (!fields) return undefined;
   for (let k = 0; k < fields.length; k++) if (fields[k].name === name) return fields[k].column;
   return undefined;
 }
 
-function textAt(c: Column | undefined, i: number): string | undefined {
+function textAt(c: FieldColumn | undefined, i: number): string | undefined {
   if (!c) return undefined;
   const v = c instanceof CategoryColumn ? c.get(i) : c[i];
   return v === null || v === undefined ? undefined : String(v);
@@ -107,7 +107,7 @@ class TableRow implements FilterRow {
   key: string | number = '';
   i = 0;
   private fields: RangesList['fields'];
-  private readonly cols = new Map<string, Column | undefined>();
+  private readonly cols = new Map<string, FieldColumn | undefined>();
   bind(fields: RangesList['fields']) {
     if (fields === this.fields) return;
     this.fields = fields;
@@ -156,7 +156,7 @@ export function collectItems(
       continue;
     }
     const from = rows.n;
-    let col: Column | undefined;
+    let col: FieldColumn | undefined;
     for (let f = 0; f < fields.length && !col; f++) col = fieldOf(t.fields, fields[f]);
     const labels = fieldOf(t.fields, 'label');
     if (filter || base) filterRow.bind(t.fields);

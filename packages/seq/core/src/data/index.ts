@@ -64,6 +64,7 @@ export {
   type PairsList,
   type PairsTable,
   type RangesDensity,
+  type FieldColumn,
   type RangesField,
   type RangesList,
   type RangesTable,

@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import { type RangesList, VcfFixedFieldNames } from '@molstar/seq-core/data';
+import { CategoryColumn } from '@molstar/core/repr/tree';
+import { type FieldColumn, type RangesList, VcfFixedFieldNames } from '@molstar/seq-core/data';
 
 // A variant allele as its card says it (_spec/behaviors.md "Behaviors", hoverCard, A variant allele's card): the item
 // card's words for a source row holding `ref` and `alt` (a VCF's).
@@ -98,10 +98,9 @@ function readAllele(t: RangesList, i: number): Allele | undefined {
  * A column's cell as text: '' when missing (a null category, a NaN, int32's missing value); an integer as it is (an
  * INFO integer is often an id, ALLELEID: never grouped), a fraction to three significant decimals.
  */
-function cellText(c: Column, i: number): string {
+function cellText(c: FieldColumn, i: number): string {
   if (c instanceof CategoryColumn) return c.get(i) ?? '';
   const v = c[i];
-  if (typeof v === 'bigint') return String(v);
   if (v === undefined || Number.isNaN(v) || v === -2147483648) return '';
   if (Number.isInteger(v) || !Number.isFinite(v)) return String(v);
   const a = Math.abs(v);

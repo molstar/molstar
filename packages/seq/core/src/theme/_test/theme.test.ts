@@ -234,8 +234,11 @@ describe('forms', () => {
       args: [{ kind: 'rule', params: { when: [{ kind: 'in', args: [at] }], value: '#0053d6' } }],
     });
     const e = () => env({ locate: () => [0, 10] });
-    const label = (at: string | AddressAtom) =>
-      (color(rules(at), e()).legend as { items: { label: string }[] }).items[0].label;
+    const label = (at: string | AddressAtom) => {
+      const { legend } = color(rules(at), e());
+      if (legend?.kind !== 'swatches') throw new Error('a rules form’s legend is its swatches');
+      return legend.items[0].label;
+    };
     expect(label(address('/data/p'))).toBe(label('/data/p'));
     expect(label(address('/data/p'))).toContain('/data/p');
   });

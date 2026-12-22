@@ -399,7 +399,7 @@ describe('a crafted bigWig is refused by the runtime’s bounds', () => {
       assets: {
         ...ctx.assets,
         openRange: async () => {
-          const r = { size: bytes.length };
+          const r = { size: bytes.length, validators: {} };
           return {
             ...r,
             read: async (ranges) => {

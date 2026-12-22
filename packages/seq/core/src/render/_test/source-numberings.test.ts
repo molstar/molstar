@@ -10,8 +10,8 @@
 // count of positions reported once held, a field other than `label` and numeric labels; and the query model: pending
 // as `waiting`, a unit's molecule's source numbering found through its parent.
 
-import { categoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { Coverage, DataEntry, Want } from '@molstar/seq-core/data';
+import { categoryColumn } from '@molstar/core/repr/tree';
+import type { Coverage, DataEntry, FieldColumn, Want } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { findNumbering, type QueryModel, type QuerySystem, resolveAddressIn } from '@molstar/seq-core/query';
 import { resolveSpec } from '@molstar/seq-core/resolve';
@@ -31,7 +31,7 @@ function model(field?: string) {
   return { m, entry: m.numberingOf('/data/h', 'kabat')! };
 }
 
-function loaded(positions: number[], fields: Record<string, Column>, version = 1): DataEntry {
+function loaded(positions: number[], fields: Record<string, FieldColumn>, version = 1): DataEntry {
   return {
     status: 'loaded',
     version,

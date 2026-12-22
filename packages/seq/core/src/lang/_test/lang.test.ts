@@ -7,7 +7,7 @@
 import { parseJson, printJson, toJson } from '@molstar/core/repr/codecs/json';
 import { parseSexpr, printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import { languageToMarkdown, normalize, validateAndNormalize } from '@molstar/core/repr/schema';
-import { hashNode, type Node } from '@molstar/core/repr/tree';
+import { hashNode, type Node, type Value } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
 import { LanguageVersion } from '../../index.js';
 import { createSeqSpec } from '../builder.js';
@@ -48,7 +48,7 @@ describe('a section’s summary (language 0.13.0): the track its folded line dra
 });
 
 describe('a folded section (language 0.12.0)', () => {
-  const at = (folded: unknown): Node => {
+  const at = (folded: Value): Node => {
     const b = createSeqSpec();
     const p53 = b.data.sequence('p53', { alphabet: 'protein', letters: 'MEE' });
     b.views.view('main', (v) => v.section('protein', { of: p53 }));
@@ -553,7 +553,7 @@ describe('the gates and the places', () => {
     ]);
     // the warning leaves the rest read: another error in the spec is still an error
     const bad = at('0.15.0');
-    bad.children!.push({
+    (bad.children as Node[]).push({
       kind: 'data',
       id: 'd',
       children: [{ kind: 'sequence', id: 's', params: { alphabet: 'dna' } }],

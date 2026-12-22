@@ -4,8 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { FieldColumn } from '@molstar/seq-core/data';
 import { hashFnv32a } from '@molstar/core/data/util/hash-functions';
-import { type Column, type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
+import { type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
 import { type FieldInfo, VcfFixedFieldNames } from '../data/protocol.js';
 import { eachMeeting, type IntervalIndex, intervalIndex } from '@molstar/seq-core/data/intervals';
 import { decodeText } from './internal/text.js';
@@ -451,7 +452,11 @@ export function rowsIn(rows: VcfRows, start: number, end: number): number[] {
   return out.sort((a, b) => rows.start[a] - rows.start[b] || a - b);
 }
 
-export function column(values: readonly (string | number | null)[], type: ColumnType, rows: readonly number[]): Column {
+export function column(
+  values: readonly (string | number | null)[],
+  type: ColumnType,
+  rows: readonly number[],
+): FieldColumn {
   if (type === 'category') return categoryColumn(rows.map((r) => values[r] as string | null));
   const out =
     type === 'int32'
@@ -460,5 +465,5 @@ export function column(values: readonly (string | number | null)[], type: Column
         ? new Float64Array(rows.length)
         : new Float32Array(rows.length);
   for (let i = 0; i < rows.length; i++) out[i] = values[rows[i]] as number;
-  return out as Column;
+  return out as FieldColumn;
 }

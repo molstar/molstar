@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
-import type { RangesField } from '@molstar/seq-core/data';
+import { CategoryColumn, issueOf } from '@molstar/core/repr/tree';
+import type { FieldColumn, RangesField } from '@molstar/seq-core/data';
 import {
   builtInSchemes,
   type Channel,
@@ -222,7 +222,7 @@ export class RowDatum implements ThemeDatum {
   end = 0;
   row = 0;
   private fields: readonly RangesField[] | undefined;
-  private readonly cols = new Map<string, Column | undefined>();
+  private readonly cols = new Map<string, FieldColumn | undefined>();
   /** The environments a channel over these rows compiles in, made once (a layout makes no closure to read a kept channel). */
   readonly env: Partial<ThemeEnv> = { numeric: (n: string) => this.numeric(n) };
   readonly radiusEnv: Partial<ThemeEnv> = { numeric: (n: string) => this.numeric(n), radius: true };
@@ -237,9 +237,9 @@ export class RowDatum implements ThemeDatum {
 
   /** The last column read and its name: a channel reads one field a mark, so most reads hit it. */
   private lastName = '';
-  private lastColumn: Column | undefined;
+  private lastColumn: FieldColumn | undefined;
 
-  column(name: string): Column | undefined {
+  column(name: string): FieldColumn | undefined {
     if (name === this.lastName) return this.lastColumn;
     let c = this.cols.get(name);
     if (c === undefined && !this.cols.has(name)) {
@@ -259,10 +259,10 @@ export class RowDatum implements ThemeDatum {
     return typeof v === 'number' ? v : v === null || v === undefined ? undefined : String(v);
   }
 
-  /** Whether a field's column holds numbers (its declared type: a typed array, not of ids), for the default palette. */
+  /** Whether a field's column holds numbers (its declared type: a typed array), for the default palette. */
   numeric(name: string): boolean {
     const c = this.column(name);
-    return c !== undefined && !(c instanceof CategoryColumn) && !Array.isArray(c) && !(c instanceof BigUint64Array);
+    return c !== undefined && !(c instanceof CategoryColumn) && !Array.isArray(c);
   }
 }
 

@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { RangesList } from '@molstar/seq-core/data';
+import { CategoryColumn } from '@molstar/core/repr/tree';
+import type { FieldColumn, RangesList } from '@molstar/seq-core/data';
 import type { AxisTransform } from './axis.js';
 import { grown } from './draw-lists.js';
 import { type LayerSource, toSection } from './layer-data.js';
@@ -51,10 +51,10 @@ export interface GeneScratch {
   readonly groups: Map<string | number, number>;
   /** The last table's columns (rows of one table share its fields). */
   fields: RangesList['fields'] | undefined;
-  ts: Column | undefined;
-  te: Column | undefined;
-  strand: Column | undefined;
-  canon: Column | undefined;
+  ts: FieldColumn | undefined;
+  te: FieldColumn | undefined;
+  strand: FieldColumn | undefined;
+  canon: FieldColumn | undefined;
 }
 
 const BoldFonts = new Map<string, string>();
@@ -206,7 +206,7 @@ export function geneLabelAt(lay: RangesLay, x: number, y: number): number {
   return -1;
 }
 
-function numberAt(c: Column | undefined, i: number): number {
+function numberAt(c: FieldColumn | undefined, i: number): number {
   if (!c || c instanceof CategoryColumn) return Number.NaN;
   return (c as ArrayLike<number>)[i];
 }

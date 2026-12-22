@@ -11,7 +11,7 @@
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
-import { hitView, recordDrawLists, type FrameInput, type SecondaryLay } from '../index.js';
+import { DefaultRenderConfig, hitView, recordDrawLists, type FrameInput, type SecondaryLay } from '../index.js';
 import { BigRuntime, GENE_EXONS, geneLetters, P53, SecondaryRows } from './fixtures.js';
 import { settle } from './helpers.js';
 import { frameWithout, layerLay } from './small-helpers.js';
@@ -73,7 +73,8 @@ describe('secondary: drawn against the data', () => {
       const f = await s.frame({ size: SIZE, ...(viewport ? { viewport } : {}) });
       const lay = layerLay<SecondaryLay>(f, 0);
       const box = f.layout.sections[0].tracks[0].box;
-      const pad = s.renderer.config.lanePadding;
+      // `settle` renders with the default config
+      const pad = DefaultRenderConfig.lanePadding;
       expect(pad).toBeGreaterThan(1);
       expect(lay.bandY - box.y).toBe(pad);
       expect(box.y + box.height - (lay.bandY + lay.bandH)).toBe(pad);

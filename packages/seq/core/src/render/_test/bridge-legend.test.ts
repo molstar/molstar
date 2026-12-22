@@ -10,6 +10,7 @@
 
 import type { Node } from '@molstar/core/repr/tree';
 import { theme } from '@molstar/seq-core/lang';
+import type { Legend } from '@molstar/seq-core/theme';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBridges } from '../bridge-load.js';
 import { viewLegends } from '../legends.js';
@@ -34,8 +35,7 @@ async function legendsOf(o: Partial<BridgeSpecOptions>, edit?: (spec: Node) => v
   );
 }
 
-const labels = (l: { entries: { kind: string; items?: readonly { label: string }[] } }) =>
-  l.entries.kind === 'swatches' ? l.entries.items!.map((i) => i.label) : [];
+const labels = (l: Legend) => (l.entries.kind === 'swatches' ? l.entries.items.map((i) => i.label) : []);
 
 describe('a bridge’s legend', () => {
   // the bridge chunk is lazy: a frame before it lands has no bridges (passed alone, failed after a file whose first
