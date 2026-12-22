@@ -15,7 +15,7 @@ import { state } from '../../../state.js';
 import { CommandButton } from '../../command-button.js';
 import { installTooltips } from '../../../components/tooltip/tooltip.js';
 import { CommandMenu, type CommandMenuProps } from '../command-menu.js';
-import { colorSwatches, fakeAssistant, prefixes, sampleManager, showAsForm } from './sample.js';
+import { colorSwatches, fakeAssistant, prefixes, sampleManager, showAsForm, stub } from './sample.js';
 
 /**
  * The command menu over a sample command set (a fake context, no viewer). Its columns are the foundations' (styles §5):
