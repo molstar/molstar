@@ -22,6 +22,7 @@ import {
 import { isLongId } from '../theme/ids.js';
 import { SourceIssues } from './issues.js';
 import type {
+  FieldColumn,
   FieldInfo,
   FormatRuntime,
   LettersTable,
@@ -167,7 +168,9 @@ function tooLarge(message: string, hint: string): never {
 interface Cells {
   get(i: number): unknown;
   readonly text?: boolean;
-  readonly column?: Column;
+  readonly column?: FieldColumn;
+  /** A column of 64-bit ids: text, as a list of them, whatever its values. */
+  readonly ids?: boolean;
 }
 
 interface Records {
@@ -396,8 +399,8 @@ function soaRecords(columns: Record<string, unknown>): Records {
       : Array.isArray(c)
         ? { get: (i) => c[i] }
         : c instanceof BigUint64Array
-          ? { get: (i) => c[i], column: c }
-          : { get: (i) => (c as ArrayLike<number>)[i], column: c as Column };
+          ? { get: (i) => c[i], ids: true }
+          : { get: (i) => (c as ArrayLike<number>)[i], column: c as FieldColumn };
   return {
     count: count ?? 0,
     place: (i) => `record ${i}`,
@@ -598,9 +601,8 @@ const DeclaredTypes: Readonly<Record<RecordsFieldType, ColumnType>> = {
 function fieldType(records: Records, cells: Cells, declared: RecordsFieldType | undefined): ColumnType {
   const type = declared === undefined ? undefined : own(DeclaredTypes, declared);
   if (type) return type;
-  // a column of 64-bit ids is text, as a list of them
-  if (cells.column) return cells.column instanceof BigUint64Array ? 'category' : columnType(cells.column)!;
-  if (cells.text) return 'category';
+  if (cells.column) return columnType(cells.column)!;
+  if (cells.text || cells.ids) return 'category';
   let numbers = false;
   for (let i = 0; i < records.count; i++) {
     const v = cells.get(i);
@@ -631,7 +633,7 @@ function isIdentity(rows: Int32Array, count: number): boolean {
 }
 
 /** A field's column for `rows`: its typed column kept when it is the type and every row in order, else one copy. */
-function fieldColumn(f: Field, rows: Int32Array, identity: boolean, causes: Causes, records: Records): Column {
+function fieldColumn(f: Field, rows: Int32Array, identity: boolean, causes: Causes, records: Records): FieldColumn {
   const c = f.cells.column;
   if (c && columnType(c) === f.type) {
     if (identity) return c;

@@ -350,8 +350,16 @@ export function toColumn(type: ColumnType, value: unknown, missing = false): Col
   return canonicalColumn(out);
 }
 
-/** The index of the first item of a plain array that does not fit a column of `type`, or -1 (see `toColumn`). */
-export function columnMisfit(type: ColumnType, value: readonly unknown[], missing = false): number {
+/**
+ * The index of the first item of a plain array that does not fit a column of `type`, or -1 (see `toColumn`); `onBigint`
+ * is called for each bigint a float column takes as its nearest number.
+ */
+export function columnMisfit(
+  type: ColumnType,
+  value: readonly unknown[],
+  missing = false,
+  onBigint?: (v: bigint) => void,
+): number {
   const range = type === 'category' || type === 'uint64' ? undefined : integerRange(type);
   for (let i = 0; i < value.length; i++) {
     const v = value[i];
@@ -361,7 +369,8 @@ export function columnMisfit(type: ColumnType, value: readonly unknown[], missin
       if (integerId(v) === undefined) return i;
     } else if (range) {
       if (typeof v !== 'number' || !Number.isInteger(v) || v < range[0] || v > range[1]) return i;
-    } else if (v !== null && typeof v !== 'number' && typeof v !== 'bigint') return i;
+    } else if (typeof v === 'bigint') onBigint?.(v);
+    else if (v !== null && typeof v !== 'number') return i;
   }
   return -1;
 }

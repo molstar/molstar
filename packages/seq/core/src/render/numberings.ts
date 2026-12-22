@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { Coverage, DataEntry, RangesList, Want } from '@molstar/seq-core/data';
+import { CategoryColumn, type Issue, issueOf } from '@molstar/core/repr/tree';
+import type { FieldColumn, Coverage, DataEntry, RangesList, Want } from '@molstar/seq-core/data';
 import { labelsNumbering, type Numbering, type QueryModel, type QuerySystem } from '@molstar/seq-core/query';
 import type { NumberingEntry, StaticModel } from '@molstar/seq-core/resolve';
 import { DefaultRenderConfig } from './config.js';
@@ -45,7 +45,7 @@ const Pending: SourceLabels = { status: 'pending' };
 const NoEntries: readonly (DataEntry | undefined)[] = [];
 
 /** A cell's label: a category's text, a number's spelling; null for none. */
-function cellLabel(c: Column, i: number): string | null {
+function cellLabel(c: FieldColumn, i: number): string | null {
   if (c instanceof CategoryColumn) return c.get(i);
   const v = (c as ArrayLike<number>)[i];
   return v === undefined || Number.isNaN(v) ? null : String(v);

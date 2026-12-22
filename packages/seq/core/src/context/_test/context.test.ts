@@ -6,7 +6,6 @@
 
 import { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
-import { SizeLimitExceeded } from '@molstar/core/util/assets';
 import { type FormatRuntime, SeqRuntime } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DefaultRenderConfig, LettersType, TextLayout } from '@molstar/seq-core/render';

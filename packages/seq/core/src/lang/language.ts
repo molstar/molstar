@@ -1108,7 +1108,11 @@ export const SeqLanguage = defineLanguage({
             },
             filter: {
               type: 'map',
-              of: { type: 'string', doc: 'The value the param must have, as written.' },
+              of: {
+                type: 'union',
+                of: [{ type: 'string' }, { type: 'integer' }, { type: 'integer', long: true }],
+                doc: 'The value the param must have, as written; an integer is compared by its digits.',
+              },
               doc: 'The params a node must have to get a track, each the value given.',
             },
           },

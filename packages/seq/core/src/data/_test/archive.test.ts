@@ -115,7 +115,7 @@ describe('writing an archive', () => {
     const spec = b.build();
     const w = await writeArchive(spec, { assets: fake({}) });
     expect(w.issues).toEqual([]);
-    const text = dec.decode((await unzip(SyncRuntimeContext, w.bytes!))[ArchiveSpecName] as Uint8Array);
+    const text = dec.decode((await unzip(SyncRuntimeContext, w.bytes!.slice().buffer))[ArchiveSpecName] as Uint8Array);
     expect(text).toContain('"of":"/data/p"');
     expect(text).not.toContain('$addr');
     const r = await readArchive(w.bytes!);

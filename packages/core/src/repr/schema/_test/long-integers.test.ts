@@ -21,7 +21,7 @@ import {
   type ParamType,
   validate,
 } from '../index.js';
-import { validateValue } from '../validate.js';
+import { unionMember, validateValue } from '../validate.js';
 
 const Long = 720575940623626001n;
 const Near = 720575940623626000;
@@ -132,6 +132,99 @@ describe('repr/schema: a long integer by the type of its slot', () => {
     admits(either(list(number), list(long)), [1, 5n], [1, 5]);
     // no member keeps it: the first that takes it
     admits(either(list(long), float), [Long, 1.5], Float64Array.of(Near, 1.5));
+  });
+
+  it('union: the member that rounds the fewest, the first on a tie', () => {
+    const [number, long] = [{ type: 'number' }, { type: 'integer', long: true }] as const;
+    const record = (a: ParamType, b: ParamType): ParamType => ({
+      type: 'record',
+      fields: { a: { ...a, doc: '' }, b: { ...b, doc: '' } },
+    });
+    const either = (...of: ParamType[]): ParamType => ({ type: 'union', of });
+    const both = { a: Long, b: Long };
+    admits(either(record(number, number), record(number, long)), both, { a: Near, b: Long });
+    admits(either(record(number, long), record(long, number)), both, { a: Near, b: Long });
+    const nested = either({ type: 'list', of: number }, { type: 'list', of: either(number, long) });
+    admits(nested, [Long], [Long]);
+  });
+
+  /** A type that counts its reads and gives up past a bound: work, with no clock. */
+  const counted = (t: ParamType, reads: { n: number }): ParamType =>
+    Object.defineProperty({ ...t }, 'type', {
+      enumerable: true,
+      get: () => {
+        if (++reads.n > 1000) throw new Error('read over 1000 times');
+        return t.type;
+      },
+    });
+
+  it('union: nested 30 deep, read a bounded number of times', () => {
+    const long: ParamType = { type: 'integer', long: true };
+    const deep = (n: number, up: (t: ParamType) => ParamType, leaf: (reads: { n: number }) => ParamType) => {
+      const reads = { n: 0 };
+      let t = leaf(reads);
+      for (let i = 0; i < n; i++) t = up(t);
+      return { t, reads };
+    };
+    const list = (of: ParamType): ParamType => ({ type: 'list', of });
+    const lists = (x: Value) => {
+      let v = x;
+      for (let i = 0; i < 30; i++) v = [v];
+      return v;
+    };
+    const cases: [ParamType, { n: number }, Value, Value][] = [];
+    // one member a level; two, both rounding; the first rounding beside what the second keeps
+    for (const members of [1, 2]) {
+      const { t, reads } = deep(
+        30,
+        (x) => ({ type: 'union', of: Array.from({ length: members }, () => list(x)) }),
+        (r) => ({ type: 'union', of: [counted({ type: 'number' }, r)] }),
+      );
+      cases.push([t, reads, lists(Long), lists(Near)]);
+    }
+    const record = (a: ParamType, b: ParamType): ParamType => ({
+      type: 'record',
+      fields: { a: { ...a, doc: '' }, b: { ...b, doc: '' } },
+    });
+    // `a` one type object in both members, as a language writes it
+    const { t, reads } = deep(
+      30,
+      (x) => {
+        const [number, id] = [record(x, { type: 'number' }), record(x, long)] as { fields: Record<string, unknown> }[];
+        id.fields.a = number.fields.a;
+        return { type: 'union', of: [number, id] as unknown as ParamType[] };
+      },
+      (r) => ({ type: 'union', of: [counted({ type: 'number' }, r), long] }),
+    );
+    let v: Value = Long;
+    for (let i = 0; i < 30; i++) v = { a: v, b: Long };
+    cases.push([t, reads, v, v]);
+    for (const [type, r, value, as] of cases) {
+      admits(type, value, as);
+      expect(r.n).toBeGreaterThan(0);
+    }
+  });
+
+  it('union: a list or record with no long integer is walked once', () => {
+    const number: ParamType = { type: 'number' };
+    const long: ParamType = { type: 'integer', long: true };
+    let reads = 0;
+    const item = { enumerable: true, get: () => (reads++, 5) };
+    const list = Object.defineProperty([1, 0, 3], 1, item) as unknown as Value;
+    const of = (a: ParamType, b: ParamType): ParamType[] => [
+      { type: 'list', of: a },
+      { type: 'list', of: b },
+    ];
+    expect(unionMember(of(number, long), list)).toEqual({ type: 'list', of: number });
+    expect(reads).toBe(1);
+    unionMember(
+      [
+        { type: 'column', of: 'float64' },
+        { type: 'column', of: 'uint64' },
+      ],
+      list,
+    );
+    expect(reads).toBe(2);
   });
 
   it('union: a column of ids comes back from JSON and an S-expression as itself', () => {

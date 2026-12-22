@@ -30,6 +30,9 @@ interface MatrixLay {
   readonly items: boolean;
   readonly states: number;
   readonly n: number;
+  /** Each rect's fill, `n` of them. */
+  readonly rc: Uint32Array;
+  readonly tokens: { readonly colors: Readonly<Record<string, number>> } | undefined;
   readonly tables: readonly unknown[];
 }
 

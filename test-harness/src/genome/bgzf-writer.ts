@@ -55,6 +55,8 @@ class Seeded {
 /** A range reader's shape (core's `AssetRangeReader`). */
 export interface MemoryRanges {
   readonly size: number;
+  /** None: bytes in memory have no revision. */
+  readonly validators: { readonly etag?: string; readonly lastModified?: string };
   reads: number;
   read(
     ranges: readonly { readonly offset: number; readonly length: number }[],
@@ -268,6 +270,7 @@ export function memoryRanges(bytes: Uint8Array): MemoryRanges {
   const r = {
     reads: 0,
     size: bytes.length,
+    validators: {},
     read(ranges: readonly { readonly offset: number; readonly length: number }[]) {
       r.reads++;
       return Promise.resolve(ranges.map((g) => bytes.subarray(g.offset, Math.min(g.offset + g.length, bytes.length))));

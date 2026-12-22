@@ -657,11 +657,12 @@ Overlay, Opened sources), kept per model and view. No data, no dynamic node, no 
 - **Templates** (`templates.ts`): a template is `{ source, kind, depth, order, filter }` (`depth` 0, `order` `key` when
   absent); its layers without data are not placed (no issue). `templateNeeds(view)` is the depth each template source
   needs. `templateNodes` selects the overlay's nodes of the kind at the depth under the source whose params equal the
-  filter's values (as written), ordered by key or a param (numbers by value, else as strings; `-` descending), then by
-  address. `expandTemplate(model, overlay, section, track)` gives a track a node, `<track>/(node :at <node>)`, labeled
-  by the template's label and its top ancestor's key, its data-less layers drawing the node's annotation with its access
-  plan and length, carried to the section along `overlay.path` (not placed without one); kept per overlay. Why at
-  layout: the resolved view stays pure, and an arrival only makes a new overlay.
+  filter's values (as written, an integer by its digits: [data.md](data.md) "Data", Long integers), ordered by key or a
+  param (numbers by value, else as strings; `-` descending), then by address.
+  `expandTemplate(model, overlay, section, track)` gives a track a node, `<track>/(node :at <node>)`, labeled by the
+  template's label and its top ancestor's key, its data-less layers drawing the node's annotation with its access plan
+  and length, carried to the section along `overlay.path` (not placed without one); kept per overlay. Why at layout: the
+  resolved view stays pure, and an arrival only makes a new overlay.
 - A layer's `data` naming a ref (a chain of them) to one address is read as that address (Language, Refs).
 - A layer's `data` may carry `access` and `length` (an instance's, from the overlay): what reads it takes them before
   the model's.

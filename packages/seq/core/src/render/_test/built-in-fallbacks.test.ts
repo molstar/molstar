@@ -58,7 +58,7 @@ describe('the built-in layer types’ declared fallbacks', () => {
       section.track('r').layer('ruler', { type: 'ruler' });
     });
     const model = await resolveSpec(b.build());
-    const view = resolveView(model, '/views/v');
+    const view = resolveView(model, '/views/v')!;
     const chains = view.sections[0].tracks.flatMap((t) => t.layers.map((l) => l.fallbacks));
     expect(chains).toEqual([['letters'], ['ruler']]);
   });

@@ -117,6 +117,11 @@ export function checker(language: Language | undefined, options: ValidateOptions
    * says `infinite`. Set by a list per item, taken and cleared by `value` on entry.
    */
   let listItem = false;
+  /** How many long integers the reading so far would make their nearest number: a measured slot counts each it takes. */
+  let rounded = 0;
+  /** What unions made of a value that rounds in one of them, by value and type, while the outermost is read. */
+  let unions = 0;
+  let known: Map<object, Map<ParamType, number>> | undefined;
   /** The tree validated (a use's def is found in it), the language of the node being checked, the body it is in. */
   let tree: Node | undefined;
   let current: Language | undefined;
@@ -343,7 +348,10 @@ export function checker(language: Language | undefined, options: ValidateOptions
           if (typeof v === 'bigint') return tooLarge();
         }
         // a measured value: a bigint is its nearest number, as normalization writes it
-        if (typeof v === 'bigint') v = Number(v);
+        if (typeof v === 'bigint') {
+          if (isPastExact(v)) rounded++;
+          v = Number(v);
+        }
         if (typeof v !== 'number') return wrong();
         // a list's item is finite unless its type takes the infinities (NaN is the range's)
         if (finite && infinite(v)) return notFinite();
@@ -395,8 +403,12 @@ export function checker(language: Language | undefined, options: ValidateOptions
           if (kinds.length && !t.of.some((x) => x.type === 'node' && !x.kinds))
             return report('repr.schema.slot.kind', 'Not a kind this slot takes', list(kinds)), false;
         }
-        // the first member it fits, checked quietly; else one issue for the union
-        if (t.of.some((m) => ((listItem = item), fits(m, v)))) return true;
+        // a member it fits, checked quietly; else one issue for the union
+        const n = leastRounded(t, v, item);
+        if (n !== undefined) {
+          rounded += n;
+          return true;
+        }
         // a string where a reference is taken: what a reference's spelling says helps more than "fits no member"
         const ref = typeof v === 'string' ? t.of.find((m) => m.type === 'ref') : undefined;
         if (ref) return member(ref);
@@ -458,7 +470,9 @@ export function checker(language: Language | undefined, options: ValidateOptions
       ok = false;
     }
     if (have === undefined) {
-      const i = columnMisfit(t.of, categoryNames(t, v as readonly Value[]), t.missing);
+      const i = columnMisfit(t.of, categoryNames(t, v as readonly Value[]), t.missing, (x) => {
+        if (isPastExact(x)) rounded++;
+      });
       if (i >= 0) {
         report(
           'repr.schema.column.type',
@@ -573,6 +587,38 @@ export function checker(language: Language | undefined, options: ValidateOptions
     return false;
   }
 
+  /**
+   * How many long integers a union rounds in a value: 0 by the first member it fits when that rounds none, else the
+   * fewest of the members it fits (_spec/schema.md "Validation", A union); undefined when it fits none.
+   */
+  function leastRounded(t: Extract<ParamType, { type: 'union' }>, v: Value, item: boolean): number | undefined {
+    const o = typeof v === 'object' && v !== null ? v : undefined;
+    const before = o && known?.get(o)?.get(t);
+    if (before !== undefined) return before;
+    const outer = rounded;
+    let best: number | undefined;
+    let again = false;
+    unions++;
+    for (const m of t.of) {
+      rounded = 0;
+      listItem = item;
+      if (!fits(m, v)) continue;
+      if (best === undefined || rounded < best) best = rounded;
+      if (best === 0) break;
+      again = true;
+    }
+    unions--;
+    rounded = outer;
+    // a member of a union around this one may ask again: kept, or the work doubles a level
+    if (!unions) known = undefined;
+    else if (o && again) {
+      let types = (known ??= new Map()).get(o);
+      if (!types) known.set(o, (types = new Map()));
+      types.set(t, best!);
+    }
+    return best;
+  }
+
   /** Whether `v` fits `t`, reporting nothing. */
   function fits(t: ParamType, v: Value): boolean {
     const before = issues.length;
@@ -658,6 +704,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
     path,
     options,
     address: () => address,
+    /** How many long integers what was read rounds (a measured slot's nearest number). */
+    rounded: () => rounded,
     /** Whether in a patch's ops (a patch language's node and what it embeds). */
     inOps: () => inOps,
     holderPlace,

@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Column, type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
+import type { FieldColumn } from '@molstar/seq-core/data';
+import { type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
 import type { FieldInfo, RangesField, RangesList } from '../../data/protocol.js';
 import { eachMeeting, type IntervalIndex, intervalIndex } from '@molstar/seq-core/data/intervals';
 
@@ -112,7 +113,7 @@ export function rowsIn(sys: SystemItems<PieceItem>, start: number, end: number):
   return merged;
 }
 
-function column(values: (string | number | null)[], type: ColumnType): Column {
+function column(values: (string | number | null)[], type: ColumnType): FieldColumn {
   if (type === 'category') return categoryColumn(values as (string | null)[]);
   const out =
     type === 'int8'
@@ -123,7 +124,7 @@ function column(values: (string | number | null)[], type: ColumnType): Column {
           ? new Float32Array(values.length)
           : new Float64Array(values.length);
   for (let r = 0; r < values.length; r++) out[r] = values[r] as number;
-  return out as Column;
+  return out as FieldColumn;
 }
 
 /** The ranges list of rows (`rowsIn`'s triples): identity, strand, fields, every row its item's extent. */

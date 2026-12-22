@@ -155,7 +155,8 @@ export async function drawSection(
 
   for (const track of section.tracks) {
     const top = y;
-    let height = track.height ?? 20;
+    // `content`: as tall as its layers draw
+    let height = typeof track.height === 'number' ? track.height : 20;
     const trackMarks: Mark[] = [];
     for (const layer of track.layers) {
       const access = layerSource(model, layer);

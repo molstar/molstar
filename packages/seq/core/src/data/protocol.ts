@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { CategoryColumn, Column, ColumnType, Issue, Node, Value } from '@molstar/core/repr/tree';
+import type { CategoryColumn, ColumnType, Issue, Node, NumericColumn, Value } from '@molstar/core/repr/tree';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 
 // The source protocol (_spec/data.md "Data", Protocol): what a format runtime opens, what an opened source covers,
@@ -153,10 +153,16 @@ export interface LettersTable {
  */
 export const VcfFixedFieldNames = ['label', 'name', 'ref', 'alt', 'qual', 'filter', 'category'] as const;
 
+/**
+ * A field's column: numbers, or text and missing cells, so a cell is a number, a string or null. Never a column of
+ * 64-bit ids (`checkAnswer` refuses one): Seq* gives a long id as its digits, text (_spec/data.md "Data", Long integers).
+ */
+export type FieldColumn = NumericColumn | CategoryColumn;
+
 /** A ranges field: a named column, one value a row (any name: `kind` and `$x` too). */
 export interface RangesField {
   readonly name: string;
-  readonly column: Column;
+  readonly column: FieldColumn;
 }
 
 /**

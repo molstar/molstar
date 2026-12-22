@@ -146,7 +146,7 @@ describe('the card names the kind', () => {
   it('one layer alone: no count per layer', async () => {
     const f = await (await settle(spec())).frame({ size: Size });
     const [contacts] = lays(f);
-    const only = { ...contacts, peers: [contacts] } as RondoLay;
+    const only: RondoLay = Object.assign(new RondoLay(), contacts, { peers: [contacts] });
     const { lines } = card(only, Kind.trumpet);
     expect(lines.some((x) => x.startsWith('Contacts:'))).toBe(false);
   });

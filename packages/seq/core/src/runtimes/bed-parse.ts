@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Column, type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
+import type { FieldColumn } from '@molstar/seq-core/data';
+import { type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
 import type { FieldInfo, RangesField, RangesList, ValuesBins, ValuesPositions } from '../data/protocol.js';
 import type { BedCauses } from './bed-issues.js';
 
@@ -361,7 +362,7 @@ function cellValue(
 }
 
 /** A field's values over the rows `items` as its column. */
-function columnOf2(values: readonly (number | string | null)[], type: ColumnType, items: Int32Array): Column {
+function columnOf2(values: readonly (number | string | null)[], type: ColumnType, items: Int32Array): FieldColumn {
   if (type === 'category') return categoryColumn(Array.from(items, (i) => values[i] as string | null));
   const out =
     type === 'int32'
@@ -373,7 +374,7 @@ function columnOf2(values: readonly (number | string | null)[], type: ColumnType
     const v = values[items[r]] as number;
     out[r] = type === 'int32' && Number.isNaN(v) ? 0 : v;
   }
-  return out as Column;
+  return out as FieldColumn;
 }
 
 /** The pieces meeting `[start, end)` (a zero-length one at its start; none in an empty region), in the items' order. */

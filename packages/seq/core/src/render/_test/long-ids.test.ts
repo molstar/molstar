@@ -29,6 +29,7 @@ import { templateNodes } from '@molstar/seq-core/view/templates';
 import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { LightTokens, type RangesLay } from '../index.js';
+import { compileRowFilter } from '../filter.js';
 import { pairEnv } from '../pairs-lay.js';
 import { numericValues, orderValues } from '../rows-model.js';
 import { settle } from './helpers.js';
@@ -65,8 +66,9 @@ function spec(query = '') {
       ...pairRows([
         [2, 40],
         [5, 30],
+        [8, 20],
       ]),
-      cell: [A, B],
+      cell: [A, B, 7],
     },
   } as never);
   const color = theme.rules([theme.rule([theme.eq('cell', B)], Red)], Blue);
@@ -83,6 +85,35 @@ const rangesLay = async (query = '') => {
   const f = await (await settle(spec(query).build())).frame({ size: Size, settled: true });
   return { f, lay: f.layout.sections[0].tracks.find((t) => t.layers.length)!.layers[0].lay as RangesLay };
 };
+
+/** The keys of the nodes a template selects, of three whose `lab:cell` is `A`, `B` and 7. */
+function templated(forEach: Record<string, unknown>) {
+  const S = '/data/genes';
+  const b = createSeqSpec();
+  const genes = b.data.source('genes', { format: 'seq', uri: 'genes.seq' });
+  b.data.sequence('gene', { alphabet: 'dna', letters: 'ACGT' });
+  b.views.view('main', (v) =>
+    v
+      .section('gene', { of: '/data/gene' })
+      .track('t', { for_each: { source: genes, node_kind: 'ranges', ...forEach } as never })
+      .layer('marks', { type: 'ranges' }),
+  );
+  // the language refuses an order by an extension's param; the template sorts by one all the same
+  if (!forEach.order) expect(b.check().filter((i) => i.severity === 'error')).toEqual([]);
+  const model = resolveSpec(b.build(), { runtimes: [SeqRuntime] });
+  const rows = { start: Int32Array.of(0), end: Int32Array.of(2) };
+  const nodes = new Map<string, NodeEntry>();
+  for (const [key, cell] of [
+    ['b', B],
+    ['a', A],
+    ['c', 7],
+  ] as const) {
+    const node = { kind: 'ranges', params: { target: '/data/gene', rows, 'lab:cell': cell } } as unknown as Node;
+    nodes.set(nodeKey(S, key), { source: S, key, node, version: 1 });
+  }
+  const o = buildOverlay(model, { nodes, nodeVersion: { value: 1 } } as never);
+  return templateNodes(resolveViews(model)[0].sections[0].tracks[0], o).map((n) => n.key);
+}
 
 describe('a long id', () => {
   it('has one form in a field: a number while exact, else its digits', () => {
@@ -184,33 +215,8 @@ describe('a long id', () => {
   });
 
   it('in a template’s filter and order finds and orders the nodes', () => {
-    const S = '/data/genes';
-    const setup = (forEach: Record<string, unknown>) => {
-      const b = createSeqSpec();
-      const genes = b.data.source('genes', { format: 'seq', uri: 'genes.seq' });
-      b.data.sequence('gene', { alphabet: 'dna', letters: 'ACGT' });
-      b.views.view('main', (v) =>
-        v
-          .section('gene', { of: '/data/gene' })
-          .track('t', { for_each: { source: genes, node_kind: 'ranges', ...forEach } as never })
-          .layer('marks', { type: 'ranges' }),
-      );
-      const model = resolveSpec(b.build(), { runtimes: [SeqRuntime] });
-      const rows = { start: Int32Array.of(0), end: Int32Array.of(2) };
-      const nodes = new Map<string, NodeEntry>();
-      for (const [key, cell] of [
-        ['x', B],
-        ['y', A],
-        ['z', 7],
-      ] as const) {
-        const node = { kind: 'ranges', params: { target: '/data/gene', rows, 'lab:cell': cell } } as unknown as Node;
-        nodes.set(nodeKey(S, key), { source: S, key, node, version: 1 });
-      }
-      const o = buildOverlay(model, { nodes, nodeVersion: { value: 1 } } as never);
-      return templateNodes(resolveViews(model)[0].sections[0].tracks[0], o).map((n) => n.key);
-    };
-    expect(setup({ order: 'lab:cell' })).toEqual(['z', 'y', 'x']);
-    expect(setup({ filter: { 'lab:cell': `${B}` } })).toEqual(['x']);
+    expect(templated({ order: 'lab:cell' })).toEqual(['c', 'a', 'b']);
+    expect(templated({ filter: { 'lab:cell': `${B}` } })).toEqual(['b']);
   });
 
   it('in a story’s spec is stored with it', () => {
@@ -259,5 +265,115 @@ describe('text ids in the rows', () => {
     expect(numericValues([`${A}`, `${B}`])).toBeUndefined();
     expect(orderValues([`${B}`, null, '7'])).toEqual([B, null, 7]);
     expect(numericValues(['1e20', '3'])).toEqual([1e20, 3]);
+  });
+});
+
+describe('an integer operand and a text field', () => {
+  // a field that mixes short and long ids is text: a short one is found by the number and by its text alike
+  const operands: [Value, string][] = [
+    [7, 'c'],
+    ['7', 'c'],
+    [7n, 'c'],
+    [A, 'a'],
+    [`${A}`, 'a'],
+  ];
+  const cells: Record<string, string> = { a: `${A}`, b: `${B}`, c: '7' };
+  const all = Object.keys(cells);
+  const others = (k: string) => all.filter((x) => x !== k);
+
+  it('agree by its digits in a filter, alone, in a list and left out', () => {
+    const kept = (form: Node) => {
+      const f = compileRowFilter(form)!;
+      return all.filter((k) => f({ key: k, field: () => cells[k] }));
+    };
+    for (const [v, k] of operands) {
+      const item: Node = { kind: 'item', params: { cell: v } };
+      expect(kept(item)).toEqual([k]);
+      expect(kept({ kind: 'item', params: { cell: ['x', v] } })).toEqual([k]);
+      expect(kept({ kind: 'except', params: { of: item } })).toEqual(others(k));
+    }
+  });
+
+  it('agree in a layer’s data and in a query', async () => {
+    const tree = spec().build();
+    const every = evaluateQuery(tree, resolveSpec(tree), '/data/p/(items)', { limit: 10 }).result;
+    const keys = every?.type === 'keys' ? every.keys.keys.map((x) => x.key) : [];
+    expect(keys).toHaveLength(3);
+    for (const [v, k] of operands) {
+      const text = typeof v === 'string' ? `"${v}"` : `${v}`;
+      const { lay } = await rangesLay(`/(item :cell ${text})`);
+      expect(lay.keys.slice(0, lay.items)).toEqual([k]);
+      const r = evaluateQuery(tree, resolveSpec(tree), `/data/p/(item :cell ${text})`, { limit: 10 });
+      expect(r.result?.type === 'keys' && r.result.keys.keys.map((x) => x.key)).toEqual([keys[all.indexOf(k)]]);
+    }
+  });
+
+  it('agree in a rule’s eq, ne and one-of, and the check says no mismatch', () => {
+    const matched = (clause: Node) => {
+      const c = compileChannel(
+        'color',
+        theme.rules([theme.rule([clause], Red)], Blue) as unknown as ThemeBody,
+        'token:range',
+        { tokens: LightTokens, schemes: builtInSchemes() },
+      );
+      const red = c.at({ value: 1, letter: '', start: 0, end: 1, field: () => 'none' } as unknown as ThemeDatum);
+      const of = (k: string) =>
+        c.at({ value: 1, letter: '', start: 0, end: 1, field: () => cells[k] } as unknown as ThemeDatum);
+      return { red, of };
+    };
+    const issues = (clause: Node) => {
+      const b = createSeqSpec();
+      const s = b.data.sequence('s', { alphabet: 'rna', letters: letters(48) });
+      const r = b.data.ranges('r', {
+        target: s,
+        rows: { start: [0, 10], end: [5, 15], id: ['a', 'b'], cell: [A, 7] },
+      } as never);
+      b.views.view('v', (v) =>
+        v
+          .section('s', { of: s })
+          .track('r')
+          .layer('ranges', { type: 'ranges', data: r, color: theme.rules([theme.rule([clause], Red)], Blue) }),
+      );
+      return b.check().filter((i) => i.code === 'seq.lang.theme.type');
+    };
+    for (const [v, k] of operands) {
+      const eq = matched(theme.eq('cell', v as never));
+      expect(all.filter((x) => eq.of(x) !== eq.red)).toEqual([k]);
+      const oneOf = matched(theme.oneOf('cell', 'x', v as never));
+      expect(all.filter((x) => oneOf.of(x) !== oneOf.red)).toEqual([k]);
+      // `none` differs from every operand: red here is the rule's
+      const ne = matched(theme.ne('cell', v as never));
+      expect(all.filter((x) => ne.of(x) === ne.red)).toEqual(others(k));
+      for (const c of [theme.eq('cell', v as never), theme.ne('cell', v as never), theme.oneOf('cell', v as never)])
+        expect(issues(c)).toEqual([]);
+    }
+    // a fraction is no id, and a number field takes no text
+    expect(issues(theme.eq('cell', 7.5))).toHaveLength(1);
+    expect(issues(theme.eq(measure.value(), '7'))).toHaveLength(1);
+  });
+
+  it('agree in a template’s filter', () => {
+    for (const [v, k] of operands) expect(templated({ filter: { 'lab:cell': v } }), `${v}`).toEqual([k]);
+  });
+
+  it('a key is an identity: 7 and "7" are two elements', () => {
+    const keyed = (v: Value) => {
+      const f = compileRowFilter({ kind: 'item', params: { id: v } })!;
+      return [7, '7', `${A}`].filter((key) => f({ key, field: () => undefined }));
+    };
+    expect([keyed(7), keyed('7'), keyed(A), keyed([7n, A])]).toEqual([[7], ['7'], [`${A}`], [7, `${A}`]]);
+  });
+
+  it('a text or number field keeps its own comparisons', () => {
+    const is = (v: Value, x: string | number) =>
+      compileRowFilter({ kind: 'item', params: { f: v } })!({ key: 'k', field: () => x });
+    expect([is(5, 5), is(5n, 5), is(-5, '-5'), is(0, -0)]).toEqual([true, true, true, true]);
+    // text against numbers, a fraction, other spellings of a number, a number that may be a rounded id
+    expect([is('5', 5), is(5.5, '5.5'), is(5, '05'), is(Number(A), `${Number(A)}`)]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
