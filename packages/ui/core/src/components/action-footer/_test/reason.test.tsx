@@ -41,6 +41,31 @@ function mount(node: () => Node) {
   return { host, tip, apply };
 }
 
+describe('the second action while the first is busy', () => {
+  it('works still; its own reason alone disables it', () => {
+    const onApply = vi.fn();
+    const copy = vi.fn();
+    const why = state<string | undefined>(undefined);
+    const t = mount(() => (
+      <div>
+        <ActionFooter label="Render" busy onApply={onApply} secondary={{ label: 'Copy', onClick: copy, reason: why }} />
+      </div>
+    ));
+    const [second, first] = t.host.querySelectorAll('button');
+    expect(first.disabled).toBe(true);
+    expect(second.disabled).toBe(false);
+    second.click();
+    first.click();
+    expect(copy).toHaveBeenCalledTimes(1);
+    expect(onApply).not.toHaveBeenCalled();
+    why.set('Nothing to copy yet');
+    flush();
+    expect(second.getAttribute('aria-disabled')).toBe('true');
+    second.click();
+    expect(copy).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the disabled reason', () => {
   it('a disabled action with a reason stays focusable, says why on hover and on focus, and does not apply', async () => {
     const onApply = vi.fn();

@@ -154,7 +154,7 @@ export class AnimationModel {
   /** Every choice playing now: the camera's and the frames may play together (one started elsewhere). */
   readonly allPlaying: ReadonlyState<readonly AnimationId[]>;
   readonly wiggle = new ParamsFormModel(WiggleParams);
-  /** A command in flight (Play, Stop, Apply, Clear): its buttons busy. */
+  /** A command in flight (Play, Stop, Apply, Clear): Play and Apply wait for it; Stop and Clear never do. */
   readonly busy = new State(false);
 
   constructor(private readonly plugin: StructPlugin) {
@@ -208,12 +208,17 @@ export class AnimationModel {
     return (this.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person' });
   }
 
+  /** Commands in flight: Stop and Clear run beside Play and Apply. */
+  #running = 0;
+
   async #busy(work: () => Promise<StructResult | undefined>): Promise<StructResult | undefined> {
+    this.#running += 1;
     this.busy.set(true);
     try {
       return await work();
     } finally {
-      this.busy.set(false);
+      this.#running -= 1;
+      this.busy.set(this.#running > 0);
     }
   }
 
