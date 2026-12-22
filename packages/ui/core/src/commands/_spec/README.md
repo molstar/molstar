@@ -270,13 +270,14 @@ alone. A blocked direct match lists what the whole text matches after it.
 
 ### 4.4 Open, close, cancel
 
-`open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params), or `blocked` with a reason
-(the open invocation running; a lane command while the lane is busy, "X is still running.", §4.7; `when`, an unknown
-preset, params that throw). A person sees the lane busy; a host's `run` waits in it. A form opened while the lane was
-free and confirmed after a lane run started waits for its turn (`onRun` returns the turn; its status stays `running`).
-`close()` (false while its run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open
-invocation's, else the one holding the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7),
-`outcomes`, `recents`.
+`open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params: with the preset's or the
+given values over its defaults and its groups' shared ones, as a host's run, §4.6), or `blocked` with a reason (the open
+invocation running; a lane command while the lane is busy, "X is still running.", §4.7; `when`, an unknown preset,
+params that throw). A person sees the lane busy; a host's `run` waits in it. A form opened while the lane was free and
+confirmed after a lane run started waits for its turn (`onRun` returns the turn; its status stays `running`). `close()`
+(false while its run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open invocation's, else
+the one holding the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7), `outcomes`,
+`recents`.
 
 ### 4.5 Browsing
 
