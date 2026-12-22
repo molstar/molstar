@@ -332,6 +332,9 @@ describe('marks, export, hit', () => {
     expect(ValuesType.summary!(lay)).toBe('reference line at 7.3 (genome-wide), reference line at 5');
     const none = await frame(Positions, { domain: [0, 8] });
     expect(ValuesType.summary!(none.lay)).toBeUndefined();
+    // a whole number whole, a fraction to 6 digits
+    const long = await frame(Positions, { domain: [0, 2e7], reference: [{ at: 12345678 }, { at: 1.23456789 }] });
+    expect(ValuesType.summary!(long.lay)).toBe('reference line at 12345678, reference line at 1.23457');
   });
 });
 
