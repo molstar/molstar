@@ -246,6 +246,8 @@ resolvers over a model of systems, numberings, annotations and structures; prope
 - **`row`** reads the model's `row(rows, key)`: an inline alignment's labels, else a source's rows the query model holds
   (Overlay); while `rowsPending(rows)` the form waits over the whole rows system (`seq.query.row.pending`, the address
   `waiting`); a key no held row has is `seq.query.row.unknown`.
+- **`item` by `:id`**: an integer finds the text id of its digits and the row keyed by it; text finds text only
+  ([data.md](data.md) "Data", Long integers).
 - **Operands**: a nested form is evaluated against the same prefix (its resolver, else `repr`'s child selection;
   `query/evaluate.ts`); an address from the root. The location of `items :overlapping` is evaluated against the
   annotations' targets; a part on a system no target is reports `seq.query.location.unreachable` (projection is not

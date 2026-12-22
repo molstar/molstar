@@ -5,7 +5,9 @@
  */
 
 import { BuiltInLayerTypes, BuiltInLayouts } from '../built-ins.js';
-import { DataStore, SeqRuntime, type StoreSettings } from '@molstar/seq-core/data';
+import type { Node } from '@molstar/core/repr/tree';
+import { DataStore, inlineSeq, SeqRuntime, seqToValue, type StoreSettings } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { itemAddress, nodeAddress, OverlayBuilder, resolveSpec } from '@molstar/seq-core/resolve';
 import { resolveView, resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +19,7 @@ import {
   LightTokens,
   NoAssets,
   OverlaySources,
+  type RangesLay,
   type RenderConfig,
   Renderer,
   renderConfig,
@@ -95,6 +98,45 @@ describe('dynamic nodes through templates', () => {
     const domains = f.layout.sections[0].tracks[3].layers[0];
     expect(domains.layer.path?.from).toBe(itemAddress(nodeAddress(Genes, 'T1'), 'T1'));
     expect(f.layout.issues).toEqual([]);
+  });
+
+  it('a template’s track draws a node on an item named by an integer, its id text (short or long)', async () => {
+    for (const id of ['7', '720575940623626001']) {
+      const cds: Node = {
+        kind: 'ranges',
+        params: { target: '/data/gene', map: 'codon', rows: { start: [100], end: [400], id: [id], strand: ['+'] } },
+      };
+      const domain: Node = {
+        kind: 'ranges',
+        params: { target: `${nodeAddress(Genes, 'cds')}/(item :id ${id})`, rows: { start: [10], end: [20] } },
+      };
+      const b = createSeqSpec();
+      const data = inlineSeq(
+        { name: 'gene', length: 600 },
+        { letters: { form: 'letters', start: 0, letters: 'ACGT'.repeat(150) } },
+        [
+          { key: 'cds', node: cds },
+          { key: 'domain', node: domain },
+        ],
+      );
+      const genes = b.data.source('genes', { format: 'seq', value: seqToValue(data) });
+      const gene = b.data.sequence('gene', { alphabet: 'dna', source: genes });
+      b.views.view('main', (v) =>
+        v
+          .section('gene', { of: gene })
+          .track('t', { label: 'Of', for_each: { source: genes, node_kind: 'ranges' } })
+          .layer('l', { type: 'ranges' }),
+      );
+      const { layout } = await (await live(b.build())).frame();
+      expect(layout.issues).toEqual([]);
+      const track = layout.sections[0].tracks.find((t) => t.track.label === 'Of domain')!;
+      expect(track.layers[0].layer.path?.from).toBe(itemAddress(nodeAddress(Genes, 'cds'), id));
+      // residues 10 to 20 on the gene, through the codons from 100
+      const lay = track.layers[0].lay as RangesLay;
+      const axis = layout.sections[0].axis!;
+      expect(Math.abs(lay.mx0[0] - axis.x(130))).toBeLessThan(0.5);
+      expect(Math.abs(lay.mx1[0] - axis.x(160))).toBeLessThan(0.5);
+    }
   });
 
   it('the overlay’s version is part of the key; the model and the resolved view stay', async () => {

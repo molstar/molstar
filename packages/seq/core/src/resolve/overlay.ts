@@ -18,6 +18,7 @@ import {
 import type { FormatRuntime, NodeEntry } from '@molstar/seq-core/data';
 import { runtimeFor } from '@molstar/seq-core/data/channels';
 import { checkDataNode, LangIssues, refText, SeqLanguage, SeqLanguageVersion } from '@molstar/seq-core/lang';
+import { isIntegerOperand } from '@molstar/seq-core/theme/ids';
 import { ResolveIssues } from './issues.js';
 import {
   type AnnotationEntry,
@@ -379,7 +380,12 @@ class DynamicOverlay implements Overlay {
     if (!segments || typeof last === 'string' || last?.kind !== 'item') return undefined;
     const owner = printAddress(segments.slice(0, -1));
     const n = this.coding.get(owner);
-    return n ? this.itemsOf(n)?.systems.get(address) : undefined;
+    const items = n && this.itemsOf(n)?.systems;
+    const found = items?.get(address);
+    if (found || !items) return found;
+    // inline ids are text: an integer names one by its digits (_spec/data.md "Data", Long integers)
+    const id = last.params?.id;
+    return isIntegerOperand(id) ? items.get(itemAddress(owner, String(id))) : undefined;
   }
 
   /** A coding ranges node's item systems and their codon maps, made on first use (EC-177). */

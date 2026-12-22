@@ -22,7 +22,8 @@ export const isIntegerOperand = (v: unknown): v is number | bigint => typeof v =
 /**
  * How an operand (a rule's, a filter's, a query's, a template's; a list: any of its atoms) meets a field's value: the
  * same atom, or, an integer against text, the same digits: a field with one long id is text whole, its 5 the text `5`.
- * A missing value (undefined) fits nothing.
+ * An element's key (`:id`) is met the same way: a source's ids are text, a row without one is keyed by its number. Text
+ * meets text only. A missing value (undefined) fits nothing.
  */
 export function operandFits(v: unknown): (x: unknown) => boolean {
   if (Array.isArray(v)) {
@@ -36,19 +37,6 @@ export function operandFits(v: unknown): (x: unknown) => boolean {
     const y = heldAtom(x);
     return y === held || Object.is(y, held) || (digits !== undefined && y === digits);
   };
-}
-
-/**
- * How an operand meets an element's key (`:id`; a list: any of its atoms): the same atom, a long id by its digits. A
- * key is an identity, no field: 1 (a row's number) and `1` (an id written as text) are two elements of one annotation.
- */
-export function keyFits(v: unknown): (x: string | number) => boolean {
-  if (Array.isArray(v)) {
-    const each = v.map(keyFits);
-    return (x) => each.some((f) => f(x));
-  }
-  const held = heldAtom(v);
-  return (x) => x === held;
 }
 
 /** Whether a field's value is of a kind an atom is compared with (its own, or text for an integer) and is another one. */
