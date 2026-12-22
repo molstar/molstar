@@ -3,7 +3,7 @@
 Stage 0: before anything moves
 - [x] **SCAF** (`briefs/scaf.md`, normal) the scaffold checks green in ui, core, seq, struct; the guides' commands; public mentions removed (`8a723696d`)
 - [x] **PICS** (`briefs/pics.md`, normal) both apps built from the base, pictures and measures before
-- [ ] **BUGS** (`briefs/bugs.md`, normal) a failing test, then the fix, for each bug found by reading
+- [x] **BUGS** (`briefs/bugs.md`, normal) a failing test, then the fix, for each bug found by reading
 
 Stage 1: core and the build
 - [x] **IDS** (`briefs/ids.md`, core) long integers exact in text, schema, JSON; Seq\*'s readers; the `uint64` column with its guards
