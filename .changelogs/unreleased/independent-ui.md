@@ -16,7 +16,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## Model
 
-- Particle lists of an mmCIF or PetWorld assembly read without their targets skip the targets' sites (1M atoms: 113 → 79 ms)
+- Particle lists of an mmCIF or PetWorld assembly read without their targets skip the targets' sites (1M atoms: 113 → 79
+  ms)
 
 ## Workspace and tooling
 

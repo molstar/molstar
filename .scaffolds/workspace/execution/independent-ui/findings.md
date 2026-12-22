@@ -27,5 +27,8 @@
     (BUGS 11, THEME).
 - **failure**: a ribbon's card shows a whole number to 4 digits, so an id `12345678` reads 12350000
   (`packages/seq/ext-rondo/src/words.ts:41`), before this work. Done when: whole numbers are whole there (SEQOWN).
+- **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
+  base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
+  one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
 
 ## Questions for the next gate
