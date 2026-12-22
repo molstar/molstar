@@ -1,27 +1,20 @@
 # Checklist: <work id>
 
-<!-- The template for a work folder's checklist, `execution/<work-id>/checklist.md` (§plan-and-checklist): one line per
-     item of the plan, ticked with its commit as it lands (`- [x] ... (<commit>)`); the loop picks its next items here
-     and Finalize starts from the unticked ones. Nothing else goes here: no notes, no dates, no findings (`state.md`,
-     `findings.md`). An item cut by the author's word is ticked with "cut (the author, <date>)"; one carried to the next
-     plan, with "carried". A lane is ticked with its merge commit, after its look and review (loop, Each step). The
-     closed-work check fails a closed folder with an unticked line. Delete this comment once filled. -->
+<!-- The template for `execution/<work-id>/checklist.md` (§plan-and-checklist): one line an item, ticked in the commit
+     that merges it (`- [x] … (<commit>)`), so a tick means merged. Nothing else goes here: no notes, no findings. An
+     item done another way, cut or carried is ticked and says so. A gate stands after everything it judges; the closed-work
+     check fails an item ticked after an open gate, and a closed folder with an unticked line. Delete the comments. -->
 
-<!-- Stage 0: designs -->
-- [ ] <draft>, its mock and its review
-- [ ] GATE 0: the drafts agreed, with their mocks; the plan agreed (the author's words in the tick's commit)
+- [ ] GATE 0: the plan and the core designs agreed
 
-<!-- Stage <n>: <name> -->
-- [ ] **<LANE>** (`briefs/<lane>.md`, <model>) <what>
-- [ ] **<LANE>** (`briefs/<lane>.md`, <model>) <what>
-- [ ] GATE <n>
-- [ ] **<fix lane>** (`briefs/<fix lane>.md`, fast) `fixes.md`'s open items after stage <n>
+<!-- <Stage>. Small items are lines without a brief. -->
+- [ ] **<LANE>** (`briefs/<lane>.md`, <normal or core>) <what>
+- [ ] <a small item>
+- [ ] GATE <n>: <what is used and decided>
 
-<!-- Last stage: use, measure, finalize -->
-- [ ] **<the novice pass>** after the last lane that draws, or from the docs alone (loop, Seeing it)
-- [ ] **<fix lane>** the novice pass's items
-- [ ] **<the novice again>** a fresh agent, the same tasks, until a pass finds no bug and no missing helper
-- [ ] **<the measurements>** <the representatives at full size, the bundles against their budgets>
+<!-- The end -->
+- [ ] **<the novice pass>** <the tasks>, <n> time(s)
+- [ ] **<the fix lane>** its failures; its polish listed for the gate
+- [ ] **<the measurements>** against the plan's budgets
 - [ ] GATE: last
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
-      the record; `state.md`'s closing line; the next plan
+- [ ] FINALIZE

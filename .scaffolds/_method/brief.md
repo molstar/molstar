@@ -1,93 +1,41 @@
 # Lane <ID>: <what it does, in a few words>
 
-<!-- The template for a lane's brief, `execution/<work-id>/briefs/<id>-<slug>.md` (§briefs-name-checks). With the rule
-     sections and designs it names, it is the lane's whole context: a lane reads those, not the whole scaffold, so a
-     loop section the lane needs (Seeing it, Measuring) is named in Read first. About a page. Keep the How lines that
-     apply, filled in; delete the rest and the comments. -->
+<!-- The template for a lane's brief, `execution/<work-id>/briefs/<id>-<slug>.md` (§briefs-name-checks): at most a page,
+     and with what it names, the lane's whole context. A small change has none (loop, Size decides the process). Keep the
+     lines that apply; delete the rest and the comments. -->
 
-**Model**: <strong | fast> (<why, by scope, §model-per-task>). **Base**: `<integration branch>` at the orchestrator's
-head (`git reset --hard <integration branch>` first, then `git log --oneline -1` shows `<head commit>` or later; stop
-otherwise). Branch `<prefix>/<lane>`. <What runs beside it, or "Nothing beside you".>
+**Size**: <normal | core>. **Base**: `<commit>` of `<the work's branch>`, on `<prefix>/<lane>` in <worktree>, installed;
+stop if `git log -1` shows another.
 
-**Why**: <the plan's stage, the design, the author's words with the date; for application-level work (a composition
-on the public surface, a showcase), say so and name the library parts it uses and what the library had to gain>.
+**Goal**: <what a person can do or a caller gets once it is in, and why; the maintainer's words where they asked.>
 
-**Read first**: <the designs by file and section, their mock and precedent where the lane draws, the survey of what
-already works, the `_spec` sections, the rule sections by id, the loop's Measuring and, where it draws, Seeing it>.
+**Read first**: <the designs and specs by section, their sentence on the behaviour changed quoted, not restated; what
+already works and is reused; the mock.>
 
 **Items**, a commit at each:
 
-<!-- Numbered, each with what proves it landed: a test by name, an output, a section of a spec, a walkthrough for what a
-     person sees. The orchestrator ticks them against that proof in the findings row (findings.md). What an item says:
-     - its edge cases by name, so the lane's tests name them;
-     - every new or changed test fails on the parent or with its fix reverted (a fix of an unreachable state says so
-       instead); one that passes there is rewritten before the review;
-     - a look item: its controls, and the shared pattern it fixes, never one view;
-     - one that removes something: the design line it contradicts, or it asks. Why: a designed part read as a bug is the
-       brief's error;
-     - one that moves an app onto a shared part: "as it behaves now" (plan.md, Gate 0), the app's before (a mode, a size,
-       a corner) recorded in a test before the switch;
-     - one that changes a shared part's behaviour: every app that composes it, found by a search, and what changes there;
-       an app's test of it drives the real part, never a stand-in with its attributes;
-     - one whose action removes the focused element: where the focus goes, read from `activeElement` after a key press;
-     - one that depends on real boxes: its browser-tier case (loop, Seeing it);
-     - one that adds code on a budgeted path: its expected size, from a similar part's figure (plan.md, Measurements);
-     - one that adds or changes a check the tests share: its canary, a planted case in the real composition the check
-       must report. Why: a check that matches nothing is green. -->
+<!-- Each with what proves it: a test by name that is red without it, an output, a use by hand. What an item says where
+     it applies:
+     - a feature: the shipped example or document that shows it without the person making one;
+     - a removal: the design line it contradicts;
+     - a shared part: every app that composes it, and what changes there; an app moved onto it behaves as before;
+     - a public API: the case written as the calls a newcomer makes from the entries alone;
+     - something drawn: the sizes, and the design or mock it is compared with; real boxes need a browser test;
+     - a faster path with the same output: the old one kept in the tests as the oracle;
+     - a value crossing units or pixel ratios: a test that crosses it;
+     - a shared check: a planted case it must report. -->
 
-1. **<item>**: <what, where>. Proof: <the test, the output, the section>.
-2. ...
+1. **<item>**: <what, where>. Proof: <the test, the output, the use>.
 
-**How**:
-- **host neutral**: <what the host owns that the lane never takes>;
-- **two consumers**: a shared piece is tested with <its two consumers>, live in one test;
-- **the narrowest token**: a look correction the author names for some elements gets a token for those elements; a
-  shared token changes only with every use listed in the report and the author's word. Why: it restyles every use;
-- **minimal code**: reuse <the base library's helpers> before writing new ones; files within §module-size;
-- **its predecessor as the oracle**: <when the lane makes a path faster with the same output> the earlier code kept in
-  the tests as the oracle of a byte-for-byte property test until the next close;
-- **a helper made public**: <when the lane exports one> every package searched for private copies; those in the lane's
-  paths moved onto it, the others named in the report for their owners;
-- **its performance representative**: <one quick case; a bound under the heavy lane for a time; an allocation case when
-  it adds to a frame's path>;
-- **lazy parts awaited**: a test over a view with lazy parts awaits them before the gesture it checks. Why: a flake
-  under fake timers is a late part or a real clock first;
-- **the caller's calls**: <when the lane adds public API> the plan's case, written as the calls a caller makes from the
-  entries alone; wherever a caller would copy steps from the tests, the lane adds a helper. The package's spec shows the
-  case as a marked recipe that a test reads and runs verbatim (`_checks/recipes-run.ts`). Why: a newcomer copies the
-  spec first, and a recipe nothing runs rots;
-- **the mock**: <the design's mock, when the lane draws a new part>; the built view matches it gesture by gesture;
-- **a rewrite keeps its identifiers**: <when the lane rewrites text across many files (citations, ids, links)> the
-  identifiers the files cite (`EC-<n>`, rule ids, spec sections) compared between the base and your head, each one gone
-  named with why. Why: an id lost in a rewrite passes every other check.
+**Files**: yours <files>; not yours <the hot files, other lanes' files, packages the work does not own>.
 
-**Where**: a worktree on `<prefix>/<lane>`. Touches <files>; out of scope <files, parts>. Headers <the repository's
-rule>. Hot files never staged: <the lockfile, manifests, references, lint blocks, configs, the work folder, the
-changelog folder, the TODO>; the entries and dependencies you need are in your base already (an entry as a stub you
-import as a caller does), and one you find missing is named in the report. <What stops the lane: a change past the
-agreed surface of a base library.> Write only in your worktree and your own temporary space. Never touch the network.
+**Checks**: the touched test file, then `check edit`; the merge check is the orchestrator's. <A bound this lane can
+move.> Red at the base: <none, or which>.
 
-**Checks**, each its own command, green as the loop's Measuring reads it (§green-is-exit-code):
+**Rules**: <the loop>, Always. A rule no source gives, or a design's sentence in the way: stop at that item and ask in
+the report. A package's `_spec` changes with the behaviour, never to match the code. Files within §module-size. Logs and
+scratch under the lane's own name, outside the repository. Reuse before a new helper.
 
-<!-- The tests at the tiers the plan names, filtered to the touched folders and the change's consumers (the app's tests
-     for what the app composes, the stories of every view that renders a changed part), never unfiltered; the type check;
-     lint, format, the size check, the workspace's export check; the performance representative; the scaffold's
-     checks. -->
-
-- <the command>, <when it applies>.
-
-The type check is rebuilt once with `--force` at the start (a worktree's incremental build is stale). The size check,
-the workspace check and lint run before the review. Module-level state touched: the three runs of Measuring. Already red
-at the base, as the orchestrator ran it: <the commands, or none>; don't fix it unless it is in scope.
-
-**Commit as you go**: each item committed before the next, so a lane cut off mid-run leaves its work in git.
-
-**Stop when** the checks are green, or the same check failed twice after a fix, or a step is refused by the permission
-system (report the action and why; don't work around it).
-
-**Report** (under <n> words): commits; each item with its proof; each check with its exit code and test count; every
-allocation or size row that moved past its baseline, even at exit 0, with its cause; every composition site of a shared
-part whose behaviour changed, and what changes there; for public API, the plan's case in calls from the entries alone;
-assertions deleted, skipped or weakened, and every changed expectation with why; the hot-file changes you need; what you
-left out, refused or fell back on; drift, gaps and followups (you don't write the work folder); the changelog text; what
-to look at; for a rewrite, the identifiers gone.
+**Report**, under <n> words: the commits; each item with its proof; the checks' exits; every expectation changed or test
+removed, with why; every spec line rewritten; what was left out or refused; questions, each with a recommendation; the
+hot-file changes and the changelog text it needs; what to look at.
