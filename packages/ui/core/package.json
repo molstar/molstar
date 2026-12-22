@@ -139,12 +139,6 @@
       "types": "./lib/components/meter/meter.d.ts",
       "import": "./lib/components/meter/meter.js"
     },
-    "./components/list/grouped-list": {
-      "molstar-src": "./src/components/list/grouped-list.tsx",
-      "types": "./lib/components/list/grouped-list.d.ts",
-      "import": "./lib/components/list/grouped-list.js"
-    },
-    "./components/list/parts": null,
     "./components/logo/glass-mark": {
       "molstar-src": "./src/components/logo/glass-mark.tsx",
       "types": "./lib/components/logo/glass-mark.d.ts",
@@ -317,11 +311,6 @@
       "types": "./lib/dom/index.d.ts",
       "import": "./lib/dom/index.js"
     },
-    "./forms/settings-view": {
-      "molstar-src": "./src/forms/settings-view.tsx",
-      "types": "./lib/forms/settings-view.d.ts",
-      "import": "./lib/forms/settings-view.js"
-    },
     "./history/history-view": {
       "molstar-src": "./src/history/history-view.tsx",
       "types": "./lib/history/history-view.d.ts",
@@ -461,8 +450,6 @@
     "./components/layer-row/_test/*": null,
     "./components/legend/_stories/*": null,
     "./components/legend/_test/*": null,
-    "./components/list/_stories/*": null,
-    "./components/list/_test/*": null,
     "./components/meter/_stories/*": null,
     "./components/meter/_test/*": null,
     "./components/logo/_stories/*": null,
@@ -503,7 +490,6 @@
     "./components/virtual-list/_test/*": null,
     "./dom/_test/*": null,
     "./elements/_test/*": null,
-    "./forms/_stories/*": null,
     "./forms/_test/*": null,
     "./history/_stories/*": null,
     "./history/_test/*": null,

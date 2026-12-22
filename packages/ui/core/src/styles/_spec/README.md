@@ -467,7 +467,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   author's complaint.
 - **No heading over one row**: a section or a form that shows one row (`shownRows`) draws no heading over it; the row's
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
-  says it twice and costs a line. `SettingsView` and the forms apply it.
+  says it twice and costs a line. The forms apply it, and a view of several forms to each.
 - **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
   layers, the state tree, a list of notes) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's
   start); any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's
@@ -571,7 +571,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   folds read as a card's header (the author).
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
   control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); its focus ring inside
-  it (`outline-offset: -2px`), whole in every list (`components/list/_test/list-rings.browser.ts`: outside, a scrolling
+  it (`outline-offset: -2px`), whole in every list (outside, a scrolling
   list's edges cut it to its top and bottom lines); a row of facts does neither. Why: a list and a tree side by side
   read as one kind of list; each view drew its own picked row.
 - **Many picked rows** (a selection, tree §1): every member takes the selected fill and nothing else; members next to

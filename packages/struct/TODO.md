@@ -154,9 +154,8 @@
   Export's Image starts with axes, scale and legend off while the canvas shows them; the phone sheet shows ~4 rows of
   the tree and ~3 of the inspector; Paste data's box in a proportional font. For the authors.
 - **`@molstar/ui`'s new components to adopt** (the authors' call): a legend that acts (an eye, a select and a menu per
-  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a grouped list (groups that fold, a row that
-  opens in place); a cascading eye (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark
-  (`markChanged`, a dot on a view's rail button while something changed out of sight).
+  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a cascading eye
+  (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark (`markChanged`, a dot on a view's rail button while something changed out of sight).
 - **A first-time user's notes on the viewer** (for its authors): the status toast's Undo goes in about 5 s, before a
   slow reader reaches it (History's Undo stays); a scene search's results show no parent (two "Ball & Stick" rows); the
   state tree shows "String", "CIF File"; Lighting's Shadow beside Illumination's Shadow enable, and Molecular Surface's

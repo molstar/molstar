@@ -497,7 +497,7 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 `config.security.linkCommands` (plugin › Markdown):
 
 - **A command link** runs its events' commands in order as `link` (`enter`, `leave`, `click`; a failure stops the rest);
-  one with no click is `hoverOnly` (a tap shows its highlight: ui markdown §3). Focus and blur are enter and leave
+  one with no click is `hoverOnly` (a tap shows its highlight: ui markdown §2). Focus and blur are enter and leave
   (ui's).
 - **`#key`** applies its step (`snapshot.apply`, as `link`); one to no step is inert: muted, "No snapshot "key"".
 - **Blocked and unknown links** are muted text with the reason (not safe for links; not a link this viewer runs).

@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A tree in Chromium (tree §1, styles §10, list §2, selection §1), by hand (`pnpm -C packages/ui/core test:browser`): a row's
+// A tree in Chromium (tree §1, styles §10, selection §1), by hand (`pnpm -C packages/ui/core test:browser`): a row's
 // focus to the frame drawn at most a plain button's plus 4 ms (the medians of 20); a cut row's whole text on hover, an
-// uncut one's none; a grouped list's head at the top while its group scrolls; Shift+↓ held through a virtual list keeps
+// uncut one's none; Shift+↓ held through a virtual list keeps
 // the focused row in view and ranges over the rows scrolled in; a row dragged to the tree's bottom edge scrolls the rows
 // under it (tree §5), its release one move past the first window. The page is `tree-focus.fixture.tsx` (`openFixture`:
 // built with Vite, loaded from `file://` in an installed Chromium). `tsconfig.browser.json` type-checks this tier (the
@@ -70,19 +70,6 @@ describe('a tree in Chromium', () => {
     await page.hover(label.replace('REF', 'r0'));
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => window.fixture.tip())).toBeUndefined();
-  });
-
-  it('a grouped list’s head stays at the top while its group scrolls, and leaves with it', async () => {
-    const top = await page.evaluate(() => window.fixture.scrollGrouped(0));
-    expect(top.scrollTop).toBe(0);
-    expect(Math.abs(top.headTop! - top.viewTop)).toBeLessThanOrEqual(1);
-    const mid = await page.evaluate(() => window.fixture.scrollGrouped(120));
-    expect(mid.scrollTop).toBe(120);
-    expect(Math.abs(mid.headTop! - mid.viewTop)).toBeLessThanOrEqual(1);
-    // past the first group (a head and 12 rows): its head is above the top, or out of the window
-    const past = await page.evaluate(() => window.fixture.scrollGrouped(420));
-    expect(past.scrollTop).toBe(420);
-    if (past.headTop !== undefined) expect(past.headTop).toBeLessThan(past.viewTop - 1);
   });
 });
 

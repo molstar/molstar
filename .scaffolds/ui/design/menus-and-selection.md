@@ -59,7 +59,7 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
   field's keys are never taken.
 - **`Tree` and the lists take it**: `Tree`'s `selected` (one key) is replaced by `selection?: ListSelection<string>`
   (`aria-multiselectable`, `aria-selected` per row, each member lit); one key is a selection of one, its callers in
-  Struct\* moved in the same change. `VirtualList`, the grouped list (components C4) and `OptionList` where it is multi take it
+  Struct\* moved in the same change. `VirtualList` and `OptionList` where it is multi take it
   too.
 - **How a selection is drawn** (styles › 8.5's picked row, for many): every member row takes the selected fill
   (`aria-selected`) and nothing else: no box, no accent edge, no border of its own; members next to each other read as

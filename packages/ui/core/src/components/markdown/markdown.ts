@@ -10,7 +10,7 @@ import { bind, getScope, onCleanup } from '../../dom/index.js';
 import { classes } from './_generated/markdown.module.css.js';
 
 /**
- * What a host's link does, per event (markdown §3): a click (Enter, a tap), and the pointer or the focus entering and
+ * What a host's link does, per event (markdown §2): a click (Enter, a tap), and the pointer or the focus entering and
  * leaving it (a highlight).
  */
 export type MarkdownLinkEvent = 'click' | 'enter' | 'leave';
@@ -22,7 +22,7 @@ export type MarkdownLinkEvent = 'click' | 'enter' | 'leave';
 export type MarkdownLinkHandler = ((event: MarkdownLinkEvent) => void) & { readonly hoverOnly?: boolean };
 
 /**
- * A link that runs nothing here, drawn muted with its reason in its tooltip (markdown §3): `inert` (it names nothing
+ * A link that runs nothing here, drawn muted with its reason in its tooltip (markdown §2): `inert` (it names nothing
  * in this document: a step that is not there) or `blocked` (refused: not safe for a link, unknown).
  */
 export interface MarkdownLinkState {
@@ -68,7 +68,7 @@ export interface MarkdownProps {
   remoteImages?: boolean;
   /**
    * An image's height at most (px; none: the text's width only): a taller one is shown that high at its aspect, a
-   * click (or Enter) shows it whole and again bounded (markdown §4).
+   * click (or Enter) shows it whole and again bounded (markdown §3).
    */
   maxImageHeight?: number;
 }
@@ -285,7 +285,7 @@ function link(href: string, text: string, ctx: InlineContext, button = false): H
 }
 
 /**
- * A host's link: a click (Enter on a link is one), the pointer's enter and leave, the focus's too (markdown §3); on
+ * A host's link: a click (Enter on a link is one), the pointer's enter and leave, the focus's too (markdown §2); on
  * touch a tap is the click only, and a link that only highlights shows its enter until the next press elsewhere.
  */
 function hostLink(a: HTMLAnchorElement, own: MarkdownLinkHandler) {
