@@ -23,9 +23,40 @@
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
     },
+    "./parts/iso-level/iso-level": {
+      "molstar-src": "./src/parts/iso-level/iso-level.tsx",
+      "types": "./lib/parts/iso-level/iso-level.d.ts",
+      "import": "./lib/parts/iso-level/iso-level.js"
+    },
+    "./parts/layer-row/layer-row": {
+      "molstar-src": "./src/parts/layer-row/layer-row.tsx",
+      "types": "./lib/parts/layer-row/layer-row.d.ts",
+      "import": "./lib/parts/layer-row/layer-row.js"
+    },
+    "./parts/logo/glass-wordmark": {
+      "molstar-src": "./src/parts/logo/glass-wordmark.tsx",
+      "types": "./lib/parts/logo/glass-wordmark.d.ts",
+      "import": "./lib/parts/logo/glass-wordmark.js"
+    },
+    "./parts/logo/wordmark": {
+      "molstar-src": "./src/parts/logo/wordmark.tsx",
+      "types": "./lib/parts/logo/wordmark.d.ts",
+      "import": "./lib/parts/logo/wordmark.js"
+    },
+    "./parts/splash/glass-empty-mark": {
+      "molstar-src": "./src/parts/splash/glass-empty-mark.tsx",
+      "types": "./lib/parts/splash/glass-empty-mark.d.ts",
+      "import": "./lib/parts/splash/glass-empty-mark.js"
+    },
+    "./parts/splash/splash": {
+      "molstar-src": "./src/parts/splash/splash.tsx",
+      "types": "./lib/parts/splash/splash.d.ts",
+      "import": "./lib/parts/splash/splash.js"
+    },
     "./hosts-prompt": null,
     "./overlays": null,
     "./pane-view": null,
+    "./parts/logo/glass-mark": null,
     "./playback": null,
     "./stage": null,
     "./viewer": null,
@@ -77,6 +108,10 @@
     "./views/trajectory/frames-inspector": null,
     "./views/trajectory/frames-views": null,
     "./views/volume/volume-view": null,
+    "./parts/iso-level/_test/*": null,
+    "./parts/layer-row/_test/*": null,
+    "./parts/logo/_test/*": null,
+    "./parts/splash/_test/*": null,
     "./_test/*": null
   },
   "files": [
@@ -87,7 +122,10 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test:perf": "vitest run --config vitest.perf.config.ts",
+    "styles": "node ../../ui/core/scripts/css.mjs --root . --prefix struct",
+    "styles:check": "node ../../ui/core/scripts/css.mjs --root . --prefix struct --check"
   },
   "dependencies": {
     "@molstar/core": "workspace:^",

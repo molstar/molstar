@@ -12,17 +12,14 @@ import { listen } from '@molstar/core/reactive';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import {
-  formatValue,
-  fromSigma,
+  AbsoluteUnit,
   histogramPath,
   sameStats,
-  sigmaOf,
   statsState,
   UnitSwitch,
   type ValueUnit,
   valueAxis,
-  valueNumber,
-  valueText,
+  valueUnits,
 } from '../histogram.js';
 
 afterEach(() => {
@@ -30,6 +27,15 @@ afterEach(() => {
 });
 
 const stats = { min: -2, max: 8, mean: 1, sigma: 2 };
+
+/** A unit of the caller's. */
+const Percent: ValueUnit = {
+  id: 'percent',
+  label: '%',
+  title: 'Percent',
+  text: (v) => `${v * 100} %`,
+  number: (v) => v * 100,
+};
 
 describe('the value axis', () => {
   it('maps values to [0, 1] and back, clamped', () => {
@@ -50,16 +56,18 @@ describe('the value axis', () => {
 });
 
 describe('values in a unit', () => {
-  it('writes σ from the mean (two decimals) and absolute values (three digits), with a typographic minus', () => {
-    expect(sigmaOf(4, stats)).toBe(1.5);
-    expect(fromSigma(1.5, stats)).toBe(4);
-    expect(formatValue('sigma', 4, stats)).toBe('1.50');
-    expect(formatValue('sigma', -2, stats)).toBe('−1.50');
-    expect(formatValue('absolute', 0.073421, stats)).toBe('0.0734');
-    expect(formatValue('absolute', -1234.5, stats)).toBe('−1230');
-    expect(valueText('sigma', 4, stats)).toBe('1.50 σ');
-    expect(valueText('absolute', 4, stats)).toBe('4');
-    expect(valueNumber('sigma', -2, stats)).toBe(-1.5);
+  it('writes absolute values to three digits, with a typographic minus', () => {
+    expect(AbsoluteUnit.text(0.073421, stats)).toBe('0.0734');
+    expect(AbsoluteUnit.text(-1234.5, stats)).toBe('−1230');
+    expect(AbsoluteUnit.number(-1234.5, stats)).toBe(-1230);
+  });
+
+  it('valueUnits: the values’ own by default, the caller’s first else; an unknown id shows the first', () => {
+    const own = valueUnits({});
+    expect(own.units).toEqual([AbsoluteUnit]);
+    expect(own.unit.value).toBe(AbsoluteUnit);
+    expect(valueUnits({ units: [Percent, AbsoluteUnit] }).unit.value).toBe(Percent);
+    expect(valueUnits({ units: [Percent], unit: state('other') }).unit.value).toBe(Percent);
   });
 });
 
@@ -75,13 +83,13 @@ describe('histogramPath', () => {
 });
 
 describe('UnitSwitch', () => {
-  it('is a radio group of σ and abs: a click or the arrows pick, one Tab stop', () => {
-    const unit = state<ValueUnit>('sigma');
+  it('is a radio group of the units, none for one: a click or the arrows pick, one Tab stop', () => {
+    const unit = state('percent');
     const container = document.createElement('div');
     document.body.append(container);
-    const dispose = render(() => <UnitSwitch unit={unit} />, container);
+    const dispose = render(() => <UnitSwitch units={[Percent, AbsoluteUnit]} unit={unit} />, container);
     const radios = [...container.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-    expect(radios.map((r) => r.textContent)).toEqual(['σ', 'abs']);
+    expect(radios.map((r) => r.textContent)).toEqual(['%', 'abs']);
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     expect(radios.map((r) => r.tabIndex)).toEqual([0, -1]);
     radios[1].click();
@@ -90,14 +98,17 @@ describe('UnitSwitch', () => {
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     radios[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     flush();
-    expect(unit.value).toBe('sigma');
+    expect(unit.value).toBe('percent');
     expect(radios.map((r) => r.tabIndex)).toEqual([0, -1]);
     dispose();
+    const one = render(() => <UnitSwitch units={[Percent]} unit={unit} />, container);
+    expect(container.querySelector('[role="radio"]')).toBeNull();
+    one();
   });
 });
 
 describe('the statistics a control is drawn for', () => {
-  it('sameStats: alike when every number is; a different mean or σ is not', () => {
+  it('sameStats: alike when every number is; a different mean or deviation is not', () => {
     expect(sameStats(stats, { ...stats })).toBe(true);
     expect(sameStats(stats, { ...stats, mean: 1.5 })).toBe(false);
     expect(sameStats(stats, { ...stats, sigma: 3 })).toBe(false);

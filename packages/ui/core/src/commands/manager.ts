@@ -704,7 +704,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     // A repeat while the run before goes on is taken and dropped: a slow run never piles up behind a held key. Asked
     // before `when`, which may refuse because of that run: the key is the run's still, not the page's.
     if (e.repeat && this.#held.has(command.id)) return true;
-    // A plain key (an arrow: the next snapshot) is ambient: where its command cannot run, the key is not taken.
+    // A plain key (an arrow: the next page) is ambient: where its command cannot run, the key is not taken.
     if (isPlainChord(hit.chord) && this.blocked(command)) return false;
     if (!e.repeat && repeats) {
       this.#pressedKey = key;

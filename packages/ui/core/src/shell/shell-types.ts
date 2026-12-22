@@ -201,7 +201,7 @@ export interface PanePort {
   readonly insets: ReadonlyState<PaneInsets>;
   /**
    * Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name; a state is followed in place (a
-   * snapshot's name, a summary). Returns the undo.
+   * file's name, a summary). Returns the undo.
    */
   setTitle(title: string | ReadonlyState<string>): () => void;
   /**

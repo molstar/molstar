@@ -24,8 +24,8 @@ describe('Icon', () => {
     for (const child of Array.from(svg.children)) expect(child.namespaceURI).toBe(SVG_NS);
   });
 
-  it("renders every icon of the set and the library's mark", () => {
-    for (const name of [...Object.keys(LucideIcons), 'molstar'] as IconName[]) {
+  it('renders every icon of the set', () => {
+    for (const name of Object.keys(LucideIcons) as IconName[]) {
       expect(Icon({ name }).children.length).toBeGreaterThan(0);
     }
   });
@@ -141,7 +141,6 @@ describe('Icon', () => {
     it('leaves the names working beside it', () => {
       Icon({ name: glyph });
       expect(Icon({ name: 'eye' }).children.length).toBeGreaterThan(0);
-      expect(Icon({ name: 'molstar' }).querySelector('path')).not.toBeNull();
     });
   });
 
@@ -185,9 +184,9 @@ describe('registerIcons', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const first = registerIcons({ 'test-lens': Lens });
     const again = registerIcons({ 'test-lens': Lens });
-    const other = registerIcons({ 'test-lens': Slide, eye: Slide, molstar: Slide });
+    const other = registerIcons({ 'test-lens': Slide, eye: Slide });
     try {
-      expect(warn).toHaveBeenCalledTimes(3);
+      expect(warn).toHaveBeenCalledTimes(2);
       expect(String(warn.mock.calls[0]?.[0])).toMatch(/"test-lens" is taken/);
       expect(Icon({ name: 'test-lens' as IconName }).querySelector('circle')).not.toBeNull();
       expect(Icon({ name: 'eye' }).querySelector('rect')).toBeNull();

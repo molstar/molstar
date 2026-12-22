@@ -1,16 +1,16 @@
 # Status: the specification
 
 `packages/ui/core/src/status/`: what a status line shows (the latest message, running tasks) and its views. Code
-comments cite its sections (`status §2`). The app places the line (a stage's bottom-left slot);
-the views are standalone.
+comments cite its sections (`status §2`). The app places the line (a stage's bottom-left slot); the views are
+standalone.
 
-| File                | What                                                                    |
-| ------------------- | ----------------------------------------------------------------------- |
-| `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask` (§1)         |
-| `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill` (§2) |
-| `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
-| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)       |
-| `fit-compact.ts`    | `fitCompact`: a line's actions icon only short of room (§2, One line)   |
+| File                | What                                                                  |
+| ------------------- | --------------------------------------------------------------------- |
+| `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask` (§1)                     |
+| `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill` (§2)              |
+| `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                       |
+| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)     |
+| `fit-compact.ts`    | `fitCompact`: a line's actions icon only short of room (§2, One line) |
 
 ## 1. The model
 
@@ -142,6 +142,6 @@ the views are standalone.
   frame (a raised surface a header high, `SelectionBarProps` its props but `cut`, `size` and `stop`), its behaviour
   unchanged. Why one part: the bar and a toolbar line's subject say a selection one way, and a fix lands in both.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
-  `TaskPills`, `TaskPill`, `SelectionBar`, `SelectionSummary`, one prop on each (no per-string props);
-  parametrized ones are functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading file`): two
-  running tasks' buttons are told apart.
+  `TaskPills`, `TaskPill`, `SelectionBar`, `SelectionSummary`, one prop on each (no per-string props); parametrized ones
+  are functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading file`): two running tasks'
+  buttons are told apart.

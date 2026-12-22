@@ -331,7 +331,7 @@ function hostLink(a: HTMLAnchorElement, own: MarkdownLinkHandler) {
   });
   a.addEventListener('focus', enter);
   a.addEventListener('blur', leave);
-  // A link removed under the pointer (the next snapshot's description) gets no pointerleave: its highlight would stay.
+  // A link removed under the pointer (the next page's text) gets no pointerleave: its highlight would stay.
   if (getScope()) onCleanup(leave);
 }
 

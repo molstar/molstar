@@ -9,7 +9,7 @@
 // The stage of the pattern pages (README.md): a UI root, the pattern in a docked view's place in both themes side by
 // side, and the rules it embodies under it, one line each citing its spec section. The page around the panels (the
 // theme columns, the rules list) is the story's; what is inside a `Docked` place is the pattern, built from
-// `@molstar/ui` only, setting no padding, gap or type of its own.
+// `@molstar/ui` and the viewer's parts only, setting no padding, gap or type of its own.
 
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { type Child, defineElements, domView } from '@molstar/ui/dom';

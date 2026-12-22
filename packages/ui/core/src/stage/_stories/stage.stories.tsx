@@ -17,12 +17,12 @@ import { Durationless, Timeline } from '../../components/playback/timeline-model
 import { onCleanup } from '../../dom/index.js';
 import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
-import { GlassEmptyMark } from '../glass-empty-mark.js';
 import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 import { BottomRowDemo } from './bottom-row.js';
 import { DemoChips } from './chips.js';
+import { EmptyMark } from './empty-mark.js';
 import { PaintDemo } from './paint.js';
 import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
@@ -68,7 +68,7 @@ export const Empty: StoryObj = {
         <StageBox>
           <Stage
             model={stage}
-            emptyMark={GlassEmptyMark}
+            emptyMark={EmptyMark}
             canvas={<DemoCanvas stage={stage} />}
             lead={
               <div style="display: flex; gap: var(--msui-space-2)">
@@ -144,7 +144,7 @@ export const Busy: StoryObj = {
         <StageBox>
           <Stage
             model={stage}
-            emptyMark={GlassEmptyMark}
+            emptyMark={EmptyMark}
             canvas={<DemoCanvas stage={stage} />}
             lead={
               <Button size="sm" onClick={() => stage.setBusy(!stage.busy.value)}>

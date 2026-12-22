@@ -21,12 +21,11 @@ and tests.
 
 ### W1. An app's named glyphs, registered
 
-- `@molstar/ui`'s `Icon` resolves Lucide's names, the library's own mark (`molstar`, the rail's default, the wordmark's
-  shape: Mol\*'s brand, not a domain's), and names an app registered: `registerIcons(glyphs: Record<string,
+- `@molstar/ui`'s `Icon` resolves Lucide's names and names an app registered: `registerIcons(glyphs: Record<string,
   IconGlyph>)`, once at the app's composition, a name taken twice warned and the first kept. `IconName` widens by an
   interface the app augments (`interface AppIconNames { cartoon: true }`), so a registered name type-checks and a
   misspelt one does not.
-- The 16 molecular glyphs (all of `molecular.ts` but `molstar`) move to Struct\*'s plugin (`features/look/icons.ts` or
+- The molecular glyphs and Mol\*'s own mark (`molstar`) move to Struct\*'s plugin (`features/look/icons.ts` or
   where its spec puts them: the plugin's commands carry icon names, so the headless part registers them), drawn to the
   same rules (styles › 4.1, kept as the rule for any app glyph); the viewer registers them at start. A name not
   registered draws Lucide's `circle-help` and warns once.

@@ -667,7 +667,7 @@
   }
 }
 
-/* The rail's toggle (the Mol* star): the main area's top right corner, a rail button. */
+/* The rail's toggle (the app's mark): the main area's top right corner, a rail button. */
 .railToggle {
   position: absolute;
   top: var(--msui-surface-pad);

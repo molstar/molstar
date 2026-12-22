@@ -11,7 +11,7 @@ import { type Child, onCleanup } from '../../dom/index.js';
 import type { ToolbarGroup, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { state } from '../../state.js';
-import { BandPlaceholder, standInLines, bandLines, StagePlaceholder } from '../placeholders.js';
+import { BandPlaceholder, standInLines, bandLines, StagePlaceholder } from './placeholders.js';
 import type { StageModel } from '../stage-model.js';
 
 // What the stage's stories share: a frame with tooltips, the placeholders wired to a model, a demo toolbar.

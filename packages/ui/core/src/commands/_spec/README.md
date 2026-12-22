@@ -1,8 +1,8 @@
 # Commands: the specification
 
-`@molstar/ui`'s command layer (`src/commands/`, DOM-free but `help-view`; a module each, no barrel). The rules the code relies on and
-why; code comments cite its sections (`commands §3.3`). The code is the truth for how. The command menu that draws it is
-§5.
+`@molstar/ui`'s command layer (`src/commands/`, DOM-free but `help-view`; a module each, no barrel). The rules the code
+relies on and why; code comments cite its sections (`commands §3.3`). The code is the truth for how. The command menu
+that draws it is §5.
 
 | File                   | What                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------- |

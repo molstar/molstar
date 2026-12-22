@@ -104,7 +104,7 @@ describe('ShellView: the rail toggle’s mark', () => {
   const toggleSvg = (m: ReturnType<typeof mountShell>) =>
     button(m.main(), 'Show controls')!.querySelector('svg')!.innerHTML;
 
-  it('is the app’s Home icon (its view at the rail’s head), the star only without one, `railToggleIcon` over both', () => {
+  it('is the app’s Home icon (its view at the rail’s head), a panel only without one, `railToggleIcon` over both', () => {
     const home = probeView('home', { icon: 'house', place: 'head' });
     const m = mountShell([home, probeView('layers')]);
     m.shell.toggleRail(false);
@@ -114,7 +114,7 @@ describe('ShellView: the rail toggle’s mark', () => {
     const plain = mountShell([probeView('layers')]);
     plain.shell.toggleRail(false);
     flush();
-    expect(toggleSvg(plain)).toBe(Icon({ name: 'molstar' }).innerHTML);
+    expect(toggleSvg(plain)).toBe(Icon({ name: 'panel-right' }).innerHTML);
     plain.dispose();
     const set = mountShell([probeView('home', { icon: 'house', place: 'head' })], {}, { railToggleIcon: 'shapes' });
     set.shell.toggleRail(false);

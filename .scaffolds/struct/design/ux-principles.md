@@ -49,7 +49,7 @@ without inheriting the look.
   for a state that does not exist yet. Why: an empty viewer is the splash and Home, not a cockpit. **The rail is the
   exception, and stable**: Scene, Selection and Snapshots stay on it with nothing loaded, each with its empty state
   (`viewerSpec.rail.hideEmpty`: off), so the hand's path to a tab never moves.
-- **The glass splash is the one empty state of the canvas.** `@molstar/ui`'s `GlassEmptyMark`: after the stage's wait
+- **The glass splash is the one empty state of the canvas.** The viewer's `GlassEmptyMark`: after the stage's wait
   (empty and idle; a load never flashes it), reduced motion as one still frame, a click on it gathers it again. No other
   mark. Why: the author's "use only the glass version".
 

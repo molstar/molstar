@@ -11,7 +11,7 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
+import type { LevelUnit } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { DensityStreams, StreamingState } from '@molstar/struct-plugin/default';
 import { hexOf } from './volume-words.js';
@@ -42,7 +42,7 @@ export class DensityRows {
   constructor(
     private readonly host: DensityRowsHost,
     /** σ or map units, shared with the volume rows and the inspectors. */
-    readonly unit: State<ValueUnit>,
+    readonly unit: State<LevelUnit>,
   ) {
     this.density = (host.plugin.models as unknown as { density: DensityStreams }).density;
     this.#streams = this.density.state;

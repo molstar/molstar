@@ -50,6 +50,8 @@ export const StoryPackages: StoryPackage[] = [
   {
     dir: 'packages/struct/storybook',
     group: 'Struct*',
+    // the viewer's own CSS modules (its parts')
+    plugins: () => [uiCssModulesPlugin([uiCssPackage(path.join(monorepoRoot, 'packages/struct/viewer'), 'struct')])],
     preview: 'src/_stories/preview.ts',
   },
   // Seq*, the sequence viewer (packages/seq): its docs pages and examples, on @molstar/ui (the same theme decorator as

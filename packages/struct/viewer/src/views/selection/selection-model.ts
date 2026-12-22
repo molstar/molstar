@@ -12,7 +12,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import type { LayerItem, LayerListModel } from '@molstar/ui/components/layer-row/layer-list-model';
+import type { LayerItem, LayerListModel } from '../../parts/layer-row/layer-list-model.js';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import {
   type Granularity,

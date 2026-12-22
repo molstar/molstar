@@ -8,11 +8,11 @@ its sections (`dom §2.2`). The code is the truth for how.
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `scope.ts`                                                       | `ViewScope`, `getScope`, `requireScope`, `runInScope`, `onCleanup`, `createRoot`, `onActive`, `MaybeReactive` (§1) |
 | `watch.ts`                                                       | `watch`, `bind`, `follow`, `effect`, `flush`, `frameState` (§2)                                                    |
-| `frame.ts`, `host.ts` | the frame lane, `FrameState`, frame callbacks; `DomHost` (§3) |
+| `frame.ts`, `host.ts`                                            | the frame lane, `FrameState`, frame callbacks; `DomHost` (§3)                                                      |
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `kept.ts`                                                        | `Kept` (§1)                                                                                                        |
-| `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `drag` (§6)                   |
+| `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `drag` (§6)                                          |
 | `drag-escape.ts`                                                 | `dragEscape` (§6)                                                                                                  |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
@@ -81,8 +81,8 @@ its sections (`dom §2.2`). The code is the truth for how.
 - **A render owns nothing**: it runs outside any scope (a binding made in it throws); it reads `.value` and writes
   through `writes.ts` (`setText`, `setAttr`, `setClass`, `setStyle`, `setShown`: each compares with the DOM, reads no
   layout). A render that throws is reported and the watch goes on.
-- `flush()` renders now: for code that sets state and then reads the DOM. Every delegated
-  event's dispatch flushes at its end. `retarget(sources)` follows other sources (a recycled row).
+- `flush()` renders now: for code that sets state and then reads the DOM. Every delegated event's dispatch flushes at
+  its end. `retarget(sources)` follows other sources (a recycled row).
 
 ## 3. Scheduling
 
@@ -92,11 +92,11 @@ its sections (`dom §2.2`). The code is the truth for how.
   on a swapped host, a test's stub dropped with its queue, would never run and the lane would stall). The tick runs the
   frame callbacks (`requestFrameCallback`, in the order asked; a cancel reaches one of the running frame too), publishes
   the offered frame states in one `batch` (each a `set`: compared, marked in the graph, so `derive` follows it as any
-  state; a value over several sees none torn), then runs the microtask lane and the watches with
-  a frame state among their sources. Why: input comes several times a frame; it is batched at its source, once a frame
-  for the whole page. `flushFrame()` runs the tick's publish and renders now; `flush()` never publishes.
-- **`DomHost`**: the microtask, frame, timer and clock APIs are read through one object, whose defaults read the
-  globals at each call (fake timers drive them). A test or a host without a browser replaces them.
+  state; a value over several sees none torn), then runs the microtask lane and the watches with a frame state among
+  their sources. Why: input comes several times a frame; it is batched at its source, once a frame for the whole page.
+  `flushFrame()` runs the tick's publish and renders now; `flush()` never publishes.
+- **`DomHost`**: the microtask, frame, timer and clock APIs are read through one object, whose defaults read the globals
+  at each call (fake timers drive them). A test or a host without a browser replaces them.
 
 ## 4. JSX and rendering
 
@@ -151,7 +151,8 @@ its sections (`dom §2.2`). The code is the truth for how.
 - What a component attaches imperatively is released by construction: `on` (detached while paused, removed at the end),
   `observeResize`, `observeIntersection` (disconnected at the end), `frame` (the next tick; after a resume when paused),
   `frames` (a request from anywhere, once a frame, put off while paused), `timeout`, `restartable` (one wait at a time,
-  held while paused; a start after the end does nothing). Each asks for its scope before it makes anything (outside one it throws, and leaks nothing); so does `held`.
+  held while paused; a start after the end does nothing). Each asks for its scope before it makes anything (outside one
+  it throws, and leaks nothing); so does `held`.
 - **`drag(target, { start, move, end })`**: listeners attached once with the scope; the pointer captured at the press.
   It follows the pointer that started it. It ends on a release (`up`, the only commit), and as a cancel on
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost

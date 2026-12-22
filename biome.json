@@ -84,6 +84,7 @@
         "packages/graphics/vitest*.config.ts",
         "packages/ui/core/vitest*.config.ts",
         "packages/struct/plugin/vitest*.config.ts",
+        "packages/struct/viewer/vitest*.config.ts",
         "apps/docs/astro.config.ts",
         "examples/canvas-host/vite.config.ts"
       ],

@@ -10,7 +10,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
+import type { LevelUnit } from '../../parts/iso-level/units.js';
 import type { SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { DensityRows } from '../volume/density-rows.js';
 import type { VolumeRows } from '../volume/volume-rows.js';
@@ -23,7 +23,7 @@ export interface SceneVolumesHost {
 
 export class SceneVolumes {
   /** σ or map units: the rows', the histograms' and the fields' one switch. */
-  readonly unit = new State<ValueUnit>('sigma');
+  readonly unit = new State<LevelUnit>('sigma');
   /** The volume rows (at the first volume) and the Density rows (at the first structure, with streaming). */
   rows: VolumeRows | undefined;
   density: DensityRows | undefined;

@@ -17,7 +17,7 @@ import { type ContextMenuItem, openMenuBelow } from '@molstar/ui/components/cont
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
+import { LayerList } from '../../parts/layer-row/layer-row.js';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';

@@ -38,7 +38,7 @@
   gap: var(--msui-space-1);
 }
 
-/* σ or map units: two xs controls (20px), the one in use pressed, as a pressed button reads. */
+/* The units: xs controls (20px), the one in use pressed, as a pressed button reads. */
 .units {
   display: flex;
   gap: var(--msui-space-1);
@@ -100,7 +100,7 @@
   fill: color-mix(in oklab, var(--msui-text-muted), transparent 70%);
 }
 
-/* The mean: a dashed hairline, what σ is counted from. Its track spans the plot, moved with transform. */
+/* The mean: a dashed hairline, where the values gather. Its track spans the plot, moved with transform. */
 .mean {
   position: absolute;
   inset: 0;

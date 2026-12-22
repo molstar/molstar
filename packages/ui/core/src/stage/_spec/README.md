@@ -6,26 +6,25 @@ the empty mark) in the canvas's ink. Its sizes follow the foundations (`styles �
 An app with tools and their options puts them in the toolbar line over its content (§2, §3.2). Code comments cite this
 spec's sections (`stage §2`). The code is the truth for how.
 
-| File                                                 | What                                                                                                            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)                |
-| `stage-model.ts`                                     | `StageModel`, the hover label's types (§1)                                                                      |
-| `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                      |
-| `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                                              |
-| `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                               |
-| `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
-| `toolbar-line-types.ts`                              | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
-| `stage-card.tsx`, `stage-block.tsx`                  | `StageCard`, the lead's card; `StageBlock`, a block as the line's (§2)                                          |
-| `stage-tools.ts`                                     | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
-| `toolbar-line-subject.tsx`                           | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
-| `toolbar-line-parts.ts`                              | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)    |
-| `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit, DOM-free (§3.2)                                                  |
-| `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                                       |
-| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                  |
-| `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                                |
-| `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                                 |
-| `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                  |
-| `placeholders.tsx`                                   | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)     |
+| File                                | What                                                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `canvas-ink.ts`                     | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)                |
+| `stage-model.ts`                    | `StageModel`, the hover label's types (§1)                                                                      |
+| `stage.tsx`                         | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                      |
+| `hover-label.tsx`                   | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                                              |
+| `toolbar.tsx`                       | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                               |
+| `toolbar-line.tsx`                  | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
+| `toolbar-line-types.ts`             | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
+| `stage-card.tsx`, `stage-block.tsx` | `StageCard`, the lead's card; `StageBlock`, a block as the line's (§2)                                          |
+| `stage-tools.ts`                    | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
+| `toolbar-line-subject.tsx`          | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
+| `toolbar-line-parts.ts`             | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)    |
+| `toolbar-line-model.ts`             | `lineFit`, `ToolbarLineModel`: the line's fit, DOM-free (§3.2)                                                  |
+| `corner-stack.tsx`                  | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                                       |
+| `stage-labels.ts`                   | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                  |
+| `empty-stage.tsx`                   | `EmptyStage` (§4)                                                                                               |
+| `../styles/theme-change.ts`         | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                  |
+| `_stories/placeholders.tsx`         | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)     |
 
 ## 1. The model
 
@@ -49,8 +48,8 @@ spec's sections (`stage §2`). The code is the truth for how.
   load never flashes it); work alone never takes a mark down; something drawn takes it out (`'out'`, `markFadeOutMs`
   250, `markFadeOutMs`: the view's transition takes it), only if it showed (else straight to `'gone'`). A fade out
   always ends in `'gone'`, whatever comes meanwhile (emptied again, busy): the view sees the mark go, so a mark that
-  plays as it shows (the splash) plays again; the next wait starts then. Why in the model: headless, the same states
-  follow (with fake timers in tests).
+  plays as it shows plays again; the next wait starts then. Why in the model: headless, the same states follow (with
+  fake timers in tests).
 - **`quiet`**: the canvas is faded out while the mark is up, and from the start until something is drawn (nothing of an
   empty canvas shows before the mark). A stage made with `mark: false` is never quiet.
 
@@ -146,11 +145,12 @@ spec's sections (`stage §2`). The code is the truth for how.
   while the color is unresolved: a `var()` follows the theme, and a few style reads at a switch cost nothing between
   them.
 - **The canvas's keys** (`canvasLabel`, `canvasScope`, `canvasKeys`, `canvasRole`): an app whose canvas takes keys names
-  it, and the canvas box is then a `group` in the tab order (`aria-roledescription` "3D view" by default, its name the
-  label, a state followed: what is loaded), `data-msui-scope` the keymap's scope of its keys (so a key pressed with the
-  focus on it runs the canvas's commands, as with the pointer over it) and `aria-keyshortcuts` those keys; its focus
-  ring is inside the stage, from the keyboard only. Unlabelled, the box takes no focus (an app whose canvas names
-  itself). Why: without it a keyboard never reached the canvas's keys (they ran only with the pointer over it).
+  it, and the canvas box is then a `group` in the tab order (`aria-roledescription` "Canvas" by default; an app names
+  its own, "3D view", its name the label, a state followed: what is loaded), `data-msui-scope` the keymap's scope of its
+  keys (so a key pressed with the focus on it runs the canvas's commands, as with the pointer over it) and
+  `aria-keyshortcuts` those keys; its focus ring is inside the stage, from the keyboard only. Unlabelled, the box takes
+  no focus (an app whose canvas names itself). Why: without it a keyboard never reached the canvas's keys (they ran only
+  with the pointer over it).
 - **Marked for the shell's guides**: each slot carries `data-stage-chrome`; the docking drag reads what a slot holds
   (`[data-stage-chrome] > *`) as boxes its guides keep clear of (shell §3.10).
 - **The chrome takes no pointer; its content does** (`:where(.slot) > *`, no specificity: a component's own
@@ -432,23 +432,12 @@ press on the canvas. Its modes, hint and status are its chip's (§3.3).
   notices.
 - A tool that works by clicks needs none of it: with no `down` every press is the canvas's.
 
-## 4. The empty stage and the splash
+## 4. The empty stage
 
 - `EmptyStage` shows while `StageModel.mark` is not `gone`: the app's mark (`Stage`'s `emptyMark`, given whether the
   stage is compact, rendered again when that changes). **None by default**: the stage is a base and names no brand
-  (nothing shows; the wait and `quiet` still run). The Mol\* glass is opt in, `GlassEmptyMark` in a module the stage
-  does not import (an app without it does not bundle the glass). It fades in slowly and out over `markFadeOutMs`
+  (nothing shows; the wait and `quiet` still run). It fades in slowly and out over `markFadeOutMs`
   (`--msui-stage-mark-out`, `data-phase`). Only the mark takes the pointer.
-- `GlassSplash` is the glass wordmark large (`components/logo/glass.ts`, travel 1, the splash's gathering;
-  `data-msui-splash`): one canvas sized for its pieces; it assembles each time it shows (its scope becomes active),
-  leans under the pointer, shatters on a press and gathers again. It asks for frames only while something moves, never
-  at rest, never while hidden (scope paused) or off screen (`IntersectionObserver`: what was to come is asked for when
-  it is back). Reduced motion (followed as it changes: on, the word whole and still at once) or no 2D canvas: one still
-  frame. Glass only: other fields come with their own spec.
-- **The glass reads the page only at changes**: its colors (CSS probes) and pixel ratio as it shows and again on a theme
-  switch (`onThemeChange`) or a ratio change (a `resolution` query for the ratio now), one frame drawn then; the
-  pointer's box as numbers, read as the pointer comes in and again after a scroll or a resize. A move or a frame
-  allocates nothing. Its name is `labels.mark` (`WordmarkLabels`: the word it draws).
 
 ## 5. Several stages
 
@@ -462,8 +451,7 @@ pane's label goes in its lead (`PaneLabel`, shell §2.1), as the line's block.
 - `StagePlaceholder` (a stand-in scene: three clusters of shaded spheres, SVG) and `BandPlaceholder` (lettered boxes
   under a ruler, a selection, the hovered column written once a frame) stand in for a canvas and a band in stories and
   tests; they feed the model's hover lines in generic words (`standInLines`: "Item 12 · Group B"; `bandLines`). The
-  stories never load a real canvas. Stand-ins are not the library's: not published (`exports` null, left out of
-  `files`); stories and tests import them by relative path.
+  stories never load a real canvas. Stand-ins are not the library's: they live with the stories, unpublished.
 
 ## API
 
@@ -489,8 +477,8 @@ priority (`toolbar-line-priority.test.ts`, a seeded property: no width at which 
 a next form); the views in jsdom (`stage`, `stage-slots` (the insets, the lines at a narrow width, the Slots story),
 `hover-label`, `relay-hover` (frames faked), `toolbar`, `toolbar-line` (the fits, the story's width through the keymap),
 `toolbar-line-items` (tool groups, the activity, the subject, compact keeps four, contributions, the By priority story),
-`corner-stack`, `placeholders`; `components/splash/_test`, `components/logo/_test`), axe over the stage's states (empty
-with the mark, loaded with the toolbar, a dark band, the label at the cursor); the CSS rules a test cannot see in jsdom
-read from the generated module. `test:perf`: `hover-label.quick.ts` (a cursor move and its frame, with the layer
-invalidated now and then; a corner move with holds: 0 B); `toolbar-line.quick.ts` (a pointer frame over the stage with
-the stage's idle wait told: 0 B, no refit; a resize within a fit: 0 B).
+`corner-stack`, `placeholders`), axe over the stage's states (empty with the mark, loaded with the toolbar, a dark band,
+the label at the cursor); the CSS rules a test cannot see in jsdom read from the generated module. `test:perf`:
+`hover-label.quick.ts` (a cursor move and its frame, with the layer invalidated now and then; a corner move with holds:
+0 B); `toolbar-line.quick.ts` (a pointer frame over the stage with the stage's idle wait told: 0 B, no refit; a resize
+within a fit: 0 B).

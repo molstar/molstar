@@ -96,9 +96,9 @@
   offer a seamless band view, replacing it (the hover label is the shell's band relay now).
 - **The shared parts Struct\* does not compose yet** (the shell's reconciliation): `view.expand` and `view.fullscreen`
   stay the viewer's while the shell's take no `on`; the corner overlays stay `CornerOverlays` (`CornerStack` reverses a
-  bottom corner: its own chrome at the edge, "N more" farthest); a pane's toolbar button stays the viewer's
-  (a toggle that reveals the view, past the panes' open list and kept place); a band's kept size is mirrored to the
-  `layout` store while a band leaves the layout hidden.
+  bottom corner: its own chrome at the edge, "N more" farthest); a pane's toolbar button stays the viewer's (a toggle
+  that reveals the view, past the panes' open list and kept place); a band's kept size is mirrored to the `layout` store
+  while a band leaves the layout hidden.
 - **The Copies control** (SEQUENCE, slice-5; FIX-1, slice-6): an assembly's copies of a chain show as one row (`A ×60`)
   whose hover and selection reach every copy; a choice of one copy in the Sequence inspector is not built.
 - **A lazy part's settings** (EXT-DATA, slice-6): the host doesn't apply a lazy extension part's `settings` (PDBe's and
@@ -154,8 +154,9 @@
   Export's Image starts with axes, scale and legend off while the canvas shows them; the phone sheet shows ~4 rows of
   the tree and ~3 of the inspector; Paste data's box in a proportional font. For the authors.
 - **`@molstar/ui`'s new components to adopt** (the authors' call): a legend that acts (an eye, a select and a menu per
-  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a cascading eye
-  (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark (`markChanged`, a dot on a view's rail button while something changed out of sight).
+  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a cascading eye (`cascadeShown`, for a parent
+  row whose children are hidden); a changed view's mark (`markChanged`, a dot on a view's rail button while something
+  changed out of sight).
 - **A first-time user's notes on the viewer** (for its authors): the status toast's Undo goes in about 5 s, before a
   slow reader reaches it (History's Undo stays); a scene search's results show no parent (two "Ball & Stick" rows); the
   state tree shows "String", "CIF File"; Lighting's Shadow beside Illumination's Shadow enable, and Molecular Surface's

@@ -14,14 +14,13 @@ import { ActionFooter } from '../../components/action-footer/action-footer.js';
 import { Button } from '../../components/button/button.js';
 import { Expandable, ExpandableList } from '../../components/expandable/expandable.js';
 import { Icon } from '../../components/icon/icon.js';
-import { GlassWordmark } from '../../components/logo/glass-wordmark.js';
 import { ParamsForm } from '../../components/params/params-form.js';
 import { SkeletonRows } from '../../components/skeleton/skeleton.js';
 import { TextInput } from '../../components/text-input/text-input.js';
 import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';
 import { type Child, domView, For, onCleanup, Show } from '../../dom/index.js';
-import { GlassEmptyMark } from '../../stage/glass-empty-mark.js';
-import { BandPlaceholder, StagePlaceholder, standInLines } from '../../stage/placeholders.js';
+import { EmptyMark } from '../../stage/_stories/empty-mark.js';
+import { BandPlaceholder, StagePlaceholder, standInLines } from '../../stage/_stories/placeholders.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { StageToolbar } from '../../stage/toolbar.js';
@@ -214,9 +213,7 @@ export function demoViews(): ShellViewDef[] {
     {
       id: 'home',
       title: 'Home',
-      // The Mol* wordmark as glass: it assembles each time Home opens.
-      heading: () => <GlassWordmark />,
-      icon: 'molstar',
+      icon: 'house',
       place: 'head',
       order: 0,
       compactBar: true,
@@ -403,7 +400,7 @@ function DemoStage(props: {
     <Stage
       model={stage}
       canvasLabel="Stand-in view"
-      emptyMark={GlassEmptyMark}
+      emptyMark={EmptyMark}
       canvas={
         <Show
           when={stage.empty}
@@ -540,7 +537,7 @@ export interface DemoOptions extends ShellOptions {
   activeOnly?: boolean;
   /** A label on each pane's stage, and its toolbar on the active pane only. */
   paneLabels?: boolean;
-  /** The Mol* star that shows a hidden rail (default on). */
+  /** The button that shows a hidden rail (default on). */
   railToggle?: boolean;
   /** What can be dropped (a hint under the drop overlay's words, `labels.dropFiles`). */
   dropFormats?: string;

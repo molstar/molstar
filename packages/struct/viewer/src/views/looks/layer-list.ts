@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The applied style layers of some structures as `@molstar/ui`'s layer list (layer-row spec): one model for every view
+// The applied style layers of some structures as the layer list (viewer › Layer row): one model for every view
 // listing them (viewer › Selection, the Color section; viewer › Looks, Styles' layers in the command menu), each action
 // one of the four layer commands (`representation.update-layer`, `move-layer`, `remove-layer`, `clear-layers`).
 
 import { listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import { type LayerItem, LayerListModel } from '@molstar/ui/components/layer-row/layer-list-model';
+import { type LayerItem, LayerListModel } from '../../parts/layer-row/layer-list-model.js';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 
 /** How a list runs its commands: a run with an optional gesture (one history step a drag), and Clear all's group. */
