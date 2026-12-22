@@ -9,6 +9,7 @@
 // `group.ts`.
 
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
+import { type CatalogueArgument, type CatalogueEntry, describeParams } from './catalogue.js';
 import { completeArgs, readFormats, runsAtOnce, startArgs } from './arguments.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
 import { KeyContexts } from './contexts.js';
@@ -291,6 +292,44 @@ export class CommandManager<Ctx> extends ReactiveModel {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * Every command as data (commands §4.9), listed or not, in the order registered: what an assistant, a script or a
+   * page elsewhere can run by id, with what each takes and whether it can run now. `ctx`: judged in it instead of the
+   * manager's. Nothing opens, runs, loads or is remembered by it. A command that throws is told without what threw.
+   */
+  catalogue(ctx: Ctx = this.#options.context.value): CatalogueEntry[] {
+    this.#registry.fresh();
+    return this.#registry.commands.value.map((command) => {
+      let args: readonly CatalogueArgument[] = [];
+      let reason: string | undefined;
+      let on: boolean | undefined;
+      try {
+        const { params, values } = startArgs(command, { ctx, offered: this.#sharedFor(command) });
+        if (params) args = describeParams(params, values, command.fields);
+        reason = refusalOf(command.when?.(ctx, values))?.message;
+      } catch (e) {
+        reason = errorMessage(e);
+      }
+      try {
+        on = command.on?.(ctx);
+      } catch {
+        // no state to tell
+      }
+      return {
+        id: command.id,
+        title: command.title,
+        ...(command.description ? { description: command.description } : {}),
+        category: command.category,
+        effect: effectOf(command),
+        asks: !runsAtOnce(command),
+        arguments: args,
+        ...(on === undefined ? {} : { on }),
+        ...(reason ? { reason } : {}),
+        listed: isListed(command),
+      };
+    });
   }
 
   #refusal(command: CommandDefinition<Ctx>, given?: CommandArgs): ReturnType<typeof refusalOf> {

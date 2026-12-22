@@ -10,6 +10,7 @@ that draws it is §5.
 | `registry.ts`         | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
 | `lazy-runs.ts`        | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
 | `arguments.ts`        | `startArgs`, `completeArgs`, `readFormats`: a run's arguments, for every way in (§2.5)      |
+| `catalogue.ts`        | the catalogue's entries, params as data (§4.9)                                              |
 | `query.ts`            | what typed text matches (§4.3; its fit: text §1)                                            |
 | `manager.ts`          | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
 | `run-queue.ts`        | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
@@ -469,6 +470,22 @@ the host and an agent reach it.
   `batch`. `retire` (the manager's) ends them all cancelled, sending nothing.
 - **Amendment** (a public API, approved by the author, 2026-11-30): `CommandDefinition.awaitsEdits`.
 - `latestWins(read)`: one read at a time, a call meanwhile reads once more after (the views' refreshes).
+
+### 4.9 The catalogue
+
+`catalogue(ctx?)`: every command as plain JSON (`CatalogueEntry`), listed or not, in the order registered: `id`,
+`title`, `description` (its sentence), `category`, `effect`, `asks` (§2.1), `arguments`, `on` (§2.6), `reason` (why it
+cannot run now), `listed`.
+
+- **An argument** (`CatalogueArgument`): `name`, `label`, `description`, `kind` (the param's type), `value` (what a run
+  left without it uses: the start of §2.5, else its default), `optional`, `hidden`, `format`, and what its type adds:
+  `options`, a range, a group's or a list item's own `arguments`, a mapped one's `variants` by name. What is no data (a
+  file, a function) has no `value`.
+- **Making it changes no state**: nothing opens, runs, previews, loads or enters the recents. Lists of commands made
+  from data are made first, as a search makes them (§4.2); a part not loaded is told by its stubs (§4.2.1).
+- A command whose `params` or `when` throws is told with the error as its reason; one whose `on` throws has no `on`.
+- Why one list: an assistant, a script and a page elsewhere each need what can be run, with what, and whether now; a
+  list of one's own disagrees with the menu the day after. Why data: it crosses to a model or another window as it is.
 
 ## 5. The command menu
 
