@@ -69,6 +69,21 @@ describe('the compact sheet (shell §3.7)', () => {
     expect(inSheet()).toBe('layers');
   });
 
+  it('the first tap on a rested group’s tab shows its view again', () => {
+    m = mountShell(views(), { mode: 'compact' });
+    m.shell.show('layers');
+    flush();
+    m.shell.rest(findView(m.shell.layout.value, 'layers')!.group.id);
+    flush();
+    expect(inSheet()).toBeUndefined();
+    barButton('Layers').click();
+    flush();
+    expect(inSheet()).toBe('layers');
+    barButton('Layers').click();
+    flush();
+    expect(inSheet()).toBeUndefined();
+  });
+
   it('a show of a pane’s view leaves the sheet as it is', () => {
     m = mountShell([...views(), probeView('chart', { home: 'stage' })], { mode: 'compact', moves: 'all' });
     m.shell.show('layers');
