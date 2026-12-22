@@ -19,9 +19,9 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker, colorToHex } from '@molstar/ui/components/color/color-picker';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { sigmaOf, type ValueUnit, valueText } from '@molstar/ui/components/histogram/histogram';
+import { sigmaOf, type LevelUnit, levelText } from '@molstar/struct-viewer/parts/iso-level/units';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { IsoLevelControl } from '@molstar/ui/components/iso-level/iso-level';
+import { IsoLevelControl } from '@molstar/struct-viewer/parts/iso-level/iso-level';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
@@ -217,7 +217,7 @@ export function ReprInspector(props: {
 function LevelRow(props: {
   value: State<number>;
   color: State<number>;
-  unit: State<ValueUnit>;
+  unit: State<LevelUnit>;
   column?: () => HTMLElement | undefined;
   open?: boolean;
 }) {
@@ -239,7 +239,7 @@ function LevelRow(props: {
       <ViewRow
         icon={tile}
         label="Isosurface"
-        description={derive([value, unit], (v, u) => valueText(u === 'sigma' ? 'absolute' : 'sigma', v, stats))}
+        description={derive([value, unit], (v, u) => levelText(u === 'sigma' ? 'absolute' : 'sigma', v, stats))}
         trailing={
           <>
             <span style="display: grid; width: calc(14 * var(--msui-unit));">
@@ -273,7 +273,7 @@ export function LevelInspector(props: { column?: () => HTMLElement | undefined; 
   const { stats, histogram } = density();
   const value = new State(stats.mean + 1.5 * stats.sigma);
   const color = new State(0x3362b2);
-  const unit = new State<ValueUnit>('sigma');
+  const unit = new State<LevelUnit>('sigma');
   const rest = new ParamsFormModel({
     opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }),
     visuals: PD.Group(

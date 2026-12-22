@@ -207,7 +207,7 @@ export class PaneState {
   }
 
   /**
-   * A pane's own title (the pane's port: `setTitle`): a text, or a state it follows in place (a snapshot's name, a
+   * A pane's own title (the pane's port: `setTitle`): a text, or a state it follows in place (an open file's name, a
    * summary; shell §2.1). The last set wins; the undo takes only its own back.
    */
   setTitle(pane: string, title: string | ReadonlyState<string>): () => void {

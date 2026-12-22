@@ -16,8 +16,8 @@ import { ColorLists } from '@molstar/core/util/color/lists';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker } from '@molstar/ui/components/color/color-picker';
-import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
-import { IsoLevelControl } from '@molstar/ui/components/iso-level/iso-level';
+import { type LevelUnit, LevelUnits } from '../../parts/iso-level/units.js';
+import { IsoLevelControl } from '../../parts/iso-level/iso-level.js';
 import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
@@ -137,7 +137,7 @@ function LevelRow(props: {
   field: string;
   text: ReadonlyState<string>;
   other: ReadonlyState<string>;
-  unit: ReadonlyState<ValueUnit>;
+  unit: ReadonlyState<LevelUnit>;
   setText(raw: string): boolean;
   /** A streamed channel's name (`data-density-level`). */
   channel?: string;
@@ -233,6 +233,7 @@ function Transfer(props: { m: VolumeReprModel }) {
             v ? { min: v.stats.min, max: v.stats.max, counts: v.histogram } : undefined,
           )}
           points={m.points}
+          units={LevelUnits}
           unit={m.unit}
           logMin={1e-3}
           presets={m.presets}

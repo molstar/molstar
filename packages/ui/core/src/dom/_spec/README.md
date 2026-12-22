@@ -8,16 +8,16 @@ its sections (`dom §2.2`). The code is the truth for how.
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `scope.ts`                                                       | `ViewScope`, `getScope`, `requireScope`, `runInScope`, `onCleanup`, `createRoot`, `onActive`, `MaybeReactive` (§1) |
 | `watch.ts`                                                       | `watch`, `bind`, `follow`, `effect`, `flush`, `frameState` (§2)                                                    |
-| `frame.ts`, `work.ts`, `host.ts`                                 | the frame lane, `FrameState`, frame callbacks; work queues, `latest`; `DomHost` (§3, §8)                           |
+| `frame.ts`, `host.ts`                                            | the frame lane, `FrameState`, frame callbacks; `DomHost` (§3)                                                      |
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `kept.ts`                                                        | `Kept` (§1)                                                                                                        |
-| `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
+| `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `drag` (§6)                                          |
 | `drag-escape.ts`                                                 | `dragEscape` (§6)                                                                                                  |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
-| `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
+| `probe.ts`                                                       | `DomProbe`, `DomCounts` (§8)                                                                                       |
 | `announce.ts`                                                    | `announce`, `flushAnnouncements` (§7)                                                                              |
 
 ## 1. Scopes
@@ -81,22 +81,22 @@ its sections (`dom §2.2`). The code is the truth for how.
 - **A render owns nothing**: it runs outside any scope (a binding made in it throws); it reads `.value` and writes
   through `writes.ts` (`setText`, `setAttr`, `setClass`, `setStyle`, `setShown`: each compares with the DOM, reads no
   layout). A render that throws is reported and the watch goes on.
-- `flush()` renders now (the task lane's work first): for code that sets state and then reads the DOM. Every delegated
-  event's dispatch flushes at its end. `retarget(sources)` follows other sources (a recycled row).
+- `flush()` renders now: for code that sets state and then reads the DOM. Every delegated event's dispatch flushes at
+  its end. `retarget(sources)` follows other sources (a recycled row).
 
 ## 3. Scheduling
 
-- **Microtask lane**: marked watches and the task lane's work, one microtask a burst.
+- **Microtask lane**: marked watches, one microtask a burst.
 - **Frame lane**: a `FrameState` keeps only the latest `offer` (nothing allocated, no listener told); the first offer in
   a frame asks for the page's one animation frame (asked again of a new `DomHost.requestAnimationFrame`: a tick pending
   on a swapped host, a test's stub dropped with its queue, would never run and the lane would stall). The tick runs the
   frame callbacks (`requestFrameCallback`, in the order asked; a cancel reaches one of the running frame too), publishes
   the offered frame states in one `batch` (each a `set`: compared, marked in the graph, so `derive` follows it as any
-  state; a value over several sees none torn), runs the frame lane's work, then the microtask lane and the watches with
-  a frame state among their sources. Why: input comes several times a frame; it is batched at its source, once a frame
-  for the whole page. `flushFrame()` runs the tick's publish and renders now; `flush()` never publishes.
-- **`DomHost`**: the microtask, frame, idle, timer and clock APIs are read through one object, whose defaults read the
-  globals at each call (fake timers drive them). A test or a host without a browser replaces them.
+  state; a value over several sees none torn), then runs the microtask lane and the watches with a frame state among
+  their sources. Why: input comes several times a frame; it is batched at its source, once a frame for the whole page.
+  `flushFrame()` runs the tick's publish and renders now; `flush()` never publishes.
+- **`DomHost`**: the microtask, frame, timer and clock APIs are read through one object, whose defaults read the globals
+  at each call (fake timers drive them). A test or a host without a browser replaces them.
 
 ## 4. JSX and rendering
 
@@ -152,8 +152,8 @@ its sections (`dom §2.2`). The code is the truth for how.
   `observeResize`, `observeIntersection` (disconnected at the end), `onRemoved` (an element out of the document: what
   floats over a UI ends with it), `frame` (the next tick; after a resume when paused), `frames` (a request from
   anywhere, once a frame, put off while paused), `timeout`, `restartable` (one wait at a time, held while paused; a
-  start after the end does nothing), `workQueue` (paused with the scope), `latest` (aborted at the end). Each asks for
-  its scope before it makes anything (outside one it throws, and leaks nothing); so does `held`.
+  start after the end does nothing). Each asks for its scope before it makes anything (outside one it throws, and leaks
+  nothing); so does `held`.
 - **`drag(target, { start, move, end })`**: listeners attached once with the scope; the pointer captured at the press.
   It follows the pointer that started it. It ends on a release (`up`, the only commit), and as a cancel on
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost
@@ -246,15 +246,7 @@ its sections (`dom §2.2`). The code is the truth for how.
   tree's), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus (APG:
   their reason is read), only `disabled` or hidden ones are skipped.
 
-## 8. Work queues
-
-- `workQueue` wants work by key: a later want of a key replaces it (one run a burst), in the `task` (before the
-  watches), `frame` or `idle` lane, ordered by `priority` (asked each run), dropped when no longer `stillWanted`, cut by
-  a `budgetMs` (the rest carried; in the task lane after a macrotask). A task-lane chain of wants past 100 runs waits
-  for a macrotask. A queue disposed by its own work runs nothing more; paused by it, the rest stays wanted and runs on
-  the resume (`flush` runs it regardless). `latest(fn)` lets only the newest call land.
-
-## 9. Probe
+## 8. Probe
 
 - `DomProbe` (unset: one branch a write and a render): `on(kind, scope)` is told each binding write and watch render;
   `run(kind, site, first, fn)` runs each with where it was made and whether it is a binding's first write since it

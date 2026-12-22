@@ -11,17 +11,14 @@ import { DomHost } from './host.js';
 // The frame lane (dom §3): input comes faster than frames (a trackpad's wheel and pointer events at 120 Hz or more), so
 // input-fed state is batched at its source. A frame state's `offer` keeps only the latest value; the first offer in a
 // frame asks for the page's one animation frame, whose tick runs the frame callbacks, publishes every offered frame
-// state once, runs the frame lane's work (`FrameLane.work`) and then what the runtime renders (`FrameLane.after`). One
+// state once, then runs what the runtime renders (`FrameLane.after`). One
 // `requestAnimationFrame` a frame for all of them; nothing allocated an offer or a tick.
 
 /** The page's frame requests and the callbacks run (an idle page asks for none). */
 export const FrameCounts = { requested: 0, callbacks: 0 };
 
-/** What runs in the frame's tick after the frame states publish: the frame lane's work, then the renders. */
-export const FrameLane: { work: (() => void) | undefined; after: (() => void) | undefined } = {
-  work: undefined,
-  after: undefined,
-};
+/** What runs in the frame's tick after the frame states publish: the renders. */
+export const FrameLane: { after: (() => void) | undefined } = { after: undefined };
 
 let requested = false;
 /** The host asked for the pending tick: a host swapped since (a test's stub) never runs it, so the new one is asked. */
@@ -162,7 +159,6 @@ function frameTick(time: number): void {
   requested = false;
   runCallbacks(time);
   publishOffered();
-  FrameLane.work?.();
   FrameLane.after?.();
 }
 
@@ -172,7 +168,6 @@ function frameTick(time: number): void {
  */
 export function flushFrame(): void {
   publishOffered();
-  FrameLane.work?.();
   FrameLane.after?.();
 }
 

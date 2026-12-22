@@ -103,7 +103,7 @@ class Rows {
  * `"after"`), for the list's own styles; release moves it there. The document follows the pointer (not the handle), so
  * a release anywhere, a cancelled pointer or the window losing focus always ends the drag and clears the marks; only
  * the release moves the row.
- * For lists whose order is the user's (saved views, measurement points).
+ * For lists whose order is the user's (saved views, a path's points).
  *
  * It attaches on the press: a component uses `reorderRows` (attached once, with its scope) instead.
  */

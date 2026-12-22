@@ -384,10 +384,10 @@ export function MainCorner(props: {
  */
 export function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<boolean>; icon?: IconRef }) {
   const { shell } = props;
-  // The app's Home (its view at the rail's head, shell › 1): the mark that brings its rail back; else the Mol* star.
+  // The app's Home (its view at the rail's head, shell › 1): the mark that brings its rail back; else a panel's.
   const icon = derive(
     shell.views,
-    (vs) => props.icon ?? [...vs.values()].find((v) => v.place === 'head')?.icon ?? ('molstar' as IconRef),
+    (vs) => props.icon ?? [...vs.values()].find((v) => v.place === 'head')?.icon ?? ('panel-right' as IconRef),
   );
   // compact too: the bar hidden with the rail (v5's hidden controls), this is how they come back
   const shown = derive([shell.railShown, shell.expanded], (r, e) => !r && !e);

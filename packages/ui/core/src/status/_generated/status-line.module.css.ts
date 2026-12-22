@@ -12,9 +12,6 @@ export const classes = {
   'action': 'msui-status-status-line-action',
   'actionLabel': 'msui-status-status-line-actionLabel',
   'button': 'msui-status-status-line-button',
-  'chip': 'msui-status-status-line-chip',
-  'chipMain': 'msui-status-status-line-chipMain',
-  'chips': 'msui-status-status-line-chips',
   'detail': 'msui-status-status-line-detail',
   'drain': 'msui-status-status-line-drain',
   'fill': 'msui-status-status-line-fill',
@@ -302,71 +299,6 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 @media (prefers-reduced-motion: reduce) {
   .msui-status-status-line-ring rect, .msui-status-status-line-spin {
     animation: none;
-  }
-}
-
-.msui-status-status-line-chips {
-  justify-content: flex-end;
-  gap: var(--msui-space-2);
-  min-width: 0;
-  display: flex;
-}
-
-.msui-status-status-line-chip {
-  --msui-icon-size: var(--msui-icon-sm);
-  --msui-status-chip-least: calc(2 *
-    var(--msui-space-1) +
-    2 *
-    var(--msui-space-2) +
-    var(--msui-status-chip-characters, 6) *
-    1ch);
-  min-width: var(--msui-status-chip-least);
-  height: var(--msui-header);
-  padding-inline: var(--msui-space-1);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-shadow-float);
-  color: var(--msui-text);
-  font-size: var(--msui-text-md);
-  white-space: nowrap;
-  flex: 0 auto;
-  align-items: center;
-  display: inline-flex;
-
-  &:has( > .msui-status-status-line-button) {
-    min-width: calc(var(--msui-status-chip-least) + var(--msui-row));
-  }
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.msui-status-status-line-chipMain {
-  min-width: 0;
-  height: var(--msui-row);
-  padding: 0 var(--msui-space-2);
-  border-radius: var(--msui-radius-md);
-  color: inherit;
-  font: inherit;
-  font-size: var(--msui-text-md);
-  line-height: var(--msui-leading-md);
-  background: none;
-  border: 0;
-  align-items: center;
-  display: inline-flex;
-
-  &:enabled {
-    cursor: pointer;
-  }
-
-  &:enabled:hover {
-    background: var(--msui-control-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
   }
 }
 }

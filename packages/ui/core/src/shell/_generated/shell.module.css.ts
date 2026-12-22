@@ -41,7 +41,6 @@ export const classes = {
   'group': 'msui-shell-group',
   'inPlaceView': 'msui-shell-inPlaceView',
   'layout': 'msui-shell-layout',
-  'linkMark': 'msui-shell-linkMark',
   'main': 'msui-shell-main',
   'mainContent': 'msui-shell-mainContent',
   'mainSlot': 'msui-shell-mainSlot',
@@ -296,21 +295,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   &[data-dimmed] {
     opacity: var(--msui-stage-over-dim, .6);
   }
-}
-
-.msui-shell-linkMark {
-  top: var(--msui-space-1);
-  right: calc(var(--msui-space-1) + var(--msui-header));
-  z-index: 3;
-  width: var(--msui-control-height);
-  height: var(--msui-control-height);
-  color: var(--msui-accent);
-  --msui-icon-size: var(--msui-icon-sm);
-  pointer-events: auto;
-  justify-content: center;
-  align-items: center;
-  display: flex;
-  position: absolute;
 }
 
 .msui-shell-overView {

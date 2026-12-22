@@ -11,7 +11,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame, pendingFrameCallbacks, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
-import { valueAxis } from '../../histogram/histogram.js';
+import { AbsoluteUnit, type ValueUnit, valueAxis } from '../../histogram/histogram.js';
 import {
   applyPalette,
   TransferFunction,
@@ -31,6 +31,15 @@ afterEach(() => {
 });
 
 const stats = { min: -2, max: 8, mean: 0, sigma: 1 };
+
+/** A unit of the caller's. */
+const Halves: ValueUnit = {
+  id: 'halves',
+  label: '½',
+  title: 'In halves',
+  text: (v) => `${v / 2} halves`,
+  number: (v) => v / 2,
+};
 
 function mount(opts: { presets?: TransferPreset[] } = {}) {
   const points = state<readonly TransferPoint[]>([
@@ -82,18 +91,18 @@ describe('the transfer function', () => {
   it('shows a point per control point, read by its value in the unit and its opacity', () => {
     const t = mount();
     expect(t.sliders().map((s) => s.getAttribute('aria-valuetext'))).toEqual([
-      '0.00 σ, opacity 0',
-      '1.00 σ, opacity 0.050',
-      '2.00 σ, opacity 0.050',
-      '3.00 σ, opacity 0',
+      '0, opacity 0',
+      '1, opacity 0.050',
+      '2, opacity 0.050',
+      '3, opacity 0',
     ]);
     // At 20% of the plot (−2 … 8), opacity 0 at its bottom.
     expect(t.sliders()[0].parentElement!.style.transform).toBe('translate(20%, 100%)');
     expect(t.handles().map((h) => h.getAttribute('aria-label'))).toEqual([
-      'Color at 0.00 σ',
-      'Color at 1.00 σ',
-      'Color at 2.00 σ',
-      'Color at 3.00 σ',
+      'Color at 0',
+      'Color at 1',
+      'Color at 2',
+      'Color at 3',
     ]);
   });
 
@@ -165,7 +174,7 @@ describe('the transfer function', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(t.handles()[1].getAttribute('aria-expanded')).toBe('true');
     const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.getAttribute('aria-label')).toBe('Color at 1.00 σ');
+    expect(dialog.getAttribute('aria-label')).toBe('Color at 1');
     const input = dialog.querySelector<HTMLInputElement>('input[aria-label="Color"]')!;
     input.value = '#00ff00';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -328,21 +337,23 @@ describe('the transfer function, against its host', () => {
     const container = document.createElement('div');
     document.body.append(container);
     const dispose = render(
-      () => <TransferFunction stats={s} points={points} onChange={(p) => points.set(p)} />,
+      () => (
+        <TransferFunction stats={s} points={points} units={[Halves, AbsoluteUnit]} onChange={(p) => points.set(p)} />
+      ),
       container,
     );
     flush();
     const slider = () => container.querySelector<HTMLElement>('[data-point]')!;
-    expect(slider().getAttribute('aria-valuemax')).toBe('8');
+    expect(slider().getAttribute('aria-valuemax')).toBe('4');
     s.set({ min: -4, max: 16, mean: 0, sigma: 2 });
     flush();
+    // The caller's unit, its first; then the values' own.
     expect(slider().getAttribute('aria-valuemax')).toBe('8');
-    // In σ: 16 is 8 σ with σ 2; the axis' end in absolute values follows too.
     const unit = container.querySelector<HTMLElement>('[role=radio][aria-label="Absolute values"]')!;
     unit.click();
     flush();
     expect(slider().getAttribute('aria-valuemax')).toBe('16');
-    expect(container.querySelector('[role=radio][aria-label="σ from the mean"]')).not.toBeNull();
+    expect(container.querySelector('[role=radio][aria-label="In halves"]')).not.toBeNull();
     const help = document.getElementById(slider().getAttribute('aria-describedby')!)!;
     expect(help.textContent).toContain('up and down change its opacity');
     dispose();

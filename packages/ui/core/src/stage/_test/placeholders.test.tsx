@@ -9,7 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomHost, render } from '../../dom/index.js';
-import { BandPlaceholder, StagePlaceholder, standInLines } from '../placeholders.js';
+import { BandPlaceholder, StagePlaceholder, standInLines } from '../_stories/placeholders.js';
 
 // The stand-ins (stage §6): the canvas's items and the band's cells feed hover, the band's column once a frame.
 

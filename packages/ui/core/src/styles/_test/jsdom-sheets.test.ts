@@ -10,7 +10,7 @@
 // writes the registry's sheet flat where a `<style>` takes it (`vitest.setup.ts`), so the document holds every rule.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classes } from '../../components/logo/_generated/wordmark.module.css.js';
+import { classes } from '../../components/tabs/_generated/tabs.module.css.js';
 import { adoptStyles, releaseStyles } from '../registry.js';
 
 afterEach(() => {
@@ -25,24 +25,22 @@ describe('the registry’s sheet in jsdom', () => {
   it('is parsed whole, its nested rules whose selector does not begin with `&` among them, with no warning', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     adoptStyles(document);
-    const flash = document.createElement('div');
-    flash.className = classes.flash;
+    const list = document.createElement('div');
+    list.className = classes.list;
     const host = document.createElement('div');
-    host.dataset.flash = 'often';
-    host.append(flash);
+    host.dataset.narrow = '';
+    host.append(list);
     document.body.append(host);
-    // the rule `[data-flash="often"] > &`, nested in the flash's own: it selects the flash in this host
-    const selecting = rules().filter(
-      (r) => r.selectorText.startsWith('[data-flash="often"]') && flash.matches(r.selectorText),
-    );
+    // the rule `[data-narrow] > &`, nested in the list's own: it selects it in this host
+    const selecting = rules().filter((r) => r.selectorText.startsWith('[data-narrow]') && list.matches(r.selectorText));
     expect(selecting).toHaveLength(1);
-    expect(selecting[0].style.getPropertyValue('animation')).toContain('flash-often');
+    expect(selecting[0].style.getPropertyValue('display')).toBe('none');
     expect(spy.mock.calls.map(String).filter((m) => m.includes('Could not parse CSS stylesheet'))).toEqual([]);
   });
 
   it('holds the rules of its layers, which jsdom would not apply inside the layer', () => {
     adoptStyles(document);
-    const own = rules().find((r) => r.selectorText === `.${classes.wordmark}`);
-    expect(own?.style.getPropertyValue('display')).toBe('block');
+    const own = rules().find((r) => r.selectorText === `.${classes.list}`);
+    expect(own?.style.getPropertyValue('display')).toBe('flex');
   });
 });

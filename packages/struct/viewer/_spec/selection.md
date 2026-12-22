@@ -59,14 +59,15 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     registered later is on too); Reset (v5's Reset color, Reset material) the kind's `clear`. An Apply shows at once:
     the status line says what was colored ("Colored A 10–17 · 8 residues") with Undo, and the selection's mark turns to
     an outline (plugin › Selection › Marks) so the color reads while the selection stays. Below, the layers of the
-    selection's structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
-    `SelectionPanelModel.layerList`): each row's value is its picture or control and edits in place: a pick in the
-    swatch's picker or a change of an amount runs `representation.update-layer { ref, value }` (a drag one gesture, one
-    step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command runs (the list calls no
-    `endGesture`); the command coalesces), the grip's drag or arrows `representation.move-layer { ref, to }` (the place
-    among the structure's layers), Remove always shown (`representation.remove-layer`), Clear all
-    (`representation.clear-layers` per structure, one group: one step). A layer keeps each structure's own part of the
-    selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
+    selection's structures (every current one with nothing selected) as the layer list (Layer row,
+    [layer-row.md](layer-row.md); `SelectionPanelModel.layerList`): each row's value is its picture or control and edits
+    in place: a pick in the swatch's picker or a change of an amount runs `representation.update-layer { ref, value }`
+    (a drag one gesture, one step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command
+    runs (the list calls no `endGesture`); the command coalesces), the grip's drag or arrows
+    `representation.move-layer { ref, to }` (the place among the structure's layers), Remove always shown
+    (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure, one group: one step). A
+    layer keeps each structure's own part of the selection and says where it is (plugin › Themes › Layers). The wiggle
+    layer (v5's) is the looks lane's.
   - **Show as** (one card with Make a component, mocks › Show as): Type (a select of the common types; None only for a
     New component), Action (a select: Add beside what is shown, Replace it: `replace: true`, New component), for a New
     component its Name (the selection's words for a name, `nameOf`: the summary's `name`, the first range, "…" where
@@ -309,7 +310,7 @@ Screenshot (`view.export`). Each row runs its command.
   opens on the presets, Styles on the quick styles' rows (Default, Illustrative, Stylized), then Color by, Color, the
   palette, a style layer, Wiggle (v5's Dynamics, Uncertainty, Clear). Save look as preset is `preset.save-current`'s
   sentence. A style layer (`representation.add-layer`) lists the layers the current structures already have under its
-  sentence, as ui's layer list (`views/looks/layer-list.ts`, `StructLayerList`: the Selection panel's model too; edited
+  sentence, as the layer list (`views/looks/layer-list.ts`, `StructLayerList`: the Selection panel's model too; edited
   in place, dragged, removed, cleared through the four layer commands).
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
@@ -499,7 +500,7 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 `config.security.linkCommands` (plugin › Markdown):
 
 - **A command link** runs its events' commands in order as `link` (`enter`, `leave`, `click`; a failure stops the rest);
-  one with no click is `hoverOnly` (a tap shows its highlight: ui markdown §3). Focus and blur are enter and leave
+  one with no click is `hoverOnly` (a tap shows its highlight: ui markdown §2). Focus and blur are enter and leave
   (ui's).
 - **`#key`** applies its step (`snapshot.apply`, as `link`); one to no step is inert: muted, "No snapshot "key"".
 - **Blocked and unknown links** are muted text with the reason (not safe for links; not a link this viewer runs).

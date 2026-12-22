@@ -200,10 +200,4 @@ describe('StatusModel tasks', () => {
       ['b', undefined],
     ]);
   });
-
-  it('sets the chips', () => {
-    const status = new StatusModel();
-    status.setChips([{ id: 'sel', label: '3 items' }]);
-    expect(status.chips.value.map((c) => c.label)).toEqual(['3 items']);
-  });
 });

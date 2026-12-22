@@ -10,12 +10,6 @@ import { LucideIcons } from './_generated/lucide.js';
 
 export { type AppIconNames, type IconGlyph, type IconName, registerIcons } from '../../icons.js';
 
-/** The library's own mark (styles §4.1): the outline of Mol*'s eight-armed star, sharp corners as in the logo. */
-const LibraryIcons = {
-  molstar:
-    '<path stroke-linejoin="miter" d="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z"/>',
-} as const;
-
 /** What draws an icon: a name of the set, or a glyph of the caller's. */
 export type IconRef = IconName | IconGlyph;
 
@@ -33,7 +27,7 @@ export interface IconProps {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-const markups: Readonly<Record<string, string>> = { ...LucideIcons, ...LibraryIcons };
+const markups: Readonly<Record<string, string>> = LucideIcons;
 reserveIconNames(Object.keys(markups));
 /** The parsed `<svg>` by a name of the set or by a glyph's markup (a caller's, or an app's registered one). */
 const templates = new Map<string, SVGSVGElement>();

@@ -8,8 +8,8 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { dismissable } from '../components/popover/dismiss.js';
-import { bindCardWidth } from './card-width.js';
 import {
+  bind,
   type Child,
   deepActiveElement,
   focusables,
@@ -19,13 +19,14 @@ import {
   onActive,
   onCleanup,
   rememberFocus,
+  setStyle,
   Show,
   trapTab,
   watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { type ViewRef } from './layout.js';
-import { type ShellModel, type ViewPlacement } from './shell-model.js';
+import { DefaultColumnSize, rightColumn, type ViewRef } from './layout.js';
+import { type ShellModel, type ShellViewDef, type ViewPlacement } from './shell-model.js';
 import { ViewFrame, type ViewFrameProps } from './view-frame.js';
 import { viewMenu } from './view-menu.js';
 import { ViewBodies } from './view-bodies.js';
@@ -258,5 +259,34 @@ export function ModalHost(props: { shell: ShellModel; bodies: ViewBodies }) {
         return scrim;
       }}
     </Show>
+  );
+}
+
+// A card's width (shell §3.6): the right column's, or its own (`cardWidth`) at least the column's and at most half the
+// shell's measured width. Computed from the model, so it holds without a container query and headless.
+
+/** The right column's width: the card's place (its default width). */
+export function columnWidth(shell: ShellModel): ReadonlyState<number> {
+  return derive(shell.layout, (l) => {
+    const col = rightColumn(l);
+    return col && l.rail && (col.kind === 'group' || col.kind === 'split')
+      ? (col.size ?? DefaultColumnSize)
+      : DefaultColumnSize;
+  });
+}
+
+/** A card's own width: at least the column's, at most half the shell (unmeasured: its own). */
+export function ownCardWidth(own: number, column: number, shellWidth: number): number {
+  const most = shellWidth > 0 ? Math.floor(shellWidth / 2) : own;
+  return Math.max(column, Math.min(own, most));
+}
+
+/** Writes a card's own width on its element while it shows (nothing for a card without one: the column's, by CSS). */
+function bindCardWidth(el: HTMLElement, shell: ShellModel, def: ShellViewDef, column: ReadonlyState<number>) {
+  const own = def.cardWidth;
+  if (!own) return;
+  bind(
+    derive([column, shell.width], (c, w) => ownCardWidth(own, c, w)),
+    (px) => setStyle(el, 'width', `${px}px`),
   );
 }

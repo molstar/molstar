@@ -37,7 +37,7 @@ interface Visit<N> {
 const NoKids: readonly never[] = [];
 
 /**
- * A tree filtered (list §1): a node is kept when it matches, when something under it is kept (its ancestors kept with
+ * A tree filtered (tree §1): a node is kept when it matches, when something under it is kept (its ancestors kept with
  * it, so the tree keeps its places), and with `keepDescendants` when it is under a match. Every kept node says how many
  * of its descendants are kept and how many it has (`kept`, `total`). Pure; the walk is iterative (a deep tree takes no
  * stack) and a node already on its path (a cycle) is not walked again. Its result is roots for `flattenTree`

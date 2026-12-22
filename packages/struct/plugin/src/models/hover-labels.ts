@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The label-line registry (plugin › Interaction › Labels): one registry of providers (`StructFeature.labels`) for the 3D
-// label, a host's tooltip and Seq*'s hover card. A line says its format (`text`, `html` for @molstar/ui's safe inline
-// parser, `markdown`); a format the host left out is shown as its text. Lines are made for the hovered target only,
-// when read; a provider past `config.interaction.labels.budgetMs` is skipped for that hover, three in a row and it is
-// off for the session (`struct.label.slow`).
+// The label-line registry (plugin › Interaction › Labels): one registry of providers (`StructFeature.labels`) for the
+// 3D label, a host's tooltip and Seq*'s hover card. A line says its format (`text`, `html` of inline tags, `markdown`);
+// a format the host left out is shown as its text. Lines are made for the hovered target only, when read; a provider
+// past `config.interaction.labels.budgetMs` is skipped for that hover, three in a row and it is off for the session
+// (`struct.label.slow`).
 
 import { decodeHtmlEntities } from '@molstar/core/util/html-entities';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -22,9 +22,10 @@ import type { Ref, ResolvedTarget } from '../selection/types.js';
 export interface LabelLine {
   readonly text: string;
   /**
-   * What `text` is: `text` (the default) shown as it is; `html` inline markup through @molstar/ui's allowlist parser
-   * (never `innerHTML`; the provider escapes the data it puts in, `escapeHtml`); `markdown` several lines through
-   * `Markdown`, links inert. A host may narrow the formats (`config.interaction.labels.formats`).
+   * What `text` is: `text` (the default) shown as it is; `html` inline markup (`b`, `strong`, `i`, `em`, `sub`, `sup`,
+   * `small`, `br`; the provider escapes the data it puts in, `escapeHtml`; a view shows `lineText`, never `innerHTML`);
+   * `markdown` several lines through `Markdown`, links inert. A host may narrow the formats
+   * (`config.interaction.labels.formats`).
    */
   readonly format?: LabelFormat;
   readonly parts?: readonly { readonly label: string; readonly value: string }[];

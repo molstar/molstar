@@ -52,6 +52,19 @@ describe('view CSS', () => {
   });
 });
 
+describe('a view’s leading search', () => {
+  it('stays at the top while the content scrolls under it, on the view’s surface; the top edge not faded (styles §10)', () => {
+    const view = css('shell/_generated/view.module.css.ts');
+    const sticky = rule(view, '.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child:has( > input)');
+    expect(sticky).toContain('position: sticky');
+    expect(sticky).toContain('top: 0');
+    expect(sticky).toContain('background: var(--msui-surface)');
+    expect(view).toMatch(
+      /\.msui-shell-view-body:has\(\.msui-shell-view-bodyContent \.msui-shell-view-toolbar:first-child > input:first-child\) > \* \{\s*animation-name: msui-fade-scroll-bottom/,
+    );
+  });
+});
+
 describe('popover CSS', () => {
   const popover = css('components/popover/_generated/popover.module.css.ts');
 

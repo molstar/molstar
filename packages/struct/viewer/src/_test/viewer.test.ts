@@ -8,7 +8,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
-import { ordered, overridden } from '@molstar/ui/shell/contributions';
+import { ordered, overridden } from '@molstar/ui/contribution-order';
 import { BandMaxShare } from '@molstar/ui/shell/layout';
 import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';

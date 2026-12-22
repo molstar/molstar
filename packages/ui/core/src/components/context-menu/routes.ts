@@ -21,7 +21,7 @@ export const MenuMostRows = 9;
 export const MoreRowId = 'msui-more';
 
 /**
- * Where the target sits on a path from the root (selection §2's steps and `at`: a `PickPath`'s value fits), and the
+ * Where the target sits on a path from the root (selection §2's steps and `at`), and the
  * thing at another step: the menu widened or narrowed is that thing's.
  */
 export interface MenuPath<T, L = unknown> {

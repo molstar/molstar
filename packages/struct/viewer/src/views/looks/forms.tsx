@@ -12,7 +12,7 @@
 // A style layer (`representation.add-layer`) lists the layers already applied under its sentence, as ui's layer list.
 
 import { derive, State } from '@molstar/core/reactive';
-import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
+import { LayerList } from '../../parts/layer-row/layer-row.js';
 import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';

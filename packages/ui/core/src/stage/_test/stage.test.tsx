@@ -13,11 +13,10 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeViolations } from '../../testing/axe.js';
 import { type Child, DomHost, flush, render, ViewScope } from '../../dom/index.js';
-import { fakeContext, stubPath2D } from '../../components/logo/_test/fake-canvas.js';
 import { classes } from '../_generated/stage.module.css.js';
 import type { EmptyMark } from '../empty-stage.js';
-import { GlassEmptyMark } from '../glass-empty-mark.js';
-import { BandPlaceholder, standInLines, StagePlaceholder } from '../placeholders.js';
+import { EmptyMark as DemoMark } from '../_stories/empty-mark.js';
+import { BandPlaceholder, standInLines, StagePlaceholder } from '../_stories/placeholders.js';
 import { Stage, type StageInsets } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
@@ -41,9 +40,8 @@ const frames = (n = 1) => {
 };
 
 beforeEach(() => {
-  stubPath2D();
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeContext().ctx as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   DomHost.requestAnimationFrame = (f) => {
     queue.push(f);
     return 0;
@@ -247,7 +245,7 @@ describe('Stage', () => {
     }));
     expect(canvas.tabIndex).toBe(0);
     expect(canvas.getAttribute('role')).toBe('group');
-    expect(canvas.getAttribute('aria-roledescription')).toBe('3D view');
+    expect(canvas.getAttribute('aria-roledescription')).toBe('Canvas');
     expect(canvas.getAttribute('data-msui-scope')).toBe('canvas');
     expect(canvas.getAttribute('aria-keyshortcuts')).toBe('R F');
     label.set('Nothing loaded');
@@ -345,14 +343,14 @@ describe('Stage', () => {
   it('shows the mark after the wait, quiets the canvas, and takes it out when something comes', () => {
     vi.useFakeTimers();
     const stage = new StageModel();
-    const { root, canvas } = mount(stage, () => ({ emptyMark: GlassEmptyMark }));
+    const { root, canvas } = mount(stage, () => ({ emptyMark: DemoMark }));
     expect(canvas.hasAttribute('data-quiet')).toBe(true);
     expect(root.querySelector('[data-msui-stage-empty]')).toBeNull();
     vi.advanceTimersByTime(700);
     flush();
     const empty = root.querySelector<HTMLElement>('[data-msui-stage-empty]')!;
     expect(empty.getAttribute('data-phase')).toBe('in');
-    expect(empty.querySelector('[data-msui-splash]')).not.toBeNull();
+    expect(empty.querySelector('[data-demo-mark]')).not.toBeNull();
     stage.setEmpty(false);
     flush();
     expect(canvas.hasAttribute('data-quiet')).toBe(false);
@@ -371,7 +369,7 @@ describe('Stage', () => {
     expect(stage.mark.value).toBe('in');
     expect(canvas.hasAttribute('data-quiet')).toBe(true);
     expect(root.querySelector('[data-msui-stage-empty]')).toBeNull();
-    expect(root.querySelector('[data-msui-splash]')).toBeNull();
+    expect(root.querySelector('[data-demo-mark]')).toBeNull();
   });
 
   it('renders the mark again as the stage turns compact; fades it out over the model’s time', () => {
@@ -532,7 +530,7 @@ describe('the stage is accessible (axe)', () => {
   );
   const states: [string, () => StageModel, (s: StageModel) => ReturnType<NonNullable<Parameters<typeof mount>[1]>>][] =
     [
-      ['empty, the mark up', () => new StageModel(), () => ({ emptyMark: GlassEmptyMark })],
+      ['empty, the mark up', () => new StageModel(), () => ({ emptyMark: DemoMark })],
       [
         'loaded, toolbar and status',
         () => new StageModel({ empty: false }),

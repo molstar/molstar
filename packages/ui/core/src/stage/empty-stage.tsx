@@ -23,8 +23,7 @@ export interface EmptyStageProps {
   model: StageModel;
   /**
    * What shows on the empty stage (stage §4), the app's: rendered as the mark comes up and again when the stage turns
-   * compact or roomy. None by default (the stage is a base: nothing shows, the model's wait and `quiet` still run); the
-   * Mol* glass is `GlassEmptyMark` (`./glass-empty-mark.js`).
+   * compact or roomy. None by default (the stage is a base: nothing shows, the model's wait and `quiet` still run).
    */
   mark?: EmptyMark;
 }

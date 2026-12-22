@@ -73,7 +73,7 @@ const bottomRow = {
     };
     const cut = (words: Element) => words.scrollWidth > words.clientWidth + 1;
     const status = root.querySelector('[data-kind="error"]')!;
-    const chips = [...root.querySelectorAll('[class*="status-line-chip"]')].filter((e) => e.matches('[class$="chip"]'));
+    const chips = [...root.querySelectorAll('[data-demo-chip]')];
     return {
       docked: root.querySelector('[data-docked]')!.getBoundingClientRect().right - o.left,
       width: o.width,

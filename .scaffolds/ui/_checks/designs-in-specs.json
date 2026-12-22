@@ -15,7 +15,6 @@
     "playback": "packages/ui/core/src/components/playback/_spec/README.md",
     "params": "packages/ui/core/src/components/params/_spec/README.md",
     "legend": "packages/ui/core/src/components/legend/_spec/README.md",
-    "list": "packages/ui/core/src/components/list/_spec/README.md",
     "selection": "packages/ui/core/src/selection/_spec/README.md",
     "tabs": "packages/ui/core/src/components/tabs/_spec/README.md",
     "table": "packages/ui/core/src/components/table/_spec/README.md",

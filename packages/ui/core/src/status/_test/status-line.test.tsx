@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, onCleanup, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
-import { DefaultStatusLabels, StatusChips, StatusLine, StatusPill } from '../status-line.js';
+import { DefaultStatusLabels, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
@@ -664,7 +664,7 @@ describe('a message cut on the line (status §2, styles §10)', () => {
 });
 
 describe('StatusLine labels', () => {
-  it('takes its text from `labels` (the rest English): the log tips, the ✕, each task’s Cancel, a chip’s ✕', () => {
+  it('takes its text from `labels` (the rest English): the log tips, the ✕, each task’s Cancel', () => {
     const status = new StatusModel();
     const host = mount(() => (
       <div>
@@ -673,7 +673,6 @@ describe('StatusLine labels', () => {
           onOpenLog={() => {}}
           labels={{ showProblems: 'Probleme', dismiss: 'Schließen', cancel: (t) => `${t} abbrechen` }}
         />
-        <StatusChips status={status} labels={{ clear: (c) => `${c} leeren`, clearTip: 'Leeren' }} />
       </div>
     ));
     status.post('Kaputt', 'error');
@@ -681,14 +680,11 @@ describe('StatusLine labels', () => {
       { id: '1', label: 'Laden', abort: () => {} },
       { id: '2', label: 'Rechnen', abort: () => {} },
     ]);
-    status.setChips([{ id: 'sel', label: '3 Reste', dismiss: () => {} }]);
     flush();
     expect(host.querySelector('button[data-tip="Probleme"]')).not.toBeNull();
     expect(host.querySelector('button[aria-label="Schließen"]')).not.toBeNull();
     const cancels = [...host.querySelectorAll('[data-task] button')].map((b) => b.getAttribute('aria-label'));
     expect(cancels).toEqual(['Laden abbrechen', 'Rechnen abbrechen']);
-    const clear = host.querySelector('button[aria-label="3 Reste leeren"]')!;
-    expect(clear.getAttribute('data-tip')).toBe('Leeren');
     status.retire();
   });
 
@@ -745,33 +741,18 @@ describe('StatusLine scopes (a line a pane, say)', () => {
   });
 });
 
-describe('StatusChips', () => {
-  it('activates a chip and clears it by its ✕', () => {
-    const status = new StatusModel();
-    const activate = vi.fn();
-    const host = mount(() => <StatusChips status={status} />);
-    status.setChips([{ id: 'sel', label: '3 items', activate, dismiss: () => status.setChips([]) }]);
-    flush();
-    (host.querySelector('button') as HTMLButtonElement).click();
-    expect(activate).toHaveBeenCalledTimes(1);
-    (host.querySelector('button[aria-label="Clear 3 items"]') as HTMLButtonElement).click();
-    flush();
-    expect(host.textContent).not.toContain('3 items');
-  });
-
-  it('is accessible (axe): a message, an error, a task and a chip', async () => {
+describe('StatusLine, accessible', () => {
+  it('is accessible (axe): a message, an error and a task', async () => {
     vi.useRealTimers();
     const status = new StatusModel();
     const host = mount(() => (
       <div>
         <StatusLine status={status} onOpenLog={() => {}} />
-        <StatusChips status={status} />
       </div>
     ));
     status.post('Loaded notes', 'success');
     status.post('No such file', 'error');
     status.setTasks([{ id: '1', label: 'Loading', progress: 0.4, abort: () => {} }]);
-    status.setChips([{ id: 'sel', label: '3 items', activate: () => {}, dismiss: () => {} }]);
     flush();
     expect(await axeViolations(host)).toBe('');
   });

@@ -14,7 +14,7 @@ import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { type Child, onCleanup, restartable, Show } from '../../dom/index.js';
 import { LogView } from '../../log/log-view.js';
 import { state } from '../../state.js';
-import { StatusChips, StatusLine as Line, StatusPill as Pill } from '../status-line.js';
+import { StatusLine as Line, StatusPill as Pill } from '../status-line.js';
 import { StatusModel } from '../status-model.js';
 
 const meta: Meta = { title: 'Stage/Status' };
@@ -337,34 +337,6 @@ export const MessageNarrow: StoryObj = {
             </div>
           ))}
           <Note>Two widths: whole, and cut (hover the message).</Note>
-        </div>
-      );
-    }),
-};
-
-/** What the person works on: chips at the stage's bottom right; a click activates one, its ✕ clears it. */
-export const Chips: StoryObj = {
-  render: () =>
-    story(() => {
-      const status = new StatusModel();
-      onCleanup(() => status.retire());
-      const reset = () =>
-        status.setChips([
-          {
-            id: 'selection',
-            label: '12 items selected',
-            activate: () => status.announce('Focused the selection'),
-            dismiss: () => status.setChips(status.chips.value.filter((c) => c.id !== 'selection')),
-          },
-          { id: 'focus', label: 'Focus: layer A', activate: () => status.announce('Focused A') },
-        ]);
-      reset();
-      return (
-        <div style={page}>
-          <Stage corner={<StatusChips status={status} />}>{(box) => <Line status={status} returnFocus={box} />}</Stage>
-          <div style={row}>
-            <Button onClick={reset}>Reset the chips</Button>
-          </div>
         </div>
       );
     }),

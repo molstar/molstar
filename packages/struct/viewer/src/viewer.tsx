@@ -729,11 +729,14 @@ export async function createStructViewer(
     undo.push(() => root.remove());
     // the styles are adopted where the root is connected, when it is (never a <style> in the host's tree)
     root.append(viewerStylesElement());
+    // What brings a hidden rail back wears its head view's icon (Home's), else the app's mark (viewer › Layout)
+    const headed = [...shell.views.value.values()].some((v) => v.place === 'head');
     const unrender = render(
       () => (
         <ShellView
           shell={shell}
           main={main}
+          railToggleIcon={headed ? undefined : 'molstar'}
           busy={bridge.busy}
           onDropFiles={(files) => void dropFiles(plugin, files)}
         />

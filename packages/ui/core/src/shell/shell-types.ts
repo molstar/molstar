@@ -192,7 +192,7 @@ export const NoInsets: PaneInsets = { bottomLeft: 0, bottomRight: 0 };
 /**
  * A pane's port (shell §2.1): the layout's side of a pane. The layout tells the pane where it stands (`status`, `insets`)
  * and does to it what a person does (maximize, float, close); the pane tells the layout only its title. What a pane
- * holds (a stage, a plugin) is the app's: the layout never stores it (`PaneMap` keeps it, app side).
+ * holds (a stage, a plugin) is the app's: the layout never stores it.
  */
 export interface PanePort {
   /** The pane's id: `content` (the app's main view) or a view's ref (one kind of id in every pane API, shell §2.1). */
@@ -201,7 +201,7 @@ export interface PanePort {
   readonly insets: ReadonlyState<PaneInsets>;
   /**
    * Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name; a state is followed in place (a
-   * snapshot's name, a summary). Returns the undo.
+   * file's name, a summary). Returns the undo.
    */
   setTitle(title: string | ReadonlyState<string>): () => void;
   /**

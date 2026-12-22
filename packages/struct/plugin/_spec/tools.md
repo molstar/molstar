@@ -370,9 +370,10 @@ the other numbering beside it, named ("MET 23 label 1"), when they differ: EC-32
 23–34 · 12 residues"), `core.chain` (the chain in the numbering, the entity's description), `core.structure` (entry,
 model, operator; muted).
 
-- **A line says its format**: `text` (default), `html` (inline markup for `@molstar/ui`'s safe inline parser: its tags
-  only, the data escaped with `escapeHtml`), `markdown`. A format left out of `config.interaction.labels.formats` is
-  shown as its text (`lineText`: tags dropped, references decoded). `label` is the lines as text, one a line.
+- **A line says its format**: `text` (default), `html` (inline markup: `b`, `strong`, `i`, `em`, `sub`, `sup`, `small`,
+  `br` only, the data escaped with `escapeHtml`), `markdown`. The viewer shows every line as its text. A format left out
+  of `config.interaction.labels.formats` is shown as its text (`lineText`: tags dropped, references decoded). `label` is
+  the lines as text, one a line.
 - **A group's lines merge** into one ("Validation: clash; outlier"), at the first's place, a warning when one is.
 - **Bounded**: lines are made for the hovered target only, when read; a provider past
   `config.interaction.labels.budgetMs` (2, timed on the clock port's `now`: a test's `manualClock({ now: 'frame' })`
