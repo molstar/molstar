@@ -12,7 +12,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { FormGroup } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
 import { segmentedFits } from '@molstar/ui/components/segmented/fits';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { domView, getScope, onCleanup, Show, type ViewRenderer } from '@molstar/ui/dom';

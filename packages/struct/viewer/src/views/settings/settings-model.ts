@@ -14,8 +14,8 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { searchParams } from '@molstar/ui/components/params/params-form';
-import { searchRest } from '@molstar/ui/components/params/params-search';
+import { searchParams } from '@molstar/ui/forms/params/params-form';
+import { searchRest } from '@molstar/ui/forms/params/params-search';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { BehaviorInfo, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
@@ -24,7 +24,7 @@ import { UiThemes } from '../../spec.js';
 import { MessageSeconds, messageSeconds } from '../../status.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
 import { deviceParamsOf, disableDevice, displayRangeHelp, drawnParamsKey } from '../looks/canvas-drawn.js';
-import type { HostHelp } from '@molstar/ui/components/params/help';
+import type { HostHelp } from '@molstar/ui/forms/params/help';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {

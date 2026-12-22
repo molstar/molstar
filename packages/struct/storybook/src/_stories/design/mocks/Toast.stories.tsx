@@ -16,7 +16,7 @@ import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewRow } from '@molstar/ui/components/view/row';

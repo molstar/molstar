@@ -200,14 +200,14 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
     padding-block: 0 var(--msui-space-1);
     padding-inline-start: var(--msui-form-indent);
 
-    & > :where(.msui-params-params-form-form, .msui-params-params-form-group), & > :where(div:not([class])) > .msui-params-params-form-form {
-      --msui-params-level: 1;
-      --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+    & > :where(.msui-field-form, .msui-field-group), & > :where(div:not([class])) > .msui-field-form {
+      --msui-form-level: 1;
+      --msui-form-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
       margin-inline-start: calc(-1 * var(--msui-form-indent));
     }
 
-    & > :where(.msui-params-params-form-group) > * {
-      --msui-params-level: 1;
+    & > :where(.msui-field-group) > * {
+      --msui-form-level: 1;
     }
   }
 }

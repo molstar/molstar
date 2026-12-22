@@ -18,7 +18,8 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import { derive, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm, shownRows } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, flush, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';

@@ -16,7 +16,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { ariaKeyShortcut, formatChord } from '@molstar/ui/keys/keys';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, dropTarget, For, onCleanup, Show } from '@molstar/ui/dom';
 import { findView } from '@molstar/ui/shell/layout';
 import { SectionList } from '@molstar/ui/shell/section-list';

@@ -7,18 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DoubleClickMs } from '../views/scene/scene-pick.js';
-import { DomProbe, flush } from '@molstar/ui/dom';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { render } from '@molstar/ui/dom';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
-import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { loadCommandMenu } from '../views/menu/menu-view.js';
-import { whereItLives } from '../views/scene/scene-inspector-view.js';
-import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
+import { flush } from '@molstar/ui/dom';
+import { key } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
-import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
+import { hemeCif } from '@molstar/struct-plugin/testing';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, the tree and the inspector: F-SCENE-1, F-SCENE-5,
 // F-SCENE-6 (the tree, the inspector, the picked row), F-REPR-1…3 (the quick section), the fixed split. The rows'

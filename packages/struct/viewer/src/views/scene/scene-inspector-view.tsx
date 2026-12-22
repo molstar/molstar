@@ -12,7 +12,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button, passFocus } from '@molstar/ui/components/button/button';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';

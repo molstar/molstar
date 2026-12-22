@@ -10,7 +10,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ViewRenderer } from '@molstar/ui/dom';
-import type { CommandFieldView, CommandFormView } from '@molstar/ui/components/command-menu/types';
+import type { CommandFieldView, CommandFormView } from '@molstar/ui/commands/command-menu/types';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { LabelProvider, Ref, StructPlugin, StructView, Target } from '@molstar/struct-plugin';
 

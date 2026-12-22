@@ -10,7 +10,7 @@
 // module: the package's `./*` export maps `.ts` files only).
 
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, onCleanup } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';
 import type { StructViewContext } from '@molstar/struct-viewer';

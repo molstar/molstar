@@ -10,7 +10,7 @@
 import { derive, type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
 import { sameShallow, shallowEqualArrays } from '@molstar/core/util/object';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { argsFor, type FieldValue, type FormFieldView, keptValues, readValue } from '../forms/flat-fields.js';
+import { argsFor, type FieldValue, type FormFieldView, keptValues, readValue } from './flat-fields.js';
 import type { InvocationInit, InvocationState } from './invocation-state.js';
 import {
   type Built,

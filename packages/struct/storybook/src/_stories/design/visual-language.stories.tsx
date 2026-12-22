@@ -21,7 +21,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import {

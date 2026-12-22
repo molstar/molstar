@@ -13,7 +13,7 @@
 // Residue and secondary-structure colors are data (they keep their values in every theme).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import type { Child } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewRow } from '@molstar/ui/components/view/row';

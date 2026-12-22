@@ -13,7 +13,8 @@
 import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, Show } from '@molstar/ui/dom';
 import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { StructResult } from '@molstar/struct-plugin';

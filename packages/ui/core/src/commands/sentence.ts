@@ -20,7 +20,7 @@ import {
   formOnlyParams,
   readValue,
   valueLabel,
-} from '../forms/flat-fields.js';
+} from './flat-fields.js';
 import { rankBy } from '../text/match.js';
 import { checkFormat } from './format.js';
 import type { CommandDefinition, CommandFieldHint, CommandFormat, CommandValues, FormatCompletion } from './types.js';

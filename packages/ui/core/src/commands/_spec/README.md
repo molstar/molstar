@@ -57,7 +57,7 @@ that draws it is §5.
   run it is part of by it, to carry its origin). `dryRun` gets the caller's options too (a policy check reads the
   origin). Optional in the type so a command written for three arguments, and a direct call, stay valid.
 
-- **Arguments are PD params.** `formFields` (`forms/flat-fields.ts`) reads the sentence's: text, string selects,
+- **Arguments are PD params.** `formFields` (`commands/flat-fields.ts`) reads the sentence's: text, string selects,
   booleans, numbers, and a free value (`PD.Value`) whose field hint names a format, read as its text (a target: text or
   a host's object, which no field holds). Every other param that is not hidden is an option (§3.4). `CommandValues` are
   the sentence's flat values; `CommandArgs` what a run gets (§3.5).
@@ -434,11 +434,11 @@ the host and an agent reach it.
 
 ## 5. The command menu
 
-`components/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
+`commands/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
 `sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
 `find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
 `anchor?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`, `findMode?`.
-`CommandButton` is in `components/button/command-button.tsx` (§7's rules, as a button).
+`CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
 
 ### 5.1 The shell and the list
 

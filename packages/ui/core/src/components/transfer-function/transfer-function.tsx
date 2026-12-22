@@ -31,7 +31,7 @@ import {
   valueUnits,
 } from '../histogram/histogram.js';
 import { Icon } from '../icon/icon.js';
-import { PresetsButton } from '../params/presets.js';
+import { PresetsButton } from '../../forms/params/presets.js';
 import { Popover } from '../popover/popover.js';
 import { classes } from './_generated/transfer-function.module.css.js';
 

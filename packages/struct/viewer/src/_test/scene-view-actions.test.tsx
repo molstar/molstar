@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DomProbe, flush, render } from '@molstar/ui/dom';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { whereItLives } from '../views/scene/scene-inspector-view.js';

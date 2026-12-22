@@ -51,7 +51,7 @@ describe('row CSS', () => {
     const well = rule(view, '.msui-view-row-rowOptions');
     expect(well).toContain('margin-inline: var(--msui-form-indent) var(--msui-inner)');
     expect(well).toContain('background: var(--msui-surface-sunken)');
-    expect(view).toContain('--msui-params-level: 1;');
+    expect(view).toContain('--msui-form-level: 1;');
     expect(view).toContain('margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner))');
   });
 });

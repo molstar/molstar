@@ -19,7 +19,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';

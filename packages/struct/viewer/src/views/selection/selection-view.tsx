@@ -18,7 +18,8 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { LayerList } from '../../parts/layer-row/layer-row.js';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, onCleanup, Show } from '@molstar/ui/dom';

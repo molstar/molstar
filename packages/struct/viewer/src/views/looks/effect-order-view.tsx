@@ -13,7 +13,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import type { ParamEditor } from '@molstar/ui/components/params/params-editors';
+import type { ParamEditor } from '@molstar/ui/forms/params/params-editors';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { For, uniqueId } from '@molstar/ui/dom';

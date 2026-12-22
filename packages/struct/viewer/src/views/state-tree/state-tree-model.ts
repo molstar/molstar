@@ -15,7 +15,7 @@ import { Pending } from '@molstar/ui/components/button/pending';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { flattenTree, keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
+import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { StateApplicable, StateNode, StateParams } from '@molstar/struct-plugin/default';
 

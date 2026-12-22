@@ -14,8 +14,8 @@ import { bind, For, Show, setStyle } from '@molstar/ui/dom';
 import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
 import { ColorPicker, colorToHex } from '@molstar/ui/components/color/color-picker';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { frameInput, setValue } from '@molstar/ui/components/params/number-input';
-import { classes as formClasses } from '@molstar/ui/components/params/_generated/params-form.module.css';
+import { frameInput, setValue } from '@molstar/ui/components/field/number-input';
+import { classes as formClasses } from '@molstar/ui/components/field/_generated/field.module.css';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
@@ -82,7 +82,7 @@ function AmountSlider(props: {
   const range = el.firstElementChild as HTMLInputElement;
   bind(props.value, (v) => {
     setValue(range, percent(v));
-    setStyle(range, '--msui-params-progress', `${percent(v)}%`);
+    setStyle(range, '--msui-range-progress', `${percent(v)}%`);
     range.setAttribute('aria-valuetext', `${percent(v)} %`);
   });
   return el;

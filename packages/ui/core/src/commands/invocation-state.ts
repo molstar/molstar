@@ -8,7 +8,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { FormFieldView } from '../forms/flat-fields.js';
+import type { FormFieldView } from './flat-fields.js';
 import type {
   CommandAssistant,
   CommandDefinition,

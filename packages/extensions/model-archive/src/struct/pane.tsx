@@ -17,7 +17,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { Row } from '@molstar/ui/components/params/extra-controls';
+import { Row } from '@molstar/ui/components/field/row';
 import { Select } from '@molstar/ui/components/select/select';
 import { bind, domView, Match, Show, Switch } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/components/view/blocks';

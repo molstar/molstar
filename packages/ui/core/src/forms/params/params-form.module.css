@@ -1,0 +1,286 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A fold and an object list's item: on the form's two columns, as its blocks and rows are (`field.module.css`). */
+.fold,
+.item {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+:is(.fold, .item) > * {
+  grid-column: 1 / -1;
+}
+
+/* A color's swatch in its field, at the control inset (where a field's text starts), its channels after it. */
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--msui-radius-sm);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--msui-text), transparent 88%);
+}
+
+/* A value (data): fades when cut (styles §2). */
+.channels,
+.fileNames,
+.meta,
+.itemLabel {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+}
+
+.channels {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A fold's header (Advanced, a category, a group): a row on the form's columns; the title on the label column (one
+   line, fading past the cap as a label does), a chevron after it; on the value column the preset its values match (a
+   value, at the control inset) and Presets at the end. */
+.foldHeader {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  max-width: 100%;
+  color: var(--msui-text-muted);
+  text-align: start;
+
+  &:hover {
+    color: var(--msui-text);
+  }
+}
+
+.chevron {
+  flex: none;
+  color: var(--msui-text-subtle);
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+}
+
+.meta {
+  flex: 1;
+  padding-inline-start: var(--msui-control-inset);
+  color: var(--msui-text-subtle);
+}
+
+/* Presets (a group's, an object list's, a curve's): a quiet button at the end of its row. Its label is the UI's own:
+   it keeps its width. */
+.presets {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* A choice's or a switch's settings button: after the select, or at the end of a switch's row. */
+.expand {
+  flex: none;
+
+  &[aria-expanded="true"] {
+    background: var(--msui-control-active);
+  }
+}
+
+[role="switch"] ~ .expand {
+  margin-inline-start: auto;
+}
+
+/* Files: a field like a select's (its text at the control inset), the names once chosen, ✕ to clear; a drop target. */
+.file {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: var(--msui-control-height);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-control);
+  box-shadow: inset 0 0 0 1px var(--msui-field-edge);
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &[data-dragging] {
+    background: var(--msui-control-hover);
+    outline: 1px dashed var(--msui-line-strong);
+    outline-offset: -1px;
+  }
+}
+
+.filePick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--msui-control-inset);
+  border-radius: var(--msui-radius-md);
+  text-align: start;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+.fileNames {
+  flex: 1;
+  color: var(--msui-text);
+
+  &[data-empty] {
+    color: var(--msui-text-muted);
+  }
+}
+
+/* Clear: a square at the field's end, a 12px mark (styles §4.1). */
+.fileClear {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--msui-control-height);
+  height: var(--msui-control-height);
+  border-radius: var(--msui-radius-md);
+  color: var(--msui-text-muted);
+
+  &:hover {
+    background: var(--msui-control-active);
+    color: var(--msui-text);
+  }
+}
+
+/* An object list's count: a value at the control inset; Add and Presets after it at the row's end. */
+.count {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: var(--msui-control-inset);
+  color: var(--msui-text-subtle);
+}
+
+.item {
+  display: grid;
+}
+
+/* An item: a list row (24px) whose text is on the label column of its level; hovered (or open), its box reaches a
+   control inset past the form's columns on both sides, as a help box does; edit and remove at its end. */
+.itemRow {
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-height: var(--msui-row);
+  margin-inline: calc(-1 * var(--msui-control-inset));
+  padding-inline: calc(var(--msui-control-inset) + var(--msui-form-level, 0) * var(--msui-form-indent)) 0;
+  border-radius: var(--msui-radius-md);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+}
+
+.itemLabel {
+  flex: 1;
+}
+
+/* Its end: the actions' last edge where the fields' right edge is (a control inset inside the box). */
+.itemRow > :last-child {
+  margin-inline-end: var(--msui-control-inset);
+}
+
+/* Edit and remove: shown on hover, while the item is open, or focused. */
+.itemAction {
+  flex: none;
+  opacity: 0;
+
+  &[aria-expanded="true"] {
+    background: var(--msui-control-active);
+  }
+
+  .itemRow:hover > &,
+  &:focus-visible,
+  [data-open] > .itemRow > & {
+    opacity: 1;
+  }
+}
+
+/* A changed row's mark (Use default): a small dot after its label, in the accent; pressed, it puts the row back. */
+.changedMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--msui-space-3);
+  height: var(--msui-space-3);
+  margin: 0 0 0 var(--msui-space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    width: var(--msui-space-1);
+    height: var(--msui-space-1);
+    border-radius: 50%;
+    background: var(--msui-accent);
+  }
+
+  &:hover::before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+  }
+}
+
+/* Why the whole form is disabled: a line at its top. */
+.formNote {
+  grid-column: 1 / -1;
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A group opened as a page: its way back, its title, then its rows from the first level. */
+.page {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.page > * {
+  grid-column: 1 / -1;
+}
+
+.pageTitle {
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text);
+  font-weight: var(--msui-weight-strong);
+}

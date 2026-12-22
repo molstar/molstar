@@ -13,7 +13,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { ActionToolbar, passFocus } from '@molstar/ui/components/button/button';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Select, type SelectOption } from '@molstar/ui/components/select/select';
 import { Show } from '@molstar/ui/dom';
 import { ViewEmpty } from '@molstar/ui/components/view/blocks';

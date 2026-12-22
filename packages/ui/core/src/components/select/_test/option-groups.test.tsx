@@ -15,8 +15,8 @@ import { flush, render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { state } from '../../../state.js';
 import { showPopovers } from '../../../testing/popovers.js';
-import { fieldNamed } from '../../params/_test/named.js';
-import { ParamsForm } from '../../params/params-form.js';
+import { fieldNamed } from '../../../forms/params/_test/named.js';
+import { ParamsForm } from '../../../forms/params/params-form.js';
 import { OptionList, SearchFrom, Select, type SelectOption } from '../select.js';
 
 // Options with groups (Mol*'s categories): the ungrouped first, then each group a fold, the current option's open; the

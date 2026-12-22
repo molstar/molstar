@@ -14,7 +14,7 @@ import { ParamsFormModel } from '../../../forms/params-form.js';
 import { state } from '../../../state.js';
 import { ActionFooter } from '../../action-footer/action-footer.js';
 import { Button } from '../../button/button.js';
-import { ParamsForm } from '../../params/params-form.js';
+import { ParamsForm } from '../../../forms/params/params-form.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Expandable, ExpandableList } from '../expandable.js';
 

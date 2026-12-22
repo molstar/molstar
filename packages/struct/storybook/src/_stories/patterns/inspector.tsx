@@ -22,7 +22,7 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import { sigmaOf, type LevelUnit, levelText } from '@molstar/struct-viewer/parts/iso-level/units';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { IsoLevelControl } from '@molstar/struct-viewer/parts/iso-level/iso-level';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { ColorTile, Swatches } from '@molstar/ui/components/swatches/swatches';

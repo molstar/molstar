@@ -14,7 +14,7 @@ import { ActionFooter } from '../../components/action-footer/action-footer.js';
 import { Button } from '../../components/button/button.js';
 import { Expandable, ExpandableList } from '../../components/expandable/expandable.js';
 import { Icon } from '../../components/icon/icon.js';
-import { ParamsForm } from '../../components/params/params-form.js';
+import { ParamsForm } from '../../forms/params/params-form.js';
 import { SkeletonRows } from '../../components/skeleton/skeleton.js';
 import { TextInput } from '../../components/text-input/text-input.js';
 import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';

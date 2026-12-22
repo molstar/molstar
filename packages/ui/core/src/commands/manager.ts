@@ -9,7 +9,7 @@
 // `group.ts`.
 
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
-import { argsFor } from '../forms/flat-fields.js';
+import { argsFor } from './flat-fields.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
 import { KeyContexts } from './contexts.js';
 import { CommandInvocation } from './invocation.js';

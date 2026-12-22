@@ -18,6 +18,51 @@
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
     },
+    "./commands/command-button": {
+      "molstar-src": "./src/commands/command-button.tsx",
+      "types": "./lib/commands/command-button.d.ts",
+      "import": "./lib/commands/command-button.js"
+    },
+    "./commands/command-menu/choices": {
+      "molstar-src": "./src/commands/command-menu/choices.tsx",
+      "types": "./lib/commands/command-menu/choices.d.ts",
+      "import": "./lib/commands/command-menu/choices.js"
+    },
+    "./commands/command-menu/command-menu": {
+      "molstar-src": "./src/commands/command-menu/command-menu.tsx",
+      "types": "./lib/commands/command-menu/command-menu.d.ts",
+      "import": "./lib/commands/command-menu/command-menu.js"
+    },
+    "./commands/command-menu/footer": {
+      "molstar-src": "./src/commands/command-menu/footer.tsx",
+      "types": "./lib/commands/command-menu/footer.d.ts",
+      "import": "./lib/commands/command-menu/footer.js"
+    },
+    "./commands/command-menu/list": {
+      "molstar-src": "./src/commands/command-menu/list.tsx",
+      "types": "./lib/commands/command-menu/list.d.ts",
+      "import": "./lib/commands/command-menu/list.js"
+    },
+    "./commands/command-menu/options-fold": {
+      "molstar-src": "./src/commands/command-menu/options-fold.tsx",
+      "types": "./lib/commands/command-menu/options-fold.d.ts",
+      "import": "./lib/commands/command-menu/options-fold.js"
+    },
+    "./commands/command-menu/rows": {
+      "molstar-src": "./src/commands/command-menu/rows.tsx",
+      "types": "./lib/commands/command-menu/rows.d.ts",
+      "import": "./lib/commands/command-menu/rows.js"
+    },
+    "./commands/command-menu/sentence": {
+      "molstar-src": "./src/commands/command-menu/sentence.tsx",
+      "types": "./lib/commands/command-menu/sentence.d.ts",
+      "import": "./lib/commands/command-menu/sentence.js"
+    },
+    "./commands/command-menu/sentence-mode": {
+      "molstar-src": "./src/commands/command-menu/sentence-mode.tsx",
+      "types": "./lib/commands/command-menu/sentence-mode.d.ts",
+      "import": "./lib/commands/command-menu/sentence-mode.js"
+    },
     "./commands/help-view": {
       "molstar-src": "./src/commands/help-view.tsx",
       "types": "./lib/commands/help-view.d.ts",
@@ -43,11 +88,6 @@
       "types": "./lib/components/button/button.d.ts",
       "import": "./lib/components/button/button.js"
     },
-    "./components/button/command-button": {
-      "molstar-src": "./src/components/button/command-button.tsx",
-      "types": "./lib/components/button/command-button.d.ts",
-      "import": "./lib/components/button/command-button.js"
-    },
     "./components/caption/caption": {
       "molstar-src": "./src/components/caption/caption.tsx",
       "types": "./lib/components/caption/caption.d.ts",
@@ -62,46 +102,6 @@
       "molstar-src": "./src/components/color/color-picker.tsx",
       "types": "./lib/components/color/color-picker.d.ts",
       "import": "./lib/components/color/color-picker.js"
-    },
-    "./components/command-menu/choices": {
-      "molstar-src": "./src/components/command-menu/choices.tsx",
-      "types": "./lib/components/command-menu/choices.d.ts",
-      "import": "./lib/components/command-menu/choices.js"
-    },
-    "./components/command-menu/command-menu": {
-      "molstar-src": "./src/components/command-menu/command-menu.tsx",
-      "types": "./lib/components/command-menu/command-menu.d.ts",
-      "import": "./lib/components/command-menu/command-menu.js"
-    },
-    "./components/command-menu/footer": {
-      "molstar-src": "./src/components/command-menu/footer.tsx",
-      "types": "./lib/components/command-menu/footer.d.ts",
-      "import": "./lib/components/command-menu/footer.js"
-    },
-    "./components/command-menu/list": {
-      "molstar-src": "./src/components/command-menu/list.tsx",
-      "types": "./lib/components/command-menu/list.d.ts",
-      "import": "./lib/components/command-menu/list.js"
-    },
-    "./components/command-menu/options-fold": {
-      "molstar-src": "./src/components/command-menu/options-fold.tsx",
-      "types": "./lib/components/command-menu/options-fold.d.ts",
-      "import": "./lib/components/command-menu/options-fold.js"
-    },
-    "./components/command-menu/rows": {
-      "molstar-src": "./src/components/command-menu/rows.tsx",
-      "types": "./lib/components/command-menu/rows.d.ts",
-      "import": "./lib/components/command-menu/rows.js"
-    },
-    "./components/command-menu/sentence": {
-      "molstar-src": "./src/components/command-menu/sentence.tsx",
-      "types": "./lib/components/command-menu/sentence.d.ts",
-      "import": "./lib/components/command-menu/sentence.js"
-    },
-    "./components/command-menu/sentence-mode": {
-      "molstar-src": "./src/components/command-menu/sentence-mode.tsx",
-      "types": "./lib/components/command-menu/sentence-mode.d.ts",
-      "import": "./lib/components/command-menu/sentence-mode.js"
     },
     "./components/context-menu/context-menu": {
       "molstar-src": "./src/components/context-menu/context-menu.tsx",
@@ -122,6 +122,21 @@
       "molstar-src": "./src/components/expandable/expandable.tsx",
       "types": "./lib/components/expandable/expandable.d.ts",
       "import": "./lib/components/expandable/expandable.js"
+    },
+    "./components/field/number-field": {
+      "molstar-src": "./src/components/field/number-field.tsx",
+      "types": "./lib/components/field/number-field.d.ts",
+      "import": "./lib/components/field/number-field.js"
+    },
+    "./components/field/number-input": {
+      "molstar-src": "./src/components/field/number-input.tsx",
+      "types": "./lib/components/field/number-input.d.ts",
+      "import": "./lib/components/field/number-input.js"
+    },
+    "./components/field/row": {
+      "molstar-src": "./src/components/field/row.tsx",
+      "types": "./lib/components/field/row.d.ts",
+      "import": "./lib/components/field/row.js"
     },
     "./components/file-drop/file-drop": {
       "molstar-src": "./src/components/file-drop/file-drop.tsx",
@@ -147,36 +162,6 @@
       "molstar-src": "./src/components/meter/meter.tsx",
       "types": "./lib/components/meter/meter.d.ts",
       "import": "./lib/components/meter/meter.js"
-    },
-    "./components/params/extra-controls": {
-      "molstar-src": "./src/components/params/extra-controls.tsx",
-      "types": "./lib/components/params/extra-controls.d.ts",
-      "import": "./lib/components/params/extra-controls.js"
-    },
-    "./components/params/help": {
-      "molstar-src": "./src/components/params/help.tsx",
-      "types": "./lib/components/params/help.d.ts",
-      "import": "./lib/components/params/help.js"
-    },
-    "./components/params/number-field": {
-      "molstar-src": "./src/components/params/number-field.tsx",
-      "types": "./lib/components/params/number-field.d.ts",
-      "import": "./lib/components/params/number-field.js"
-    },
-    "./components/params/number-input": {
-      "molstar-src": "./src/components/params/number-input.tsx",
-      "types": "./lib/components/params/number-input.d.ts",
-      "import": "./lib/components/params/number-input.js"
-    },
-    "./components/params/params-form": {
-      "molstar-src": "./src/components/params/params-form.tsx",
-      "types": "./lib/components/params/params-form.d.ts",
-      "import": "./lib/components/params/params-form.js"
-    },
-    "./components/params/presets": {
-      "molstar-src": "./src/components/params/presets.tsx",
-      "types": "./lib/components/params/presets.d.ts",
-      "import": "./lib/components/params/presets.js"
     },
     "./components/playback/playback": {
       "molstar-src": "./src/components/playback/playback.tsx",
@@ -318,6 +303,26 @@
       "types": "./lib/dom/index.d.ts",
       "import": "./lib/dom/index.js"
     },
+    "./forms/params/extra-controls": {
+      "molstar-src": "./src/forms/params/extra-controls.tsx",
+      "types": "./lib/forms/params/extra-controls.d.ts",
+      "import": "./lib/forms/params/extra-controls.js"
+    },
+    "./forms/params/help": {
+      "molstar-src": "./src/forms/params/help.tsx",
+      "types": "./lib/forms/params/help.d.ts",
+      "import": "./lib/forms/params/help.js"
+    },
+    "./forms/params/params-form": {
+      "molstar-src": "./src/forms/params/params-form.tsx",
+      "types": "./lib/forms/params/params-form.d.ts",
+      "import": "./lib/forms/params/params-form.js"
+    },
+    "./forms/params/presets": {
+      "molstar-src": "./src/forms/params/presets.tsx",
+      "types": "./lib/forms/params/presets.d.ts",
+      "import": "./lib/forms/params/presets.js"
+    },
     "./history/history-view": {
       "molstar-src": "./src/history/history-view.tsx",
       "types": "./lib/history/history-view.d.ts",
@@ -408,6 +413,9 @@
     "./_test/*": null,
     "./commands/_stories/*": null,
     "./commands/_test/*": null,
+    "./commands/command-menu/_stories/*": null,
+    "./commands/command-menu/_test/*": null,
+    "./commands/command-menu/find-mode": null,
     "./components/action-footer/_stories/*": null,
     "./components/action-footer/_test/*": null,
     "./components/breadcrumb/_stories/*": null,
@@ -420,9 +428,6 @@
     "./components/choices/_test/*": null,
     "./components/color/_stories/*": null,
     "./components/color/_test/*": null,
-    "./components/command-menu/_stories/*": null,
-    "./components/command-menu/_test/*": null,
-    "./components/command-menu/find-mode": null,
     "./components/context-menu/_stories/*": null,
     "./components/context-menu/_test/*": null,
     "./components/context-menu/menu-level": null,
@@ -430,6 +435,7 @@
     "./components/cut-text/_stories/*": null,
     "./components/expandable/_stories/*": null,
     "./components/expandable/_test/*": null,
+    "./components/field/_test/*": null,
     "./components/histogram/_stories/*": null,
     "./components/histogram/_test/*": null,
     "./components/hover-label/_stories/*": null,
@@ -443,16 +449,6 @@
     "./components/meter/_stories/*": null,
     "./components/meter/_test/*": null,
     "./components/paint/_test/*": null,
-    "./components/params/_stories/*": null,
-    "./components/params/_test/*": null,
-    "./components/params/multi-select-dialog": null,
-    "./components/params/params-changed": null,
-    "./components/params/params-fields": null,
-    "./components/params/params-folds": null,
-    "./components/params/params-list": null,
-    "./components/params/params-place": null,
-    "./components/params/params-row-wrap": null,
-    "./components/params/params-rows": null,
     "./components/playback/_stories/*": null,
     "./components/playback/_test/*": null,
     "./components/playback/step-list": null,
@@ -495,6 +491,16 @@
     "./dom/_test/*": null,
     "./elements/_test/*": null,
     "./forms/_test/*": null,
+    "./forms/params/_stories/*": null,
+    "./forms/params/_test/*": null,
+    "./forms/params/multi-select-dialog": null,
+    "./forms/params/params-changed": null,
+    "./forms/params/params-fields": null,
+    "./forms/params/params-folds": null,
+    "./forms/params/params-list": null,
+    "./forms/params/params-place": null,
+    "./forms/params/params-row-wrap": null,
+    "./forms/params/params-rows": null,
     "./history/_stories/*": null,
     "./history/_test/*": null,
     "./keys/_test/*": null,

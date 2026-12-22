@@ -13,8 +13,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { Row } from '@molstar/ui/components/params/extra-controls';
-import { FormGroup } from '@molstar/ui/components/params/params-form';
+import { FormGroup, Row } from '@molstar/ui/components/field/row';
 import { Select } from '@molstar/ui/components/select/select';
 import { domView, Match, Switch } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';

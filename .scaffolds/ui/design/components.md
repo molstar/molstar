@@ -245,6 +245,6 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C23 small parts | legend › 1. Entries › Counts |
 | C24 a history step for a change made | history › Record |
 | C25 a command's values as rows | commands › 5.6 Find › Values as rows |
-| C26 a form row that wraps | params › 2. A row's control › A row that wraps |
+| C26 a form row that wraps | field › 1. A row › A row that wraps |
 | C28 a tree filtered | tree › 1. The tree › A tree filtered |
 | C27 menus under a scaled root | styles › 10. Shared patterns › Menus under a scaled root |

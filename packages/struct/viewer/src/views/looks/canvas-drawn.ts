@@ -11,7 +11,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { HostHelp } from '@molstar/ui/components/params/help';
+import type { HostHelp } from '@molstar/ui/forms/params/help';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { CanvasDrawn } from '@molstar/struct-plugin/features/canvas/model';
 import { LookEffectIds } from '@molstar/struct-plugin/features/canvas/look';

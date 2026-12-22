@@ -10,7 +10,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { KeyChord } from '../keys/keys.js';
 import type { IconName } from '../components/icon/icon.js';
-import type { FieldHint, FieldValue, FieldValues } from '../forms/flat-fields.js';
+import type { FieldHint, FieldValue, FieldValues } from './flat-fields.js';
 
 /** A command's inline argument values by param name; primitive, as inline fields hold them. */
 export type CommandValue = FieldValue;
