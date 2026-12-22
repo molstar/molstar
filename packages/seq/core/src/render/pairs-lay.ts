@@ -54,6 +54,10 @@ export class PairDatum implements ThemeDatum {
   k = 0;
   key: string | number = 0;
   constructor(readonly data: PairsData) {}
+  /** Ids are text here; a pair with none is keyed by its row's number. */
+  get textIds() {
+    return typeof this.key === 'string';
+  }
   set(k: number): this {
     const d = this.data;
     this.k = k;

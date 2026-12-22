@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { keyFits, operandFits } from '@molstar/seq-core/theme/ids';
+import { idFits, operandFits } from '@molstar/seq-core/theme/ids';
 
 // A layer's data filter read row by row (_spec/themes-and-queries.md "Themes", Filters): the query's form after its annotation,
 // as the query sublanguage evaluates it on items (`item` by `:id` or a field, `except`, `intersect`, `merge`), compiled once a
@@ -14,6 +14,8 @@ import { keyFits, operandFits } from '@molstar/seq-core/theme/ids';
 /** A row as a filter reads it: its element key and a field's value. */
 export interface FilterRow {
   readonly key: string | number;
+  /** Its list's ids are all text: an integer finds one by its digits (`idFits`). */
+  readonly textIds?: boolean;
   field(name: string): string | number | undefined;
 }
 
@@ -28,10 +30,10 @@ export function compileRowFilter(form: Node): RowFilter | undefined {
     case 'item': {
       if (!Object.keys(params).length) return undefined;
       const { id, ...fields } = params;
-      const key = id === undefined ? undefined : keyFits(id);
+      const key = id === undefined ? undefined : idFits(id);
       const fits = Object.keys(fields).map((k) => [k, operandFits(fields[k])] as const);
       return (row) => {
-        if (key && !key(row.key)) return false;
+        if (key && !key(row.key, row.textIds)) return false;
         for (const [k, f] of fits) if (!f(row.field(k))) return false;
         return true;
       };

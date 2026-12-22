@@ -112,9 +112,10 @@ Part of the specification indexed in [README.md](README.md).
   `summary`) stay written out. Why: a form written out in each routine was the size of both files twice over (about 5 kB
   in a bundle), and a column added to one routine and not another a silent bug. **A pair's identity** is its `row`, else
   its `id` (never `.` or empty), with both ends' systems and starts.
-- **A row's identity** is its `id`, else its `row`: a range over a tile's edge is in each tile it touches, with its own
-  start, and readers dedupe by identity and start; rows of one id with other starts are pieces of one item (the exons of
-  a transcript, read in different tiles).
+- **A row's identity** is its `id`, else its `row` (`rowKey`, the one reader; in a list that has ids, a row without one
+  is `#<row>`, so it is never the item whose id is that number): a range over a tile's edge is in each tile it touches,
+  with its own start, and readers dedupe by identity and start; rows of one id with other starts are pieces of one item
+  (the exons of a transcript, read in different tiles).
 - `checkTables` checks forms, column types and equal lengths. `checkAnswer(answer, request)` checks an answer against
   its request: a record, a known failure with an issue, nodes with string keys, only the shapes asked, each table within
   the region, ranges with `start ≤ end` and strands −1, 0, 1, codes within their alphabet, at most `maxRows` rows.
@@ -177,9 +178,17 @@ Part of the specification indexed in [README.md](README.md).
   the one rule) and a word property; the checks say no mismatch there. So `5` and `"5"` both find the 5 of a field that
   is text for one long id in it. Text against a number field, a fraction against text, and another spelling (`05`) do
   not match; a number past 2^53 − 1 with an exponent is no integer (it may be an id rounded); an integer property
-  refuses a long one. An element's key (`:id`) is an identity, no field (`keyFits`): 1 and `"1"` are two elements, a
-  long id is met by its digits. Labels and messages show the digits. Why: whether a column is text depends on its other
-  rows, which an operand's author does not see.
+  refuses a long one. Labels and messages show the digits. Why: whether a column is text depends on its other rows,
+  which an operand's author does not see.
+- **A key is its own id as written**, whatever its column became (`rowKey`, `data/row-key.ts`): 7 is the number 7, also
+  beside a long id, a long id its digits, `"7"` text. A list's `id` column is text, so `idNumber` marks the ids written
+  as numbers: records in JSON or MessagePack and tables set it, and it goes through files, cuts and joins. A number past
+  2^53 − 1 is not marked (it may be an id rounded).
+- **An element's key (`:id`) is an identity**, no field (`keyFits`): 1 and `"1"` are two elements, a long id is met by
+  its digits. **In a list whose ids are all text** (no `idNumber`: text formats, `seq` data without it, a category
+  column, a spec's inline rows, whose language takes text ids only) no key is a number, and an integer meets one by its
+  digits, in a filter, a query and an item's coding system (`idFits`, `Overlay.system`). Why: such a source no longer
+  says whether 7 was a number, and an id asked for and not found gives no message. Text never meets a number's key.
 - **Ordered exactly** (`orderValue`, compared with `<`): values that read as numbers order by value, long ids among them
   as bigints; a row column that holds one shows text, never a number.
 - **A column holding one is text**, its short ids too (`isLongId`), so no reader takes it for numbers to color by value,

@@ -1175,6 +1175,8 @@ export function queryAnnotation(
     address: e.address,
     target: e.target,
     fields: e.fields,
+    // inline ids are text (the language's); a row with none is keyed by its number
+    ...(typeof e.items?.[0]?.key === 'string' ? { textIds: true } : {}),
     items(over?: Location): ItemsRead {
       const part = over && partOf(over, e.target);
       // a location on none of its system asks nothing of it (no pending on another system)
@@ -1231,6 +1233,7 @@ export function pairsQueryAnnotation(
     address: e.address,
     target: a,
     fields: e.fields,
+    ...(typeof e.pairs?.keys[0] === 'string' ? { textIds: true } : {}),
     // its ends' systems, read by the query forms (internal: `QueryAnnotation` names no such field)
     systems: units ?? (b === a ? [a] : [a, b]),
     items(over?: Location): ItemsRead {

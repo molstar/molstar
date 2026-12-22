@@ -18,6 +18,10 @@ import { mappedPieces, type RangesPrep } from './ranges-lay.js';
 /** A filter's row over an inline item: its key and its fields (`base`, the track's own rows). */
 class ItemRow {
   key: string | number = '';
+  /** Inline ids are text; a row with none is keyed by its number. */
+  get textIds() {
+    return typeof this.key === 'string';
+  }
   item: QueryItem | undefined;
   field(name: string): string | number | undefined {
     const v = this.item?.fields?.[name];

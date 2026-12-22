@@ -8,6 +8,7 @@ import { CategoryColumn, isColumn, type Value } from '@molstar/core/repr/tree';
 import { type MarkdownInline, markdownInlineText, parseMarkdownInline } from '@molstar/core/util/markdown';
 import type { RangesList } from '@molstar/seq-core/data';
 import { type IntervalIndex, intervalIndex, meetingInto } from '@molstar/seq-core/data/intervals';
+import { rowKey } from '@molstar/seq-core/data/row-key';
 import { DefaultSpecBounds, type TooltipSchema } from '@molstar/seq-core/lang';
 import { type Location, rangesLocation } from '@molstar/seq-core/query';
 import type { StaticModel } from '@molstar/seq-core/resolve';
@@ -591,11 +592,6 @@ function cleanTree(nodes: readonly MarkdownInline[]): MarkdownInline[] {
 }
 
 // ---- reading rows ----
-
-/** A list row's identity: its id, else its row number. */
-function rowKey(t: RangesList, i: number): string | number | undefined {
-  return t.id ? (t.id.get(i) ?? undefined) : t.row?.[i];
-}
 
 /** A field of a list row as text: a named column, else `start`, `end`, `id`; undefined when it has none. */
 function listField(t: RangesList, i: number, name: string): string | undefined {

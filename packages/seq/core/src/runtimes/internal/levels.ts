@@ -5,6 +5,7 @@
  */
 
 import type { RangesDensity, RangesList, RegionRequest } from '../../data/protocol.js';
+import { rowKey } from '../../data/row-key.js';
 
 // The levels of a tab-line source read by region (_spec/data.md "Data", Genome runtimes' internals: levels): listed
 // per source from its index's bytes (a level only when every tile of it on every system fits `maxRegionBytes`, the cost
@@ -95,8 +96,6 @@ export function densityOf(
     diff[a - lo]++;
     diff[b - lo + 1]--;
   };
-  const ids = list.id;
-  const rows = list.row;
   const is = list.itemStart;
   const ie = list.itemEnd;
   // an identity seen twice (pieces of one item): its hull, counted once after the pass
@@ -109,8 +108,7 @@ export function densityOf(
       add(s, e);
       continue;
     }
-    const id = ids?.get(i);
-    const key: string | number | undefined = id !== null && id !== undefined ? id : rows ? rows[i] : undefined;
+    const key = rowKey(list, i);
     if (key === undefined) {
       add(s, e);
       continue;

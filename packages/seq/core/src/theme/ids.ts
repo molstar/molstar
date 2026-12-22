@@ -51,6 +51,16 @@ export function keyFits(v: unknown): (x: string | number) => boolean {
   return (x) => x === held;
 }
 
+/**
+ * How an operand meets the key of a list's row: as an identity (`keyFits`); in a list whose ids are all text
+ * (`textIds`), where no key is a number, an integer also by its digits, as in a field (_spec/data.md "Data", Long integers).
+ */
+export function idFits(v: unknown): (key: string | number, textIds: boolean | undefined) => boolean {
+  const key = keyFits(v);
+  const text = operandFits(v);
+  return (x, textIds) => (textIds ? text(x) : key(x));
+}
+
 /** Whether a field's value is of a kind an atom is compared with (its own, or text for an integer) and is another one. */
 export function operandDiffers(v: unknown): (x: unknown) => boolean {
   const fits = operandFits(v);

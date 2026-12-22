@@ -7,6 +7,7 @@
 import { CategoryColumn, issueOf } from '@molstar/core/repr/tree';
 import { RenderIssues } from './issues.js';
 import type { FieldColumn, DataEntry, RangesDensity, RangesList } from '@molstar/seq-core/data';
+import { hasTextIds, rowKey } from '@molstar/seq-core/data/row-key';
 import { type QueryItem, rangesLocation } from '@molstar/seq-core/query';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { axisBreaks, breakHolding, type ResolvedLayer } from '@molstar/seq-core/view';
@@ -105,6 +106,7 @@ function textAt(c: FieldColumn | undefined, i: number): string | undefined {
 /** A row as the filter reads it: its key and its table's fields, a column looked up once a table. */
 class TableRow implements FilterRow {
   key: string | number = '';
+  textIds = false;
   i = 0;
   private fields: RangesList['fields'];
   private readonly cols = new Map<string, FieldColumn | undefined>();
@@ -159,11 +161,13 @@ export function collectItems(
     let col: FieldColumn | undefined;
     for (let f = 0; f < fields.length && !col; f++) col = fieldOf(t.fields, fields[f]);
     const labels = fieldOf(t.fields, 'label');
-    if (filter || base) filterRow.bind(t.fields);
+    if (filter || base) {
+      filterRow.bind(t.fields);
+      filterRow.textIds = hasTextIds(t);
+    }
     for (let i = 0; i < t.start.length; i++) {
       const id = t.id?.get(i);
-      const key: string | number =
-        id !== null && id !== undefined ? id : t.row ? t.row[i] : `${e.region.level}/${e.region.tile}:${i}`;
+      const key = rowKey(t, i) ?? `${e.region.level}/${e.region.tile}:${i}`;
       if (earlier.get(key)?.includes(t.start[i])) continue;
       if (filter || base) {
         filterRow.key = key;
