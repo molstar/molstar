@@ -248,11 +248,13 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 
 ### 4.3 Query
 
-`query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases; equal
-whole scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias
-followed by more text: that command with the rest as its `tail`; the longest alias, one that can run first; none while
-the text is still the start of a title or alias). A preset is listed only when the text says more than the command
-alone. A blocked direct match lists what the whole text matches after it.
+`query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases, by
+how well the text's words fit: whole words, then words' starts, then letters together, then scattered ones, a letter
+score only within one of these, so a title with the word comes before one with its letters here and there; equal whole
+scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias followed
+by more text: that command with the rest as its `tail`; the longest alias, one that can run first; none while the text
+is still the start of a title or alias). A preset is listed only when the text says more than the command alone. A
+blocked direct match lists what the whole text matches after it.
 
 - **Priority** (`priority?(ctx)`, `manager.priority(command)`): how much a command matters now, read from the context;
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on

@@ -7,23 +7,83 @@
 // The UI's text matching: fuzzy matching (commands §4.3: command titles, aliases, presets and a field's choices), and a
 // search's words (styles §8: a form's search, Help's over keys). No imports: every layer reads it.
 
-/** Subsequence match, case-insensitive: letters in order; start, word-start and contiguous hits score more. */
-export function fuzzyScore(text: string, query: string): number | undefined {
+/** How well a word of the query fits the text: a whole word of it, a word's start, letters together, scattered ones. */
+const Whole = 3;
+const Start = 2;
+const Together = 1;
+const Scattered = 0;
+/** A tier's worth: more than the letters of any query score. */
+const Tier = 1000;
+
+const Letter = /[\p{L}\p{N}]/u;
+/** Whether a word may start or end between `t[i - 1]` and `t[i]`. */
+const edge = (t: string, i: number) => i <= 0 || i >= t.length || !Letter.test(t[i - 1]) || !Letter.test(t[i]);
+
+/**
+ * The first place at or after `from` where `word` fits `t` at least as well as `tier`; -1 none. One letter is whole at
+ * any word's start: typed first, it is the start of a word, not the article "a".
+ */
+function placeOf(t: string, word: string, from: number, tier: number): number {
+  for (let i = t.indexOf(word, from); i >= 0; i = t.indexOf(word, i + 1)) {
+    if (tier === Together || (edge(t, i) && (tier === Start || word.length === 1 || edge(t, i + word.length))))
+      return i;
+  }
+  return -1;
+}
+
+/** Every word's letters, each word at its first place after the one before, all of `tier` or better; none if one has none. */
+function placeAll(t: string, words: readonly string[], tier: number): number[] | undefined {
+  const at: number[] = [];
+  let from = 0;
+  for (const word of words) {
+    const i = placeOf(t, word, from, tier);
+    if (i < 0) return undefined;
+    // the space between two words side by side is the match's too
+    if (at.length && i === from + 1 && t[from] === ' ') at.push(from);
+    for (let k = 0; k < word.length; k++) at.push(i + k);
+    from = i + word.length;
+  }
+  return at;
+}
+
+/**
+ * Where the query's letters are in the text, in order, and how well they fit (the tier of its worst word): each word
+ * whole where every one is, else each at a word's start, else each together, else the letters one by one (the first
+ * that fit). None where they are not all there in order.
+ */
+function matchOf(text: string, query: string): { at: number[]; tier: number } | undefined {
   const t = text.toLowerCase();
   const q = query.toLowerCase().trim();
-  if (!q) return 0;
-  let score = 0;
-  let j = 0;
+  const at: number[] = [];
+  for (let i = 0; i < t.length && at.length < q.length; i++) if (t[i] === q[at.length]) at.push(i);
+  if (at.length < q.length) return undefined;
+  if (!q) return { at, tier: Scattered };
+  const words = q.split(/\s+/);
+  for (let tier = Whole; tier > Scattered; tier--) {
+    const placed = placeAll(t, words, tier);
+    if (placed) return { at: placed, tier };
+  }
+  return { at, tier: Scattered };
+}
+
+/**
+ * Subsequence match, case-insensitive: letters in order, more the better the query's words fit the text (`matchOf`'s
+ * tiers: a whole word before a word's start, before letters together, before scattered ones, whatever their letters
+ * score); within a tier start, word-start and contiguous hits score more, a shorter text a little.
+ */
+export function fuzzyScore(text: string, query: string): number | undefined {
+  const m = matchOf(text, query);
+  if (!m) return undefined;
+  if (!m.at.length) return 0;
+  let score = m.tier * Tier;
   let last = -2;
-  for (let i = 0; i < t.length && j < q.length; i++) {
-    if (t[i] !== q[j]) continue;
+  for (const i of m.at) {
     score += i === last + 1 ? 3 : 1;
     if (i === 0) score += 4;
-    else if (/[\s._:-]/.test(t[i - 1] as string)) score += 2;
+    else if (/[\s._:-]/.test(text[i - 1])) score += 2;
     last = i;
-    j++;
   }
-  return j === q.length ? score - t.length * 0.01 : undefined;
+  return score - text.length * 0.01;
 }
 
 /** Items that match a query, best first; all of them, in order, for an empty query. */
@@ -36,18 +96,9 @@ export function rankBy<T>(items: readonly T[], query: string, text: (item: T) =>
     .map((x) => x.item);
 }
 
-/** Where `fuzzyScore` found the query's letters in the text (the same greedy pass), for highlighting; empty if none. */
+/** Where `fuzzyScore` found the query's letters in the text, for highlighting; empty if none. */
 export function matchPositions(text: string, query: string): number[] {
-  const t = text.toLowerCase();
-  const q = query.toLowerCase().trim();
-  const at: number[] = [];
-  let j = 0;
-  for (let i = 0; i < t.length && j < q.length; i++) {
-    if (t[i] !== q[j]) continue;
-    at.push(i);
-    j++;
-  }
-  return j === q.length ? at : [];
+  return matchOf(text, query)?.at ?? [];
 }
 
 /**

@@ -180,7 +180,7 @@ function ranked<Ctx>(all: readonly CommandDefinition<Ctx>[], q: string, source: 
         hits.push({ c, p, s: Math.max(own, both) });
     }
   }
-  // Better matches first by whole points (a title that starts with the text, a word that does, then looser ones); equal
+  // Better matches first by whole points (whole words, words' starts, letters together, scattered ones: `fuzzyScore`); equal
   // ones by their title before an alias, then by priority (what matters now first), then keep their category together,
   // in the order categories were registered, then go by title.
   const categories = new Map<string, number>();
