@@ -42,8 +42,7 @@
 - On the base too: in Struct\*'s command menu "spacefill" finds nothing, and "cartoon" lists "Clear the focus" and other
   scattered letters under its one true match. Done when: a representation's name finds its command, and scattered letters do not
   follow a whole word (CMD, FIND).
-- **failure**, of this work: Seq\*'s `test:perf` fails 3 of 264 (a pan of p53 39 kB a step on the base, 64 now; the rail hovered 0,
-  now 16 B); the merge checks do not run it. Done when: the commit is named, the numbers are the base's, and what the last
+- **failure**, of this work: Seq\*'s `test:perf` fails 3 of 264 (a pan of p53 on its gene 63.0 kB a step on the base, 64.5 now, bound 64; the rail hovered 0, now 16 B); the merge checks do not run it. Done when: the commit is named, the numbers are the base's, and what the last
   Seq\* lanes run includes it (SEQALLOC).
 
 ## Questions for the next gate
