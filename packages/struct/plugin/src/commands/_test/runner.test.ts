@@ -213,6 +213,18 @@ describe('the runner', () => {
       await slow.commands.run('history.undo');
       slow.log.model.flush();
       expect(slow.log.entries.value.map((e) => e.code)).toContain('struct.history.slow-step');
+      // each names its own step: the one undone, the one put back (an equal line is counted), the run that failed
+      await slow.commands.run('test.add', { label: 'a' });
+      await slow.commands.run('history.undo');
+      await slow.commands.run('history.redo');
+      await slow.commands.run('test.fail', { label: 'x' });
+      slow.log.model.flush();
+      const said = slow.log.entries.value.filter((e) => e.code === 'struct.history.slow-step');
+      expect(said.map((e) => [/"(.*)"/.exec(e.text)?.[1], e.count ?? 1])).toEqual([
+        ['Bump the counter', 1],
+        ['Add a group', 2],
+        ['Add a group, then fail', 1],
+      ]);
     } finally {
       slow.dispose();
     }

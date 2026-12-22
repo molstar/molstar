@@ -5,11 +5,11 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { Node } from '@molstar/core/repr/tree';
-import { clearScene, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import type { SavedFile } from '../../../session/index.js';
 import { CanvasPropSides, engineLook, IlluminationLook, lookOf, markTonesOf, patchLook } from '../look.js';
@@ -116,6 +116,23 @@ describe('canvas.set: the look is the document', () => {
     await p.run('history.undo');
     expect(p.models.canvas.look().value.background.color).toBe(engineLook().background.color);
     expect(p.models.canvas.look().value.outline.on).toBe(engineLook().outline.on);
+  });
+
+  it('another step undone and redone writes nothing to the canvas: the look is the one the checkpoint took', async () => {
+    const { polymer } = await load1cbs(p.engine);
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    await p.settle();
+    const look = p.models.canvas.committedLook().value;
+    const revision = p.models.canvas.revision;
+    const setProps = vi.spyOn(p.engine.canvas3d!, 'setProps');
+    await p.run('component.set-visibility', { ref: polymer, visible: false });
+    await p.run('history.undo');
+    await p.run('history.redo');
+    await p.settle();
+    expect(setProps).not.toHaveBeenCalled();
+    expect(p.models.canvas.committedLook().value).toBe(look);
+    expect(p.models.canvas.revision).toBe(revision);
   });
 
   it('an unknown section or item is invalid, naming what there is', async () => {

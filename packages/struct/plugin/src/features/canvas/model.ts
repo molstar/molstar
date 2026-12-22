@@ -67,6 +67,10 @@ interface Background {
 }
 
 interface ViewLook {
+  /**
+   * It always says whose its background is (`background.own`): what a checkpoint takes is this very look, so a restore
+   * of a look nothing changed since writes nothing to the canvas.
+   */
   readonly look: State<CanvasLook>;
   /** Committed ⊕ pending (plugin › Models › Overlay): made at the first read once the transactions are set. */
   composed?: ReadonlyState<CanvasLook>;
@@ -75,6 +79,11 @@ interface ViewLook {
   readonly shown: State<number | undefined>;
   /** A person set the look's background (any color: white chosen on purpose too). */
   readonly backgroundSet: State<boolean>;
+}
+
+/** `look` saying whose its background is: itself when it says so already. */
+function owned(look: CanvasLook, own: boolean): CanvasLook {
+  return look.background.own === own ? look : { ...look, background: { ...look.background, own } };
 }
 
 export class CanvasModel {
@@ -94,12 +103,13 @@ export class CanvasModel {
     let v = this.views.get(id);
     if (!v) {
       const first = this.views.values().next().value as ViewLook | undefined;
-      const look = first ? first.look.value : this.initial();
+      const own = first ? first.backgroundSet.value : false;
+      const look = owned(first ? first.look.value : this.initial(), own);
       v = {
         look: new State(look),
         tones: new State(markTonesOf(look)),
         shown: new State<number | undefined>(undefined),
-        backgroundSet: new State(first ? first.backgroundSet.value : false),
+        backgroundSet: new State(own),
       };
       this.views.set(id, v);
     }
@@ -265,12 +275,14 @@ export class CanvasModel {
     return this._revision;
   }
 
-  setLook(id: string | undefined, look: CanvasLook) {
+  setLook(id: string | undefined, next: CanvasLook) {
     const v = this.of(id);
+    // a look that does not say whose its background is (an engine props object's) leaves it as it was
+    const own = next.background.own ?? v.backgroundSet.value;
+    const look = owned(next, own);
     if (v.look.value === look) return;
     this._revision += 1;
-    // a look that does not say whose its background is (an engine props object's) leaves it as it was
-    if (look.background.own !== undefined) v.backgroundSet.set(look.background.own);
+    v.backgroundSet.set(own);
     v.look.set(look);
     const t = markTonesOf(look);
     if (t.primary !== v.tones.value.primary || t.secondary !== v.tones.value.secondary) v.tones.set(t);
@@ -284,19 +296,13 @@ export class CanvasModel {
   all(): Readonly<Record<string, CanvasLook>> {
     if (!this.views.size) this.of();
     const out: Record<string, CanvasLook> = {};
-    for (const [id, v] of this.views) {
-      const look = v.look.value;
-      const own = v.backgroundSet.value;
-      out[id] = look.background.own === own ? look : { ...look, background: { ...look.background, own } };
-    }
+    for (const [id, v] of this.views) out[id] = v.look.value;
     return out;
   }
 
   restore(looks: Readonly<Record<string, CanvasLook>>) {
     const standard = this.initial().background.color;
-    for (const [id, look] of Object.entries(looks)) {
-      this.setLook(id, look);
-      this.of(id).backgroundSet.set(look.background.own ?? look.background.color !== standard);
-    }
+    for (const [id, look] of Object.entries(looks))
+      this.setLook(id, owned(look, look.background.own ?? look.background.color !== standard));
   }
 }

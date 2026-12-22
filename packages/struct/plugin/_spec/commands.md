@@ -362,8 +362,8 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 - **Bounds**: `config.history.limit` steps keep their checkpoint (the history's `checkpoints`); past
   `config.history.maxCheckpointBytes` over every kept checkpoint (each estimated as the latest's size), the window
   shrinks, the oldest "Too old to undo", said once (`struct.history.checkpoints-dropped`, EC-132), and grows back when
-  it fits; no per-step budget turns undo off. An undo slower than `config.history.applyBudgetMs` is said
-  (`struct.history.slow-step`).
+  it fits; no per-step budget turns undo off. A restore slower than `config.history.applyBudgetMs` is said
+  (`struct.history.slow-step`) by the label of the step undone or redone, a failed run's by its title.
 
 ### Step labels
 
