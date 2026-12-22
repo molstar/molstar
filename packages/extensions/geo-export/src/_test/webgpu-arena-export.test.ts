@@ -65,7 +65,7 @@ async function createPlugin() {
   const plugin = await HeadlessPluginContext.create(
     { webgpu: WebGPU.module! },
     DefaultPluginSpec(),
-    { width: 16, height: 16 },
+    { width: 96, height: 96 },
     { backend: 'webgpu' },
   );
   await plugin.init();
