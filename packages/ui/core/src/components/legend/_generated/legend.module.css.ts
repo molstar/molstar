@@ -159,7 +159,7 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   }
 }
 
-.msui-legend-more, .msui-legend-eye:not([data-row-state]) {
+.msui-legend-more.msui-button-button, .msui-legend-eye:not([data-row-state]) {
   opacity: 0;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 
@@ -173,7 +173,7 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
 }
 
 .msui-legend-eye {
-  &[data-row-state] {
+  &.msui-button-button[data-row-state] {
     color: var(--msui-text-muted);
   }
 }

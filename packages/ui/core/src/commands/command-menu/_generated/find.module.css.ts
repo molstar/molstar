@@ -20,7 +20,7 @@ export const classes = {
 } as const;
 
 defineStyles('commands/command-menu/find.module.css', `@layer msui.components {
-.msui-command-menu-find-box {
+.msui-command-menu-find-box.msui-command-menu-head {
   border-bottom: 0;
 }
 
@@ -56,7 +56,7 @@ defineStyles('commands/command-menu/find.module.css', `@layer msui.components {
   flex: none;
 }
 
-.msui-command-menu-find-all {
+.msui-command-menu-find-all.msui-command-menu-row:where(:not([aria-disabled])) {
   color: var(--msui-text-muted);
 }
 

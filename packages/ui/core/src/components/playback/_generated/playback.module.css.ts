@@ -889,7 +889,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   }
 }
 
-.msui-playback-barPosition, .msui-playback-barTime {
+.msui-playback-barPosition:where(:not(.msui-button-button)), .msui-playback-barPosition.msui-button-button:where(:not(:disabled, [aria-disabled])), .msui-playback-barTime {
   min-width: 40px;
   padding-inline: var(--msui-space-1);
   color: var(--msui-text-muted);
@@ -936,7 +936,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 @container msui-playback (width < 280px) {
-  .msui-playback-barPosition, .msui-playback-barMark {
+  .msui-playback-barPosition:where(:not(.msui-button-button)), .msui-playback-barPosition.msui-button-button, .msui-playback-barMark {
     display: none;
   }
 }

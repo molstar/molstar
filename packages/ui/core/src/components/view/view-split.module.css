@@ -59,7 +59,7 @@
     outline: none;
   }
 
-  & + * {
+  & + .bottom {
     padding-top: var(--msui-space-2);
   }
 }

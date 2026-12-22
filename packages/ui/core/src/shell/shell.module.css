@@ -382,10 +382,10 @@
   gap: var(--msui-space-2);
   padding: var(--msui-space-2);
   pointer-events: none;
+}
 
-  & > * > * {
-    pointer-events: auto;
-  }
+:where(.over) > * > * {
+  pointer-events: auto;
 }
 
 .overStatus {
@@ -578,7 +578,7 @@
 }
 
 /* As the stage's pills: its ring inside its box (never cut by a column's edge), its shadow beneath. */
-.bandButton {
+.bandButton.msui-button-button:where(:not([aria-pressed])) {
   background: var(--msui-surface-raised);
   box-shadow:
     inset 0 0 0 1px var(--msui-line),

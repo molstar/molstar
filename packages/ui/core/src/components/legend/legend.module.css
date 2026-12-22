@@ -152,7 +152,7 @@
 /* The ⋯ on the entry's hover or focus (styles §8.5, a row's actions), and while its menu is open; the eye while the
    entry shows (a hidden entry's eye says so: `data-row-state`, always shown). Without hover, or with a coarse pointer,
    both always show. They keep their place (opacity only), so nothing moves. */
-.more,
+.more.msui-button-button,
 .eye:not([data-row-state]) {
   opacity: 0;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
@@ -170,7 +170,7 @@
 
 .eye {
   /* a hidden entry's eye in the muted ink: a state, not an action */
-  &[data-row-state] {
+  &.msui-button-button[data-row-state] {
     color: var(--msui-text-muted);
   }
 }

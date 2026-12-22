@@ -30,8 +30,9 @@ the pointer. Code comments cite its sections (`hover-label §1`).
 
 ## 2. The relay
 
-- **The relay** (`relayHover(from, stage)`): pointer moves over an element outside the stage (a band above it, a pane of
-  its own) drive the stage's hover label as a hover source inside it does (§1): the last move once a frame
-  (`requestFrameCallback`), dispatched on a hidden `data-msui-hover-source` it puts in the stage at the first move, the
-  leaving at once; its disposer (also its scope's, when made in one) removes the listeners, relays a leave and takes the
-  source out. Why: a band in a pane of its own is outside the stage's element, and its hover is the canvas's.
+- **The relay** (`relayHover(from, area)`): pointer moves over an element outside the label's area (a band above it, a
+  pane of its own) drive the label in `area` (the element it listens on, given) as a hover source inside it does (§1):
+  the last move once a frame (`requestFrameCallback`), dispatched on a hidden `data-msui-hover-source` it puts in the
+  area at the first move, the leaving at once; its disposer (also its scope's, when made in one) removes the listeners,
+  relays a leave and takes the source out. Why: a band in a pane of its own is outside the area's element, and its hover
+  is the canvas's.

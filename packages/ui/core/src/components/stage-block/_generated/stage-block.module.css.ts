@@ -35,7 +35,7 @@ defineStyles('components/stage-block/stage-block.module.css', `@layer msui.compo
     --msui-button-height: calc(7 * var(--msui-unit));
   }
 
-  & [role="toolbar"], & [role="toolbar"] > [role="group"] {
+  &&& [role="toolbar"], &&& [role="toolbar"] > [role="group"] {
     box-shadow: none;
     background: none;
     padding: 0;

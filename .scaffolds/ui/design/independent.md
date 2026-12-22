@@ -22,7 +22,7 @@ A module imports its own layer's folder, and the layers above it in this table; 
 
 | Layer | Folders | What |
 |---|---|---|
-| base | `keys/`, `text/`, `dom/`, `icons`, `state`, `contribution-list` | key names and chords; how a search fits a text and a name reads as a label; the DOM runtime; icon names; small helpers. No styles, no components |
+| base | `keys/`, `text/`, `dom/`, `icons`, `state`, `contribution-list`, `contribution-order` | key names and chords; how a search fits a text and a name reads as a label; the DOM runtime; icon names; small helpers. No styles, no components |
 | look | `styles/` | tokens, themes, the reset, the registry, text measured and cut, tokens for a drawing |
 | parts | `components/` | a folder a part, each alone: fields without a params model, rows and headings, floating parts, lists and how a person selects in one, a drawing's chrome |
 | models with views | `forms/`, `commands/`, `log/`, `history/`, `status/` | each a model without DOM and its views. Beside one another only: `status` and `history` read `log` and `commands`; the rest none |
@@ -33,6 +33,8 @@ A module imports its own layer's folder, and the layers above it in this table; 
 - A hand-over goes down as a prop: the form takes what draws a legend, the command menu what draws a command's options, the
   shell what a pane's menu holds. Why: an import is taken whether it is used or not.
 - `elements/`, `react/` are doors to other hosts: they import anything, and nothing imports them.
+- The order of the sheets never decides: any part may load before any other, so two sheets' rules on one element differ in
+  layer or specificity. Why: a form's labels stood a level off in an app that loaded a list first.
 - A lint rule holds the table. Why: a direction kept by review is lost in a month.
 
 ### No app inside
@@ -142,6 +144,7 @@ Written by the lanes that build it.
 |---|---|
 | Every part alone, no app inside | design-only: the package's `AGENTS.md` states the rule |
 | Layers, one way | design-only: the package's `AGENTS.md` states the rule, `scripts/workspace/ui-layers.mjs` holds the table |
+| The order of the sheets never decides | styles › 9. Delivery |
 | What a view is composed of stands without a shell | styles › 8. Shell › 8.5 Primitives |
 | A search's fit and a name as a label below every part | text › 1. Matching |
 | What is under the pointer, drawn over any drawing | hover-label › 1. The label |

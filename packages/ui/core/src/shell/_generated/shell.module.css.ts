@@ -398,10 +398,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   display: flex;
   position: absolute;
   inset: auto 0 0;
+}
 
-  & > * > * {
-    pointer-events: auto;
-  }
+:where(.msui-shell-over) > * > * {
+  pointer-events: auto;
 }
 
 .msui-shell-overStatus {
@@ -566,7 +566,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-bandButton {
+.msui-shell-bandButton.msui-button-button:where(:not([aria-pressed])) {
   background: var(--msui-surface-raised);
   box-shadow: inset 0 0 0 1px var(--msui-line),
     var(--msui-shadow-float);

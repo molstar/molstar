@@ -6,7 +6,7 @@
 
 /* The plot: its top corners the well's, its bottom on the color bar (a fill that touches, styles §6). Press on it to
    add a point there. */
-.plot {
+.plot.msui-histogram-plot {
   border-radius: var(--msui-radius-sm) var(--msui-radius-sm) 0 0;
   cursor: crosshair;
 }

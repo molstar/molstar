@@ -103,7 +103,7 @@
 }
 
 /* A row's own content (`content`): it fills the text column and shrinks with it; what is in it keeps the row's height
-   and leaves the sides to the row (a playback bar drops its own). */
+   and leaves the sides to the row, but where its own class says otherwise (`:where`: a playback bar's height and pad). */
 .rowContent {
   /* A container, so what is in it can drop its least needed parts where the column is narrow (a playback bar). */
   container: msui-row-content / inline-size;
@@ -112,13 +112,13 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
+}
 
-  & > * {
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 100%;
-    padding-inline: 0;
-  }
+:where(.rowContent) > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding-inline: 0;
 }
 
 .rowTrailing {
@@ -200,7 +200,7 @@
   }
 
   & > :where(.msui-field-form, .msui-field-group),
-  & > :where(div:not([class])) > .msui-field-form {
+  & > :where(div:not([class]) > .msui-field-form) {
     --msui-form-level: 1;
     --msui-form-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
     margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));

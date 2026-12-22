@@ -96,7 +96,7 @@
 }
 
 /* What the box holds spans the form's two columns. */
-.help > * {
+:where(.help) > * {
   grid-column: 1 / -1;
 }
 

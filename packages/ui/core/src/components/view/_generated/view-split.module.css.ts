@@ -61,7 +61,7 @@ defineStyles('components/view/view-split.module.css', `@layer msui.components {
     outline: none;
   }
 
-  & + * {
+  & + .msui-view-view-split-bottom {
     padding-top: var(--msui-space-2);
   }
 }

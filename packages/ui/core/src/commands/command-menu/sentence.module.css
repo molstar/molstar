@@ -169,7 +169,7 @@
   line-height: var(--msui-leading-sm);
 }
 
-.run {
+.run.msui-button-button {
   gap: var(--msui-space-2);
 }
 

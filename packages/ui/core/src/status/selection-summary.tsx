@@ -80,7 +80,7 @@ export interface SelectionSummaryProps {
 
 /** How the app opens the selection's menu from ⋯ (`SelectionBar`'s `onMore`). */
 export interface SelectionMoreOptions {
-  /** Above or below ⋯ (`menuSide`, else by the slot). */
+  /** Above or below ⋯ (`menuSide`; `below` by default). */
   readonly side: 'above' | 'below';
   /** Pressed from the keyboard (a key's click): the menu rings its first row. */
   readonly keyboard: boolean;

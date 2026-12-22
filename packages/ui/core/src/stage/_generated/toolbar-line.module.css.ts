@@ -133,7 +133,7 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   flex: none;
 }
 
-.msui-stage-toolbar-line-options .msui-stage-toolbar-line-more > *, .msui-stage-toolbar-line-options .msui-stage-toolbar-line-more [role="group"] {
+.msui-stage-toolbar-line-options .msui-stage-toolbar-line-more.msui-stage-toolbar-line-more.msui-stage-toolbar-line-more > *, .msui-stage-toolbar-line-options .msui-stage-toolbar-line-more.msui-stage-toolbar-line-more.msui-stage-toolbar-line-more [role="group"] {
   box-shadow: none;
   background: none;
   padding: 0;
@@ -147,7 +147,7 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   display: none;
 }
 
-.msui-stage-toolbar-line-line [role="toolbar"][aria-orientation][data-grouping="separators"][data-elevated] > [role="group"]:not([aria-label]):before {
+.msui-stage-toolbar-line-line.msui-stage-toolbar-line-line [role="toolbar"][aria-orientation][data-grouping="separators"][data-elevated] > [role="group"]:not([aria-label]):before {
   content: none;
 }
 }

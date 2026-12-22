@@ -17,7 +17,7 @@
   }
 }
 
-:is(.fold, .item) > * {
+:where(.fold, .item, .page) > * {
   grid-column: 1 / -1;
 }
 
@@ -203,7 +203,7 @@
 }
 
 /* Its end: the actions' last edge where the fields' right edge is (a control inset inside the box). */
-.itemRow > :last-child {
+.itemRow.itemRow > :last-child {
   margin-inline-end: var(--msui-control-inset);
 }
 
@@ -273,10 +273,6 @@
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
   min-width: 0;
-}
-
-.page > * {
-  grid-column: 1 / -1;
 }
 
 .pageTitle {

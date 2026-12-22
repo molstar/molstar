@@ -10,9 +10,12 @@
    --msui-label and at most half the form; every block and row down to the deepest is a subgrid of these two columns, so
    the grid sizes the label column from every label in the form, and values share one column at every level. Pure CSS:
    a label that appears (a fold opened, a choice changed) resizes it with no measuring. */
-.form {
+/* (`:where`: a host that sets a level wins, whichever sheet loads first: styles §9) */
+:where(.form) {
   --msui-form-level: 0;
+}
 
+.form {
   display: grid;
   container-type: inline-size;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
@@ -33,10 +36,6 @@
   column-gap: var(--msui-space-3);
   row-gap: var(--msui-space-1);
   min-width: 0;
-
-  & > * {
-    grid-column: 1 / -1;
-  }
 
   & > .form,
   & > .part > .form {
@@ -83,7 +82,7 @@
 }
 
 /* What a block holds spans both columns (a row subgrids them; a help box, an item's row spans them). */
-:is(.form, .field, .fields) > * {
+:where(.form, .field, .fields, .group) > * {
   grid-column: 1 / -1;
 }
 

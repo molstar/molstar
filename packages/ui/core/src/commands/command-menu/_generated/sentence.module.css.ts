@@ -187,7 +187,7 @@ defineStyles('commands/command-menu/sentence.module.css', `@layer msui.component
   display: inline-flex;
 }
 
-.msui-command-menu-sentence-run {
+.msui-command-menu-sentence-run.msui-button-button {
   gap: var(--msui-space-2);
 }
 

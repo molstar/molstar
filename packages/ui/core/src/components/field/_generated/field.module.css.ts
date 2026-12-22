@@ -32,8 +32,11 @@ export const classes = {
 } as const;
 
 defineStyles('components/field/field.module.css', `@layer msui.components {
-.msui-field-form {
+:where(.msui-field-form) {
   --msui-form-level: 0;
+}
+
+.msui-field-form {
   column-gap: var(--msui-space-3);
   padding-inline: var(--msui-inner);
   font-size: var(--msui-text-sm);
@@ -50,10 +53,6 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
   min-width: 0;
   display: grid;
   container-type: inline-size;
-
-  & > * {
-    grid-column: 1 / -1;
-  }
 
   & > .msui-field-form, & > .msui-field-part > .msui-field-form {
     grid-template-columns: subgrid;
@@ -91,7 +90,7 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
   }
 }
 
-:is(.msui-field-form, .msui-field-field, .msui-field-fields) > * {
+:where(.msui-field-form, .msui-field-field, .msui-field-fields, .msui-field-group) > * {
   grid-column: 1 / -1;
 }
 

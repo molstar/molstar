@@ -318,18 +318,17 @@ export function HoverLabel(props: HoverLabelProps) {
   return label;
 }
 
-/** The element a relay dispatches on, in the stage: a hover source (hover-label §1), hidden. */
+/** The element a relay dispatches on, in the label's area: a hover source (hover-label §1), hidden. */
 const RelayAttribute = 'data-msui-hover-relay';
 
 /**
- * Relays the pointer over `from`, an element outside the stage (a band above it), to the stage's hover label (stage
- * §3.1), as `data-msui-hover-source` does inside it: its moves as the stage's own over a hover source, at most one a
- * frame (the last), and its leaving at once. `stage` is the stage's element (or one in it). It dispatches on a hidden
- * hover source it puts in the stage at the first move; a move allocates nothing but the one event a frame. Returns the
+ * Relays the pointer over `from`, an element outside `area` (a band above a drawing), to the hover label drawn in it
+ * (hover-label §2), as `data-msui-hover-source` does inside it: its moves as the area's own over a hover source, at most
+ * one a frame (the last), and its leaving at once. `area` is the element the label listens on (its `area`: a stage's
+ * root). It dispatches on a hidden hover source it puts in the area at the first move; a move allocates nothing but the one event a frame. Returns the
  * disposer (in a scope, also run when the scope ends): its listeners removed, a leave relayed, the source taken out.
  */
-export function relayHover(from: Element, stage: Element): () => void {
-  const root = stage.closest('[data-msui-stage]') ?? stage;
+export function relayHover(from: Element, area: Element): () => void {
   const view = from.ownerDocument.defaultView;
   // a page with no PointerEvent (a test's DOM): a MouseEvent carries the same fields the label reads
   const Ctor = view
@@ -338,11 +337,11 @@ export function relayHover(from: Element, stage: Element): () => void {
   let source: HTMLElement | undefined;
   const target = (): HTMLElement => {
     if (!source) {
-      source = root.ownerDocument.createElement('span');
+      source = area.ownerDocument.createElement('span');
       source.hidden = true;
       source.setAttribute('data-msui-hover-source', '');
       source.setAttribute(RelayAttribute, '');
-      root.append(source);
+      area.append(source);
     }
     return source;
   };

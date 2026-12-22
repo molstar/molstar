@@ -19,7 +19,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transform } from 'lightningcss';
+import { Features, transform } from 'lightningcss';
+
+// (the package's parser, for a script outside it that reads its sheets)
+export { Features, transform };
 
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

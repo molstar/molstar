@@ -54,6 +54,16 @@ describe("the layers of @molstar/ui's sources", () => {
     expect(wrongWay('shell/x.ts', 'new.ts')).toContain('`new`');
   });
 
+  it("the design's table is this one", () => {
+    const design = path.join(import.meta.dirname, '../../../.scaffolds/ui/design/independent.md');
+    const rows = fs.readFileSync(design, 'utf8').split('### Layers, one way')[1].split('\n### ')[0].split('\n');
+    const table = rows
+      .filter((r) => r.startsWith('| ') && !r.startsWith('| Layer |'))
+      .map((r) => r.split('|').map((c) => c.trim()))
+      .map(([, name, areas]) => ({ name, areas: [...areas.matchAll(/`([\w-]+)\/?`/g)].map((m) => m[1]) }));
+    expect(table).toEqual(Layers.map(({ name, areas }) => ({ name, areas })));
+  });
+
   it('reads types, `import()`, re-exports and the package by its own name', () => {
     const src = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-layers-'));
     try {
@@ -76,6 +86,19 @@ describe("the layers of @molstar/ui's sources", () => {
         'components/named.tsx -> shell/index.ts',
         'components/type.ts -> shell/a.ts',
         'components/typed.ts -> shell/a.ts',
+      ]);
+      // what cannot be followed fails, never dropped
+      fs.rmSync(path.join(src, 'components'), { recursive: true });
+      write('components/gone.ts', "import '../shell/gone.js'; import '@molstar/ui/nowhere';");
+      write('components/plain.ts', 'export const f = () => import(`../shell/a.js`);');
+      write('components/computed.ts', 'export const f = (n: string) => import(`../shell/${n}.js`);');
+      write('components/any.ts', 'export const f = (n: string) => import(n);');
+      expect(breaches(importsOf(src)).map((b) => `${b.from} -> ${b.to}: ${b.why.split(' ')[0]}`)).toEqual([
+        'components/any.ts -> import(n): an',
+        'components/computed.ts -> import(`../shell/${n}.js`): an',
+        'components/gone.ts -> ../shell/gone.js: names',
+        'components/gone.ts -> @molstar/ui/nowhere: names',
+        'components/plain.ts -> shell/a.ts: parts',
       ]);
     } finally {
       fs.rmSync(src, { recursive: true, force: true });

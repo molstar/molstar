@@ -6,7 +6,7 @@
 
 /* Find (commands §5.6): the query's box is the head; its hint or parse error under it closes the box with the head's
    line; captions as the list's, their count after the title; a group's Show all muted. */
-.box {
+.box.msui-command-menu-head {
   border-bottom: 0;
 }
 
@@ -44,7 +44,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.all {
+.all.msui-command-menu-row:where(:not([aria-disabled])) {
   color: var(--msui-text-muted);
 }
 

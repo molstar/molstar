@@ -93,11 +93,11 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   pointer-events: none;
   position: absolute;
 
-  & * {
+  && * {
     pointer-events: none;
   }
 
-  & [data-msui-hit], & [data-msui-hit] * {
+  && [data-msui-hit], && [data-msui-hit] * {
     pointer-events: auto;
   }
 }
@@ -136,7 +136,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   overflow: clip;
 }
 
-:where(.msui-stage-line) > :not(:last-child) {
+:where(.msui-stage-line) > :where(:not(:last-child)) {
   flex-shrink: 1000;
 }
 
@@ -322,7 +322,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 }
 
-.msui-stage-toolbar > *, .msui-stage-lead > *, .msui-stage-status > *, .msui-stage-chips > *, .msui-stage-row > *, .msui-stage-tools {
+:where(.msui-stage-toolbar, .msui-stage-lead, .msui-stage-status, .msui-stage-chips, .msui-stage-row) > *, .msui-stage-tools {
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 }
 

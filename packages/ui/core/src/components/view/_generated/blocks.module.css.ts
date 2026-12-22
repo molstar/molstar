@@ -68,7 +68,7 @@ defineStyles('components/view/blocks.module.css', `@layer msui.components {
     flex-grow: 0;
   }
 
-  & > [data-strip] {
+  && > [data-strip] {
     padding-inline: var(--msui-inner);
   }
 

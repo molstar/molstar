@@ -29,9 +29,9 @@
     --msui-button-height: calc(7 * var(--msui-unit));
   }
 
-  /* a toolbar in it: its buttons, no surface of its own */
-  & [role="toolbar"],
-  & [role="toolbar"] > [role="group"] {
+  /* a toolbar in it: its buttons, no surface of its own (`&&&`: over the toolbar's own, an elevated one's too) */
+  &&& [role="toolbar"],
+  &&& [role="toolbar"] > [role="group"] {
     padding: 0;
     background: none;
     box-shadow: none;

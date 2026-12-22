@@ -112,13 +112,13 @@ defineStyles('components/view/row.module.css', `@layer msui.components {
   display: flex;
   overflow: hidden;
   container: msui-row-content / inline-size;
+}
 
-  & > * {
-    flex: auto;
-    min-width: 0;
-    height: 100%;
-    padding-inline: 0;
-  }
+:where(.msui-view-row-rowContent) > * {
+  flex: auto;
+  min-width: 0;
+  height: 100%;
+  padding-inline: 0;
 }
 
 .msui-view-row-rowTrailing {
@@ -178,7 +178,7 @@ defineStyles('components/view/row.module.css', `@layer msui.components {
     background: var(--msui-surface);
   }
 
-  & > :where(.msui-field-form, .msui-field-group), & > :where(div:not([class])) > .msui-field-form {
+  & > :where(.msui-field-form, .msui-field-group), & > :where(div:not([class]) > .msui-field-form) {
     --msui-form-level: 1;
     --msui-form-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
     margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));

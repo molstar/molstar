@@ -93,7 +93,7 @@ defineStyles('forms/params/help.module.css', `@layer msui.components {
   }
 }
 
-.msui-params-help-help > * {
+:where(.msui-params-help-help) > * {
   grid-column: 1 / -1;
 }
 

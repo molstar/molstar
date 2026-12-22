@@ -44,7 +44,7 @@ defineStyles('forms/params/params-form.module.css', `@layer msui.components {
   }
 }
 
-:is(.msui-params-params-form-fold, .msui-params-params-form-item) > * {
+:where(.msui-params-params-form-fold, .msui-params-params-form-item, .msui-params-params-form-page) > * {
   grid-column: 1 / -1;
 }
 
@@ -210,7 +210,7 @@ defineStyles('forms/params/params-form.module.css', `@layer msui.components {
   flex: 1;
 }
 
-.msui-params-params-form-itemRow > :last-child {
+.msui-params-params-form-itemRow.msui-params-params-form-itemRow > :last-child {
   margin-inline-end: var(--msui-control-inset);
 }
 
@@ -274,10 +274,6 @@ defineStyles('forms/params/params-form.module.css', `@layer msui.components {
   grid-column: 1 / -1;
   min-width: 0;
   display: grid;
-}
-
-.msui-params-params-form-page > * {
-  grid-column: 1 / -1;
 }
 
 .msui-params-params-form-pageTitle {

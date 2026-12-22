@@ -40,10 +40,10 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   justify-content: flex-end;
   align-items: flex-start;
   display: flex;
+}
 
-  & > * {
-    pointer-events: auto;
-  }
+:where(.msui-status-status-line-status) > * {
+  pointer-events: auto;
 }
 
 .msui-status-status-line-pill {

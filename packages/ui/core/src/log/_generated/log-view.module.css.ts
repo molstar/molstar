@@ -43,7 +43,7 @@ defineStyles('log/log-view.module.css', `@layer msui.components {
   display: flex;
 }
 
-.msui-log-log-view-search {
+.msui-log-log-view-search.msui-text-input-input {
   flex: 8rem;
   min-width: 8rem;
 }
