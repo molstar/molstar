@@ -15,6 +15,7 @@ import { openContextMenu } from '../../components/context-menu/context-menu.js';
 import { flush } from '../../dom/index.js';
 import { menuRoot } from '../view-helpers.js';
 import { type Mounted, microtasks, mountShell, probeView } from './fixture.js';
+import { hover } from '../../testing/gestures.js';
 
 let m: Mounted | undefined;
 afterEach(() => {
@@ -42,7 +43,7 @@ describe('a menu row’s tip (shell §3.5)', () => {
     expect(shellEl.contains(row)).toBe(false);
     expect(row.getAttribute('data-tip-side')).toBe('right');
     vi.useFakeTimers();
-    row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(row);
     vi.advanceTimersByTime(1000);
     const tips = [...m.root.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((t) => !t.hidden);
     expect(tips.map((t) => t.textContent)).toEqual(['Nothing is selected to place']);

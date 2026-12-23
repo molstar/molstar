@@ -342,7 +342,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Measure',
       icon: 'ruler',
       group: 'view',
-      shortcut: 'M',
+      shortcut: { command: 'measurement.tool' },
       where: 'more',
       command: 'measurement.start',
       // the measure tool (plugin › Tools › Tool mode): pressed while on, a press ends it
@@ -453,7 +453,7 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'download',
       group: 'look',
       where: 'more',
-      shortcut: 'mod+E',
+      shortcut: { command: 'view.export' },
       command: 'view.export',
       run: (v) => void v.run('view.export', { section: 'image' }),
     },

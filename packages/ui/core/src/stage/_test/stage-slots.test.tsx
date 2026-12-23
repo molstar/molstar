@@ -16,6 +16,7 @@ import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { SlotsDemo, SlotText } from '../_stories/slots.js';
 import { Stage, type StageInsets, type StageProps, type StageTool, ToolChip } from '../stage.js';
 import { StageModel } from '../stage-model.js';
+import { hover } from '../../testing/gestures.js';
 
 const stageModule = path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts');
 const css = readFileSync(stageModule, 'utf8');
@@ -386,7 +387,7 @@ describe('the Slots story', () => {
     // jsdom has no layout: the pill is cut by its line
     Object.defineProperty(status, 'scrollWidth', { value: 453 });
     Object.defineProperty(status, 'clientWidth', { value: 344 });
-    status.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(status);
     vi.advanceTimersByTime(1000);
     const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
     expect(tip.hidden).toBe(false);

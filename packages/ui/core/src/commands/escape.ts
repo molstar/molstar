@@ -80,7 +80,8 @@ function free(e: KeyEventLike): boolean {
 type Target = EventTarget & { readonly ownerDocument?: (EventTarget & Partial<Document>) | null };
 type Doc = EventTarget & Partial<Document>;
 
-const plainListen: EscapeListen = (target, type, fn, options) => {
+/** The default `listen`. */
+export const plainListen: EscapeListen = (target, type, fn, options) => {
   target.addEventListener(type, fn, options);
   return () => target.removeEventListener(type, fn, options);
 };

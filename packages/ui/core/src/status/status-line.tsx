@@ -30,6 +30,7 @@ import {
   setText,
   watch,
 } from '../dom/index.js';
+import { inputRest } from '../input/rest.js';
 import { LogAll, LogProblems } from '../log/log-model.js';
 import { LogKindIcons } from '../log/log-icons.js';
 import { held as held2, state } from '../state.js';
@@ -95,6 +96,8 @@ export function StatusLine(props: StatusLineProps) {
     follow(status.spoken, (text, first) => !first && announce(text, { scope: owner, from: line }));
   }
   let line: HTMLElement | undefined;
+  // the last input followed between messages too: one that comes under a resting pointer is known as such (input §1)
+  inputRest();
   return (
     <div
       class={props.class ? `${classes.status} ${props.class}` : classes.status}
@@ -200,7 +203,7 @@ export interface StatusPillProps {
   labels?: Partial<StatusLabels>;
   /**
    * Dismissed on its own after this many ms (a finished turn), the ring around its first action draining the time left; the pointer
-   * over the line or the focus in it holds the time. Undefined: it stays.
+   * over the line (moved there: input §1) or the focus in it holds the time. Undefined: it stays.
    */
   autoDismiss?: MaybeReactive<number | undefined>;
   /**
@@ -239,6 +242,7 @@ export function StatusPill(props: StatusPillProps) {
     running = true;
     timer.start(left);
   };
+  const rest = inputRest();
   let pill: HTMLElement | undefined;
   const hold = (on: boolean) => {
     if (on === held) return;
@@ -298,7 +302,8 @@ export function StatusPill(props: StatusPillProps) {
       // a notice with an action keeps a stage's chrome awake (stage §2, Idle)
       data-msui-stage-awake={props.actions?.length ? '' : undefined}
       ref={(el: HTMLElement) => (pill = el)}
-      onPointerEnter={() => hold(true)}
+      // a message that came under a resting pointer keeps its time until the pointer moves (input §1)
+      onPointerEnter={(e) => rest.over(e.currentTarget as Element, () => hold(true))}
       onPointerLeave={() => hold(false)}
       onFocusIn={() => hold(true)}
       onFocusOut={(e: FocusEvent) => {

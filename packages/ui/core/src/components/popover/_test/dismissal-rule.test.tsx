@@ -10,7 +10,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, render, Show } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { stubPointerCapture } from '../../../testing/gestures.js';
+import { hover, stubPointerCapture } from '../../../testing/gestures.js';
 import { showPopovers } from '../../../testing/popovers.js';
 import { MenuPopover, Select } from '../../select/select.js';
 import { TextInput } from '../../text-input/text-input.js';
@@ -171,7 +171,7 @@ describe('the dismissal rule, each overlay kind', () => {
     );
     const button = p.host.querySelector<HTMLElement>('[data-toolbar-button]')!;
     p.canvas.focus();
-    button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    hover(button);
     await settle();
     expect(document.querySelector('[role=menu]')).not.toBeNull();
     escape(p.canvas);

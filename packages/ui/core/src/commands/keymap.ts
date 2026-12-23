@@ -20,6 +20,7 @@ import {
   type KeyEventLike,
   modifiersMatch,
   typesNothing,
+  partKeepsKey,
   typesText,
 } from '../keys/keys.js';
 import type { CommandDefinition, KeyBindings, KeymapStore } from './types.js';
@@ -337,12 +338,13 @@ export class KeyIndex<Ctx> {
 
   /**
    * The command the event runs (commands §6.1–6.2): among those on its key that the target allows (a text field takes
-   * only ⌘/Ctrl chords without Alt and keeps its editing chords, `fieldKeepsChord`; a control that steps with arrows
-   * keeps plain keys), whose scope is around it and whose context is active: element scopes nearest first, then the
-   * contexts as `active` lists them (the last entered first), global last, then the first registered. The first that can
-   * run takes it. A context's command that cannot run (and does not `yields`) holds its rank: one of a later rank never
-   * takes the key, but another of its own rank that can run does; none can, it is refused. A scoped or global one always
-   * hands on. None taking it, the nearest (refused). The hit is the index's own entry: a keydown allocates nothing.
+   * only ⌘/Ctrl chords without Alt and keeps its editing chords, `fieldKeepsChord`; a part that steps with arrows keeps
+   * those, `partKeepsKey`), whose scope is around it and whose context is active: element scopes nearest first, then
+   * the contexts as `active` lists them (the last entered first), global last, then the first registered. The first
+   * that can run takes it. A context's command that cannot run (and does not `yields`) holds its rank: one of a later
+   * rank never takes the key, but another of its own rank that can run does; none can, it is refused. A scoped or
+   * global one always hands on. None taking it, the nearest (refused). The hit is the index's own entry: a keydown
+   * allocates nothing.
    */
   find(
     commands: readonly CommandDefinition<Ctx>[],
@@ -363,7 +365,8 @@ export class KeyIndex<Ctx> {
     const typing = typesText(target);
     // a text field keeps its editing chords (`fieldKeepsChord`, commands §6.1)
     if (typing && isFieldChord(e, mac) && editsText(target)) return undefined;
-    const owns = !typing && usesKeys(target);
+    // a part that steps keeps its own plain keys, an open menu all of them (`partKeepsKey`)
+    const owns = !typing && partKeepsKey(target, path, key);
     let hit: KeyEntry<Ctx> | undefined;
     let hitRank = 0;
     let runnable: KeyEntry<Ctx> | undefined;
@@ -455,18 +458,4 @@ function scopeRank(path: readonly unknown[] | undefined, target: unknown, scope:
     node = (node.parentNode ?? node.host) as Up | null | undefined;
   }
   return -1;
-}
-
-const KeyRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'option', 'treeitem', 'listbox']);
-
-/** Does the target move with the arrow keys itself (a range or radio input, a widget with a role that does)? */
-function usesKeys(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const t = target as { tagName?: string; type?: string };
-  if (t.tagName?.toUpperCase() === 'INPUT') {
-    const type = (t.type ?? '').toLowerCase();
-    if (type === 'range' || type === 'radio') return true;
-  }
-  const role = attributeOf(t, 'role');
-  return role !== null && KeyRoles.has(role);
 }

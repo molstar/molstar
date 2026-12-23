@@ -397,6 +397,30 @@ describe('a keydown as the key input', () => {
   const down = (key: string, target: object) =>
     keyInputOf({ key, target, composedPath: () => [target, scope] } as never, false);
 
+  it('a plain key refused is said by `handleKey` when asked to (`tell`), never taken', async () => {
+    const said: string[] = [];
+    const sub = plugin.commands.outcomes.subscribe((o) => void (o.kind === 'blocked' && said.push(o.command.id)));
+    const press = (e: object, how?: object) => plugin.commands.handleKey({ key: 'u', ...e } as never, false, how);
+    expect(press({})).toBe(false);
+    expect(said).toEqual([]);
+    expect(press({}, { tell: true })).toBe(false);
+    expect(press({ repeat: true }, { tell: true })).toBe(false);
+    expect(said).toEqual(['keys-test.plain-refused']);
+    sub.unsubscribe();
+  });
+
+  it('a focused part keeps the plain keys it uses alone: letters go on, but in an open menu', () => {
+    const node = (role: string) => ({ tagName: 'DIV', getAttribute: (n: string) => (n === 'role' ? role : null) });
+    const read = (key: string, ...path: object[]) =>
+      keyInputOf({ key, target: path[0], composedPath: () => path } as never, false)?.key;
+    for (const role of ['treeitem', 'tab', 'option', 'menuitem', 'slider', 'radio']) {
+      expect(read('m', node(role)), role).toBe('m');
+      for (const key of ['ArrowDown', 'End', 'PageDown', ' ', 'Enter'])
+        expect(read(key, node(role)), role + key).toBeUndefined();
+    }
+    expect(read('m', node('menuitem'), node('menu'))).toBeUndefined();
+  });
+
   it('Space and Enter on a control they press (a button, a link, a check) are its own, never a command; elsewhere a key', () => {
     for (const t of [
       node('BUTTON'),

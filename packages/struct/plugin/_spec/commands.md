@@ -427,10 +427,10 @@ viewer reacts (EC-240).
 - **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's keys, every
   one: several keys per command; `null` where the table took them away), so `manager.shortcut(id)`, Help and the menu's
   caps show it; the manager's `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and
-  handled events ignored, a text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, a control
-  a press activates (a button, a link, a check) its Space and Enter, the scope the nearest `data-msui-scope`), so a
-  viewer calling it runs a key once, through the behavior. Why the plugin's: keys are a behavior with layers, kept
-  preferences and EC-390, the same headless.
+  handled events ignored, a text field keeps all but ⌘/Ctrl chords, a part that steps its arrows, Home, End, Page, Space
+  and Enter, an open menu every plain key, a control a press activates (a button, a link, a check) its Space and Enter,
+  the scope the nearest `data-msui-scope`), so a viewer calling it runs a key once, through the behavior. Why the
+  plugin's: keys are a behavior with layers, kept preferences and EC-390, the same headless.
 - **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
   shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
@@ -451,7 +451,8 @@ viewer reacts (EC-240).
 - **Scopes**: a command's `scope` (else its default's, else `global`); a key in a scope goes to that scope's commands,
   then the global ones; the first that can run (`describe`) takes it, so a scoped one that cannot run never swallows the
   global one (EC-20). None can: a key that never types (⌘/Ctrl without Alt) runs the nearest, refused with its reason
-  (the behavior's `last`); a plain key goes on as a `key` event.
+  (the behavior's `last`); a plain key goes on as a `key` event, its refusal said when the focus is in the viewer (ui's
+  commands §6.1, `tell`; `models.keys.refusedFor`).
 - **Shadows** (`keymap.shadows`): a key a scoped command has and a global one too; inside the scope the scoped one runs
   first, the global one elsewhere: not a conflict, but Help says it.
 - **Conflicts** (`keymap.conflicts`): commands on one key in one scope; the one that runs is the table's over a

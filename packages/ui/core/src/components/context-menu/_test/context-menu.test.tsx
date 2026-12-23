@@ -11,6 +11,7 @@ import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush } from '../../../dom/index.js';
+import { hover } from '../../../testing/gestures.js';
 import { jsdomSheetText } from '../../../testing/sheet.js';
 import {
   AimStopMs,
@@ -661,7 +662,7 @@ describe('a submenu (a flyout)', () => {
     vi.useFakeTimers();
     try {
       const { menus, color } = setup();
-      color.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+      hover(color);
       menus()[0].dispatchEvent(new PointerEvent('pointerleave'));
       vi.advanceTimersByTime(400);
       expect(menus()).toHaveLength(1);
@@ -742,11 +743,38 @@ describe('a submenu (a flyout)', () => {
     expect(root.querySelector('[role="menu"]')).not.toBeNull();
   });
 
+  it('under a pointer that did not move nothing opens and nothing is previewed, until it moves (input §1)', () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    document.body.append(root);
+    const at = { clientX: 12, clientY: 12 };
+    const preview = vi.fn();
+    const close = openContextMenu(root, { x: 0, y: 0 }, [
+      { id: 'a', label: 'More', run: vi.fn(), onActive: preview, items: [{ id: 'b', label: 'Deep', run: vi.fn() }] },
+    ]);
+    const menus = () => root.querySelectorAll('[role="menu"]').length;
+    try {
+      const row = root.querySelector('[role="menuitem"]')!;
+      hover(document.body, at);
+      row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, ...at }));
+      row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, ...at }));
+      vi.advanceTimersByTime(1000);
+      expect([menus(), preview.mock.calls.length]).toEqual([1, 0]);
+      row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 13, clientY: 12 }));
+      expect(preview).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(300);
+      expect(menus()).toBe(2);
+    } finally {
+      close();
+      vi.useRealTimers();
+    }
+  });
+
   it('opens when the pointer rests on the row', () => {
     vi.useFakeTimers();
     try {
       const { menus, color } = setup();
-      color.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+      hover(color);
       expect(menus()).toHaveLength(1);
       vi.advanceTimersByTime(300);
       expect(menus()).toHaveLength(2);
@@ -798,12 +826,12 @@ describe('onActive: a row\u2019s preview', () => {
   it('starts once a row: the pointer over its parts, or its focus after, does not restart it', () => {
     const { log, rows } = open();
     const inner = rows[0].querySelector('span')!;
-    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    inner.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(rows[0]);
+    hover(inner);
     rows[0].focus();
     expect(log).toEqual(['on a']);
-    rows[1].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(rows[1]);
+    hover(rows[0]);
     expect(log).toEqual(['on a', 'end a', 'on b', 'end b', 'on a']);
   });
 
@@ -916,7 +944,7 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
 });
 
 describe('menu aim: the pointer’s last move', () => {
-  it('a move to where the pointer already was (sent after a scroll or a layout) is a still pointer: switched at once', () => {
+  it('a move to where the pointer already was (sent after a scroll or a layout) is no move: the wait goes on, then switches', () => {
     vi.useFakeTimers();
     const Flyout = { left: 200, right: 360, top: 0, bottom: 100 } as DOMRect;
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -942,9 +970,12 @@ describe('menu aim: the pointer’s last move', () => {
       expect(menus()).toBe(2);
       move(row(1), 80, 25);
       expect(menus(), 'kept while aiming').toBe(2);
-      // the same spot again: no move, no aim
+      // the same spot again: no move, so neither a switch nor a longer wait
+      vi.advanceTimersByTime(AimStopMs - 10);
       move(row(1), 80, 25, false);
-      expect(menus(), 'switched at once').toBe(1);
+      expect(menus()).toBe(2);
+      vi.advanceTimersByTime(10);
+      expect(menus(), 'switched once still').toBe(1);
       close();
     } finally {
       rect.mockRestore();
@@ -974,7 +1005,7 @@ describe('menu aim: the pointer’s last move', () => {
       vi.advanceTimersByTime(400);
       expect(preview).not.toHaveBeenCalled();
       expect(root.querySelectorAll('[role="menu"]')).toHaveLength(1);
-      look.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }));
+      hover(look, { pointerType: 'pen' });
       expect(preview).toHaveBeenCalledTimes(1);
       close();
     } finally {

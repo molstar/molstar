@@ -15,6 +15,7 @@ import { headerMenuOverlay } from '@molstar/seq-viewer/mount-header-menu';
 import { type UiHistory, uiHistory } from '@molstar/seq-viewer/ui-history';
 import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
+import { hover } from '@molstar/ui/testing/gestures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ribbonsOf, strongestStem } from '../views.js';
 
@@ -225,7 +226,7 @@ describe('The stem menu, by a pointer', () => {
 
   it('a click after the pointer rested on the row (the flyout already open) keeps it open', async () => {
     const { container, row, pointer, click } = await openStemMenu();
-    pointer('pointerover');
+    hover(row);
     await vi.advanceTimersByTimeAsync(500);
     expect(menusOf(container)).toHaveLength(2);
     pointer('pointermove');
@@ -360,16 +361,7 @@ describe('The stem menu’s gestures', () => {
     press('ArrowLeft');
     await vi.advanceTimersByTimeAsync(50);
     expect(menusOf(container)).toHaveLength(2);
-    const r = row.getBoundingClientRect();
-    row.dispatchEvent(
-      new PointerEvent('pointerover', {
-        clientX: r.left + 2,
-        clientY: r.top + 2,
-        bubbles: true,
-        pointerId: 1,
-        pointerType: 'mouse',
-      }),
-    );
+    hover(row);
     await vi.advanceTimersByTimeAsync(500);
     expect(menusOf(container)).toHaveLength(3);
   });

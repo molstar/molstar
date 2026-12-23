@@ -21,6 +21,7 @@ import {
   type WatchSource,
   watch,
 } from '../../dom/index.js';
+import { inputRest } from '../../input/rest.js';
 import { held, state } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { type ContextMenuItem, type MenuLevels, menuLevels } from '../context-menu/menu-level.js';
@@ -281,7 +282,8 @@ class ToolbarMenus {
 
 /**
  * A toolbar: `groups` of buttons, each a block (a surface), in a row or a column. One Tab stop: the arrows along it move
- * between its buttons (roving `tabindex`, across blocks). A button with a menu opens it on hover (a mouse; it closes
+ * between its buttons (roving `tabindex`, across blocks). A button with a menu opens it on hover (a mouse that moved
+ * there, not a bar that came under a resting one: input §1; it closes
  * `MenuCloseDelayMs` after the pointer leaves the button and the menu), on a tap (touch), and from the keyboard (the
  * arrows across the bar, Enter or Space on a button without its own action: at the first item). Esc closes it and the
  * focus goes back to the button. Tooltips (`data-tip`) need `installTooltips` on a root around it.
@@ -329,7 +331,9 @@ export function Toolbar(props: ToolbarProps) {
   // the arrows along the bar move between buttons (wrapping; Home, End; ← → swapped right to left), across its blocks.
   // A disabled button keeps its place (`aria-disabled`: its reason is read).
   rovingFocus(root, { items: '[data-toolbar-button]', axis: orientation });
-  // Hover: two listeners for the whole bar (pointer over and out bubble), not two per button.
+  // Hover: two listeners for the whole bar (pointer over and out bubble), not two per button. A bar that came under a
+  // resting pointer opens nothing until it moves (input §1).
+  const rest = inputRest();
   on(root, 'pointerover', (e: PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
     const target = e.target as Element;
@@ -337,7 +341,9 @@ export function Toolbar(props: ToolbarProps) {
     const button = target.closest?.('[data-toolbar-button]') as HTMLElement | null;
     const item = button && ctx.items.get(button);
     if (!item?.menu || !button || isDisabled(item)) return;
-    menus.show(item, button, false);
+    rest.over(button, () => {
+      if (!isDisabled(item)) menus.show(item, button, false);
+    });
   });
   on(root, 'pointerout', (e: PointerEvent) => {
     const open = menus.open.value;

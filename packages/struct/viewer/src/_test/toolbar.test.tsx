@@ -9,6 +9,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
 import { flush } from '@molstar/ui/dom';
@@ -134,13 +135,32 @@ describe('the pill, minimal', () => {
       'M',
       undefined,
       undefined,
-      'mod+E',
+      expect.stringMatching(/^(⌘E|Ctrl\+E)$/),
       ...Array(4).fill(undefined),
     ]);
     // toggles keep their check; a button with a menu is a submenu of its rows
     expect(more[0].pressed).toBeDefined();
     // Measure holds its kinds (CLIPPING's menu), each the tool on in that kind
     expect(more[1].items?.map((r) => r.label)).toEqual(['Distance', 'Angle', 'Dihedral', 'Label']);
+  });
+
+  it('a row’s key is its command’s as the keymap has it: changed, it shows changed; taken away, none', async () => {
+    const keys = (id: string) => {
+      const more = toolbarGroups(
+        viewer,
+        viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
+      ).find((g) => g.id === 'more')!.items[0].menu!;
+      return (more as ReadonlyState<readonly ToolbarMenuRow[]>).value.find((r) => r.id === id)?.keys;
+    };
+    const remap = (to: readonly string[] | null | undefined) =>
+      plugin.commands.run('behavior.update', remapUpdate({ 'measurement.tool': to }));
+    expect(keys('core.toolbar.measure')).toBe('M');
+    await remap(['x']);
+    expect(keys('core.toolbar.measure')).toBe('X');
+    await remap(null);
+    expect(keys('core.toolbar.measure')).toBeUndefined();
+    await remap(undefined);
+    expect(keys('core.toolbar.measure')).toBe('M');
   });
 
   it('Interact and Select are a switch: each sets its mode, one pressed at a time; the level badge beside Select', async () => {

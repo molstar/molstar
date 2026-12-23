@@ -25,12 +25,13 @@ dispose read `models.tool` as optional, and `measurement` depends on `tools`. Th
 (`tool-runs.ts`, plugin › Commands › Lazy).
 
 - `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
-  last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
-  (its `end`), then its `start` (a start that fails leaves no tool on); a tool no part declares is `struct.tool.unknown`
-  (`data.tools`: those composed). `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its
-  `pick` (no tool on: `blocked`). All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make
-  what the tool makes: a measurement, its own step). A tool's command runs as the tool's run does (origin, signal:
-  inside a group, the group's); its failure is the run's, with its code, else `struct.tool.failed`.
+  last (`measurement.tool`; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends
+  first (its `end`), then its `start` (a start that fails leaves no tool on); a tool no part declares is
+  `struct.tool.unknown` (`data.tools`: those composed). `tool.clear` ends it (nothing on: `changed: false`).
+  `tool.pick { target }` runs its `pick` (no tool on: `blocked`). All `view`, unrecorded, no step; `set` and `pick`
+  declare `queues` (a pick may make what the tool makes: a measurement, its own step). A tool's command runs as the
+  tool's run does (origin, signal: inside a group, the group's); its failure is the run's, with its code, else
+  `struct.tool.failed`.
 - **The canvas is the tool's** while it is on (`tools.behavior.canvas`): a canvas click on something runs `tool.pick`
   with its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
   pointer bindings yield every canvas gesture (plugin › Events › Bindings), so a tool's clicks never change the

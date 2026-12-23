@@ -215,12 +215,23 @@ describe('tool mode', () => {
     expect((await p.run('tool.clear')).changed).toBe(false);
   });
 
-  it('none named: the last tool with its last kind (the M key); on already as asked, nothing changes', async () => {
+  it('none named: the last tool with its last kind; on already as asked, nothing changes', async () => {
     await p.run('tool.set', { tool: 'measure', args: { kind: 'angle' } });
     await p.run('tool.clear');
     await p.run('tool.set', {});
     expect(p.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
     expect((await p.run('tool.set', {})).changed).toBe(false);
+  });
+
+  it('`measurement.tool` (M) turns the measure tool on at its last kind, whatever tool was on last', async () => {
+    const key = (k: string) => p.plugin.commands.handleKey({ key: k, code: `Key${k.toUpperCase()}` } as KeyboardEvent);
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'angle' } });
+    await p.run('tool.set', { tool: 'host-marker' });
+    await p.run('tool.clear');
+    expect(key('m')).toBe(true);
+    await p.settle();
+    expect(p.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
+    expect((await p.run('measurement.tool')).changed).toBe(false);
   });
 
   it('`measurement.cancel` from elsewhere turns the measure tool off', async () => {

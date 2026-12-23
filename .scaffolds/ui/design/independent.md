@@ -22,7 +22,7 @@ A module imports its own layer's folder, and the layers above it in this table; 
 
 | Layer | Folders | What |
 |---|---|---|
-| base | `keys/`, `text/`, `dom/`, `icons`, `state`, `contribution-list`, `contribution-order` | key names and chords; how a search fits a text and a name reads as a label; the DOM runtime; icon names; small helpers. No styles, no components |
+| base | `keys/`, `text/`, `dom/`, `input/`, `icons`, `state`, `contribution-list`, `contribution-order` | key names and chords; how a search fits a text and a name reads as a label; the DOM runtime; what the last input was; icon names; small helpers. No styles, no components |
 | look | `styles/` | tokens, themes, the reset, the registry, text measured and cut, tokens for a drawing |
 | parts | `components/` | a folder a part, each alone: fields without a params model, rows and headings, floating parts, lists and how a person selects in one, a drawing's chrome |
 | models with views | `forms/`, `commands/`, `log/`, `history/`, `status/` | each a model without DOM and its views. Beside one another only: `status` and `history` read `log` and `commands`, `forms` reads what a command's field is (`commands/fields`); the rest none |
@@ -168,6 +168,8 @@ Written by the lanes that build it.
 | Ranking in tiers | text › 1. Matching |
 | The query's order by those tiers | commands › 4.3 Query |
 | A toggle's state, on its command | commands › 2.6 A toggle's state |
+| Nothing opens under a pointer that did not move | input › 1. The last input |
+| An app's keys, one function | commands › 6.7 The keys of an app's root |
 | Everything a program can run, as data | commands › 4.9 The catalogue |
 | A part not loaded registers stubs | commands › 4.2.1 Lazy runs |
 | A person's run is always told | commands › 4.10 Who is told |

@@ -156,6 +156,8 @@ export function CommandMenu(props: CommandMenuProps) {
         // not modal while what is behind stays usable (`passThrough`): no aria-modal, no Tab trap
         aria-modal={props.passThrough ? undefined : 'true'}
         aria-label="Commands"
+        // the mark a host finds the menu by, whatever its label (commands §5.1)
+        data-msui-command-menu=""
         ref={(el) => {
           menu = el;
         }}

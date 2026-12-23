@@ -81,6 +81,7 @@ describe('the selection conformance', () => {
       'measurement.start': { kind: 'distance', from: 'A:7.CA' },
       'measurement.pick': { target: 'A:8.CA' },
       'measurement.cancel': {},
+      'measurement.tool': {},
       // the measure tool on the canvas (plugin › Tools › Tool mode): view runs, a pick may queue the measurement
       'tool.set': { tool: 'measure' },
       'tool.pick': { target: 'A:9.CA' },

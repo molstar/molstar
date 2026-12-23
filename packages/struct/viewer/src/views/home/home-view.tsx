@@ -22,6 +22,7 @@ import { findView } from '@molstar/ui/shell/layout';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewFooter, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
+import { commandKey } from '../../keys.js';
 import type { StructViewContext } from '../../spec.js';
 import { type HomeModel, type HomeWell, HomeModel as Model } from './home-model.js';
 
@@ -93,6 +94,7 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
   });
   onCleanup(() => model.dispose());
   const commands = derive(ctx.shell.railItems, (items) => items.find((i) => i.id === 'core.rail.commands'));
+  const menuKey = commandKey(ctx.plugin, 'view.open-commands');
   const empty = () => ctx.plugin.models.scene.roots.value.length === 0 && shows(ctx);
   return (
     <>
@@ -134,13 +136,13 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
                 icon={<Icon name="command" />}
                 title="Open the command menu"
                 // its key, beside it as text: the button's shortcut (ui's styles §10)
-                aria-keyshortcuts={ariaKeyShortcut({ key: 'k', mod: true })}
+                aria-keyshortcuts={derive(menuKey, (k) => k && ariaKeyShortcut(k))}
                 onClick={(e: MouseEvent) => item.run?.(e.currentTarget as Element)}
               >
                 Search every command
               </Button>
               {/* the key as text: the menu's caps (its footer module) stay out of the app's start */}
-              <span>{formatChord({ key: 'k', mod: true })}</span>
+              <span>{derive(menuKey, (k) => (k ? formatChord(k) : ''))}</span>
             </ViewToolbar>
           </ViewFooter>
         )}

@@ -209,13 +209,18 @@ describe('Escape with the focus on the page’s body', () => {
     expect(state()).toEqual({ expanded: true, tool: undefined, menu: false, focus: false, selected: false });
   });
 
-  it('a press on nothing of the viewer: with the menu open, the tool then the menu; closed, nothing', async () => {
+  it('a press on nothing of the viewer: the page’s, the menu open too; with the menu open after one on the canvas, the tool then the menu', async () => {
     await plugin.api.selection.set({ target: 'A:10' });
     await plugin.api.tool.set({ tool: 'measure' });
     await m.viewer.run('view.open-commands');
     await settle();
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
     (document.activeElement as HTMLElement | null)?.blur();
+    expect((await escape(document.body)).defaultPrevented).toBe(false);
+    expect(state()).toMatchObject({ tool: 'measure', menu: true, selected: true });
+    m.el
+      .querySelector('[data-msui-stage-canvas]')!
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
     await escape(document.body);
     expect(state()).toMatchObject({ tool: undefined, menu: true, selected: true });
     await escape(document.body);

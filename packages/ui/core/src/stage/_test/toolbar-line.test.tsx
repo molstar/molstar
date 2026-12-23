@@ -19,6 +19,7 @@ import { ToolbarLineDemo, WidthStep } from '../_stories/toolbar-line.js';
 import { Stage, type StageTool } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { ToolbarLine, type ToolbarLineOption, type ToolbarLineProps, type ToolbarLineTool } from '../toolbar-line.js';
+import { hover } from '../../testing/gestures.js';
 
 const lineCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/toolbar-line.module.css.ts'), 'utf8');
 const stageCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
@@ -159,7 +160,7 @@ describe('ToolbarLine', () => {
 function press(el: Element) {
   const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
   const Pointer = typeof PointerEvent === 'undefined' ? MouseEvent : PointerEvent;
-  el.dispatchEvent(new Pointer('pointerover', init));
+  hover(el);
   el.dispatchEvent(new Pointer('pointerdown', init));
   el.dispatchEvent(new MouseEvent('mousedown', init));
   el.dispatchEvent(new Pointer('pointerup', init));

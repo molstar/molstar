@@ -247,6 +247,54 @@ describe('CommandManager.query', () => {
     subscription.unsubscribe();
   });
 
+  it('says why a plain key is refused when asked to (`tell`), once a press, the key still left', () => {
+    const { manager } = setup();
+    manager.register([
+      {
+        id: 'tool',
+        title: 'Tool',
+        category: 'T',
+        shortcut: { key: 'm' },
+        when: () => 'Nothing loaded',
+        run: () => ({}),
+      },
+    ]);
+    const said: unknown[] = [];
+    const sub = manager.outcomes.subscribe((o) => void said.push([o.command.id, o.kind, 'message' in o && o.message]));
+    expect(manager.handleKey({ key: 'm' }, false, { tell: true })).toBe(false);
+    expect(manager.handleKey({ key: 'm', repeat: true }, false, { tell: true })).toBe(false);
+    expect(said).toEqual([['tool', 'blocked', 'Nothing loaded']]);
+    sub.unsubscribe();
+  });
+
+  it('a focused part keeps the plain keys it uses alone: letters go on, but in an open list', () => {
+    const { manager } = setup();
+    const run = vi.fn(() => ({}));
+    for (const key of ['m', 'ArrowDown', 'Home', 'PageUp', ' ', 'Enter'])
+      manager.register([{ id: `k.${key}`, title: key, category: 'T', shortcut: { key }, run }]);
+    type Fake = { tagName: string; getAttribute(name: string): string | null; parentNode?: Fake };
+    const node = (attrs: Record<string, string>, parentNode?: Fake, tagName = 'DIV'): Fake => ({
+      tagName,
+      getAttribute: (name) => attrs[name] ?? null,
+      parentNode,
+    });
+    const press = (key: string, target: Fake) => manager.handleKey({ key, target }, false);
+    for (const role of ['treeitem', 'tab', 'option', 'menuitem', 'slider', 'radio', 'listbox']) {
+      expect(press('m', node({ role })), role).toBe(true);
+      for (const key of ['ArrowDown', 'Home', 'PageUp', ' ', 'Enter'])
+        expect(press(key, node({ role })), role + key).toBe(false);
+    }
+    const menu = node({ role: 'menu' });
+    const floating = node({ role: 'listbox' }, node({ popover: 'manual' }));
+    for (const target of [
+      menu,
+      node({ role: 'menuitem' }, menu),
+      node({ role: 'option' }, floating),
+      node({}, undefined, 'SELECT'),
+    ])
+      expect(press('m', target)).toBe(false);
+  });
+
   it('leaves the plain arrows to a slider, a radio and a tab, and still takes them elsewhere', () => {
     const { manager } = setup();
     const run = vi.fn(() => ({}));

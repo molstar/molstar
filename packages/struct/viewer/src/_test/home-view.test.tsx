@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -229,6 +230,25 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     expect(m.viewer.menu.opened.value).toBeTruthy();
     expect(home().textContent).toMatch(/[⌘K]|Ctrl/);
     m.viewer.menu.close();
+  });
+
+  it('the footer’s key is the keymap’s: changed there it shows changed, taken away it shows none', async () => {
+    await open();
+    const remap = async (to: readonly string[] | null | undefined) => {
+      await plugin.commands.run('behavior.update', remapUpdate({ 'view.open-commands': to }));
+      await microtasks();
+      const at = button(home(), 'Search every command');
+      return [at.getAttribute('aria-keyshortcuts'), at.nextElementSibling?.textContent ?? ''];
+    };
+    try {
+      expect(await remap(['mod+j'])).toEqual([
+        expect.stringMatching(/^(Meta|Control)\+J$/),
+        expect.stringMatching(/J$/),
+      ]);
+      expect(await remap(null)).toEqual([null, '']);
+    } finally {
+      await remap(undefined);
+    }
   });
 
   it('narrow: the shell is a sheet and Home keeps its wells, the first open', async () => {

@@ -15,6 +15,7 @@ import type { ToolbarGroup, ToolbarMenuRow } from '../../components/toolbar/tool
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { StageModel } from '../stage-model.js';
 import { collapsedRows, StageToolbar, type StageToolbarProps } from '../toolbar.js';
+import { hover } from '../../testing/gestures.js';
 
 // The stage's toolbar (stage §3.2): menus open upward, bounded by the room above (measured as one opens); folded, one
 // button whose menu lists the rows (toggles checkable, actions, menus as submenus led by their own action).
@@ -67,8 +68,7 @@ const settle = async () => {
   await new Promise((r) => setTimeout(r, 0));
   flush();
 };
-const over = (el: Element) =>
-  el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+const over = (el: Element) => hover(el);
 
 const spin = new State(false);
 const reset = vi.fn();

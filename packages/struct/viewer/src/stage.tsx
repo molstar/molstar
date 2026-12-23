@@ -15,7 +15,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { stageCanvas } from '@molstar/ui/stage/stage-canvas';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/keys/keys';
+import { ariaKeyShortcut, formatChord, isMac, parseChord } from '@molstar/ui/keys/keys';
 import { type Child, Show } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
@@ -26,6 +26,7 @@ import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
+import { commandKey } from './keys.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
 import { hexOf as hex } from './views/volume/volume-words.js';
@@ -118,11 +119,13 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
       const disabled = p.disabled?.(v);
       const pressed = p.pressed?.(v);
       const label = p.labelOf?.(v);
-      for (const s of [shown, menu, disabled, label]) if (isState(s)) sources.push(s);
+      const key = typeof p.shortcut === 'object' ? commandKey(v.plugin, p.shortcut.command) : undefined;
+      for (const s of [shown, menu, disabled, label, key]) if (isState(s)) sources.push(s);
       more.push(() => {
         if (shown !== true && !(shown as ReadonlyState<boolean>).value) return undefined;
         const rows = menu === undefined ? undefined : isState<readonly ToolbarMenuRow[]>(menu) ? menu.value : menu;
         const off = disabled?.value;
+        const keys = key ? key.value && formatChord(key.value) : (p.shortcut as string | undefined);
         return {
           // no heading: the button names the menu (the author, 2026-11-30); its groups apart by dividers only
           id: p.id,
@@ -131,7 +134,7 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
           group: p.group,
           ...(pressed ? { pressed } : {}),
           ...(off ? { disabled: off } : {}),
-          ...(p.shortcut ? { keys: p.shortcut } : {}),
+          ...(keys ? { keys } : {}),
           ...(rows?.length ? { items: rows } : { run }),
         };
       });
