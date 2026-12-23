@@ -16,7 +16,7 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## Next
 
-1. The end of stage 4: both apps by hand, pictures, the report. Then SEQCMD.
+1. SEQDOM and FIX reviewed and merged; then SEQCMD, NOVICE, the close.
 
 ## Blocked
 
@@ -27,3 +27,7 @@ Stage 2 is done (`95b8ebf10`): merge checks of ui, struct, seq pass; both apps u
 Stage 3 is done: merge checks of ui, struct, seq pass; both apps used by mouse and keys. Its 89 pictures against stage 2's: muted text in
 all, 21 with more (`tools/strong.mjs`), each traced to THEME, CMD or INPUT; one more line in the command help (M), and the ring's legend
 by chance.
+
+Stage 4 is done: merge checks of ui, struct, seq pass; 89 pictures against stage 3's, 68 differ, each by a merged lane (the scale line and
+messages stand clear, names of tabs apart, the strip's Fold below it, text a pixel over); both apps used by mouse and keys: strip, panels
+floated, moved, closed, opened, docked, undone, reset, a distance measured, 390 to 1440 px.
