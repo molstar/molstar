@@ -11,6 +11,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type HoverCardPlace, placeCard } from '../hover-card.js';
 import { cardDomPort } from '../hover-card-dom.js';
+import { lazyCard } from '../mount-hover-card.js';
 
 const Size = { width: 120, height: 60 };
 const card = { title: 'p 12', rows: [{ label: 'Letter', value: 'A' }], text: '' };
@@ -88,5 +89,58 @@ describe('the default card’s place', () => {
     host.remove();
     await vi.waitFor(() => expect(box.style.display).toBe('none'));
     port.dispose?.();
+  });
+
+  it('hidden while its anchor is out of sight, it shows again; hidden, it holds no place in the canvas', () => {
+    const { host, port, box } = setup();
+    const seat = host.querySelector<HTMLElement>('.seq-hover-seat')!;
+    const place = at({ width: 600, height: 400 }, 200);
+    expect(seat.style.display).toBe('none');
+    port.show(card, place);
+    expect(seat.style.display).toBe('');
+    top = -900;
+    document.dispatchEvent(new Event('scroll'));
+    expect(box.hasAttribute('data-float-away')).toBe(true);
+    port.hide();
+    expect(seat.style.display).toBe('none');
+    top = 300;
+    port.show(card, place);
+    expect([box.hasAttribute('data-float-away'), box.style.clipPath, box.style.display]).toEqual([false, '', '']);
+    port.dispose?.();
+  });
+
+  it('is not drawn over an open menu: a menu stays on top', () => {
+    const { host, port, box } = setup();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    let left = 60;
+    menu.getBoundingClientRect = () => new DOMRect(left, 400, 200, 200);
+    host.append(menu);
+    const place = at({ width: 600, height: 400 }, 200);
+    port.show(card, place);
+    expect(box.style.visibility).toBe('hidden');
+    left = 900;
+    port.show(card, place);
+    expect(box.style.visibility).toBe('');
+    port.dispose?.();
+  });
+});
+
+describe('the card’s code', () => {
+  it('that failed to load is asked for again by the next card', async () => {
+    const shown: string[] = [];
+    let asked = 0;
+    const port = lazyCard(async () => {
+      if (++asked === 1) throw new Error('offline');
+      return () => ({ show: (c) => void shown.push(c.title), hide() {} });
+    })(document.createElement('div'))!;
+    const place = at({ width: 600, height: 400 }, 200);
+    port.show(card, place);
+    await expect(port.loaded!()).rejects.toThrow('offline');
+    // asked for no more: nothing to wait for
+    await port.loaded!();
+    port.show(card, place);
+    await port.loaded!();
+    expect([asked, shown]).toEqual([2, [card.title]]);
   });
 });

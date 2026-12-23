@@ -309,22 +309,23 @@ headless; the author decided, 2026-11-19), not `spec.ports`: the core's ports ar
   its tokens and squircle, a header, a form of rows; the rows' elements kept across shows), `aria-hidden` (the live
   region says the same), never in the draw lists or an export. **It floats as the library's parts do** (`@molstar/ui`'s
   `float`, ui popover §2: the top layer, moved with the page, not drawn while its anchor is scrolled out of sight), tied
-  to a seat, an unseen element kept in the canvas at the anchor's box; where, `placeCard` says: inside what shows of the
-  canvas, or the window where the canvas has no room clear of the anchor. The DOM is a lazy chunk, asked for as the
-  pointer comes onto the canvas (a card waits for its rest, longer than the load), at the latest by the first card,
-  which shows once it lands (`loaded`, which `settle` waits for). Why: the floating rule is 32 kB of the first load for
-  what no page shows at once. Why it floats: in a canvas small both ways the card covered the item it was about, and a
-  panel's edge cut it. Compact: the title a text line, each row a text line (not a control row's height), the value next
-  to its label (the label column as wide as its longest label, no control inset). Why: a card is read at a glance,
-  beside the pointer. **Its width capped** (`CardMaxPx`, 320, or `maxWidth`), bounding the value column
-  (`max-content minmax(0, 1fr)`): a long value wraps there, at `,` `;` `|` `:` first (a zero-width break after each,
-  `breakable`) and anywhere in a token with none, to `lines` lines, then an ellipsis (a line clamp); the title to two.
-  Why: a VCF's `CLNDISDB` ran past the card's edge. A row's Markdown (`rich`) is drawn as elements (strong, emphasis,
-  code, a link an anchor whose click runs `link`), never HTML, in the value's place. A row with no value (a tooltip's
-  text without a `label`) spans the row and wraps as a value does (the label column is as wide as its longest label: a
-  long text there would never wrap). A card with a link (in the rows drawn, past `cutItems`) takes the pointer
-  (`pointer-events: auto`, its `pointerenter` and `pointerleave` the options' `enter` and `leave`); one without never
-  does, so it never steals a hover from the data.
+  to a seat, an unseen element in the canvas at the anchor's box (laid out only meanwhile, so it never lengthens the
+  page); where, `placeCard` says: inside what shows of the canvas, or the window where the canvas has no room clear of
+  the anchor. Over an open menu it is not drawn: what is shown later lies above in the top layer, and a menu stays on
+  top. The DOM is a lazy chunk, asked for as the pointer comes onto the canvas (a card waits for its rest, longer than
+  the load), at the latest by the first card, which shows once it lands (`loaded`, which `settle` waits for). Why: the
+  floating rule is 32 kB of the first load for what no page shows at once. Why it floats: in a canvas small both ways
+  the card covered the item it was about, and a panel's edge cut it. Compact: the title a text line, each row a text
+  line (not a control row's height), the value next to its label (the label column as wide as its longest label, no
+  control inset). Why: a card is read at a glance, beside the pointer. **Its width capped** (`CardMaxPx`, 320, or
+  `maxWidth`), bounding the value column (`max-content minmax(0, 1fr)`): a long value wraps there, at `,` `;` `|` `:`
+  first (a zero-width break after each, `breakable`) and anywhere in a token with none, to `lines` lines, then an
+  ellipsis (a line clamp); the title to two. Why: a VCF's `CLNDISDB` ran past the card's edge. A row's Markdown (`rich`)
+  is drawn as elements (strong, emphasis, code, a link an anchor whose click runs `link`), never HTML, in the value's
+  place. A row with no value (a tooltip's text without a `label`) spans the row and wraps as a value does (the label
+  column is as wide as its longest label: a long text there would never wrap). A card with a link (in the rows drawn,
+  past `cutItems`) takes the pointer (`pointer-events: auto`, its `pointerenter` and `pointerleave` the options' `enter`
+  and `leave`); one without never does, so it never steals a hover from the data.
 
 ### Header menu and Header parts
 

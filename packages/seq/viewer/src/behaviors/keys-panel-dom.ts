@@ -59,7 +59,12 @@ export function mountKeysPanel(
         children: BindingGroups({ groups: keyBindings(viewer) }),
       });
     }, room);
-    [...(card?.querySelectorAll<HTMLElement>('header button') ?? [])].at(-1)?.focus({ preventScroll: true });
+    // the card, not its Close: nothing was chosen, so no ring, no tip, and Enter closes nothing (as the shell's layers)
+    if (card) {
+      card.tabIndex = -1;
+      card.style.outline = 'none';
+      card.focus({ preventScroll: true });
+    }
     end = () => {
       giveBack(room);
       dispose();

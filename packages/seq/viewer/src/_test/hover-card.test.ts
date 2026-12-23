@@ -862,11 +862,12 @@ describe('the keys panel', () => {
       el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true }));
     const panel = () => target.querySelector<HTMLElement>('.seq-keys-panel');
     const closeOf = () => panel()!.querySelector<HTMLElement>('button[aria-label="Close"]')!;
-    // opened from the canvas: its Close button takes the focus (once its DOM landed)
+    const cardOf = () => panel()!.querySelector<HTMLElement>('[data-msui-card]')!;
+    // opened from the canvas: the card takes the focus (once its DOM landed), none of its buttons: no tip opens with it
     container.focus();
     key(container, '?');
     await v.settle();
-    expect(document.activeElement).toBe(closeOf());
+    expect(document.activeElement).toBe(cardOf());
     // an arrow in the panel stays there: the cursor does not move
     key(closeOf(), 'ArrowRight');
     expect(v.selection.cursor.value).toBeUndefined();
@@ -879,8 +880,8 @@ describe('the keys panel', () => {
     document.body.append(button);
     button.focus();
     await v.execute('help.keys', {});
-    expect(document.activeElement).toBe(closeOf());
-    key(closeOf(), 'Escape');
+    expect(document.activeElement).toBe(cardOf());
+    key(cardOf(), 'Escape');
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(button);
     // retired while it is open: nothing of it is left

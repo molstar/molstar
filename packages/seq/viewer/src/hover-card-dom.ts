@@ -136,6 +136,8 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
       top: '0',
       visibility: 'hidden',
       pointerEvents: 'none',
+      // laid out only while a card is tied to it: at its last place it would lengthen the page of a canvas grown shorter
+      display: 'none',
     });
     container.append(seat, card);
     let place: HoverCardPlace | undefined;
@@ -158,16 +160,25 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
       side = at.side;
       return { x: o.left + at.x * scale, y: o.top + at.y * scale };
     };
+    /** A menu open where the card is stays on top (a card shown after it would lie over it): the card is not drawn. */
+    const underMenu = ({ x, y }: { x: number; y: number }, scale: number) => {
+      const size = { width: card.offsetWidth * scale, height: card.offsetHeight * scale };
+      for (const menu of (container.getRootNode() as ParentNode).querySelectorAll('[role="menu"]'))
+        if (covers({ x, y }, size, menu.getBoundingClientRect())) return true;
+      return false;
+    };
     const start = () =>
       createRoot((end) => {
         onCleanup(() => {
           if (card.matches?.(':popover-open')) card.hidePopover?.();
         });
+        let drawn = 1;
         const handle = float(card, {
           anchor: seat,
-          settle: ({ scale }) => settle(scale),
-          placed: () => {
+          settle: ({ scale }) => settle((drawn = scale)),
+          placed: (at) => {
             card.dataset.side = side;
+            card.style.visibility = underMenu(at, drawn) ? 'hidden' : '';
           },
           gone: hide,
         });
@@ -183,6 +194,7 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
       f?.end();
       card.style.display = 'none';
       card.style.pointerEvents = 'none';
+      seat.style.display = 'none';
     };
     card.addEventListener('pointerenter', enter);
     card.addEventListener('pointerleave', leave);
@@ -232,6 +244,7 @@ export function cardDomPort(options: { readonly maxWidth?: number } = {}): (cont
         card.style.display = '';
         const { anchor } = at;
         Object.assign(seat.style, {
+          display: '',
           transform: `translate(${anchor.x}px, ${anchor.y}px)`,
           width: `${anchor.width}px`,
           height: `${anchor.height}px`,

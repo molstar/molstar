@@ -459,12 +459,13 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   gesture on several targets once, with all of them, "on data, an item"; one that works anywhere says no place).
   `help.keys` again or Esc closes it (on the canvas a running drag's Esc cancels the drag first; then an open panel's
   Esc closes it and does nothing else). Open or closed is the reader's (`none`: nothing in the models changes).
-  Non-modal: opened, it takes the focus (its Close button); closed, it gives the focus back to what opened it (the
-  canvas, a toolbar's button), else to the canvas; the focus may leave it (no trap). No pointer event or key in it
-  reaches the canvas (an overlay's event is not the view's, above), and Esc on it closes it wherever the focus came
-  from. Its height is the page's (420 px, 80 % of the window), not the canvas's, which may be two rows high. Its DOM is
-  a lazy chunk (`keys-panel-dom.ts`) asked for at the first open (`loaded`, which `settle` waits for). Why: a reader
-  opens it rarely, and the default viewer's size has no room for what it does not draw.
+  Non-modal: opened, the card itself takes the focus (none of its buttons: no tip opens with it, and Enter closes
+  nothing, as a layer of the shell); closed, it gives the focus back to what opened it (the canvas, a toolbar's button),
+  else to the canvas; the focus may leave it (no trap). No pointer event or key in it reaches the canvas (an overlay's
+  event is not the view's, above), and Esc on it closes it wherever the focus came from. Its height is the page's (420
+  px, 80 % of the window), not the canvas's, which may be two rows high. Its DOM is a lazy chunk (`keys-panel-dom.ts`)
+  asked for at the first open (`loaded`, which `settle` waits for). Why: a reader opens it rarely, and the default
+  viewer's size has no room for what it does not draw.
 - `linkedPairs` (`LinkedPairsProvider`, in the default spec, removed to opt out; `linked-pairs.ts`): on a hovered or
   selected range element (a feature, a CDR), the pairs with an end in its extent, on every pairs layer of the view
   (`layers`: those named by address, all when absent), written to its own highlight channel (`linked-pairs`, element
