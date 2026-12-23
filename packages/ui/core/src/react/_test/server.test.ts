@@ -23,10 +23,11 @@ it('loads and renders without a document', () => {
       null,
       useReactive(name),
       createElement(UiPart, { part: Slider as never, props: {}, className: 'wide' }),
+      createElement(UiPart, { part: Slider as never, props: {}, children: 'later' as never }),
       createElement(UiElementHost, { tag: 'msui-card', className: 'card' }),
     );
   expect(renderToString(createElement(Page))).toBe(
-    '<main>one<div class="wide"></div><msui-card class="card"></msui-card></main>',
+    '<main>one<div class="wide"></div><div><div style="display:contents"></div></div><msui-card class="card"></msui-card></main>',
   );
   expect(error).not.toHaveBeenCalled();
 });

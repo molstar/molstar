@@ -8,9 +8,10 @@
  */
 
 import { State } from '@molstar/core/reactive';
-import { act, type ReactNode, StrictMode, useState } from 'react';
+import { act, createContext, type ReactNode, StrictMode, useContext, useLayoutEffect, useState } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Row } from '../../components/field/row.js';
 import { Slider } from '../../components/field/slider.js';
 import { defineElements } from '../../dom/element.js';
 import { type Child, type MaybeReactive, onCleanup } from '../../dom/index.js';
@@ -160,6 +161,110 @@ describe('UiPart', () => {
     expect(error).not.toHaveBeenCalled();
     await act(async () => page.unmount());
     at.remove();
+  });
+});
+
+/** A part with content: under a heading that follows a state. */
+function Framed(props: { title: MaybeReactive<string>; color?: string; children?: Child }): Child {
+  made++;
+  onCleanup(() => gone++);
+  return h('section', {
+    'data-color': props.color,
+    children: [h('h2', { children: props.title }), h('p', { children: props.children })],
+  });
+}
+
+describe("a part's React children", () => {
+  const Tone = createContext('none');
+  const inP = () => container.querySelector('section > p')!;
+
+  it('are where the part puts them, with their context, state and events, while it follows its states', async () => {
+    const title = new State('one');
+    const clicks: string[] = [];
+    const Count = () => {
+      const [n, setN] = useState(0);
+      return <button onClick={() => setN(n + 1)}>{`${useContext(Tone)} ${n}`}</button>;
+    };
+    const page = (tone: string) => (
+      <StrictMode>
+        <Tone.Provider value={tone}>
+          <div onClick={() => clicks.push('page')}>
+            <UiPart part={Framed} props={{ title }}>
+              <Count />
+              text
+            </UiPart>
+          </div>
+        </Tone.Provider>
+      </StrictMode>
+    );
+    await show(page('warm'));
+    expect(inP().textContent).toBe('warm 0text');
+    const el = button();
+    await act(async () => el.click());
+    await act(async () => title.set('two'));
+    await show(page('cold'));
+    expect(container.querySelector('h2')!.textContent).toBe('two');
+    expect(inP().textContent).toBe('cold 1text');
+    expect(button()).toBe(el);
+    // React's own bubbling, through the part
+    expect(clicks).toEqual(['page']);
+    expect(made - gone).toBe(1);
+    await show(null);
+    expect([made - gone, container.innerHTML]).toEqual([0, '']);
+  });
+
+  it('keep their state as the part is rendered again; come and go with a condition', async () => {
+    const page = (color: string, children?: ReactNode) => (
+      <UiPart part={Framed} props={{ title: 'one', color }}>
+        {children}
+      </UiPart>
+    );
+    await show(page('red', <input />));
+    const input = container.querySelector('input')!;
+    await show(page('blue', <input />));
+    expect(container.querySelector('section')!.dataset.color).toBe('blue');
+    expect(inP().querySelector('input')).toBe(input);
+    expect(made).toBe(2);
+    await show(page('blue', false));
+    expect(inP().textContent).toBe('');
+    await show(page('blue'));
+    await show(page('blue', 'again'));
+    expect(inP().textContent).toBe('again');
+    expect(container.querySelectorAll('section').length).toBe(1);
+  });
+
+  it('are laid out in the part when their effects run, a part among them no root of its own', async () => {
+    const at: (string | undefined)[] = [];
+    const Seen = () => {
+      const [el, setEl] = useState<HTMLElement | null>(null);
+      useLayoutEffect(() => void (el && at.push(el.closest('section') ? 'in' : 'out')), [el]);
+      return <i ref={setEl} />;
+    };
+    await show(
+      <UiPart part={Framed} props={{ title: 'one' }}>
+        <Seen />
+        <input autoFocus />
+        <UiPart part={Name} props={{ name: 'inner' }} />
+      </UiPart>,
+    );
+    expect(at).toEqual(['in']);
+    expect(document.activeElement).toBe(container.querySelector('input'));
+    expect(inP().querySelector('button')!.textContent).toBe('inner');
+    expect(container.querySelectorAll('.msui-root').length).toBe(1);
+    await show(null);
+    expect([made - gone, styleSheets()]).toEqual([0, 0]);
+  });
+
+  it("are typed by the part: content it needs may be React's, a part without any takes none", async () => {
+    await show(
+      <UiPart part={Row} props={{ head: 'Name' }}>
+        <input />
+      </UiPart>,
+    );
+    expect(container.querySelector('input')).not.toBeNull();
+    // @ts-expect-error a slider has no content
+    const wrong = <UiPart part={Slider} props={{ value: 2, min: 0, max: 4, onChange: () => {} }} children="text" />;
+    expect(wrong).toBeTruthy();
   });
 });
 
