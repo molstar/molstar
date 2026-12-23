@@ -22,6 +22,7 @@ import { adoptStyles } from '../../../styles/registry.js';
 import { openMenu } from '../../context-menu/context-menu.js';
 import { VirtualList } from '../../virtual-list/virtual-list.js';
 import { Tree, type TreeMove } from '../tree.js';
+import { standardParts } from '../../../shell/standard-parts.js';
 
 interface Row {
   readonly id: string;
@@ -94,7 +95,7 @@ const move: TreeMove<Row> = {
 };
 
 adoptStyles(document);
-const shell = new ShellModel();
+const shell = new ShellModel({ parts: standardParts() });
 shell.registerViews([
   {
     id: 'layers',

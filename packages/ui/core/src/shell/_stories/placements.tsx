@@ -19,6 +19,7 @@ import { shellCommands } from '../shell-commands.js';
 import { type Docking, ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
 import { overItems, viewItem } from './view-items.js';
+import { standardParts } from '../standard-parts.js';
 
 // The Placements story's shell (shell §2.1, Placements): a stand-in Chart and Properties placed on the stage by their
 // toolbar items (`view-items.ts`), the content a stand-in scene that draws the content's share and centres on it.
@@ -188,7 +189,12 @@ export function Scene(props: { shell: ShellModel }) {
 export function PlacementsDemo(
   props: { setup?: (shell: ShellModel) => void; height?: string; docking?: Docking; stage?: boolean } = {},
 ) {
-  const shell = new ShellModel({ docking: props.docking ?? 'over', moves: 'all', sizes: { left: 180 } });
+  const shell = new ShellModel({
+    parts: standardParts(),
+    docking: props.docking ?? 'over',
+    moves: 'all',
+    sizes: { left: 180 },
+  });
   shell.registerViews(placementViews);
   if (props.stage) shell.registerViews(stageViews);
   props.setup?.(shell);

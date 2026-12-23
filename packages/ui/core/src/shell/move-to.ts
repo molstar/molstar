@@ -14,6 +14,7 @@ import type { MenuItem, MenuPlace } from '../components/context-menu/menu-level.
 import type { DockZone } from './dock-targets.js';
 import { findGroup, findView, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
+import { refusalWords } from './shell-labels.js';
 import { PlacementRows, placementRows } from './placement-items.js';
 
 /** The places read for one view, when a menu opened. */
@@ -79,7 +80,7 @@ export function moveToPending(shell: ShellModel): Promise<void> | undefined {
 const listed = (z: DockZone) =>
   z.target.kind !== 'place' &&
   (!!z.guide || !!z.unboxed || !!z.listed) &&
-  (!z.refused || (z.refused !== 'unchanged' && z.refused !== 'nowhere'));
+  (!z.refused || (z.refused !== 'unchanged' && z.refused !== 'nowhere' && z.refused !== 'noPart'));
 
 /** The rail's group joins by its slot (the rail's own row), never by a second Join of the same place. */
 const railJoin = (zones: readonly DockZone[]) => {
@@ -154,15 +155,7 @@ export function moveToZone(
   const refused = shell.move(ref, zone.target, { by });
   if (refused) {
     const who = refused.ref ? shell.paneTitle(refused.ref).value : title;
-    return refused.refused === 'standsAlone'
-      ? t.standsAlone(who)
-      : refused.refused === 'cannotMove'
-        ? t.cannotMove(who)
-        : refused.refused === 'layoutLocked'
-          ? t.layoutLocked
-          : refused.refused === 'unchanged'
-            ? t.layoutUnchanged
-            : t.dockNowhere;
+    return refusalWords(t, refused, who) ?? (refused.refused === 'unchanged' ? t.layoutUnchanged : t.dockNowhere);
   }
   hosts.get(shell)?.moved(ref, say ? t.moved(title, zone.label) : undefined);
   return undefined;
@@ -173,7 +166,8 @@ type MoveRow = OwnAction & MenuPlace;
 
 /** A Beside the content row: the person's `place` at its side, greyed with the view's reason when it refuses it. */
 function besideRow(shell: ShellModel, ref: ViewRef, z: DockZone, r: MoveRow): MoveRow {
-  if (z.target.kind !== 'region' || r.reason) return r;
+  // without placements a move as any
+  if (z.target.kind !== 'region' || r.reason || !shell.hasPart('placements')) return r;
   const side = z.target.side;
   const refused = shell.placements.refusal(ref, 'beside', side);
   if (refused) return { ...r, reason: refused, onActive: undefined };
@@ -265,7 +259,7 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): MenuItem | undefine
   // A band at each edge (shell §2.1, Bands): the compass's outer guides, a refused edge greyed with its reason.
   const bands = offered.filter((z) => z.target.kind === 'band');
   rows(bands).forEach((r, k) => items.push({ ...r, separated: k === 0 && !content.length }));
-  const now = shell.placements.placementOf(ref);
+  const now = shell.hasPart('placements') ? shell.placements.placementOf(ref) : undefined;
   const stage = placementRows(
     shell,
     ref,

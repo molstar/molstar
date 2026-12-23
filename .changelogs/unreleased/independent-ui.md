@@ -58,6 +58,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - A key changed in Help shows in every tip and menu; camera buttons say why they are grey
 - M (measure) is a key like the others: it can be changed, works over the canvas and says why it cannot start; hints on
   buttons show the changed keys; Escape in the command menu closes only the menu
+- The sequence strip's Fold no longer covers the end of the ruler; on a narrow screen the names of the tabs are apart
 - In high contrast the controls over the canvas are in high contrast too
 - The command search finds a representation by its type ("spacefill"); commands that are on are checked; one that cannot
   run says why; an extension's command asks for what it needs at its first pick too
@@ -110,6 +111,14 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Text that does not fit ends after a whole word, then "…", and what trails a name goes first (`CutText`, `CutLine`,
   `CutMiddle`, `wholeWords`); the whole is shown by hover, keyboard focus or a held press
 - `ScrollArea`: everything that scrolls has one bar, never over text, right to left too
+- `ShellOptions.parts`: a shell loads and draws only the parts it takes (`standardParts()` for all) or an app's own
+  (`ShellPart`, with its view and styles); what a missing part would do is refused with that reason, and a stored layout
+  keeps what it had of it. Hidden views can be put back without a rail
+- `ShellModel.hold`: a change of the layout for a while (a tour, a focus): released, it gives back what it changed but
+  what someone moved since; several at once, never saved, no undo step
+- `ShellModel.onChange` tells each change of the layout once, and who made it; `ShellModel.act` joins several in one
+- A narrow shell's bar: names never run together, every button is wide enough for a finger, the rest are under More
+- A band's Fold and menu lie over no content of a band
 - `FloatingCard`: a card with a title, Fold and Close over any content, without the shell
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape

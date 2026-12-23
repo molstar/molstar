@@ -19,6 +19,7 @@ import { DomHost, flush, flushFrame, render } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import type { StageModel } from '../../stage/stage-model.js';
 import { BandsDemo, type BandsDemoOptions, TrackRowPx } from '../_stories/bands.js';
+import { BandChromeLingerMs } from '../band-view.js';
 import { BandMaxShare } from '../layout.js';
 import type { ShellModel } from '../shell-model.js';
 import { key, stubResizeObserver } from './fixture.js';
@@ -248,7 +249,10 @@ describe('little chrome and fold (the twin’s little chrome and fold)', () => {
     band(m, 'track').dispatchEvent(new PointerEvent('pointerenter'));
     flush();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
+    vi.useFakeTimers();
     band(m, 'track').dispatchEvent(new PointerEvent('pointerleave'));
+    vi.advanceTimersByTime(BandChromeLingerMs);
+    vi.useRealTimers();
     flush();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
     end(m, 'track').querySelector<HTMLElement>('[data-band-menu] button')!.focus();

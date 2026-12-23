@@ -13,6 +13,7 @@
 // computed style, and the axe helper that reads the shell's clip, see nothing when the flattening is off; this fails.
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { classes as bands } from '../../shell/_generated/bands.module.css.js';
 import { classes } from '../../shell/_generated/shell.module.css.js';
 import { adoptStyles, releaseStyles } from '../../styles/registry.js';
 
@@ -37,9 +38,9 @@ describe('the registry’s sheet is applied flat in jsdom (its canary)', () => {
 
   it('a rule under another element’s attributes: an upright band’s content', () => {
     adoptStyles(document);
-    const left = element(classes.bandContent, element('', document.body, { band: 'x', edge: 'left' }));
+    const left = element(bands.content, element('', document.body, { band: 'x', edge: 'left' }));
     expect(getComputedStyle(left).height).toBe('100%');
     // the nested rule only: nothing where no edge holds the body
-    expect(getComputedStyle(element(classes.bandContent)).height).not.toBe('100%');
+    expect(getComputedStyle(element(bands.content)).height).not.toBe('100%');
   });
 });

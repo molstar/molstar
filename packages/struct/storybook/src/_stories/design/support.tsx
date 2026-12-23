@@ -19,6 +19,7 @@ import { type Child, defineElements, domView, onCleanup } from '@molstar/ui/dom'
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewFrame } from '@molstar/ui/shell/view-frame';
+import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 class DesignRoot extends UiElement<() => Child> {
   static readonly tag = 'struct-design-root';
@@ -68,7 +69,7 @@ export function Panel(props: {
   theme?: 'light' | 'dark';
   view: () => Child;
 }) {
-  const shell = new ShellModel();
+  const shell = new ShellModel({ parts: standardParts() });
   const id = `struct-design-view-${next++}`;
   const def: ShellViewDef = {
     id,

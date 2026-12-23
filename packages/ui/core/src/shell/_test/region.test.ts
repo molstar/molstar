@@ -23,6 +23,7 @@ import {
 import { rightLayout } from './layouts.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 // The main area's region (shell §2.1): views beside the app's content, the content always there and taking the rest,
 // no tree once only the content is left; the bands; stored layouts.
@@ -203,7 +204,7 @@ describe('ShellModel: the main area’s region, headless', () => {
     ...extra,
   });
   const shell = () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([
       view('home'),
       view('3d', { canvas: true, home: 'stage', instances: 'many' }),

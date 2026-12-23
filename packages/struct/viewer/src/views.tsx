@@ -447,8 +447,8 @@ export function DefaultParts(): PlaceContribution[] {
       // its tracks' height (the ruler, residues, secondary structure, the legend row while on), until one is dragged
       contentHeight: (v) => bandContentHeight(v.plugin),
       heightPx: 96,
-      // its fold in the ruler's well: Seq*'s frame insets the wells 8 px from the band's edges (viewer › Sequence)
-      endInset: { x: 8, y: 8 },
+      // its fold in line with the tracks' end: Seq*'s frame insets them 8 px from the band's edges (viewer › Sequence)
+      endInset: 8,
     },
     // the toolbar's Sequence item: Scene with the Sequence row picked, its inspector below (viewer › Sequence)
     {

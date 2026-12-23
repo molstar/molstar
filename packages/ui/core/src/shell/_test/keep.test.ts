@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepLayout, type LayoutPort } from '../keep.js';
 import { findView } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 // The keeper (shell §2, Persistence: the keeper): restores once, writes `save()` after the last layout write.
 
@@ -20,7 +21,7 @@ const def = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 const shellOf = () => {
-  const s = new ShellModel();
+  const s = new ShellModel({ parts: standardParts() });
   s.registerViews([def('a'), def('b'), def('c', { home: 'left' })]);
   return s;
 };

@@ -255,7 +255,6 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
     hooks.cancelled(d.pointer);
     overlay.end();
     folds.end();
-    folds.commit();
     // A window moved by the drag: back where it was (its transform gone; the layout was never written).
     windowMove.end();
     if (said) say(t.moveCancelled);
@@ -282,13 +281,8 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
             ? z.target.node
             : undefined
         : undefined;
-    folds.end(into);
-    try {
-      dropOn(d, z, floating, f);
-    } finally {
-      // The drop's move and the hover's unfold before it: one step (its undo folds the part again).
-      folds.commit();
-    }
+    // The drop's move and the part it opens for good: one step (its undo folds the part again).
+    folds.end(() => dropOn(d, z, floating, f), into);
   };
 
   const dropOn = (d: Drag, z: DockZone | undefined, floating: boolean, f: Rect) => {

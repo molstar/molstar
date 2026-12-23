@@ -335,8 +335,8 @@ under a chart). It is one concept for every edge and every app, in place of the 
   inner edge sets a size the person keeps (saved with the layout, D9's keeper), a double-click fits it again.
 - **Little chrome**: no frame header and no title; at its end, on hover or focus, its fold and, when it has rows, its
   menu (Over or Push, Move to another edge, Nearer the edge, Hide: hidden in place, Put back returns it, docking L2;
-  never Fold, the button beside it), also on a right-click; the view places them to line up with its content
-  (`band.end`, px from the end corner). Why: a band reads as part of the content, not as a panel; the authors at
+  never Fold, the button beside it), also on a right-click; they lie past the band's inner edge, `band.end` px from its end (in line
+  with the view's content), or in room of their own at its end where another band or the folded ones' stack is there. Why: a band reads as part of the content, not as a panel; the authors at
   GATE 2: "we don't need to be this verbose about the panel", "if we are showing the fold button, we don't need the
   fold in ...", and the button "aligned with the sequence bar".
 - **Folded, it takes no room**: the content gets its height (or width) back, the free rectangle is not inset, and its

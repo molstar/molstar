@@ -108,7 +108,7 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`, its header's
   menu of its edge's bands `bandsAt(edge)` ("Bands at the top"; its close `close(title)`).
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
-  `cannotRemove(title)`.
+  `cannotRemove(title)`; `noPart(part)`, what the app is without (§2.2).
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,
   `noBack`; `expandTitle`, `expandedMessage`, `notExpandedMessage`; `fullscreenTitle`; `toggleRailTitle`,
   `viewsShownMessage`, `viewsHiddenMessage`; `maximizePaneTitle`, `paneOptions` (a pane's label's button),
@@ -128,6 +128,7 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | Item                           | Default                                         | Why                                                                             | Alternatives                                               |
 | ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `ShellOptions.moves`           | `chosen` (views with `ShellViewDef.moves` move) | an app's frame is its own design; the views a person arranges opt in            | `all`: every view                                          |
+| `ShellOptions.parts`           | none: the core alone                            | an app loads and offers what it uses (§2.2)                                     | `standardParts()`, some of them, an app's own              |
 | `ShellViewDef.moves`           | none (fixed under `chosen`)                     | where a view may go is the app's, said once                                     | `true`; `float`, `region`, `docked`, `join` false; `homes` |
 | `ShellOptions.locked`          | off (`ShellModel.locked`, a state)              | arranging is the person's                                                       | on: kiosk, embedded                                        |
 | `ShellOptions.sizes`           | left and right 340 px, bottom 180 px            | a column wide enough for a form; a bottom group a few rows high                 | any px, clamped by `MinMainSize`                           |

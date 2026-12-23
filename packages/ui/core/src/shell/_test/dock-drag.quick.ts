@@ -16,6 +16,7 @@ import { DockOverlay, type DockOverlayParts, DockWindowMove } from '../dock-over
 import { type DockBoxes, dockTargets } from '../dock-targets.js';
 import { findView, type Rect, railGroup } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const R = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
@@ -64,7 +65,7 @@ const el = (): HTMLElement =>
   }) as unknown as HTMLElement;
 
 it('frame', ({ task }) => {
-  const shell = new ShellModel({ moves: 'all' });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all' });
   const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
     id,
     title: id,

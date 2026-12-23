@@ -15,6 +15,7 @@ import { SnapshotsView } from '../views/snapshots/snapshots-tab.js';
 import { AnimationView } from '../views/animation/animation-tab.js';
 import { ExportView } from '../views/export/export-view.js';
 import { HistoryTabView } from '../views/history/history-tab.js';
+import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 // A rail panel whose chunk fails to load (viewer › Places, a lazy chunk that fails: a redeploy since the page opened, the
 // network) says so with the shell's Retry (`lazyView`, ui shell §2 Lazy views), never an empty panel: the State tree's first open after the app was
@@ -54,7 +55,7 @@ describe('a lazy panel whose chunk fails', () => {
   for (const [what, view] of panels) {
     it(`${what}: one line saying it could not load, with Retry, never empty`, async () => {
       const host = document.createElement('div');
-      const stop = view.mount(host, { shell: new ShellModel() } as never, undefined as never);
+      const stop = view.mount(host, { shell: new ShellModel({ parts: standardParts() }) } as never, undefined as never);
       await settle();
       await settle();
       expect(host.querySelector('[role="status"] span')?.textContent).toBe(`${what} could not load`);

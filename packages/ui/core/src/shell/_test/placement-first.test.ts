@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -19,7 +20,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 function shell(...views: ShellViewDef[]) {
-  const s = new ShellModel({ moves: 'all', sizes: { left: 200, right: 220 } });
+  const s = new ShellModel({ parts: standardParts(), moves: 'all', sizes: { left: 200, right: 220 } });
   s.setArea(1000, 600);
   s.registerViews([view('files', { home: 'left' }), ...views]);
   return s;

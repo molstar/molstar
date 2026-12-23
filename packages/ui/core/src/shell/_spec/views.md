@@ -58,8 +58,9 @@ keeps its state (a canvas is not rebuilt).
   nothing: absent, the simpler). The layout menu (Float, Dock, Split below, …) is a right-click or Shift+F10 on the
   header (and on a tab or a rail button); a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a
   header's button is for; moving a view is rarer. The person's ✕ or Remove from layout (`close` by the person) says
-  "<title> hidden. Put back from ⋯" (`hiddenMessage`) in the polite status (`ShellModel.said`, said by the announcer,
-  dom §7); the app's close is silent. Why: nothing else says a hidden view is not lost.
+  "<title> hidden. Put back from ⋯", or "from the eye button" when no frame shows (`hiddenMessage`), in the polite
+  status (`ShellModel.said`, said by the announcer, dom §7); the app's close is silent. Why: nothing else says a hidden
+  view is not lost.
 - **The header's order** (a docked view's): the title (or tabs), its `kind`, the view's own actions, ⋯ (the layout menu:
   Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
   the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group
@@ -117,12 +118,12 @@ keeps its state (a canvas is not rebuilt).
   a visible control in every layout. Every frame's ⋯ and pane menu end with **Put back ›** (`putBackMenu`), its submenu
   every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) only while a view is hidden
   and no frame shows whose ⋯ could put it back (a group open: not folded, its column not folded or gone with the rail, a
-  view showing; a canvas alone in a pane has no header, so it does not count); where the rail is not drawn (no rail
-  column, or `layout.rail` false), the main area's top-right corner has it on the same condition (`MainCorner`, before
-  the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a column of them folds to its
-  edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10 too) is
-  the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top
-  overlay.
+  view showing; a canvas alone in a pane has no header, so it does not count); where the rail is not drawn (no such
+  part, no rail column, or `layout.rail` false), the main area's top-right corner has it on the same condition
+  (`PutBack`, the core's, before the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a
+  column of them folds to its edge, and with only the content left no frame shows a ⋯: a view hidden there would be
+  lost. A tab's (Shift+F10 too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in
+  the main area and its top overlay.
 - **The rail's toggle** (`railToggle` prop, default on): a Hide button (`railHideIcon`: Lucide's `panel-right-close`, a
   panel closing toward the rail's side, the shell's end edge; `panel-left-close` where the shell's direction is
   right-to-left (`isRtl`, read once the rail is in the document), the rail then on the left; the rail menu's Hide the
@@ -149,22 +150,23 @@ keeps its state (a canvas is not rebuilt).
   title mid-letter.
 - **What a folded group draws: as little as it can, never twice** (the main area is the centrepiece): an edge container
   folded whole draws none of its groups in the tree. **The right column** folds into the rail (§3.2). **The left
-  column** folds to its edge (`LeftEdge`): a strip `--msui-shell-edge` (28) wide at the shell's left, a vertical
-  `toolbar` of its views' 24 px icon buttons (its lower groups' views too, a hairline between groups), each with its
-  badge and its title as the tip; a press on a button unfolds the column on that view, on the strip's own part unfolds
-  it. **The bottom group** folds to one button (`BottomFoldButton`): its icon (`panel-bottom`, or its one view's), the
-  sum of its views' badges, their titles in its tip and name ("Output · Notes, 4"); a press unfolds it on the view it
-  showed last; where: `bottomFold` `rail` (the rail's foot; the handle when no rail shows) or `handle` (`BottomHandle`:
-  a tab at the main area's bottom edge, 8 px in from the group's start, raised as the stage's pills); the main area at
-  full height. **A head its part rested alone** (§2, Folds: the column open under it): the left column's shows its 32 px
-  header at the column's top, as a lower group folded on its own; the right column's draws nothing in the column (the
-  rail is its strip: its views keep their buttons there, none selected; a press on one unfolds it); the lower groups
-  take the column's height, the column's width unchanged. **A lower group** folded on its own shows its 32 px header
-  inside its column (its tabs, ✕ and its unfold button); a press on the header's own part unfolds it; its body is hidden
-  and paused by its frame's kept part (`Kept`, dom §1; made when the group first unfolds, if it started folded), and the
-  focus in the group as it folds or unfolds goes to the new header's fold button (the press's), else its selected tab
-  (dom §7). Desktop only (compact has the sheet). Why: a strip beside the rail repeated its buttons, a band across the
-  main area took its room (gate 0b, the authors).
+  column**, and the right one in a shell without a rail (§2.2), folds to its edge (`FoldedEdge`): a strip
+  `--msui-shell-edge` (28) wide at the shell's edge, a vertical `toolbar` of its views' 24 px icon buttons (its lower
+  groups' views too, a hairline between groups), each with its badge and its title as the tip; a press on a button
+  unfolds the column on that view, on the strip's own part unfolds it. **The bottom group** folds to one button
+  (`BottomFoldButton`): its icon (`panel-bottom`, or its one view's), the sum of its views' badges, their titles in its
+  tip and name ("Output · Notes, 4"); a press unfolds it on the view it showed last; where: `bottomFold` `rail` (the
+  rail's foot; the handle when no rail shows) or `handle` (`BottomHandle`: a tab at the main area's bottom edge, 8 px in
+  from the group's start, raised as the stage's pills); the main area at full height. **A head its part rested alone**
+  (§2, Folds: the column open under it): the left column's shows its 32 px header at the column's top, as a lower group
+  folded on its own; the right column's draws nothing in the column (the rail is its strip: its views keep their buttons
+  there, none selected; a press on one unfolds it); the lower groups take the column's height, the column's width
+  unchanged. **A lower group** folded on its own shows its 32 px header inside its column (its tabs, ✕ and its unfold
+  button); a press on the header's own part unfolds it; its body is hidden and paused by its frame's kept part (`Kept`,
+  dom §1; made when the group first unfolds, if it started folded), and the focus in the group as it folds or unfolds
+  goes to the new header's fold button (the press's), else its selected tab (dom §7). Desktop only (compact has the
+  sheet). Why: a strip beside the rail repeated its buttons, a band across the main area took its room (gate 0b, the
+  authors).
 - **A kept body goes back to the frame it was taken from** (`ViewBodies`): a frame in a paused group (folded) does not
   follow the layout, so a pane can take the view's body meanwhile; when that pane lets go, the body returns to the frame
   still there (a mark holds its place). Why: a view moved back into a folded group after a restore showed its header
@@ -188,9 +190,11 @@ keeps its state (a canvas is not rebuilt).
   narrower shell, or a stored size, gives way the same (the columns on the path from the root to the main area: the side
   columns, folded ones too, and a group beside the main area while a view of it shows; the largest first), and what gave
   way comes back as the shell widens (and is what `save` writes); the person's resize is the size from then on. Why: a
-  moment's narrow width (a page still laying out) left a panel at its least size for good. **A band's resize bar**
-  (`[data-band-resize]`, on its inner edge) is a splitter of its own (§2.1, Bands): the same drag and arrows, from
-  `MinBandSize` up to its cap (`bands.capOf`), the kept size its band's; a double-click fits it again (`bands.fit`).
+  moment's narrow width (a page still laying out) left a panel at its least size for good. The region's panes, which
+  give way to the main area's size, get theirs back the same way as it grows (one sized since is as sized). **A band's
+  resize bar** (`[data-band-resize]`, on its inner edge) is a splitter of its own (§2.1, Bands): the same drag and
+  arrows, from `MinBandSize` up to its cap (`bands.capOf`), the kept size its band's; a double-click fits it again
+  (`bands.fit`).
 - **The crowded rule** (`crowded.ts`, in the one write path: `RegionSizing`): when even the least sizes of the columns
   that take their size (`MinGroupSize` each, a folded left column its edge, the rail) leave the main area under
   `MinMainSize`, the side column opened last folds (its edge or the rail shows its views' buttons); one that opened in
@@ -201,10 +205,10 @@ keeps its state (a canvas is not rebuilt).
   third column opened at a crowded width), the person's (`by: 'person'`), part of that act's one undo step, unfolded by
   hand only; caused by anything else (a narrower shell, `setWidth`; an app's write), the shell's (`by: 'shell'`: a fold
   of the column's head that folds it whole, never unfolded by an app's `wake`) that adds no undo step, is never saved
-  (`save` and the undo steps keep the column open: `RegionSizing.persisted`) and unfolds by itself once the width gives
-  it room again, (§2, Folds). Why fold rather than squeeze: under its least a column cuts what it shows, and under
-  `MinMainSize` the content is no longer the centrepiece. Why the shell's own fold: a moment's narrow width (a page
-  still laying out) must not fold a panel for good.
+  (it is a hold a side, named `crowded`: §2, Holds) and unfolds by itself once the width gives it room again. Why fold
+  rather than squeeze: under its least a column cuts what it shows, and under `MinMainSize` the content is no longer the
+  centrepiece. Why the shell's own fold: a moment's narrow width (a page still laying out) must not fold a panel for
+  good.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
   (`fitSize`, `components/view/fit.ts`: the node put at its least for one read, plus the most anything in it is cut by
@@ -264,7 +268,7 @@ keeps its state (a canvas is not rebuilt).
 - **Card** (`home: 'card'`): for a short task an app wants over its panels (a panel opened from another docks instead:
   `onDemand`, §2); one at a time, in the right column's place (its width, the rail beside it; with no column, 340 px at
   the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a `persistent`
-  one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `layer-hosts.tsx`): at least the
+  one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `layers-view.tsx`): at least the
   column's, at most half the shell's measured width (`ShellModel.width`), computed in the model (no container query);
   none, the column's. The groups it covers are inert and paused while it is open. Opened from the keyboard, its first
   control gets the focus; else the card itself (§4).
@@ -301,18 +305,20 @@ keeps its state (a canvas is not rebuilt).
 ### 3.7 Compact and embedded
 
 - **Compact**: the tree is not rendered; the main area sits over a bottom sheet (`min(45cqh, 420px)`) and a bar of 44 px
-  buttons (a touch target; icon and label). The sheet shows the card, else the view picked last (from the bar or More,
-  by a `show`, a window opened or raised: a window is a card here); a bar button picked again closes the sheet; its ✕
-  closes the card or the window, or the sheet. Every `show` of a docked or window view picks it, also one that changes
-  no layout (a view already active in an open group: `ShellModel.lastShow`, a new value per call); a pane's picks
-  nothing. A view whose group is folded (the app's `rest`, a fold, its column's head folded) leaves the sheet, and is
-  back when the group wakes. Why: the sheet followed the layout's open views only, so a show of an open one picked
-  nothing, and the app could not put the sheet away. The bar holds the `compactBar` views docked beside the main area;
-  the rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body
-  is in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden
-  (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of
-  sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's
-  corner brings them back: hidden controls are hidden at any width.
+  buttons (a touch target; icon and label, each as wide as its label asks and an equal share of the rest; out of room
+  the labels are cut, styles §10: equal buttons ran the long ones together at 390 px). The sheet shows the card, else
+  the view picked last (from the bar or More, by a `show`, a window opened or raised: a window is a card here); a bar
+  button picked again closes the sheet; its ✕ closes the card or the window, or the sheet. Every `show` of a docked or
+  window view picks it, also one that changes no layout (a view already active in an open group: `ShellModel.lastShow`,
+  a new value per call); a pane's picks nothing. A view whose group is folded (the app's `rest`, a fold, its column's
+  head folded) leaves the sheet, and is back when the group wakes. Why: the sheet followed the layout's open views only,
+  so a show of an open one picked nothing, and the app could not put the sheet away. The bar holds the `compactBar`
+  views docked beside the main area, as many as the width gives 44 px each, in their order (shared by their labels: a
+  floor a button cut the longer ones); the rest are under More. The main area's region and bands stay as they are: their
+  views are never in the sheet (a body is in one frame; taken into the sheet, its pane would be blank). No windows
+  layer. The rail hidden (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the
+  sheet's view paused, out of sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's
+  toggle in the main area's corner brings them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,
@@ -471,9 +477,8 @@ person's.
   guides or ghost, the pointer the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
-  unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
-  once; the pointer leaving it (its group, or its edge container when its column unfolded; and where it was rested on),
-  or the drag ending without a drop into it, folds it again as found: the same groups, the person's fold by `fold`, the
-  part's by `rest`. Why: a hover must not turn the part's fold into the person's (it would not wake again). The first
-  unfold opens the person's step (`layoutStep`) and the drop's move closes it: undoing a drop into an unfolded part puts
-  the view and the fold back; folded back with no drop, no step.
+  unfolds so its groups take drops, the boxes and targets read again once: a hold (§2, Holds) that lasts while the
+  pointer is over the part (its group, or its edge container when its column unfolded; and where it was rested on). The
+  drag leaving it, or ending without a drop into it, leaves all as it was, whoever folded it (another hold too), with no
+  undo step. A drop into it opens it for good, the person's, one undo step with the move. Why: a hover must not turn the
+  part's fold, or a hold's, into the person's.

@@ -16,6 +16,7 @@ import { ShellView } from '../shell-view.js';
 import { viewHandle } from '../view-handle.js';
 import { Scene } from './placements.js';
 import { overItems, viewItem } from './view-items.js';
+import { standardParts } from '../standard-parts.js';
 
 // A view's handle (shell §2.1): views the app draws a handle for (a grip in a body, a chip on the line), moved by one
 // drag onto the content's Over and In place among the drag's targets; a refused target; a docked home.
@@ -104,7 +105,7 @@ function HandleStage(props: { shell: ShellModel }) {
 
 /** The Drag by handle story's shell, in `over`: Files and Outline at the left, the stage with its line. */
 export function HandleDemo(props: { setup?: (shell: ShellModel) => void } = {}) {
-  const shell = new ShellModel({ docking: 'over', moves: 'all', sizes: { left: 220 } });
+  const shell = new ShellModel({ parts: standardParts(), docking: 'over', moves: 'all', sizes: { left: 220 } });
   shell.registerViews(handleViews);
   shell.show('files');
   shell.show('outline');

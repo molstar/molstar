@@ -26,6 +26,7 @@ import { shellCommands } from '../shell-commands.js';
 import { DefaultShellLabels } from '../shell-labels.js';
 import { isOn } from '../../commands/toggle.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -36,7 +37,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 function shell() {
-  const s = new ShellModel();
+  const s = new ShellModel({ parts: standardParts() });
   s.setArea(1000, 700);
   s.registerViews([
     view('home', { order: 0, place: 'head' }),
@@ -160,7 +161,7 @@ describe('ShellModel', () => {
   });
 
   it('the default layout folds nothing at the left and the bottom: made at registration, they start open', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([view('home', { order: 0 }), view('files', { home: 'left' }), view('output', { home: 'bottom' })]);
     const l = s.layout.value;
     expect(edgeOf(l, 'left')).toMatchObject({ id: 'left', active: 'files' });
@@ -174,7 +175,7 @@ describe('ShellModel', () => {
   });
 
   it('only a group with a fold place folds: one outside the edge containers, or beside the bottom’s head, never', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(1000, 700);
     s.registerViews([
       view('home', { order: 0 }),
@@ -206,7 +207,7 @@ describe('ShellModel', () => {
 
   it('a person’s move into a folded column unfolds it (an explicit act); an app’s keeps the fold', () => {
     const make = () => {
-      const s = new ShellModel({ moves: 'all' });
+      const s = new ShellModel({ parts: standardParts(), moves: 'all' });
       s.setArea(1000, 700);
       s.registerViews([view('home', { order: 0 }), view('files', { home: 'left' }), view('notes', { home: 'left' })]);
       // the right group folded by its part (nothing opened it)
@@ -232,13 +233,17 @@ describe('ShellModel', () => {
 
   it('resetLocation into a lower group of a folded column unfolds the column, as show does', () => {
     const views = [view('home', { order: 0 }), view('layers', { order: 1 }), view('notes', { order: 2 })];
-    const a = new ShellModel({ moves: 'all' });
+    const a = new ShellModel({ parts: standardParts(), moves: 'all' });
     a.registerViews(views);
     a.show('home');
     a.splitBelow('notes');
     a.move('layers', { kind: 'tab', group: findView(a.layout.value, 'notes')!.group.id });
     const arranged = a.save();
-    const s = new ShellModel({ moves: 'all', layouts: [{ id: 'split', label: 'Split', layout: arranged }] });
+    const s = new ShellModel({
+      parts: standardParts(),
+      moves: 'all',
+      layouts: [{ id: 'split', label: 'Split', layout: arranged }],
+    });
     s.setArea(1000, 700);
     s.registerViews(views);
     const lower = findView(s.layout.value, 'notes')!.group.id;
@@ -252,7 +257,7 @@ describe('ShellModel', () => {
   });
 
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
-    const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
+    const s = new ShellModel({ parts: standardParts(), sizes: { left: 300, right: 500, bottom: 200 } });
     s.registerViews([
       view('home', { order: 0 }),
       view('files', { home: 'left' }),
@@ -277,7 +282,7 @@ describe('ShellModel', () => {
   });
 
   it('a bottom group’s height is any px down to a pane’s least (a height, not a column’s least width)', () => {
-    const s = new ShellModel({ sizes: { bottom: 100 } });
+    const s = new ShellModel({ parts: standardParts(), sizes: { bottom: 100 } });
     s.registerViews([view('home', { order: 0 }), view('output', { home: 'bottom' })]);
     expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ size: 100 });
     s.resize('bottom', 20);
@@ -341,7 +346,7 @@ describe('ShellModel', () => {
   });
 
   it('one close rule: ✕ hides a view where it is, in every place, and Put back returns it there', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(1000, 700);
     s.registerViews([
       view('home', { order: 0 }),
@@ -406,7 +411,7 @@ describe('ShellModel', () => {
     s.show('layers');
     s.float('layers');
     const saved = JSON.parse(JSON.stringify(s.save()));
-    const t = new ShellModel();
+    const t = new ShellModel({ parts: standardParts() });
     expect(t.restore(saved)).toBe(true);
     t.registerViews([view('home'), view('layers'), view('settings'), view('help')]);
     expect(findView(t.layout.value, 'layers')?.window).toBeDefined();
@@ -420,7 +425,7 @@ describe('ShellModel', () => {
     s.fold(RightGroup);
     const saved = JSON.parse(JSON.stringify(s.save()));
     expect(saved.version).toBe(2);
-    const t = new ShellModel();
+    const t = new ShellModel({ parts: standardParts() });
     expect(t.restore(saved)).toBe(true);
     expect(railGroup(t.layout.value)!.fold).toEqual({ by: 'person' });
     // the same value as version 1 wrote it (`collapsed`): refused, in one place (`validateLayout`)
@@ -433,11 +438,14 @@ describe('ShellModel', () => {
     const before = t.layout.value;
     expect(t.restore(v1)).toBe(false);
     expect(t.layout.value).toBe(before);
-    expect(new ShellModel({ layout: v1 }).layout.value.root).toEqual({ kind: 'main', id: 'main' });
+    expect(new ShellModel({ parts: standardParts(), layout: v1 }).layout.value.root).toEqual({
+      kind: 'main',
+      id: 'main',
+    });
   });
 
   it('a view that is not remembered is left out of the saved layout', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([view('home'), view('scratch', { home: 'float', remember: false })]);
     s.show('scratch');
     expect(findView(s.layout.value, 'scratch')).toBeDefined();
@@ -461,7 +469,7 @@ describe('ShellModel', () => {
     expect(s.mode.value).toBe('desktop');
     s.setWidth(600);
     expect(s.mode.value).toBe('compact');
-    const e = new ShellModel({ mode: 'embedded' });
+    const e = new ShellModel({ parts: standardParts(), mode: 'embedded' });
     expect(e.mode.value).toBe('embedded');
     expect(e.railShown.value).toBe(false);
   });
@@ -505,7 +513,7 @@ describe('ShellModel', () => {
 describe('ShellModel: chosen views and locks (docking L1)', () => {
   const rect = { x: 0, y: 0, width: 300, height: 200 };
   const moving = (options = {}) => {
-    const s = new ShellModel(options);
+    const s = new ShellModel({ parts: standardParts(), ...options });
     s.registerViews([
       view('home', { order: 0 }),
       view('layers', { order: 1 }),
@@ -599,7 +607,7 @@ describe('ShellModel: chosen views and locks (docking L1)', () => {
 describe('ShellModel: the layout’s undo (docking L2)', () => {
   const rect = { x: 0, y: 0, width: 300, height: 200 };
   const undoing = (options = {}) => {
-    const s = new ShellModel({ moves: 'all', ...options });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', ...options });
     s.registerViews([view('home', { order: 0 }), view('layers', { order: 1 }), view('notes', { order: 2 })]);
     s.show('home');
     return s;
@@ -687,7 +695,7 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
   });
 
   it('view.show: a view by its ref, a hidden one put back where it was; an unknown ref refused', async () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.registerViews([view('home', { order: 0 }), view('layers', { order: 1 })]);
     s.show('layers');
     s.close('layers', { by: 'person' });
@@ -757,7 +765,7 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
   ];
   // an arrangement as an app would keep it: a model's saved layout
   const arrangement = (arrange: (s: ShellModel) => void): ShellLayout => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.registerViews(defs());
     arrange(s);
     return s.save();
@@ -768,7 +776,7 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
     { id: 'left', label: 'Layers left', layout: leftLayers },
   ];
   const withLayouts = (options: ShellOptions = {}) => {
-    const s = new ShellModel({ moves: 'all', layouts, ...options });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', layouts, ...options });
     s.registerViews(defs());
     return s;
   };
@@ -943,7 +951,9 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
         message: s.labels.layoutLocked,
         changed: false,
       });
-      expect(command(new ShellModel(), 'view.layouts').when!(undefined)).toBe(s.labels.noSuchLayout);
+      expect(command(new ShellModel({ parts: standardParts() }), 'view.layouts').when!(undefined)).toBe(
+        s.labels.noSuchLayout,
+      );
     });
   });
 
@@ -952,7 +962,7 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
       const s = withLayouts({ layouts: [layouts[1], layouts[0]] });
       expect(s.layouts.map((l) => l.id)).toEqual(['left', 'default']);
       expect(groupOf(s, 'layers')).not.toBe(RightGroup);
-      expect(new ShellModel().layouts).toEqual([]);
+      expect(new ShellModel({ parts: standardParts() }).layouts).toEqual([]);
     });
 
     it('takes a layout; the person’s is one undo step that puts the layout before back', () => {
@@ -1000,7 +1010,7 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
 
 describe('ShellModel: a view the person cannot remove (docking L2)', () => {
   const fixed = () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.setArea(1000, 700);
     s.registerViews([
       view('home', { order: 0, place: 'head', removable: false }),

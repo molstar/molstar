@@ -19,7 +19,9 @@ import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
-const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'shell.module.css.ts'), 'utf8');
+const css = ['shell', 'windows', 'layers', 'rail']
+  .map((s) => readFileSync(path.resolve(import.meta.dirname, '..', '_generated', `${s}.module.css.ts`), 'utf8'))
+  .join('\n');
 
 /** The declarations of the block that opens with `head {` (up to its closing brace, nested blocks included). */
 function block(head: string): string {
@@ -113,9 +115,8 @@ describe('docking over', () => {
     const over = block('.msui-shell-shell[data-docking="over"] > .msui-shell-layout');
     const dock = over.slice(over.indexOf('& > .msui-shell-dock {'));
     expect(dock).toMatch(/^& > \.msui-shell-dock \{\s*pointer-events: none;/);
-    expect(dock).toMatch(
-      /& \.msui-shell-group, & \.msui-shell-splitter, & \.msui-shell-card \{\s*pointer-events: auto;/,
-    );
+    expect(dock).toMatch(/& \.msui-shell-group, & \.msui-shell-splitter \{\s*pointer-events: auto;/);
+    expect(block('.msui-shell-layers-card')).toContain('pointer-events: auto');
     const layout = '.msui-shell-shell[data-docking="over"] > .msui-shell-layout';
     expect(m.q(`${layout} > .msui-shell-dock`)).not.toBeNull();
     expect(m.qa(`${layout} > .msui-shell-dock .msui-shell-group`).length).toBeGreaterThanOrEqual(3);
@@ -124,8 +125,9 @@ describe('docking over', () => {
     expect(block('.msui-shell-mainSlot')).toContain('pointer-events: none');
     expect(block('.msui-shell-ground')).toContain('pointer-events: auto');
     // the rail beside the tree, raised over the ground (it is positioned, after the ground)
-    expect(m.q(`${layout} > .msui-shell-rail`)).not.toBeNull();
-    expect(over).toMatch(/& > \.msui-shell-edge, & > \.msui-shell-rail \{\s*position: relative;/);
+    expect(m.q(`${layout} > .msui-shell-rail-rail`)).not.toBeNull();
+    expect(over).toMatch(/& > \.msui-shell-edge \{\s*position: relative;/);
+    expect(block('.msui-shell-rail-rail')).toContain('position: relative');
   });
 
   it('the windows rise over the parts; the content’s own layers stay under them; the main area’s chrome in the free rectangle', () => {
@@ -136,13 +138,12 @@ describe('docking over', () => {
     expect(main).toContain('container-type: normal');
     expect(main).toMatch(/& > \.msui-shell-region \{\s*z-index: 0;/);
     expect(main).toMatch(/& > \.msui-shell-over \{\s*inset: auto var\(--msui-shell-free-right, 0\)/);
-    expect(main).toMatch(
-      /& > \.msui-shell-page, & > \.msui-shell-maximizedPane \{\s*inset: var\(--msui-shell-free-top/,
-    );
+    for (const over of ['.msui-shell-layers-page', '.msui-shell-windows-maximized'])
+      expect(block(over)).toMatch(/inset: var\(--msui-shell-free-top\)/);
     const inMain = '.msui-shell-ground > .msui-shell-main';
     expect(m.q(`${inMain} > .msui-shell-region`)).not.toBeNull();
-    expect(m.q(`${inMain} > .msui-shell-windows`)).not.toBeNull();
-    expect(block('.msui-shell-windows')).toContain('z-index: 3');
+    expect(m.q(`${inMain} > .msui-shell-windows-layer`)).not.toBeNull();
+    expect(block('.msui-shell-windows-layer')).toContain('z-index: 3');
   });
 
   it('the region’s panes lie in the free rectangle: a split pane never under a column or the rail', () => {

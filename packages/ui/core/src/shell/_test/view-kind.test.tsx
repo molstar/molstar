@@ -12,13 +12,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { domView, flush, render } from '../../dom/index.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ViewFrame } from '../view-frame.js';
+import { standardParts } from '../standard-parts.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
 
 function mount(def: ShellViewDef) {
-  const shell = new ShellModel();
+  const shell = new ShellModel({ parts: standardParts() });
   shell.registerViews([def]);
   const container = document.createElement('div');
   document.body.append(container);

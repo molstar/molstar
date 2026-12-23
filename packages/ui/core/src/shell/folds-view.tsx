@@ -62,14 +62,15 @@ export function foldedPart(shell: ShellModel, home: Home): ReadonlyState<FoldedP
 }
 
 /**
- * The left column folded to its edge (shell §3.3): a strip `--msui-shell-edge` wide at the shell's left, a vertical
+ * A side column folded to its edge (shell §3.3; the right one in a shell without a rail, §2.2): a strip
+ * `--msui-shell-edge` wide at the shell's edge, a vertical
  * toolbar of its views' icon buttons (its lower groups' too, a hairline between groups), each titled by its tip. A press
  * on a button unfolds the column on that view, on the strip's own part unfolds it.
  */
-export function LeftEdge(props: { shell: ShellModel; expanded: ReadonlyState<boolean> }) {
-  const { shell } = props;
-  const part = foldedPart(shell, 'left');
-  const shown = derive([part, props.expanded], (p, e) => (e ? undefined : p));
+export function FoldedEdge(props: { shell: ShellModel; home: 'left' | 'right' }) {
+  const { shell, home } = props;
+  const part = foldedPart(shell, home);
+  const shown = derive([part, shell.expanded], (p, e) => (e ? undefined : p));
   return (
     <Show when={shown}>
       {(p) => {
@@ -79,7 +80,7 @@ export function LeftEdge(props: { shell: ShellModel; expanded: ReadonlyState<boo
             role="toolbar"
             aria-orientation="vertical"
             aria-label={shell.labels.foldedViews}
-            data-edge="left"
+            data-edge={home}
             data-msui-region=""
             onClick={(e: MouseEvent) => {
               if (!(e.target as Element).closest('button')) shell.unfold(p.head.id, undefined, P);
@@ -88,7 +89,7 @@ export function LeftEdge(props: { shell: ShellModel; expanded: ReadonlyState<boo
             {p.groups.map((g) => (
               <div class={classes.edgeGroup} data-edge-group={g.id}>
                 {g.views.map((ref) => (
-                  <EdgeButton shell={shell} ref={ref} onPress={() => shell.unfold(g.id, ref, P)} />
+                  <EdgeButton shell={shell} ref={ref} home={home} onPress={() => shell.unfold(g.id, ref, P)} />
                 ))}
               </div>
             ))}
@@ -102,7 +103,7 @@ export function LeftEdge(props: { shell: ShellModel; expanded: ReadonlyState<boo
 }
 
 /** A folded view's icon button (the rail's button at the edge's size), its title the tip, its badge on it. */
-function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => void }) {
+function EdgeButton(props: { shell: ShellModel; ref: ViewRef; home: 'left' | 'right'; onPress: () => void }) {
   const def = props.shell.view(props.ref);
   if (!def) return null;
   return (
@@ -111,7 +112,7 @@ function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => voi
       class={`${classes.railButton} ${classes.edgeButton}`}
       data-edge-button=""
       data-ref={props.ref}
-      data-tip-side="right"
+      data-tip-side={props.home === 'left' ? 'right' : 'left'}
       {...changedProps(props.shell, props.ref, badgedLabel(props.shell.labels, def.title, def.badge))}
       data-tip={def.title}
       onClick={props.onPress}

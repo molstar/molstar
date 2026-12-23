@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ShellPart } from './shell-part.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Action, ActionSource } from '../components/action/action.js';
 import type { MenuItem } from '../components/context-menu/context-menu.js';
@@ -281,12 +282,12 @@ export interface ShellViewDef {
   readonly placements?: ViewPlacements;
   /**
    * As a band (shell §2.1, Bands): `mode`, over the content (default) or pushing it, until the person picks; `end`, px
-   * from the band's end corner (its top right; a band at the left or right, its bottom right) to its fold and menu, so
-   * they line up with the view's own content (default 0, the corner).
+   * from the band's end (its right; a band at the left or right, its bottom) to its fold and menu past its inner edge, so
+   * they line up with the view's own content (default 0).
    */
   readonly band?: {
     readonly mode?: BandMode;
-    readonly end?: { readonly x?: number; readonly y?: number };
+    readonly end?: number;
     // a band's header (shell §2.1, A band's header)
     /** A 28 px line at the band's top (default none: its little chrome): its name, words and controls, its edge's menu. */
     readonly header?: BandHeader;
@@ -409,6 +410,11 @@ export interface WindowCorners {
 }
 
 export interface ShellOptions {
+  /**
+   * What the shell has beyond its docked views and the main area (shell §2.2): `standardParts()`, some of them (`windows()`,
+   * `rail()` …), an app's own. Default none.
+   */
+  readonly parts?: readonly ShellPart[];
   /** Reads the rail's items that name a command (action §2): the app's command manager. */
   readonly source?: ActionSource;
   /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */
@@ -478,11 +484,53 @@ export interface Insets {
 
 /**
  * Who does a layout operation (docking L1, Whose moves the locks govern; L2, Undo), said by its caller: `person`, a
- * control's or a command the person runs: under the lock and the chosen views, and one undo step; the app's (the
- * default, `by` left out): only a view's `moves`, and no step.
+ * control's, a drag's or a command's the person runs: under the lock and the chosen views, and one undo step; the app's
+ * (the default, `by` left out): only a view's `moves`, and no step.
  */
 export interface ActOptions {
   readonly by?: 'person' | 'app';
+  /**
+   * `app`: the person's act through a control of the app's own (a plot opened by its button), said as theirs
+   * (`LayoutChange.by`) under the app's rules: no lock, no chosen views, no undo step.
+   */
+  readonly under?: 'app';
+}
+
+/** Whose rules an operation is under: the person's only where it is theirs and not under the app's (`ActOptions`). */
+export const ruledByPerson = (options: ActOptions | undefined) => options?.by === 'person' && options.under !== 'app';
+
+/**
+ * Who changed the layout (shell §2, Who did it): the person, the app, a hold of that name (as it begins and as it lets
+ * go), a stored layout restored, or the shell itself fitting what shows (its width or the main area's size changed, a
+ * view that shows on a condition came or went).
+ */
+export type LayoutBy = 'person' | 'app' | 'restore' | 'fit' | `hold:${string}`;
+
+/**
+ * A change of the layout as told to `ShellModel.onChange`: one an act, whatever the act wrote on its way. `previous` is
+ * `layout` itself when only what is kept changed (`ShellModel.unheld`: a view closed that a hold hides).
+ */
+export interface LayoutChange {
+  readonly layout: ShellLayout;
+  readonly previous: ShellLayout;
+  readonly by: LayoutBy;
+}
+
+/** How long a hold lasts beside its own `release` (`ShellModel.hold`): it is released when its owner is gone. */
+export interface HoldOptions {
+  /** A view the hold belongs to: closed, hidden, not there any more, the hold is released. */
+  readonly owner?: ViewRef;
+  /** Aborted, the hold is released (an extension that unloads). */
+  readonly signal?: AbortSignal;
+}
+
+/** A change of the layout for a while (`ShellModel.hold`; shell §2, Holds). */
+export interface LayoutHold {
+  readonly name: string;
+  /** Whether it still lasts (not released, not replaced by another of its name, its owner there). */
+  readonly active: boolean;
+  /** Gives back what it changed, but what someone else changed since; again, nothing. */
+  release(): void;
 }
 
 /** Options of `show` (`by: 'person'`: a put back, an undo step; a target under the person's rules). */

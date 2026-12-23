@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { findView } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { regionSizeOf } from '../shell-types.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -35,7 +36,7 @@ describe('a placed view’s size by side', () => {
   });
 
   it('beside: short below and wide at the right; a side it names none of takes 40 %', () => {
-    const s = new ShellModel({ moves: 'all', docking: 'over', sizes: { left: 200 } });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', docking: 'over', sizes: { left: 200 } });
     s.setArea(1200, 600);
     s.registerViews([
       view('files', { home: 'left' }),
@@ -52,7 +53,7 @@ describe('a placed view’s size by side', () => {
   });
 
   it('a share follows the free rectangle it is placed in', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(800, 600);
     s.registerViews([view('plot', { home: 'stage', region: { size: '25%' } })]);
     s.place('plot', 'beside', 'right');
@@ -62,7 +63,7 @@ describe('a placed view’s size by side', () => {
   });
 
   it('a stage view shown at its home takes its side’s share', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(800, 600);
     s.registerViews([view('plot', { home: 'stage', region: { side: 'bottom', size: { bottom: '50%' } } })]);
     s.show('plot');
@@ -70,7 +71,7 @@ describe('a placed view’s size by side', () => {
   });
 
   it('a share given before the main area is measured follows it: placed, or shown at its home', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.registerViews([
       view('plot', { home: 'stage', region: { size: '40%' } }),
       view('map', { home: 'stage', region: { side: 'bottom', size: { bottom: '25%' } } }),
