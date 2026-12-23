@@ -23,6 +23,11 @@ const Kept = [
   'auxclick',
   'dblclick',
   'contextmenu',
+  // a zoom under a stroke would move what its points are of (Safari's trackpad pinch is a `gesture*`)
+  'wheel',
+  'gesturestart',
+  'gesturechange',
+  'gestureend',
 ];
 
 export interface PressGuard {

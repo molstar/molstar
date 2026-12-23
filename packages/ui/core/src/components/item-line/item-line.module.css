@@ -1,0 +1,132 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A line of items (item-line §3): its blocks side by side, as high as what holds it (a stage's line, 36), a unit pair
+   apart; the gaps take no pointer. */
+.line {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* A block: the raised surface its items share, its buttons 28 square so the block is the line's height. */
+.block {
+  display: flex;
+  flex: none;
+  gap: var(--msui-space-1);
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-float);
+  pointer-events: auto;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-end] {
+    margin-inline-start: auto;
+  }
+
+  /* what stands in it draws its own surface; or the line has none */
+  &[data-bare],
+  [data-flat] > & {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  &[data-stretch] {
+    flex: 1 1 auto;
+  }
+
+  /* one of its items gives way, down to its least */
+  &:has(> [data-shrink]:not([hidden])) {
+    flex: 0 1 auto;
+  }
+
+  & [data-toolbar-button] {
+    --msui-header: var(--msui-line-button, calc(7 * var(--msui-unit)));
+  }
+}
+
+/* Content of the app's own: the width it tells, its buttons the line's. */
+.item {
+  --msui-button-height: var(--msui-line-button, calc(7 * var(--msui-unit)));
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+
+  &[hidden] {
+    display: none;
+  }
+
+  /* cut at the width it told; what is measured is whole */
+  &:not([data-stretch]) {
+    overflow: clip;
+  }
+
+  [data-bare] > & {
+    overflow: visible;
+  }
+
+  &[data-shrink] {
+    flex: 0 1 auto;
+  }
+
+  &[data-stretch] {
+    flex: 1 1 auto;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* Its toolbars are bare, a menu's one button too: the block is the surface (`.buttons` said three times: over the
+   toolbar's own). */
+.buttons.buttons.buttons > [role="toolbar"],
+.buttons.buttons.buttons > [role="toolbar"] > [role="group"] {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* What is of one group told apart from what stands before it: the toolbar's rule between groups, a part of its own (in
+   content it would take of the width the content told); with a gap on each side it takes what a toolbar's does. */
+.rule {
+  flex: none;
+  width: 1px;
+  height: var(--msui-icon);
+  margin-inline: calc(var(--msui-space-1) / 2);
+  background: var(--msui-line-strong);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A toolbar of the line draws a block an item (kept as others come and go); a separator only before a group's first, the
+   one with a name (`aria-label`): over the toolbar's rule for its separators. */
+.line.line.line
+  [role="toolbar"][aria-orientation][data-grouping="separators"]
+  > [role="group"]:not([aria-label])::before {
+  content: none;
+}

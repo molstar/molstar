@@ -28,7 +28,7 @@ Stage 4: the parts that carry others
 - [x] **FIND** (normal) item 13: one search box; status and log finished
 - [x] **SHELL** (core) item 14, first: the shell as a core with parts, holds, who changed the layout, names clear at 390 px
 - [ ] **SHELL2** (core) item 14, rest: the main area as a frame, a view's place, a bare strip, a count beside a tab's name, 24 px
-- [ ] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
+- [x] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
 - [x] **VIDEO** (`briefs/video.md`, normal) item 16: the video encoder without a viewer
 - [x] **EXPORT** (normal) item 16: picture export as parts
 - [x] **OUTSIDE** (small) three of the hard places the React example met: a disabled row's click, a text field's undo step, a part's

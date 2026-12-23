@@ -48,7 +48,7 @@ const stageCard = {
         ? 'card'
         : el.hasAttribute('data-stage-block')
           ? 'deck'
-          : el.closest('[data-line-segment]')
+          : el.closest('[data-line-block]')
             ? 'line'
             : el.closest('[role="toolbar"]')
               ? 'corner'

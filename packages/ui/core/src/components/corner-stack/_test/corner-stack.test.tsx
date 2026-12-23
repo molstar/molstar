@@ -105,6 +105,15 @@ describe('CornerStack', () => {
     expect(button()!.textContent).toBe('Less');
   });
 
+  it('a bottom corner reads down: the parts, "N more", the corner’s own chrome on the edge; opened, the button stays there', () => {
+    const { container, button } = mount({ parts: five(), corner: 'bottom-left', own: <span data-own="">own</span> });
+    const order = () => [...container.querySelector('[data-msui-corner-stack]')!.children].map((e) => e.textContent);
+    expect(order()).toEqual(['a', 'b', '3 more', 'own']);
+    button()!.click();
+    flush();
+    expect(order()).toEqual(['a', 'b', 'c', 'd', 'e', 'Fewer', 'own']);
+  });
+
   it('a part is made when it shows and disposed when it goes', () => {
     made.length = 0;
     gone.length = 0;

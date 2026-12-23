@@ -12,6 +12,7 @@
 import '../../styles/base.js';
 import { type DrawnBlock, blocksIn } from '../../_test/blocks.js';
 import { render } from '../../dom/index.js';
+import { ItemLine, type LineItem } from '../../components/item-line/item-line.js';
 import { adoptStyles } from '../../styles/registry.js';
 import { LineToolsDemo, type LineToolsProps } from '../_stories/line-tools.js';
 
@@ -26,16 +27,28 @@ const Cases: Record<string, LineToolsProps> = {
 };
 
 adoptStyles(document);
+// content of a told width between groups: what it draws has all of it
+const box = (id: string) => () => <div data-box={id} style="flex: 1; height: 20px; background: var(--msui-line);" />;
+const Grouped: LineItem[] = [
+  { id: 'x', width: 60, view: box('x'), group: { id: '1' } },
+  { id: 'a', icon: 'plus', label: 'A', run: () => {}, group: { id: '2' } },
+  { id: 'y', width: 80, view: box('y'), group: { id: '3' } },
+];
 const container = document.createElement('div');
 container.className = 'msui-root';
 document.body.append(container);
 render(
   () =>
-    Object.entries(Cases).map(([id, c]) => (
-      <div id={id}>
-        <LineToolsDemo {...c} />
-      </div>
-    )) as never,
+    [
+      <div id="grouped" style="display: flex; width: 400px; height: 36px;">
+        <ItemLine items={Grouped} />
+      </div>,
+      ...Object.entries(Cases).map(([id, c]) => (
+        <div id={id}>
+          <LineToolsDemo {...c} />
+        </div>
+      )),
+    ] as never,
   container,
 );
 
@@ -56,10 +69,10 @@ const toolbarLine = {
   },
   blocks(id: string): DrawnBlock[] {
     const root = document.querySelector<HTMLElement>(`#${id} [data-line-stage]`)!;
-    return blocksIn(root, (el) => el.closest<HTMLElement>('[data-line-segment]')?.dataset.lineSegment);
+    return blocksIn(root, (el) => el.closest<HTMLElement>('[data-line-block]')?.dataset.lineBlock);
   },
   buttons(id: string): LineButton[] {
-    const root = document.querySelector<HTMLElement>(`#${id} [data-msui-toolbar-line]`)!;
+    const root = document.querySelector<HTMLElement>(`#${id} [data-msui-item-line]`)!;
     const o = root.getBoundingClientRect();
     return [...root.querySelectorAll('button')]
       .filter((b) => b.getBoundingClientRect().width > 0)

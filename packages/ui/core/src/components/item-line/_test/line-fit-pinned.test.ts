@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { lineFit } from '../toolbar-line-model.js';
+import { fitAt, plainItems } from './fit-lines.js';
 
 // A line of plain tools, option fields and view buttons, without priorities (stage §3.2, Items yield by priority: the
 // defaults keep the line's order): its fit and its fields on the line at 13 widths, as the line drew them before items
@@ -13,15 +13,7 @@ import { lineFit } from '../toolbar-line-model.js';
 
 const Widths = [360, 400, 480, 560, 640, 720, 799, 800, 900, 1000, 1100, 1280, 1600];
 const line = (free: number, chip: number) => {
-  const l = lineFit({
-    free,
-    compact: false,
-    chip,
-    tools: 4,
-    options: [92, 100, 116, 104, 92],
-    view: 3,
-    viewMenuBelow: 800,
-  });
+  const l = fitAt(free, plainItems(4, [92, 100, 116, 104, 92], 3, 800, chip));
   return [free, l.fit, l.shown];
 };
 

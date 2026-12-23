@@ -58,6 +58,10 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - A key changed in Help shows in every tip and menu; camera buttons say why they are grey
 - M (measure) is a key like the others: it can be changed, works over the canvas and says why it cannot start; hints on
   buttons show the changed keys; Escape in the command menu closes only the menu
+- The axes and the scale line stand clear of the selection bar, and messages start beside the axes; exported images are
+  as before
+- While a clip is drawn, the wheel, a pinch and the right button work the view between strokes; Space moves the camera
+- The measure bar's modes and Done are one even row of buttons
 - The sequence strip's Fold no longer covers the end of the ruler; on a narrow screen the names of the tabs are apart
 - In high contrast the controls over the canvas are in high contrast too
 - The command search finds a representation by its type ("spacefill"); commands that are on are checked; one that cannot
@@ -119,6 +123,13 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - `ShellModel.onChange` tells each change of the layout once, and who made it; `ShellModel.act` joins several in one
 - A narrow shell's bar: names never run together, every button is wide enough for a finger, the rest are under More
 - A band's Fold and menu lie over no content of a band
+- `ItemLine`: one line of items by priority, each with its forms (full, icon, in the menu), on a stage or anywhere
+- `stageTools`: a tool that draws on the canvas, with a pen's pressure; Space gives the camera back, also right after a
+  click on the tool's button; the camera holds still while a stroke is down
+- `CornerStack`: what stands in a corner of the stage, stacked by one rule; `Stage` tells what its bottom row covers
+  (`onDrawnRaise`)
+- A tool's bar over the canvas (`ToolChip`) is one row of equal buttons; a segmented strip can stand without its well
+  (`bare`)
 - `FloatingCard`: a card with a title, Fold and Close over any content, without the shell
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape

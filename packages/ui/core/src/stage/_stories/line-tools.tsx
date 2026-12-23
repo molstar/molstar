@@ -15,7 +15,8 @@ import { escapeLadder } from '../../commands/escape.js';
 import { effect, on, onCleanup } from '../../dom/index.js';
 import { Stage, type StageTool } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { type LineSubject, ToolbarLine, type ToolbarLineTool } from '../toolbar-line.js';
+import type { LineSubject } from '../toolbar-line.js';
+import { DrawingLine, type Tool } from './drawing-line.js';
 import { type StagePressTool, stageTools } from '../stage-tools.js';
 import { Drawing, DrawingCanvas, drawTool, eraseTool, type Shape } from './drawing.js';
 import { demoView } from './toolbar-line.js';
@@ -65,7 +66,7 @@ export function LineToolsDemo(props: LineToolsProps) {
   const path = new State<readonly { readonly id: string; readonly label: string }[]>(Path);
   const go = (id: string) => path.set(path.value.slice(0, path.value.findIndex((s) => s.id === id) + 1));
   const byDrags: readonly StagePressTool<Shape>[] = [drawTool(drawing), eraseTool(drawing)];
-  const tools: ToolbarLineTool[] = [
+  const tools: Tool[] = [
     {
       id: 'select',
       icon: 'mouse-pointer-2',
@@ -189,7 +190,7 @@ export function LineToolsDemo(props: LineToolsProps) {
             hit: (p) => drawing.at(p),
           })}
           toolbar={
-            <ToolbarLine
+            <DrawingLine
               stage={stage}
               tools={tools}
               tool={tool}

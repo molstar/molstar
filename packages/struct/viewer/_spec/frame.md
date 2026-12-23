@@ -195,10 +195,10 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   viewer's (`placeState`), and the order lists and overrides `resolvePlaces`'.
 - **Canvas overlay** (`canvas-overlay`, `overlays.tsx`): a view in a corner (`top-left`, `top-right`, `bottom-left`,
   `bottom-right`) while its `when(viewer)` holds, after the corner's own chrome (the story's and the frames' bar, the
-  legends, the status line, the toolbar), stacked; the first `viewerSpec.overlay.maxPerCorner` (2) shown, one on a
-  narrow stage (`StageModel.compact`), the rest behind the corner's "N more" (pressed: all, "Fewer"). Never in the image
-  export: the export draws the engine's overlays (axes, scale, legend); an extension's overlay into the image is open
-  (TODO). Why a cap: a corner never covers the structure.
+  legends, the status line, the toolbar), in ui's corner stack (corner-stack §1); the first
+  `viewerSpec.overlay.maxPerCorner` (2) shown, one on a narrow stage (`StageModel.compact`), the rest behind the stack's
+  "N more". Never in the image export: the export draws the engine's overlays (axes, scale, legend); an extension's
+  overlay into the image is open (TODO). Why a cap: a corner never covers the structure.
 - **A view that takes Escape** (a stage pane, a card, an overlay of an extension's) calls `preventDefault` on the key it
   handled: Escape's one order (Command menu) skips a prevented key, so the viewer's later rungs (the tool, the menu, the
   focus and the selection) never run on the same press. Why: one press, one rung.
@@ -313,9 +313,11 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   menu's row); it is no log entry. A view does not post what its own run returned: the line would say it twice. In a
   drag a refusal or a failure is said at once, and once.
 - **The scale bar**: the camera helper's scale line is the engine's drawing inside the canvas, at the middle of its
-  bottom edge by default; the bottom row keeps `reserve` clear for it (above) and otherwise stays down (ui stage §2, The
-  bottom row stays down): at a narrow stage a notice, a row's bar or the toolbar may cover it. Why: the authors:
-  "covering the scale bar sometimes is fine"; a corner toolbar that jumped up as a bar or a toast came was not.
+  bottom edge by default, the axes in its left corner. The bottom row keeps `reserve` clear for the line (above), the
+  status starts past the axes, and where something of the row still lies over either (a selection's bar, a notice at a
+  narrow stage), the helper is drawn above it (ui stage §2, What the canvas draws at the bottom; `helperAtBottom`,
+  `canvas.setHelperRaise`: no setting, nothing saved, an image's on its own edge). The row stays down. Why: neither is
+  read under the other, and the authors: a corner toolbar that jumped up as a bar or a toast came was not fine.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the

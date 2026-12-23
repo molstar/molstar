@@ -539,6 +539,7 @@ export async function createStructViewer(
             <CornerOverlays viewer={viewer} parts={places.overlays} corner={corner} max={overlayMax} pane={m.pane} />
           ) : null
         }
+        tools={chrome.tools}
         overlays={
           <>
             {chrome.overlay()}

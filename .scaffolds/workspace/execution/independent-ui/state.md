@@ -12,11 +12,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 ## In progress
 
 - SHELL2, `upstream/shell2`, `.claude/worktrees/iui-shell`: the brief's items 4 to 7; the core, its parts and holds are merged.
-- TOOLS, `upstream/tools`, `.claude/worktrees/iui-tools`: built and reviewed; its seven findings being fixed.
+- SEQDOM, `upstream/seqdom`, `.claude/worktrees/iui-tools`: beside SHELL2.
 
 ## Next
 
-1. TOOLS and SHELL2 merged; the end of stage 4: both apps by hand, pictures, the report.
+1. SHELL2 merged, then the shell's heads on `ItemLine`; the end of stage 4: both apps by hand, pictures, the report.
 
 ## Blocked
 

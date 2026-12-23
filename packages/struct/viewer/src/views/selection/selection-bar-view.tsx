@@ -7,9 +7,8 @@
  */
 
 // The selection's chrome on the stage (viewer › Selection › Bar, Tools, Menus): the selection bar in the stage's
-// bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays; Clipping's draw
-// gesture's layer under it while Draw is armed, `clip-draw-layer.tsx`), and the canvas's right-click or a long press on
-// touch: `scene.pick` under the pointer, then the atom menu (its title the target's label), the selection's menu where
+// bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays), the tools
+// that draw on it (`tools`: Clipping's Draw, `clip-draw.tsx`), and the canvas's right-click or a long press on touch: `scene.pick` under the pointer, then the atom menu (its title the target's label), the selection's menu where
 // the atom under the pointer is selected, or the canvas menu. The canvas's menus are routes by kind on ui's
 // `ContextMenus` (context-menu §3): `atom`, `canvas` and `selection`, each its `SelectionBarModel` rows; the bar's ⋯
 // menu is its own (uncut). All state is `SelectionBarModel`'s.
@@ -24,9 +23,10 @@ import { SelectionBar } from '@molstar/ui/status/selection-bar';
 import type { SelectionAction } from '@molstar/ui/status/selection-summary';
 import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
-import { ClipDrawLayer } from './clip-draw-layer.js';
+import { clipDrawTool } from './clip-draw.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
 import { stageCanvas } from '@molstar/ui/stage/stage-canvas';
+import { type StageTools, stageTools } from '@molstar/ui/stage/stage-tools';
 import type { ScenePick, StructResult, Target } from '@molstar/struct-plugin';
 import { menuRows } from '../../places.js';
 import type { StructViewer } from '../../viewer.js';
@@ -214,6 +214,8 @@ export interface SelectionChrome {
   readonly row: Readonly<Record<string, () => Child>>;
   /** Over the canvas: the active tool's chip (`ToolChip`, the stage's overlays). */
   overlay(): Child;
+  /** The tools that take the canvas's press while they are on (ui stage §3.4): Clipping's Draw. */
+  readonly tools: StageTools | undefined;
   /** The canvas's right-click: the atom menu or the canvas menu (attached once: a new canvas moves it). */
   attach(canvas: HTMLElement): void;
   /** A tool is on: the viewer's Escape ladder's `tool` rung is active (viewer › Selection › Tools). */
@@ -235,6 +237,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       menus: undefined,
       row: {},
       overlay: () => null,
+      tools: undefined,
       attach() {},
       toolOn: () => false,
       endTool() {},
@@ -264,6 +267,15 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       ? (text: string) => void navigator.clipboard.writeText(text).catch(() => undefined)
       : undefined;
   const menus = stageMenus(model, plugin.commands, copy);
+  const draw = clipDrawTool({
+    plugin,
+    run: viewer.run,
+    offset: () => {
+      const canvas = canvasEl?.getBoundingClientRect();
+      const stage = canvasEl?.closest('[data-msui-stage]')?.getBoundingClientRect();
+      return canvas && stage ? [canvas.left - stage.left, canvas.top - stage.top] : [0, 0];
+    },
+  });
   return {
     menus,
     row: {
@@ -277,12 +289,9 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       ),
     },
     overlay: () => (
-      <>
-        {/* Clipping's draw gesture: a layer over the canvas while Draw is armed, under the tool's chip */}
-        <ClipDrawLayer host={{ plugin, run: viewer.run, canvas: () => canvasEl }} />
-        <ToolChip tool={model.tool} onDone={() => void model.endTool()} onMode={(v) => void model.toolMode(v)} />
-      </>
+      <ToolChip tool={model.tool} onDone={() => void model.endTool()} onMode={(v) => void model.toolMode(v)} />
     ),
+    tools: stageTools({ tool: derive(plugin.models.tool, (t) => (t?.id === draw.id ? draw : undefined)) }),
     toolOn: () => !!plugin.models.tool.value,
     endTool() {
       // a drag in progress is cancelled first (the tool's `escape`), the tool ends on a second

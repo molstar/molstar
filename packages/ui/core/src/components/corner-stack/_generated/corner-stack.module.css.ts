@@ -26,10 +26,6 @@ defineStyles('components/corner-stack/corner-stack.module.css', `@layer msui.com
   &[data-corner$="left"] {
     align-items: flex-start;
   }
-
-  &[data-corner^="bottom"] {
-    flex-direction: column-reverse;
-  }
 }
 
 .msui-corner-stack-own, .msui-corner-stack-part, .msui-corner-stack-more {

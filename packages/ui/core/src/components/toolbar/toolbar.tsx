@@ -167,6 +167,20 @@ export function withOwnAction(
   return [{ ...itemAction(item, anchor), id, group: '\u0000own' }, ...rows];
 }
 
+const liveValue = <T,>(v: Live<T>): T => (isState(v) ? (v.value as T) : (v as T));
+
+/**
+ * A toolbar item as a row of a menu that stands for its toolbar (a folded one, a line's): its action, or, with a menu, a submenu of its rows led by that
+ * action (`withOwnAction`: unless a row of the menu already is it, by id). Its menu and whether it shows as they are now
+ * (the rows are built as the menu opens). Hidden items have none.
+ */
+export function toolRow(item: ToolbarItem, group: string, anchor: () => HTMLElement): MenuItem | undefined {
+  if (item.visible !== undefined && !liveValue(item.visible)) return undefined;
+  const row = { ...itemAction(item, anchor), id: item.id, group };
+  const menu = item.menu === undefined ? undefined : liveValue(item.menu);
+  return menu?.length ? ({ ...row, items: withOwnAction(item, menu, anchor) } as MenuItem) : row;
+}
+
 /** How long a press on a button with both an action and a menu is held before the menu opens (and it does not run). */
 export const MenuHoldMs = 450;
 /** How long a menu stays after the pointer leaves its button or itself: time to travel between them. */
