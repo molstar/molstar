@@ -18,8 +18,8 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { gestureWords } from './gesture-words.js';
 
 export interface StatusBridgeOptions {
-  /** Opens the Log at its problems (a failure's Show), its entry (`text`, its words) read whole. */
-  showLog?(text: string): void;
+  /** Opens the Log at its problems (a failure's Show), its entry (`text`, its words) read whole with the focus; `at`: what was pressed. */
+  showLog?(text: string, at?: HTMLElement): void;
   readonly timers?: StatusTimers;
   /** The busy overlay shows once a task that holds the app has run this long (`viewerSpec.busy.showAfterMs`, 1,000 ms). */
   readonly busyAfterMs?: number;
@@ -263,7 +263,7 @@ export function statusBridge(
     const actions = [
       ...(r.code === 'failed' ? [{ label: 'Retry', icon: 'refresh-cw' as const, run: () => run(e.id, e.args) }] : []),
       ...(options.showLog
-        ? [{ label: 'Show', icon: 'scroll-text' as const, run: () => options.showLog?.(r.message) }]
+        ? [{ label: 'Show', icon: 'scroll-text' as const, run: (at?: HTMLElement) => options.showLog?.(r.message, at) }]
         : []),
     ];
     status.post(r.message, r.code === 'blocked' ? 'warning' : 'error', {

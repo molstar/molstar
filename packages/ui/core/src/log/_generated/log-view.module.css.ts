@@ -121,6 +121,11 @@ defineStyles('log/log-view.module.css', `@layer msui.components {
   flex: none;
   overflow: auto;
 
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
   &[data-kind="error"] .msui-log-log-view-kind {
     color: var(--msui-danger);
   }

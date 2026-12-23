@@ -13,6 +13,7 @@ import { stageCanvas } from '../../stage/stage-canvas.js';
 import { type Child, flush, onCleanup, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
+import { focusBack } from '../focus.js';
 import { DefaultStatusLabels, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
 import { Stage } from '../../stage/stage.js';
@@ -877,6 +878,72 @@ describe('default count words', () => {
     expect(pressed).toEqual(['load load', 'load load', 'cancelled']);
     vi.useRealTimers();
     expect(await axeViolations(host)).toBe('');
+  });
+
+  describe('a task asked for in the list (`showTask`)', () => {
+    const both = () => {
+      const status = new StatusModel();
+      const host = mount(() => (
+        <>
+          <StatusLine
+            status={status}
+            onTask={(id, at) => status.showTask(id, focusBack(at))}
+            returnFocus={() => host.querySelector<HTMLElement>('[data-canvas]')}
+          />
+          <button type="button" data-canvas="" />
+          <TaskList status={status} />
+        </>
+      ));
+      status.setTasks([
+        { id: 'a', label: 'Reading' },
+        { id: 'b', label: 'Loading' },
+      ]);
+      flush();
+      const open = (id: string) => host.querySelector<HTMLElement>(`[data-task="${id}"] button`)!;
+      const row = (id: string) => host.querySelector<HTMLElement>(`[data-task-row="${id}"]`)!;
+      const press = (id: string) => {
+        open(id).focus();
+        open(id).click();
+        flush();
+        vi.advanceTimersByTime(50);
+      };
+      return { status, host, open, row, press };
+    };
+
+    it('its row has the focus, again at each press; Escape gives it back to the pill', () => {
+      const t = both();
+      for (let i = 0; i < 2; i++) {
+        t.press('b');
+        expect(document.activeElement).toBe(t.row('b'));
+        const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(e);
+        expect(e.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(t.open('b'));
+      }
+      expect(t.status.asked.value).toBeUndefined();
+    });
+
+    it('the task ends: from its row the focus goes to another, from its pill to where the line gives it', async () => {
+      const t = both();
+      t.press('b');
+      t.status.setTasks([{ id: 'a', label: 'Reading' }]);
+      flush();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(t.row('a'));
+      t.open('a').focus();
+      t.status.setTasks([]);
+      flush();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(t.host.querySelector('[data-canvas]'));
+    });
+
+    it('one that ended before a list came is forgotten', () => {
+      const status = new StatusModel();
+      status.setTasks([{ id: 'a', label: 'Reading' }]);
+      status.showTask('a');
+      status.setTasks([]);
+      expect(status.asked.value).toBeUndefined();
+    });
   });
 
   it('without `onTask` a pill is no button', () => {

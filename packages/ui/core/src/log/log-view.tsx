@@ -54,6 +54,8 @@ export interface LogViewLabels {
   readonly allTip: string;
   /** A kind's toggle: its name and its tooltip. */
   readonly kind: Readonly<Record<ToggledKind, { readonly label: string; readonly tip: string }>>;
+  /** A toggle's name with its count of entries, as it is seen on it (none: the name alone). */
+  readonly named: (label: string, count: number) => string;
   /** A toggle's tooltip with its count of entries (none: the tip alone). */
   readonly counted: (tip: string, count: number) => string;
   /** The More filters button: its name (`moreTitle`: kept for a host's labels; the shared menu has no title). */
@@ -93,6 +95,7 @@ export const DefaultLogViewLabels: LogViewLabels = {
     error: { label: 'Errors', tip: 'Show the errors' },
     debug: { label: 'Debug', tip: 'Show the debug entries' },
   },
+  named: (label, n) => (n ? `${label} ${n}` : label),
   counted: (tip, n) => (n ? `${tip} (${n})` : tip),
   more: 'More filters',
   moreTitle: 'Filters',
@@ -183,7 +186,8 @@ export function LogView(props: LogViewProps) {
       size="sm"
       icon={<Icon name={LogKindIcons[kind]} />}
       title={derive(counts, (n) => l.counted(l.kind[kind].tip, n[kind]))}
-      aria-label={l.kind[kind].label}
+      // its count in its name: what is seen on it is said (WCAG 2.5.3)
+      aria-label={derive(counts, (n) => (withText ? l.kind[kind].label : l.named(l.kind[kind].label, n[kind])))}
       data-log-kind={kind}
       pressed={derive(log.filter, (f) => !!f.kinds?.includes(kind))}
       onClick={() => chose(() => log.toggleKind(kind))}
@@ -282,6 +286,25 @@ export function LogView(props: LogViewProps) {
       if (id !== undefined) settle.request();
     },
   );
+  // read from elsewhere (a message's press; `read`'s `back`): the entry takes the focus once it is drawn (a view that
+  // loads, a panel that opens: the next frames), and closing gives it back there
+  let back: { readonly id: number; readonly to: () => boolean } | undefined;
+  let tries = 0;
+  const take = frames(() => {
+    const to = log.focusing.value;
+    const id = log.reading.value?.id;
+    if (!to || id === undefined) return;
+    const whole = root?.querySelector<HTMLElement>('[data-log-whole]');
+    whole?.focus({ preventScroll: true });
+    if (whole && deepActiveElement(whole.ownerDocument) === whole) {
+      back = { id, to };
+      log.tookFocus();
+    } else if (--tries > 0) take.request();
+  });
+  effect(log.focusing, (to) => {
+    tries = 60;
+    if (to) take.request();
+  });
   const ended = frames(() => {
     const viewport = list?.parentElement;
     if (viewport) atEnd = isAtEnd(viewport);
@@ -294,7 +317,8 @@ export function LogView(props: LogViewProps) {
     log.read(undefined);
     // it stands where it was read, and goes on with the end only if it is there
     ended.request();
-    if (inside && id !== undefined) reveal(id, true);
+    if (inside && id !== undefined && !(back?.id === id && back.to())) reveal(id, true);
+    back = undefined;
   };
   const onListKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;

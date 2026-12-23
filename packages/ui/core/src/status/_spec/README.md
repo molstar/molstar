@@ -4,13 +4,14 @@
 comments cite its sections (`status §2`). The app places the line (a stage's bottom-left slot); the views are
 standalone.
 
-| File                | What                                                                  |
-| ------------------- | --------------------------------------------------------------------- |
-| `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask` (§1)                     |
-| `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill` (§2)              |
-| `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                       |
-| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)     |
-| `fit-compact.ts`    | `fitCompact`: a line's actions icon only short of room (§2, One line) |
+| File                | What                                                                   |
+| ------------------- | ---------------------------------------------------------------------- |
+| `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask` (§1)                      |
+| `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill` (§2)               |
+| `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                        |
+| `focus.ts`          | `focusBack`, `keepFocus`: a press's way back, what goes with the focus |
+| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)      |
+| `fit-compact.ts`    | `fitCompact`: a line's actions icon only short of room (§2, One line)  |
 
 ## 1. The model
 
@@ -77,11 +78,12 @@ standalone.
 - **`StatusLine`**: a column growing upward: `spoken`'s changes said by the announcer (dom §7; not the tasks' progress),
   the message as a `StatusPill` (a button when `onOpenLog` is given: it sets the log's filter, `LogProblems` for an
   error, else `LogAll`, opens the message's entry whole there, log §3 (one shown only, `log: false`: the newest of the
-  same words), then calls the app), the task pills, then `after`. Ink on what is behind it, no frame, a halo of the
-  background (`--msui-status-ink`, `--msui-status-halo`, which a stage may set). **`scope`** (several lines): `{ id }`
-  shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and what is said (one line in
-  the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope: everything (one
-  line in the app). **`returnFocus`**: where the focus goes when the message goes with it (§1).
+  same words), then calls the app; the entry takes the focus and Escape gives it back), the task pills, then `after`.
+  Ink on what is behind it, no frame, a halo of the background (`--msui-status-ink`, `--msui-status-halo`, which a stage
+  may set). **`scope`** (several lines): `{ id }` shows that scope's messages; `{ rest: true }` the messages without a
+  scope, the tasks and what is said (one line in the app takes the rest, so nothing is said twice); both on one line
+  (the app's own stage). No scope: everything (one line in the app). **`returnFocus`**: where the focus goes when the
+  message or a task's pill goes with it (§1).
 - **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between;
   wrapped together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
   never cut), a ✕. **It wraps**: its actions and the ✕ stay on its first line, a short one is a row high. Where a press
@@ -112,9 +114,11 @@ standalone.
   (`8ch`, a fade), its parts with it (by the same weight); then its words shrink, ending in an ellipsis inside the line.
   Why: left whole, the line's clip cut them mid-glyph; the whole text is the tip's (styles §10). **Pressed**
   (`onTask(id, pill)` on the line, `TaskPills`, `TaskPill`; none: no button; `data-task` is its id): anywhere on its
-  body, or its button's Enter, the app opens what runs (`TaskList`). The button lies under the text and is named by the
-  task alone. Why: a name with the progress in it is said at every step while it has the focus, and a progress bar
-  inside a button is not read as one.
+  body, or its button's Enter, the app opens what runs (`TaskList`), at that task: `StatusModel.showTask(id, back)` asks
+  a `TaskList` for its row, in view and with the focus, also one that still loads; Escape there gives the focus back
+  (`focusBack(pill)`). A pill or a row that ends with the focus gives it to `returnFocus`. The button lies under the
+  text and is named by the task alone. Why: a name with the progress in it is said at every step while it has the focus,
+  and a progress bar inside a button is not read as one.
 - **`StatusTask.listOnly`**: a part for the tasks list only, not a part in its root's pill (an engine step); the pill's
   words are an element of their own, so the label is cut first.
 - **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list

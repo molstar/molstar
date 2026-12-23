@@ -35,7 +35,8 @@ actions), and its view. Code comments cite its sections (`log §2`).
   derived from them.
 - `read(id)` opens an entry to be read whole, `reading` is that entry as it is now (undefined: none, or the bound
   dropped it), one for every view, so a status line opens the log at its message; `latest(text)` finds the newest entry
-  of a message's words (one shown but logged by what failed).
+  of a message's words (one shown but logged by what failed). `read(id, back)`, from a press elsewhere, also asks for
+  the focus (`focusing`, until a view says `tookFocus()`), `back` the way back to what was pressed.
 - `clear()` forgets the entries and the sources; a filter that named a source goes back to every source.
 
 ## 2. Writing and the bound
@@ -60,16 +61,16 @@ actions), and its view. Code comments cite its sections (`log §2`).
   No `label` prop: one way to name the list (`labels.list`).
 - `LogView` fills its parent (a flex column; styles §8.4: a view that virtualizes fills the body). A `ViewToolbar`: a
   few icon toggles, each named by its `aria-label`, said in its tooltip, `aria-pressed`: All, Errors, Warnings, Info,
-  each kind with its count of entries beside its icon and in its tooltip (none: no number); then More filters, the
-  shared menu under its button inside the panel (`openMenuBelow`: no title, the button says it; Escape with the focus
-  back, a press outside; a row run closes it) with the other kinds (Success, Debug) and, once something wrote with a
-  source, a group of Messages and a source each (run again: every source; the filter's own source too while nothing
-  writes it, a kept filter from an earlier session: checked, so it can be cleared), checkable rows with their state; its
-  button pressed while a choice in it is on; then the text filter (`TextInput search`: Escape empties it). No Problems
-  toggle: `LogProblems` is the warning and error toggles pressed, what a status line sets. Why these icons: the problems
-  are what a person opens a log for (a toast is a warning or worse), Info the runs' results (what a status line said);
-  All goes back from any filter in a press. A press is the person's choice, told to `onFilter` (the app keeps it); a
-  filter set otherwise is not. Then the entries.
+  each kind with its count of entries beside its icon, in its name (what is seen is in the name) and in its tooltip
+  (none: no number); then More filters, the shared menu under its button inside the panel (`openMenuBelow`: no title,
+  the button says it; Escape with the focus back, a press outside; a row run closes it) with the other kinds (Success,
+  Debug) and, once something wrote with a source, a group of Messages and a source each (run again: every source; the
+  filter's own source too while nothing writes it, a kept filter from an earlier session: checked, so it can be
+  cleared), checkable rows with their state; its button pressed while a choice in it is on; then the text filter
+  (`TextInput search`: Escape empties it). No Problems toggle: `LogProblems` is the warning and error toggles pressed,
+  what a status line sets. Why these icons: the problems are what a person opens a log for (a toast is a warning or
+  worse), Info the runs' results (what a status line said); All goes back from any filter in a press. A press is the
+  person's choice, told to `onFilter` (the app keeps it); a filter set otherwise is not. Then the entries.
 - **The entries are a `RecycledList` of `ViewRow`s**: one line each, a kind icon (its color by kind), the text fading
   where cut, the detail, code, source and time as the description, the whole in the row's side tooltip (`data-tip-row`);
   trailing, clear of the details, a repeat's count (`×3`) and, with `onAction`, the entry's action as a quiet button
@@ -78,11 +79,14 @@ actions), and its view. Code comments cite its sections (`log §2`).
 - **An entry whole**: a press on a row (its action apart), by mouse or touch, or Enter on it, opens its entry under the
   list: its text and detail wrapped and selectable, its code, source, full time and count, its action, a close; at most
   half the view, then it scrolls. Again, its close or Escape closes it, the focus in it back on the row. A row carries
-  its entry's id (`data-log-entry`). **By keyboard** the list is one Tab stop (the row last focused, else the one read,
-  else the newest made; then its action): ↑ ↓ Home End go between rows, also those not made, and what is read goes
-  along. Why under the list and not in it: rows of one height are what keeps a long log cheap, and an entry stays in its
-  place while others come. **Said once**: the row's button has all the words of the entry, the drawn text is hidden from
-  a reader, and what is read whole is no live region.
+  its entry's id (`data-log-entry`). **Read from elsewhere** (`read`'s `back`), the entry takes the focus once it is
+  drawn, also in a view that still loads; closed with the focus in it, the focus goes back to what was pressed, or to
+  the row when that is gone. Why: who presses Show wants to read it, and Escape works only where the focus is. **By
+  keyboard** the list is one Tab stop (the row last focused, else the one read, else the newest made; then its action):
+  ↑ ↓ Home End go between rows, also those not made, and what is read goes along. Why under the list and not in it: rows
+  of one height are what keeps a long log cheap, and an entry stays in its place while others come. **Said once**: the
+  row's button has all the words of the entry, the drawn text is hidden from a reader, and what is read whole is no live
+  region.
 - **Kept at the bottom**: while the list ends in view, no row has the focus and no entry is read, a change scrolls to
   its new end once a frame (`frames`, the scope's); scrolled up, it stays. The scroll is heard in the capture phase on
   the view's root (read only).

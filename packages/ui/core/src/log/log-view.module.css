@@ -104,6 +104,11 @@
   border-top: 1px solid var(--msui-line);
   user-select: text;
 
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
   &[data-kind="error"] .kind {
     color: var(--msui-danger);
   }

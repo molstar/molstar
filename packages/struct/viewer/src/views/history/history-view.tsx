@@ -13,7 +13,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import { domView, Show } from '@molstar/ui/dom';
+import { domView, focusables, Show } from '@molstar/ui/dom';
 import { HistoryView } from '@molstar/ui/history/history-view';
 import { LogView } from '@molstar/ui/log/log-view';
 import { ViewSplit } from '@molstar/ui/components/view/view-split';
@@ -74,7 +74,12 @@ export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin 
   const steps = (
     <div data-history-steps="" style={{ display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0' }}>
       <Show when={derive(viewer.status.taskTree, (t) => t.length > 0)}>
-        {() => <TaskList status={viewer.status} />}
+        {() => (
+          <TaskList
+            status={viewer.status}
+            returnFocus={() => focusables(steps).find((el) => !el.closest('[data-task-row]'))}
+          />
+        )}
       </Show>
       <HistoryView
         history={plugin.models.history}

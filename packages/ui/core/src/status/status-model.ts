@@ -153,6 +153,7 @@ export class StatusModel extends ReactiveModel {
   readonly #tree = new State<readonly StatusTaskRow[]>([], sameTree);
   /** The tasks put one by one (`putTask`): `setTasks` leaves them. */
   readonly #put = new Set<string>();
+  readonly #asked = new State<{ readonly id: string; readonly back?: () => boolean } | undefined>(undefined);
   /** Every task given, those still waiting too (`taskWaitMs`): the states hold what shows. */
   #given: readonly StatusTask[] = [];
   readonly #taskWaitMs: number;
@@ -319,6 +320,24 @@ export class StatusModel extends ReactiveModel {
     this.#give(i < 0 ? [...tasks, task] : tasks.map((t, j) => (j === i ? task : t)));
   }
 
+  /**
+   * Asks the list of what runs (`TaskList`) to bring a task's row into view and give it the focus: a pill's press,
+   * with `back` to give the focus back there (false: what had it is gone). Forgotten once a list did, or as the task ends.
+   */
+  showTask(id: string, back?: () => boolean): void {
+    this.#asked.set({ id, back });
+  }
+
+  /** The task asked for that no list has shown yet. */
+  get asked(): ReadonlyState<{ readonly id: string; readonly back?: () => boolean } | undefined> {
+    return this.#asked.asReadonly;
+  }
+
+  /** A list gave the task asked for the focus: no other does. */
+  tookTask(): void {
+    this.#asked.set(undefined);
+  }
+
   removeTask(id: string): void {
     this.#put.delete(id);
     if (this.#given.some((t) => t.id === id)) this.#give(this.#given.filter((t) => t.id !== id));
@@ -430,6 +449,7 @@ export class StatusModel extends ReactiveModel {
     };
     for (const id of ids) walk(id, 0);
     batch(() => {
+      if (this.#asked.value && !byId.has(this.#asked.value.id)) this.#asked.set(undefined);
       this.#lineTasks.replace(byId);
       const keep = new Map<string, readonly string[]>();
       for (const [id, list] of parts) {

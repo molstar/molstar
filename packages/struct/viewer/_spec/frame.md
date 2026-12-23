@@ -290,25 +290,25 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   failure at once; a gesture whose runs are steps of their own says the same words once. Its messages go into
   `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a cancel is not
   logged (`post(…, { log: false })`). A click on the message opens History, its Log under the steps, the message's entry
-  read whole; a click on a task's pill opens History, what runs at its head. Running root tasks past
-  `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
-  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
-  (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
-  over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest
-  part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a megabyte) for bytes,
-  else the share ("42 %"). The engine's words are read in one place (`messageKind`: "Downloading..." bytes, "Downloading
-  files..." files, pinned by a test); a download with no total says its line ("1.20 MB", the size alone: the label
-  already says it downloads; a compressed body's length is unknown, so only its bytes so far are, in the engine task's
-  `message`); one that says nothing is a spinner. Why: the engine's download is a part of the load, and its root reports
-  no total (the pill had no bar). The busy overlay: Busy, below. The pill is the run's label and its words; an engine
-  part is `listOnly` (the list's, never a part in the pill), never the engine's own step names: the tasks list names an
-  engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not listed, "Update Tree" never
-  shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle (ui stage `reserve`), where
-  the canvas draws the camera helper's scale line, so a long pill is cut (its label first, its words whole) before it
-  runs under it. A person's run refused before it started (it cannot run now, its values do not fit) is said too, from
-  the commands' `outcomes` (ui's commands §4.10), unless where it was asked says it (the menu's row); it is no log
-  entry. A view does not post what its own run returned: the line would say it twice. In a drag a refusal or a failure
-  is said at once, and once.
+  read whole; a click on a task's pill opens History, the focus on its row at the head; Escape in either gives the focus
+  back. Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and
+  Cancel (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's
+  progress** (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never
+  takes the bar over, and a second download leads once it starts; else the latest download of files, "3 of 12 files";
+  else the latest part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a
+  megabyte) for bytes, else the share ("42 %"). The engine's words are read in one place (`messageKind`:
+  "Downloading..." bytes, "Downloading files..." files, pinned by a test); a download with no total says its line ("1.20
+  MB", the size alone: the label already says it downloads; a compressed body's length is unknown, so only its bytes so
+  far are, in the engine task's `message`); one that says nothing is a spinner. Why: the engine's download is a part of
+  the load, and its root reports no total (the pill had no bar). The busy overlay: Busy, below. The pill is the run's
+  label and its words; an engine part is `listOnly` (the list's, never a part in the pill), never the engine's own step
+  names: the tasks list names an engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not
+  listed, "Update Tree" never shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle
+  (ui stage `reserve`), where the canvas draws the camera helper's scale line, so a long pill is cut (its label first,
+  its words whole) before it runs under it. A person's run refused before it started (it cannot run now, its values do
+  not fit) is said too, from the commands' `outcomes` (ui's commands §4.10), unless where it was asked says it (the
+  menu's row); it is no log entry. A view does not post what its own run returned: the line would say it twice. In a
+  drag a refusal or a failure is said at once, and once.
 - **The scale bar**: the camera helper's scale line is the engine's drawing inside the canvas, at the middle of its
   bottom edge by default; the bottom row keeps `reserve` clear for it (above) and otherwise stays down (ui stage §2, The
   bottom row stays down): at a narrow stage a notice, a row's bar or the toolbar may cover it. Why: the authors:

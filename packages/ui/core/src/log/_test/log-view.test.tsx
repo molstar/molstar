@@ -58,7 +58,10 @@ const texts = (el: HTMLElement) => {
 };
 
 const button = (root: ParentNode, label: string) =>
-  [...root.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement;
+  // a kind's name ends in its count ("Errors 2")
+  [...root.querySelectorAll('button')].find(
+    (b) => b.getAttribute('aria-label')?.replace(/ \d+$/, '') === label,
+  ) as HTMLButtonElement;
 const pick = (el: HTMLElement, label: string) => button(el, label).click();
 /** The More filters menu (the shared menu, opened if closed), in the document: it floats over the view. */
 const more = (el: HTMLElement) => {
@@ -166,13 +169,13 @@ describe('LogView', () => {
     expect(texts(el)).toEqual(['No such strand']);
     // the menu's choice in force: its button reads pressed (the menu closed when its row ran)
     expect(document.querySelector('[role=menu]')).toBeNull();
-    expect(pressed()).toEqual(['Warnings', 'More filters']);
+    expect(pressed()).toEqual(['Warnings 1', 'More filters']);
     pick(el, 'Info');
     expect(texts(el)).toEqual(['Colored the body', 'No such strand']);
     // A pressed source again: every source.
     pickMore(el, 'Messages');
     flush();
-    expect(pressed()).toEqual(['Warnings', 'Info']);
+    expect(pressed()).toEqual(['Warnings 1', 'Info 3']);
     expect(texts(el)).toHaveLength(4);
 
     pick(el, 'All');
@@ -231,7 +234,7 @@ describe('LogView', () => {
     flush();
     const toolbar = el.querySelector<HTMLElement>('[role=toolbar]')!;
     const names = [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['All', 'Errors', 'Warnings', 'Info', 'More filters']);
+    expect(names).toEqual(['All', 'Errors 2', 'Warnings 1', 'Info', 'More filters']);
     // the counts: beside the icon, and in the tooltip; none at none
     expect(button(toolbar, 'Errors').textContent).toBe('2');
     expect(button(toolbar, 'Errors').getAttribute('data-tip')).toBe('Show the errors (2)');
@@ -390,6 +393,52 @@ describe('LogView', () => {
       t.log.setQuery('two');
       tick();
       expect(shownInOrder(t.el, '[data-log-entry]').map((r) => Number(r.dataset.logEntry))).toEqual([t.b.id]);
+    });
+
+    it('read from elsewhere takes the focus once; Escape gives it back there, or to the row when that is gone', () => {
+      const t = three();
+      const from = document.createElement('button');
+      document.body.append(from);
+      for (const gone of [false, true]) {
+        from.focus();
+        t.log.read(t.a.id, () => {
+          if (gone) return false;
+          from.focus();
+          return true;
+        });
+        tick();
+        expect(document.activeElement).toBe(t.whole());
+        // named, and its words after its name
+        const words = t.whole()!.getAttribute('aria-describedby')!.split(' ');
+        expect(words.map((id) => document.getElementById(id)!.textContent)).toEqual(['one', 'one in full']);
+        // once: another entry logged leaves the focus where the person went on
+        button(t.whole()!, 'Close').focus();
+        t.log.write({ text: 'more' });
+        t.log.flush();
+        tick();
+        expect(document.activeElement).toBe(button(t.whole()!, 'Close'));
+        t.key('Escape');
+        expect(t.whole()).toBeNull();
+        expect(document.activeElement).toBe(gone ? t.open(t.a.id) : from);
+      }
+    });
+
+    it('a view made after the read (its code still loading) gives the entry the focus as it comes', () => {
+      const log = new LogModel();
+      const e = log.write({ text: 'late' });
+      log.flush();
+      log.read(e.id, () => false);
+      const { el } = mount(log);
+      tick();
+      expect(document.activeElement).toBe(el.querySelector('[data-log-whole]'));
+    });
+
+    it('each toggle’s name has what is seen on it (its count)', async () => {
+      const t = three();
+      t.log.write({ text: 'four', kind: 'error' });
+      t.log.flush();
+      tick();
+      expect(await axeViolations(t.el.querySelector<HTMLElement>('[role=toolbar]')!)).toBe('');
     });
 
     it('a press on the row’s text (mouse, touch) opens it under the list; again, or its ✕, closes it', () => {
