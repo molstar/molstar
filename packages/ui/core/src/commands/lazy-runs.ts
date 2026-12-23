@@ -48,12 +48,26 @@ function defaultError(failure: LazyRunFailure, info: { readonly id: string; read
   return Object.assign(e, { code: `commands.lazy.${failure}` });
 }
 
+/** What `loading` gives, or, once `signal` aborts first, its reason thrown: a load that never settles holds no run. */
+function unlessAborted<T>(loading: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    loading.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
 /**
  * The stubs with a run each (commands §4.2.1). `load` fetches the chunk at the first run and keeps it (two first runs
  * share one load, each failing with its own id; a failed load is not kept, so the next run tries again); `make` gives
- * its runs once, only while `alive` (a throw is `make-failed`, tried again next run). An id the chunk lacks is `missing-run`, never a `TypeError`.
+ * its runs once, only while `alive` (a throw is `make-failed`, tried again next run). An id the chunk lacks is `missing-run`, never a
+ * `TypeError`. A run whose signal aborts while it loads ends with the signal's reason and never runs; the load goes on
+ * for the others.
  */
-export function lazyRuns<D extends { readonly id: string; run: (...args: any[]) => unknown }, M>(
+export function lazyRuns<
+  D extends { readonly id: string; run: (args: any, ctx: any, signal: AbortSignal, options: any) => unknown },
+  M,
+>(
   stubs: readonly CommandStub<D>[],
   load: () => Promise<M>,
   make: (chunk: M) => CommandRuns<D>,
@@ -62,15 +76,18 @@ export function lazyRuns<D extends { readonly id: string; run: (...args: any[]) 
   const error = options.error ?? defaultError;
   let loading: Promise<M> | undefined;
   let runs: CommandRuns<D> | undefined;
-  const runOf = async (id: string): Promise<D['run']> => {
+  const runOf = async (id: string, signal: AbortSignal): Promise<D['run']> => {
+    signal.throwIfAborted();
     // one load for every waiting run; each run's error names its own id
+    loading ??= load().catch((cause: unknown) => {
+      loading = undefined;
+      throw cause;
+    });
     let chunk: M;
     try {
-      chunk = await (loading ??= load().catch((cause: unknown) => {
-        loading = undefined;
-        throw cause;
-      }));
+      chunk = await unlessAborted(loading, signal);
     } catch (cause) {
+      signal.throwIfAborted();
       throw error('load-failed', { id, cause });
     }
     if (options.alive && !options.alive()) throw error('disposed', { id });
@@ -83,7 +100,12 @@ export function lazyRuns<D extends { readonly id: string; run: (...args: any[]) 
     if (typeof run !== 'function') throw error('missing-run', { id });
     return run;
   };
-  return stubs.map(
-    (s) => ({ ...s, run: async (...args: unknown[]) => ((await runOf(s.id)) as D['run'])(...args) }) as unknown as D,
-  );
+  return stubs.map((s) => {
+    const run = async (args: unknown, ctx: unknown, signal: AbortSignal, options: unknown) => {
+      const loaded = await runOf(s.id, signal);
+      signal.throwIfAborted();
+      return loaded(args, ctx, signal, options);
+    };
+    return { ...s, run } as unknown as D;
+  });
 }

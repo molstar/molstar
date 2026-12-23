@@ -241,10 +241,11 @@ its probes.
 `StructCommand` with the plugin's codes. One definition, the stub, in the feature (id, title, effect, params, `when`,
 `check`, `needs`); the chunk gives only the runs by id (`make`), made once at the first run (runs at once share one
 load; a failed load is `struct.data.chunk-failed`, tried again next run). An id the chunk lacks is
-`struct.data.chunk-failed`; a plugin disposed during the load makes nothing (`alive`: `struct.plugin.disposed`).
-`representation.hide`/`show`, `scene.pick` and `camera.save-view` are lazy in their minimal features. Why: the minimal
-bundle carries their definitions only, and a stub never disagrees with its code. An extension not loaded stubs its
-commands by the same rule (Extensions › Lazy); a test over the app's composition finds each before anything loads.
+`struct.data.chunk-failed`; a run cancelled, or its plugin disposed, during the load ends then and changes nothing (the
+run's signal; `alive` for an owner that goes without it: `struct.plugin.disposed`). `representation.hide`/`show`,
+`scene.pick` and `camera.save-view` are lazy in their minimal features. Why: the minimal bundle carries their
+definitions only, and a stub never disagrees with its code. An extension not loaded stubs its commands by the same rule
+(Extensions › Lazy); a test over the app's composition finds each before anything loads.
 
 ### Conformance
 
