@@ -930,7 +930,8 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           { structure: { blobSize: 200 }, type: gpu, coarse: true },
           { structure: { adjustResolution: false, resolution: 0.5 }, type: gpu },
           { structure: { quality: 'lowest' }, type: gpu, coarse: true },
-          { structure: { quality: 'highest' }, type: gpu },
+          // the CPU's at the finest grid takes a software renderer minutes to draw
+          { structure: { quality: 'highest' }, type: gpu, reference: { resolution: 0.5 } },
           { structure: { lodTolerance: 8 }, type: gpu },
         ].filter((_, i) => i % 4 === part);
       });
