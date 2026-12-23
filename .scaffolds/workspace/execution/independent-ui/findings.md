@@ -37,12 +37,12 @@
   lane is compared with the base's failures, so ours are told from those.
 
 - Seen on the base's pictures, each for the lane named; done when its after picture is right:
-  - **failure**: tab labels run together at 390 px (done, SHELL); the selection bar covers the scale bar (TOOLS).
+  - **failure**: tab labels run together at 390 px (done, SHELL); the selection bar covers the scale bar (done, TOOLS).
   - **failure**: the fold button lies over the end of Struct\*'s band, where the ruler ends (done, SHELL).
   - **failure**: Seq\*'s canvas stays light in blue and contrast; Struct\*'s band and toolbar keep a blue accent in contrast
     (BUGS 11, THEME).
 - On the base too: status text is drawn over the axes at the bottom left, one line or three; at 390 px three lines also cross the
-  structure. The stage does not know the axes' corner. Done when: a message stands clear of the axes (TOOLS).
+  structure. The stage does not know the axes' corner. Done when: a message stands clear of the axes (done, TOOLS).
 - What a page from outside met (BRIDGE), each for the lane named; done when `examples/ui-react` needs no way around:
   - `Icon` brings the whole set, 22 kB, into a page whose icons are few: `Button` draws through it, since a name may be any icon (FIX).
   - `Tree` always carries its rows' moving, 8 kB (kept: measured, small).
@@ -55,7 +55,10 @@
 - On the base too: a volume loaded alone shows "No structure is loaded.": `frame-on-load` runs `camera.frame`, which refuses. Done
   when: a volume is framed, or nothing is run and nothing said (FIX).
 - **The maintainer's words**, on the base too: the measure bar over the canvas, "the spacing in the toolbar is off: the nested buttons
-  look weird": a well with its own pad inside a padded pill, uneven left and right. Done when: the modes and Done are one row of
-  equal buttons on one surface with one pad, in Struct\*'s pictures too (TOOLS).
+  look weird": a well with its own pad inside a padded pill, uneven left and right. Done when: the modes and Done are one row of equal buttons on one surface with one pad, in Struct\*'s pictures too (done, TOOLS).
+- On the base too: an arrow key in the measure bar's modes drops the focus to the page: `ToolChip` is built again on each change of
+  mode. Done when: the focus stays on the mode chosen, by a test (FIX).
+- The axes and scale line are drawn raised by wrapping the canvas's `props` and `setProps` (`features/canvas/helper-raise.ts`),
+  since graphics is not owned here. Done when: the canvas takes such an inset itself (graphics' TODO, named in the message).
 
 ## Questions for the next gate
