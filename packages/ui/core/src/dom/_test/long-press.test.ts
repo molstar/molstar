@@ -26,7 +26,7 @@ describe('longPress', () => {
     vi.useFakeTimers();
     const el = document.createElement('div');
     const fired: { x: number; y: number }[] = [];
-    const off = longPress(el, { onPress: (at) => fired.push(at) });
+    const off = longPress(el, { onPress: (at) => void fired.push(at) });
     el.dispatchEvent(pointer('pointerdown', { x: 10, y: 20 }));
     vi.advanceTimersByTime(499);
     expect(fired).toEqual([]);

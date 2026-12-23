@@ -457,7 +457,7 @@ describe('the whole text by the keyboard and by touch', () => {
   /** The focus the keyboard gives (jsdom says `:focus-visible` of none). */
   const tabTo = (el: HTMLElement) => {
     const matches = el.matches.bind(el);
-    el.matches = (s: string) => s === ':focus-visible' || matches(s);
+    el.matches = ((s: string) => s === ':focus-visible' || matches(s)) as typeof el.matches;
     el.focus();
   };
   /** A button with a cut text in it. */
