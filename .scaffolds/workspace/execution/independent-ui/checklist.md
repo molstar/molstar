@@ -43,6 +43,7 @@ The end
 - [x] **BRIDGE** (small) the React bridge's example built in CI: `examples/ui-react`
 - [ ] **NOVICE** one pass: a third app from the entries and specs alone
 - [ ] **FIX** its failures, and the last review's
+- [ ] **SLIM** the app's start no heavier than the base's; code and tests nobody needs gone
 - [ ] pictures and measures after, each difference named under "Seen"
 - [ ] specs, designs, status files, the changelog entry true
 - [ ] the close check in ui, core, seq, struct; the workspace's own checks

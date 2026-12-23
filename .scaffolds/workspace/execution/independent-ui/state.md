@@ -16,7 +16,7 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## Next
 
-1. FIX and SEQCMD reviewed and merged; then NOVICE, the close.
+1. FIX and SEQCMD reviewed and merged; then NOVICE, SLIM, the close.
 
 ## Blocked
 
