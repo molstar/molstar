@@ -19,7 +19,6 @@ import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { ExtensionProviders } from '@molstar/engine/extension-kinds';
 import { getLightMode, type LightMode, lightModeProps } from '@molstar/graphics/canvas3d/light-mode';
 import { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
-import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
 import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
@@ -607,7 +606,10 @@ export class PluginContext {
       if (this.spec.layout && this.spec.layout.initial) this.layout.setProps(this.spec.layout.initial);
 
       if (!canvas3dContext) {
-        const backends = this.config.get(PluginConfig.General.GraphicsBackends) ?? getDefaultGraphicsBackends();
+        // the default ones' code is fetched where none are given: a bundle that gives its own never carries it
+        const backends =
+          this.config.get(PluginConfig.General.GraphicsBackends) ??
+          (await import('@molstar/graphics/gl/backends/default')).getDefaultGraphicsBackends();
         this._graphicsBackends = backends;
         canvas3dContext = await Canvas3DContext.create(
           canvas,

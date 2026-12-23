@@ -6,7 +6,7 @@
  */
 
 // The canvas on a page (viewer › Ports › Canvas host; plugin › Lifetime): a canvas filling its container, the graphics
-// context made on the first of the default backends, resized with the container (sized and drawn at once, only when its
+// context made on the first of the composition's backends, resized with the container (sized and drawn at once, only when its
 // size changed) and with the device pixel ratio. What
 // `plugin.attachCanvas` takes in a browser; the viewer's stage gives it its canvas element (`StructViewerOptions`).
 
@@ -17,11 +17,9 @@ import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
-import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
-import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
-import { getDefaultGraphicsBackends as webglBackends } from '@molstar/graphics/gl/backends/webgl';
-import { getDefaultGraphicsBackends as webgpuBackends } from '@molstar/graphics/gl/backends/webgpu';
 import type { CanvasHost } from '@molstar/struct-plugin';
+import { type BackendChoice, backendsOf, type CanvasBackend } from '@molstar/struct-plugin/features/canvas/backend';
+import { AllLazyBackends } from '@molstar/struct-plugin/features/canvas/backends/lazy';
 
 /**
  * What the page's canvas is made with (viewer › Ports › Canvas host): the device's backend and power preference (the
@@ -30,8 +28,10 @@ import type { CanvasHost } from '@molstar/struct-plugin';
  * one place a host says them), the built-in ones where left out.
  */
 export interface DomCanvasOptions {
-  /** `auto` (default): the default backends (WebGPU where it has WebGL2's features, else WebGL2, then WebGL1). */
-  readonly backend?: 'auto' | 'webgpu' | 'webgl' | 'webgl2' | 'webgl1';
+  /** Which of the backends first: `auto` (default) in their order, one named before the others. */
+  readonly backend?: BackendChoice;
+  /** The backends it may be made with: the plugin's (its canvas's composition) where undefined, else both, lazy. */
+  readonly backends?: readonly CanvasBackend[];
   /** `default` (the browser's), `high-performance`, `low-power`; default the engine's (`high-performance`). */
   readonly powerPreference?: 'default' | 'high-performance' | 'low-power';
   /** v5's `allowMajorPerformanceCaveat`, inverted: off (default) accepts a slow (software) context. */
@@ -40,16 +40,6 @@ export interface DomCanvasOptions {
   readonly effects?: EffectList | Iterable<CanvasEffect>;
   /** The context's optional passes (`Canvas3DContext.Attribs.passes`): the engine's where undefined, else none. */
   readonly passes?: PassRegistry | PassSet;
-}
-
-/** The backends of a choice, in the order tried: one named first, the others after it (a page still draws). */
-export function backendsOf(choice: DomCanvasOptions['backend'] = 'auto'): readonly GraphicsBackendDescriptor[] {
-  if (choice === 'auto') return getDefaultGraphicsBackends();
-  const gl = webglBackends();
-  if (choice === 'webgpu') return [...new Set([...webgpuBackends(), ...gl])];
-  const named = choice === 'webgl2' ? 'webgl2' : choice === 'webgl1' ? 'webgl' : undefined;
-  const first = named ? gl.filter((b) => b.id === named) : gl;
-  return [...new Set([...first, ...gl])];
 }
 
 /** A canvas host on a DOM element: the canvas fills `container`. */
@@ -90,7 +80,7 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
         context = await Canvas3DContext.create(
           canvas,
           new DefaultAssetManager(),
-          backendsOf(options.backend),
+          backendsOf(options.backends ?? createOptions?.backends ?? AllLazyBackends, options.backend),
           {
             handleResize: resize,
             // the optional passes: the viewer spec's (`StructViewerSpec.canvas`), else the engine's (its registry's: the

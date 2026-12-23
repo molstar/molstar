@@ -102,6 +102,15 @@ export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined
         out[key] = { ...group, params: { ...group.params, [row]: { ...group.params[row], isHidden: true } } };
     }
   }
+  // the backends the plugin's canvas may be made with; a choice of one is none
+  const { backend } = out;
+  const offered = drawn.backends;
+  if (backend && offered)
+    out.backend = {
+      ...backend,
+      options: (backend as PD.Select<string>).options.filter(([id]) => (offered as readonly string[]).includes(id)),
+      ...(offered.length <= 2 ? { isHidden: true } : {}),
+    } as PD.Any;
   return out;
 }
 
@@ -133,7 +142,7 @@ export function drawnParamsKey(drawn: CanvasDrawn | undefined): string {
   if (!drawn) return '';
   const order = Object.keys((drawn.order as PD.Group<PD.Params> | undefined)?.params ?? {});
   // sorted: a lazy part that loaded changes its place in the canvas's list, not the rows
-  return JSON.stringify([[...drawn.effects].sort(), [...drawn.passes].sort(), order.sort()]);
+  return JSON.stringify([[...drawn.effects].sort(), [...drawn.passes].sort(), order.sort(), drawn.backends ?? []]);
 }
 
 /**

@@ -41,6 +41,7 @@ import { Wwpdb } from '@molstar/wwpdb-extension/struct-plugin';
 import { Zenodo } from '@molstar/zenodo-extension/struct-plugin';
 import { ZenodoViews } from '@molstar/zenodo-extension/struct-viewer';
 import { Canvas } from '@molstar/struct-plugin';
+import { AllLazyBackends } from '@molstar/struct-plugin/features/canvas/backends/lazy';
 import { OcclusionPart } from '@molstar/struct-plugin/features/canvas/parts/occlusion';
 import { BloomPart } from '@molstar/struct-plugin/features/canvas/parts/bloom';
 import { AntialiasingPart } from '@molstar/struct-plugin/features/canvas/parts/antialiasing';
@@ -85,6 +86,8 @@ import { readUrlOptions, reportUrl, runUrlLoads, type UrlOptions } from './url.j
 
 /** The canvas's parts: what the first picture draws with in the start, the rest fetched when it is turned on. */
 const AppCanvas = Canvas.with({
+  // WebGPU where it has WebGL2's features, else WebGL: a browser fetches the one it draws with
+  backends: AllLazyBackends,
   parts: [
     OcclusionPart,
     BloomPart,

@@ -8,6 +8,7 @@
 // `canvas.set`, undone, saved as the session's `look` per view) and the background shown over it (a view effect: never
 // saved, no undo step). A second view starts with a copy of the first's look.
 
+import type { BackendChoice, CanvasBackend } from './backend.js';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
@@ -55,6 +56,8 @@ export interface CanvasDrawn {
   readonly loading?: readonly string[];
   /** Why an effect or pass that is asked for could not be loaded, by id: listed, not drawn. */
   readonly failed?: Readonly<Record<string, string>>;
+  /** What the device's Backend setting offers here: the composition's backends (plugin › Canvas › Backends). */
+  readonly backends?: readonly BackendChoice[];
 }
 
 /** What a look's edit runs its command through. */
@@ -108,6 +111,8 @@ export class CanvasModel {
   constructor(
     private readonly initial: () => CanvasLook,
     private readonly defaultView = 'main',
+    /** The graphics backends a page's canvas may be made with, in the order tried (plugin › Canvas › Backends). */
+    readonly backends: readonly CanvasBackend[] = [],
   ) {}
 
   #ready: (look: CanvasLook, image: boolean) => Promise<void> = async () => {};

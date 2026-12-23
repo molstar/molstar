@@ -15,7 +15,7 @@ import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes'
 import { PassRegistry, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { type CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
-import { backendsOf, DefaultStructViewerSpec, type DomCanvasOptions, domCanvasHost } from '../index.js';
+import { DefaultStructViewerSpec, type DomCanvasOptions, domCanvasHost } from '../index.js';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
 import { hostCanvasHost } from '../host.js';
 import { defaultPlugin, mountViewer } from './fixture.js';
@@ -85,11 +85,9 @@ describe('domCanvasHost', () => {
     expect(host.kind).toBe('dom');
     const made = await host.create();
     const [, , backends, attribs] = create.mock.calls[0];
+    // none given by the host nor by a plugin: both backends, lazy; WebGL asked for is WebGL alone
     expect(backends.map((b) => b.id)).toEqual(['webgl', 'webgl2']);
     expect(attribs).toMatchObject({ powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
-    expect(backendsOf('webgl').map((b) => b.id)).toEqual(['webgl2', 'webgl']);
-
-    expect(backendsOf('webgpu')[0].id).toBe('webgpu');
     expect(container.querySelector('canvas')).toBeTruthy();
     expect(observers[0].observed).toEqual([container]);
     expect(queries.at(-1)!.listeners.size).toBe(1);

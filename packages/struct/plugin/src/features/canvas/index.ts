@@ -22,6 +22,8 @@ import { codedError } from '../../reporting/errors.js';
 import { provideLooks } from '../../session/looks.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import { DeviceParams, type DeviceSettings } from './device.js';
+import { backendChoices, type CanvasBackend } from './backend.js';
+import { AllLazyBackends } from './backends/lazy.js';
 import {
   type CanvasLook,
   type CanvasLookPatch,
@@ -39,6 +41,7 @@ import { type AnyCanvasPart, isEagerPart, isLazyPart } from './part.js';
 export { type CanvasDrawn, CanvasModel } from './model.js';
 export type { CanvasLook, CanvasLookPatch, ColorValue } from './look.js';
 export type { DeviceSettings } from './device.js';
+export { type BackendChoice, backendsOf, type CanvasBackend } from './backend.js';
 export type { AnyCanvasPart, CanvasPart, CanvasUse, LazyCanvasPart } from './part.js';
 
 declare module '../../commands/table.js' {
@@ -234,11 +237,18 @@ export interface CanvasOptions {
    * (`features/canvas/parts/<id>`) or its lazy loader (`features/canvas/parts/lazy`), an id once. Default none.
    */
   readonly parts?: readonly AnyCanvasPart[];
+  /**
+   * The graphics backends a page's canvas may draw with, in the order tried (plugin › Canvas › Backends), each from the
+   * start (`features/canvas/backends/webgpu`, `…/webgl`) or its lazy loader (`features/canvas/backends/lazy`). Default
+   * both lazy: a canvas draws with one in any case, and a page fetches the one it uses.
+   */
+  readonly backends?: readonly CanvasBackend[];
 }
 
 function canvasFeature(options: CanvasOptions = {}): StructFeature {
   const parts = options.parts ?? [];
   const lazyParts = parts.filter(isLazyPart);
+  const backends = options.backends ?? AllLazyBackends;
   return {
     id: 'canvas',
     title: 'Canvas',
@@ -247,7 +257,7 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
     // the parts whose code is here (the engine's canvas draws those its registry lists, none else): the lazy ones join them
     engine: { registry: parts.filter(isEagerPart).map((p) => p.entry) },
     models(ctx) {
-      const model = new CanvasModel(() => lookDefaults(ctx), DefaultView);
+      const model = new CanvasModel(() => lookDefaults(ctx), DefaultView, backends);
       // a look's open edit is every reader's look at once; the engine draws the committed one (plugin › Models › Overlay)
       model.attach(ctx.commands.transactions, () => ctx.commands as never);
       Models.set(ctx.config, model);
@@ -340,7 +350,10 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
         const read = ({ drawnOf }: typeof import('./view-props.js')) => {
           if (drawnView !== v) return;
           const joins = { effects: engine.canvas3dEffects, passes: engine.canvas3dPasses, parts: loading };
-          model.setDrawn(drawnOf(v.canvas.canvas3d, v.canvas.context, device().displayRange, joins));
+          model.setDrawn({
+            ...drawnOf(v.canvas.canvas3d, v.canvas.context, device().displayRange, joins),
+            backends: backendChoices(backends),
+          });
         };
         // read at once once the view code is in: the engine tells a new backend and its settings in one step, and the
         // settings' handler reads what the new device draws
@@ -509,7 +522,10 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
 
 export const CanvasFeature: BuiltInFeature<CanvasOptions> = featureWithOptions<CanvasOptions>(
   canvasFeature(),
-  { parts: optional(PD.Value<readonly AnyCanvasPart[]>([])) },
+  {
+    parts: optional(PD.Value<readonly AnyCanvasPart[]>([])),
+    backends: optional(PD.Value<readonly CanvasBackend[]>(AllLazyBackends)),
+  },
   (_, o) => canvasFeature(o),
 );
 

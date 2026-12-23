@@ -10,11 +10,12 @@
 // lazy chunks. `@molstar/struct-plugin/default` exports it.
 
 import { Canvas } from './features/canvas/index.js';
+import { AllBackends } from './features/canvas/backends/all.js';
 import { AllCanvasParts } from './features/canvas/parts/all.js';
 import type { StructPluginSpec } from './spec.js';
 import { FullStructPluginSpec } from './spec-full.js';
 
 /** Everything built in, nothing of the canvas lazy. */
 export function DefaultStructPluginSpec(): StructPluginSpec {
-  return FullStructPluginSpec(Canvas.with({ parts: AllCanvasParts }));
+  return FullStructPluginSpec(Canvas.with({ parts: AllCanvasParts, backends: AllBackends }));
 }

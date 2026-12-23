@@ -12,6 +12,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import type { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
+import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import type { HeadlessScreenshotHelper } from './screenshot.js';
 
 /**
@@ -37,6 +38,16 @@ export interface CanvasHostCreateOptions {
    * is given, a host's own default.
    */
   readonly passes?: PassRegistry;
+  /**
+   * The graphics backends a page's canvas may be made with, in the order tried: each by its name (`named`) and as it is
+   * tried beside others (`auto`, default `named`). A host with a backend of its own (the headless one) has no use for
+   * them; where none is given, a host's own default.
+   */
+  readonly backends?: readonly {
+    readonly id: 'webgpu' | 'webgl';
+    readonly named: readonly GraphicsBackendDescriptor[];
+    readonly auto?: readonly GraphicsBackendDescriptor[];
+  }[];
 }
 
 export interface HostedCanvas {
