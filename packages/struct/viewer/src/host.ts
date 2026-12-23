@@ -150,6 +150,14 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
       overrides: { ...overrides, device: { ...overrides.device, ...device } },
     };
   }
+  // this visit's: over the theme a store kept, never kept itself
+  if (o.theme !== undefined) {
+    const overrides = config.settings?.overrides ?? {};
+    config.settings = {
+      ...config.settings,
+      overrides: { ...overrides, layout: { ...overrides.layout, theme: o.theme } },
+    };
+  }
   if (o.debug) config.reporting = { ...config.reporting, log: { ...config.reporting?.log, debug: true } };
   return { ...spec, config };
 }

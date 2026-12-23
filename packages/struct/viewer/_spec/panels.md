@@ -106,8 +106,8 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
   without a store that keeps (`models.settings.keeps`) and with nothing the page keeps (an embedded viewer's: no item
   given). A Forget that takes its row moves the focus to the Forget now in its place, else the last, else Forget
   everything, else Storage's toggle; Forget everything that empties the list sends it to Storage's toggle too. Why the
-  page's items: the app's theme is kept in the browser, not in the plugin's stores (memory in the app), and Storage said
-  nothing was kept while it was.
+  page's items: the app's theme is kept in the browser under its own key (read before the first paint), beside the
+  plugin's stores.
 
 ## History and Log
 
@@ -174,8 +174,23 @@ its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays whil
 
 ## Ports
 
-`domPorts()`: the frame clock and the DOM's media port, as `createStructPlugin`'s options; the app adds its persistence
-key (and its storage, with the settings lane).
+`domPorts()`: the frame clock and the DOM's media port, as `createStructPlugin`'s options; the app adds its storage and
+its key in it.
+
+### Browser storage
+
+`browserStorage({ name?, openTimeoutMs? })` is the plugin's storage port (plugin › Ports › Storage) in a browser: one
+IndexedDB table of keys and JSON texts (what the in-memory storage keeps, so both read alike), opened at its first use.
+Opt-in (`createStructPlugin`'s `storage`): `domPorts()` has none, so a host keeps nothing unless it says so.
+
+- **IndexedDB for every key.** Why: saved sessions and presets do not fit `localStorage`; the settings are read before
+  the viewer is made, so nothing needs a synchronous read (the theme before the first paint is the app's own key).
+- **A database that does not open in `openTimeoutMs` (3 s) is unavailable**, as a blocked one is: the stores go on in
+  memory. Why: the plugin's start waits for its settings, and some browsers never answer.
+- **Other tabs** hear of a write by a `BroadcastChannel` of the database's name. An open connection lets go when another
+  tab deletes or upgrades the database, and opens again at its next use.
+- **`onLeave`** is the page hidden or going (`visibilitychange`, `pagehide`), its transactions told to commit. Why: a
+  setting changed and the page reloaded within the stores' debounce was lost.
 
 ### Canvas host
 
@@ -475,18 +490,19 @@ order: the snapshot, the structure URL, MolViewSpec, the database ids (v5's orde
 | `illumination`                                                                                         | the look's illumination on in a new view (`config.canvas.lookDefaults`)                                                                                                             |
 | `debug-mode`, `timing-mode`                                                                            | the core's debug and timing modes; the log's debug lines                                                                                                                            |
 | `stats` (the app's)                                                                                    | the canvas's display of frame times and memory on, a device setting for the visit (for development)                                                                                 |
-| `embedded`, `theme` (the app's)                                                                        | the embedded layout; the UI theme for this visit (the kept one untouched)                                                                                                           |
+| `embedded`, `theme` (the app's)                                                                        | the embedded layout; the UI theme for this visit (`config.settings.overrides.layout`: over the kept one, never kept)                                                                |
 
 ## The app
 
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `FullStructPluginSpec` with the canvas
 parts the first picture draws with in the start and loaders for those off by default, plugin › Canvas › Parts;
-`appPorts`: `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec with the
-extensions' parts (`appViewerParts`), embedded by `?embedded=1` only; `composeApp`: the URL's options over them, Hosts;
-`createViewer`: the embedding call over the same composition, Hosts › Embedding), `url.ts` the URL (Hosts › Parameters:
-options, the loads after ready in F-URL-1's order as origin `url`, what was not read one warning in the log), `index.ts`
-the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest: `build/struct-viewer.js`,
-one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page imports it and calls
-`composeApp(element, search)`; its smoke page `smoke/browser/struct/`, `node smoke/run.mjs struct`). The app holds no
-feature: what it does, a host does with the same calls. Measured at its first build: the start (entry and its static
-chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB minified.
+`appPorts`: `domPorts()`, `browserStorage()` and `persistKey: 'struct-viewer'`, `domPorts()` alone when embedded;
+`appViewerSpec`: the default viewer spec with the extensions' parts (`appViewerParts`), embedded by `?embedded=1` only;
+`composeApp`: the URL's options over them, Hosts; `createViewer`: the embedding call over the same composition, Hosts ›
+Embedding), `url.ts` the URL (Hosts › Parameters: options, the loads after ready in F-URL-1's order as origin `url`,
+what was not read one warning in the log), `index.ts` the page (`window.molstar`), `single.ts` the single file
+(`molstar.single` in the manifest: `build/struct-viewer.js`, one ES module with every lazy chunk inlined, no workers,
+wasm or fonts to fetch; a page imports it and calls `composeApp(element, search)`; its smoke page
+`smoke/browser/struct/`, `node smoke/run.mjs struct`). The app holds no feature: what it does, a host does with the same
+calls. Measured at its first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the
+viewer's own share 19.8 kB minified.

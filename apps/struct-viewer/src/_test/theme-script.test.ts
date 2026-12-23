@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { DefaultStructViewerSpec } from '@molstar/struct-viewer';
 import { ThemeNames as Themes, type ThemeStorage, themeStore } from '@molstar/ui/styles/theme';
+import { memoryStorage } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
 import { appViewerSpec, composeApp, ThemeStorageKey } from '../compose.js';
 import { readUrlOptions } from '../url.js';
@@ -117,11 +118,11 @@ describe('the app follows the theme', () => {
     root.removeAttribute('data-msui-theme');
     root.style.background = '';
   });
-  const compose = async (search: string, storage: ThemeStorage) => {
+  const compose = async (search: string, storage: ThemeStorage, kept = memoryStorage()) => {
     const el = document.createElement('div');
     document.body.append(el);
     const app = await composeApp(el, search, {
-      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-theme-test' },
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-theme-test', storage: kept },
       canvasHost: null,
       themeStorage: storage,
     });
@@ -169,6 +170,34 @@ describe('the app follows the theme', () => {
       await plugin.dispose();
       el.remove();
     }
+  });
+
+  it("a theme the URL names shows over the one the stores kept, and is not kept; the layout forgotten takes the key's", async () => {
+    const kept = memoryStorage();
+    const key = 'struct-viewer-theme-test/layout/v1';
+    await kept.set(key, { version: 1, time: 0, value: { layout: { theme: 'dark' } } });
+    const storage = memory({ [ThemeStorageKey]: 'dark' });
+    const visit = async (search: string, f: (app: Awaited<ReturnType<typeof compose>>) => Promise<void>) => {
+      const app = await compose(search, storage, kept);
+      try {
+        await f(app);
+      } finally {
+        await app.viewer.dispose();
+        await app.plugin.dispose();
+        app.el.remove();
+      }
+    };
+    await visit('?theme=blue', async ({ viewer }) => {
+      expect(viewer.theme.value).toBe('blue');
+    });
+    expect(storage.map.get(ThemeStorageKey)).toBe('dark');
+    expect((await kept.get<any>(key))?.value.layout.theme).toBe('dark');
+    await visit('', async ({ viewer, plugin }) => {
+      expect(viewer.theme.value).toBe('dark');
+      await plugin.commands.run('storage.forget', { store: 'layout' });
+      expect(viewer.theme.value).toBe(DefaultStructViewerSpec().theme);
+      expect(storage.map.has(ThemeStorageKey)).toBe(false);
+    });
   });
 
   it("a first visit, nothing kept: the spec's theme, no pick, no Storage row, the key unwritten", async () => {

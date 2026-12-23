@@ -36,9 +36,9 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 ### Storage
 
 - **The port**: `StructStorage` is `get`, `set`, `remove`, `keys(prefix)`, optional `estimate(prefix)`, `readSync` (a
-  small value before the first paint: the theme) and `watch(prefix, onChange)` (another tab wrote a key). `set` rejects
-  with a `StorageError`, `struct.storage.full` or `struct.storage.unavailable`. Why: the host owns storage; the plugin
-  imports no DOM.
+  small value before the first paint: the theme), `watch(prefix, onChange)` (another tab wrote a key) and `onLeave(fn)`
+  (the page may be about to go: what waits for its debounce is written). `set` rejects with a `StorageError`,
+  `struct.storage.full` or `struct.storage.unavailable`. Why: the host owns storage; the plugin imports no DOM.
 - **Default: memory for the run** (`memoryStorage()`): a library keeps nothing between visits unless the host passes a
   store (`options.storage`). The in-memory storage copies values in and out as JSON, and its `MemoryStorageArea` is
   shared by the storages of one browser's tabs in tests.

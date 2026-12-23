@@ -27,6 +27,7 @@ export {
   storyPlayback,
 } from './playback.js';
 export { type DomCanvasOptions, domCanvasHost } from './dom-canvas-host.js';
+export { type BrowserStorageOptions, browserStorage } from './browser-storage.js';
 export { domMediaPort, domPorts, frameClock } from './ports.js';
 export {
   type CanvasOverlayPart,

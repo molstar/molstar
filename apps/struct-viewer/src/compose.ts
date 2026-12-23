@@ -62,6 +62,7 @@ import {
 import { FullStructPluginSpec } from '@molstar/struct-plugin/spec-full';
 import { State } from '@molstar/core/reactive';
 import {
+  browserStorage,
   createStructViewer,
   DefaultStructViewerSpec,
   domPorts,
@@ -149,9 +150,12 @@ export function appPluginSpec(): StructPluginSpec {
   };
 }
 
-/** The app's ports: the page's, and its persistence key (the layout and the preferences are the app's to keep). */
-export function appPorts(): StructPluginOptions {
-  return { ...domPorts(), persistKey: 'struct-viewer' };
+/**
+ * The app's ports: the page's, the browser's storage and the app's key in it (the settings, the layout and what the
+ * person saved are the app's to keep). An embedded viewer keeps nothing: several sit on one page.
+ */
+export function appPorts(url: Partial<Pick<UrlOptions, 'embedded'>> = {}): StructPluginOptions {
+  return url.embedded ? domPorts() : { ...domPorts(), storage: browserStorage(), persistKey: 'struct-viewer' };
 }
 
 /**
@@ -240,7 +244,11 @@ function followTheme(viewer: StructViewer, store: ThemeStore, keep: boolean, kep
   };
   list();
   // after the keeping (subscribed first): what is kept now
-  const listed = picked.subscribe(list);
+  const listed = picked.subscribe((t) => {
+    // the layout forgotten or read again without one (another tab's Forget): this key would bring it back
+    if (keep && !t) store.forget();
+    list();
+  });
   const dispose = viewer.dispose;
   viewer.dispose = async () => {
     sub.unsubscribe();
@@ -260,7 +268,7 @@ export async function composeApp(
   options: ComposeOptions = {},
 ): Promise<{ plugin: StructPlugin; viewer: StructViewer; loaded: Promise<boolean> }> {
   const url = readUrlOptions(search);
-  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts());
+  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts(url));
   const store = themeStore(ThemeStorageKey, options.themeStorage);
   let viewer: StructViewer | undefined;
   try {

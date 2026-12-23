@@ -10,6 +10,8 @@
 - The minimal plugin: 1,375 → 963 kB gzipped
 - The Struct\* app fetches one graphics backend, and the effects that are off by default when they are first turned on
   (its start: 1,522 kB gzipped); a setting says while its code loads, and when it could not be loaded
+- The app keeps its settings (the graphics backend, the layout, the keys, …) in the browser between visits, unless
+  embedded; forgotten in Settings › Storage. A host opts in: `browserStorage()` as `createStructPlugin`'s `storage`
 - A viewer host given its own plugin spec does not carry the default one's code
 
 ## UI

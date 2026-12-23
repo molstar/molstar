@@ -41,12 +41,13 @@ interface StructStorage {
   estimate?(prefix: string): Promise<{ bytes: number }>;
   readSync?<T>(key: string): T | undefined;         // small values needed before the first paint (the theme)
   watch?(prefix: string, onChange: (key: string) => void): () => void;   // another tab's writes (F-STORE-7)
+  onLeave?(fn: () => void): () => void;             // the page may go: what is pending is written
 }
 ```
 
 - **The plugin keeps nothing by default** (`options.storage`: an in-memory store for the run; the plugin imports no
-  DOM). The app passes `browserStorage()` (`@molstar/struct-viewer`, over `@molstar/ui`'s storage adapter, built in the app's slice): IndexedDB for every store, with a `localStorage` mirror of the theme and layout for `readSync`
-  (no flash of the wrong theme). Node: in memory; tests: a fake store with injectable failures.
+  DOM). The app passes `browserStorage()` (`@molstar/struct-viewer`): IndexedDB for every store; the theme alone also
+  under a `localStorage` key the page reads before its first paint (no flash of the wrong theme). Node: in memory; tests: a fake store with injectable failures.
 - **Keys**: `<persistKey>/<store>/v<version>[/<id>]` (`struct-viewer/settings/v1`, `struct-viewer/sessions/v1/<id>`).
   One plugin per `persistKey` on a page (composition.md, Several plugins); two tabs with the same key share it, last
   write wins per key, and a store re-reads when another tab writes it (the browser's `storage` event or a

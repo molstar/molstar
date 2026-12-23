@@ -167,6 +167,8 @@ opening a session never changes a preference.
 - Preferences are written debounced (`config.persist.debounceMs`, 500), only what differs from the defaults. Dispose
   writes what is pending, then frees the key; a preference written after it is dropped. Why: its timer would write after
   the key was free, over the plugin made again under it.
+- As the page goes (the storage's `onLeave`) every preference not yet written is asked for at once, past the queue. Why:
+  the queue starts a write once the one before it is done, and the page is gone by then.
 - **A save holds no value half dragged**: `session.save`, `session.keep-light` and `snapshot.add` `awaitsEdits` (ui
   commands §4.8): they wait for the open transactions to end before they queue, then read the engine's tree. Why before
   the lane: a transaction's last send queued behind the save would wait for it.
