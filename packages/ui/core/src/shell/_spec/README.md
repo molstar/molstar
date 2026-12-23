@@ -34,7 +34,7 @@ sections (`shell §2`). The code is the truth for how.
 | `part-insets.ts`                      | `PartInsets`, `insetRect`: what the parts take of the content's edges (§2.2)                                                                                              |
 | `layout-aside.ts`                     | `LayoutAside`: what a stored layout has of a part the shell is without (§2.2)                                                                                             |
 | `windows.ts`                          | `fitWindows`, `newWindowRect`: where a window opens and stays (§2, Window geometry); `windowsModel`                                                                       |
-| `layers.ts`                           | `ShellLayers`: the card, page and modal (§3.6); the part `layers()`                                                                                                       |
+| `layers.ts`                           | `ShellLayers`: the card, page and modal (§3.6); `layersModel`                                                                                                             |
 | `compact.ts`                          | the part `compact()` (§3.7)                                                                                                                                               |
 | `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)                                                        |
 | `shell-types.ts`                      | the model's types (`ShellViewDef`, `PanePort`, `ShowOptions` …), `viewRef`, `viewIdOf`, `keyOf` (§2, §2.1)                                                                |
@@ -83,7 +83,7 @@ sections (`shell §2`). The code is the truth for how.
 | `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                                                                  |
 | `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                                                                 |
 | `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                                                            |
-| `layers-view.tsx`                     | a card's width; `CardHost`, `PageHost`, `ModalHost` (§3.6)                                                                                                                |
+| `layers-view.tsx`                     | a card's width; `CardHost`, `PageHost`, `ModalHost` (§3.6): `layersView`, with `layers.module.css`                                                                        |
 | `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                                                                      |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                                                                        |
 | `dock.module.css`                     | the drag's overlay (§3.10; loaded with the drag's chunk; the sources' `touch-action` and the status are `shell.module.css`)                                               |

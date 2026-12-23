@@ -33,7 +33,6 @@ import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
 import { followPlacements, Region, OverHost } from './region-view.js';
 import { MainCorner, Rail } from './rail-view.js';
-import { CardHost, PageHost, ModalHost } from './layers-view.js';
 import { type Busy, BusyOverlay } from '../components/busy/busy.js';
 import { FileDrop } from '../components/file-drop/file-drop.js';
 import { Compact } from './compact-view.js';
@@ -349,11 +348,6 @@ function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
 
 /** What the parts not yet drawn by themselves draw, by id. */
 const rest: Readonly<Record<string, PartView>> = {
-  layers: {
-    main: ({ shell, bodies }) => <PageHost shell={shell} bodies={bodies} />,
-    over: ({ shell, bodies }) => <ModalHost shell={shell} bodies={bodies} />,
-    dock: ({ shell, bodies }) => <CardHost shell={shell} bodies={bodies} />,
-  },
   placements: {
     content: ({ shell, bodies, main, content }) => {
       followPlacements(shell, main, content);

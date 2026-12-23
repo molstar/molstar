@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 // The main area's stacking (shell §3.4), from its stylesheets (jsdom draws no layers): the windows over everything the
 // region draws, under a card, a maximized pane and a page.
 
-const Sheets = ['shell', 'windows'];
+const Sheets = ['shell', 'windows', 'layers'];
 const css = Sheets.map((s) =>
   readFileSync(resolve(process.cwd(), `packages/ui/core/src/shell/${s}.module.css`), 'utf8'),
 ).join('\n');

@@ -9,7 +9,7 @@ import { bands } from '../parts/bands.js';
 import { compact } from '../compact.js';
 import { foldPlace } from '../folds.js';
 import { bandOf, findView, moveView, RightGroup, type ShellLayout, type ViewRef } from '../layout.js';
-import { layers } from '../layers.js';
+import { layers } from '../parts/layers.js';
 import { placementRows } from '../placement-items.js';
 import { placements } from '../placements.js';
 import { rail } from '../rail.js';

@@ -10,7 +10,7 @@
 import { listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import type { PartHome, PartModel, ShellPart } from './shell-part.js';
+import type { PartHome, PartHost, PartModel } from './shell-part.js';
 import { type OpenLayer, type ShellViewDef, viewIdOf } from './shell-types.js';
 
 /** What is open in the layers over the layout: the card, the page and the modal. */
@@ -100,26 +100,21 @@ export class ShellLayers {
   }
 }
 
-/** The layers' model as the shell has it (`layers`). */
+/** The layers' model as the shell has it (`layersModel`). */
 export interface LayersModel extends PartModel {
   readonly api: ShellLayers;
 }
 
-/** The card, the page and the modal (shell §3.6) as a part (shell §2.2): the homes `card`, `page` and `modal`. */
-export function layers(): ShellPart {
+/** The card, the page and the modal's part's model (shell §2.2): the homes `card`, `page` and `modal`. */
+export function layersModel({ shell }: PartHost): LayersModel {
+  const api = new ShellLayers(shell);
+  const home: PartHome = { open: (ref, def, options) => api.open(ref, def, options.anchor) };
   return {
-    id: 'layers',
-    model({ shell }): LayersModel {
-      const api = new ShellLayers(shell);
-      const home: PartHome = { open: (ref, def, options) => api.open(ref, def, options.anchor) };
-      return {
-        api,
-        homes: { card: home, page: home, modal: home },
-        draws: (ref) => api.layered(ref),
-        drawn: [api.card, api.page, api.modal],
-        close: (ref) => api.closeLayer(ref),
-        shown: () => api.leaveCard(),
-      };
-    },
+    api,
+    homes: { card: home, page: home, modal: home },
+    draws: (ref) => api.layered(ref),
+    drawn: [api.card, api.page, api.modal],
+    close: (ref) => api.closeLayer(ref),
+    shown: () => api.leaveCard(),
   };
 }

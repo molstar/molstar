@@ -19,11 +19,12 @@ import {
   Show,
   trapTab,
 } from '../dom/index.js';
-import { classes } from './_generated/shell.module.css.js';
+import { classes } from './_generated/layers.module.css.js';
 import { DefaultColumnSize, rightColumn } from './layout.js';
 import { type ShellModel, type ShellViewDef } from './shell-model.js';
 import { KeptFrame } from './kept-frame.js';
-import { ViewBodies } from './view-bodies.js';
+import type { PartView } from './part-view.js';
+import type { ViewBodies } from './view-bodies.js';
 
 /**
  * Where the focus goes when a layer opens (shell §4, WAI-ARIA dialog): the first control of its content, never its
@@ -190,3 +191,10 @@ function bindCardWidth(el: HTMLElement, shell: ShellModel, def: ShellViewDef, co
     (px) => setStyle(el, 'width', `${px}px`),
   );
 }
+
+/** The layers' part drawn (shell §2.2): the card over the right column, the page over the main area, the modal over all. */
+export const layersView: PartView = {
+  dock: ({ shell, bodies }) => <CardHost shell={shell} bodies={bodies} />,
+  main: ({ shell, bodies }) => <PageHost shell={shell} bodies={bodies} />,
+  over: ({ shell, bodies }) => <ModalHost shell={shell} bodies={bodies} />,
+};

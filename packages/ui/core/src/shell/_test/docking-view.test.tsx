@@ -19,7 +19,7 @@ import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
-const css = ['shell', 'windows']
+const css = ['shell', 'windows', 'layers']
   .map((s) => readFileSync(path.resolve(import.meta.dirname, '..', '_generated', `${s}.module.css.ts`), 'utf8'))
   .join('\n');
 
@@ -115,9 +115,8 @@ describe('docking over', () => {
     const over = block('.msui-shell-shell[data-docking="over"] > .msui-shell-layout');
     const dock = over.slice(over.indexOf('& > .msui-shell-dock {'));
     expect(dock).toMatch(/^& > \.msui-shell-dock \{\s*pointer-events: none;/);
-    expect(dock).toMatch(
-      /& \.msui-shell-group, & \.msui-shell-splitter, & \.msui-shell-card \{\s*pointer-events: auto;/,
-    );
+    expect(dock).toMatch(/& \.msui-shell-group, & \.msui-shell-splitter \{\s*pointer-events: auto;/);
+    expect(block('.msui-shell-layers-card')).toContain('pointer-events: auto');
     const layout = '.msui-shell-shell[data-docking="over"] > .msui-shell-layout';
     expect(m.q(`${layout} > .msui-shell-dock`)).not.toBeNull();
     expect(m.qa(`${layout} > .msui-shell-dock .msui-shell-group`).length).toBeGreaterThanOrEqual(3);
@@ -138,8 +137,8 @@ describe('docking over', () => {
     expect(main).toContain('container-type: normal');
     expect(main).toMatch(/& > \.msui-shell-region \{\s*z-index: 0;/);
     expect(main).toMatch(/& > \.msui-shell-over \{\s*inset: auto var\(--msui-shell-free-right, 0\)/);
-    expect(main).toMatch(/& > \.msui-shell-page \{\s*inset: var\(--msui-shell-free-top/);
-    expect(block('.msui-shell-windows-maximized')).toMatch(/inset: var\(--msui-shell-free-top\)/);
+    for (const over of ['.msui-shell-layers-page', '.msui-shell-windows-maximized'])
+      expect(block(over)).toMatch(/inset: var\(--msui-shell-free-top\)/);
     const inMain = '.msui-shell-ground > .msui-shell-main';
     expect(m.q(`${inMain} > .msui-shell-region`)).not.toBeNull();
     expect(m.q(`${inMain} > .msui-shell-windows-layer`)).not.toBeNull();
