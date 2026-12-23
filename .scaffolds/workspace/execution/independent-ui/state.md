@@ -12,11 +12,11 @@ orchestrator.
 ## In progress
 
 - ACTION, `upstream/action`, `.claude/worktrees/iui-action`: started.
-- EXPORT, `upstream/export`, `.claude/worktrees/iui-export`: done, in review.
+- BRIDGE, `upstream/bridge`, `.claude/worktrees/iui-bridge`: started.
 
 ## Next
 
-1. ACTION and EXPORT merged; then FLOAT.
+1. ACTION merged; then FLOAT.
 
 ## Blocked
 

@@ -52,6 +52,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Stop pressed while an animation is starting stops it; the state tree's Cancel says why it cannot run while a cell is
   being added
 - The log's line about a slow undo names the step undone
+- Escape gives a dragged crop back, a crop can be begun by keys, and an image too large for WebP or JPEG is refused
+  before it renders
 - M (measure) is a key like the others: it can be changed, works over the canvas and says why it cannot start; hints on
   buttons show the changed keys; Escape in the command menu closes only the menu
 - In high contrast the controls over the canvas are in high contrast too
@@ -64,6 +66,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## UI
 
+- `picture/` (sizes by name, print size, formats, a crop's box; no DOM) and `Crop`, a crop over any picture by mouse,
+  touch and keys
 - Nothing opens under a pointer that did not move: toolbar menus, submenus, tips, a message's hold (`input/rest`)
 - `rootKeys` (`commands/root-keys`): an app's keys and the order of Escape in one function; of several apps on a page
   only the one in use answers; a letter key works from a focused row or tab
