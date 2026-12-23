@@ -22,13 +22,26 @@ const Apart = /(?:^|\/)(?:_test|_stories|testing)\//;
 
 /** What a module does as it loads that only its own exports need: with none of them used, a page loses nothing. */
 const OwnUse = {
-  'components/icon/icon.ts': "reserves the set's names, for the `Icon` beside it",
-  'dom/announce.ts': 'a test setup drops its words',
-  'dom/watch.ts': 'the frame lane runs what its watches mark',
+  // the set's names, for the `Icon` beside it
+  'components/icon/icon.ts': /^reserveIconNames\(/,
+  // its patterns, put together
+  'components/markdown/markdown.ts': /^const \w+ = (?:new RegExp|\[|\(\(\) =>)/,
+  // a test setup drops its words
+  'dom/announce.ts': /^\(globalThis as .*TestResets\]/,
+  // the frame lane runs what its watches mark
+  'dom/watch.ts': /^FrameLane\.after = /,
 };
 
+/** Calls that change nothing outside what they make: the language's, core's state, and the package's own. */
+const PureCalls = new Set([
+  ...['new Map', 'new Set', 'new WeakMap', 'new WeakSet', 'new Int32Array', 'Symbol', 'Symbol.for'],
+  ...['Object.freeze', 'Object.keys', 'Object.entries'],
+  ...['new Intl.DateTimeFormat', 'new Intl.PluralRules', 'new Intl.Segmenter'],
+  ...['new State', 'Hsl', 'Rgb', 'isApplePlatform', 'new BindingDrain', 'new DockLoader', 'new SelectLoader'],
+]);
+
 /** What a module does as it loads: its statements that run, and, for one that exports nothing, its bare imports. */
-function effectsOf(file, text) {
+function effectsOf(file, text, excused = OwnUse[file]) {
   const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const exported = source.statements.some(
@@ -37,19 +50,30 @@ function effectsOf(file, text) {
       ts.isExportAssignment(s) ||
       (ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)),
   );
-  const registers = (node) => {
-    if (ts.isFunctionLike(node)) return false;
-    if (ts.isCallExpression(node) && /(?:^|\.)define[A-Z]?\w*$/.test(node.expression.getText(source))) return true;
-    return !!ts.forEachChild(node, registers);
+  // a call as the module loads that is not marked pure nor known to be: what it does is not read, so it counts
+  const calls = (node) => {
+    if (ts.isFunctionLike(node) || ts.isTypeNode(node)) return false;
+    const isStatic = () => ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword);
+    if (ts.isPropertyDeclaration(node) && !isStatic()) return false;
+    if (ts.isTaggedTemplateExpression(node)) return true;
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+      const name = `${ts.isNewExpression(node) ? 'new ' : ''}${node.expression.getText(source)}`;
+      const marked = /[@#]__PURE__/.test(text.slice(node.getFullStart(), node.getStart(source)));
+      if (!marked && !PureCalls.has(name)) return true;
+    }
+    return !!ts.forEachChild(node, calls);
   };
   const runs = (s) => {
     if (ts.isImportDeclaration(s)) return !s.importClause && !exported;
     if (ts.isImportEqualsDeclaration(s) || ts.isExportDeclaration(s) || ts.isExportAssignment(s)) return false;
     if (ts.isFunctionDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) return false;
-    if (ts.isVariableStatement(s) || ts.isClassDeclaration(s) || ts.isEnumDeclaration(s)) return registers(s);
+    if (ts.isVariableStatement(s) || ts.isClassDeclaration(s) || ts.isEnumDeclaration(s)) return calls(s);
     return !ts.isModuleDeclaration(s) && !ts.isEmptyStatement(s);
   };
-  return source.statements.filter(runs).map((s) => s.getText(source).slice(0, 60));
+  return source.statements
+    .filter(runs)
+    .map((s) => s.getText(source).replace(/\s+/g, ' '))
+    .filter((s) => !excused?.test(s));
 }
 
 const sources = fs
@@ -63,16 +87,15 @@ const names = (file) => sideEffects.some((p) => path.matchesGlob(file, p.replace
 describe('`sideEffects` (styles §9)', () => {
   it('names every module that registers something as it loads, as a source and as it is built', () => {
     expect(loading.filter((f) => f.includes('/_generated/')).length).toBeGreaterThan(50);
-    const missing = loading
-      .filter((f) => !(f in OwnUse))
-      .flatMap((f) => [`src/${f}`, `lib/${f.replace(/\.tsx?$/, '.js')}`])
-      .filter((f) => !names(f));
+    const missing = loading.flatMap((f) => [`src/${f}`, `lib/${f.replace(/\.tsx?$/, '.js')}`]).filter((f) => !names(f));
     expect(missing).toEqual([]);
   });
 
   it('names no module that registers nothing, and no exception that is over', () => {
     expect(sources.filter((f) => names(`src/${f}`) && !loading.includes(f))).toEqual([]);
-    expect(Object.keys(OwnUse).filter((f) => !loading.includes(f))).toEqual([]);
+    const text = (f) => fs.readFileSync(path.join(root, 'src', f), 'utf8');
+    const over = Object.entries(OwnUse).filter(([f, use]) => !effectsOf(f, text(f), null).some((s) => use.test(s)));
+    expect(over).toEqual([]);
   });
 
   it('reads what registers in every way it is written', () => {
@@ -82,6 +105,11 @@ describe('`sideEffects` (styles §9)', () => {
     expect(reads("if (!customElements.get('a')) customElements.define('a', class {});")).toBe(true);
     expect(reads("export const A = defineElement('a', {});")).toBe(true);
     expect(reads('export class A { static { customElements.define("a", A); } }')).toBe(true);
+    expect(reads("export const a = register('a');")).toBe(true);
+    expect(reads("export const a = { b: [register('a')] };")).toBe(true);
+    expect(reads('export const a = css`b`;')).toBe(true);
+    expect(reads("export const a = /* @__PURE__ */ make('a');")).toBe(false);
+    expect(reads('const a = new Map();\nexport class B { c = make(); }')).toBe(false);
     expect(reads('export function a() { defineElements([]); }\nexport const b = () => defineStyles("a", "b");')).toBe(
       false,
     );

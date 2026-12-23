@@ -13,7 +13,9 @@ import {
   type Field,
   type Fields,
   isColorValue,
+  isField,
   type MappedField,
+  notAField,
   notOneOf,
   type VectorField,
 } from './fields.js';
@@ -115,6 +117,8 @@ function checkValue(p: Field, value: unknown, field: string): ArgsProblem | unde
       return p.check?.(value, field);
     case 'value':
       return undefined;
+    default:
+      throw notAField(field);
   }
 }
 
@@ -169,6 +173,7 @@ export function mergeArgs(fields: Fields, base: Record<string, unknown>, given: 
   for (const [key, value] of Object.entries(given)) {
     if (value === undefined) continue;
     const p = fields[key];
+    if (p && !isField(p)) throw notAField(key);
     const inner = out[key];
     if (p?.kind === 'mapped' && isPlain(value)) out[key] = mergeMapped(p, inner, value);
     else out[key] = p?.kind === 'group' && isPlain(value) && isPlain(inner) ? mergeArgs(p.fields, inner, value) : value;

@@ -500,10 +500,10 @@ rows' commands) reads the last frame's rows layers through the behavior context'
     (`SeqViewerRegistryEntry`) or registered at run time (`register(...entries)`, returning its undo). Registration is
     atomic: every problem in one error before anything changes (a name twice, no namespace, a command the viewer lacks,
     `seq.viewer.header.command`); the registry's are checked once every behavior is made (`BehaviorHandle.composed`).
-    The label and icon default to the command's. **A command whose one param is a select is a submenu** of its options
-    (an entry with no `items`): each item the entry's args with the choice under the param's name, the param's default
-    checked, previewed while hovered through the command's `preview`; a command reads the choice from its args (a
-    palette's) or its context (`viewer.execute`'s). Why: the command owns its choices, so the menu, a palette and an
+    The label and icon default to the command's. **A command whose one param is a select field is a submenu** of its
+    options (an entry with no `items`): each item the entry's args with the choice under the param's name, the param's
+    default checked, previewed while hovered through the command's `preview`; a command reads the choice from its args
+    (a palette's) or its context (`viewer.execute`'s). Why: the command owns its choices, so the menu, a palette and an
     agent offer the same. Why entries: one list for a slot, a menu item, a DOM part, a key and an agent; the registry's
     rules (atomic, undoable, namespaced) for free. **`pressed`** (an action that is on now: the track the structure is
     colored by) makes its item `pressed` and a DOM part's `aria-pressed`; a pressed part is drawn where it is also when

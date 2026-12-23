@@ -51,7 +51,7 @@ export function startArgs<Ctx>(command: CommandDefinition<Ctx>, source: StartSou
   const all: Record<string, unknown> = Object.fromEntries([...own, ...given]);
   const params = command.params?.(source.ctx, all as CommandValues);
   if (!params) return { values: all };
-  const takes = fieldsOf(params, source.read);
+  const takes = fieldsOf(params, source.read, command);
   let values: Record<string, unknown> = {};
   for (const [k, v] of own) if (Object.hasOwn(takes, k) && !checkArgs(takes, { [k]: v })) values[k] = v;
   let problem: ArgsProblem | undefined;

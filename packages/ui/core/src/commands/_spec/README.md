@@ -168,8 +168,10 @@ the word a person knows.
   (`describe`) and what it is `like`. Why: the layer names no type it does not draw or check itself.
 - **`readParam`** (`CommandManagerOptions`) reads a definition that is no field (it has no `kind`); fields and
   definitions may stand side by side, in one manager and in one command. `paramField` (`forms/param-fields`, params §6)
-  reads core's `ParamDefinition`. Without a reader such a command throws, naming the param and the option. Why given and
-  not imported: the reader loads core's params (vectors, colors, assets), several times the layer's own weight.
+  reads core's `ParamDefinition`. Without a reader such a command throws, naming the param and the option, and the
+  console says it once a command: a row, a preview or a header menu lives on without its values. `checkArgs`,
+  `mergeArgs` and `defaultsOf` throw on what is no field, never take any value. Why given and not imported: the reader
+  loads core's params (vectors, colors, assets), several times the layer's own weight.
 - **The command's own form** and the Options fold get what `params` gave (`CommandOptions.params`), not the fields made
   of it. Why: a form draws more of a definition (a help, a preset, a legend) than a command reads.
 

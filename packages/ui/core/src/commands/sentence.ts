@@ -56,7 +56,7 @@ export interface Built {
 
 export function build<Ctx>(command: CommandDefinition<Ctx>, ctx: Ctx, values: CommandArgs, read?: ParamReader): Built {
   const params = command.params?.(ctx, values as CommandValues);
-  return split(command, params, params && fieldsOf(params, read));
+  return split(command, params, params && fieldsOf(params, read, command));
 }
 
 /** What it takes split into the sentence and the options. */

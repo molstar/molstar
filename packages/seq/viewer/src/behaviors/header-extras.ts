@@ -27,6 +27,7 @@ import { actionsShown } from '@molstar/seq-core/render/headers-draw';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedSection, type ResolvedTrack, splitDataForms } from '@molstar/seq-core/view';
 import { formatChord, isMac } from '@molstar/ui/keys/keys';
+import { type Fields, fieldsOf } from '@molstar/ui/commands/fields';
 import type { CommandResult } from '@molstar/ui/commands/types';
 import { DomHost } from '@molstar/ui/dom/host';
 import { parseChord } from '@molstar/seq-viewer/bindings';
@@ -264,7 +265,12 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
     const c = commandOf(e.command);
     if (!c?.params) return undefined;
     const args = argsOf(e, f);
-    const ps = c.params(args, {});
+    let ps: Fields;
+    try {
+      ps = fieldsOf(c.params(args, {}), undefined, c);
+    } catch {
+      return undefined; // no choices: a param that is no field is said in the console
+    }
     const names = Object.keys(ps);
     const p = names.length === 1 ? ps[names[0]] : undefined;
     if (p?.kind !== 'select') return undefined;

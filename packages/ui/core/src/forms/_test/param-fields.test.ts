@@ -12,6 +12,7 @@ import { defaultOf, defaultsOf, type Fields, isSameValue } from '../../commands/
 import { checkArgs } from '../../commands/validate.js';
 import { formParams } from '../form-params.js';
 import { paramField, paramFields } from '../param-fields.js';
+import { ParamsFormModel } from '../params-form.js';
 
 const params: PD.Params = {
   text: PD.Text('a', { label: 'Words', description: 'Some.' }),
@@ -115,5 +116,13 @@ describe('formParams', () => {
         value: defaultOf(fields[name]),
       });
     expect(back.near.kind === 'conditioned' && back.near.caseOf(4)).toBe('fixed');
+  });
+
+  it('a select with no default stays unset, as the run has it', () => {
+    const options = ['a', 'b'].map((value) => ({ value, label: value }));
+    const drawn = formParams({ unset: { kind: 'select', defaultValue: undefined, optional: true, options } });
+    expect(drawn.unset.defaultValue).toBeUndefined();
+    // what a form starts with, and what its reset gives
+    expect(new ParamsFormModel(drawn).values.value.unset).toBeUndefined();
   });
 });

@@ -526,7 +526,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
       let read = this.#valueRows.get(command);
       if (!read || read.ctx !== ctx) {
         const params = command.params?.(ctx, {});
-        const field = params && fieldsOf(params, this.#options.readParam)[name];
+        const field = params && fieldsOf(params, this.#options.readParam, command)[name];
         read = {
           ctx,
           // a value as a row (commands §5.6): a preset that sets that param, its id one no own preset has

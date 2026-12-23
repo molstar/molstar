@@ -46,7 +46,8 @@ function shapedParam(f: Field, info: PD.Info): PD.Any {
     case 'mat4':
       return PD.Mat4(Array.from(f.defaultValue) as unknown as PD.Mat4['defaultValue'], info);
     case 'select':
-      return PD.Select(f.defaultValue, tuplesOf(f.options), info);
+      // (`PD.Select` puts the first option for a default that is none of them)
+      return { ...PD.Select(f.defaultValue, tuplesOf(f.options), info), defaultValue: f.defaultValue };
     case 'multi-select':
       return PD.MultiSelect(
         f.defaultValue as string[],

@@ -49,7 +49,7 @@ const Engine = [
 /** The plugin's rows: a bound on the gzipped growth over the engine's row `over` (bytes). */
 const Plugin = [
   { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 285_000 },
-  { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 350_000 },
+  { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 55_000 },
 ];
 
 const all = [...Engine, ...Plugin];

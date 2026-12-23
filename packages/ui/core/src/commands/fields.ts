@@ -151,14 +151,34 @@ export function isField(param: object): param is Field {
   return typeof (param as { kind?: unknown }).kind === 'string';
 }
 
-/** A command's params as fields: those that are, and what `read` makes of the others. Throws where nothing reads one. */
-export function fieldsOf(params: CommandParams, read?: ParamReader): Fields {
+/** The error of a definition that nothing reads: a value of it cannot be checked, filled or shown. */
+export function notAField(name: string): Error {
+  return new Error(
+    `"${name}" is not a field (commands/fields): say it as one, or give what reads it (a command manager's \`readParam\`).`,
+  );
+}
+
+/** The commands whose unread params were said: every way in meets them again, some at each key typed. */
+const said = new WeakSet<object>();
+
+/**
+ * A command's params as fields: those that are, and what `read` makes of the others. Where nothing reads one it throws,
+ * and says so in the console once a command (`of`), since a menu's row, a preview or a header lives on without it.
+ */
+export function fieldsOf(params: CommandParams, read?: ParamReader, of?: { readonly id: string }): Fields {
   const entries = Object.entries(params);
   if (entries.every(([, p]) => isField(p))) return params as Fields;
   const out: Record<string, Field> = {};
   for (const [name, p] of entries) {
-    if (!isField(p) && !read)
-      throw new Error(`"${name}" is not a field, and there is no \`readParam\` to read it (commands §2.7).`);
+    if (!isField(p) && !read) {
+      const error = notAField(name);
+      if (of) {
+        error.message = `Command "${of.id}": ${error.message}`;
+        if (!said.has(of)) console.error(error.message);
+        said.add(of);
+      }
+      throw error;
+    }
     out[name] = isField(p) ? p : read!(p);
   }
   return out;
@@ -172,7 +192,10 @@ export function defaultOf(field: Field): unknown {
 /** The fields' defaults; an optional one is absent. */
 export function defaultsOf(fields: Fields): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [name, f] of Object.entries(fields)) if (!f.optional) out[name] = defaultOf(f);
+  for (const [name, f] of Object.entries(fields)) {
+    if (!isField(f)) throw notAField(name);
+    if (!f.optional) out[name] = defaultOf(f);
+  }
   return out;
 }
 

@@ -151,7 +151,33 @@ describe('definitions of the app’s own', () => {
     expect(plain.run.mock.calls[0]).toEqual(expect.arrayContaining([{ n: 2 }]));
   });
 
-  it('without a reader the error says what is missing', () => {
-    expect(() => fieldsOf({ n: PD.Numeric(1) })).toThrow(/"n" is not a field, and there is no `readParam`/);
+  it('without a reader the error names the param and the reader, said once a command however often it is met', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mode = PD.Select('a', [['a', 'A']]);
+    const { def } = command('own', () => ({ mode }));
+    const other = command('other', () => ({ mode }));
+    const manager = setup([
+      { ...def, listValues: 'mode' },
+      { ...other.def, ask: false, preview: (args) => args },
+    ]);
+    for (const typed of ['o', 'ow', 'own', 'other']) manager.query(typed);
+    expect(said.mock.calls.map((c) => String(c[0]))).toEqual([
+      expect.stringMatching(/^Command "own": "mode" is not a field.*`readParam`/),
+    ]);
+    // a row highlighted: its preview is of the arguments, which cannot be made
+    manager.browse('other');
+    manager.browse(undefined);
+    manager.browse('other');
+    expect((await manager.run('other')).ok).toBe(false);
+    expect(manager.open('own').kind).toBe('blocked');
+    expect(said).toHaveBeenCalledTimes(2);
+  });
+
+  it('what checks, merges or fills by fields throws on one that is none, never takes any value', () => {
+    const raw = { n: PD.Numeric(1, { min: 0, max: 5 }) } as unknown as Fields;
+    expect(() => checkArgs(raw, { n: 'many' })).toThrow(/"n" is not a field.*`readParam`/);
+    expect(() => mergeArgs(raw, {}, { n: 1 })).toThrow(/"n" is not a field/);
+    expect(() => defaultsOf(raw)).toThrow(/"n" is not a field/);
+    expect(() => fieldsOf(raw)).toThrow(/"n" is not a field/);
   });
 });

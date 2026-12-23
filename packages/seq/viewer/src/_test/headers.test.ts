@@ -12,11 +12,12 @@
 
 import type { SelectField } from '@molstar/ui/commands/fields';
 import type { Node } from '@molstar/core/repr/tree';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { SeqCoreConfig } from '@molstar/seq-core/context';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { recordDrawLists } from '@molstar/seq-core/render';
 import { actionsShown } from '@molstar/seq-core/render/headers-draw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeadersBehavior } from '../behaviors/headers.js';
 import { HeadersProvider } from '../behaviors/headers.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
@@ -66,15 +67,23 @@ afterEach(() => {
   frames.restore();
 });
 
-async function make(params?: HeadersParams, root = spec()): Promise<SeqViewer> {
+async function make(
+  params?: HeadersParams,
+  root = spec(),
+  host?: { behaviors: readonly unknown[]; entries: readonly unknown[] },
+): Promise<SeqViewer> {
   const base = DefaultSeqViewerSpec();
   const v = createSeqViewer({
     ...base,
     ui: undefined,
+    registry: [...(base.registry ?? []), ...((host?.entries ?? []) as NonNullable<typeof base.registry>)],
     history: uiHistory(),
     // a label column of 140 px: two slots and the "⋯"
     config: [[SeqCoreConfig.render, { labelWidth: 140 }]],
-    behaviors: base.behaviors.map((b) => (b.provider === HeadersProvider ? { provider: HeadersProvider, params } : b)),
+    behaviors: [
+      ...base.behaviors.map((b) => (b.provider === HeadersProvider ? { provider: HeadersProvider, params } : b)),
+      ...((host?.behaviors ?? []) as typeof base.behaviors),
+    ],
   });
   viewers.push(v);
   await v.load(root);
@@ -111,6 +120,37 @@ const settled = async (r: unknown) => {
   await new Promise((done) => setTimeout(done, 0));
   frames.flush();
 };
+
+describe('a host command’s choices as a submenu', () => {
+  const host = (scheme: object) => {
+    const command = {
+      id: 'host.scheme',
+      title: 'Scheme',
+      category: 'Host',
+      params: () => ({ scheme }),
+      run: () => ({}),
+    };
+    const entry = { name: 'host:scheme', on: 'track', label: 'Scheme', command: 'host.scheme' } satisfies HeaderEntry;
+    return {
+      behaviors: [{ provider: { name: 'host', create: () => ({ commands: [command] }) }, params: undefined }],
+      entries: [{ kind: 'header-action', entry }],
+    };
+  };
+
+  it('are its one select’s options; of a definition that is no field, none, and the error is said once', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const options = [{ value: 'a', label: 'A' }];
+    const plain = await make(undefined, spec(), host({ kind: 'select', defaultValue: 'a', options }));
+    expect(item(plain, Letters, 'host:scheme').items!.map((s) => s.label)).toEqual(['A']);
+    expect(said).not.toHaveBeenCalled();
+    const own = await make(undefined, spec(), host(PD.Select('a', [['a', 'A']])));
+    expect(item(own, Letters, 'host:scheme').items).toBeUndefined();
+    expect(item(own, Letters, 'host:scheme').label).toBe('Scheme');
+    expect(said.mock.calls.map((c) => String(c[0]))).toEqual([
+      expect.stringMatching(/^Command "host\.scheme": "scheme" is not a field/),
+    ]);
+  });
+});
 
 describe('the built-in entries: a slot, a menu item and the command alike', () => {
   it('seq:hide: the slot, the menu item and track.hide each one patch, one undo', async () => {
