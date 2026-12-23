@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { formatChord, isMac, type KeyChord } from '@molstar/ui/keys/keys';
+import type { InputBindingGroup, InputWay } from '@molstar/ui/commands/keys-model';
+import { chordKeys, formatChord, isMac, type KeyChord } from '@molstar/ui/keys/keys';
 import { type GestureBinding, parseChord } from './bindings.js';
 import { changeKindOf } from './commands.js';
 import type { SeqViewer } from './viewer.js';
@@ -12,7 +13,7 @@ import type { SeqViewer } from './viewer.js';
 // What the view answers to (_spec/behaviors.md "Input", The keys panel), as data: generated from the viewer's commands with
 // their keys (`view.keys`, else a command's shortcut, as the input reads them) and from the binding table's gestures,
 // never hand-written; grouped (move, zoom, select, edit, view), each entry a command or a method once with every key
-// and gesture that runs it. The keys panel draws it; a host draws its own from the same list.
+// and gesture that runs it. The keys panel draws it; a host draws its own from the same list (`ways`: its caps).
 
 export type KeyGroupId = 'move' | 'zoom' | 'select' | 'edit' | 'view';
 
@@ -24,6 +25,8 @@ export interface KeyEntry {
   readonly name: string;
   readonly keys: readonly string[];
   readonly gestures: readonly string[];
+  /** The same as caps, for a list of keys (`InputBinding`): each key, then each gesture once with all it works on. */
+  readonly ways: readonly InputWay[];
 }
 
 export interface KeyGroup {
@@ -98,8 +101,8 @@ function groupOf(action: string): KeyGroupId {
   return 'view';
 }
 
-/** A gesture as text: `Shift+Drag on data`, `⌘Wheel`. */
-function gestureText(b: GestureBinding, mac: boolean): string {
+/** A gesture's modifiers and word, and what it works on (none: anywhere). */
+function gestureOf(b: GestureBinding): { chord: KeyChord; space: boolean; where: string } {
   const word = GestureWords[b.gesture] ?? b.gesture;
   const mods = b.modifiers === '*' ? [] : (b.modifiers ?? []);
   const chord: KeyChord = {
@@ -108,16 +111,28 @@ function gestureText(b: GestureBinding, mac: boolean): string {
     ...(mods.includes('mod') ? { mod: true } : {}),
     ...(mods.includes('alt') ? { alt: true } : {}),
   };
-  const where = TargetWords[b.target] ?? `on ${b.target}`;
-  return `${mods.includes('space') ? 'Space+' : ''}${formatChord(chord, mac)}${where ? ` ${where}` : ''}`;
+  return { chord, space: mods.includes('space'), where: TargetWords[b.target] ?? `on ${b.target}` };
+}
+
+/** What several gestures alike work on, as one: `on data, an item`; empty when one works anywhere. */
+function joinWhere(all: readonly string[]): string {
+  if (all.includes('')) return '';
+  return all.map((w, i) => (i && w.startsWith('on ') ? w.slice(3) : w)).join(', ');
 }
 
 /** The view's keys and gestures, grouped; empty groups left out. */
 export function describeKeys(viewer: SeqViewer, mac = isMac()): KeyGroup[] {
-  const entries = new Map<string, { action: string; name: string; keys: string[]; gestures: string[] }>();
+  interface Entry {
+    action: string;
+    name: string;
+    keys: string[];
+    gestures: string[];
+    ways: { input: string[]; where: string[] }[];
+  }
+  const entries = new Map<string, Entry>();
   const entry = (action: string, name: string) => {
     let e = entries.get(action);
-    if (!e) entries.set(action, (e = { action, name, keys: [], gestures: [] }));
+    if (!e) entries.set(action, (e = { action, name, keys: [], gestures: [], ways: [] }));
     return e;
   };
   // the commands' keys, as the input matches them: the configured chords, else the shortcut
@@ -133,7 +148,9 @@ export function describeKeys(viewer: SeqViewer, mac = isMac()): KeyGroup[] {
     const e = entry(c.id, c.title);
     for (const k of chords) {
       const text = formatChord(k, mac);
-      if (!e.keys.includes(text)) e.keys.push(text);
+      if (e.keys.includes(text)) continue;
+      e.keys.push(text);
+      e.ways.push({ input: chordKeys(k, mac), where: [''] });
     }
   }
   // the gestures: what each binding runs (the hover is the pointer itself: left out)
@@ -141,13 +158,34 @@ export function describeKeys(viewer: SeqViewer, mac = isMac()): KeyGroup[] {
     if (!b.action || b.action === 'hover') continue;
     const name = MethodNames[b.action] ?? viewer.commands.find((c) => c.id === b.action)?.title ?? b.action;
     const e = entry(b.action, name);
-    const text = gestureText(b, mac);
-    if (!e.gestures.includes(text)) e.gestures.push(text);
+    const { chord, space, where } = gestureOf(b);
+    const text = `${space ? 'Space+' : ''}${formatChord(chord, mac)}${where ? ` ${where}` : ''}`;
+    if (e.gestures.includes(text)) continue;
+    e.gestures.push(text);
+    const input = [...(space ? ['Space'] : []), ...chordKeys(chord, mac)];
+    const same = e.ways.find((w) => w.input.join(' ') === input.join(' '));
+    if (same) same.where.push(where);
+    else e.ways.push({ input, where: [where] });
   }
   const groups: KeyGroup[] = [];
   for (const id of ['move', 'zoom', 'select', 'edit', 'view'] as const) {
-    const of = [...entries.values()].filter((e) => groupOf(e.action) === id);
+    const of = [...entries.values()]
+      .filter((e) => groupOf(e.action) === id)
+      .map((e) => ({
+        ...e,
+        ways: e.ways.map((w): InputWay => {
+          const on = joinWhere(w.where);
+          return { input: w.input, ...(on ? { on } : {}) };
+        }),
+      }));
     if (of.length) groups.push({ id, title: GroupTitles[id], entries: of });
   }
   return groups;
 }
+
+/** The same, as the library's list of bindings reads it (`BindingGroups`). */
+export const keyBindings = (viewer: SeqViewer, mac = isMac()): InputBindingGroup[] =>
+  describeKeys(viewer, mac).map((g) => ({
+    title: g.title,
+    bindings: g.entries.map((e) => ({ action: e.name, ...e.ways[0], or: e.ways.slice(1) })),
+  }));

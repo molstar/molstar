@@ -19,7 +19,7 @@ import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type Allele, alleleTitle } from '../describe-allele.js';
 import type { HoverCard, HoverCardPlace, HoverCardShowOptions } from '../hover-card.js';
-import { breakable, CardMaxPx, hoverCardOverlay } from '../mount-hover-card.js';
+import { breakable, CardMaxPx, cardDomPort } from '../hover-card-dom.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
@@ -56,7 +56,7 @@ describe('the card’s overflow', () => {
   it('a capped box whose value column wraps a long value to `lines`, then an ellipsis', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    const port = hoverCardOverlay()(host);
+    const port = cardDomPort()(host);
     const card: HoverCard = { title: 'p.R175H', rows: [{ label: 'CLNDISDB', value: LongValue }], text: '' };
     port.show(card, place, { lines: 3 });
     const box = host.querySelector<HTMLElement>('.seq-hover-card')!;
@@ -80,7 +80,7 @@ describe('the card’s overflow', () => {
   it('a long text with no label spans the row and wraps as a value does', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    const port = hoverCardOverlay()(host);
+    const port = cardDomPort()(host);
     port.show({ title: 'p 4', rows: [{ label: LongValue, value: '' }], text: '' }, place, { lines: 3 });
     const label = host.querySelector<HTMLElement>('.msui-label')!;
     const value = host.querySelector<HTMLElement>('.msui-value')!;
@@ -107,7 +107,7 @@ describe('the enterable card (EC-261)', () => {
   it('the adapter: a linked card takes the pointer and runs its link; a plain one never takes it', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    const port = hoverCardOverlay()(host);
+    const port = cardDomPort()(host);
     const plain: HoverCard = { title: 'x', rows: [{ label: 'Note', value: 'text' }], text: '' };
     port.show(plain, place, { lines: 3 });
     const box = host.querySelector<HTMLElement>('.seq-hover-card')!;

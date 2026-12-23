@@ -57,6 +57,11 @@
     height: auto;
   }
 
+  /* Focused itself as it opens (card §3), nothing in it was chosen: no ring. */
+  &:focus-visible {
+    outline: none;
+  }
+
   /* Fold is not a pressed button while the card is open: its chevron says it */
   & > .header button[aria-expanded="true"]:not(:hover, :active) {
     background: none;

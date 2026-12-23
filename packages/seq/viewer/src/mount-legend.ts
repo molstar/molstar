@@ -133,7 +133,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       // the menu's own chunk (`@molstar/ui`'s context menu), loaded the first time a legend over several layers opens it
       void import('@molstar/ui/components/context-menu/context-menu').then((m) => {
         if (retired) return;
-        closeMenu = m.openMenu({ below: eye }, [
+        const items = [
           ...row.layers.map((l) => ({
             id: l.address,
             label: l.name,
@@ -152,7 +152,9 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
             ...(i === 0 ? { separated: true } : {}),
             run: () => void viewer.execute(command, args),
           })),
-        ]);
+        ];
+        // titled as its button, and as the track header's menus: it covers the row it acts on
+        closeMenu = m.openMenu({ below: eye }, items, { title });
       });
     };
     // drawn again once the chunk lands (the first draw holds the room only)
