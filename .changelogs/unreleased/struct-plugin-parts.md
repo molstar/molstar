@@ -6,10 +6,10 @@
   canvas given; the default spec has every part in the start
 - A composition lists the graphics backends its canvas may draw with, in the order tried: `Canvas.with({ backends })`,
   one or both, each in the start or lazy. The default spec has both in the start; where none is listed both are lazy and
-  a page fetches the one it uses. The settings offer what is listed
+  a page fetches the one it draws with. The settings offer what is listed
 - The minimal plugin: 1,375 → 963 kB gzipped
 - The Struct\* app fetches one graphics backend, and the effects that are off by default when they are first turned on
-  (its start: APPSIZE kB gzipped); a setting says while its code loads, and when it could not be loaded
+  (its start: 1,522 kB gzipped); a setting says while its code loads, and when it could not be loaded
 - A viewer host given its own plugin spec does not carry the default one's code
 
 ## UI
@@ -21,7 +21,8 @@
 - [Breaking] The state tree's child sets, `plugin.log.entries`, `plugin.managers.snapshot.state.entries` and
   `plugin.managers.toast.state.entries` are collections of `@molstar/core/data/immutable`, not of immutable.js
 - The default graphics backends load when a canvas is first made, unless `PluginConfig.General.GraphicsBackends` gives
-  others: a bundle that gives its own no longer carries both (the bare engine, minimal: 1,092 → 794 kB gzipped)
+  others: a bundle that gives its own no longer carries both (in a build that splits code; the bare engine, minimal:
+  1,092 → 794 kB gzipped)
 - [5.x] `PluginStateSnapshotManager`: replacing, moving or removing a snapshot by an id already replaced no longer
   changes the last one
 
@@ -29,8 +30,9 @@
 
 - immutable.js is no longer a dependency of the packages: declare it where you use it. `List` is a `Vector`:
   `entries.toArray()` first for `map`, `some`, `filter` and `findIndex`, `remove(index)` for `delete(index)`, no
-  negative index. A child set (`tree.children.get(ref)`) has `size`, `has`, `first`, `forEach`, `values` and `toArray`;
-  `map` is `toArray().map`, a mutable one's `remove` is `delete`. `forEach` does not stop at a `false`: use
+  negative index, no `for…of` over it. A child set (`tree.children.get(ref)`) has `size`, `has`, `first`, `forEach`,
+  `values` and `toArray`; `map` is `toArray().map`, a mutable one's `remove` is `delete`. The toasts are an
+  `OrderedHashMap`: `size` for `count()`, `delete` for `remove`. `forEach` does not stop at a `false`: use
   `for (const ref of children.values())`
 
 ## Core

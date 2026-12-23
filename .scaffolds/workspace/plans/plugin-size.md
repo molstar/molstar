@@ -13,7 +13,7 @@
 | engine, minimal | 1,092 | 1,092 | 828 | | **794** |
 
   Every feature with lazy parts and backends: 1,130; the default, every part and both backends in the start: 1,509; the Struct\* app's
-  start 1,856 → 1,559 before the last two.
+  start 1,856 → 1,522.
 - **What is left needs `@molstar/graphics` changed**, so an agreement with those who work on it (step 3).
 
 ## Measured
