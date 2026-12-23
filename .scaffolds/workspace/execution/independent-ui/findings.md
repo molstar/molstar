@@ -62,6 +62,8 @@
   since graphics is not owned here. Done when: the canvas takes such an inset itself (graphics' TODO, named in the message).
 - **polish**: right to left with docking `over`, the docked columns mirror but the free rectangle does not; Struct\*'s strip with a
   pane at its right shows 32 px of its hairline there. Done when: both are right in a picture (FIX).
+- On the base too: Struct\*'s Reset layout takes the sequence strip away though a structure is loaded (it is put there as one loads).
+  Not this work's: into Struct\*'s TODO at FINALIZE. Done when: a reset leaves the layout a load gives.
 - The shell's heads stay off `ItemLine` (decided: their few buttons never yield, so it is no less code).
 
 ## Questions for the next gate
