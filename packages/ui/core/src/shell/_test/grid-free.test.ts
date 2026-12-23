@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { findView, type LayoutNode, mainNode } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -21,7 +22,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Files at the left (200 px) over a 1000 × 600 main area: the free rectangle 800 wide. */
 function shell() {
-  const s = new ShellModel({ docking: 'over', moves: 'all', sizes: { left: 200 } });
+  const s = new ShellModel({ parts: standardParts(), docking: 'over', moves: 'all', sizes: { left: 200 } });
   s.setArea(1000, 600);
   s.registerViews([
     view('files', { home: 'left' }),

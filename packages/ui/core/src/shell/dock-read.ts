@@ -173,11 +173,12 @@ export function dockPlaces(
     boxes = { ...boxes, groups: [...boxes.groups, ...folded] };
   }
   // the person's rules (chosen, locked), or the app's (the view's own `moves`)
+  const hasPart = (id: string) => shell.hasPart(id);
   const zones = dockTargets(shell.layout.value, dragged, boxes, {
     rules:
       by === 'person'
-        ? { locked: shell.locked.value, chosen: (r) => shell.mayMove(r), moves: (r) => shell.view(r)?.moves }
-        : { moves: (r) => shell.view(r)?.moves },
+        ? { locked: shell.locked.value, chosen: (r) => shell.mayMove(r), moves: (r) => shell.view(r)?.moves, hasPart }
+        : { moves: (r) => shell.view(r)?.moves, hasPart },
     labels: shell.labels,
     title: (r) => shell.paneTitle(r).value,
     windowSize: (r) => shell.view(r)?.size,

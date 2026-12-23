@@ -14,6 +14,7 @@ import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
+import { standardParts } from '../standard-parts.js';
 
 // The Headers story's shell (shell §2.1, A band's header, A cap per edge): three tracks at the top of a dark scene, each
 // with a header line (its name, its words, its own control), at most two open there (`band.maxOpen`).
@@ -75,7 +76,11 @@ export interface HeadersDemoOptions {
 export function HeadersDemo(props: HeadersDemoOptions = {}) {
   const stage = new StageModel({ empty: false, background: '#10141c' });
   onCleanup(() => stage.dispose());
-  const shell = new ShellModel({ moves: 'all', band: { maxOpen: { top: props.maxOpen ?? 2 } } });
+  const shell = new ShellModel({
+    parts: standardParts(),
+    moves: 'all',
+    band: { maxOpen: { top: props.maxOpen ?? 2 } },
+  });
   shell.registerViews([
     track('marks', 'Marks', 140, 'chart-gantt'),
     track('ranges', 'Ranges', 20, 'line-squiggle'),

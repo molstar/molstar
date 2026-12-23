@@ -38,6 +38,7 @@ import { ViewEmpty, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../.
 import { ViewRow } from '../../components/view/row.js';
 import { StandInBackground } from '../../_stories/support.js';
 import { paramField } from '../../forms/param-fields.js';
+import { standardParts } from '../standard-parts.js';
 
 // Generic views for the shell's stories: what an app (or an extension) contributes, written only with the view
 // primitives (shell foundations, styles §8): no padding, gaps or type of their own.
@@ -554,7 +555,7 @@ export interface DemoOptions extends ShellOptions {
 export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   const o = props.options ?? {};
   // the demo plays the layout: every view movable unless a story says `chosen` (docking L1)
-  const shell = new ShellModel({ moves: 'all', ...o });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all', ...o });
   const toolbars = o.toolbars ?? 'pane';
   const stage = new StageModel({ empty: o.empty ?? false, background: StandInBackground });
   const status = new StatusModel();

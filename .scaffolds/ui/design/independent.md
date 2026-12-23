@@ -96,7 +96,7 @@ part (`Row`, with `ChoiceRow` and `FactRow`), with a test handle, `hidden` and a
 ### The shell is a core with parts
 
 - **The core** is the layout as a value, the docked tree, the main area and the frame. **Parts**: `bands`, `windows`,
-  `layers` (card, page, modal), `placements`, `rail`, `compact`, `dragging`. A part is a value `{ model?, view?, labels? }` given
+  `layers` (card, page, modal), `placements`, `rail`, `compact`, `dragging`. A part is a value `{ id, model?, view? }` given
   to `ShellModel` (`parts: [...]`) and drawn by `ShellView`; one not given is not loaded, and an operation that needs it
   is refused with that reason. `standardParts()` in its own entry gives them all.
 - **Holds**: `shell.hold(name, change)` changes the layout for a while; `release()` gives back what it changed except what

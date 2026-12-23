@@ -21,11 +21,11 @@ import {
   removeView,
   setHidden,
   setRail,
-  type Rect,
   type ShellLayout,
   validateLayout,
 } from './layout.js';
 import { unfoldColumn } from './folds.js';
+import type { LayoutAside } from './layout-aside.js';
 import type { HeldClaims, Holds } from './holds.js';
 import type { RegionSizing } from './region-sizing.js';
 import type { LayoutWrite } from './shell-moves.js';
@@ -53,8 +53,8 @@ export interface LayoutStoreHost {
   dock(ref: ViewRef, rules: MoveRules): void;
   /** The person's undo steps forgotten (a layout from outside: they were on another one). */
   clearSteps(): void;
-  /** Each view's last window rectangle this session (`save` keeps them with the layout: `ShellLayout.places`). */
-  readonly lastRects: ReadonlyMap<ViewRef, Rect>;
+  /** What a stored layout has of a part the shell is without (shell §2.2). */
+  readonly aside: LayoutAside;
   /** What the session kept of the layout it leaves (window rectangles, an on-demand view's over, a maximize). */
   forgetSession(): void;
   /** Embedded keeps its rail hidden (the host page drives it). */
@@ -77,7 +77,7 @@ interface Chosen {
 }
 
 /** What a layout keeps (`save`'s value before the views that are not remembered go). */
-const kept = (host: LayoutStoreHost) => host.sizing.persisted(host.layout.value);
+const kept = (host: LayoutStoreHost) => host.aside.joined(host.sizing.persisted(host.layout.value));
 
 /**
  * The layout as a value (shell §2, Persistence), a collaborator of `ShellModel`: `save` hands it out, `restore` takes a
@@ -99,23 +99,22 @@ export class LayoutStore {
     this.#default = defaultLayoutOf(layouts);
   }
 
+  /** The layout as an undo step keeps it: the person's sizes, nothing held, what is aside in it. */
+  readonly kept = (): ShellLayout => kept(this.#host);
+
   /**
-   * The layout as a value to keep: the person's sizes; views not to be remembered or on demand left out; the window
-   * rectangles of the views that remember (`places`: the open windows' and the session's last ones).
+   * The layout as a value to keep: the person's sizes; views not to be remembered or on demand left out; what
+   * the shell has no part for as it was stored (`LayoutAside`). The parts add theirs (`PartModel.saved`).
    */
   save(): ShellLayout {
     const h = this.#host;
-    let l = h.sizing.persisted(h.layout.value);
+    let l = kept(h);
     for (const ref of allGroups(l).flatMap((g) => g.views)) {
       // an on-demand view is not opened by a restore (it opens when asked): left out, placed at its home hidden
       const def = h.view(ref);
       if (def?.remember === false || def?.onDemand) l = removeView(l, ref);
     }
-    const places: Record<ViewRef, Rect> = { ...l.places };
-    for (const [ref, rect] of h.lastRects) if (h.view(ref)?.remember !== false) places[ref] = rect;
-    for (const w of l.windows) for (const ref of w.group.views) places[ref] = w.rect;
-    for (const ref of Object.keys(places)) if (h.view(ref)?.remember === false) delete places[ref];
-    return Object.keys(places).length ? { ...l, places } : l;
+    return l;
   }
 
   /** A stored layout back (validated); false when refused. The person's steps were on another layout: forgotten. */
@@ -132,7 +131,8 @@ export class LayoutStore {
   readonly apply = (l: ShellLayout): void => {
     const h = this.#host;
     h.sizing.reset();
-    h.setWhole(placeMissing(h.placement, l, h.views()));
+    const from = h.aside.take(l);
+    h.setWhole(h.aside.closed(placeMissing(h.placement, from, h.views()), from));
   };
 
   /** The named layout the layout is now (shell §2, Layouts): the one applied last (or the default's at the start, after a reset), until the person edits it. */
@@ -253,7 +253,8 @@ export class LayoutStore {
       h.forgetSession();
       h.sizing.reset();
       const views = h.views();
-      let l = placeMissing(h.placement, resetBase(this.#default), views);
+      const from = h.aside.take(resetBase(this.#default));
+      let l = h.aside.closed(placeMissing(h.placement, from, views), from);
       for (const d of views) if (d.onDemand && findView(l, d.id)) l = setHidden(l, d.id, true);
       h.setLayout(h.embedded() ? setRail(l, false) : l);
     });

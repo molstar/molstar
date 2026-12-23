@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { edgeOf, findView, MinMainSize, RailWidth, RightGroup, type ShellLayout } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -25,7 +26,7 @@ type Docking = 'beside' | 'over';
 
 /** Files at the left, then Notes at the right, opened in that order; Outline beside the main area (a third column). */
 function crowded(docking: Docking, width: number) {
-  const s = new ShellModel({ docking, moves: 'all' });
+  const s = new ShellModel({ parts: standardParts(), docking, moves: 'all' });
   s.registerViews([
     view('files', { home: 'left' }),
     view('notes', { home: 'right' }),
@@ -143,7 +144,7 @@ describe('the crowded rule (800 px, three columns)', () => {
     expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'part' });
     expect(foldOf(s.layout.value, 'left')).toBeUndefined();
     // a shell narrower than one column and the content: the column stays (compact's width, §3.7)
-    const one = new ShellModel({ docking: 'over', moves: 'all' });
+    const one = new ShellModel({ parts: standardParts(), docking: 'over', moves: 'all' });
     one.registerViews([view('notes', { home: 'right' })]);
     one.show('notes');
     one.setWidth(400);
@@ -153,7 +154,7 @@ describe('the crowded rule (800 px, three columns)', () => {
 
 describe('the crowded rule is the desktop layout’s', () => {
   it('below the compact width two columns fold nothing; back at 1440 and saved, unchanged', () => {
-    const s = new ShellModel({ docking: 'over', moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), docking: 'over', moves: 'all' });
     s.registerViews([view('files', { home: 'left' }), view('notes', { home: 'right' })]);
     s.setWidth(1440);
     s.show('files');

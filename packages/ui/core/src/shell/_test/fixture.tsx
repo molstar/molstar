@@ -11,6 +11,7 @@ import { domView, flush, getScope, onCleanup, render, type ViewScope } from '../
 import { setImmediate } from 'node:timers/promises';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { ShellView, type ShellViewProps } from '../shell-view.js';
+import { standardParts } from '../standard-parts.js';
 
 // A shell mounted in jsdom with small inline views (no story files): each view records its scope (to check it is
 // paused while not shown), its cleanups, and holds an input whose typed value tells whether its body was kept.
@@ -66,7 +67,7 @@ export function mountShell(
   options: ShellOptions = {},
   props: Partial<ShellViewProps> = {},
 ): Mounted {
-  const shell = new ShellModel(options);
+  const shell = new ShellModel({ parts: standardParts(), ...options });
   shell.registerViews(views.map((v) => v.def));
   const container = document.createElement('div');
   container.className = 'msui-root';

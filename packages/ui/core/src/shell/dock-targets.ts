@@ -34,6 +34,7 @@ import {
 } from './layout.js';
 import { clearGuides } from './dock-clear.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
+import { refusalWords } from './shell-labels.js';
 
 /** A drop onto the content's compass that places the view (shell §3.10): over the content, or in its place. */
 export interface StageDrop {
@@ -100,6 +101,7 @@ export type DockRefusal =
   | 'nowhere'
   | 'tooSmall'
   | 'notAtEdge'
+  | 'noPart'
   | 'notPlaced';
 
 /** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group, the rail's slot, a band. */
@@ -264,25 +266,17 @@ export function dockTargets(
     const who = r.ref ? title(r.ref) : dragged.kind === 'view' ? title(dragged.ref) : name(dragged.id);
     // every refusal has words (a drag's pill, Move to's greyed row): a place with no rule behind it says why too
     const reason =
-      r.refused === 'layoutLocked'
-        ? t.layoutLocked
-        : r.refused === 'cannotMove'
-          ? t.cannotMove(who)
-          : r.refused === 'standsAlone'
-            ? t.standsAlone(who)
-            : r.refused === 'cannotRemove'
-              ? t.cannotRemove(who)
-              : r.refused === 'unchanged'
-                ? t.dockUnchanged(who)
-                : target.kind === 'split'
-                  ? t.dockNoSplit
-                  : t.dockNowhere;
+      refusalWords(t, r, who) ??
+      (r.refused === 'unchanged' ? t.dockUnchanged(who) : target.kind === 'split' ? t.dockNoSplit : t.dockNowhere);
     return { refused: r.refused, reason };
   };
   // A refused guide takes no area (a drop there falls to what is under it), but an edge band keeps its own: within it, a
   // drop is that edge's, refused, never the group under it.
-  const zone = (z: DockZone & { readonly target: DockTarget }, refused = refusal(z.target)) =>
+  // What the shell has no part for (shell §2.2) is no zone.
+  const zone = (z: DockZone & { readonly target: DockTarget }, refused = refusal(z.target)) => {
+    if (refused?.refused === 'noPart') return;
     zones.push(refused ? { ...z, ...refused, hit: z.rank === DockRank.band ? z.hit : None } : z);
+  };
   const name = (id: string) => {
     const g = findGroup(layout, id)?.group;
     return g?.active ? title(g.active) : '';

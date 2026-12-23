@@ -35,8 +35,8 @@ export interface RegionSizingHost {
   readonly groupShows: GroupShows;
   /** The model's one layout write, of what the shell fits. */
   setLayout(layout: ShellLayout): void;
-  /** The model's write of an operation (`LayoutWrite`); `fit`: the layout it made with what gave way to it. */
-  readonly write: (op: Parameters<LayoutWrite>[0], fit?: (l: ShellLayout) => ShellLayout) => void;
+  /** The model's write of an operation (`LayoutWrite`); `fitted`: what it makes of the layout shown, with what gave way to it. */
+  readonly write: (op: Parameters<LayoutWrite>[0], fitted?: ShellLayout) => void;
   /** Whether the write in flight is the person's act (the crowded rule's fold is then theirs: shell §3.3). */
   readonly personAct: () => boolean;
   /** Whether the shell is in its desktop mode (the crowded rule is the desktop layout's: shell §3.3, §3.7). */
@@ -186,16 +186,14 @@ export class RegionSizing {
   }
 
   resize(nodeId: string, size: number): void {
-    const l = resizeNode(this.#host.layout.value, nodeId, size);
+    const from = this.#host.layout.value;
+    const l = resizeNode(from, nodeId, size);
     // the person's size is what fits now: nothing an earlier clamp kept for this node comes back over it
     this.#wanted.delete(nodeId);
     const fitted = this.clampSizes(regionHas(l, nodeId) ? clampRegion(l, this.#host.area.value, nodeId) : l);
     const px = sizeOf(fitted, nodeId);
-    if (px !== undefined)
-      this.#host.write(
-        (x) => resizeNode(x, nodeId, px),
-        () => fitted,
-      );
+    // what shows is made already (a splitter's drag writes every frame)
+    if (px !== undefined) this.#host.write((x) => (x === from ? l : resizeNode(x, nodeId, px)), fitted);
     this.#wanted.delete(nodeId);
     this.#paneSizes.delete(nodeId);
   }

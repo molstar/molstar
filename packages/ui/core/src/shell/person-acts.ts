@@ -24,6 +24,8 @@ export interface PersonActsHost {
   taken(): number;
   /** The layout without what holds have of it (`ShellModel.unheld`): the same value while nothing of it changes. */
   unheld(): ShellLayout;
+  /** Whether the shell has a part (`MoveRules.hasPart`). */
+  readonly hasPart: (id: string) => boolean;
   /** An undo step's layout written back under the holds it was under (not a step itself). */
   apply(layout: ShellLayout, held: HeldClaims | undefined): void;
   /** The person's act or gesture changed the layout (once each; an undo too): what is current of it is no more. */
@@ -80,9 +82,10 @@ export class PersonActs {
   /** The rules a move by `by` is under (docking L1): a view's `moves` for every move; the lock and the chosen views the person's. */
   rules(by: Actor): MoveRules {
     const moves = (r: ViewRef) => this.#host.moves(r);
-    if (by !== 'person') return { moves };
+    const { hasPart } = this.#host;
+    if (by !== 'person') return { moves, hasPart };
     const chosen = this.#movable === 'all' ? undefined : (r: ViewRef) => this.#host.moves(r) !== undefined;
-    return { locked: this.locked.value, chosen, moves, person: true };
+    return { locked: this.locked.value, chosen, moves, hasPart, person: true };
   }
 
   /** Whether the person may move a view: the layout not locked (unless `ignoreLock`), and the view chosen. */

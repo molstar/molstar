@@ -1,0 +1,19 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { bands } from './bands.js';
+import { compact } from './compact.js';
+import { layers } from './layers.js';
+import { dragging } from './move-to.js';
+import { placements } from './placements.js';
+import { rail } from './rail.js';
+import type { ShellPart } from './shell-part.js';
+import { windows } from './windows.js';
+
+/** Every part of the shell's own (shell §2.2), for an app that wants the whole shell: `new ShellModel({ parts: standardParts() })`. */
+export function standardParts(): readonly ShellPart[] {
+  return [windows(), bands(), layers(), placements(), rail(), compact(), dragging()];
+}

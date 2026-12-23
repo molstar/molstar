@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ShellPart } from './shell-part.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Action, ActionSource } from '../components/action/action.js';
 import type { MenuItem } from '../components/context-menu/context-menu.js';
@@ -409,6 +410,11 @@ export interface WindowCorners {
 }
 
 export interface ShellOptions {
+  /**
+   * What the shell has beyond its docked views and the main area (shell §2.2): `standardParts()`, some of them (`windows()`,
+   * `rail()` …), an app's own. Default none.
+   */
+  readonly parts?: readonly ShellPart[];
   /** Reads the rail's items that name a command (action §2): the app's command manager. */
   readonly source?: ActionSource;
   /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */

@@ -96,7 +96,7 @@ export {
 } from './layout-ops.js';
 export { validateLayout } from './layout-persist.js';
 export { moveTarget, moveGroup } from './layout-move.js';
-export { type ViewMoves, type MoveRules, type Refusal, NoRules, isRefusal, moveRefusal } from './move-rules.js';
+export { type ViewMoves, type MoveRules, type Refusal, NoRules, isRefusal, moveRefusal, noPart } from './move-rules.js';
 export {
   clampRect,
   type AreaCorner,

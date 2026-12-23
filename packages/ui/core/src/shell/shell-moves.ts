@@ -19,11 +19,12 @@ import {
   moveInColumnTarget,
   moveRefusal,
   moveTarget,
-  moveView,
+  noPart,
   raiseWindow,
   type Rect,
   type Refusal,
   removeView,
+  RightGroup,
   selectView,
   setFold,
   setHidden,
@@ -33,8 +34,9 @@ import {
   type ViewRef,
 } from './layout.js';
 import { foldPlace, unfoldColumn, unfoldGroup } from './folds.js';
-import { bandEdge, newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
-import { isLayerHome, isShownHome, type ShellMode, type ShellViewDef, type ShowOptions } from './shell-types.js';
+import { bandEdge, type PlacementHost, placeAtHome } from './view-placement.js';
+import type { WindowsModel } from './windows.js';
+import { isLayerHome, isShownHome, type ShellViewDef, type ShowOptions } from './shell-types.js';
 import { orderOf } from './view-registry.js';
 
 /**
@@ -53,11 +55,8 @@ export interface MovesHost {
   unheld(): ShellLayout;
   view(id: string): ShellViewDef | undefined;
   readonly placement: PlacementHost;
-  /** What a new window's rectangle reads of the main area: its size and the mode (`ShellChrome`'s states). */
-  readonly area: ReadonlyState<{ readonly width: number; readonly height: number }>;
-  readonly mode: ReadonlyState<ShellMode>;
-  /** Each view's last window rectangle this session (a view docked from a window keeps it for its next float). */
-  readonly lastRects: Map<ViewRef, Rect>;
+  /** The windows' model, if the shell has them. */
+  windows(): WindowsModel | undefined;
   /** Whether a view shows in its strip (`ShellModel.shows`). */
   shows(ref: ViewRef): boolean;
   /** Ends Expand and a maximize (a split shows the panes). */
@@ -78,16 +77,9 @@ export class ShellMoves {
     this.#host = host;
   }
 
-  /** What a new window's rectangle reads, as it is now. */
-  #windowHost(layout: ShellLayout): WindowHost {
-    const h = this.#host;
-    return { area: h.area.value, lastRects: h.lastRects, mode: h.mode.value, layout };
-  }
-
   /** A window's rectangle kept for the view's next float, as it is without any hold (shell §2, Holds: never saved). */
   #keepRect(ref: ViewRef): void {
-    const w = findView(this.#host.unheld(), ref)?.window;
-    if (w) this.#host.lastRects.set(ref, w.rect);
+    this.#host.windows()?.keep(ref, this.#host.unheld());
   }
 
   /**
@@ -159,11 +151,13 @@ export class ShellMoves {
       if (place.window) l = raiseWindow(l, place.window.group.id);
     } else if (options.target) {
       const moved = moveTarget(l, ref, options.target, rules);
-      l = !isRefusal(moved) ? moved : place ? selectView(l, ref) : placeAtHome(h.placement, l, ref, def, true);
-    } else if (def.home === 'float') {
-      l = moveView(l, ref, { kind: 'float', rect: newWindowRect(this.#windowHost(l), ref, def, options.anchorRect) });
+      l = !isRefusal(moved)
+        ? moved
+        : place
+          ? selectView(l, ref)
+          : placeAtHome(h.placement, l, ref, def, true, undefined, options);
     } else {
-      l = placeAtHome(h.placement, l, ref, def, true);
+      l = placeAtHome(h.placement, l, ref, def, true, undefined, options);
     }
     // Shown in the right column while the rail (and the column with it) is hidden: the rail comes back.
     const now = findView(l, ref);
@@ -199,23 +193,11 @@ export class ShellMoves {
     });
   }
 
-  float(ref: ViewRef, anchorRect: Rect | undefined, rules: MoveRules): void {
+  float(ref: ViewRef, anchorRect: Rect | undefined, rules: MoveRules): Refusal | undefined {
     const def = this.#host.view(ref);
-    if (def)
-      this.move(
-        ref,
-        {
-          kind: 'float',
-          rect: newWindowRect(
-            this.#windowHost(this.#host.layout.value),
-            ref,
-            def,
-            anchorRect,
-            this.#host.placement.corners,
-          ),
-        },
-        rules,
-      );
+    if (!def) return { refused: 'nowhere' };
+    const rect = this.#host.windows()?.rect(this.#host.layout.value, ref, def, anchorRect);
+    return rect ? this.move(ref, { kind: 'float', rect }, rules) : noPart('windows');
   }
 
   /**
@@ -227,14 +209,16 @@ export class ShellMoves {
     const def = h.view(ref);
     if (!def) return;
     const l = h.layout.value;
-    const target = dockTarget(l, ref, def, (id) => h.view(id), into);
+    const target = dockTarget(l, ref, def, h.placement, into);
     if (target.kind === 'tab') {
       this.move(ref, target, rules);
       return;
     }
     if (moveRefusal(l, [ref], target, rules, findView(l, ref)?.group.id)) return;
     this.#keepRect(ref);
-    h.write((x) => placeAtHome(h.placement, removeView(x, ref), ref, def, true, into), ref);
+    // a part's own home is no docked group (a window's view docks at the right); a band and a pane are of the main area
+    const at = into ?? (target.kind === 'edge' || target.kind === 'split' ? dockedIn(def) : undefined);
+    h.write((x) => placeAtHome(h.placement, removeView(x, ref), ref, def, true, at), ref);
   }
 
   /** A window's views into another group (a window docked whole). */
@@ -271,6 +255,10 @@ export class ShellMoves {
   }
 }
 
+/** The docked group a view is in at home: its `home` when that is one, else the right one. */
+const dockedIn = (def: ShellViewDef) =>
+  def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : RightGroup;
+
 /**
  * Where docking a view goes (`dock`, Dock right): the tabs of `into` (default its home) at its order when that group is
  * docked, else the edge its home names, else a group beside the main area on its right.
@@ -279,19 +267,19 @@ export function dockTarget(
   layout: ShellLayout,
   ref: ViewRef,
   def: ShellViewDef,
-  view: (id: string) => ShellViewDef | undefined,
+  shell: Pick<PlacementHost, 'view' | 'hasPart'>,
   into?: string,
 ): DockTarget {
-  if (into === undefined && def.home === 'band') return { kind: 'band', edge: bandEdge(def) };
+  if (into === undefined && def.home === 'band' && shell.hasPart('bands')) return { kind: 'band', edge: bandEdge(def) };
   if (into === undefined && def.home === 'stage') return { kind: 'region', side: def.region?.side ?? 'right' };
-  const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : 'right');
+  const home = into ?? dockedIn(def);
   const group = findGroup(layout, home);
   if (group && !group.window) {
     const views = group.group.views.filter((v) => v !== ref);
     const order = orderOf(def);
     let index = views.length;
     for (let i = 0; i < views.length; i++) {
-      if (orderOf(view(views[i])) > order) {
+      if (orderOf(shell.view(views[i])) > order) {
         index = i;
         break;
       }

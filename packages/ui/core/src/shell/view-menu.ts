@@ -33,7 +33,7 @@ const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
 function offers(shell: ShellModel, ref: ViewRef): (target: DockTarget | undefined) => boolean {
   const may = shell.mayMove(ref);
   const layout = shell.layout.value;
-  const rules = { moves: (r: ViewRef) => shell.view(r)?.moves };
+  const rules = { moves: (r: ViewRef) => shell.view(r)?.moves, hasPart: (id: string) => shell.hasPart(id) };
   // the whole check a move makes: its rules, a target there (inside the edge containers), a change
   return (target) => may && !!target && !isRefusal(moveTarget(layout, ref, target, rules));
 }
@@ -73,7 +73,7 @@ export function viewMenu(
   const moveTo = moveToMenu(shell, ref);
   if (moveTo) items.push(moveTo);
   if (place.window) {
-    if (offered(dockTarget(layout, ref, def, (id) => shell.view(id)))) {
+    if (offered(dockTarget(layout, ref, def, shell))) {
       items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref, undefined, P) });
     }
     if (options.adjust) {
@@ -108,7 +108,7 @@ export function viewMenu(
         items.push({ id: 'down', label: t.moveDown, icon: 'arrow-down', run: () => shell.moveInColumn(ref, 1, P) });
       }
     }
-    if (place.group.id !== RightGroup && offered(dockTarget(layout, ref, def, (id) => shell.view(id), RightGroup))) {
+    if (place.group.id !== RightGroup && offered(dockTarget(layout, ref, def, shell, RightGroup))) {
       items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
     }
   }
@@ -229,7 +229,7 @@ export function paneMenu(
       run: () => shell.float(ref, options.anchorRect?.(), P),
     });
   }
-  if (offered(dockTarget(l, ref, def, (id) => shell.view(id), RightGroup))) {
+  if (offered(dockTarget(l, ref, def, shell, RightGroup))) {
     items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
   if (def.removable !== false)
@@ -279,7 +279,8 @@ export function railMenu(shell: ShellModel, ref: ViewRef | undefined, rtl = fals
     items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   // the rail is where every folded thing lives: every hidden view's Put back (a group of only hidden ones draws nothing)
   items.push(...putBackRows(shell, shell.layout.value.hidden));
-  items.push({ id: 'hide-rail', label: t.hideRail, icon: railHideIcon(rtl), run: () => shell.toggleRail(false, P) });
+  if (shell.hasPart('rail'))
+    items.push({ id: 'hide-rail', label: t.hideRail, icon: railHideIcon(rtl), run: () => shell.toggleRail(false, P) });
   items.push(...layoutRows(shell, ref));
   return items;
 }

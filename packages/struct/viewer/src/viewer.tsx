@@ -79,6 +79,7 @@ import { hostsPromptChrome } from './hosts-prompt.js';
 import { scenePickedCell } from './views/scene/scene-picked.js';
 import { followLogFilter } from './views/history/history-tab.js';
 import { type ViewerXr, withXr, XrPort } from './xr.js';
+import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -186,7 +187,7 @@ export async function createStructViewer(
       foldTo: 'app' as const,
       maxShare: places.tops.length ? Math.min(...places.tops.map((t) => t.maxShare ?? BandMaxShare)) : BandMaxShare,
     };
-    const shell = new ShellModel({ mode, compactWidth, band, source: plugin.commands });
+    const shell = new ShellModel({ parts: standardParts(), mode, compactWidth, band, source: plugin.commands });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,

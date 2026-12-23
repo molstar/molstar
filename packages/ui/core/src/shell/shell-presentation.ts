@@ -4,9 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import type { ShellLayers } from './layers.js';
 import type { ShellChrome } from './shell-chrome.js';
 import type { OpenLayer, ShellMode } from './shell-types.js';
+
+/** No layer open: a shell without the part. */
+const NoLayer = new State<OpenLayer | undefined>(undefined).asReadonly;
 
 /**
  * What `ShellModel` reads of its chrome (shell §3.6, §3.7, §3.9; `ShellChrome`): the layers open over the layout, the
@@ -15,30 +19,34 @@ import type { OpenLayer, ShellMode } from './shell-types.js';
 export class ShellPresentation {
   readonly #c: ShellChrome;
 
-  constructor(chrome: ShellChrome) {
+  readonly #layers: () => ShellLayers | undefined;
+
+  /** `layers`: the layers' part, if the shell has it. */
+  constructor(chrome: ShellChrome, layers: () => ShellLayers | undefined) {
     this.#c = chrome;
+    this.#layers = layers;
   }
 
   get card(): ReadonlyState<OpenLayer | undefined> {
-    return this.#c.card;
+    return this.#layers()?.card ?? NoLayer;
   }
 
   get page(): ReadonlyState<OpenLayer | undefined> {
-    return this.#c.page;
+    return this.#layers()?.page ?? NoLayer;
   }
 
   get modal(): ReadonlyState<OpenLayer | undefined> {
-    return this.#c.modal;
+    return this.#layers()?.modal ?? NoLayer;
   }
 
   /** Where a card's Back goes: the first card in its chain still registered; none hides Back (shell §3.6). */
   backTarget(open: OpenLayer | undefined): OpenLayer | undefined {
-    return this.#c.backTarget(open);
+    return this.#layers()?.backTarget(open);
   }
 
   /** The card's Back (shell §3.6): the card it came from opens again in its place; false when it came from none. */
   back(): boolean {
-    return this.#c.back();
+    return this.#layers()?.back() ?? false;
   }
 
   // ---------------------------------------------------------------------------------------------------------------

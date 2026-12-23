@@ -43,6 +43,7 @@ import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
 import { load1cbs, microtasks, mountViewer } from './fixture.js';
 import { type StandInLog, standInExtension, standInPlaces, standInSwitches } from './stand-in.js';
+import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 const log: StandInLog = { pings: [] };
 let plugin: StructPlugin;
@@ -403,7 +404,7 @@ describe('the places, their edges', () => {
   });
 
   it("EC-209 with no tab recorded before it: the rail's first present tab", () => {
-    const shell = new ShellModel();
+    const shell = new ShellModel({ parts: standardParts() });
     const on = new State(true);
     const tab = (id: string) => ({
       id,
@@ -431,7 +432,7 @@ describe('the places, their edges', () => {
 
   it("a chunk that fails to load leaves one line in its place, the shell's Retry beside it (lazyView)", async () => {
     // a view's context as the shell gives it: the line's words are the shell's labels
-    const ctx = { shell: new ShellModel() } as unknown as StructViewContext;
+    const ctx = { shell: new ShellModel({ parts: standardParts() }) } as unknown as StructViewContext;
     const host = document.createElement('div');
     let fail = true;
     const panel = { mount: (el: HTMLElement) => (el.replaceChildren('the panel'), () => {}) };

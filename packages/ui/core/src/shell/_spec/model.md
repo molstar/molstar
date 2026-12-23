@@ -730,3 +730,38 @@ into the other):
   lined up, one with a short column is not. A group that does not show keeps a place after the grid's lines (no room;
   the grid is then not lined up).
 - **A drag** moves a view beside the content, onto a pane's edge or into its tabs (§3.10), as the layout menu does.
+
+### 2.2 The core and its parts
+
+A shell is a core and the parts it is given (`ShellOptions.parts`): `new ShellModel({ parts: [windows(), rail()] })`, or
+`standardParts()` for all of them. The core is the layout value and its operations, the docked tree, the main area with
+its region, folds, holds, who changed what, the store and the undo. The parts: `windows` (§2, Window geometry), `bands`
+and `placements` (§2.1), `layers` (§3.6), `rail` (§3.2), `compact` (§3.7), `dragging` (§3.10). None is given by default.
+Why: an app with two docked panels should not load, nor have in its menus, windows and cards; and what a part needs of
+the shell is said once, for the shell's own and an app's alike.
+
+- **A part is a value** (`ShellPart`: `id`, `model(host)`). Its model (`PartModel`) has what the shell asks of every
+  part, each optional: `fit`, the layout as it leaves it at every write (a window inside the main area, a cap per edge);
+  `saved`, the layout as it is kept; `insets`, what it takes of the content's edges (several parts' added up); `homes`,
+  the view homes that are its own, placed in the layout or opened outside it; for views it draws outside the layout,
+  `draws` with `drawn`, `close` and `shown`; `api`, its own operations. No member is for one part. Why: a hook only
+  windows need is windows' code in the core under another name.
+- **What a part is given** (`PartHost`): the shell, its options, `edit` (an operation as an act of who does it), the
+  rectangle no docked part covers. It is made with the shell: it reads and follows states then, and writes later.
+- **One an id**: a later part of an id takes the place of the one before, so an app replaces one of the shell's.
+- **Asking**: `hasPart(id)`; `part(id)`, its `api`, or none. `shell.bands` and `shell.placements` are for code whose
+  shell has them: without the part they throw, naming it. The layers' states (`card`, `page`, `modal`) are empty
+  instead.
+- **What a missing part would do is refused** as a value, `{ refused: 'noPart', part }`, before the lock and the view's
+  own rules, whoever asks: a move to a window or a band, `float`, `toggleRail`, `place`, `grid`. Its words (`noPart`:
+  "This app has no windows") are said only to a person who asked by name; a menu leaves the row out, a drag has no such
+  zone, and no command is made. A hold's own change that makes a window or a band has it taken out.
+- **A home that is a missing part's** (`float`, `card`, `band` …): the view still waits to be shown, then opens in the
+  right group.
+- **Without `rail`** the right column always shows, and folds to an edge as the left does. Without `compact` the mode is
+  `desktop` at every width.
+- **A stored layout that has a missing part's** (windows, bands, the rail hidden) loses nothing (`LayoutAside`): that is
+  kept aside as it was and is in what is saved. A view that was there counts as closed: hidden at its docked home, so it
+  is where hidden views are listed, or not placed when its home waits for `show`. Opened, it goes to its home among what
+  there is, and its stored place is no more; closed again, it is back there. Why: one app's layout opened in a smaller
+  one and back must not cost the person's windows, and a view they had must be findable.

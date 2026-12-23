@@ -24,18 +24,23 @@ import {
   mainNode,
   type MoveRules,
   moveRefusal,
+  noPart,
   type Refusal,
   type ShellLayout,
   type Side,
   type ViewRef,
 } from './layout.js';
+import { refusalWords } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
+import type { PartModel, ShellPart } from './shell-part.js';
 import {
   DefaultBandEdges,
   type GridShape,
+  type ActOptions,
   isDockedHome,
   keyOf,
   regionSizeOf,
+  ruledByPerson,
   type StagePlacement,
   viewIdOf,
 } from './shell-types.js';
@@ -44,11 +49,12 @@ export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
 /**
  * What `place` did: moved (`changed`) or already so, or refused with the reason in the app's words; `folded`, the bands
- * the edge's cap folded to make room (shell §2.1, A cap per edge).
+ * the edge's cap folded to make room (shell §2.1, A cap per edge); `refusal`, why for code, where a rule of the layout or
+ * a missing part refused it.
  */
 export type PlaceResult =
   | { readonly ok: true; readonly changed: boolean; readonly folded?: readonly ViewRef[] }
-  | { readonly ok: false; readonly reason: string };
+  | { readonly ok: false; readonly reason: string; readonly refusal?: Refusal };
 
 /** How a placement change moves the placed view (styles §7.1): a cut, a fade, a slide, or nothing. */
 export type PlacementMotion = 'cut' | 'fade' | 'slide' | 'none';
@@ -336,6 +342,7 @@ export class StagePlacements {
     const s = this.#shell;
     const def = s.view(ref);
     if (!def) return s.labels.noSuchView;
+    if (placement === 'band' && !s.hasPart('bands')) return s.labels.noPart('bands');
     // its tab (shell §2.1, A docked home): a docked group's, under the rules of any move
     if (placement === 'home' && !this.#homeOf(ref)) return s.labels.noSuchPlace;
     const own = placement === 'home' ? undefined : reasonNow(def.placements?.refuse?.[placement]);
@@ -372,6 +379,10 @@ export class StagePlacements {
       return no ? { ok: false, reason: no } : this.#home(ref, by);
     }
     if (placement === 'off' && this.homeBound(ref) && !this.refusal(ref, 'home', side, by)) return this.#home(ref, by);
+    if (placement === 'band' && !s.hasPart('bands')) {
+      const refusal = noPart('bands');
+      return { ok: false, reason: this.#reason(refusal, ref), refusal };
+    }
     // a refusal changes nothing (shell §2.1, Refusals)
     const reason = this.refusal(ref, placement, side, by);
     if (reason) return { ok: false, reason };
@@ -480,7 +491,7 @@ export class StagePlacements {
         }
       }
     });
-    if (refused) return { ok: false, reason: this.#reason(refused, ref) };
+    if (refused) return { ok: false, reason: this.#reason(refused, ref), refusal: refused };
     const after = this.placed(ref);
     if (after.placement !== 'off') this.#last.set(ref, after);
     this.#moved.set({ ref, from: before, to: after, motion: motionOf(before, after) });
@@ -633,6 +644,18 @@ export class StagePlacements {
   }
 
   /**
+   * A view placed with a docked home closed (shell §2.1, A docked home): it goes home, as `off` does; whether it did (not
+   * over the content nor in its place, off already, or home refused: a plain close).
+   */
+  closeHome(ref: ViewRef, options: ActOptions | undefined): boolean {
+    const by = ruledByPerson(options) ? 'person' : 'app';
+    if (!this.homeBound(ref) || this.holds(ref) || this.placementOf(ref) === 'off') return false;
+    if (this.refusal(ref, 'home', undefined, by)) return false;
+    this.#shell.place(ref, 'home', undefined, options);
+    return true;
+  }
+
+  /**
    * Escape's rung (shell §4): the view over the content, else the one in its place keeping its chrome, placed off (the
    * person's); whether it ran.
    */
@@ -703,18 +726,28 @@ export class StagePlacements {
 
   #reason(r: Refusal, ref: ViewRef): string {
     const t = this.#shell.labels;
-    const title = this.#shell.paneTitle(r.ref ?? ref).value;
-    switch (r.refused) {
-      case 'layoutLocked':
-        return t.layoutLocked;
-      case 'cannotMove':
-        return t.cannotMove(title);
-      case 'standsAlone':
-        return t.standsAlone(title);
-      case 'cannotRemove':
-        return t.cannotRemove(title);
-      default:
-        return t.noSuchPlace;
-    }
+    return refusalWords(t, r, this.#shell.paneTitle(r.ref ?? ref).value) ?? t.noSuchPlace;
   }
+}
+
+/** The placements' model as the shell has it (`placements`). */
+export interface PlacementsModel extends PartModel {
+  readonly api: StagePlacements;
+}
+
+/** Views placed on the stage (shell §2.1, Placements) as a part (shell §2.2): `ShellModel.placements`, `place`, `grid`. */
+export function placements(): ShellPart {
+  return {
+    id: 'placements',
+    model({ shell, forget }): PlacementsModel {
+      const api = new StagePlacements(shell, forget);
+      return {
+        api,
+        saved: (l) => api.saved(l),
+        draws: (ref) => api.holds(ref),
+        drawn: [api.over, api.inPlace],
+        close: (ref, options) => api.closeHome(ref, options),
+      };
+    },
+  };
 }

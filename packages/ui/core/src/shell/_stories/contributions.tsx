@@ -10,6 +10,7 @@ import { derive, listen, State } from '@molstar/core/reactive';
 import { domView, onCleanup } from '../../dom/index.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
+import { standardParts } from '../standard-parts.js';
 
 // The Contributions stories' shells (shell §2, Contributions by state, Contributions that come and go): views whose
 // order is a state; a module whose view, band and rail item come and go with it.
@@ -27,7 +28,7 @@ export interface OrderDemoOptions {
  */
 export function OrderDemo(props: OrderDemoOptions = {}) {
   const order = new State(2);
-  const shell = new ShellModel({ mode: 'desktop' });
+  const shell = new ShellModel({ parts: standardParts(), mode: 'desktop' });
   const views: ShellViewDef[] = [
     { id: 'layers', title: 'Layers', icon: 'layers', order: 1, render: body('Layers') },
     { id: 'inspect', title: 'Inspect', icon: 'search', order, render: body('Inspect') },
@@ -73,7 +74,7 @@ export interface ModuleDemoOptions {
  */
 export function ModuleDemo(props: ModuleDemoOptions = {}) {
   const loaded = new State(false);
-  const shell = new ShellModel({ mode: 'desktop' });
+  const shell = new ShellModel({ parts: standardParts(), mode: 'desktop' });
   shell.registerViews([{ id: 'layers', title: 'Layers', icon: 'layers', render: body('Layers') }]);
   shell.show('layers');
   let unload: (() => void) | undefined;

@@ -19,8 +19,8 @@ export interface ShellHoldsHost {
   readonly sizing: RegionSizing;
   /** The model's one layout write, of a layout the holds made. */
   write(layout: ShellLayout): void;
-  /** A layout with the cap per edge kept (`BandCap`): what a hold folds by it, it gives back. */
-  readonly capped: (layout: ShellLayout) => ShellLayout;
+  /** A layout as the parts leave it (a cap per edge): what a hold folds by it, it gives back. */
+  readonly fit: (layout: ShellLayout) => ShellLayout;
   /** Whether a view is there to own a hold: placed or in a layer, neither hidden nor absent. */
   here(ref: ViewRef): boolean;
   /** What `here` reads beside the layout. */
@@ -66,7 +66,7 @@ export class ShellHolds {
       const back = before ? h.holds.release(before.held, l) : l;
       const next = h.holds.begin(name);
       try {
-        const made = h.holds.hold(next, back, change, h.capped);
+        const made = h.holds.hold(next, back, change, h.fit);
         if (before) this.#ended(name, before);
         this.#write(l, made);
       } catch (e) {

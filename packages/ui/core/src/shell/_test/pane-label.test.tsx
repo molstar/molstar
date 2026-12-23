@@ -12,6 +12,7 @@ import { paneMenu } from '../view-menu.js';
 import { flush, render } from '../../dom/index.js';
 import { PaneLabel } from '../pane-label.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 // A pane's label (shell §2.1, The pane's label): its title, its menu, its double click. Its look beside the line is
 // `pane-label.browser.ts`'s.
@@ -33,7 +34,7 @@ afterEach(() => {
 });
 
 function mount(pane = 'left') {
-  const shell = new ShellModel({ moves: 'all' });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all' });
   shell.setArea(1000, 600);
   shell.registerViews([view('left'), view('right')]);
   shell.place('left', 'beside', 'right');

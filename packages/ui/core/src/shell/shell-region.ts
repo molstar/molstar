@@ -9,6 +9,7 @@ import type { MoveRules, ShellLayout, ViewRef } from './layout.js';
 import type { PaneState } from './pane-state.js';
 import { paneNodeIn } from './region-sizes.js';
 import type { RegionSizing } from './region-sizing.js';
+import type { ShellLayers } from './layers.js';
 import type { ShellChrome } from './shell-chrome.js';
 import type { ShellMoves } from './shell-moves.js';
 import { ShellPresentation } from './shell-presentation.js';
@@ -20,6 +21,7 @@ export interface ShellRegionParts {
   sizing(): RegionSizing;
   moves(): ShellMoves;
   layout(): ShellLayout;
+  layers(): ShellLayers | undefined;
   /** The model's `#act`: who does it decides the rules, the person's one undo step; `locks`: refused while locked. */
   act<T>(options: ActOptions | undefined, fn: (rules: MoveRules) => T, locks?: boolean): T | undefined;
 }
@@ -32,7 +34,7 @@ export class ShellRegion extends ShellPresentation {
   readonly #p: ShellRegionParts;
 
   constructor(chrome: ShellChrome, parts: ShellRegionParts) {
-    super(chrome);
+    super(chrome, () => parts.layers());
     this.#p = parts;
   }
 

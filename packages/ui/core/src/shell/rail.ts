@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ShellPart } from './shell-part.js';
 import type { IconName } from '../components/icon/icon.js';
 import type { ViewRef } from './layout.js';
 import type { RailItem, ShellViewDef } from './shell-model.js';
@@ -138,4 +139,12 @@ export function fitRail(entries: readonly RailEntry[], height: number, extra = 1
  */
 export function railHideIcon(rtl: boolean): IconName {
   return rtl ? 'panel-left-close' : 'panel-right-close';
+}
+
+/**
+ * The rail (shell §3.2) as a part (shell §2.2): the strip of the right column's views' buttons and the app's items. Without
+ * it the right column folds to an edge as the left does, always shown.
+ */
+export function rail(): ShellPart {
+  return { id: 'rail' };
 }

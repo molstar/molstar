@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { freeCorner, findView, type Rect, validateLayout } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 // A window's place kept with the layout (shell §2, Window geometry) and the free corner a new window takes.
 
@@ -20,7 +21,7 @@ const def = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 const shellOf = (options = {}, extra: Partial<ShellViewDef> = {}) => {
-  const s = new ShellModel(options);
+  const s = new ShellModel({ parts: standardParts(), ...options });
   s.registerViews([def('home'), def('plot', extra), def('form')]);
   s.setArea(1000, 700);
   return s;

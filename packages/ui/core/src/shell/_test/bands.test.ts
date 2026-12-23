@@ -13,6 +13,7 @@ import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model
 import { keyOf, viewIdOf, viewRef } from '../shell-types.js';
 import { putBackMenu } from '../view-menu.js';
 import { submenuRows } from '../../components/context-menu/context-menu.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -25,7 +26,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** A track (top or bottom), a scale (every edge), a colour bar (the sides), and Notes in the right column. */
 function shell(options: ShellOptions = {}) {
-  const s = new ShellModel(options);
+  const s = new ShellModel({ parts: standardParts(), ...options });
   s.setArea(1000, 600);
   s.registerViews([
     view('track', { placements: { offEdge: 'The track reads across: the top or the bottom' } }),
@@ -292,7 +293,7 @@ describe('saved with the layout', () => {
 describe('over or pushing', () => {
   /** A band of a known size: its view's default (`region.size`) before its content is measured. */
   function sized(options: ShellOptions = {}) {
-    const s = new ShellModel({ moves: 'all', ...options });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', ...options });
     s.setArea(1000, 600);
     s.registerViews([
       view('track', { region: { size: 60 } }),
@@ -346,7 +347,7 @@ describe('over or pushing', () => {
   });
 
   it('lies inside the docked parts in `over` docking, the docked rectangle less the bands', () => {
-    const s = new ShellModel({ moves: 'all', docking: 'over', sizes: { left: 200 } });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', docking: 'over', sizes: { left: 200 } });
     s.setArea(1000, 600);
     s.registerViews([view('files', { home: 'left' }), view('track', { region: { size: 60 } })]);
     s.place('track', 'band', 'top');
@@ -367,7 +368,7 @@ describe('over or pushing', () => {
 
 describe('the fit', () => {
   function fitted(options: ShellOptions = {}) {
-    const s = new ShellModel({ moves: 'all', ...options });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', ...options });
     s.setArea(1000, 600);
     s.registerViews([view('track'), view('bar', { placements: { edges: ['left', 'right'] } })]);
     s.place('track', 'band', 'top');
@@ -433,7 +434,7 @@ describe('the fit', () => {
 
 describe('folded', () => {
   it('takes no room: the free rectangle given back, the band kept at its place, the fold one undo step', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(1000, 600);
     s.registerViews([view('track', { region: { size: 60 } })]);
     const docked = s.free.value;
@@ -455,8 +456,10 @@ describe('folded', () => {
   });
 
   it('stacks the folded buttons in the corner the app picks', () => {
-    expect(new ShellModel().bands.foldTo).toBe('top-right');
-    expect(new ShellModel({ band: { foldTo: 'bottom-left' } }).bands.foldTo).toBe('bottom-left');
+    expect(new ShellModel({ parts: standardParts() }).bands.foldTo).toBe('top-right');
+    expect(new ShellModel({ parts: standardParts(), band: { foldTo: 'bottom-left' } }).bands.foldTo).toBe(
+      'bottom-left',
+    );
   });
 });
 

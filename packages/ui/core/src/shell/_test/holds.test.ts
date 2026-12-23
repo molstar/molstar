@@ -28,6 +28,7 @@ import {
   viewOpen,
 } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const P = { by: 'person' } as const;
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -40,7 +41,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Files and Outline at the left, Notes and Tasks at the right, Log at the bottom, a Plot beside the content. */
 function shell(options: ShellOptions = {}, width = 1600) {
-  const s = new ShellModel({ moves: 'all', ...options });
+  const s = new ShellModel({ parts: standardParts(), moves: 'all', ...options });
   s.registerViews([
     view('files', { home: 'left' }),
     view('outline', { home: 'left' }),
@@ -364,7 +365,7 @@ describe('a hold and what is kept', () => {
   });
 
   it('a reset of the default layout shows what a hold hid of it', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.registerViews([view('files', { home: 'left' }), view('notes')]);
     s.resetLayout();
     s.hold('tour', (l) => setHidden(l, 'files', true));

@@ -47,9 +47,10 @@ export function placementLabel(shell: ShellModel, row: PlacementRow): string {
 
 /**
  * The placements of `ref` as menu rows (the person's): the one it has checked, a refused one greyed with its reason
- * (`StagePlacements.refusal`), Off after a separator; each a `place` of the person's (one undo step).
+ * (`StagePlacements.refusal`), none in a shell without placements; Off after a separator; each a `place` of the person's (one undo step).
  */
 export function placementRows(shell: ShellModel, ref: ViewRef, rows = PlacementRows): MenuItem[] {
+  if (!shell.hasPart('placements')) return [];
   const now = shell.placements.placed(ref);
   return rows.map((r) => ({
     id: `place:${r.id}`,

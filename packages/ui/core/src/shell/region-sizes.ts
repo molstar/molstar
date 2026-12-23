@@ -7,7 +7,6 @@
 import { eachColumn } from './crowded.js';
 import type { GroupShows } from './free-rect.js';
 import {
-  clampRect,
   findView,
   type GroupNode,
   gridPeers,
@@ -18,12 +17,10 @@ import {
   MinMainSize,
   MinPaneSize,
   RailWidth,
-  type Rect,
   resizeNode,
   type ShellLayout,
   type SplitNode,
   setSizes,
-  setWindowRect,
   type ViewRef,
   mainNode,
 } from './layout.js';
@@ -55,33 +52,6 @@ export function followPane(ix: LayoutIndex, pane: string, maximized: boolean, re
   const shown = ix.views.get(reveal);
   if (!shown || shown.window || !ix.regionGroups.has(shown.group.id)) return next;
   return shown.group.id === group ? next : undefined;
-}
-
-/**
- * The windows as a layout write leaves them (shell §2): each at least its views' least size (`minSize`), inside the
- * main area when it is measured. The same layout when every window is.
- */
-export function fitWindows(
-  l: ShellLayout,
-  area: Area,
-  minSizeOf: (ref: ViewRef) => { readonly width: number; readonly height: number } | undefined,
-): ShellLayout {
-  let next = l;
-  for (const w of l.windows) {
-    let { width, height } = w.rect;
-    for (const v of w.group.views) {
-      const min = minSizeOf(v);
-      if (min) {
-        width = Math.max(width, min.width);
-        height = Math.max(height, min.height);
-      }
-    }
-    let r: Rect = width === w.rect.width && height === w.rect.height ? w.rect : { ...w.rect, width, height };
-    if (area.width && area.height) r = clampRect(r, area);
-    const same = r.x === w.rect.x && r.y === w.rect.y && r.width === w.rect.width && r.height === w.rect.height;
-    if (!same) next = setWindowRect(next, w.group.id, r);
-  }
-  return next;
 }
 
 /** How many panes of the main area's region show (the content and the groups with a view that shows), up to `max`. */

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Refusal } from './move-rules.js';
 import type { Home, Side } from './layout-types.js';
 
 /**
@@ -131,6 +132,8 @@ export interface ShellLabels {
   readonly cannotMove: (title: string) => string;
   readonly standsAlone: (title: string) => string;
   readonly layoutLocked: string;
+  /** What an app is without (shell §2.2), said to who asked for it: a part's id. */
+  readonly noPart: (part: string) => string;
   /** Why the person's close is refused (`ShellViewDef.removable: false`). */
   readonly cannotRemove: (title: string) => string;
   // The commands (`shellCommands`): titles, then what they say back
@@ -213,6 +216,13 @@ export interface ShellLabels {
 }
 
 /** The shell's words in English (shell §6). */
+/** A part in words (shell §2.2), where its id is not one. */
+const PartWords: Readonly<Record<string, string>> = {
+  layers: 'cards',
+  placements: 'places for a view over its main area',
+  compact: 'compact mode',
+};
+
 export const DefaultShellLabels: ShellLabels = {
   workspace: 'Workspace',
   workspaceRole: 'workspace',
@@ -295,6 +305,7 @@ export const DefaultShellLabels: ShellLabels = {
   cannotMove: (title) => `${title} cannot go there`,
   standsAlone: (title) => `${title} keeps a group of its own`,
   layoutLocked: 'The layout is locked',
+  noPart: (part) => `This app has no ${PartWords[part] ?? part}`,
   cannotRemove: (title) => `${title} cannot be removed`,
   commandCategory: 'View',
   expandTitle: 'Expand the main area',
@@ -360,3 +371,21 @@ export const DefaultShellLabels: ShellLabels = {
   // a band's header (shell §2.1, A band's header)
   bandsAt: (edge) => `Bands at the ${edge}`,
 };
+
+/** A refusal's reason in the shell's words, `title` the view it is about; none for one that has none (`Refusal`). */
+export function refusalWords(t: ShellLabels, r: Refusal, title: string): string | undefined {
+  switch (r.refused) {
+    case 'layoutLocked':
+      return t.layoutLocked;
+    case 'cannotMove':
+      return t.cannotMove(title);
+    case 'standsAlone':
+      return t.standsAlone(title);
+    case 'cannotRemove':
+      return t.cannotRemove(title);
+    case 'noPart':
+      return t.noPart(r.part ?? '');
+    default:
+      return undefined;
+  }
+}
