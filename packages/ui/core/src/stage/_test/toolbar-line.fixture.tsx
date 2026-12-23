@@ -56,10 +56,10 @@ const toolbarLine = {
   },
   blocks(id: string): DrawnBlock[] {
     const root = document.querySelector<HTMLElement>(`#${id} [data-line-stage]`)!;
-    return blocksIn(root, (el) => el.closest<HTMLElement>('[data-line-segment]')?.dataset.lineSegment);
+    return blocksIn(root, (el) => el.closest<HTMLElement>('[data-line-block]')?.dataset.lineBlock);
   },
   buttons(id: string): LineButton[] {
-    const root = document.querySelector<HTMLElement>(`#${id} [data-msui-toolbar-line]`)!;
+    const root = document.querySelector<HTMLElement>(`#${id} [data-msui-item-line]`)!;
     const o = root.getBoundingClientRect();
     return [...root.querySelectorAll('button')]
       .filter((b) => b.getBoundingClientRect().width > 0)

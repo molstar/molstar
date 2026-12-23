@@ -94,7 +94,7 @@ function HandleStage(props: { shell: ShellModel }) {
     <Stage
       model={model}
       canvas={<Scene shell={shell} />}
-      toolbar={<ToolbarLine stage={model} view={view} />}
+      toolbar={<ToolbarLine stage={model} items={view} />}
       status={<span data-stage-status="">Drag a grip or a chip onto the content</span>}
       insets={shell.stageInsets}
       onStageChrome={(c) => shell.setStageChrome(c)}

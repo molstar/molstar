@@ -214,6 +214,11 @@
       "types": "./lib/components/hover-label/hover-label.d.ts",
       "import": "./lib/components/hover-label/hover-label.js"
     },
+    "./components/item-line/item-line": {
+      "molstar-src": "./src/components/item-line/item-line.tsx",
+      "types": "./lib/components/item-line/item-line.d.ts",
+      "import": "./lib/components/item-line/item-line.js"
+    },
     "./components/legend/color-legend": {
       "molstar-src": "./src/components/legend/color-legend.tsx",
       "types": "./lib/components/legend/color-legend.d.ts",
@@ -414,7 +419,6 @@
       "types": "./lib/history/history-view.d.ts",
       "import": "./lib/history/history-view.js"
     },
-    "./log/log-entry": null,
     "./log/log-view": {
       "molstar-src": "./src/log/log-view.tsx",
       "types": "./lib/log/log-view.d.ts",
@@ -464,11 +468,6 @@
       "molstar-src": "./src/stage/toolbar-line.tsx",
       "types": "./lib/stage/toolbar-line.d.ts",
       "import": "./lib/stage/toolbar-line.js"
-    },
-    "./stage/toolbar-line-subject": {
-      "molstar-src": "./src/stage/toolbar-line-subject.tsx",
-      "types": "./lib/stage/toolbar-line-subject.d.ts",
-      "import": "./lib/stage/toolbar-line-subject.js"
     },
     "./status/selection-bar": {
       "molstar-src": "./src/status/selection-bar.tsx",
@@ -536,6 +535,8 @@
     "./components/hover-label/_test/*": null,
     "./components/icon/_stories/*": null,
     "./components/icon/_test/*": null,
+    "./components/item-line/_stories/*": null,
+    "./components/item-line/_test/*": null,
     "./components/legend/_stories/*": null,
     "./components/legend/_test/*": null,
     "./components/markdown/_stories/*": null,
@@ -602,6 +603,7 @@
     "./keys/_test/*": null,
     "./log/_stories/*": null,
     "./log/_test/*": null,
+    "./log/log-entry": null,
     "./picture/_test/*": null,
     "./react/_test/*": null,
     "./shell/_stories/*": null,

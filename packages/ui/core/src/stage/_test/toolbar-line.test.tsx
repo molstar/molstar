@@ -18,10 +18,13 @@ import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { ToolbarLineDemo, WidthStep } from '../_stories/toolbar-line.js';
 import { Stage, type StageTool } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { ToolbarLine, type ToolbarLineOption, type ToolbarLineProps, type ToolbarLineTool } from '../toolbar-line.js';
+import { DrawingLine, type DrawingLineProps, type Field, type Tool } from '../_stories/drawing-line.js';
 import { hover } from '../../testing/gestures.js';
 
-const lineCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/toolbar-line.module.css.ts'), 'utf8');
+const lineCss = readFileSync(
+  path.resolve(import.meta.dirname, '../../components/item-line/_generated/item-line.module.css.ts'),
+  'utf8',
+);
 const stageCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
 
 // The toolbar line (stage §3.2) in a stage's `toolbar` slot: its segments in order (tools, options, chip, view), an
@@ -39,13 +42,13 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const lineTools: readonly ToolbarLineTool[] = [
+const lineTools: readonly Tool[] = [
   { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
   { id: 'pen', icon: 'pencil', label: 'Pen' },
   { id: 'text', icon: 'text-cursor-input', label: 'Text', reason: 'Pick a shape to write on first' },
 ];
 
-const lineOptions = (widths: readonly number[] = [92, 100, 116]): ToolbarLineOption[] =>
+const lineOptions = (widths: readonly number[] = [92, 100, 116]): Field[] =>
   widths.map((width, i) => ({
     id: `f${i}`,
     width,
@@ -58,12 +61,12 @@ const lineView = (): ToolbarItem[] => [
   { id: 'fit', icon: 'maximize', label: 'Zoom to fit', run: () => {} },
 ];
 
-function mount(props: Omit<ToolbarLineProps, 'stage'>, model = new StageModel({ empty: false })) {
+function mount(props: Omit<DrawingLineProps, 'stage'>, model = new StageModel({ empty: false })) {
   const container = document.createElement('div');
   document.body.append(container);
   disposers.push(
     render(
-      () => <Stage model={model} canvas={<div />} toolbar={<ToolbarLine stage={model} {...props} />} />,
+      () => <Stage model={model} canvas={<div />} toolbar={<DrawingLine stage={model} {...props} />} />,
       container,
     ),
   );
@@ -71,7 +74,7 @@ function mount(props: Omit<ToolbarLineProps, 'stage'>, model = new StageModel({ 
   flush();
   const slot = container.querySelector<HTMLElement>('[data-msui-stage-toolbar]')!;
   const segments = () =>
-    [...slot.querySelectorAll<HTMLElement>('[data-line-segment]:not([hidden])')].map((s) => s.dataset.lineSegment);
+    [...slot.querySelectorAll<HTMLElement>('[data-line-block]:not([hidden])')].map((s) => s.dataset.lineBlock);
   return { container, slot, segments, model };
 }
 
@@ -91,7 +94,7 @@ describe('ToolbarLine', () => {
     const view = new State<readonly ToolbarItem[]>([]);
     const { segments } = mount({
       tools: lineTools,
-      options: lineOptions(),
+      fields: lineOptions(),
       view,
       chip: { tool, onDone: () => {} },
     });
@@ -106,7 +109,7 @@ describe('ToolbarLine', () => {
     const tool = new State<string | undefined>('select');
     const onTool = vi.fn((id: string) => tool.set(id));
     const { slot } = mount({ tools: lineTools, tool, onTool });
-    const group = slot.querySelector('[data-line-segment="tools"] [role="toolbar"]')!;
+    const group = slot.querySelector('[data-line-block="tools"] [role="toolbar"]')!;
     expect(group.getAttribute('aria-label')).toBe('Tools');
     expect(named(group, 'Select')!.getAttribute('aria-pressed')).toBe('true');
     expect(named(group, 'Pen')!.getAttribute('aria-pressed')).toBe('false');
@@ -124,35 +127,37 @@ describe('ToolbarLine', () => {
   });
 
   it('the options are fields at their declared widths; the view is the toolbar items at the end', () => {
-    const { slot } = mount({ options: lineOptions([92, 100]), view: lineView() });
-    const fields = [...slot.querySelectorAll<HTMLElement>('[data-field]')];
+    const { slot } = mount({ fields: lineOptions([92, 100]), view: lineView() });
+    const fields = [...slot.querySelectorAll<HTMLElement>('[data-line-item]:not([hidden])')];
     expect(fields.map((f) => f.style.width)).toEqual(['92px', '100px']);
     expect(fields[0].textContent).toBe('Field 0');
-    const view = slot.querySelector('[data-line-segment="view"]')!;
+    const view = slot.querySelector('[data-line-block="view"]')!;
     expect(named(view, 'Grid')!.getAttribute('aria-pressed')).toBe('true');
     expect(named(view, 'Zoom to fit')).toBeTruthy();
-    expect(/\.msui-stage-toolbar-line-view \{[^}]*margin-left: auto/.test(lineCss)).toBe(true);
+    expect(/\[data-end\] \{\s*margin-left: auto/.test(lineCss)).toBe(true);
   });
 
   it('the chip on the line while a tool is on: in the line, one line, never cut', () => {
     const tool = new State<StageTool | undefined>({ title: 'Pen', hint: 'Drag to draw a line' });
     const onDone = vi.fn();
     const { slot } = mount({ tools: lineTools, chip: { tool, onDone } });
-    const chip = slot.querySelector<HTMLElement>('[data-line-segment="chip"] [data-tool-chip]')!;
+    const chip = slot.querySelector<HTMLElement>('[data-line-block="chip"] [data-tool-chip]')!;
     expect(chip.dataset.placement).toBe('line');
     expect(chip.textContent).toContain('Drag to draw a line');
-    expect(/\.msui-stage-toolbar-line-chip[^{]*\{[^}]*flex: none/.test(lineCss)).toBe(true);
+    expect(/-item-line-item \{[^}]*flex: none/.test(lineCss)).toBe(true);
     expect(stageCss).toMatch(/\.msui-stage-hint\[data-placement="line"\] \{[^}]*position: relative/);
     expect(stageCss).toMatch(/\.msui-stage-hint\[data-placement="line"\] \{[^}]*white-space: nowrap/);
     tool.set(undefined);
     flush();
-    expect(slot.querySelector('[data-line-segment="chip"]')).toBeNull();
+    expect(slot.querySelector('[data-line-block="chip"]')).toBeNull();
   });
 
   it('is the line’s height: 36 px (`--msui-stage-line`), its buttons 28 so a raised block fills it', () => {
     expect(stageCss).toMatch(/--msui-stage-line: calc\(9 \* var\(--msui-unit\)\)/);
-    expect(lineCss).toMatch(/\[data-toolbar-button\] \{\s*--msui-header: calc\(7 \* var\(--msui-unit\)\)/);
-    expect(lineCss).toMatch(/\.msui-stage-toolbar-line-line \{[^}]*height: 100%/);
+    expect(lineCss).toMatch(
+      /\[data-toolbar-button\] \{\s*--msui-header: var\(--msui-line-button, calc\(7 \* var\(--msui-unit\)\)\)/,
+    );
+    expect(lineCss).toMatch(/-item-line-line \{[^}]*height: 100%/);
   });
 });
 
@@ -186,20 +191,21 @@ describe('the three fits', () => {
       tools: lineTools,
       tool,
       onTool: (id) => tool.set(id),
-      options: five(),
+      fields: five(),
       view: lineView(),
       width,
       ...(viewMenuBelow === undefined ? {} : { viewMenuBelow }),
     });
     return { ...view, width, tool };
   };
-  const fields = (slot: HTMLElement) => slot.querySelectorAll('[data-field]').length;
+  const fields = (slot: HTMLElement) =>
+    slot.querySelectorAll('[data-line-block="options"] [data-line-item]:not([hidden])').length;
 
   it('full: every segment, every field the room allows, the view as its buttons', () => {
     const { slot, segments } = setup(1400);
     expect(segments()).toEqual(['tools', 'options', 'view']);
     expect(fields(slot)).toBe(5);
-    expect(named(slot.querySelector('[data-line-segment="view"]')!, 'Grid')).toBeTruthy();
+    expect(named(slot.querySelector('[data-line-block="view"]')!, 'Grid')).toBeTruthy();
   });
 
   it('the options shrink first: the rest under their ⋯, its menu the fields left out', () => {
@@ -210,7 +216,7 @@ describe('the three fits', () => {
     expect(shown).toBeGreaterThan(0);
     expect(shown).toBeLessThan(5);
     // still full: the view keeps its buttons
-    expect(named(slot.querySelector('[data-line-segment="view"]')!, 'Grid')).toBeTruthy();
+    expect(named(slot.querySelector('[data-line-block="view"]')!, 'Grid')).toBeTruthy();
     press(named(slot, `${5 - shown} more options`)!);
     expect(menuRows()).toEqual(Array.from({ length: 5 - shown }, (_, i) => `Field ${shown + i}`));
   });
@@ -219,8 +225,8 @@ describe('the three fits', () => {
     const { slot, width } = setup(1400);
     width.set(799);
     flush();
-    const view = slot.querySelector('[data-line-segment="view"]')!;
-    expect(view.querySelectorAll(':not([hidden]) > [role="toolbar"] button')).toHaveLength(1);
+    const view = slot.querySelector('[data-line-block="view"]')!;
+    expect([...view.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'))).toHaveLength(1);
     press(named(view, 'View')!);
     expect(menuRows()).toEqual(['Grid', 'Zoom to fit']);
     expect(menuRow('Grid').getAttribute('aria-checked')).toBe('true');
@@ -230,8 +236,8 @@ describe('the three fits', () => {
     const { slot, model, tool } = setup(1400);
     model.setSize(400, 300);
     flush();
-    expect(slot.querySelector<HTMLElement>('[data-line-segment="tools"]')!.hidden).toBe(true);
-    const one = slot.querySelector<HTMLElement>('[data-line-segment="one"]')!;
+    expect(slot.querySelector<HTMLElement>('[data-line-block="tools"]')!.hidden).toBe(true);
+    const one = slot.querySelector<HTMLElement>('[data-line-block="menu"]')!;
     expect(one.hidden).toBe(false);
     const button = named(one, 'Tools and options')!;
     let pen = '';
@@ -266,7 +272,7 @@ describe('the three fits', () => {
     const chip = new State<StageTool | undefined>({ title: 'Pen', hint: 'Drag to draw a line' });
     const { slot, model } = mount({
       tools: lineTools,
-      options: five(),
+      fields: five(),
       view: lineView(),
       width,
       chip: { tool: chip, onDone: () => {} },
@@ -274,11 +280,11 @@ describe('the three fits', () => {
     for (const w of [1400, 820, 700]) {
       width.set(w);
       flush();
-      expect(slot.querySelector('[data-line-segment="chip"] [data-tool-chip]'), String(w)).not.toBeNull();
+      expect(slot.querySelector('[data-line-block="chip"] [data-tool-chip]'), String(w)).not.toBeNull();
     }
     model.setSize(400, 300);
     flush();
-    expect(slot.querySelector('[data-line-segment="chip"] [data-tool-chip]')).not.toBeNull();
+    expect(slot.querySelector('[data-line-block="chip"] [data-tool-chip]')).not.toBeNull();
   });
 });
 
@@ -294,8 +300,8 @@ describe('the narrow line’s menus (500 px): rows that can run read as enabled'
     document.body.append(container);
     disposers.push(render(() => <ToolbarLineDemo width={500} />, container));
     flush();
-    const line = container.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
-    expect(line.dataset.fit).toBe('view-menu');
+    const line = container.querySelector<HTMLElement>('[data-msui-item-line]')!;
+    expect(line.dataset.fit).toBe('menus');
     press(named(line, 'View')!);
     expect(menuRows()).toEqual(['Grid', 'Snap', 'Zoom to fit']);
     for (const r of ['Grid', 'Snap', 'Zoom to fit']) expect(menuRow(r).getAttribute('aria-disabled'), r).toBeNull();
@@ -327,10 +333,10 @@ describe('the narrow line’s menus (500 px): rows that can run read as enabled'
 
 describe('the line is never marked as cut', () => {
   it('a pointer over the line marks neither the line nor its segments `data-tip-overflow` (it fits, it never cuts)', () => {
-    const { slot } = mount({ tools: lineTools, options: lineOptions() });
+    const { slot } = mount({ tools: lineTools, fields: lineOptions() });
     const pen = named(slot, 'Pen')!;
     pen.dispatchEvent(new Event('pointerover', { bubbles: true }));
-    slot.querySelector('[data-field]')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    slot.querySelector('[data-line-item]:not([hidden])')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
     expect(slot.querySelectorAll('[data-tip-overflow]')).toHaveLength(0);
   });
 });
@@ -341,42 +347,45 @@ describe('the focus across fits', () => {
     return !!a && a !== document.body && a.isConnected && !a.closest('[hidden]');
   };
 
-  it('a focused tool stays the same button from full to the View menu, and goes to the one menu at compact', () => {
+  it('a focused tool stays the same button from full to the View menu, and goes to the one menu at compact', async () => {
     const width = new State(1400);
-    const { slot, model } = mount({ tools: lineTools, options: lineOptions(), view: lineView(), width });
-    const pen = named(slot.querySelector('[data-line-segment="tools"]')!, 'Pen')!;
+    const { slot, model } = mount({ tools: lineTools, fields: lineOptions(), view: lineView(), width });
+    const pen = named(slot.querySelector('[data-line-block="tools"]')!, 'Pen')!;
     pen.focus();
     width.set(799);
     flush();
-    expect(slot.querySelector('[data-msui-toolbar-line]')!.getAttribute('data-fit')).toBe('view-menu');
+    expect(slot.querySelector('[data-msui-item-line]')!.getAttribute('data-fit')).toBe('menus');
     expect(document.activeElement).toBe(pen);
     model.setSize(400, 300);
     flush();
+    await Promise.resolve();
     expect(visibleFocus()).toBe(true);
-    expect(document.activeElement).toBe(named(slot.querySelector('[data-line-segment="one"]')!, 'Tools and options'));
+    expect(document.activeElement).toBe(named(slot.querySelector('[data-line-block="menu"]')!, 'Tools and options'));
     model.setSize(1400, 600);
     flush();
+    await Promise.resolve();
     expect(visibleFocus()).toBe(true);
-    expect(slot.querySelector('[data-line-segment="tools"]')!.contains(document.activeElement)).toBe(true);
+    expect(slot.querySelector('[data-line-block="tools"]')!.contains(document.activeElement)).toBe(true);
   });
 
-  it('a focused view button hands the focus to the View menu; the ⋯ keeps it as its count changes', () => {
+  it('a focused view button hands the focus to the View menu; the ⋯ keeps it as its count changes', async () => {
     const width = new State(1400);
     const { slot } = mount({
       tools: lineTools,
-      options: lineOptions([92, 100, 116, 104, 92]),
+      fields: lineOptions([92, 100, 116, 104, 92]),
       view: lineView(),
       width,
       viewMenuBelow: 600,
     });
-    named(slot.querySelector('[data-line-segment="view"]')!, 'Grid')!.focus();
+    named(slot.querySelector('[data-line-block="view"]')!, 'Grid')!.focus();
     width.set(599);
     flush();
+    await Promise.resolve();
     expect(visibleFocus()).toBe(true);
-    expect(document.activeElement).toBe(named(slot.querySelector('[data-fit-part="view-menu"]')!, 'View'));
+    expect(document.activeElement).toBe(named(slot.querySelector('[data-line-menu="view"]')!, 'View'));
     width.set(640);
     flush();
-    const more = [...slot.querySelectorAll<HTMLElement>('[data-line-segment="options"] button')].find((b) =>
+    const more = [...slot.querySelectorAll<HTMLElement>('[data-line-block="options"] button')].find((b) =>
       b.getAttribute('aria-label')?.endsWith('more options'),
     )!;
     more.focus();
@@ -403,10 +412,10 @@ describe('the free rectangle', () => {
             canvas={<div />}
             insets={insets}
             toolbar={
-              <ToolbarLine
+              <DrawingLine
                 stage={model}
                 tools={lineTools}
-                options={lineOptions([92, 100, 116, 104, 92])}
+                fields={lineOptions([92, 100, 116, 104, 92])}
                 view={lineView()}
                 width={free}
               />
@@ -419,7 +428,7 @@ describe('the free rectangle', () => {
     disposers.push(() => model.dispose());
     flush();
     const root = container.querySelector<HTMLElement>('[data-msui-stage]')!;
-    const line = () => root.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
+    const line = () => root.querySelector<HTMLElement>('[data-msui-item-line]')!;
     // the slot keeps `--msui-stage-edge` in from the insets (its rule: stage-slots.test)
     expect(root.style.getPropertyValue('--msui-stage-inset-left')).toBe('220px');
     expect(line().dataset.fit).toBe('full');
@@ -433,7 +442,7 @@ describe('the free rectangle', () => {
     insets.set({ left: 340 });
     free.set(1120 - 340);
     flush();
-    expect(line().dataset.fit).toBe('view-menu');
+    expect(line().dataset.fit).toBe('menus');
   });
 });
 
@@ -443,7 +452,7 @@ describe('the ToolbarLine story', () => {
     document.body.append(container);
     disposers.push(render(() => <ToolbarLineDemo width={1040} />, container));
     flush();
-    const line = () => container.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
+    const line = () => container.querySelector<HTMLElement>('[data-msui-item-line]')!;
     const chipToggle = [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Chip')!;
     // a key's command runs in the manager's queue: each press waited on
     const key = async (k: string, times: number) => {
@@ -457,7 +466,7 @@ describe('the ToolbarLine story', () => {
     };
     expect(line().dataset.fit).toBe('full');
     await key('[', Math.ceil((1040 - 799) / WidthStep));
-    expect(line().dataset.fit).toBe('view-menu');
+    expect(line().dataset.fit).toBe('menus');
     await key('[', Math.ceil((1040 - 479) / WidthStep) - Math.ceil((1040 - 799) / WidthStep));
     expect(line().dataset.fit).toBe('one-menu');
     await key(']', 20);
@@ -470,7 +479,7 @@ describe('the ToolbarLine story', () => {
     disposers.push(render(() => <ToolbarLineDemo width={1040} />, container));
     flush();
     const chip = () => container.querySelector('[data-tool-chip]');
-    const pressed = () => container.querySelector('[data-line-segment="tools"] [aria-pressed="true"]');
+    const pressed = () => container.querySelector('[data-line-block="tools"] [aria-pressed="true"]');
     expect(chip()?.querySelector('kbd')?.textContent).toBe('Esc');
     expect(pressed()?.getAttribute('aria-label') ?? pressed()?.getAttribute('data-tip')).toBe('Pen');
     // a click on the scene focuses its box (a focusable group), so the key reaches the story's keymap

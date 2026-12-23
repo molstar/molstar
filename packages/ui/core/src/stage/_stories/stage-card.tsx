@@ -23,7 +23,7 @@ import { FloatingCard } from '../../components/card/floating-card.js';
 import { staysWhileIdle } from '../stage-idle.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
-import { ToolbarLine } from '../toolbar-line.js';
+import { DrawingLine } from './drawing-line.js';
 import { DemoCanvas, demoGroups } from './demo.js';
 
 // A captioned walk over a stage (stage §2, The card): the card under the line and a deck, for its story and its browser
@@ -136,7 +136,7 @@ export function StageCardDemo(props: StageCardDemoProps) {
           canvasLabel="Drawing"
           canvasRole="canvas"
           toolbar={
-            <ToolbarLine
+            <DrawingLine
               stage={stage}
               tools={[
                 { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },

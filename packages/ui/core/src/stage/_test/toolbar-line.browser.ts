@@ -65,7 +65,7 @@ describe('the toolbar line in Chromium', () => {
 
   it('a menu opens under its tool; its choice changes the badge, and the tool after it stays', async () => {
     const before = await buttons('path');
-    await page.hover('#path [data-line-segment="tools"] button');
+    await page.hover('#path [data-line-block="tools"] button');
     await page.click('#path [role="menuitemradio"]:has-text("Group")');
     const after = await buttons('path');
     expect(after[0].name).toBe('Select: group');

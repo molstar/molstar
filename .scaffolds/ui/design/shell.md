@@ -142,44 +142,28 @@ it. An app keeps its content, its tools, its views, its words and where it store
 
 - **One line over the main area** (`ToolbarLine`, `stage/`), in the stage's `toolbar` slot (D6): 36 px
   (`--msui-stage-line`), `--msui-stage-edge` in from the free rectangle's top, left and right edges, so it follows the
-  parts as they fold. Its segments in one order: the **chip** (a state the app sets: a word and Done, the existing
-  `ToolChip`'s pill, never cut), the **tool** segment (the app's tools as a toggle group, the active one pressed, one
-  that cannot run greyed with its reason), the **options** segment (the active tool's fields, or the app's options
-  when no tool is active), and the **view** segment at the end (buttons, menus or both).
-- **Items yield by priority, never a second line** (`lineFit`, pure, over measured widths): each item of the line has a
-  `priority` (a number, higher yields later) and a ladder of `forms`: `full` (icon and words, or a field at its width),
-  `icon` (icon only, its words the tip), `menu` (a row of its segment's ⋯ or of the line's one menu). While the line
-  does not fit, the item with the lowest priority that has a next form takes it; ties go to the later item. The
-  segments stay the line's order and grouping. The defaults keep the line's order without priorities: option fields
-  (10) under ⋯ first, view items (20) to `icon` then to the View menu (`viewMenuBelow` still sends the view items
-  that carry no priority of their own to its menu below its width; with priorities the fit alone decides), tools (30) to one menu; the chip never yields. Widths are the items' own, each form measured once
-  and kept, read once a layout write or a resize, never a frame. Why by item: an app keeps its most used items longest
-  at every width, across segments (the ribbon's group reduction).
-- **An activity after the tools** (`ToolbarLine.activity?: LineActivity`): one item the app owns, drawn after the tool
-  segment only while it holds something (`when`, a state), its width taken from the subject, so the tools and the view
-  keep the line's edges as it comes and goes. It never yields but to its `narrow` form (its icons), a step of the fit
-  at its priority (default 40, after the tools fold). Why after the tools: it is what a tool left the person in, read
-  beside it; before them, the tools would move as it comes and goes.
-- **Tool groups** (`tools` takes groups `{ id, label, tools }`): drawn with the toolbar's separators; folded to one
-  menu, the groups are its sections.
-- **The subject** (`ToolbarLine.subject?: LineSubject`): one item at the start of the options segment, with a
-  `minWidth` (default 120 px) and no maximum: it takes the width the other items' current forms leave. Its content is
-  the selection bar's (`count`, `label`, `focus`, `clear`, `actions`, `onMore`), both drawn by one part
-  (`SelectionSummary`, `status/`) that has no surface of its own and takes its host's button size
-  (`--msui-button-height`: the line's 28 px, the bar's 24 px) and type (`size`: the line's `sm`, the bar's `md`). Inside, the bar's fit: actions drop their words, then the
-  label cuts in the middle keeping its head and the count; its priority (default 25) decides when it falls to
-  `minWidth`, then to its `icon` form (the count a badge on one button, its menu the actions).
+  parts as they fold. It is a line of items (`ItemLine`, `components/item-line/`): one list of actions and content, each
+  item telling its block (a shared surface), its group, its priority and its forms. Why one list: named segments (tools,
+  options, view) are one app's layout; what a view's head or another app holds has other names and the same rule.
+- **Items yield by priority, never a second line** (`lineFit`, pure, over told or once measured widths): each item has a
+  ladder of `forms`: `full` (icon and words, or content at its width), `min` (content at its least), `icon` (its words the
+  tip), `menu` (a row of its block's menu, or of the line's one menu). While the line does not fit, the item with the
+  lowest priority that has a next form takes it; ties go to the later item. Items of one set fold `together`. Why by item:
+  an app keeps its most used items longest at every width, across blocks (the ribbon's group reduction).
+- **The selection as an item** (`subjectItem`), with a `minWidth` (default 120 px) and no maximum: it takes the width the
+  other items' forms leave. Its content is the selection bar's (`count`, `label`, `focus`, `clear`, `actions`, `onMore`),
+  both drawn by one part (`SelectionSummary`, `status/`) that has no surface of its own and takes its host's button size
+  (`--msui-button-height`: the line's 28 px, the bar's 24 px) and type (`size`: the line's `sm`, the bar's `md`). Inside,
+  the bar's fit: actions drop their words, then the label cuts in the middle keeping its head and the count; then its
+  `icon` form (the count beside one button's icon, its menu the actions).
 - **A middle cut** (`CutMiddle`, `components/cut-text/cut-middle.tsx`; the end cut is the styles' alone, styles › 10)
   is measured by `measureText(text, token)` (`styles/measure.ts`: one canvas 2D context, widths cached per
   token and string, at most 2,000 entries; headless, a per-token average advance), the longest head and tail that fit
   around "…", the head kept whole up to `keep` characters, a 2 px slack; the whole text in the tip (styles › 10's cut
   text). Why measured: CSS has no middle cut; a long name keeps both its ends (window titles, breadcrumbs).
-- **Compact keeps four**: under `StageModel.compact`, the items with `keep: 'compact'` stay (by default the activity
-  narrow, the active tool, the subject in its icon form with its ⋯) and the rest go to the view's one menu; with
-  neither activity nor subject, the line is one menu whose face is the active tool's icon (the tools as a choice, then
-  the options, then the view rows).
-- **Idle hide** (`idleHideMs`, default off): with no pointer move or key over the stage for that long, the segments
-  fade and take no pointer; `:focus-within` and any move bring them back. Off under reduced motion's fade (they show).
+- **Compact keeps what the person is doing**: under `StageModel.compact`, the items with `keep` stay in their last form on
+  the line, with the one that is on of those kept so, and the rest go to one menu; with none kept, the line is one menu
+  whose face is the icon of the tool that is on.
 - **The corner toolbar stays** (`StageToolbar`, stage › 3.2): an app picks the line, the corner, or both. Why: an app
   with a handful of view actions keeps a pill in its corner; one with tools and their options needs the line.
 
@@ -443,10 +427,8 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `ShellOptions.sizes` | left, right 340; bottom 180 | a column's and a strip's usual size | any px |
 | `ShellOptions.bottomFold` | `rail` | every folded thing on the rail, nothing over the main area | `handle` |
 | `--msui-shell-edge` | 28 px | an icon button and its inset | not built |
-| `ToolbarLine.viewMenuBelow` | 800 px | the view segment's room beside tools and options | any px |
-| line item `priority` | fields 10, view 20, subject 25, tools 30, activity 40 | the line's order without priorities | segment order only (rejected) |
-| line item `forms` | fields `full, menu`; view `full, icon, menu`; tools `full, menu`; activity `full, narrow` | each kind's own steps | |
-| `ToolbarLine.activity` | none | | |
+| line item `priority` | 0, ties to the later item | the list's order alone decides until an app says more | per kind (one app's order) |
+| line item `forms` | an action `full, icon, menu`; content `full`, and `menu` with a row | each kind's own steps | |
 | `LineSubject.minWidth` | 120 px | a count and a few characters each side of a middle cut | any px |
 | `measureText`'s cache | 2,000 entries | a line, a breadcrumb, a legend | unbounded |
 | `placements.card` | none | the over view covers the content's share | a card at the middle or a corner; a `place` option (rejected) |
@@ -455,7 +437,6 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `placements.drop` | `window` | a drop on the content's centre as built | `stage`: In place and Over on the compass |
 | `placements.replaceKeeps` | `none` | the replace as built | `chrome` |
 | `region.size` | one number | | by side |
-| `ToolbarLine.idleHideMs` | off | a toolbar hiding by itself surprises | ms |
 | `Stage` over dim (`--msui-stage-over-dim`) | 0.6 | the content stays readable under a view over it | 0..1 |
 | `CornerStack.max` | 2 | a corner never covers the content | a state |
 | `band.mode` | the view's (default `over`) | a band reads with the content | `push` |
@@ -501,9 +482,9 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
   (Struct\*'s `view.set-layout` and `view.show-tabs` stay its own); its sequence band (a `top` view, its kept height, its fit at
   `maxShare` 0.4, its hover relay) becomes a band at the top. Struct\* keeps `docking: 'beside'` and its corner
   pill unless the authors move it (Tensions).
-- **The line by items**: `lineFit` reads items' widths, `LineSizes` keeps the paddings; `SelectionBar` draws
-  `SelectionSummary` in its frame, its behaviour unchanged; `CutText` and `measureText` are parts of their own; a line
-  with only `tools`, `options` and `view` lays out as without priorities (a test at 13 widths). `ToolbarLine` is
+- **The line by items**: `lineFit` reads items' widths, `DefaultLineSizes` keeps the paddings; `SelectionBar` draws
+  `SelectionSummary` in its frame, its behaviour unchanged; `CutText` and `measureText` are parts of their own; a
+  drawing app's line is pinned at 13 widths. `ToolbarLine` is
   composed by the package's stories only: Struct\*'s and Seq\*'s viewers are untouched.
 - **Over, in place, the grid, strips**: `OverHost` reads `card`, `data-dimmed` only when framed; the region's
   replace has a second form; `PlaceResult` gains `folded`; `ShellLabels` gains the band header's

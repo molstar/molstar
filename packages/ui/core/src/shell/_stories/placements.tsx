@@ -139,7 +139,7 @@ function StagedScene(props: { shell: ShellModel }) {
     <Stage
       model={model}
       canvas={<Scene shell={shell} />}
-      toolbar={<ToolbarLine stage={model} view={view} />}
+      toolbar={<ToolbarLine stage={model} items={view} />}
       status={<span data-stage-status="">Ready</span>}
       insets={shell.stageInsets}
       onStageChrome={(c) => shell.setStageChrome(c)}

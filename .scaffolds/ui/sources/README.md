@@ -93,7 +93,7 @@ Line numbers are `master` at `81016e152`.
 | N39 | **The stage's bottom row keeps a share for its status and the width of its corner.** | `stage/stage.module.css:218`: three columns, `reserve` for the middle alone | partly | `slice-9` |
 | N40 | **A card at the stage's top left, under the toolbar line.** | `stage/stage.tsx`: `topRight` and the corners' stacks; no top left slot | missing | the stage's work |
 | N41 | **The toolbar hidden after a time without input**, back on any. | `stage/stage.tsx:110` (`toolbarShown`): the app's to set, no idle rule | partly | the stage's work |
-| N42 | **The toolbar line: a menu inside a tool group, a subject with nothing selected.** | `stage/toolbar-line-types.ts`: tools, options and subject; a priority an item stands | partly | the stage's work |
+| N42 | **The toolbar line: a menu inside a tool group, a subject with nothing selected.** | `components/item-line/line-types.ts`, `stage/line-items.tsx`: any item, tools and subject among them; a priority an item stands | partly | the stage's work |
 | N43 | **Several stages in the main area as a grid**, a label each. | `shell/_spec/README.md`, section 2.1: the region splits and grids panes; whether that is enough is read first | partly | the stage's work |
 | N44 | **A tool that claims drags and clicks, with modes, as a shared contract.** | `packages/struct/plugin/src/features/tools/tool.ts`: one app's, by clicks | missing | the stage's work |
 | N45 | **`reorder` along a horizontal axis.** | `components/reorder/drag-to-reorder.ts`: rows, one under another | missing | the stage's work |

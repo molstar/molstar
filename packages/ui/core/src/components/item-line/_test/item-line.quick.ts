@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The quick allocation tier (`test:perf`) of the toolbar line (stage §3.2): a pointer frame over the stage (the hover
+// The quick allocation tier (`test:perf`) of a line of items (item-line §2): a pointer frame over the stage (the hover
 // label's move and the frame that places it, and the stage's idle view hearing the move) allocates nothing warm, and the
 // line does not refit: its fit is measured once a write or a resize, never per frame; a resize refits and allocates
 // nothing while the items keep their forms. The label and its layer are stand-ins.
@@ -12,11 +12,12 @@
 import { quickCase } from '@molstar/test-harness/quick';
 import { State } from '@molstar/core/reactive';
 import { expect, it } from 'vitest';
-import { createRoot, DomHost } from '../../dom/index.js';
-import { type FollowedLabel, type FollowedLayer, HoverFollower } from '../../components/hover-label/hover-label.js';
-import { idleChrome } from '../stage-idle.js';
-import { StageModel } from '../stage-model.js';
-import { plainItems, ToolbarLineModel } from '../toolbar-line-model.js';
+import { createRoot, DomHost } from '../../../dom/index.js';
+import { type FollowedLabel, type FollowedLayer, HoverFollower } from '../../hover-label/hover-label.js';
+import { idleChrome } from '../../../stage/stage-idle.js';
+import { StageModel } from '../../../stage/stage-model.js';
+import { LineModel } from '../line-fit.js';
+import { plainItems } from './fit-lines.js';
 
 let tick: ((t: number) => void) | undefined;
 DomHost.requestAnimationFrame = (f) => {
@@ -57,7 +58,7 @@ const label: FollowedLabel = {
 };
 
 it('pointerFrame', ({ task }) => {
-  const line = new ToolbarLineModel({ compact: new State(false) });
+  const line = new LineModel({ compact: new State(false) });
   const stage = new StageModel({ idleMs: 60_000 });
   stage.setMayIdle(true);
   line.setItems(plainItems(4, [92, 100, 116, 104, 92], 3));
@@ -90,7 +91,7 @@ it('pointerFrame', ({ task }) => {
   const fit = line.layout.value;
   const fits = line.fits;
   let reads = 0;
-  const { r } = quickCase(task, 'toolbar line: pointerFrame', (i) => {
+  const { r } = quickCase(task, 'item line: pointerFrame', (i) => {
     follower.move(100 + (i % 1100), 100 + (i % 700), false, true);
     moved(move);
     runFrame();
@@ -109,12 +110,12 @@ it('pointerFrame', ({ task }) => {
 it('resize', ({ task }) => {
   // a splitter dragged across the line: its free width a new number each step, its items' forms the same (a fit that
   // changes copies its value out once: a layout write, not a frame)
-  const line = new ToolbarLineModel({ compact: new State(false) });
+  const line = new LineModel({ compact: new State(false) });
   line.setItems(plainItems(4, [92, 100, 116, 104, 92], 3));
   line.setFree(1100);
   const fit = line.layout.value;
   const fits = line.fits;
-  const { r } = quickCase(task, 'toolbar line: resize', (i) => {
+  const { r } = quickCase(task, 'item line: resize', (i) => {
     line.setFree(1100 + (i % 400));
   });
   expect(r.bytesPerStep).toBeLessThan(1);
