@@ -317,11 +317,7 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
     });
 
   // ended out of sight, `el` may be floated again: nothing hides it then (popover §3)
-  onCleanup(() => {
-    if (!isAway || options.away) return;
-    el.removeAttribute(Away);
-    el.style.clipPath = '';
-  });
+  if (!options.away) onCleanup(() => away(false));
   el.style.transformOrigin = '0 0';
   if (el.isConnected) el.showPopover?.();
   place();
