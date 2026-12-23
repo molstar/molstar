@@ -11,7 +11,7 @@ orchestrator.
 
 ## In progress
 
-- INPUT, `upstream/input`, `.claude/worktrees/iui-input`: written, testing.
+- INPUT, `upstream/input`, `.claude/worktrees/iui-input`: done, in review.
 - DOORS, `upstream/doors`, `.claude/worktrees/iui-doors`: done, in review.
 
 ## Next
