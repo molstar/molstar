@@ -65,7 +65,7 @@ class GlobinsEditingRoot extends UiElement<Edit> {
     const history = document.createElement('pre');
     history.style.cssText = Mono;
     const printed = document.createElement('pre');
-    printed.style.cssText = `${Mono} max-height: 320px; overflow: auto; background: var(--msui-bg-subtle); padding: var(--msui-space-3);`;
+    printed.style.cssText = `${Mono} max-height: 320px; overflow: auto; background: var(--msui-surface); padding: var(--msui-space-3);`;
     const panes = document.createElement('div');
     panes.style.cssText =
       'display: grid; gap: var(--msui-space-4); grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));';

@@ -5,6 +5,7 @@
  */
 
 import { DomHost } from '../dom/host.js';
+import { themeChanged } from './theme-change.js';
 import { installTransitions } from './transitions.js';
 
 /**
@@ -54,7 +55,7 @@ export type StyleRoot = Document | ShadowRoot;
  * Keeps a document's or a shadow root's styles in sync with the registry: sheets registered later (a lazily loaded
  * view's) reach every adopted root. Adopting a root again adds a user; `releaseStyles` takes one away, and the styles go
  * with the last. A constructed stylesheet where supported, one per document shared by all its roots; otherwise a
- * `<style>` element (in the head, or first in the shadow root).
+ * `<style>` element (in the head, or first in the shadow root). What follows the theme reads its colors again.
  */
 export function adoptStyles(root: StyleRoot = document): void {
   // The closings go with the styles (styles §7.1): any root that takes the UI's styles, by a `UiElement` or by the app,
@@ -103,6 +104,8 @@ export function adoptStyles(root: StyleRoot = document): void {
     };
   }
   roots.set(root, { users: 1, remove });
+  // a drawing already on the page read its colors before the tokens were there (styles §1.1)
+  themeChanged(doc);
 }
 
 /** Gives up one adoption of a root; with the last, its styles go. It can be adopted again. */

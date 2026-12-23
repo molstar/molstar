@@ -108,14 +108,14 @@ describe('GlassWordmark', () => {
     await Promise.resolve();
     expect(pendingFrameCallbacks()).toBeGreaterThan(0);
     frames(48);
-    // The probes read again (four logo colors and the edge), the word drawn whole once, then nothing.
-    expect(read).toHaveBeenCalledTimes(5);
+    // The colors read again (its own element's style, for the watch's scheme and for them), the word drawn whole once, then nothing.
+    expect(read).toHaveBeenCalledTimes(2);
     expect(counts.stroke).toBeGreaterThan(strokes);
     expect(pendingFrameCallbacks()).toBe(0);
     ratio.dispatchEvent(new Event('change'));
     expect(pendingFrameCallbacks()).toBeGreaterThan(0);
     frames(48);
-    expect(read).toHaveBeenCalledTimes(10);
+    expect(read).toHaveBeenCalledTimes(3);
     expect(pendingFrameCallbacks()).toBe(0);
     document.documentElement.removeAttribute('data-msui-theme');
     dispose();

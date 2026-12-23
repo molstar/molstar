@@ -274,8 +274,7 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 [data-floating] > .msui-select-list {
   max-height: min(240px, var(--msui-floating-room));
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
 }
 
 [data-floating] > .msui-select-withSearch {
@@ -289,8 +288,7 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   padding: var(--msui-space-1) var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   font-size: var(--msui-text-sm);
   display: grid;
   overflow-y: auto;

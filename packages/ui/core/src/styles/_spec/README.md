@@ -11,18 +11,50 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   a light base, white on a dark one), the step sizes and the text mixes.
 - Everything else is derived where a theme applies (`color-mix` in oklab): surfaces (`sunken`, the surface, `raised`),
   controls (`control` is raised; `hover` and `active` a step each above; `lit` its own step, `--msui-step-lit`, short of
-  `hover`), text (`text`, `muted`, `subtle`: mixed toward the base as far as they keep 4.5:1 on a surface), lines, the
-  muted accent, focus. Why: a subtree with its own theme gets consistent shades, and a host restyles by setting a few
-  tokens.
+  `hover`), text (`text`, `muted`, `subtle`: below), lines, the muted accent, focus. Why: a subtree with its own theme
+  gets consistent shades, and a host restyles by setting a few tokens.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
 - **A well on content's own color** (`--msui-surface-well`: a band of tracks over a canvas, its element's `--msui-bg`
   set to that color): the base under the text at the theme's `--msui-well-mix` (light 8 %, dark and blue 14 %, contrast
   20 %), in sRGB so it reads on any color. Why a token and the larger dark mix: the wells hardly stood apart on a dark
   canvas at light's mix (the author, 2026-12-01: "the contrast on the wells in the dark mode is really bad").
+- **Secondary text holds 4.5:1** (WCAG AA) in every theme, computed from the tokens by a test
+  (`styles/_test/contrast.test.ts`): `muted` on every fill, `subtle` on every fill but the active one, where it is
+  `muted` (a rule that paints the active fill under subtle words sets `--msui-text-subtle: var(--msui-text-muted)`).
+  Their mixes (`--msui-mix-*`) are the largest that hold, about. `prefers-contrast: more` takes 0.6 of each. Why a token
+  of the theme: a mid-tone base (blue) leaves less room than a dark or a light one. Not held to it: what cannot act now
+  (greyed on purpose) and a chevron (no text).
 - The accent is for actions and the picked item only; separation is by surface first, hairlines second.
 - Contrast: the `contrast` theme and `prefers-contrast: more` keep muted text and lines at their contrast, and give a
   surface an edge (`--msui-surface-edge`): its step from a black base does not show.
+
+### 1.1 Themes in code, and colors for a drawing
+
+- **The list** (`theme.ts`): `ThemeNames`, their `ThemeLabels`, `nextTheme`, light or dark by name (`themeKind`), the
+  theme set around an element (`themeOf`) and whether it shows light or dark (`themeKindOf`: the computed
+  `color-scheme`, so what is drawn; the name's where no CSS says one). A person's choice is kept by `themeStore(key)`
+  (`read`, `write`, `forget`, `follow`): the app gives the key, and which theme shows without a choice. Why nothing in
+  it throws: a private browser refuses storage, and a theme is never worth a broken page.
+- **Following it** (`watchTheme(el, fn)`; in a scope `onThemeChange`; `watchTokens(el, names, fn)` for a drawing, told
+  with its tokens read): one definition of when the colors around an element may have changed: a theme set on it or
+  around it, out through shadow roots; a host's own change there: a class; one of the theme's colors, a token the caller
+  names or `color-scheme`, in a `style`; any other attribute that changes the computed `color-scheme`; the system's
+  light or dark, contrast or forced colors; the UI's styles adopted after it; the element put in the page after the
+  watch began (a host mounts into an element it adds later, and out of the page no color computes). What the host must
+  say itself, by `themeChanged()`: a style sheet added, edited or swapped, and an attribute of its own that sets colors
+  and no color scheme (nothing cheap tells it from any other attribute). Why by the property's name: a shell writes its
+  layout in `style`s each frame of a drag, and none of it is color.
+- **One watcher a document**, shared by every watch in it and gone with the last; those told of one change that read
+  tokens have them read together: every text, every probe put in, every color, then the calls. Why: a page of twenty
+  canvases would be twenty document observers and, at a switch, a style pass or two for each.
+- **Colors for a drawing** (`drawing.ts`): what CSS does not paint (a canvas, an exported picture) reads tokens as
+  numbers: `readTokenColors(el, names)`, `resolveColors(el, values)` for any CSS color, `readTokens` for text (a font),
+  `readTokenValues` for both. A plain color is parsed (`color.ts`, the one parser, DOM-free); any other (`color-mix()`,
+  `light-dark()`, `oklch()`, a system color) the browser computes on probe elements inside `el`, written all, then read
+  all, not adjusted under forced colors (each would be the system's text). It is read when the theme changes and kept,
+  never per frame. Why probes and not a 1 px canvas: a canvas knows no `light-dark()` and loses the channels of a faint
+  color.
 
 ## 2. Type
 
@@ -289,9 +321,11 @@ Things that belong together visually share a column; each column is a token, so 
 
 ## 6. Shape
 
-- Radii by role: `sm` (2px) inline marks, `lg` (8px) surfaces, `md` controls and rows inside a surface. Elevation
-  (`--msui-shadow-float`, `--msui-shadow-overlay`) only for what floats; `--msui-edge` for a surface on its own color.
-  Layers: `--msui-z-*`.
+- Radii by role: `sm` (2px) inline marks, `lg` (8px) surfaces, `md` controls and rows inside a surface. Elevation only
+  for what floats, its edge and its shadow one token: `--msui-float` (a toolbar, a card, a tip), `--msui-overlay` (what
+  opens over them: a menu, a popover). The edge is inside the box: a parent that clips never cuts it. A panel whose
+  content fills it to the edge takes `--msui-edge`, outside, with the shadow alone (`--msui-shadow-float`,
+  `--msui-shadow-overlay`). Layers: `--msui-z-*`.
 - **Squircles** where the browser draws them (`@supports (corner-shape: squircle)`): `--msui-corner-shape` is `squircle`
   there, `round` elsewhere, and the reset sets it on every element of a root, so one token switches a subtree. A
   superellipse reads tighter than a circle at the same radius, so with squircles the radii grow by half (`sm` 3px, `lg`
@@ -664,12 +698,12 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   a modifier (a caption `⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`) is named by its action ("Search", "Commands": its title),
   the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's; a
   cut hint's tip says its key, the tooltip reading the hint as shown words; its ink the caption's token,
-  `--msui-text-subtle` on the rail's surface, 4.9:1 or more in every theme), so the words it shows are its name's
-  ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read, and a
-  name that held it read as keys; a voice user says the action, and hears it named so. A `Select`'s button: its name,
-  then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its label,
-  so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or hears its
-  name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
+  `--msui-text-subtle`, muted on a pressed button: 4.5:1 or more in every theme, §1), so the words it shows are its
+  name's ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read,
+  and a name that held it read as keys; a voice user says the action, and hears it named so. A `Select`'s button: its
+  name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its
+  label, so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or
+  hears its name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
   - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
     every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
     a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;

@@ -580,9 +580,7 @@
 /* As the stage's pills: its ring inside its box (never cut by a column's edge), its shadow beneath. */
 .bandButton.msui-button-button:where(:not([aria-pressed])) {
   background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
 }
 
 /* Its inner edge: a drag keeps a size, the arrows step it, a double-click fits it again; 6 px along the edge. */
@@ -889,6 +887,8 @@
   &[aria-pressed="true"] {
     background: var(--msui-control-active);
     color: var(--msui-text);
+    /* the caption: subtle text is too faint on the active fill (styles §1) */
+    --msui-text-subtle: var(--msui-text-muted);
   }
 
   &[data-captioned] {
@@ -969,9 +969,7 @@
   padding: var(--msui-space-1) var(--msui-space-1) 0;
   border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
   background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
 }
 
 /* A view's badge (shell §2, badges): a pill in the accent at its button's top right, taking no pointer. */

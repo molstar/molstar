@@ -266,10 +266,10 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   hidden (scope paused) or off screen (`IntersectionObserver`: what was to come is asked for when it is back). Reduced
   motion (followed as it changes: on, the word whole and still at once) or no 2D canvas: one still frame. Glass only:
   other fields come with their own spec.
-- **The glass reads the page only at changes**: its colors (CSS probes) and pixel ratio as it shows and again on a theme
-  switch (`onThemeChange`) or a ratio change (a `resolution` query for the ratio now), one frame drawn then; the
-  pointer's box as numbers, read as the pointer comes in and again after a scroll or a resize. A move or a frame
-  allocates nothing. Its name is `labels.mark` (`WordmarkLabels`: the word it draws).
+- **The glass reads the page only at changes**: its colors (tokens, ui styles §1.1) and pixel ratio as it shows and
+  again on a theme switch (`onThemeChange`) or a ratio change (a `resolution` query for the ratio now), one frame drawn
+  then; the pointer's box as numbers, read as the pointer comes in and again after a scroll or a resize. A move or a
+  frame allocates nothing. Its name is `labels.mark` (`WordmarkLabels`: the word it draws).
 - The logo's colors are tokens (`--struct-logo-1` … `-4`, `parts/logo/logo.css`; lighter on a dark scheme by
   `light-dark()`): the wordmark's gradient and its glass read them, and a host may set them.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the

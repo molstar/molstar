@@ -7,6 +7,8 @@
 // Text measured without a layout (styles §10, A middle cut): one 2D canvas context, widths cached per font and string
 // (the least recently used dropped first); headless, a per-size average advance.
 
+import { ThemeAttribute } from './theme.js';
+
 /** East Asian Wide and Fullwidth ranges (Hangul Jamo, CJK and its punctuation, Hangul, compatibility, fullwidth forms). */
 const Wide =
   /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
@@ -42,12 +44,12 @@ const NoRoot = {};
 let context: Pick<OffscreenCanvasRenderingContext2D, 'font' | 'measureText'> | null | undefined;
 
 /**
- * The root whose tokens `at` is drawn with: its theme root (`[data-msui-theme]`), in a shadow root without one the
+ * The root whose tokens `at` is drawn with: its theme root (`data-msui-theme`), in a shadow root without one the
  * shadow root's host (its style sheets declare the tokens on `:host`, never on the page), else the page's root.
  */
 function rootOf(at: Element | undefined): object {
   return (
-    at?.closest('[data-msui-theme]') ??
+    at?.closest(`[${ThemeAttribute}]`) ??
     (at?.getRootNode() as Partial<ShadowRoot> | undefined)?.host ??
     (typeof document === 'undefined' ? undefined : document.documentElement) ??
     NoRoot

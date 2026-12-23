@@ -26,7 +26,8 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import type { ControlsDisplay, PanelState } from './commands.js';
 import { type DomCanvasOptions, domCanvasHost } from './dom-canvas-host.js';
 import { domPorts } from './ports.js';
-import { DefaultStructViewerSpec, type StructViewerSpec, type UiTheme } from './spec.js';
+import type { ThemeName } from '@molstar/ui/styles/theme';
+import { DefaultStructViewerSpec, type StructViewerSpec } from './spec.js';
 import { createStructViewer, type StructViewer } from './viewer.js';
 
 /** v5's default state server (`PluginConfig.State.DefaultServer`): where `snapshot-id` reads a saved state. */
@@ -51,7 +52,7 @@ export interface StructHostOptions {
   readonly controls?: ControlsDisplay;
   /** v5's `layoutIsExpanded`: the canvas takes the viewer (`view.expand`). */
   readonly expanded?: boolean;
-  readonly theme?: UiTheme;
+  readonly theme?: ThemeName;
   /** The empty stage's mark (default on). */
   readonly splash?: boolean;
   /** v5's `pdbProvider`: `pdbe` (default), `rcsb`, `pdbj` (`config.data.providers.pdb`). */

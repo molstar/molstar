@@ -49,21 +49,20 @@ import {
   hoverPlacement,
   type StructViewContext,
   type StructViewerSpec,
-  type UiTheme,
-  UiThemes,
 } from './spec.js';
 import { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 import { followMessageSeconds, statusBridge } from './status.js';
-import {
-  defineViewerStyles,
-  nextTheme,
-  setTheme,
-  ThemeLabels,
-  themeKind,
-  themeState,
-  viewerStylesElement,
-} from './theme.js';
+import { defineViewerStyles, setTheme, themeState, viewerStylesElement } from './theme.js';
 import { ViewerRoot } from './root.js';
+import {
+  nextTheme,
+  ThemeAttribute,
+  themeKind,
+  ThemeLabels,
+  type ThemeName,
+  ThemeNames,
+} from '@molstar/ui/styles/theme';
+import { watchTheme } from '@molstar/ui/styles/theme-change';
 import { CommandMenuModel } from './views/menu/menu-model.js';
 import {
   legendsShown,
@@ -105,7 +104,7 @@ export interface StructViewer {
   readonly shell: ShellModel;
   readonly stage: StageModel;
   readonly status: StatusModel;
-  readonly theme: ReadonlyState<UiTheme>;
+  readonly theme: ReadonlyState<ThemeName>;
   /** The viewer's root element (inside the host's element). */
   readonly root: HTMLElement;
   /** The attached view, when a canvas host was given. */
@@ -422,7 +421,7 @@ export async function createStructViewer(
           icon: 'sun-moon',
           title: 'Theme',
           menu: () =>
-            UiThemes.map((t) => ({
+            ThemeNames.map((t) => ({
               id: t,
               label: ThemeLabels[t],
               checked: theme.value === t,
@@ -545,20 +544,20 @@ export async function createStructViewer(
       />
     );
     // the theme's light or dark is the plugin's `uiTheme` (viewer › Themes): what the background behavior follows
-    const platform = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : undefined;
-    const kind = () => plugin.models.settings.setUiTheme(themeKind(theme.value, !!platform?.matches));
+    const kind = () => plugin.models.settings.setUiTheme(themeKind(theme.value));
     const themeSub = theme.subscribe((t) => {
-      root.setAttribute('data-msui-theme', t);
+      root.setAttribute(ThemeAttribute, t);
       kind();
     });
-    platform?.addEventListener('change', kind);
+    // auto follows the system's light or dark
+    const stopTheme = watchTheme(root, kind);
     // the background follows the theme as the spec says (default on): the host's layer, under the person's kept choice
     const follows = 'look.behavior.background-follows-ui';
     if (plugin.behaviors.list().some((b) => b.id === follows))
       void plugin.behaviors.setEnabled(follows, spec.backgroundFollowsTheme !== false);
     undo.push(() => {
       themeSub.unsubscribe();
-      platform?.removeEventListener('change', kind);
+      stopTheme();
     });
     // The one Shift gesture (viewer › Selection, Shift; plugin › Selection › Extend): Shift held over this viewer is
     // the hover's `shift`, so every surface's hover (the canvas, the band, a row) lights what a Shift+click would add;

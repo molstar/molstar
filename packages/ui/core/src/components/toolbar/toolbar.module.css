@@ -43,9 +43,7 @@
   /* Floating over content (a canvas): raised, a hairline and a shadow (styles §6: elevation for what floats). */
   [data-elevated] > & {
     background: var(--msui-surface-raised);
-    box-shadow:
-      inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-float);
+    box-shadow: var(--msui-float);
   }
 
   /* Every button hidden: no empty block (and no gap for it). */
@@ -65,9 +63,7 @@
 
   &[data-elevated] {
     background: var(--msui-surface-raised);
-    box-shadow:
-      inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-float);
+    box-shadow: var(--msui-float);
   }
 
   & > .group {

@@ -28,7 +28,7 @@ export const toolbarWithHiddenTracks: ToolbarMount = (viewer, target) => {
   clear.textContent = 'Clear sort';
   clear.title = 'Clear the rows’ sort';
   clear.style.cssText =
-    'font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; cursor: pointer; border: 1px solid var(--msui-border, currentColor); background: var(--msui-bg, transparent); color: var(--msui-text, inherit);';
+    'font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; cursor: pointer; border: 1px solid var(--msui-line-strong); background: var(--msui-bg, transparent); color: var(--msui-text, inherit);';
   const show = (list: readonly { readonly track: string }[]) => {
     clear.disabled = list.length === 0;
     clear.style.opacity = list.length ? '1' : '0.5';

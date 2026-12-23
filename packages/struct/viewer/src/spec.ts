@@ -26,11 +26,8 @@ import type { StructViewerLegendsSpec } from './views/looks/stage-looks.js';
 import type { StructViewerMenuSpec } from './views/menu/menu-model.js';
 import type { SelectionPanelOptions } from './views/selection/selection-model.js';
 import type { StructViewer } from './viewer.js';
+import type { ThemeName } from '@molstar/ui/styles/theme';
 import { DefaultParts } from './views.js';
-
-/** The UI's themes (F-THEME-1): `@molstar/ui`'s tokens, `auto` the system's light or dark. */
-export type UiTheme = 'light' | 'dark' | 'blue' | 'contrast' | 'auto';
-export const UiThemes: readonly UiTheme[] = ['auto', 'light', 'dark', 'blue', 'contrast'];
 
 /** What a view of the viewer gets: the shell's context, the plugin, the viewer. */
 export interface StructViewContext extends ShellViewContext {
@@ -420,7 +417,7 @@ export interface StructViewerSpec {
    */
   readonly canvas?: StructViewerCanvasSpec;
   /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */
-  readonly theme?: UiTheme;
+  readonly theme?: ThemeName;
   /**
    * The canvas's background follows the theme's light or dark unless the person set one (viewer › Themes): the
    * plugin's `look.behavior.background-follows-ui` turned on as the host's layer at creation, so the person's switch in

@@ -24,8 +24,7 @@ defineStyles('stage/stage-card.module.css', `@layer msui.components {
   min-height: calc(9 * var(--msui-unit));
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   color: var(--msui-text);
   white-space: normal;
   grid-template-rows: auto minmax(0, 1fr) auto;

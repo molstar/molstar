@@ -94,7 +94,7 @@ class HostLinkRoot extends UiElement<HostLinkStory> {
         const selected = l.host.selected.value;
         Items.forEach((it, i) => {
           const r = rows[i];
-          r.style.background = lit.includes(it.id) ? 'var(--msui-accent-soft, rgba(80, 140, 255, 0.2))' : '';
+          r.style.background = lit.includes(it.id) ? 'var(--msui-accent-muted)' : '';
           r.style.borderColor = selected.includes(it.id) ? 'var(--msui-accent, #3a6ff0)' : '';
           r.dataset.lit = String(lit.includes(it.id));
           r.dataset.selected = String(selected.includes(it.id));
