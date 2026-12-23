@@ -6,7 +6,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { collapsedSection } from '@molstar/seq-core/render';
-import { formatChord } from '@molstar/ui/keys/keys';
+import { formatChord, type KeyChord } from '@molstar/ui/keys/keys';
 import { parseChord } from './bindings.js';
 import type { SeqViewer } from './viewer.js';
 
@@ -27,6 +27,8 @@ export interface ToolbarButton {
   readonly label: string;
   /** The first chord of the command's keys as shown on this platform (`Alt+←`), when it has one. */
   readonly key: string | undefined;
+  /** That chord. */
+  readonly chord: KeyChord | undefined;
   /** Why it cannot run now, else false. */
   readonly disabled: ReadonlyState<string | false>;
   /** Runs the command on the viewer's first leading section; its message. */
@@ -68,6 +70,7 @@ export function toolbarButtons(viewer: SeqViewer, commands: readonly string[] = 
       icon: known.icon,
       label: known.label,
       key,
+      chord,
       title: key ? `${known.label} (${key})` : known.label,
       disabled,
       run: () =>

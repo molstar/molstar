@@ -100,6 +100,7 @@ function openAt<T>(
   const from = options.from ?? ('below' in at ? at.below : 'above' in at ? at.above : undefined);
   const opts = {
     pointer: !options.keyboard,
+    ...(menus.source ? { source: menus.source } : {}),
     ...(from ? { from } : {}),
     ...(menu.title ? { title: menu.title } : {}),
     ...(path

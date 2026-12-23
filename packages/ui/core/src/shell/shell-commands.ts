@@ -101,6 +101,7 @@ export function shellCommands<Ctx = unknown>(
       icon: 'fullscreen',
       alias: ['full screen'],
       when: () => shell.fullscreenAvailable.value,
+      whenChanged: shell.fullscreenAvailable,
       on: () => shell.fullscreen,
       run: () => {
         shell.requestFullscreen();

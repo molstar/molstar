@@ -121,7 +121,7 @@ export const ClosedInPlace = shellStory({
  */
 export const UndoLayout = shellStory({
   setup: (s) => {
-    s.registerRailItems([{ id: 'undo-layout', icon: 'undo-2', title: s.labels.undoLayout, run: () => s.undoLayout() }]);
+    s.registerRailItems([{ id: 'undo-layout', icon: 'undo-2', label: s.labels.undoLayout, run: () => s.undoLayout() }]);
     s.show('home');
     s.float('inspect', undefined, { by: 'person' });
     s.move('layers', { kind: 'edge', home: 'left' }, { by: 'person' });

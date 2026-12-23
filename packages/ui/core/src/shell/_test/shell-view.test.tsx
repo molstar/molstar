@@ -115,7 +115,7 @@ describe('ShellView: the rail', () => {
     const run = vi.fn();
     const pressed = new State(false);
     const m = mountShell(views());
-    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', title: 'Theme', pressed, run }]);
+    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', label: 'Theme', on: pressed, run }]);
     flush();
     const theme = m.railButton('Theme')!;
     theme.click();
@@ -130,9 +130,9 @@ describe('ShellView: the rail', () => {
   it('a rail item’s caption: a key is its shortcut drawn as a hint, its name its action; words are in its name (styles §10)', async () => {
     const m = mountShell(views());
     m.shell.registerRailItems([
-      { id: 'theme', icon: 'sun', title: 'Theme', caption: '⌘T', run: () => {} },
-      { id: 'find', icon: 'search', title: 'Search commands', caption: 'Ctrl+K', run: () => {} },
-      { id: 'jobs', icon: 'box', title: 'Jobs', caption: '3 running', run: () => {} },
+      { id: 'theme', icon: 'sun', label: 'Theme', caption: '⌘T', run: () => {} },
+      { id: 'find', icon: 'search', label: 'Search commands', caption: 'Ctrl+K', run: () => {} },
+      { id: 'jobs', icon: 'box', label: 'Jobs', caption: '3 running', run: () => {} },
     ]);
     flush();
     const theme = m.q<HTMLButtonElement>('nav button[aria-label="Theme"]')!;
@@ -158,9 +158,15 @@ describe('ShellView: the rail', () => {
       {
         id: 'theme',
         icon: 'sun-moon',
-        title: 'Theme',
+        label: 'Theme',
         menu: () =>
-          ['light', 'dark'].map((id) => ({ id, label: id, checked: theme.value === id, run: () => theme.set(id) })),
+          ['light', 'dark'].map((id) => ({
+            id,
+            label: id,
+            choice: true,
+            on: theme.value === id,
+            run: () => theme.set(id),
+          })),
       },
     ]);
     flush();
@@ -186,7 +192,7 @@ describe('ShellView: the rail', () => {
 
   it('the rail’s sections are named for people: its views and its tools (not their internal sections)', () => {
     const m = mountShell(views(), { labels: { railViews: 'Vues', railTools: 'Outils' } });
-    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', title: 'Theme', run: () => {} }]);
+    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', label: 'Theme', run: () => {} }]);
     flush();
     const names = [...m.rail()!.querySelectorAll('[role="tablist"], [role="group"]')].map((e) =>
       e.getAttribute('aria-label'),

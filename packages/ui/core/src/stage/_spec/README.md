@@ -279,12 +279,12 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   nothing that holds one cuts its edge or its shadow (`_test/toolbar-line.browser.ts` measures them). Why: blocks of
   different heights and cut edges beside each other read as a fault. So the chip's modes are bare there (no well), the
   one on drawn as a pressed tool.
-- **A tool may have a menu** (`ToolbarLineTool.menu`, `badge`, `caption`, `face`: the toolbar item's own): what it works
-  at (a level a click picks), under its corner mark; a press on the tool still chooses it. By default the tool is its
-  icon alone, a square button as its neighbors are, the choice its `badge` (inside the button, clear of the icon: styles
-  §4.1) and in its title (`face`); with a `caption`, the choice is in words, their width in the fit and followed as they
-  change. Folded into the one menu (or compact's), it is the tool's submenu, led by the tool itself (`withOwnAction`).
-  Why the icon by default: words widen as the choice changes, and move the tools after them.
+- **A tool may have a menu** (`ToolbarLineTool.menu`, `badge`, `caption`: the toolbar item's own): what it works at (a
+  level a click picks), under its corner mark; a press on the tool still chooses it. By default the tool is its icon
+  alone, a square button as its neighbors are, the choice its `badge` (inside the button, clear of the icon: styles
+  §4.1) and in its `label`, a state; with a `caption`, the choice is in words, their width in the fit and followed as
+  they change. Folded into the one menu (or compact's), it is the tool's submenu, led by the tool itself
+  (`withOwnAction`). Why the icon by default: words widen as the choice changes, and move the tools after them.
 - **The fits** (`lineFit`'s result, `data-fit` on the line): `full`; `view-menu` while some of the view is in its "View"
   menu (below `viewMenuBelow`, 800 px of free width, every view item without a priority of its own); `one-menu` once the
   tools are folded (a view item that outlasts them stays on the line beside the one menu, out of its rows), or where not

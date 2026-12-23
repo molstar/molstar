@@ -52,7 +52,7 @@ function shellWith(setup: (s: ShellModel) => void, options = {}) {
     probeView('plot', { home: 'float', instances: 'many' }),
   ];
   const m = mountShell(views, options);
-  m.shell.registerRailItems([{ id: 'theme', icon: 'sun-moon', title: 'Theme', run: () => {} }]);
+  m.shell.registerRailItems([{ id: 'theme', icon: 'sun-moon', label: 'Theme', run: () => {} }]);
   setup(m.shell);
   flush();
   current = m;

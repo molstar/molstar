@@ -20,10 +20,10 @@ import { DemoCanvas } from './demo.js';
 // The toolbar line's story (stage §3.2): a drawing app's tools, their options and its view over a stand-in canvas.
 
 export const DemoTools: readonly ToolbarLineTool[] = [
-  { id: 'select', icon: 'mouse-pointer-2', title: 'Select' },
-  { id: 'pen', icon: 'pencil', title: 'Pen' },
-  { id: 'shape', icon: 'shapes', title: 'Shape' },
-  { id: 'text', icon: 'text-cursor-input', title: 'Text', refused: 'Pick a shape to write on first' },
+  { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
+  { id: 'pen', icon: 'pencil', label: 'Pen' },
+  { id: 'shape', icon: 'shapes', label: 'Shape' },
+  { id: 'text', icon: 'text-cursor-input', label: 'Text', reason: 'Pick a shape to write on first' },
 ];
 
 /** The options' fields with their declared widths (px). */
@@ -51,9 +51,9 @@ export function demoView(): ToolbarItem[] {
   const grid = new State(true);
   const snap = new State(false);
   return [
-    { id: 'grid', icon: 'layout-grid', title: 'Grid', pressed: grid, run: () => grid.set(!grid.value) },
-    { id: 'snap', icon: 'crosshair', title: 'Snap', pressed: snap, run: () => snap.set(!snap.value) },
-    { id: 'fit', icon: 'maximize', title: 'Zoom to fit', run: () => {} },
+    { id: 'grid', icon: 'layout-grid', label: 'Grid', on: grid, run: () => grid.set(!grid.value) },
+    { id: 'snap', icon: 'crosshair', label: 'Snap', on: snap, run: () => snap.set(!snap.value) },
+    { id: 'fit', icon: 'maximize', label: 'Zoom to fit', run: () => {} },
   ];
 }
 
@@ -123,7 +123,7 @@ export function ToolbarLineDemo(props: { width?: number }) {
   const chipOn = new State(true);
   const chip = derive([tool, chipOn], (t, on): StageTool | undefined => {
     const def = DemoTools.find((d) => d.id === t);
-    return on && def && t !== 'select' ? { title: def.title, hint: 'Drag on the canvas' } : undefined;
+    return on && def && t !== 'select' ? { title: String(def.label), hint: 'Drag on the canvas' } : undefined;
   });
   return (
     <div

@@ -227,16 +227,16 @@ frame.
   `address` names when it names one: every one a single patch, one undo step) and `track.hide`, the menu's **"Show
   hidden ▸"** (`seq:hidden-tracks`, a menu-only section entry: a flyout of each hidden track, then "Show all" when there
   is more than one) so the keyboard and the palette reach them, and **`mountHiddenTracks(viewer, element, options?)`**
-  (`mount-hidden-tracks.ts`, beside `mountLegend`): one `@molstar/ui` toolbar button (eye-off) with a menu of each
-  hidden track (a section's name over its group when more than one section has some) then "Show all"; always mounted,
-  disabled with "No hidden tracks" while there are none (a host's layout never shifts on a hide); `menuSide` its option;
-  taken away by what it returns. The host places it outside the view (a toolbar, a panel): the default viewer's
-  Storybook composition mounts it in its toolbar (`toolbarWithHiddenTracks`), the minimal viewer none. Why: a library's
-  view never decides where a host's controls go, and chrome that appears on a hide moves what the user was looking at; a
-  host that mounts no list leaves its hidden tracks reachable only by the menu, the palette and the spec. Every entry is
-  listed by a name (`hiddenTrackName`): its label, its id without one, and for an empty label (a ruler's, the rows': the
-  author's) its layer's `label` or `title`, else its type as a word ("Ruler", "Rows"); the list and the menu share it.
-  Why: the list has no header to read a label from.
+  (`mount-hidden-tracks.ts`, beside `mountLegend`): one `@molstar/ui` toolbar button (eye-off, the toolbar's `count` how
+  many) with a menu of each hidden track (a section's name over its group when more than one section has some) then
+  "Show all"; always mounted, disabled with "No hidden tracks" while there are none (a host's layout never shifts on a
+  hide); `menuSide` its option; taken away by what it returns. The host places it outside the view (a toolbar, a panel):
+  the default viewer's Storybook composition mounts it in its toolbar (`toolbarWithHiddenTracks`), the minimal viewer
+  none. Why: a library's view never decides where a host's controls go, and chrome that appears on a hide moves what the
+  user was looking at; a host that mounts no list leaves its hidden tracks reachable only by the menu, the palette and
+  the spec. Every entry is listed by a name (`hiddenTrackName`): its label, its id without one, and for an empty label
+  (a ruler's, the rows': the author's) its layer's `label` or `title`, else its type as a word ("Ruler", "Rows"); the
+  list and the menu share it. Why: the list has no header to read a label from.
 - **Hidden groups**: `track.hide`, `track.show` and `track.move` take a group's address (`nodeOf`: a `group` where a
   `track` is asked), its `hidden` and its place among the section's children; a hidden group is one entry of the host's
   list (`HiddenTrackEntry.kind: 'group'`, "Signals (2 tracks)") and of the section menu's Show hidden, its `track.show`

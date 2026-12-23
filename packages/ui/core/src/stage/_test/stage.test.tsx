@@ -544,11 +544,11 @@ describe('the stage is accessible (axe)', () => {
           id: 'camera',
           label: 'Camera',
           items: [
-            { id: 'reset', icon: 'refresh-cw', title: 'Reset the camera', run: () => {} },
+            { id: 'reset', icon: 'refresh-cw', label: 'Reset the camera', run: () => {} },
             {
               id: 'mode',
               icon: 'camera',
-              title: 'Projection',
+              label: 'Projection',
               menu: [
                 { id: 'p', label: 'Perspective', run: () => {} },
                 { id: 'o', label: 'Orthographic', run: () => {} },

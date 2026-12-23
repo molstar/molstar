@@ -133,10 +133,11 @@ describe('the mounted toolbar', () => {
     expect(target.firstElementChild?.querySelector('[role="toolbar"]')).not.toBeNull();
     expect(target.querySelector('[role="application"]')).not.toBeNull();
     const [back, forward] = buttons(target);
-    // the accessible name is the title, key included
-    expect([back.getAttribute('aria-label'), forward.getAttribute('aria-label')]).toEqual([
-      'Back (Alt+←)',
-      'Forward (Alt+→)',
+    // the key is out of the name: said as the button's shortcut, and in its tip
+    expect([back.getAttribute('aria-label'), forward.getAttribute('aria-label')]).toEqual(['Back', 'Forward']);
+    expect([back, forward].map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([
+      'Alt+ArrowLeft',
+      'Alt+ArrowRight',
     ]);
     expect(back.getAttribute('aria-disabled')).toBe('true');
     expect(forward.getAttribute('aria-disabled')).toBe('true');

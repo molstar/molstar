@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import type { CommandDefinition } from '../commands/types.js';
 import type { KeyChord } from '../keys/keys.js';
 import type { HistoryModel, UndoResult } from './history-model.js';
@@ -66,6 +67,9 @@ export function historyCommands<C, Ctx = unknown>(
     if (!r.ok) throw new Error(r.reason);
     return { message: said(r.step.label) };
   };
+  const redo = derive([history.running, history.canRedo], (n, can) =>
+    n > 0 ? history.labels.running : can || history.labels.nothingToRedo,
+  );
   return [
     {
       id: ids.undo,
@@ -74,6 +78,7 @@ export function historyCommands<C, Ctx = unknown>(
       icon: 'undo-2',
       shortcut: HistoryShortcuts.undo,
       when: () => history.undoBlocked.value?.reason ?? true,
+      whenChanged: history.undoBlocked,
       run: () => settle(history.undo(), l.undone),
     },
     {
@@ -82,12 +87,8 @@ export function historyCommands<C, Ctx = unknown>(
       category,
       icon: 'redo-2',
       shortcut: HistoryShortcuts.redo,
-      when: () =>
-        history.running.value > 0
-          ? history.labels.running
-          : history.canRedo.value
-            ? true
-            : history.labels.nothingToRedo,
+      when: () => redo.value,
+      whenChanged: redo,
       run: () => settle(history.redo(), l.redone),
     },
   ];

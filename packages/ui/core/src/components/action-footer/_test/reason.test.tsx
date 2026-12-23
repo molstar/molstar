@@ -115,7 +115,7 @@ describe('the disabled reason', () => {
     expect(onApply).toHaveBeenCalledOnce();
   });
 
-  it('busy, or disabled without a reason, is disabled as before', () => {
+  it('busy, it is disabled; it cannot run with no reason given: it says so', () => {
     const busy = state(true);
     const t = mount(() => (
       <div>
@@ -135,7 +135,9 @@ describe('the disabled reason', () => {
         <ActionFooter label="Download" disabled onApply={() => {}} />
       </div>
     ));
-    expect(plain.host.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+    const button2 = plain.host.querySelector<HTMLButtonElement>('button')!;
+    expect(button2.getAttribute('aria-disabled')).toBe('true');
+    expect(button2.getAttribute('data-tip')).toBe('Not possible now');
   });
 
   it('a footer with no apply action: set defaults and its info only; Enter in its block applies nothing', async () => {

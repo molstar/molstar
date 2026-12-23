@@ -94,7 +94,7 @@ export function ModuleDemo(props: ModuleDemoOptions = {}) {
       },
     ]);
     const items = shell.registerRailItems([
-      { id: 'tool', icon: 'wrench', title: 'Tool', group: 'module', run: () => shell.show('plot') },
+      { id: 'tool', icon: 'wrench', label: 'Tool', group: 'module', run: () => shell.show('plot') },
     ]);
     shell.show('ruler');
     unload = () => {

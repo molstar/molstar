@@ -67,12 +67,12 @@ function themedLine(detached = false) {
       width={new State(600)}
       viewMenuBelow={0}
       tools={[
-        { id: 'a', icon: 'eye', title: 'A' },
-        { id: 'b', icon: 'eye', title: 'B' },
+        { id: 'a', icon: 'eye', label: 'A' },
+        { id: 'b', icon: 'eye', label: 'B' },
       ]}
       view={[
-        { id: 'v1', icon: 'eye', title: 'Look', caption: 'Look' },
-        { id: 'v2', icon: 'eye', title: 'Sky', caption: 'Sky' },
+        { id: 'v1', icon: 'eye', label: 'Look', caption: 'Look' },
+        { id: 'v2', icon: 'eye', label: 'Sky', caption: 'Sky' },
       ]}
       subject={{ count: new State(3), label, clear: () => {} }}
     />

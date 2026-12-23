@@ -11,7 +11,7 @@ import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushAnnouncements } from '../../../dom/announce.js';
 import { DomHost, flush, getScope, render, type ViewScope } from '../../../dom/index.js';
-import type { ContextMenuItem } from '../../context-menu/context-menu.js';
+import type { MenuItem } from '../../context-menu/context-menu.js';
 import { ListSelection } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { announcerRegion } from '../../../testing/announcer.js';
@@ -37,7 +37,7 @@ beforeEach(() => {
   };
 });
 /** A row's submenu rows, built now as its opening builds them. */
-const rowsOf = (item: ContextMenuItem): readonly ContextMenuItem[] =>
+const rowsOf = (item: MenuItem): readonly MenuItem[] =>
   typeof item.items === 'function' ? item.items() : (item.items ?? []);
 
 afterEach(() => {
@@ -410,9 +410,7 @@ describe('Tree’s move: the keyboard', () => {
     expect(targets.map((x) => x.label)).toEqual(['Row a', 'Row a1', 'Row a2', 'Row b', 'Row c']);
     expect(rowsOf(targets.find((x) => x.label === 'Row c')!).map((x) => x.label)).toEqual(['Before', 'Into', 'After']);
     expect(rowsOf(targets.find((x) => x.label === 'Row b')!).map((x) => x.label)).toEqual(['Before', 'After']);
-    rowsOf(targets.find((x) => x.label === 'Row a1')!)
-      .find((x) => x.label === 'Before')!
-      .run();
+    rowsOf(targets.find((x) => x.label === 'Row a1')!).find((x) => x.label === 'Before')!.run!();
     flush();
     await Promise.resolve();
     expect(r.calls).toEqual(['d→before a1']);
@@ -427,7 +425,7 @@ describe('Tree’s move: the keyboard', () => {
     const t = mount({ move: r.move, onMenu: (_row, _at, _anchor, m) => (more = m) });
     t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     const sub = rowsOf(more!.move!);
-    expect(sub.map((x) => [x.label, x.disabled])).toEqual([['No row takes it', true]]);
+    expect(sub.map((x) => [x.label, x.reason])).toEqual([['No row takes it', 'No row takes it']]);
     t.dispose();
     let none: TreeMenuMore | undefined = {};
     const u = mount({ onMenu: (_row, _at, _anchor, m) => (none = m) });
@@ -512,9 +510,7 @@ describe('Tree’s move: what a keyboard move says', () => {
     flush();
     t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     const to = rowsOf(more!.move!).find((x) => x.label === 'Row a1')!;
-    rowsOf(to)
-      .find((x) => x.label === 'Before')!
-      .run();
+    rowsOf(to).find((x) => x.label === 'Before')!.run!();
     flush();
     await Promise.resolve();
     expect(r.calls).toEqual(['b,d→before a1']);
@@ -701,9 +697,7 @@ describe('Tree’s move: the review’s cases', () => {
       new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
     );
     const to = rowsOf(more!.move!).find((x) => x.id === 'to:r79')!;
-    rowsOf(to)
-      .find((x) => x.id === 'after')!
-      .run();
+    rowsOf(to).find((x) => x.id === 'after')!.run!();
     // the host's rows not set yet: the focus waits where it was
     expect(document.activeElement).toBe(t.item('r0'));
     await new Promise((done) => setTimeout(done, 40));

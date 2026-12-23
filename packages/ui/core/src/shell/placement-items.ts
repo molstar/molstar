@@ -8,7 +8,7 @@
 // came or went since is current), a refused row greyed with its reason; for Move to, a handle's menu,
 // `view.place` and an app's own items alike.
 
-import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
+import type { MenuItem } from '../components/context-menu/context-menu.js';
 import type { IconName } from '../components/icon/icon.js';
 import type { Side, ViewRef } from './layout.js';
 import type { StagePlacement } from './placements.js';
@@ -49,14 +49,15 @@ export function placementLabel(shell: ShellModel, row: PlacementRow): string {
  * The placements of `ref` as menu rows (the person's): the one it has checked, a refused one greyed with its reason
  * (`StagePlacements.refusal`), Off after a separator; each a `place` of the person's (one undo step).
  */
-export function placementRows(shell: ShellModel, ref: ViewRef, rows = PlacementRows): ContextMenuItem[] {
+export function placementRows(shell: ShellModel, ref: ViewRef, rows = PlacementRows): MenuItem[] {
   const now = shell.placements.placed(ref);
   return rows.map((r) => ({
     id: `place:${r.id}`,
     label: placementLabel(shell, r),
     icon: r.icon,
-    checked: now.placement === r.placement && (r.placement !== 'beside' || now.side === r.side),
-    disabled: shell.placements.refusal(ref, r.placement, r.side),
+    choice: true,
+    on: now.placement === r.placement && (r.placement !== 'beside' || now.side === r.side),
+    reason: shell.placements.refusal(ref, r.placement, r.side),
     separated: r.placement === 'off',
     run: () => shell.place(ref, r.placement, r.side, { by: 'person' }),
   }));

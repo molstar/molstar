@@ -8,8 +8,14 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
+import { actionKeys, actionName, actionNow, isCommandAction, readAction } from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
-import { openContextMenu, openMenuBeside, openMenuBelow } from '../components/context-menu/context-menu.js';
+import {
+  type MenuItem,
+  openContextMenu,
+  openMenuBeside,
+  openMenuBelow,
+} from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { captionName } from '../components/toolbar/caption-name.js';
 import { DomHost, For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
@@ -107,12 +113,17 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     resetOnLeave: true,
   });
   const section = (name: string) => (es: readonly RailEntry[]) => es.filter((e) => e.section === name);
-  // A rail item's press: its `run`, else its menu beside the button (aria-expanded while open).
-  const press = (item: RailItem, anchor: Element) => {
-    if (item.run) return item.run(anchor);
+  // A rail item's press: its action, else its menu beside the button (aria-expanded while open).
+  const press = (item: RailItem, anchor: HTMLElement) => {
+    const now = actionNow(item, shell.source);
+    // a command's goes to its source whatever it shows (action §3)
+    if (!now || (now.reason && !isCommandAction(item))) return;
+    if (now.run) return now.run(anchor);
     if (!item.menu) return;
     anchor.setAttribute('aria-expanded', 'true');
-    openMenuBeside(menuRoot(rail), anchor, item.menu(), 'left', () => anchor.setAttribute('aria-expanded', 'false'));
+    openMenuBeside(menuRoot(rail), anchor, item.menu(), 'left', () => anchor.setAttribute('aria-expanded', 'false'), {
+      ...(shell.source ? { source: shell.source } : {}),
+    });
   };
   // A press leaves no hover shade until the pointer leaves (shell §3.2): a press that folds the column would else keep
   // the hover's step, one from the selected one, and the button read as open under the pointer.
@@ -160,31 +171,51 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
       return el;
     }
     const item = e.item!;
-    // its caption's words in its name; a key its shortcut, drawn as a hint, the name its action's (styles §10)
-    const named = captionName(item.title, item.caption);
+    const reader = readAction(item, shell.source);
+    const under = (<span class={classes.railCaption} />) as HTMLElement;
     const el = (
       <button
         type="button"
         class={classes.railButton}
         data-rail-button=""
         data-tip-side="left"
-        data-captioned={item.caption ? '' : undefined}
-        aria-label={named.name}
-        aria-keyshortcuts={named.keys}
-        data-tip={item.title}
-        aria-haspopup={item.menu && !item.run ? 'menu' : undefined}
-        onClick={(ev: MouseEvent) => press(item, ev.currentTarget as Element)}
+        aria-haspopup={item.menu && !isCommandAction(item) && !item.run ? 'menu' : undefined}
+        onClick={(ev: MouseEvent) => press(item, ev.currentTarget as HTMLElement)}
       >
-        <Icon name={item.icon} />
-        {named.keys ? (
-          <span class={classes.railCaption} data-key-hint={item.caption} aria-hidden="true" />
-        ) : item.caption ? (
-          <span class={classes.railCaption}>{item.caption}</span>
-        ) : null}
+        {under}
       </button>
     ) as HTMLElement;
-    watch([fit], () => setAttr(el, 'hidden', fit.value.hidden.has(e.id)));
-    if (item.pressed) watch([item.pressed], () => setAttr(el, 'aria-pressed', String(!!item.pressed!.value)));
+    let icon: IconRef | undefined;
+    let drawn: Element | undefined;
+    watch([fit, ...reader.sources], () => {
+      const now = reader.now();
+      setAttr(el, 'hidden', !now || fit.value.hidden.has(e.id));
+      if (!now) return;
+      if (now.icon !== icon) {
+        drawn?.remove();
+        icon = now.icon;
+        drawn = icon ? (Icon({ name: icon }) as Element) : undefined;
+        if (drawn) el.prepend(drawn);
+      }
+      // its caption's words in its name; a key its shortcut, drawn as a hint, the name its action's (styles §10)
+      const keys = actionKeys(now);
+      const caption = item.caption ?? keys?.shown;
+      const named = captionName(actionName(now), caption);
+      const hint = !!named.keys || (keys !== undefined && item.caption === undefined);
+      setAttr(el, 'data-captioned', caption ? '' : undefined);
+      setAttr(el, 'aria-label', named.name);
+      setAttr(el, 'aria-keyshortcuts', keys?.aria ?? named.keys);
+      // the key is under the icon already
+      setAttr(el, 'data-tip', now.reason ?? actionName(now));
+      setAttr(el, 'aria-disabled', now.reason ? 'true' : undefined);
+      setAttr(el, 'aria-description', now.reason);
+      setAttr(el, 'aria-pressed', now.on === undefined ? undefined : String(now.on));
+      setAttr(under, 'hidden', !caption);
+      setAttr(under, 'aria-hidden', hint ? 'true' : undefined);
+      setAttr(under, 'data-key-hint', hint ? caption : undefined);
+      const words = hint ? '' : (caption ?? '');
+      if (under.textContent !== words) under.textContent = words;
+    });
     return el;
   };
   const run = (name: string, tablist = false) => {
@@ -274,12 +305,21 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                     openMenuBeside(
                       menuRoot(rail),
                       moreButton,
-                      overflow.value.map((e) => ({
-                        id: e.id,
-                        label: e.view ? changedName(shell, e.view.ref, e.view.def.title) : e.item!.title,
-                        icon: e.view ? e.view.def.icon : e.item!.icon,
-                        run: () => (e.view ? pressView(e.view) : press(e.item!, moreButton)),
-                      })),
+                      overflow.value.flatMap((e): MenuItem[] => {
+                        const { id, view, item } = e;
+                        if (view)
+                          return [
+                            {
+                              id,
+                              label: changedName(shell, view.ref, view.def.title),
+                              icon: view.def.icon,
+                              run: () => pressView(view),
+                            },
+                          ];
+                        const now = actionNow(item!, shell.source);
+                        // a menu of its own opens at More in place of this one
+                        return now ? [{ ...now, id, run: () => press(item!, moreButton) }] : [];
+                      }),
                     );
                   }}
                 >

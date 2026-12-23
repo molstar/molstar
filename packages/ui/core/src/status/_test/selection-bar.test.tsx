@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CommandItem } from '../../commands/items.js';
+import type { SelectionAction } from '../selection-summary.js';
 import type { IconName } from '../../icons.js';
 import { type Child, flush, render } from '../../dom/index.js';
 import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
@@ -117,14 +117,14 @@ describe('SelectionBar', () => {
   it('the app’s actions: a blocked one greyed with its reason and not run; it runs once it can, in place', () => {
     const count = new State(1);
     const run = vi.fn();
-    const item = (disabled?: string): CommandItem => ({
+    const item = (reason?: string): SelectionAction => ({
       id: 'compare',
       label: 'Compare',
       icon: 'copy',
-      ...(disabled ? { disabled } : {}),
+      ...(reason ? { reason } : {}),
       run,
     });
-    const actions = new State<readonly CommandItem[]>([item('Pick exactly two items')]);
+    const actions = new State<readonly SelectionAction[]>([item('Pick exactly two items')]);
     const { host } = mount(() => <SelectionBar count={count} clear={() => {}} actions={actions} />);
     const button = () =>
       [...bar(host)!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Compare')!;
@@ -148,7 +148,7 @@ describe('SelectionBar', () => {
     flush();
     expect(button()).toBe(first);
     expect(icon()).not.toBe(before);
-    actions.set([{ ...item(), icon: undefined } as CommandItem]);
+    actions.set([{ ...item(), icon: undefined } as SelectionAction]);
     flush();
     expect(first.querySelector('svg')).toBeNull();
   });
@@ -178,7 +178,7 @@ describe('SelectionBar', () => {
   });
 
   it('a toolbar: one Tab stop, ← → between its buttons (wrapping), Home and End', () => {
-    const actions = new State<readonly CommandItem[]>([{ id: 'compare', label: 'Compare', run: () => {} }]);
+    const actions = new State<readonly SelectionAction[]>([{ id: 'compare', label: 'Compare', run: () => {} }]);
     const { host } = mount(() => (
       <SelectionBar count={new State(2)} clear={() => {}} focus={() => {}} actions={actions} onMore={() => {}} />
     ));
@@ -216,8 +216,8 @@ describe('SelectionBar', () => {
       { id: 'file', label: 'files', count: 2 },
       { id: 'folder', label: 'folders', count: 1 },
     ]);
-    const act = (id: string): CommandItem => ({ id, label: id, run: () => {} });
-    const actions = new State<readonly CommandItem[]>([act('Color'), act('Hide')]);
+    const act = (id: string): SelectionAction => ({ id, label: id, run: () => {} });
+    const actions = new State<readonly SelectionAction[]>([act('Color'), act('Hide')]);
     const { host } = mount(() => (
       <SelectionBar
         count={new State(3)}
@@ -272,14 +272,14 @@ describe('SelectionBar', () => {
   });
 
   it('an action’s sentence is its accessible description (its reason while blocked, else its hint), the tip kept', () => {
-    const item = (disabled?: string): CommandItem => ({
+    const item = (reason?: string): SelectionAction => ({
       id: 'color',
       label: 'Color',
       hint: 'Color the 2 items; leaves the rest',
-      ...(disabled ? { disabled } : {}),
+      ...(reason ? { reason } : {}),
       run: () => {},
     });
-    const actions = new State<readonly CommandItem[]>([item()]);
+    const actions = new State<readonly SelectionAction[]>([item()]);
     const { host } = mount(() => <SelectionBar count={new State(2)} clear={() => {}} actions={actions} />);
     const button = [...bar(host)!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Color')!;
     expect(button.getAttribute('aria-description')).toBe('Color the 2 items; leaves the rest');
@@ -364,14 +364,14 @@ describe('SelectionBar', () => {
         disconnect() {}
       },
     );
-    const act = (id: string, label: string, icon?: 'palette' | 'eye-off'): CommandItem => ({
+    const act = (id: string, label: string, icon?: 'palette' | 'eye-off'): SelectionAction => ({
       id,
       label,
       ...(icon ? { icon } : {}),
       hint: `${label} the selection`,
       run: () => {},
     });
-    const actions = new State<readonly CommandItem[]>([
+    const actions = new State<readonly SelectionAction[]>([
       act('color', 'Color', 'palette'),
       act('hide', 'Hide', 'eye-off'),
       act('apply', 'Apply'),
@@ -453,7 +453,7 @@ describe('SelectionBar', () => {
   it("icon only hides an action's words by its own rule, the ✕ and ⋯ never shrink", () => {
     const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/selection-bar.module.css.ts'));
     try {
-      const act = (id: string, label: string, icon?: IconName): CommandItem => ({
+      const act = (id: string, label: string, icon?: IconName): SelectionAction => ({
         id,
         label,
         ...(icon ? { icon } : {}),
@@ -463,7 +463,7 @@ describe('SelectionBar', () => {
         <SelectionBar
           count={new State(2)}
           clear={() => {}}
-          actions={new State<readonly CommandItem[]>([act('color', 'Color', 'palette'), act('apply', 'Apply')])}
+          actions={new State<readonly SelectionAction[]>([act('color', 'Color', 'palette'), act('apply', 'Apply')])}
           onMore={() => {}}
         />
       ));

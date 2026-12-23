@@ -9,7 +9,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { type ContextMenuItem, openMenuBelow } from '../components/context-menu/context-menu.js';
+import { type MenuItem, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { TextInput } from '../components/text-input/text-input.js';
 import { RecycledList, type VirtualSlot } from '../components/virtual-list/recycled-list.js';
 import type { VirtualListHandle } from '../components/virtual-list/virtual-list.js';
@@ -194,23 +194,21 @@ export function LogView(props: LogViewProps) {
   // More filters' rows: the other kinds, then the sources (a group), each checkable with its state; a press runs it and
   // closes the menu (the shared menu's rule). No counts: a row's end is a key's place (and a check's), and the rows are
   // read at the open, so a count would be a snapshot; the toolbar's toggles carry the live counts
-  const moreItems = (): ContextMenuItem[] => {
+  const moreItems = (): MenuItem[] => {
     const f = log.filter.value;
     return [
       ...MoreKinds.map((kind) => ({
         id: kind,
         label: l.kind[kind].label,
         icon: LogKindIcons[kind],
-        toggle: true,
-        checked: !!f.kinds?.includes(kind),
+        on: !!f.kinds?.includes(kind),
         run: () => chose(() => log.toggleKind(kind)),
       })),
       ...sources.value.map((c, i) => ({
         id: `source:${c.source ?? ''}`,
         label: c.label,
         icon: c.icon,
-        toggle: true,
-        checked: f.source === c.source,
+        on: f.source === c.source,
         ...(i === 0 ? { separated: true } : {}),
         run: () => chose(() => log.setSource(log.filter.value.source === c.source ? undefined : c.source)),
       })),

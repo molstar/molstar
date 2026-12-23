@@ -64,7 +64,7 @@ export const TunnelsSection = domView<StructViewContext>(({ ctx }) => {
     <ViewStack>
       <div data-sb-ncbr-tunnels="">
         <ParamsForm form={form} />
-        <ActionFooter label="Load Tunnels" busy={busy} onApply={() => void load()} />
+        <ActionFooter action={{ label: 'Load Tunnels', run: () => void load() }} busy={busy} />
       </div>
     </ViewStack>
   );

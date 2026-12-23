@@ -41,12 +41,12 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   reason (`{ refused }`, else `{ entries }`). `overridden(entries, overrides)`: `null` removes an entry, an object
   patches it, its id kept; an id that is no entry is ignored, not refused (the entry may register later).
   `@molstar/core` has no id-list ordering with a rest marker (`data/util/` checked).
-- **Rail items** (`RailItem`: `run?(anchor)`, `menu?()`, `group?`, `order?`, `priority?`, `caption?`, `pressed?`,
-  `visible?`): app-wide tools on the rail that are no view (the theme, the command menu); `registerRailItems` returns
-  its undo. An item with a `menu` and no `run` opens it on a press, beside the button (`openMenuBeside`: its top at the
-  button's, its bottom where it would leave the window), read anew each time (a choice marks the chosen row with
-  `checked`). Never on hover: the pointer travels along the rail to other buttons, the hover is the tooltip's, and touch
-  has none.
+- **Rail items** (`RailItem`: an action, action §1, a command's read through the shell's `source`; `menu?()`, `group?`,
+  `order?`, `priority?`, `caption?` in place of its key under the icon, `visible?`): app-wide tools on the rail that are
+  no view (the theme, the command menu); `registerRailItems` returns its undo. An item with a `menu` and no `run` opens
+  it on a press, beside the button (`openMenuBeside`: its top at the button's, its bottom where it would leave the
+  window), read anew each time (a choice marks the chosen row `on`). Never on hover: the pointer travels along the rail
+  to other buttons, the hover is the tooltip's, and touch has none.
 - **The app's own settings are at the bottom**: the theme (and the like: what changes the app, not the work) is an item
   with no `group`, so it sits in the rail's foot, under the foot views. **The command menu is in the corner**: an item
   with `corner`, the rail's last button, under its Hide button (the shell's bottom-right corner; it stays when the rail

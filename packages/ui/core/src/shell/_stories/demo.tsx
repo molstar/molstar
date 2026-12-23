@@ -312,7 +312,7 @@ interface DemoPane {
  */
 function cameraGroup(target: () => CameraTarget | undefined, status: StatusModel, own?: StageModel): ToolbarGroup {
   // A pane's own toolbar greys out on its empty stage; a shared one says so when used (its pane changes under it).
-  const disabled = own ? derive(own.empty, (e) => (e ? 'Nothing is loaded' : false)) : false;
+  const reason = own ? derive(own.empty, (e) => (e ? 'Nothing is loaded' : undefined)) : undefined;
   const act = (verb: string, fn?: (s: StageModel) => void) => () => {
     const t = target();
     if (!t) return;
@@ -327,8 +327,8 @@ function cameraGroup(target: () => CameraTarget | undefined, status: StatusModel
     id: 'scene',
     label: 'Scene',
     items: [
-      { id: 'reset', icon: 'refresh-cw', title: 'Reset the camera', disabled, run: act('Camera reset') },
-      { id: 'clear', icon: 'trash-2', title: 'Clear', disabled, run: act('Cleared', (s) => s.setEmpty(true)) },
+      { id: 'reset', icon: 'refresh-cw', label: 'Reset the camera', reason, run: act('Camera reset') },
+      { id: 'clear', icon: 'trash-2', label: 'Clear', reason, run: act('Cleared', (s) => s.setEmpty(true)) },
     ],
   };
 }
@@ -345,15 +345,15 @@ function viewGroup(shell: ShellModel, pane?: PanePort): ToolbarGroup {
     ? {
         id: 'maximize',
         icon: 'maximize' as const,
-        title: 'Maximize',
-        pressed: derive(pane.status, (p) => p.maximized),
+        label: 'Maximize',
+        on: derive(pane.status, (p) => p.maximized),
         run: () => pane.toggleMaximized(),
       }
     : {
         id: 'expand',
         icon: 'maximize-2' as const,
-        title: 'Expand the main area',
-        pressed: shell.expanded,
+        label: 'Expand the main area',
+        on: shell.expanded,
         run: () => shell.toggleExpanded(),
       };
   return {
@@ -364,9 +364,9 @@ function viewGroup(shell: ShellModel, pane?: PanePort): ToolbarGroup {
       {
         id: 'fullscreen',
         icon: 'fullscreen',
-        title: 'Fullscreen',
-        pressed: shell.fullscreen,
-        disabled: derive(shell.fullscreenAvailable, (a) => (a === true ? false : a)),
+        label: 'Fullscreen',
+        on: shell.fullscreen,
+        reason: derive(shell.fullscreenAvailable, (a) => (a === true ? undefined : a)),
         run: () => shell.requestFullscreen(),
       },
     ],
@@ -447,7 +447,7 @@ function DemoLabel(props: { shell: ShellModel; port: PanePort; name: string }) {
       pane={props.port.id}
       icon="eye"
       rows={() =>
-        Shows.map((s) => ({ id: `shows:${s}`, label: s, checked: shows.value === s, run: () => shows.set(s) }))
+        Shows.map((s) => ({ id: `shows:${s}`, label: s, choice: true, on: shows.value === s, run: () => shows.set(s) }))
       }
       menu={() => paneMenu(props.shell, props.port.id)}
     />
@@ -604,7 +604,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     {
       id: 'theme',
       icon: 'sun-moon',
-      title: 'Theme',
+      label: 'Theme',
       // In the rail's bottom section (no group: the foot's tools).
       order: 1,
       menu: () =>
@@ -612,7 +612,8 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
           id,
           label,
           icon,
-          checked: theme.value === id,
+          choice: true,
+          on: theme.value === id,
           run: () => theme.set(id),
         })),
     },
@@ -620,7 +621,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     {
       id: 'commands',
       icon: 'command',
-      title: 'Commands',
+      label: 'Commands',
       caption: '⌘K',
       corner: true,
       run: () => shell.show('confirm'),

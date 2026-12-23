@@ -11,8 +11,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { derive, State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ToolbarItem, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
-import { flush, render } from '../../dom/index.js';
+import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
+import { createRoot, flush, render } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { Contributions } from '../../contribution-list.js';
@@ -28,8 +28,9 @@ import {
 import { type LineItem, LinePriority, lineFit, plainItems } from '../toolbar-line-model.js';
 import { type LineSubject, LineSubjectMinWidth, subjectPart } from '../toolbar-line-subject.js';
 import { ToolbarLinePriorityDemo } from '../_stories/toolbar-line-priority.js';
-import type { CommandItem } from '../../commands/items.js';
+import type { SelectionAction } from '../../status/selection-summary.js';
 import { classes as summaryClasses } from '../../status/_generated/selection-bar.module.css.js';
+import type { MenuItem } from '../../components/context-menu/context-menu.js';
 import { hover } from '../../testing/gestures.js';
 
 const lineCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/toolbar-line.module.css.ts'), 'utf8');
@@ -48,10 +49,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const select: ToolbarLineTool = { id: 'select', icon: 'mouse-pointer-2', title: 'Select' };
-const pen: ToolbarLineTool = { id: 'pen', icon: 'pencil', title: 'Pen' };
-const shape: ToolbarLineTool = { id: 'shape', icon: 'shapes', title: 'Shape' };
-const measure: ToolbarLineTool = { id: 'measure', icon: 'ruler', title: 'Measure' };
+const select: ToolbarLineTool = { id: 'select', icon: 'mouse-pointer-2', label: 'Select' };
+const pen: ToolbarLineTool = { id: 'pen', icon: 'pencil', label: 'Pen' };
+const shape: ToolbarLineTool = { id: 'shape', icon: 'shapes', label: 'Shape' };
+const measure: ToolbarLineTool = { id: 'measure', icon: 'ruler', label: 'Measure' };
 const groups: LineToolGroup[] = [
   { id: 'pick', label: 'Pick', tools: [select] },
   { id: 'draw', label: 'Draw', tools: [pen, shape, measure] },
@@ -146,7 +147,7 @@ describe('tool groups', () => {
       const { line } = mountLine({
         tools,
         width,
-        view: [{ id: 'fit', icon: 'maximize', title: 'Fit', run: () => {} }],
+        view: [{ id: 'fit', icon: 'maximize', label: 'Fit', run: () => {} }],
         viewMenuBelow: 0,
       });
       return line()!.dataset.fit;
@@ -162,8 +163,8 @@ describe('tool groups', () => {
 /** An activity: a measure in progress, its words beside its icons; Done ends it. */
 function measuring(when = new State(true)) {
   const items: ToolbarItem[] = [
-    { id: 'undo-point', icon: 'undo-2', title: 'Undo the last point', caption: 'Undo point', run: () => {} },
-    { id: 'done', icon: 'check', title: 'Done', caption: 'Done', run: () => when.set(false) },
+    { id: 'undo-point', icon: 'undo-2', label: 'Undo the last point', caption: 'Undo point', run: () => {} },
+    { id: 'done', icon: 'check', label: 'Done', caption: 'Done', run: () => when.set(false) },
   ];
   const activity: LineActivity = { when, items, label: 'Measuring' };
   return { when, activity };
@@ -176,7 +177,7 @@ describe('the activity', () => {
       tools: [select, measure],
       activity,
       options: [{ id: 'f', width: 80, view: () => <span>F</span>, row: () => ({ id: 'f', label: 'F' }) }],
-      view: [{ id: 'fit', icon: 'maximize', title: 'Fit', run: () => {} }],
+      view: [{ id: 'fit', icon: 'maximize', label: 'Fit', run: () => {} }],
     });
     expect(segments()).toEqual(['tools', 'options', 'view']);
     when.set(true);
@@ -272,7 +273,7 @@ describe('the activity', () => {
 function selected(n: number) {
   const count = new State(n);
   const ran: string[] = [];
-  const actions = new State<readonly CommandItem[]>([
+  const actions = new State<readonly SelectionAction[]>([
     { id: 'hide', label: 'Hide', icon: 'eye-off', run: () => ran.push('hide') },
     { id: 'copy', label: 'Copy', icon: 'copy', run: () => ran.push('copy') },
   ]);
@@ -303,7 +304,7 @@ describe('the subject', () => {
 
   it('its widths measured as its words change: its own (at least `minWidth`), its least, its icon form’s', () => {
     const { label, subject } = selected(40_000);
-    const part = subjectPart(subject);
+    const part = createRoot(() => subjectPart(subject));
     const before = part.widths.value;
     expect(before[1]).toBe(LineSubjectMinWidth);
     expect(before[0]).toBeGreaterThan(before[1]);
@@ -373,7 +374,7 @@ describe('compact keeps four', () => {
       activity,
       subject,
       options: [{ id: 'f', width: 80, view: () => <span>F</span>, row: () => ({ id: 'f', label: 'Field F' }) }],
-      view: [{ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} }],
+      view: [{ id: 'grid', icon: 'layout-grid', label: 'Grid', run: () => {} }],
     });
     return { ...view, tool };
   };
@@ -438,7 +439,7 @@ describe('contributions that come and go', () => {
     tools: new Contributions<ToolbarLineTool | LineToolGroup>(),
     options: new Contributions<ToolbarLineOption>(),
     view: new Contributions<ToolbarLineViewItem>(),
-    viewRows: new Contributions<ToolbarMenuRow>(),
+    viewRows: new Contributions<MenuItem>(),
   });
 
   it('a registration adds its items in order and returns its undo, which takes them away (once)', () => {
@@ -489,7 +490,7 @@ describe('contributions that come and go', () => {
       view: () => <span>Size</span>,
       row: () => ({ id: 'size', label: 'Size' }),
     });
-    const button = p.view.register({ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} });
+    const button = p.view.register({ id: 'grid', icon: 'layout-grid', label: 'Grid', run: () => {} });
     flush();
     expect(segments()).toEqual(['options', 'view']);
     expect(slot.querySelector('[data-field="size"]')).toBeTruthy();
@@ -546,13 +547,13 @@ describe('contributions keep the focus', () => {
     const view = new Contributions<ToolbarLineViewItem>();
     const { slot } = mountLine({ tools, view });
     tools.register({ id: 'pick', label: 'Pick', tools: [select] });
-    view.register({ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} });
+    view.register({ id: 'grid', icon: 'layout-grid', label: 'Grid', run: () => {} });
     flush();
     const selectButton = named(slot, 'Select')!;
     const grid = named(slot, 'Grid')!;
     selectButton.focus();
     const draw = tools.register({ id: 'draw', label: 'Draw', tools: [pen] });
-    const fit = view.register({ id: 'fit', icon: 'maximize', title: 'Fit', run: () => {} });
+    const fit = view.register({ id: 'fit', icon: 'maximize', label: 'Fit', run: () => {} });
     flush();
     await Promise.resolve();
     expect(named(slot, 'Select')).toBe(selectButton);
@@ -587,7 +588,7 @@ describe('contributions keep the focus', () => {
   it('the focused item the last of its segment: the line’s first button takes the focus', async () => {
     const view = new Contributions<ToolbarLineViewItem>();
     const { slot } = mountLine({ tools: [select, pen], view });
-    const undo = view.register({ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} });
+    const undo = view.register({ id: 'grid', icon: 'layout-grid', label: 'Grid', run: () => {} });
     flush();
     named(slot, 'Grid')!.focus();
     undo();
@@ -624,8 +625,8 @@ describe('the review’s cases', () => {
     const { slot, line } = mountLine({
       tools: [select, pen, shape, measure],
       view: [
-        { id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} },
-        { id: 'fit', icon: 'maximize', title: 'Fit', priority: 35, run: () => {} },
+        { id: 'grid', icon: 'layout-grid', label: 'Grid', run: () => {} },
+        { id: 'fit', icon: 'maximize', label: 'Fit', priority: 35, run: () => {} },
       ],
       width,
     });
@@ -646,12 +647,12 @@ describe('a tool with a menu', () => {
   const level = () => new State('shape');
   const withMenu = (at: State<string>, extra: Partial<ToolbarLineTool> = {}): ToolbarLineTool => ({
     ...select,
-    face: derive(at, (l) => ({ icon: select.icon, title: `Select: ${l}` })),
+    label: derive(at, (l) => `Select: ${l}`),
     menu: ['shape', 'group'].map((id) => ({
       id,
       label: `Level ${id}`,
       choice: true,
-      pressed: derive(at, (l) => l === id),
+      on: derive(at, (l) => l === id),
       run: () => at.set(id),
     })),
     ...extra,
@@ -713,7 +714,7 @@ describe('the subject’s empty form', () => {
       view: () => <button type="button">Path</button>,
       width,
       minWidth: 60,
-      icon: { id: 'path', icon: 'folder-open', title: 'Where you are', menu: [{ id: 'a', label: 'A' }] },
+      icon: { id: 'path', icon: 'folder-open', label: 'Where you are', menu: [{ id: 'a', label: 'A' }] },
     },
   });
 

@@ -17,17 +17,18 @@ import {
   rememberFocus,
   runInScope,
 } from '../../dom/index.js';
+import type { ActionSource } from '../action/action.js';
 import { dismissable } from '../popover/dismiss.js';
 import { scaleOf } from '../popover/scale.js';
 import { classes as level } from './_generated/context-menu.module.css.js';
 import { classes } from './_generated/title.module.css.js';
-import { type ContextMenuItem, menuLevels } from './menu-level.js';
+import { type MenuItem, menuLevels } from './menu-level.js';
 
 export {
   AimStopMs,
   aimsAt,
-  type ContextMenuItem,
-  type ContextMenuPicture,
+  type MenuItem,
+  type MenuPicture,
   flyoutSide,
   type MenuLevelOptions,
   type MenuLevels,
@@ -37,6 +38,8 @@ export {
 
 /** How a menu behaves beyond its items. */
 export interface ContextMenuOptions {
+  /** Reads the rows that name a command (action §2): the app's command manager. */
+  readonly source?: ActionSource;
   /**
    * The menu's title row (a picked item's menu: what was clicked, "Item 12 | A"): above the items, muted, no item (the arrows
    * skip it), cut with an ellipsis past the menu's width, a separator under it; the menu is labelled by it.
@@ -91,13 +94,13 @@ interface MenuPlace {
  * upward). It measures once, on opening. Closes on a choice, on Escape or Tab, on a press elsewhere (dismiss.ts) and when
  * the window resizes or scrolls; `close` ends it early. Returns that close. The arrows move between its items (no Tab
  * stops; a disabled one is reached, its reason read); closed, the focus goes back to where it was. Its rows are list rows (styles §4, §5): an icon slot, kept empty in a menu where some item has an
- * icon, the label, the shortcut. `options.title` is a title row above them (what the menu is about); an item's
+ * icon, the label, the key. `options.title` is a title row above them (what the menu is about); an item's
  * `picture` (a data color's swatch, a view) takes its icon's slot. An item with `items` opens a flyout beside its row, the menu staying open.
  */
 export function openContextMenu(
   root: HTMLElement,
   at: { x: number; y: number },
-  items: readonly ContextMenuItem[],
+  items: readonly MenuItem[],
   onClose?: () => void,
   options?: ContextMenuOptions,
 ): () => void {
@@ -112,9 +115,10 @@ export function openContextMenu(
 export function openMenuBeside(
   root: HTMLElement,
   anchor: Element,
-  items: readonly ContextMenuItem[],
+  items: readonly MenuItem[],
   side: 'left' | 'right' = 'left',
   onClose?: () => void,
+  options?: ContextMenuOptions,
 ): () => void {
   const r = anchor.getBoundingClientRect();
   // A unit (styles §3) clear of the button.
@@ -126,7 +130,7 @@ export function openMenuBeside(
       : { x: r.right + gap, y: r.top, bottom: r.bottom },
     items,
     onClose,
-    { anchor },
+    { ...options, anchor },
   );
 }
 
@@ -138,7 +142,7 @@ export function openMenuBeside(
 export function openMenuBelow(
   root: HTMLElement,
   anchor: Element,
-  items: readonly ContextMenuItem[],
+  items: readonly MenuItem[],
   onClose?: () => void,
   options?: ContextMenuOptions,
 ): () => void {
@@ -152,7 +156,7 @@ export function openMenuBelow(
 export function openMenuAbove(
   root: HTMLElement,
   anchor: Element,
-  items: readonly ContextMenuItem[],
+  items: readonly MenuItem[],
   onClose?: () => void,
   options?: ContextMenuOptions,
 ): () => void {
@@ -162,7 +166,7 @@ export function openMenuAbove(
 function openAtAnchor(
   root: HTMLElement,
   anchor: Element,
-  items: readonly ContextMenuItem[],
+  items: readonly MenuItem[],
   onClose: (() => void) | undefined,
   options: ContextMenuOptions | undefined,
   above: boolean,
@@ -180,7 +184,7 @@ function openAtAnchor(
 function openMenu(
   root: HTMLElement,
   at: MenuPlace,
-  items: readonly ContextMenuItem[],
+  items: readonly MenuItem[],
   onClose?: () => void,
   options: ContextMenuOptions = {},
 ): () => void {
@@ -223,6 +227,7 @@ function openMenu(
     dispose = d;
     scope = getScope();
     levels = menuLevels(items, {
+      ...(options.source ? { source: options.source } : {}),
       swatch: classes.swatch,
       ...(options.title ? { header: titleRow(options.title, options.titleTools), label: options.title } : {}),
       restMs: options.restMs,

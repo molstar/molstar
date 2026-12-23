@@ -1,11 +1,11 @@
 # Context menu: the specification
 
-`openContextMenu`, `openMenuBeside`, `openMenuBelow`, `openMenuAbove` (`context-menu.tsx`): a menu of `ContextMenuItem`s
-at a point, beside a button (a rail's), under one inside its panel (a toolbar's: its start edge on the button's,
-mirrored in RTL) or over one (a bar at its stage's bottom: below it only where there is no room above), with flyouts. A
-key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu by its kind:
-`ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules
-below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
+`openContextMenu`, `openMenuBeside`, `openMenuBelow`, `openMenuAbove` (`context-menu.tsx`): a menu of `MenuItem`s at a
+point, beside a button (a rail's), under one inside its panel (a toolbar's: its start edge on the button's, mirrored in
+RTL) or over one (a bar at its stage's bottom: below it only where there is no room above), with flyouts. A key hint is
+written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu by its kind: `ContextMenus`
+(`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules below are here;
+the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
 **One menu level** (`menuLevels`, `menu-level.tsx`): the rows, their keys, the flyouts, menu aim, the side with room and
 a row's preview, for every menu with rows: a context menu places it at a point; a toolbar's menu (`components/toolbar`)
@@ -17,7 +17,7 @@ level nor takes the focus unasked (`focusStart`). Its look is `context-menu.modu
 (the title row, its tools, a data color's swatch: `swatch`, the class it gives) is `title.module.css`, so a toolbar's
 path loads none of it. Its rows carry a value at their end as it is (`hint`), a group's heading in place of its
 separator (`heading`), a reason or none for a greyed row (`disabled: true`), and a check that follows a state while open
-(`checked` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a
+(`on` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a
 diagonal move). A greyed row's reason is its tip beside the menu (`data-tip-side="right"`, to the other side where there
 is no room), whole (a tip wraps, styles §10). Why: below the row it covered the next rows and was cut at one line.
 
@@ -25,22 +25,26 @@ is no room), whole (a tip wraps, styles §10). Why: below the row it covered the
 end, then its label; a key (`kbd`) never does. A row grows with its lines. Why: a value of a sentence made a menu as
 wide as the window.
 
+**A row is an action** (action §1) and where it goes (`id`, `separated`, `hint`, `items`): what it says of itself is the
+action's, read as the menu opens and followed where it is a state. One that names a command nobody registered is left
+out.
+
 ## 1. Checked rows
 
-- **A choice** (`checked` set on every item of it): `menuitemradio` rows, the chosen one in the accent with a check at
-  its end, focused first when the menu opens (a flyout too, from →, or from a press when it holds a chosen row: a press
-  on a flyout without one leaves the focus on its row; none chosen: the first usable row), and so in a toolbar's menu
-  and its submenus opened from the keyboard or a press (not by hover: the focus stays where it was); a second press on a
-  toolbar button whose menu it opened closes it, the focus back on the button. Every row of the level keeps the check's
-  slot, so the labels hold one column. Why: a choice reads as one list, and the person starts from what is chosen.
-- **An on-off row** (`toggle: true`, `checked` its state): `menuitemcheckbox`, a check at its end when on, not the
-  accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
-  toggle (a layer list's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a
-  list's.
+- **A choice** (`choice` on every item of it, the chosen one `on`): `menuitemradio` rows, the chosen one in the accent
+  with a check at its end, focused first when the menu opens (a flyout too, from →, or from a press when it holds a
+  chosen row: a press on a flyout without one leaves the focus on its row; none chosen: the first usable row), and so in
+  a toolbar's menu and its submenus opened from the keyboard or a press (not by hover: the focus stays where it was); a
+  second press on a toolbar button whose menu it opened closes it, the focus back on the button. Every row of the level
+  keeps the check's slot, so the labels hold one column. Why: a choice reads as one list, and the person starts from
+  what is chosen.
+- **An on-off row** (`on` its state, true or false): `menuitemcheckbox`, a check at its end when on, not the accent (no
+  choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one toggle (a layer
+  list's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a list's.
 - **A key and a check** on one row: both, the key then the check, in one trailing cell (as a key and a submenu's arrow).
   Why: a checked command keeps its key in sight, and the check is the row's state.
-- A run closes the menu either way; the host reads the state again the next time it opens the menu, unless `checked` is
-  a state, which the row follows while open.
+- A run closes the menu either way; the host reads the state again the next time it opens the menu, unless `on` is a
+  state, which the row follows while open.
 
 ## 2. Submenus: menu aim
 
@@ -70,8 +74,8 @@ wide as the window.
   whatever side the flyout opened on, as native menus. Only a toolbar's first level beside a vertical bar goes back to
   its button by the arrow toward it (← for a menu on the right, → for one on the left: `back`, by its layer's
   `data-side`). Why: the keys a person knows from native menus; the bar's way back points at the bar.
-- **A submenu built when it opens** (`ContextMenuItem.items` a function returning the rows): called once each time the
-  submenu opens (a click, →, Enter, Space, the rest), never to draw its row: the row has its arrow, `aria-haspopup` and
+- **A submenu built when it opens** (`MenuItem.items` a function returning the rows): called once each time the submenu
+  opens (a click, →, Enter, Space, the rest), never to draw its row: the row has its arrow, `aria-haspopup` and
   `aria-expanded` from the function alone; a press on its open row builds nothing again; a press goes in to a chosen row
   of what it built. Why: rows that cost (every target of a move, read from the host) are built for the person who opens
   them, not for every menu that only shows the row.
@@ -90,11 +94,12 @@ wide as the window.
 - **One menu by the kind of the thing** (`ContextMenus<T>`): the app gives `kindOf(target)` and a route per kind
   (`route(kind, { rows, more?, title?, steps? })`, one a kind); other parts add rows to a kind by name
   (`contribute(kind, { rows, after? })`: after the row `after`, else at the end; merged in registration order). A row is
-  a command row (`commandItem`, commands §7) or a choice (`items`). At most `MenuMostRows` (9) rows show; the rest, and
-  the route's `more` always, go under More… (a submenu, a hairline above it). Where the target is in the selection the
-  app reports (`inSelection`) and `selectionKind` has a route, the menu is the selection's, so a row acts on the set.
-  `packages/ui/core` names no kind, level or word of an app; its own words are `ContextMenuLabels`. Why: each surface
-  built its own menu, and the same thing got two; past nine rows a menu is searched, and the command menu is for that.
+  an action (action §1: its own, or `{ command }` read through the menus' `source`) or a choice (`items`). At most
+  `MenuMostRows` (9) rows show; the rest, and the route's `more` always, go under More… (a submenu, a hairline above
+  it). Where the target is in the selection the app reports (`inSelection`) and `selectionKind` has a route, the menu is
+  the selection's, so a row acts on the set. `packages/ui/core` names no kind, level or word of an app; its own words
+  are `ContextMenuLabels`. Why: each surface built its own menu, and the same thing got two; past nine rows a menu is
+  searched, and the command menu is for that.
 - **The routes** (`installMenuRoutes(el, menus, find, { hold, holdMs })`, one delegated listener a container): `find`
   maps an event's target to `{ target, anchor }`; `contextmenu` opens at the pointer; the menu key and Shift+F10 under
   the anchor (the menu takes the focus, so the `contextmenu` the browser sends after the key is the menu's own); a press
@@ -126,14 +131,14 @@ wide as the window.
 
 ## 4. A row's preview
 
-- (`ContextMenuItem.onActive`): called each time a row takes the focus or the pointer (a flyout's too; not for a greyed
-  row), by the person's move: never for the focus a level gives its chosen or first row as it opens. Why: a press on
-  Move to showed a drag preview the person never pointed at. The function it returns ends the preview: called when
-  another row, a greyed one too, takes the focus or the pointer, and when the menu closes (a choice, Escape, a press
-  outside), before a choice's `run`. Why: Move to's active row shows the drag's preview, and nothing is left drawn when
-  the menu goes (docking L5). A row's preview starts once while the row stays active (a pointer over its parts, a focus
-  after the pointer, do not restart it), and ends with the level that holds the row: a flyout closed alone (Escape, ←)
-  ends its row's.
+- (`MenuItem.onActive`): called each time a row takes the focus or the pointer (a flyout's too; not for a greyed row),
+  by the person's move: never for the focus a level gives its chosen or first row as it opens. Why: a press on Move to
+  showed a drag preview the person never pointed at. The function it returns ends the preview: called when another row,
+  a greyed one too, takes the focus or the pointer, and when the menu closes (a choice, Escape, a press outside), before
+  a choice's `run`. Why: Move to's active row shows the drag's preview, and nothing is left drawn when the menu goes
+  (docking L5). A row's preview starts once while the row stays active (a pointer over its parts, a focus after the
+  pointer, do not restart it), and ends with the level that holds the row: a flyout closed alone (Escape, ←) ends its
+  row's.
 
 ## 5. The theme of where it opens from
 

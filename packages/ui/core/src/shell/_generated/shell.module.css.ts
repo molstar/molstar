@@ -868,6 +868,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   &[data-key-hint]:before {
     content: attr(data-key-hint);
   }
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .msui-shell-edge {

@@ -6,9 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { ariaKeyShortcut, formatChord, type KeyChord, keyHint } from '../keys/keys.js';
+import { derive, State } from '@molstar/core/reactive';
+import type { KeyChord } from '../keys/keys.js';
 import type { CommandManager } from '../commands/manager.js';
+import type { Live } from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { VirtualList, type VirtualListHandle } from '../components/virtual-list/virtual-list.js';
@@ -27,9 +28,9 @@ export interface HistoryViewLabels {
   readonly toolbar: string;
   readonly undo: string;
   readonly redo: string;
-  /** Undo's tooltip: the step and its key (none when it has no key). */
-  readonly undoTip: (step: string, key: string | undefined) => string;
-  readonly redoTip: (step: string, key: string | undefined) => string;
+  /** Undo's tooltip: the step (its key follows it). */
+  readonly undoTip: (step: string) => string;
+  readonly redoTip: (step: string) => string;
   /** A row's action before the position. */
   readonly undoTo: (step: string) => string;
   /** A row's action after it (an undone step). */
@@ -69,8 +70,8 @@ export const DefaultHistoryViewLabels: HistoryViewLabels = {
   toolbar: 'History',
   undo: 'Undo',
   redo: 'Redo',
-  undoTip: (step, key) => `Undo ${step}${key ? ` (${key})` : ''}`,
-  redoTip: (step, key) => `Redo ${step}${key ? ` (${key})` : ''}`,
+  undoTip: (step) => `Undo ${step}`,
+  redoTip: (step) => `Redo ${step}`,
   undoTo: (step) => `Undo to ${step}`,
   redoTo: (step) => `Redo to ${step}`,
   start: 'Start',
@@ -310,18 +311,8 @@ function sameRow(a: HistoryRow, b: HistoryRow): boolean {
   return a.step === c.step && a.undone === c.undone && a.current === c.current && a.reachable === c.reachable;
 }
 
-interface KeyLook {
-  /** `aria-keyshortcuts`. */
-  readonly aria?: string;
-  /** As a tooltip says it (⌘Z, Ctrl+Z). */
-  readonly hint?: string;
-}
-
-const lookOf = (chord: KeyChord | undefined): KeyLook =>
-  chord ? { aria: ariaKeyShortcut(chord), hint: formatChord(chord) } : {};
-
 /**
- * Undo's or Redo's key (history §4): given in ARIA's syntax; else the command's key now from the app's command
+ * Undo's or Redo's key (history §4): given; else the command's key now from the app's command
  * manager (after its keymap: a remap shows); else its own key for this platform (`KeyPlatform`).
  */
 function keyOf(
@@ -329,12 +320,12 @@ function keyOf(
   given: string | undefined,
   commands: CommandManager<any> | undefined,
   ids: HistoryIds = HistoryCommandIds,
-): ReadonlyState<KeyLook> {
-  if (given) return new State<KeyLook>({ aria: given, hint: keyHint(given) });
-  if (!commands) return new State(lookOf(HistoryShortcuts[which]));
+): Live<string | KeyChord | undefined> {
+  if (given) return given;
+  if (!commands) return HistoryShortcuts[which];
   return derive([commands.keymap.layers, commands.commands], () => {
     const c = commands.registered(ids[which]);
-    return lookOf(c ? commands.shortcut(c) : HistoryShortcuts[which]);
+    return c ? commands.shortcut(c) : HistoryShortcuts[which];
   });
 }
 
@@ -346,7 +337,7 @@ export interface HistoryViewProps {
   commands?: CommandManager<any>;
   /** Their ids there, when `historyCommands` was given others or the app has its own (`HistoryCommandIds`). */
   ids?: HistoryIds;
-  /** Undo's and Redo's keys, in ARIA's syntax (`Meta+Z`), over the commands'; else ⌘Z / Ctrl+Z by platform. */
+  /** Undo's and Redo's keys (`mod+Z`), over the commands'; else ⌘Z / Ctrl+Z by platform. */
   keys?: { readonly undo?: string; readonly redo?: string };
   /** Runs listed under a group's step before "Show all" (10). */
   runs?: number;
@@ -383,13 +374,6 @@ export function HistoryView(props: HistoryViewProps) {
   const list = createHistoryRows({ runs: props.runs, repeated: l.repeated });
   const rows = derive([history.steps, history.redoable, expanded], list);
   const busy = derive(history.running, (n) => n > 0);
-  const undoTip = derive(
-    [history.undoBlocked, history.steps, undoKey],
-    (blocked, steps, key) => blocked?.reason ?? l.undoTip(steps[0]?.label ?? '', key.hint),
-  );
-  const redoTip = derive([history.redoable, busy, redoKey], (r, b, key) =>
-    b ? history.labels.running : r.length ? l.redoTip(r[0].label, key.hint) : history.labels.nothingToRedo,
-  );
   // The reason Undo cannot run, when there is something it would undo (an unsafe step), but not a run in flight: that
   // is transient (the buttons are greyed meanwhile), and a note on every run would flash.
   const blocked = derive([history.undoBlocked, history.steps], (b, steps) =>
@@ -523,28 +507,33 @@ export function HistoryView(props: HistoryViewProps) {
         <Button
           variant="ghost"
           size="sm"
-          icon={<Icon name="undo-2" />}
-          title={undoTip}
+          labelled
+          action={{
+            label: l.undo,
+            icon: 'undo-2',
+            keys: undoKey,
+            reason: derive(history.undoBlocked, (b) => b?.reason),
+            run: undo,
+          }}
+          title={derive(history.steps, (steps) => l.undoTip(steps[0]?.label ?? ''))}
           aria-label={l.undo}
-          aria-description={derive(history.undoBlocked, (b) => b?.reason)}
-          aria-keyshortcuts={derive(undoKey, (k) => k.aria)}
-          disabled={derive(history.undoBlocked, (b) => !!b)}
-          onClick={undo}
-        >
-          {l.undo}
-        </Button>
+        />
         <Button
           variant="ghost"
           size="sm"
-          icon={<Icon name="redo-2" />}
-          title={redoTip}
+          labelled
+          action={{
+            label: l.redo,
+            icon: 'redo-2',
+            keys: redoKey,
+            reason: derive([history.canRedo, busy], (can, b) =>
+              b ? history.labels.running : can ? undefined : history.labels.nothingToRedo,
+            ),
+            run: redo,
+          }}
+          title={derive(history.redoable, (r) => l.redoTip(r[0]?.label ?? ''))}
           aria-label={l.redo}
-          aria-keyshortcuts={derive(redoKey, (k) => k.aria)}
-          disabled={derive([history.canRedo, busy], (can, b) => !can || b)}
-          onClick={redo}
-        >
-          {l.redo}
-        </Button>
+        />
         <span class={classes.count}>{count}</span>
         {props.onOpenLog ? (
           <Button

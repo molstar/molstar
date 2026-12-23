@@ -5,7 +5,7 @@
  */
 
 import { batch, KeyedState, type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
-import type { IconRef } from '../components/icon/icon.js';
+import type { Action } from '../components/action/action.js';
 import { type LogEntry, LogModel } from '../log/log-model.js';
 
 // What a status line shows (status §1): the latest message (it fades; an error stays until dismissed), the running
@@ -15,17 +15,6 @@ import { type LogEntry, LogModel } from '../log/log-model.js';
 export type StatusKind = 'info' | 'success' | 'warning' | 'error';
 
 /**
- * What a message offers to do about itself (status §1: a failed command's Retry, Show): a run dismisses the message
- * unless the run posts again.
- */
-export interface StatusAction {
-  readonly label: string;
-  /** Its icon on its button (Undo: `undo-2`, Retry: `refresh-cw`). */
-  readonly icon?: IconRef;
-  run(): void;
-}
-
-/**
  * A message posted: its log entry (no source: a message), its kind, its scope (status §1: what it is about, a plain
  * string the app chooses, e.g. a pane's id; the line of that scope shows it; none: the line that takes the rest), and
  * its actions.
@@ -33,7 +22,7 @@ export interface StatusAction {
 export type StatusMessage = LogEntry & {
   readonly kind: StatusKind;
   readonly scope?: string;
-  readonly actions?: readonly StatusAction[];
+  readonly actions?: readonly Action[];
   /** How long it stays on show (ms, status §1: `messageMs`, or as posted); none for an error (it stays). */
   readonly ms?: number;
 };
@@ -45,7 +34,7 @@ export interface StatusPostOptions {
   /** What it is about (status §1): the line of that scope shows it. */
   readonly scope?: string;
   /** What it offers to do (status §1: Retry, Show): buttons after its text; a run dismisses it unless it posts again. */
-  readonly actions?: readonly StatusAction[];
+  readonly actions?: readonly Action[];
   /**
    * Written into the log (default true); false: shown and said only (status §1: already in the log, written by what
    * failed, or a cancel, which logs nothing).
@@ -243,7 +232,8 @@ export class StatusModel extends ReactiveModel {
   /**
    * Shows a message (it fades after its time, `messageMs` or its own `ms`, unless an error), says it, and writes it into the log. `scope`: what it
    * is about (status §1: the line of that scope shows it; the app maps scopes to its parts, a pane each). `actions`:
-   * what it offers (status §1), each run dismissing it unless the run posts again.
+   * what it offers (status §1: a failed command's Retry, Undo), each press dismissing it unless its run posts again
+   * (one that names a command: the line dismisses it).
    */
   post(text: string, kind: StatusKind = 'info', options: StatusPostOptions = {}): StatusMessage {
     const entry = (
@@ -259,15 +249,17 @@ export class StatusModel extends ReactiveModel {
     ) as StatusMessage;
     const actions = options.actions?.length
       ? options.actions.map(
-          (a): StatusAction => ({
-            label: a.label,
-            ...(a.icon ? { icon: a.icon } : {}),
-            run: () => {
-              a.run();
-              // Only this message: a run that posted again (a Retry failing anew) keeps its new one.
-              this.dismiss(entry.id);
-            },
-          }),
+          (a): Action =>
+            a.command !== undefined
+              ? a
+              : {
+                  ...a,
+                  run: (at) => {
+                    a.run?.(at);
+                    // Only this message: a run that posted again (a Retry failing anew) keeps its new one.
+                    this.dismiss(entry.id);
+                  },
+                },
         )
       : undefined;
     const ms =

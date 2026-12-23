@@ -140,7 +140,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
               id: l.address,
               label: l.name,
               icon: l.hidden ? ('eye-off' as const) : ('eye' as const),
-              checked: !l.hidden,
+              choice: true,
+              on: !l.hidden,
               run: () => toggle(l),
             })),
             // as the track header's Layers menu ends: one patch each, over the layers listed. These are the row's layers,
@@ -149,7 +150,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
             ...layerMenuAll(row.layers).map(({ label, command, args, disabled }, i) => ({
               id: `all:${command}`,
               label,
-              ...(disabled ? { disabled } : {}),
+              ...(disabled ? { reason: disabled } : {}),
               ...(i === 0 ? { separated: true } : {}),
               run: () => void viewer.execute(command, args),
             })),

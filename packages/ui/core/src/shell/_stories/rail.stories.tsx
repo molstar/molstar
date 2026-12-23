@@ -113,8 +113,8 @@ export const States = stage(() => (
         options={{
           setup: (s) => {
             s.registerRailItems([
-              { id: 'pin', icon: 'pin', title: 'Pin the view', group: 'app', pressed: new State(true), run: () => {} },
-              { id: 'search', icon: 'search', title: 'Search', group: 'find', caption: '⌘F', run: () => {} },
+              { id: 'pin', icon: 'pin', label: 'Pin the view', group: 'app', on: new State(true), run: () => {} },
+              { id: 'search', icon: 'search', label: 'Search', group: 'find', caption: '⌘F', run: () => {} },
             ]);
             s.show('layers');
           },

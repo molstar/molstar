@@ -104,10 +104,10 @@ cite its sections (`history §3`).
 - **The controls run the app's actions** when given (`actions`: `undo`, `redo`, `moveTo(step | undefined)`, an app's
   commands, so a key, a menu and an agent do what the panel does and the app says each result); else the model's
   methods, their results to `onResult`.
-- **The keys** (`aria-keyshortcuts` and the tooltips): `keys` in ARIA's syntax when given; else the commands' keys now
-  from the app's `commands` manager, by `ids` (after its keymap: a remap or a removal shows); else `HistoryShortcuts`
-  for this platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`, `formatChord`). Why:
-  the commands bind `mod`, and a fixed Control+Z was wrong on macOS and after a remap.
+- **The keys** (`aria-keyshortcuts` and the tooltips): `keys` as written once (`mod+Z`) when given; else the commands'
+  keys now from the app's `commands` manager, by `ids` (after its keymap: a remap or a removal shows); else
+  `HistoryShortcuts` for this platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`,
+  `formatChord`). Why: the commands bind `mod`, and a fixed Control+Z was wrong on macOS and after a remap.
 - **The rows** (`createHistoryRows({ runs })`, DOM-free, kept between calls): Start, the steps done oldest first, the
   position at the latest (`aria-current="step"`, the accent), then the undone steps Redo would put back, muted after it.
   Under a group's step (a level in), collapsed: repeats in a row merged ("Remove component ×3", `repeated`), a first run

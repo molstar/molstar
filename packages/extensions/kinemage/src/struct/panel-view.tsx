@@ -13,7 +13,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { Button } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
@@ -37,7 +37,7 @@ const NoMenu = new State(false);
 const rootOf = (el: HTMLElement) => el.closest<HTMLElement>('.msui-root') ?? el.ownerDocument.body;
 
 function menuAt(model: KinemagePanelModel, row: KinemageRow, anchor: HTMLElement, at: { x: number; y: number }) {
-  const items = model.menu(row) as ContextMenuItem[];
+  const items = model.menu(row) as MenuItem[];
   if (items.length) openContextMenu(rootOf(anchor), at, items);
 }
 
@@ -98,7 +98,7 @@ function NextFrame(props: { model: KinemagePanelModel }) {
       onClick={(e: MouseEvent) => {
         const steps = model.steps.value;
         if (steps.length === 1) return void model.nextFrame();
-        const items: ContextMenuItem[] = steps.map((s) => ({
+        const items: MenuItem[] = steps.map((s) => ({
           id: s.id,
           label: s.label,
           icon: 'step-forward',

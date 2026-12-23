@@ -69,8 +69,7 @@ export function LineToolsDemo(props: LineToolsProps) {
     {
       id: 'select',
       icon: 'mouse-pointer-2',
-      title: 'Select',
-      face: derive(level, (l) => ({ icon: 'mouse-pointer-2', title: `Select: ${levelOf(l)[1].toLowerCase()}` })),
+      label: derive(level, (l) => `Select: ${levelOf(l)[1].toLowerCase()}`),
       badge: derive([level, words], (l, w): IconRef | undefined => (w ? undefined : levelOf(l)[2])),
       caption: derive([level, words], (l, w) => (w ? levelOf(l)[1] : '')),
       menu: Levels.map(([id, label, icon]) => ({
@@ -80,12 +79,12 @@ export function LineToolsDemo(props: LineToolsProps) {
         heading: 'A click selects',
         group: 'level',
         choice: true,
-        pressed: derive(level, (l) => l === id),
+        on: derive(level, (l) => l === id),
         run: () => level.set(id),
       })),
     },
-    { id: 'draw', icon: 'pencil', title: 'Draw' },
-    { id: 'erase', icon: 'trash-2', title: 'Erase' },
+    { id: 'draw', icon: 'pencil', label: 'Draw' },
+    { id: 'erase', icon: 'trash-2', label: 'Erase' },
   ];
   const chip = derive([tool, mode], (t, m): StageTool | undefined =>
     t === 'draw'
@@ -115,7 +114,7 @@ export function LineToolsDemo(props: LineToolsProps) {
       icon: {
         id: 'path',
         icon: 'folder-open',
-        title: 'Where you are',
+        label: 'Where you are',
         menu: derive(path, (p) => p.map((s) => ({ id: s.id, label: s.label, run: () => go(s.id) }))),
       },
     },

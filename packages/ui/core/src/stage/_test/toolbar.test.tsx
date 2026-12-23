@@ -7,14 +7,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, State } from '@molstar/core/reactive';
+import { isState, State } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { showPopovers } from '../../testing/popovers.js';
 import { flush, render } from '../../dom/index.js';
-import type { ToolbarGroup, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
+import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { StageModel } from '../stage-model.js';
 import { collapsedRows, StageToolbar, type StageToolbarProps } from '../toolbar.js';
+import type { MenuItem } from '../../components/context-menu/context-menu.js';
 import { hover } from '../../testing/gestures.js';
 
 // The stage's toolbar (stage §3.2): menus open upward, bounded by the room above (measured as one opens); folded, one
@@ -79,12 +80,12 @@ function groups(): ToolbarGroup[] {
       id: 'camera',
       label: 'Camera',
       items: [
-        { id: 'reset', icon: 'refresh-cw', title: 'Reset', run: reset },
-        { id: 'spin', icon: 'rotate-3d', title: 'Spin', pressed: spin, run: () => spin.set(!spin.value) },
+        { id: 'reset', icon: 'refresh-cw', label: 'Reset', run: reset },
+        { id: 'spin', icon: 'rotate-3d', label: 'Spin', on: spin, run: () => spin.set(!spin.value) },
         {
           id: 'projection',
           icon: 'camera',
-          title: 'Projection',
+          label: 'Projection',
           run: projection,
           menu: [
             { id: 'persp', label: 'Perspective', run: () => {} },
@@ -97,8 +98,8 @@ function groups(): ToolbarGroup[] {
       id: 'view',
       label: 'View',
       items: [
-        { id: 'hidden', icon: 'eye', title: 'Hidden', visible: false },
-        { id: 'expand', icon: 'maximize', title: 'Expand', disabled: 'Not here', run: () => {} },
+        { id: 'hidden', icon: 'eye', label: 'Hidden', visible: false },
+        { id: 'expand', icon: 'maximize', label: 'Expand', reason: 'Not here', run: () => {} },
       ],
     },
   ];
@@ -240,34 +241,33 @@ describe('StageToolbar', () => {
 describe('collapsedRows', () => {
   it('lists the lead, then each block’s shown items; a menu is a submenu led by its own action', () => {
     const anchor = document.createElement('button');
-    const lead: ToolbarMenuRow[] = [{ id: 'mode', label: 'Select mode', run: () => {} }];
+    const lead: MenuItem[] = [{ id: 'mode', label: 'Select mode', run: () => {} }];
     const rows = collapsedRows(groups(), lead, () => anchor);
     expect(rows.map((r) => r.label)).toEqual(['Select mode', 'Reset', 'Spin', 'Projection', 'Expand']);
     expect(rows[0].group).not.toBe(rows[1].group);
-    expect(rows[2].pressed).toBe(spin);
-    const sub = rows[3].items!;
+    expect(rows[2].on).toBe(spin);
+    const sub = rows[3].items as MenuItem[];
     expect(sub.map((r) => r.label)).toEqual(['Projection', 'Perspective', 'Orthographic']);
     sub[0].run!();
     expect(projection).toHaveBeenCalledWith(anchor);
-    expect(rows[4].disabled).toBe('Not here');
+    expect(rows[4].reason).toBe('Not here');
   });
 
-  it('follows a face and a menu given as states; no own action where a row is it already (by id, not label)', () => {
-    const face = new State({ icon: 'sun' as const, title: 'Light' });
+  it('follows a label and a menu given as states; no own action where a row is it already (by id, not label)', () => {
     const own = vi.fn();
     const other = vi.fn();
     // A row that only reads like the item's action is another action: both stay.
-    const menu = new State<readonly ToolbarMenuRow[]>([{ id: 'l', label: 'Light', run: other }]);
+    const menu = new State<readonly MenuItem[]>([{ id: 'l', label: 'Light', run: other }]);
     const blocks: ToolbarGroup[] = [
       {
         id: 'g',
-        items: [{ id: 'theme', icon: 'moon', title: 'Theme', face: derive(face, (f) => f), menu, run: own }],
+        items: [{ id: 'theme', icon: 'moon', label: new State('Light'), menu, run: own }],
       },
     ];
     const rows = collapsedRows(blocks, [], () => document.body);
-    expect(rows[0].label).toBe('Light');
-    const items = rows[0].items!;
-    expect(items.map((r) => [r.id, r.label])).toEqual([
+    expect((rows[0].label as State<string>).value).toBe('Light');
+    const items = rows[0].items as MenuItem[];
+    expect(items.map((r) => [r.id, isState(r.label) ? r.label.value : r.label])).toEqual([
       ['theme:run', 'Light'],
       ['l', 'Light'],
     ]);
@@ -276,6 +276,8 @@ describe('collapsedRows', () => {
     expect([own.mock.calls.length, other.mock.calls.length]).toEqual([1, 1]);
     // A row with the item's own action's id is it.
     menu.set([{ id: 'theme:run', label: 'Light', run: own }]);
-    expect(collapsedRows(blocks, [], () => document.body)[0].items!.map((r) => r.id)).toEqual(['theme:run']);
+    expect((collapsedRows(blocks, [], () => document.body)[0].items as MenuItem[]).map((r) => r.id)).toEqual([
+      'theme:run',
+    ]);
   });
 });

@@ -21,7 +21,7 @@ import {
   watch,
 } from '../../dom/index.js';
 import { held, state } from '../../state.js';
-import { type ContextMenuItem, menuLevels } from '../context-menu/menu-level.js';
+import { type MenuItem, menuLevels } from '../context-menu/menu-level.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { selectLoader } from '../segmented/select-load.js';
@@ -232,10 +232,18 @@ export function TabStrip(props: TabStripProps) {
   };
 
   // The tabs behind the menu, in their order, as its rows.
-  const moreItems = (): ContextMenuItem[] =>
+  const moreItems = (): MenuItem[] =>
     tabs.flatMap((t, i) =>
       shown(i) && buttons[i].hasAttribute('data-overflow')
-        ? [{ id: t.id, label: t.label, icon: t.icon, disabled: t.disabled, run: () => pick(i, true) }]
+        ? [
+            {
+              id: t.id,
+              label: t.label,
+              icon: t.icon,
+              reason: t.disabled ? t.label : undefined,
+              run: () => pick(i, true),
+            },
+          ]
         : [],
     );
 
@@ -354,7 +362,7 @@ export function TabStrip(props: TabStripProps) {
  * focus on its first row. A choice closes it (the choice puts the focus on its tab); Escape or Tab closes it, the focus
  * back on the button; a press outside closes it.
  */
-function MoreMenu(props: { anchor: HTMLElement; items: readonly ContextMenuItem[]; label: string; close(): void }) {
+function MoreMenu(props: { anchor: HTMLElement; items: readonly MenuItem[]; label: string; close(): void }) {
   const el = (<div class={classes.menu} />) as HTMLElement;
   const levels = menuLevels(props.items, {
     label: props.label,
