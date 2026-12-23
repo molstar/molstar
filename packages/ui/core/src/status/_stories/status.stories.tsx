@@ -16,6 +16,7 @@ import { LogView } from '../../log/log-view.js';
 import { state } from '../../state.js';
 import { StatusLine as Line, StatusPill as Pill } from '../status-line.js';
 import { StatusModel } from '../status-model.js';
+import { TaskList } from '../task-list.js';
 
 const meta: Meta = { title: 'Stage/Status' };
 export default meta;
@@ -318,8 +319,40 @@ export const TaskPillsNarrow: StoryObj = {
 };
 
 /**
- * A message in a narrow line (status §2): cut, its tip says it whole with its detail, then "Show the problems in the
- * log"; in the wide one, where nothing is cut, the tip is the press's alone. Hover each.
+ * A task shows once it lasted (status §1, A task's wait: half a second here); its pill, pressed by mouse, touch or
+ * keyboard, opens what runs (`onTask`).
+ */
+export const TaskWait: StoryObj = {
+  name: 'A task’s wait and its press',
+  render: () =>
+    story(() => {
+      const status = new StatusModel({ taskWaitMs: 500 });
+      onCleanup(() => status.retire());
+      const listed = state(false);
+      let n = 0;
+      const run = (ms: number) => {
+        const id = `run-${n++}`;
+        status.putTask({ id, label: `Reading ${ms / 1000} s of notes` });
+        const end = restartable(() => status.removeTask(id));
+        end.start(ms);
+      };
+      return (
+        <div style={page}>
+          <Stage>{(box) => <Line status={status} onTask={() => listed.set(!listed.value)} returnFocus={box} />}</Stage>
+          <div style={row}>
+            <Button onClick={() => run(300)}>A short run (0.3 s)</Button>
+            <Button onClick={() => run(8000)}>A long run (8 s)</Button>
+          </div>
+          <Show when={listed}>{() => <TaskList status={status} />}</Show>
+          <Note>The short run never shows. The long one shows after half a second; press it for the list.</Note>
+        </div>
+      );
+    }),
+};
+
+/**
+ * A message in a narrow line (status §2, It wraps): on as many lines as it needs, three at most where a press opens it
+ * whole in the log; on one line (`lines`) it is cut, and its tip says it whole.
  */
 export const MessageNarrow: StoryObj = {
   render: () =>
@@ -331,12 +364,16 @@ export const MessageNarrow: StoryObj = {
       });
       return (
         <div style={page}>
-          {[560, 280].map((width) => (
+          {[560, 280, 281].map((width, i) => (
             <div style={`width: ${width}px;`}>
-              <Stage>{(box) => <Line status={status} onOpenLog={() => {}} returnFocus={box} />}</Stage>
+              <Stage>
+                {(box) => (
+                  <Line status={status} onOpenLog={() => {}} returnFocus={box} lines={i === 2 ? 1 : undefined} />
+                )}
+              </Stage>
             </div>
           ))}
-          <Note>Two widths: whole, and cut (hover the message).</Note>
+          <Note>Whole on one line, whole on two, and kept to one line (hover the message).</Note>
         </div>
       );
     }),

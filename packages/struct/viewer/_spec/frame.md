@@ -289,8 +289,9 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   words, once, when its step is made (`e.gestureOpen`, then `history`'s `committed`), none when it is cancelled, a
   failure at once; a gesture whose runs are steps of their own says the same words once. Its messages go into
   `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a cancel is not
-  logged (`post(…, { log: false })`). A click on the message opens History, its Log under the steps. Running root tasks
-  past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
+  logged (`post(…, { log: false })`). A click on the message opens History, its Log under the steps, the message's entry
+  read whole; a click on a task's pill opens History, what runs at its head. Running root tasks past
+  `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
   (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
   over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest

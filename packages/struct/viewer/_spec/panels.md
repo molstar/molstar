@@ -130,8 +130,9 @@ author).
 - **The Log** (History's lower part, `section[data-log-panel]`): ui's `LogView` over `plugin.models.log` (ui log §3):
   every message with its detail and code, All, Errors, Warnings and Info with their counts, More filters (Success,
   Debug, Messages and a source each: v5's levels message, info, warning, error all reachable), a text filter, a repeat
-  one entry with its count (the plugin's merge), an entry's action run as its command. The status line's message and a
-  failure's Show open History (Show at the problems: `LogProblems`, not kept).
+  one entry with its count (the plugin's merge), an entry's action run as its command. An entry is read whole under the
+  list (a press, Enter). The status line's message and a failure's Show open History with their entry read whole (Show
+  at the problems: `LogProblems`, not kept); a task's pill opens it at the running tasks.
 - **The Log card retired**: `core.card.log` and `log` resolve to `core.tab.history` (`RetiredParts`, `partIdsOf`), so a
   script, a link or a kept layout naming it still opens; a kept layout listing it places nothing (the shell drops a view
   it does not have); a host spec naming it (`cards`, `tabs`, `toolbar`, `overrides`) has the name dropped and said once

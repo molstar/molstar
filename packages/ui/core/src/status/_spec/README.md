@@ -57,6 +57,12 @@ standalone.
 - **Tasks from two writers**: `setTasks` mirrors one source whole (an app's task list); `putTask`/`removeTask` add one
   by one (an extension loading). `setTasks` never drops a put task. Overlay tasks (`overlay`) hold the whole app: in
   `tasks`, not the line's.
+- **A task's wait** (`taskWaitMs`, default 0: none; an app's half a second): a task shows once it ran that long, by its
+  own timer (the injected ones), its parts with it, as they are then; one that ends before is in none of the states, and
+  its progress meanwhile wakes nobody. A part on show stays so under a root that comes later. **A root that shows past a
+  wait is said once**, by its label, never its progress; without a wait none is. Why: a short run's pill is a flash, and
+  a person who does not see one that lasts should know that something runs. Why in the model: every app that mirrors its
+  runs needs it.
 - **Tasks with parts**: a task's `parent` makes it a part of that task (a load's download, parse, build): `taskIds` are
   the roots (a task whose parent is not listed is one), `parts(id)` a task's parts' ids, `taskTree` every task depth
   first with its level (a tasks view's rows); each told only when the ids change. Why: one source of tasks for the line
@@ -70,35 +76,45 @@ standalone.
 
 - **`StatusLine`**: a column growing upward: `spoken`'s changes said by the announcer (dom §7; not the tasks' progress),
   the message as a `StatusPill` (a button when `onOpenLog` is given: it sets the log's filter, `LogProblems` for an
-  error, else `LogAll`, then calls the app), the task pills, then `after`. Ink on what is behind it, no frame, a halo of
-  the background (`--msui-status-ink`, `--msui-status-halo`, which a stage may set). **`scope`** (several lines):
-  `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and what is said (one
-  line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
-  everything (one line in the app). **`returnFocus`**: where the focus goes when the message goes with it (§1).
-- **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
-  and faded together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
-  never cut), a ✕. **One line**, as the selection's summary: short of room, its actions with an icon drop their words
-  first (icon only, `data-compact`: the label still their name and tip; one without an icon keeps them), then its words
-  cut; measured, not estimated (`fitCompact`), again when its text changes and when its room does. Why: two actions that
-  never shrank left the message a word. Focus order: the body (a button when it opens the log), the actions, the ✕; no
-  button in another. The announcer says the text only, once, not the buttons (they are reached by Tab). An action's
-  label is the app's words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may
-  set it), else the muted text. A message that fades shows its time as a subtle ring running around its first action
-  (Undo, Restore: `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step
-  with the button); none without an action (the time still runs). It is paused while the pointer, moved there (a line
-  that came under a resting one goes in its time: input §1), or the focus is on the line (`onHold`, the model's `hold`);
-  an error has none. Under reduced motion the ring stands still, full, and the time still runs. With `autoDismiss` (ms)
-  the line keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI, gone with the line). An
-  action may carry an icon (`icon`) before its label. **A message cut on the line is whole on hover**, its detail with
-  it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the tip is the press's alone, and a pill
-  with no press has none. Why: the words said once and gone are the ones most worth reading, and the log is a step away.
+  error, else `LogAll`, opens the message's entry whole there, log §3 (one shown only, `log: false`: the newest of the
+  same words), then calls the app), the task pills, then `after`. Ink on what is behind it, no frame, a halo of the
+  background (`--msui-status-ink`, `--msui-status-halo`, which a stage may set). **`scope`** (several lines): `{ id }`
+  shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and what is said (one line in
+  the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope: everything (one
+  line in the app). **`returnFocus`**: where the focus goes when the message goes with it (§1).
+- **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between;
+  wrapped together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
+  never cut), a ✕. **It wraps**: its actions and the ✕ stay on its first line, a short one is a row high. Where a press
+  opens it whole (`onClick`), three lines at most (`lines`; 1: one line), then "…", its tip whole by pointer and by
+  keyboard; with no press, onto as many as it needs. Why: a cut message is read whole by hover alone, which touch and
+  keys lack; why at most three: a long error would cover the view. A task's pill keeps one line: its words change as it
+  runs, and a line more or less at each step would jump. **Before it wraps**, as the selection's summary: short of room,
+  its actions with an icon drop their words first (icon only, `data-compact`: the label still their name and tip; one
+  without an icon keeps them), then its words wrap; measured, not estimated (`fitCompact`), again when its text changes
+  and when its room does. Why: two actions that never shrank left the message a word. Focus order: the body (a button
+  when it opens the log), the actions, the ✕; no button in another. The announcer says the text only, once, not the
+  buttons (they are reached by Tab). An action's label is the app's words (the message's), so `labels` has none. The
+  detail's ink: `--msui-status-muted` (a stage may set it), else the muted text. A message that fades shows its time as
+  a subtle ring running around its first action (Undo, Restore: `countdown`, the message's `ms`), never a bar under the
+  message (it read as an underline out of step with the button); none without an action (the time still runs). It is
+  paused while the pointer, moved there (a line that came under a resting one goes in its time: input §1), or the focus
+  is on the line (`onHold`, the model's `hold`); an error has none. Under reduced motion the ring stands still, full,
+  and the time still runs. With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's
+  `restartable`: paused with hidden UI, gone with the line). An action may carry an icon (`icon`) before its label. **A
+  message still cut is whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut
+  text); uncut, the tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are
+  the ones most worth reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
   shows (hidden by its attribute; the click reads the latest `abort`); its parts after its label, muted, each its label
   and progress (`labels.progress`), one made per id. **Short of room**, the label is cut first, to its first word
   (`8ch`, a fade), its parts with it (by the same weight); then its words shrink, ending in an ellipsis inside the line.
-  Why: left whole, the line's clip cut them mid-glyph; the whole text is the tip's (styles §10).
+  Why: left whole, the line's clip cut them mid-glyph; the whole text is the tip's (styles §10). **Pressed**
+  (`onTask(id, pill)` on the line, `TaskPills`, `TaskPill`; none: no button; `data-task` is its id): anywhere on its
+  body, or its button's Enter, the app opens what runs (`TaskList`). The button lies under the text and is named by the
+  task alone. Why: a name with the progress in it is said at every step while it has the focus, and a progress bar
+  inside a button is not read as one.
 - **`StatusTask.listOnly`**: a part for the tasks list only, not a part in its root's pill (an engine step); the pill's
   words are an element of their own, so the label is cut first.
 - **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list

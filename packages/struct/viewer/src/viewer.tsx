@@ -199,8 +199,11 @@ export async function createStructViewer(
       (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person', ...options });
     const bridge = statusBridge(plugin, {
       // a failure's Show: History, the Log under its steps at its problems
-      showLog: () => {
-        plugin.models.log.setFilter(LogProblems);
+      showLog: (text) => {
+        const { log } = plugin.models;
+        log.setFilter(LogProblems);
+        log.setQuery('');
+        log.read(log.latest(text)?.id);
         void run('view.open', { view: 'core.tab.history' });
       },
       ...(options.timers ? { timers: options.timers } : {}),

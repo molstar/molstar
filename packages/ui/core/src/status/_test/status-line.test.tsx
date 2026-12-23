@@ -796,4 +796,94 @@ describe('default count words', () => {
     expect(DefaultStatusLabels.count(1)).toBe('1 item');
     expect(DefaultStatusLabels.count(24512)).toBe('24,512 items');
   });
+
+  it('a press on a message opens its entry whole in the log; one shown only finds what logged it (log §3)', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
+    const press = () => {
+      flush();
+      host.querySelector<HTMLButtonElement>('[data-kind] button')!.click();
+      return status.log.reading.value?.id;
+    };
+    const m = status.post('Loaded notes');
+    status.log.setQuery('something else');
+    status.log.flush();
+    expect(press()).toBe(m.id);
+    expect(status.log.query.value).toBe('');
+    const failed = status.log.write({ text: 'Could not load', kind: 'error', code: 'x' });
+    status.post('Could not load', 'error', { log: false });
+    expect(press()).toBe(failed.id);
+    status.post('Cancelled', 'info', { log: false });
+    expect(press()).toBeUndefined();
+  });
+
+  it('a message wraps: up to its lines where a press opens it whole, onto all it needs without one', () => {
+    const status = new StatusModel();
+    const lines = (host: HTMLElement) =>
+      [...host.querySelectorAll<HTMLElement>('[data-kind] [data-tip-part]')].map((e) =>
+        e.style.getPropertyValue('--msui-status-lines'),
+      );
+    const host = mount(() => (
+      <>
+        <StatusLine status={status} onOpenLog={() => {}} />
+        <StatusLine status={status} onOpenLog={() => {}} lines={1} />
+        <StatusLine status={status} />
+      </>
+    ));
+    status.post('A long message', 'info', { detail: 'and what to do' });
+    flush();
+    expect(lines(host)).toEqual(['3', '1', '']);
+    // cut after its last line, the tip has the words whole, by pointer and by keyboard
+    const [words] = host.querySelectorAll<HTMLElement>('[data-kind] [data-tip-part]');
+    const body = words.closest('button')!;
+    expect(body.getAttribute('data-tip')).toBe('Show the log');
+    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: 80 });
+    Object.defineProperty(words, 'clientHeight', { configurable: true, value: 48 });
+    words.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(body.getAttribute('data-tip')).toBe('A long message and what to do · Show the log');
+    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: 48 });
+    body.focus();
+    expect(body.getAttribute('data-tip')).toBe('Show the log');
+  });
+
+  it('a task’s pill is a button with `onTask`, told its id; its name does not change with its progress', async () => {
+    const status = new StatusModel();
+    const pressed: string[] = [];
+    const host = mount(() => (
+      <StatusLine status={status} onTask={(id, at) => pressed.push(`${id} ${at.dataset.task}`)} />
+    ));
+    const abort = () => pressed.push('cancelled');
+    status.setTasks([{ id: 'load', label: 'Loading notes', progress: 0.1, abort }]);
+    flush();
+    const pill = host.querySelector<HTMLElement>('[data-task]')!;
+    expect(pill.dataset.task).toBe('load');
+    const [open, cancel] = pill.querySelectorAll('button');
+    const names: (string | null)[] = [];
+    for (let i = 1; i < 5; i++) {
+      status.setTasks([{ id: 'load', label: 'Loading notes', progress: i / 10, abort }]);
+      flush();
+      names.push(open.getAttribute('aria-label'));
+    }
+    expect(new Set(names)).toEqual(new Set(['Loading notes']));
+    expect(pill.textContent).toContain('40 %');
+    // the bar is read as a part of its own: not inside the button
+    const bar = pill.querySelector('[role="progressbar"]')!;
+    expect(bar.getAttribute('aria-valuenow')).toBe('40');
+    expect(open.contains(bar)).toBe(false);
+    // by keyboard (its button), and anywhere on its body
+    open.click();
+    pill.querySelector<HTMLElement>('[data-tip-part]')!.click();
+    cancel.click();
+    expect(pressed).toEqual(['load load', 'load load', 'cancelled']);
+    vi.useRealTimers();
+    expect(await axeViolations(host)).toBe('');
+  });
+
+  it('without `onTask` a pill is no button', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    status.setTasks([{ id: 'load', label: 'Loading' }]);
+    flush();
+    expect(host.querySelector('[data-task] button:not([hidden])')).toBeNull();
+  });
 });

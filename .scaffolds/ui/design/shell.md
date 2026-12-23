@@ -254,7 +254,7 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   bar an app shows while something waits on the person), `lead` (top left, under `top`), `topRight` (stage › 2's
   column), the bottom row (`status`, the `row` slots, `corner`), `overlays`. Each slot is one line that yields by
   cutting (`overflow: clip`, its text with an ellipsis and whole on hover, components C1), never by overlapping or
-  wrapping, in an order per line (the bottom row: `status`, then the `row` slots; the top: `lead` before `top`);
+  wrapping (a status message alone wraps, upwards: status › 2), in an order per line (the bottom row: `status`, then the `row` slots; the top: `lead` before `top`);
   `corner`, `toolbar`'s chip and the hover label never yield, and `topRight` never cuts: it scrolls in its own column
   (stage › 2). `lead` is a column of lines: its items stack, each one line that cuts on its own (an app's bars under
   each other, GATE 2). Why per line: slots on different lines never compete for the same width.

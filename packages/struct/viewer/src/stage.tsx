@@ -266,6 +266,8 @@ export function StructStage(props: StructStageProps) {
           status={viewer.status}
           source={plugin.commands}
           onOpenLog={() => props.openLog()}
+          // History's head lists what runs, over the Log
+          onTask={() => props.openLog()}
           returnFocus={stageCanvas}
         />,
         false,
