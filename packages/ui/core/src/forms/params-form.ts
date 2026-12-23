@@ -486,11 +486,6 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     return at;
   }
 
-  /** Why the choice `value` of the select at `path` cannot be picked now (`disableChoices`), if it cannot. */
-  choiceDisabled(path: string, value: unknown): string | undefined {
-    return this.#choicesDisabled.value.get(path)?.get(value);
-  }
-
   /**
    * The fields' errors by path (`name`; a group's `group/name`): a check on what is being typed, before anything runs
    * (visual-language B9). The form marks the field's control `aria-invalid` and writes the message on one line under it.

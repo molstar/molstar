@@ -149,12 +149,7 @@ export class Keymap {
     return this.defaultShortcuts(command);
   }
 
-  /** The key the command has without the person's remap (what Reset goes back to). */
-  defaultShortcut(command: Keyed): KeyChord | undefined {
-    return this.defaultShortcuts(command)[0];
-  }
-
-  /** Every key the command has without the person's remap. */
+  /** Every key the command has without the person's remap (what Reset goes back to). */
   defaultShortcuts(command: Keyed): readonly KeyChord[] {
     const { app } = this.#layers.value;
     if (Object.hasOwn(app, command.id)) return listOf(app[command.id]);

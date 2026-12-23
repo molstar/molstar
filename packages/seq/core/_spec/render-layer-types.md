@@ -210,7 +210,7 @@ in page coordinates: what crosses strips; `bridge`, internal, once a bridge with
   numbering is the one the group labels print). Over a piece of more than 4,096 positions, or on a built-in numbering,
   the labels are looked up by number (a tick a step), not a position at a time. **Units** (`units`): `none` labels the
   number as its numbering does; `bases` labels an `ordinal` ruler in bp, kb or Mb chosen by the step
-  (`@molstar/core/util/number`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb from 10
+  (`@molstar/core/util/genomic`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb from 10
   kb), one unit and one count of decimals a step; another numbering keeps its own labels. Why: the writer of a
   chromosome view says so, never inferred from the alphabet. **Where the numbering does not reach** (`unnumbered`;
   decided, the author, 2026-11-19, the Antibody's light chain: Kabat and IMGT number only the variable domain): a

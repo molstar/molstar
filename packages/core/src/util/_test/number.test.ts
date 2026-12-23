@@ -6,7 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { round as barrelRound } from '../index.js';
-import { float32Text, formatCount, formatGenomic, round } from '../number.js';
+import { formatGenomic } from '../genomic.js';
+import { float32Text, formatCount, round } from '../number.js';
 import { digits, patterns, powers, shortest } from './float-oracle.js';
 import { formatValue } from '../string-format.js';
 
