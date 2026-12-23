@@ -56,7 +56,7 @@ export const ColorByForm: CommandFormView = {
     };
     const help = derive(theme, (t) => themeHelp(plugin, t, model.structure));
     return (
-      <div data-theme-tiles="" style="display: grid; gap: var(--msui-space-2);">
+      <div class="msui-block" data-theme-tiles="" style="display: grid; gap: var(--msui-space-2);">
         <For each={model.groups} by={(g) => g.title}>
           {(g) => (
             <Swatches
@@ -96,7 +96,7 @@ export const PaletteForm: CommandFormView = {
       props.invocation.set('palette', colors, { stay: true });
     };
     return (
-      <div data-palette-form="" style="display: grid; gap: var(--msui-space-2);">
+      <div class="msui-block" data-palette-form="" style="display: grid; gap: var(--msui-space-2);">
         <Swatches
           label="Palette"
           options={options}

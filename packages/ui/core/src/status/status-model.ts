@@ -107,9 +107,20 @@ export interface StatusTimers {
 export interface StatusModelOptions {
   /** How long a message stays on show (`DefaultFadeMs`, a setting: `setFadeMs`); errors stay until dismissed. */
   readonly fadeMs?: number;
+  /**
+   * How long a task runs before it shows (ms, status §1; default 0: at once): one that ends before is never seen, and
+   * one that shows is said once, by its label. A task's parts show with it.
+   */
+  readonly taskWaitMs?: number;
   /** The log its messages are written into (one is made when absent). */
   readonly log?: LogModel;
   readonly timers?: StatusTimers;
+}
+
+/** Tasks given together that wait for one timer. */
+interface TaskWait {
+  readonly ids: Set<string>;
+  timer: unknown;
 }
 
 const GlobalTimers: StatusTimers = {
@@ -134,13 +145,24 @@ export class StatusModel extends ReactiveModel {
   readonly #ownsLog: boolean;
   readonly #current = new State<StatusMessage | undefined>(undefined);
   readonly #spoken = new State('');
-  readonly #tasks = new State<readonly StatusTask[]>([]);
+  // none twice in a row is no change: a waiting task's progress wakes nobody
+  readonly #tasks = new State<readonly StatusTask[]>([], (a, b) => a === b || (!a.length && !b.length));
   readonly #lineTasks = new KeyedState<string, StatusTask>();
   readonly #taskIds = new State<readonly string[]>([], sameIds);
   readonly #parts = new KeyedState<string, readonly string[]>();
   readonly #tree = new State<readonly StatusTaskRow[]>([], sameTree);
   /** The tasks put one by one (`putTask`): `setTasks` leaves them. */
   readonly #put = new Set<string>();
+  readonly #asked = new State<{ readonly id: string; readonly back?: () => boolean } | undefined>(undefined);
+  /** Every task given, those still waiting too (`taskWaitMs`): the states hold what shows. */
+  #given: readonly StatusTask[] = [];
+  readonly #taskWaitMs: number;
+  /** The tasks given that still wait, each with those that came with it (one timer for all of them). */
+  readonly #waits = new Map<string, TaskWait>();
+  /** The tasks given that waited their time. */
+  readonly #past = new Set<string>();
+  /** The tasks that came on show, said or under one that was: none is said again. */
+  readonly #shown = new Set<string>();
   #fade: unknown;
   /** The ids of messages not logged: below zero, apart from the log's. */
   #unlogged = 0;
@@ -148,6 +170,7 @@ export class StatusModel extends ReactiveModel {
   constructor(options: StatusModelOptions = {}) {
     super();
     this.#fadeMs = options.fadeMs ?? DefaultFadeMs;
+    this.#taskWaitMs = options.taskWaitMs ?? 0;
     this.#ownsLog = !options.log;
     this.log = options.log ?? new LogModel();
     this.#timers = options.timers ?? GlobalTimers;
@@ -198,7 +221,7 @@ export class StatusModel extends ReactiveModel {
     return this.#spoken.asReadonly;
   }
 
-  /** Every task, overlay ones too. */
+  /** Every task that shows (past its wait, `taskWaitMs`), overlay ones too. */
   get tasks(): ReadonlyState<readonly StatusTask[]> {
     return this.#tasks.asReadonly;
   }
@@ -289,29 +312,106 @@ export class StatusModel extends ReactiveModel {
     this.#current.set(undefined);
   }
 
-  /** Adds or replaces a task by id; it stays until `removeTask`, whatever `setTasks` sets. */
+  /** Adds or replaces a task by id (it shows past its wait); it stays until `removeTask`, whatever `setTasks` sets. */
   putTask(task: StatusTask): void {
     this.#put.add(task.id);
-    const tasks = this.#tasks.value;
+    const tasks = this.#given;
     const i = tasks.findIndex((t) => t.id === task.id);
-    this.#setTasks(i < 0 ? [...tasks, task] : tasks.map((t, j) => (j === i ? task : t)));
+    this.#give(i < 0 ? [...tasks, task] : tasks.map((t, j) => (j === i ? task : t)));
+  }
+
+  /**
+   * Asks the list of what runs (`TaskList`) to bring a task's row into view and give it the focus: a pill's press,
+   * with `back` to give the focus back there (false: what had it is gone). Forgotten once a list did, or as the task ends.
+   */
+  showTask(id: string, back?: () => boolean): void {
+    this.#asked.set({ id, back });
+  }
+
+  /** The task asked for that no list has shown yet. */
+  get asked(): ReadonlyState<{ readonly id: string; readonly back?: () => boolean } | undefined> {
+    return this.#asked.asReadonly;
+  }
+
+  /** A list gave the task asked for the focus: no other does. */
+  tookTask(): void {
+    this.#asked.set(undefined);
   }
 
   removeTask(id: string): void {
     this.#put.delete(id);
-    if (this.#tasks.value.some((t) => t.id === id)) this.#setTasks(this.#tasks.value.filter((t) => t.id !== id));
+    if (this.#given.some((t) => t.id === id)) this.#give(this.#given.filter((t) => t.id !== id));
   }
 
   /** Sets the tasks one source mirrors: every task but those put one by one, which stay until removed. */
   setTasks(tasks: readonly StatusTask[]): void {
     if (!this.#put.size) {
-      this.#setTasks(tasks);
+      this.#give(tasks);
       return;
     }
     const given = new Set<string>();
     for (const t of tasks) given.add(t.id);
-    const put = this.#tasks.value.filter((t) => this.#put.has(t.id) && !given.has(t.id));
-    this.#setTasks(put.length ? [...tasks, ...put] : tasks);
+    const put = this.#given.filter((t) => this.#put.has(t.id) && !given.has(t.id));
+    this.#give(put.length ? [...tasks, ...put] : tasks);
+  }
+
+  /** Takes every task there is now, and shows those past their wait (status §1, A task's wait). */
+  #give(tasks: readonly StatusTask[]): void {
+    this.#given = tasks;
+    if (this.#taskWaitMs <= 0) return this.#setTasks(tasks);
+    const ids = new Set<string>();
+    for (const t of tasks) ids.add(t.id);
+    for (const [id, wait] of this.#waits) {
+      if (ids.has(id)) continue;
+      this.#waits.delete(id);
+      wait.ids.delete(id);
+      if (!wait.ids.size) this.#timers.clearTimeout(wait.timer);
+    }
+    for (const id of this.#past) if (!ids.has(id)) this.#past.delete(id);
+    for (const id of this.#shown) if (!ids.has(id)) this.#shown.delete(id);
+    const fresh = new Set<string>();
+    for (const id of ids) if (!this.#waits.has(id) && !this.#past.has(id)) fresh.add(id);
+    if (fresh.size) {
+      const wait: TaskWait = { ids: fresh, timer: undefined };
+      for (const id of fresh) this.#waits.set(id, wait);
+      wait.timer = this.#timers.setTimeout(() => {
+        for (const id of wait.ids) {
+          this.#waits.delete(id);
+          this.#past.add(id);
+        }
+        this.#showDue();
+      }, this.#taskWaitMs);
+    }
+    this.#showDue();
+  }
+
+  /**
+   * Shows the tasks whose root, or a part of it, waited its time (a part on show stays so under a root that came later);
+   * a root that comes on show is said, once.
+   */
+  #showDue(): void {
+    // all still wait, none shows: nothing to write (their progress wakes nobody)
+    if (!this.#past.size && !this.#tasks.value.length) return;
+    const byId = new Map<string, StatusTask>();
+    for (const t of this.#given) if (!byId.has(t.id)) byId.set(t.id, t);
+    const roots = new Map<string, string>();
+    const due = new Set<string>();
+    for (const t of byId.values()) {
+      let root = t;
+      const seen = new Set([t.id]);
+      for (let up = byId.get(t.parent ?? ''); up && !seen.has(up.id); up = byId.get(up.parent ?? '')) {
+        seen.add(up.id);
+        root = up;
+      }
+      roots.set(t.id, root.id);
+      if (this.#past.has(t.id)) due.add(root.id);
+    }
+    batch(() => {
+      this.#setTasks(this.#given.filter((t) => due.has(roots.get(t.id)!)));
+      const come = this.#taskIds.value.filter((id) => !this.#shown.has(id));
+      for (const t of this.#tasks.value) this.#shown.add(t.id);
+      if (come.length) this.announce(come.map((id) => byId.get(id)!.label).join(', '));
+    });
   }
 
   /**
@@ -349,6 +449,7 @@ export class StatusModel extends ReactiveModel {
     };
     for (const id of ids) walk(id, 0);
     batch(() => {
+      if (this.#asked.value && !byId.has(this.#asked.value.id)) this.#asked.set(undefined);
       this.#lineTasks.replace(byId);
       const keep = new Map<string, readonly string[]>();
       for (const [id, list] of parts) {
@@ -365,6 +466,8 @@ export class StatusModel extends ReactiveModel {
   protected override onRetire(): void {
     this.#timers.clearTimeout(this.#fade);
     this.#fade = undefined;
+    for (const wait of this.#waits.values()) this.#timers.clearTimeout(wait.timer);
+    this.#waits.clear();
     if (this.#ownsLog) this.log.dispose();
   }
 }

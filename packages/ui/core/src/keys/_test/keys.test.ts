@@ -20,8 +20,11 @@ import {
   parseChord,
 } from '../keys.js';
 
+const mac = KeyPlatform.mac;
 afterEach(() => {
   document.body.innerHTML = '';
+  // the worker's next files read it (a key of theirs with Ctrl is no `mod` on a Mac)
+  KeyPlatform.mac = mac;
 });
 
 function field(tag: 'input'): HTMLElement {

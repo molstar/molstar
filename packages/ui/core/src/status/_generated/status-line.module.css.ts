@@ -16,6 +16,8 @@ export const classes = {
   'drain': 'msui-status-status-line-drain',
   'fill': 'msui-status-status-line-fill',
   'main': 'msui-status-status-line-main',
+  'message': 'msui-status-status-line-message',
+  'open': 'msui-status-status-line-open',
   'part': 'msui-status-status-line-part',
   'parts': 'msui-status-status-line-parts',
   'pill': 'msui-status-status-line-pill',
@@ -103,7 +105,13 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
     cursor: pointer;
   }
 
-  &:is(button):hover .msui-status-status-line-text {
+  &[data-press] {
+    isolation: isolate;
+    cursor: pointer;
+    position: relative;
+  }
+
+  &:is(button, [data-press]):hover :is(.msui-status-status-line-text, .msui-status-status-line-message) {
     text-underline-offset: 3px;
     text-decoration: underline;
   }
@@ -122,6 +130,47 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
+}
+
+.msui-status-status-line-open {
+  z-index: -1;
+  border-radius: inherit;
+  cursor: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+.msui-status-status-line-message {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-line-clamp: var(--msui-status-lines, none);
+  -webkit-box-orient: vertical;
+  min-width: min(8ch, 100%);
+  display: -webkit-box;
+  overflow: hidden;
+}
+
+.msui-status-status-line-main:has( > .msui-status-status-line-message) {
+  height: auto;
+  min-height: var(--msui-row);
+  padding-block: calc((var(--msui-row) - 1lh) / 2);
+  align-items: flex-start;
+
+  & > :first-child:not(.msui-status-status-line-message) {
+    margin-block: calc((1lh - var(--msui-icon)) / 2);
+  }
+}
+
+.msui-status-status-line-pill:has( > .msui-status-status-line-main > .msui-status-status-line-message) {
+  align-items: flex-start;
 }
 
 .msui-status-status-line-detail {

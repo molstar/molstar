@@ -14,13 +14,11 @@ import {
   announce,
   type Child,
   DomHost,
-  deepActiveElement,
   effect,
   For,
   focusables,
   follow,
   type MaybeReactive,
-  on,
   onCleanup,
   requireScope,
   restartable,
@@ -36,9 +34,10 @@ import { LogAll, LogProblems } from '../log/log-model.js';
 import { LogKindIcons } from '../log/log-icons.js';
 import { held as held2, state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
+import { focusBack, keepFocus } from './focus.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-labels.js';
 import { fitCompact, isCut } from './fit-compact.js';
-import type { StatusKind, StatusModel, StatusTask } from './status-model.js';
+import type { StatusKind, StatusMessage, StatusModel, StatusTask } from './status-model.js';
 
 // The status views' text lives in a module of its own (no styles): a part that needs only the words does not load the
 // status line's.
@@ -50,9 +49,16 @@ export interface StatusLineProps {
   source?: ActionSource;
   /**
    * The message was clicked: the app opens its log (the log's filter is set first: the problems for an error, else
-   * everything). Without it the message is not a button.
+   * everything; and its entry is read whole there, `LogModel.read`). Without it the message is not a button.
    */
   onOpenLog?(kind: StatusKind): void;
+  /**
+   * A task's pill was pressed: the app shows its `TaskList` (a view to open, or by `at`, the pill), which gives the task's
+   * row the focus, and the pill again on Escape (`StatusModel.showTask`, asked here). Without it a pill is not a button.
+   */
+  onTask?(id: string, at: HTMLElement): void;
+  /** The most lines a message's words take where a press opens them whole (`StatusPill`'s `lines`). */
+  lines?: number;
   /** Under the tasks (an agent's turn as a `StatusPill`). */
   after?: Child;
   /**
@@ -80,9 +86,13 @@ export function StatusLine(props: StatusLineProps) {
   const { status } = props;
   const labels = { ...DefaultStatusLabels, ...props.labels };
   const openLog = props.onOpenLog
-    ? (kind: StatusKind) => {
-        status.log.setFilter(kind === 'error' ? LogProblems : LogAll);
-        props.onOpenLog?.(kind);
+    ? (m: StatusMessage, at: HTMLElement) => {
+        const { log } = status;
+        log.setFilter(m.kind === 'error' ? LogProblems : LogAll);
+        log.setQuery('');
+        // one shown only (id below zero) was logged by what failed, in the same words
+        log.read(m.id > 0 ? m.id : log.latest(m.text)?.id, focusBack(at));
+        props.onOpenLog?.(m.kind);
       }
     : undefined;
   const scope = props.scope;
@@ -99,6 +109,7 @@ export function StatusLine(props: StatusLineProps) {
     follow(status.spoken, (text, first) => !first && announce(text, { scope: owner, from: line }));
   }
   let line: HTMLElement | undefined;
+  const next = () => (line ? (props.returnFocus?.(line) ?? focusables(line)[0]) : undefined);
   // the last input followed between messages too: one that comes under a resting pointer is known as such (input §1)
   inputRest();
   return (
@@ -122,69 +133,43 @@ export function StatusLine(props: StatusLineProps) {
               countdown={m.ms}
               onHold={(held) => status.hold(m.id, held)}
               tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
-              onClick={openLog ? () => openLog(m.kind) : undefined}
+              onClick={openLog ? (at) => openLog(m, at) : undefined}
+              lines={props.lines}
               // An error stays until its ✕ (the others fade, the model's timer); a message that offers an action (Undo,
               // Restore, Retry) has its ✕ too, after the actions, so it goes on a press there only (status §1)
               onDismiss={m.kind === 'error' || m.actions?.length ? () => status.dismiss(m.id) : undefined}
               labels={labels}
             />
           ) as HTMLElement;
-          keepLineFocus(
-            pill,
-            () => line,
-            () => (line ? (props.returnFocus?.(line) ?? focusables(line)[0]) : undefined),
-          );
+          keepFocus(pill, (was) => afterMessage(pill, line, was, next));
           return pill;
         }}
       </Show>
-      {home ? <TaskPills status={status} labels={labels} /> : null}
+      {home ? <TaskPills status={status} labels={labels} onTask={props.onTask} next={next} /> : null}
       {props.after}
     </div>
   );
 }
 
 /**
- * A message's pill gone with the focus in it (status §2: its ✕, an action that dismissed it): to the message that
- * replaced it, if one did (a Retry failing anew: its button of the same words, else its first action), else to
- * `next()`, never left on the page's body; a focus already moved elsewhere stays.
+ * What takes the focus of a message's pill that went with it (status §2: its ✕, an action that dismissed it): the
+ * message that replaced it, if one did (a Retry failing anew: its button of the same words, else its first action),
+ * else `next()`.
  */
-function keepLineFocus(
+function afterMessage(
   pill: HTMLElement,
-  line: () => HTMLElement | undefined,
+  line: HTMLElement | undefined,
+  was: HTMLElement | undefined,
   next: () => HTMLElement | null | undefined,
-) {
-  let held = false;
-  let focused: HTMLElement | undefined;
-  on<FocusEvent>(pill, 'focusin', (e) => {
-    held = true;
-    focused = e.target as HTMLElement;
-  });
-  on<FocusEvent>(pill, 'focusout', (e) => {
-    if (e.relatedTarget instanceof Node) {
-      if (!pill.contains(e.relatedTarget)) held = false;
-      return;
-    }
-    // to nothing: a press outside (its button still there) lets it go; a button removed under it does not
-    const from = e.target as HTMLElement;
-    DomHost.queueMicrotask(() => {
-      if (from.isConnected && !pill.contains(deepActiveElement(pill.ownerDocument) ?? null)) held = false;
-    });
-  });
-  onCleanup(() => {
-    if (!held && !pill.contains(deepActiveElement(pill.ownerDocument) ?? null)) return;
-    const words = focused?.textContent || focused?.getAttribute('aria-label');
-    DomHost.queueMicrotask(() => {
-      const active = deepActiveElement(pill.ownerDocument);
-      if (active && !pill.contains(active)) return;
-      const replaced = [...(line()?.querySelectorAll<HTMLElement>(`.${classes.pill}[data-kind]`) ?? [])].find(
-        (p) => p !== pill,
-      );
-      const parts = replaced ? focusables(replaced) : [];
-      const actions = parts.filter((b) => !b.classList.contains(classes.main) && !b.classList.contains(classes.button));
-      const same = parts.find((b) => (b.textContent || b.getAttribute('aria-label')) === words);
-      (same ?? actions[0] ?? parts[0] ?? next())?.focus({ preventScroll: true });
-    });
-  });
+): HTMLElement | null | undefined {
+  const words = was?.textContent || was?.getAttribute('aria-label');
+  const replaced = [...(line?.querySelectorAll<HTMLElement>(`.${classes.pill}[data-kind]`) ?? [])].find(
+    (p) => p !== pill,
+  );
+  const parts = replaced ? focusables(replaced) : [];
+  const actions = parts.filter((b) => !b.classList.contains(classes.main) && !b.classList.contains(classes.button));
+  const same = parts.find((b) => (b.textContent || b.getAttribute('aria-label')) === words);
+  return same ?? actions[0] ?? parts[0] ?? next();
 }
 
 export interface StatusPillProps {
@@ -206,7 +191,12 @@ export interface StatusPillProps {
   tip?: string;
   /** The clickable body's accessible name, when its text is not. */
   label?: string;
-  onClick?(): void;
+  onClick?(at: HTMLElement): void;
+  /**
+   * The most lines its words take while a press opens them whole (`onClick`; status §2, It wraps), then "…"; default 3.
+   * With no press they wrap onto as many as they need: there is nowhere else to read them.
+   */
+  lines?: number;
   onDismiss?(): void;
   /** Its text (`dismiss`: the ✕'s name and tooltip). */
   labels?: Partial<StatusLabels>;
@@ -275,21 +265,27 @@ export function StatusPill(props: StatusPillProps) {
   }
   // the time left, drawn as a ring around the first action (none without one: the time still runs)
   const countdown = derive([ring, held2(props.countdown, undefined)], (r, b) => r ?? b);
+  const words = (
+    <span
+      class={classes.message}
+      data-tip-part=""
+      style={props.onClick ? { '--msui-status-lines': String(props.lines ?? 3) } : undefined}
+    >
+      {props.text}
+      {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
+      {props.detail ? ' ' : null}
+      {props.detail ? <span class={classes.detail}>{props.detail}</span> : null}
+    </span>
+  ) as HTMLElement;
   const body = (
     <>
       {props.icon}
-      {/* Cut on the line, it is whole on hover (styles §10, cut text): before what a press does, where one does. */}
-      <span class={classes.text} data-tip-part="">
-        {props.text}
-        {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
-        {props.detail ? ' ' : null}
-        {props.detail ? <span class={classes.detail}>{props.detail}</span> : null}
-      </span>
+      {words}
       {props.after ?? null}
     </>
   );
   // One line (status §2): short of room, its actions with an icon drop their words first (icon only, `data-compact`:
-  // the label still their name and tip), then its words cut. Measured as the selection's summary (`fitCompact`).
+  // the label still their name and tip), then its words wrap. Measured as the selection's summary (`fitCompact`).
   const compact = state(false);
   const action = (a: Action, first: boolean) => {
     const read = readAction(a, props.source);
@@ -330,6 +326,12 @@ export function StatusPill(props: StatusPillProps) {
       </Show>
     );
   };
+  const sayCut = () => {
+    const main = words.parentElement;
+    if (!props.onClick || !main) return;
+    const cut = words.scrollHeight > words.clientHeight + 1;
+    setAttr(main, 'data-tip', cut ? [words.textContent, props.tip].filter((x) => !!x).join(' · ') : props.tip);
+  };
   const el = (
     <span
       class={classes.pill}
@@ -338,9 +340,14 @@ export function StatusPill(props: StatusPillProps) {
       data-msui-stage-awake={props.actions?.length ? '' : undefined}
       ref={(el: HTMLElement) => (pill = el)}
       // a message that came under a resting pointer keeps its time until the pointer moves (input §1)
+      // cut after its last line, its tip has the words whole (the tip layer reads it after this, and cuts across only)
+      onPointerOver={sayCut}
       onPointerEnter={(e) => rest.over(e.currentTarget as Element, () => hold(true))}
       onPointerLeave={() => hold(false)}
-      onFocusIn={() => hold(true)}
+      onFocusIn={() => {
+        sayCut();
+        hold(true);
+      }}
       onFocusOut={(e: FocusEvent) => {
         if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) hold(false);
       }}
@@ -352,7 +359,7 @@ export function StatusPill(props: StatusPillProps) {
           data-tip={props.tip}
           data-tip-overflow={props.tip === undefined ? '' : undefined}
           aria-label={props.label}
-          onClick={() => props.onClick?.()}
+          onClick={(e) => props.onClick?.(e.currentTarget as HTMLElement)}
         >
           {body}
         </button>
@@ -376,8 +383,7 @@ export function StatusPill(props: StatusPillProps) {
     </span>
   ) as HTMLElement;
   if (props.actions?.some((a) => a.icon || isCommandAction(a))) {
-    const text = el.querySelector(`.${classes.text}`);
-    const refit = fitCompact(el, () => !isCut(el) && !(text && isCut(text)), compact);
+    const refit = fitCompact(el, () => !isCut(el) && !isCut(words) && !wraps(words), compact);
     refit();
     // again when its words change (and when its room does: `fitCompact`); a listener, not a render of the line's
     if (isState(props.text)) onCleanup(listen(props.text, refit));
@@ -385,16 +391,38 @@ export function StatusPill(props: StatusPillProps) {
   return el;
 }
 
+/** On more than one line. */
+const wraps = (el: HTMLElement) => el.offsetHeight > 1.5 * Number.parseFloat(getComputedStyle(el).lineHeight);
+
 /**
  * The status line's tasks, a pill each following its task by id: a task's record is replaced on every progress event,
  * and a pill made anew would restart its spinner and replace its Cancel under a press (status §2).
  */
-export function TaskPills(props: { status: StatusModel; labels?: Partial<StatusLabels> }) {
+export function TaskPills(props: {
+  status: StatusModel;
+  labels?: Partial<StatusLabels>;
+  onTask?(id: string, at: HTMLElement): void;
+  /** What takes the focus of a pill that ended with it. */
+  next?(): HTMLElement | null | undefined;
+}) {
   const { status } = props;
+  const onTask = props.onTask
+    ? (id: string, at: HTMLElement) => {
+        status.showTask(id, focusBack(at));
+        props.onTask?.(id, at);
+      }
+    : undefined;
   return (
     <For each={status.taskIds}>
       {(id) => (
-        <TaskPill task={status.task(id)} parts={status.parts(id)} part={(p) => status.task(p)} labels={props.labels} />
+        <TaskPill
+          task={status.task(id)}
+          parts={status.parts(id)}
+          part={(p) => status.task(p)}
+          labels={props.labels}
+          onTask={onTask}
+          next={props.next}
+        />
       )}
     </For>
   );
@@ -411,6 +439,10 @@ export function TaskPill(props: {
   parts?: ReadonlyState<readonly string[] | undefined>;
   part?: (id: string) => ReadonlyState<StatusTask | undefined>;
   labels?: Partial<StatusLabels>;
+  /** Its press (status §2): a button named by the task, not by its progress. */
+  onTask?(id: string, at: HTMLElement): void;
+  /** What takes the focus when the task ends with it in its pill. */
+  next?(): HTMLElement | null | undefined;
 }) {
   const { task } = props;
   const progressText = props.labels?.progress ?? DefaultStatusLabels.progress;
@@ -448,11 +480,24 @@ export function TaskPill(props: {
       <Icon name="x" />
     </button>
   ) as HTMLElement;
+  // Its press lies under its text, named by the task alone: a name with the progress in it would be said at every step
+  // while it has the focus, and what is in a button is not read as parts of its own (the bar, the words).
+  const { onTask } = props;
+  const tip = props.labels?.showTasks ?? DefaultStatusLabels.showTasks;
+  const open = onTask ? ((<button type="button" class={classes.open} data-tip={tip} />) as HTMLElement) : undefined;
   const root = (
-    <span class={classes.pill} data-task="">
-      <span class={classes.main}>
+    <span class={classes.pill} data-task={derive(task, (t) => t?.id ?? '')}>
+      <span
+        class={classes.main}
+        data-press={onTask ? '' : undefined}
+        data-tip={onTask ? tip : undefined}
+        onClick={onTask ? () => task.value && onTask(task.value.id, root) : undefined}
+      >
+        {open ?? null}
         <Icon name="loader-circle" class={classes.spin} />
-        <span class={classes.text}>{label}</span>
+        <span class={classes.text} data-tip-part={onTask ? '' : undefined} aria-hidden={onTask ? 'true' : undefined}>
+          {label}
+        </span>
         {wordsEl}
         {parts}
         {bar}
@@ -460,12 +505,14 @@ export function TaskPill(props: {
       {cancel}
     </span>
   ) as HTMLElement;
+  keepFocus(root, () => props.next?.());
   watch([task], () => {
     // Gone (the list drops its pill in the same flush): what it showed last stays.
     const t = task.value;
     if (!t) return;
     const percent = Math.round((t.progress ?? 0) * 100);
     setText(label, t.label);
+    if (open) setAttr(open, 'aria-label', t.label);
     const said = t.detail ?? (t.progress === undefined ? '' : progressText(percent));
     setText(words, said);
     setShown(wordsEl, said !== '');

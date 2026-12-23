@@ -42,13 +42,15 @@ const valueOf = (props: CommandViewProps, field: string) =>
 export const ShowAsForm: CommandFormView = {
   fields: ['type'],
   render: (props) => (
-    <Choices
-      label="Type"
-      columns={FormColumns}
-      choices={Types.map(([id, label, icon]) => ({ id, label, icon }))}
-      active={valueOf(props, 'type')}
-      onPick={(id) => props.invocation.set('type', id, { stay: true })}
-    />
+    <div class="msui-block">
+      <Choices
+        label="Type"
+        columns={FormColumns}
+        choices={Types.map(([id, label, icon]) => ({ id, label, icon }))}
+        active={valueOf(props, 'type')}
+        onPick={(id) => props.invocation.set('type', id, { stay: true })}
+      />
+    </div>
   ),
 };
 

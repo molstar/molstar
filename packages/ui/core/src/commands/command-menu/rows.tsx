@@ -20,6 +20,7 @@ import { type ActionNow, actionKeys, actionNow, readAction } from '../../compone
 import { Icon, type IconRef } from '../../components/icon/icon.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { formatChord } from '../../keys/keys.js';
+import type { FindAnswer, FindSource } from './find.js';
 import { Keys } from './footer.js';
 
 export type Row =
@@ -27,23 +28,41 @@ export type Row =
   | { kind: 'group'; group: CommandGroup; index: number }
   /** `index`: its place among the pickable rows. */
   | { kind: 'match'; match: CommandMatch<any>; tail?: string; index: number }
-  | { kind: 'item'; item: CommandMenuItem; index: number };
-export type Pickable = Exclude<Row, { kind: 'caption' }>;
+  | { kind: 'item'; item: CommandMenuItem; index: number }
+  /** What find found, after the commands; `late`: its caption or a failure. */
+  | { kind: 'found'; row: FoundRow; index: number }
+  | { kind: 'late'; row: FoundRow };
+export type Pickable = Exclude<Row, { kind: 'caption' | 'late' }>;
+export const pickable = (r: Row): r is Pickable => r.kind !== 'caption' && r.kind !== 'late';
+
+/** A row of what find's sources answered (commands §5.6). `index`: its place among those that can be picked. */
+export type FoundRow =
+  | { kind: 'caption'; key: string; title: string; says: string }
+  | { kind: 'error'; key: string; text: string }
+  /** `landed`: an answer to this query; else to the one before, until its source answers. */
+  | { kind: 'answer'; key: string; answer: FindAnswer; source: FindSource<any>; landed: boolean; index: number }
+  | { kind: 'all'; key: string; given: number; count: number; index: number };
+
+/** A found row's identity: its group's key has no colon but the one between its parts (`find-mode.tsx`). */
+export const foundKey = (r: FoundRow): string => `${r.kind}:${r.key}:${r.kind === 'answer' ? r.answer.id : ''}`;
 
 /** A row's height (`--msui-row`), for the scroll height of the rows not rendered yet. */
 export const RowPx = 24;
 
-/** A row's identity across lists: what it shows and where. */
+/** A row's identity, wherever it is in its list: what it shows. */
 export function rowKey(r: Row): string {
   switch (r.kind) {
     case 'caption':
       return `caption:${r.label}`;
     case 'group':
-      return `group:${r.group.id}:${r.index}`;
+      return `group:${r.group.id}`;
     case 'item':
-      return `item:${r.item.id}:${itemNow(r.item).label}:${r.index}`;
+      return `item:${r.item.id}:${itemNow(r.item).label}`;
     case 'match':
-      return `match:${r.match.command.id}:${r.match.preset?.id ?? ''}:${r.index}:${r.tail ?? ''}`;
+      return `match:${r.match.command.id}:${r.match.preset?.id ?? ''}:${r.tail ?? ''}`;
+    case 'found':
+    case 'late':
+      return foundKey(r.row);
   }
 }
 
@@ -52,11 +71,12 @@ export const itemNow = (item: CommandMenuItem): ActionNow => actionNow(item, und
 
 /** The same row as before: its view shows the same (the query's marks are its own `watch`'s). */
 export function sameRow(a: Row, b: Row): boolean {
-  if (a.kind === 'caption' || b.kind === 'caption')
-    return a.kind === 'caption' && b.kind === 'caption' && a.label === b.label;
-  if (a.kind !== b.kind || a.index !== b.index) return false;
+  if (a.kind === 'caption' && b.kind === 'caption') return a.label === b.label;
+  if (a.kind === 'late' && b.kind === 'late') return a.row === b.row;
+  if (a.kind !== b.kind || !pickable(a) || !pickable(b) || a.index !== b.index) return false;
   if (a.kind === 'group') return a.group === (b as typeof a).group;
   if (a.kind === 'item') return a.item === (b as typeof a).item;
+  if (a.kind === 'found') return a.row === (b as typeof a).row;
   const m = b as typeof a;
   return (
     a.match.command === m.match.command &&
@@ -169,6 +189,8 @@ export function CommandRow(
     query: ReadonlyState<string>;
     /** What the menu offers (commands §5.1): a toggle is on for them. */
     offered?: CommandArgs;
+    /** Between its keys. */
+    or: string;
   },
 ) {
   const { manager, query } = props;
@@ -227,7 +249,7 @@ export function CommandRow(
           keys={chord}
           class={classes.rowEnd}
           more={chords.length - 1}
-          title={chords.length > 1 ? chords.map((k) => formatChord(k)).join(' or ') : undefined}
+          title={chords.length > 1 ? chords.map((k) => formatChord(k)).join(` ${props.or} `) : undefined}
         />
       ) : (
         <span />

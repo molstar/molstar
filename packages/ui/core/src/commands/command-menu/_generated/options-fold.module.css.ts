@@ -14,8 +14,8 @@ export const classes = {
 
 defineStyles('commands/command-menu/options-fold.module.css', `@layer msui.components {
 .msui-command-menu-options-fold-fold {
-  border-top: 1px solid var(--msui-line);
   padding: var(--msui-space-1) var(--msui-surface-pad);
+  padding-inline-start: calc(var(--msui-surface-pad) + var(--msui-icon-slot) + var(--msui-icon-gap));
 }
 }
 `);

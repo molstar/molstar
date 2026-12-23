@@ -19,6 +19,7 @@ import { Icon } from '../../components/icon/icon.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { Slider } from '../../components/field/slider.js';
 import { Select } from '../../components/select/select.js';
+import type { CommandMenuLabels } from './labels.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
 
@@ -28,6 +29,7 @@ import { classes } from './_generated/sentence.module.css.js';
  * it applies (commands §2.2). Hidden when there is nothing to say.
  */
 export function FieldLine(props: {
+  labels: CommandMenuLabels;
   invocation: CommandInvocation<any>;
   choices: ReadonlyState<FieldChoices | undefined>;
 }) {
@@ -37,8 +39,8 @@ export function FieldLine(props: {
   const info = derive([s, props.choices], (x, c) => {
     if (x.error) return '';
     const words = x.text.trim();
-    if (x.status === 'resolving') return `Reading “${words}”…`;
-    if (x.canAssist) return `Tab: the assistant reads “${words}”`;
+    if (x.status === 'resolving') return props.labels.reading(words);
+    if (x.canAssist) return props.labels.assist(words);
     if (x.note) return x.note;
     return c?.hint ?? '';
   });
@@ -165,6 +167,7 @@ export function RangeRow(props: { invocation: CommandInvocation<any> }) {
  * focus in the input.
  */
 export function ChoiceList(props: {
+  labels: CommandMenuLabels;
   invocation: CommandInvocation<any>;
   items: ReadonlyState<readonly FieldChoice[]>;
   id: string;
@@ -179,7 +182,7 @@ export function ChoiceList(props: {
       contentClass={menu.listContent}
       id={props.id}
       role="listbox"
-      aria-label="Choices"
+      aria-label={props.labels.choices}
       onPointerDown={(e: PointerEvent) => e.preventDefault()}
       onMouseDown={(e: MouseEvent) => e.preventDefault()}
     >

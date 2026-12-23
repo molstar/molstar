@@ -46,7 +46,9 @@
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
-  max-height: min(480px, 76vh);
+  /* no taller than where it is (`--msui-menu-room`; anchored: the window under or over its button) */
+  --msui-menu-most: min(480px, 76vh, var(--msui-menu-room, 76vh), var(--msui-float-height, 76vh));
+  max-height: var(--msui-menu-most);
   overflow: hidden;
   border-radius: var(--msui-radius-lg);
   /* A surface (not raised): its tokens and controls take the raised step and show on it. */
@@ -74,6 +76,29 @@
   min-height: calc(10 * var(--msui-unit));
   padding: var(--msui-space-2) var(--msui-inset);
   border-bottom: 1px solid var(--msui-line);
+}
+
+/* In find its line is under it, and closes the box in its place. */
+.head[data-find] {
+  border-bottom: 0;
+}
+
+/* The line under the box: the source's hint muted, a parse error in the danger ink; a line high when empty (a typed
+   query with no source hint), so the box never jumps as the first key lands. */
+.note {
+  flex: none;
+  min-height: calc(var(--msui-leading-xs) + var(--msui-space-1) + 1px);
+  margin: 0;
+  padding: 0 var(--msui-inset) var(--msui-space-1);
+  padding-inline-start: calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
+  border-bottom: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[data-error] {
+    color: var(--msui-danger);
+  }
 }
 
 /* Its icon: an object's size (a header's, styles §4.1), centered on the first line. */
@@ -153,6 +178,8 @@
 .list {
   flex: 1 1 auto;
   min-height: 0;
+  /* ends at a row (written as the menu is laid out) */
+  max-height: var(--msui-menu-list, none);
 
   &:has(.listContent:empty) {
     display: none;
@@ -202,6 +229,8 @@
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
   cursor: default;
+  /* scrolled to, it keeps the list's padding, so no sliver of a row shows at the other end */
+  scroll-margin-block: var(--msui-space-1);
 
   &[aria-selected="true"] {
     background: var(--msui-control-hover);

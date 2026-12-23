@@ -47,9 +47,9 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
   never makes a person's export busy, which waits its turn). Why: a view's own work after an option changes (the Export
   view's preview) is nobody's task, so a status line says nothing of it; marked at the source, not filtered by its
   message. Its failure is still logged.
-- **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
-  `started` (the plugin's clock); the status column shows a root with its children as its parts (`@molstar/ui`'s status
-  tasks with `parent`).
+- **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500; the status
+  column by `@molstar/ui`'s task wait, `taskWaitMs`); the status column shows a root with its children as its parts
+  (`@molstar/ui`'s status tasks with `parent`).
 
 ### Codes
 

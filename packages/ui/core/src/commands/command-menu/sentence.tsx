@@ -20,6 +20,7 @@ import { Icon } from '../../components/icon/icon.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
 import { Keys } from './footer.js';
+import type { CommandMenuLabels } from './labels.js';
 
 /** How an empty or set field reads: its value, its name (required, empty) or its default (optional, empty). */
 export function tokenText(f: SentenceField): { text: string; state: 'set' | 'missing' | 'default' } {
@@ -42,6 +43,7 @@ function moveInto(parent: HTMLElement, el: HTMLElement, focused: HTMLElement) {
  * token, or after the tokens when no field is active.
  */
 export function SentenceHead(props: {
+  labels: CommandMenuLabels;
   invocation: CommandInvocation<any>;
   edit: HTMLElement;
   input: HTMLInputElement;
@@ -51,7 +53,7 @@ export function SentenceHead(props: {
   /** Where it lives ("Export › Image"), with `onView`. */
   viewTitle?: string;
 }) {
-  const { invocation, edit, input } = props;
+  const { invocation, edit, input, labels } = props;
   const command = invocation.command;
   const fields = derive(invocation.state, (s) => s.fields);
   const tail = (<span class={classes.tail} />) as HTMLElement;
@@ -65,15 +67,24 @@ export function SentenceHead(props: {
       <span class={menu.headSlot} data-command="">
         {command.icon ? <Icon name={command.icon} /> : null}
       </span>
-      <div class={classes.sentence} role="group" aria-label={`${command.title.replace(/…$/, '')}: arguments`}>
+      <div class={classes.sentence} role="group" aria-label={labels.arguments(command.title.replace(/…$/, ''))}>
         <span class={classes.command}>{command.title.replace(/…$/, '')}</span>
         <For each={fields} by={(f) => f.id}>
-          {(f) => <Token field={f} invocation={invocation} edit={edit} input={input} onFocus={props.onFocusField} />}
+          {(f) => (
+            <Token
+              labels={labels}
+              field={f}
+              invocation={invocation}
+              edit={edit}
+              input={input}
+              onFocus={props.onFocusField}
+            />
+          )}
         </For>
         {tail}
         <span class={classes.end}>
           {props.onView && props.viewTitle ? (
-            <Button variant="ghost" title={`Open ${props.viewTitle} (⌥↵)`} onClick={() => props.onView?.()}>
+            <Button variant="ghost" title={labels.openIn(props.viewTitle)} onClick={() => props.onView?.()}>
               {props.viewTitle}
             </Button>
           ) : null}
@@ -93,6 +104,7 @@ export function SentenceHead(props: {
  * default, muted, when optional and empty); active, the input inside it, after the name.
  */
 function Token(props: {
+  labels: CommandMenuLabels;
   field: FormFieldView;
   invocation: CommandInvocation<any>;
   edit: HTMLElement;
@@ -143,7 +155,7 @@ function Token(props: {
     setText(nameText, named ? f.label : '');
     setShown(name, named);
     setAttr(box, 'data-named', named);
-    setAttr(button, 'aria-label', `${f.label}: ${t.state === 'missing' ? 'empty' : t.text}`);
+    setAttr(button, 'aria-label', `${f.label}: ${t.state === 'missing' ? props.labels.empty : t.text}`);
     setShown(button, !f.active);
     if (f.active) moveInto(slot, edit, input);
   });

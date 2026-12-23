@@ -23,6 +23,7 @@ import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/u
 import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
+import { focusBack } from '@molstar/ui/status/focus';
 import type { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type CanvasHost,
@@ -199,8 +200,11 @@ export async function createStructViewer(
       (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person', ...options });
     const bridge = statusBridge(plugin, {
       // a failure's Show: History, the Log under its steps at its problems
-      showLog: () => {
-        plugin.models.log.setFilter(LogProblems);
+      showLog: (text, at) => {
+        const { log } = plugin.models;
+        log.setFilter(LogProblems);
+        log.setQuery('');
+        log.read(log.latest(text)?.id, focusBack(at));
         void run('view.open', { view: 'core.tab.history' });
       },
       ...(options.timers ? { timers: options.timers } : {}),
@@ -526,6 +530,7 @@ export async function createStructViewer(
         splash={spec.splash !== false}
         reserve={spec.bottomRow?.reservePx ?? 160}
         openLog={() => void run('view.open', { view: 'core.tab.history' })}
+        openTasks={() => void run('view.open', { view: 'core.tab.history' })}
         canvasRef={(el) => {
           canvasEl = el;
           chrome.attach(el);

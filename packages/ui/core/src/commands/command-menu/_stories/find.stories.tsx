@@ -48,3 +48,16 @@ export const ParseError: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * With the commands (a source `listed`): typed in the list, the commands at once, what the sources answer under them as
+ * it comes, the highlighted row staying so; a slow source and one that fails do not hold the others.
+ */
+export const WithCommands: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <ThemePair children={() => <FindStage open="commands" initial="re" listed ms={1500} failing />} />
+      </div>
+    )),
+};

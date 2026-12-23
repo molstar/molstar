@@ -164,6 +164,8 @@ export interface StructStageProps {
   /** The bottom centre kept clear of the status line (`viewerSpec.bottomRow.reservePx`). */
   readonly reserve?: number;
   readonly openLog: () => void;
+  /** Opens History, where the running tasks are listed. */
+  readonly openTasks: () => void;
   /** The canvas's element, for the canvas host. */
   readonly canvasRef: (el: HTMLElement) => void;
   /** Whether the Story card is open (the playback bar is its step row then, `auto`). */
@@ -266,6 +268,8 @@ export function StructStage(props: StructStageProps) {
           status={viewer.status}
           source={plugin.commands}
           onOpenLog={() => props.openLog()}
+          // History's head lists what runs, over the Log
+          onTask={() => props.openTasks()}
           returnFocus={stageCanvas}
         />,
         false,

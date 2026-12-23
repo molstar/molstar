@@ -84,7 +84,14 @@
     cursor: pointer;
   }
 
-  &:is(button):hover .text {
+  /* a task's press lies under its text */
+  &[data-press] {
+    position: relative;
+    isolation: isolate;
+    cursor: pointer;
+  }
+
+  &:is(button, [data-press]):hover :is(.text, .message) {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -105,6 +112,52 @@
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
+}
+
+/* What a task's pill presses: its body's box, under its text. */
+.open {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: inherit;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* A message's words wrap (status §2, It wraps): where a press opens them whole, onto `--msui-status-lines` at most, "…"
+   at the end of the last. */
+.message {
+  display: -webkit-box;
+  min-width: min(8ch, 100%);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--msui-status-lines, none);
+}
+
+.main:has(> .message) {
+  align-items: flex-start;
+  height: auto;
+  min-height: var(--msui-row);
+  padding-block: calc((var(--msui-row) - 1lh) / 2);
+
+  /* the icon beside the first line */
+  & > :first-child:not(.message) {
+    margin-block: calc((1lh - var(--msui-icon)) / 2);
+  }
+}
+
+/* The actions and the ✕ stay on a message's first line. */
+.pill:has(> .main > .message) {
+  align-items: flex-start;
 }
 
 /* The detail, the text's muted second part (what to do; how long it took): cut and faded with the text. The stage may
