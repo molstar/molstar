@@ -474,10 +474,8 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
             setAttr(row, 'hidden', undefined);
             setAttr(row, 'aria-checked', on === undefined ? undefined : String(!!now.on));
             setAttr(row, 'aria-disabled', now.reason ? 'true' : undefined);
+            // read as its description, and drawn from it under its label (context-menu §1)
             setAttr(row, 'aria-description', now.reason);
-            setAttr(row, 'data-tip', now.reason);
-            // a greyed row's reason beside the menu, never over the next rows (context-menu §1)
-            setAttr(row, 'data-tip-side', now.reason ? 'right' : undefined);
           };
           if (reader.sources.length) watch([...reader.sources], render);
           else render();

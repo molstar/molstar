@@ -120,6 +120,26 @@
   overflow-wrap: break-word;
 }
 
+/*
+ * Why a greyed row cannot run (context-menu §1): its description, drawn under its label, wrapping; it widens no menu past
+ * a tip's width. With no alternative text, so it is not in the row's name.
+ */
+.row[aria-disabled="true"][aria-description]::after {
+  content: attr(aria-description);
+  content: attr(aria-description) / "";
+  grid-row: 2;
+  grid-column: 1 / -1;
+  max-width: 240px;
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: break-word;
+}
+
+[data-icons] > .row[aria-disabled="true"][aria-description]::after {
+  grid-column: 2 / -1;
+}
+
 /* A flyout narrowed to the room beside its menu (`data-narrow`, context-menu §2): its labels cut with an ellipsis. */
 .menu[data-narrow] > .row {
   grid-template-columns: minmax(0, 1fr) fit-content(50%);

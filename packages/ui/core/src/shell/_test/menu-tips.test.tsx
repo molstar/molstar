@@ -7,8 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The shell's tips reach its menus (shell §3.5): a menu opens at the closest `.msui-root` outside the shell, and its
-// greyed row's reason shows, beside the menu (context-menu, a greyed row).
+// The shell's tips reach its menus (shell §3.5): a menu opens at the closest `.msui-root` outside the shell, and what
+// has a tip in it shows it.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openMenu } from '../../components/context-menu/context-menu.js';
@@ -24,8 +24,8 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('a menu row’s tip (shell §3.5)', () => {
-  it('shows for a menu opened at the app’s root around the shell, beside the menu', async () => {
+describe('a tip in a menu (shell §3.5)', () => {
+  it('shows for a menu opened at the app’s root around the shell', async () => {
     m = mountShell([probeView('home', { place: 'head', order: 0 })]);
     await microtasks();
     const shellEl = m.q<HTMLElement>('[data-msui-shell]')!;
@@ -33,7 +33,12 @@ describe('a menu row’s tip (shell §3.5)', () => {
       { x: 10, y: 10 },
       [
         { id: 'go', label: 'Go', run: () => {} },
-        { id: 'place', label: 'Place here', reason: 'Nothing is selected to place', run: () => {} },
+        {
+          id: 'place',
+          label: 'Place here',
+          picture: () => (<i data-tip="Its color" data-tip-side="right" />) as never,
+          run: () => {},
+        },
       ],
       { from: shellEl },
     );
@@ -42,12 +47,11 @@ describe('a menu row’s tip (shell §3.5)', () => {
       r.textContent?.includes('Place here'),
     )!;
     expect(shellEl.contains(row)).toBe(false);
-    expect(row.getAttribute('data-tip-side')).toBe('right');
     vi.useFakeTimers();
-    hover(row);
+    hover(row.querySelector('[data-tip]')!);
     vi.advanceTimersByTime(1000);
     const tips = [...m.root.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((t) => !t.hidden);
-    expect(tips.map((t) => t.textContent)).toEqual(['Nothing is selected to place']);
+    expect(tips.map((t) => t.textContent)).toEqual(['Its color']);
     expect(tips[0].dataset.side).toBe('right');
   });
 });

@@ -111,6 +111,21 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   min-width: 0;
 }
 
+.msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+  content: attr(aria-description);
+  content: attr(aria-description) / "";
+  max-width: 240px;
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: break-word;
+  grid-area: 2 / 1 / auto / -1;
+}
+
+[data-icons] > .msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+  grid-column: 2 / -1;
+}
+
 .msui-context-menu-menu[data-narrow] > .msui-context-menu-row {
   grid-template-columns: minmax(0, 1fr) fit-content(50%);
 }

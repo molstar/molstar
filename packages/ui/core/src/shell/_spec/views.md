@@ -239,11 +239,11 @@ keeps its state (a canvas is not rebuilt).
 
 - The shell installs one tooltip layer over itself (`installTooltips`, the `tooltips` prop, default on), so the app's
   views and extensions' get tooltips without installing their own; once in the document, also on the closest
-  `.msui-root` around it, where its menus open (popover §1): a menu row's tip (a greyed row's reason) shows. A layer
-  inside another answers the pointer and the focus in it, the outer one leaves them: one tip, the nearest layer's. Why:
-  a menu opened outside the shell had no layer, and an app's own layer around the shell would show a second tip.
+  `.msui-root` around it, where its menus open (popover §1): a tip in a menu shows. A layer inside another answers the
+  pointer and the focus in it, the outer one leaves them: one tip, the nearest layer's. Why: a menu opened outside the
+  shell had no layer, and an app's own layer around the shell would show a second tip.
 - **A tip is whole**: a title wraps at the tip's width (240 px), never cut by an ellipsis; a short one stays one line; a
-  long word breaks; never past the window's height. Why: a title that explains (why a state is so, a greyed row's
+  long word breaks; never past the window's height. Why: a title that explains (why a state is so, a greyed button's
   reason) is read whole or not at all.
 - Its docked groups, windows, card and sheet are tooltip edges (`data-tip-edge`): a row's card (`ViewRow`,
   `data-tip-row`) goes outside the view it is in, on the side with room (a docked group's: toward the main area), never

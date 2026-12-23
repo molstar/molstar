@@ -466,7 +466,7 @@ describe('Toolbar: menu rows', () => {
     expect(rule).toMatch(/opacity:\s*0?\.[3-6]/);
   });
 
-  it('a disabled button and a disabled row do not run; their reasons are in their tooltips', async () => {
+  it('a disabled button and a disabled row do not run; their reasons are the button’s tip, the row’s description', async () => {
     const run = vi.fn();
     const rowRun = vi.fn();
     const off = state<string | undefined>('Nothing to focus');
@@ -509,7 +509,6 @@ describe('Toolbar: menu rows', () => {
     await settle();
     const [x, y] = t.rows();
     expect(x.getAttribute('aria-disabled')).toBe('true');
-    expect((x as HTMLElement).dataset.tip).toBe('Nothing loaded');
     expect(x.getAttribute('aria-description')).toBe('Nothing loaded');
     // It opens on the first usable row; the arrows reach the disabled one (APG menus: its reason is read).
     expect(document.activeElement).toBe(y);

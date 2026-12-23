@@ -58,7 +58,7 @@ const wordsOf = (row: Element) =>
 const rowsOf = (menu: HTMLElement) =>
   [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].map((r) => ({
     label: wordsOf(r),
-    ...(r.getAttribute('aria-disabled') === 'true' ? { disabled: r.dataset.tip } : {}),
+    ...(r.getAttribute('aria-disabled') === 'true' ? { disabled: r.getAttribute('aria-description') } : {}),
   }));
 const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
 /** Where the menu was placed (client px). */

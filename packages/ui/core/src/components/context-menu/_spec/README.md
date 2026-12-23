@@ -18,9 +18,10 @@ row); the level never places its first level nor takes the focus unasked (`focus
 the class it gives) is `title.module.css`, so a toolbar's path loads none of it. Its rows carry a value at their end as
 it is (`hint`), a group's heading in place of its separator (`heading`), a reason or none for a greyed row
 (`disabled: true`), and a check that follows a state while open (`on` as a state). Why: two implementations drifted, and
-the toolbar's had no menu aim (its flyouts closed under a diagonal move). A greyed row's reason is its tip beside the
-menu (`data-tip-side="right"`, to the other side where there is no room), whole (a tip wraps, styles §10). Why: below
-the row it covered the next rows and was cut at one line.
+the toolbar's had no menu aim (its flyouts closed under a diagonal move). **A greyed row says why on itself**: its
+reason under its label, small and wrapping, never widening the menu past a tip's 240 px; its description to a reader
+(`aria-description`), not in its name. Why: a tip needed a pointer at rest (a touch had none), and stood over the canvas
+beside the menu.
 
 **Its width** is its longest label's, up to 320 px: past that a row's quiet text (a value, `hint`) wraps first, at its
 end, then its label; a key (`kbd`) never does. A row grows with its lines. Why: a value of a sentence made a menu as

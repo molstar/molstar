@@ -117,7 +117,7 @@ describe('openMenu', () => {
     expect(rows[2].children).toHaveLength(3);
   });
 
-  it('greys a disabled item with its reason (its tooltip and description), opens past it, reaches it by the arrows, and does not run it', () => {
+  it('greys a disabled item with its reason under its words (its description, no tip), opens past it, reaches it by the arrows, and does not run it', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const run = vi.fn();
@@ -131,7 +131,13 @@ describe('openMenu', () => {
     );
     const [off, on] = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(off.getAttribute('aria-disabled')).toBe('true');
-    expect(off.dataset.tip).toBe('Nothing selected');
+    expect(off.dataset.tip).toBeUndefined();
+    // drawn from the description, wrapping, with no words in its name
+    expect(off.textContent).toBe('Off');
+    const sheet = jsdomSheetText(path.resolve(import.meta.dirname, '../_generated/context-menu.module.css.ts'));
+    const drawn = sheet.slice(sheet.indexOf('[aria-description]:after')).split('}')[0];
+    expect(drawn).toContain('content: attr(aria-description) / ""');
+    expect(drawn).toContain('max-width: 240px');
     expect(off.getAttribute('aria-description')).toBe('Nothing selected');
     expect(on.hasAttribute('aria-description')).toBe(false);
     expect(document.activeElement).toBe(on);
