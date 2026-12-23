@@ -9,13 +9,13 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'after': 'msui-expandable-after',
   'body': 'msui-expandable-body',
   'chevron': 'msui-expandable-chevron',
   'expandable': 'msui-expandable-expandable',
   'head': 'msui-expandable-head',
   'header': 'msui-expandable-header',
   'list': 'msui-expandable-list',
-  'title': 'msui-expandable-title',
   'trailing': 'msui-expandable-trailing',
   'words': 'msui-expandable-words',
 } as const;
@@ -71,6 +71,15 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
 .msui-expandable-words {
   column-gap: var(--msui-space-2);
   flex: auto;
+}
+
+.msui-expandable-after {
+  flex: 1 1000 auto;
+  column-gap: 0;
+
+  &:before {
+    content: "";
+  }
 }
 
 .msui-expandable-expandable[data-dragging] {
@@ -161,18 +170,13 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
     }
   }
 
-  & .msui-expandable-title {
-    flex: 0 auto;
-  }
-
   & .msui-expandable-chevron {
-    order: 1;
     margin-inline-start: 0;
   }
 
   & .msui-expandable-trailing {
+    text-align: start;
     color: var(--msui-text-subtle);
-    order: 2;
   }
 
   & .msui-expandable-body {

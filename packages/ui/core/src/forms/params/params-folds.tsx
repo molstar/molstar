@@ -232,7 +232,7 @@ export function Collapsible(props: {
         <span class={field.label}>{header}</span>
         {meta || props.action ? (
           <div class={field.control}>
-            {meta ? <CutText text={meta} /> : null}
+            {meta ? <CutText text={meta} class={classes.meta} /> : null}
             {props.action}
           </div>
         ) : null}
@@ -277,7 +277,7 @@ export function PageLink(props: {
         </span>
         {meta || props.action ? (
           <div class={field.control}>
-            {meta ? <CutText text={meta} /> : null}
+            {meta ? <CutText text={meta} class={classes.meta} /> : null}
             {props.action}
           </div>
         ) : null}

@@ -21,6 +21,7 @@ import { ParamsForm, searchParams } from '../params-form.js';
 import type { ParamHelp } from '../help.js';
 import { presetIndex } from '../presets.js';
 import { classes as helpClasses } from '../_generated/help.module.css.js';
+import { classes } from '../_generated/params-form.module.css.js';
 
 /** A form's search over a text, as a host derives it. */
 const searchOf = (form: ParamsFormModel<any>, text: ReadonlyState<string>) =>
@@ -64,7 +65,7 @@ describe('ParamsForm', () => {
         | HTMLButtonElement
         | undefined;
 
-    expect(container.textContent).toContain('Matte');
+    expect(container.querySelector(`.${classes.meta}`)?.textContent).toBe('Matte');
     button('Material presets').click();
     await flush();
     option('Metallic')!.click();

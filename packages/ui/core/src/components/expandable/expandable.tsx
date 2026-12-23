@@ -151,6 +151,11 @@ export function Expandable(props: ExpandableProps) {
     props.onToggle?.(next);
   };
 
+  // concise: the chevron right after the title, what trails after both, a line of its own
+  const concise = props.variant === 'concise';
+  const chevron = <Icon name="chevron-down" class={classes.chevron} />;
+  const trailing =
+    props.trailing != null ? <CutText text={props.trailing} part trails class={classes.trailing} /> : null;
   const root = (
     <section
       class={props.class ? `${classes.expandable} ${props.class}` : classes.expandable}
@@ -166,11 +171,15 @@ export function Expandable(props: ExpandableProps) {
           ref={(el: HTMLElement) => (header = el)}
           onClick={toggle}
         >
-          <CutLine class={classes.words}>
-            <CutText text={props.title} part />
-            {props.trailing != null ? <CutText text={props.trailing} part trails class={classes.trailing} /> : null}
-          </CutLine>
-          <Icon name="chevron-down" class={classes.chevron} />
+          {concise ? <CutText text={props.title} /> : null}
+          {concise ? chevron : null}
+          {concise && !trailing ? null : (
+            <CutLine class={concise ? classes.after : classes.words}>
+              {concise ? null : <CutText text={props.title} part />}
+              {trailing}
+            </CutLine>
+          )}
+          {concise ? null : chevron}
         </button>
       </div>
       <div

@@ -68,7 +68,7 @@ export function ViewRow(
         </span>
       ) : (
         <CutLine tip={false} class={classes.rowText}>
-          <CutText text={label} part />
+          <CutText text={label} part class={classes.rowLabel} />
           {description !== undefined ? (
             // under the label in an expanded row, a line of its own
             <CutText

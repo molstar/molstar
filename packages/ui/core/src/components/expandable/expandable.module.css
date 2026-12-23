@@ -68,6 +68,17 @@
   column-gap: var(--msui-space-2);
 }
 
+/* What trails a concise header's chevron: gone before the title is cut. An empty box first, or the text, alone on its
+   line, would stay there cut. */
+.after {
+  flex: 1 1000 auto;
+  column-gap: 0;
+
+  &::before {
+    content: "";
+  }
+}
+
 /* A file drop target (`dropTarget`) with a drag over it, folded or open. */
 .expandable[data-dragging] {
   outline: 1px dashed var(--msui-line-strong);
@@ -171,17 +182,12 @@
     }
   }
 
-  & .title {
-    flex: 0 1 auto;
-  }
-
   & .chevron {
-    order: 1;
     margin-inline-start: 0;
   }
 
   & .trailing {
-    order: 2;
+    text-align: start;
     color: var(--msui-text-subtle);
   }
 

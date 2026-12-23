@@ -292,10 +292,15 @@ describe('Expandable concise (a sub-panel’s fold, styles §8.5)', () => {
       </Expandable>
     ));
     expect(container.querySelector('section')!.dataset.variant).toBe('concise');
-    expect(header().textContent).toBe('Kept whole2 changed');
+    const [title, chevron, after] = [...header().children];
+    expect(title.textContent).toBe('Kept whole');
+    expect(chevron.tagName.toLowerCase()).toBe('svg');
+    expect(after.textContent).toBe('2 changed');
+    // gone before the title is cut
+    expect(after.hasAttribute('data-cut-line')).toBe(true);
+    expect(after.firstElementChild!.hasAttribute('data-trails')).toBe(true);
     const css = readFileSync(resolve(import.meta.dirname, '..', '_generated', 'expandable.module.css.ts'), 'utf8');
     const concise = css.slice(css.indexOf('[data-variant="concise"]'));
-    expect(concise).toContain('order: 1');
     expect(concise).toContain('padding-inline-start: var(--msui-form-indent)');
     expect(concise).toContain('--msui-form-level: 1');
     expect(concise).not.toContain('var(--msui-accent)');
