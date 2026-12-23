@@ -767,6 +767,9 @@ describe('the hover card’s place and its life', () => {
     v.input.move(...letterPoint(v, 12));
     clock += 500;
     frames.timers.fire();
+    // its DOM a lazy chunk, asked for at the first card (a pointer onto the canvas asks before)
+    expect(target.querySelector('.seq-hover-card')).toBeNull();
+    await v.behavior(HoverCardProvider)!.loaded();
     const el = target.querySelector<HTMLElement>('.seq-hover-card')!;
     expect(el.classList.contains('msui-surface')).toBe(true);
     expect(el.getAttribute('aria-hidden')).toBe('true');

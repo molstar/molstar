@@ -9,7 +9,7 @@ import type { MarkdownInline } from '@molstar/core/util/markdown';
 // The hover card's port (_spec/composition.md "Ports", Hover card): the viewer computes the card as data (a title, rows of a
 // label and a value, the announcer's text) and its place (the anchor it stays clear of, the pointer, the view, a side
 // from `placeCard`), headless; the port draws it. The default adapter is `@molstar/ui`'s surface over the canvas
-// (`mount-hover-card.ts`); a host passes its own, drawn with its components and styles; a test records the calls.
+// (`mount-hover-card.ts`, its DOM a lazy chunk); a host passes its own, drawn with its components and styles; a test records the calls.
 
 /** One row of the card: what it names and its value (`kabat`, `82B`). */
 export interface HoverCardRow {
@@ -112,6 +112,8 @@ export interface HoverCardPort {
   /** Shows the card at its place (one card: a show replaces the last). */
   show(card: HoverCard, place: HoverCardPlace, options?: HoverCardShowOptions): void;
   hide(): void;
+  /** Its DOM's lazy chunk while one is asked for (`settle` waits for it). */
+  loaded?(): Promise<void>;
   /** False: the host owns it (one adapter shared by several viewers), and the viewer leaves it. */
   readonly disposeWithViewer?: boolean;
   dispose?(): void;
