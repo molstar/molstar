@@ -5,26 +5,35 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { argsFor, formFields, formOnlyParams, keptValues, readValue, valueLabel } from '../flat-fields.js';
+import { completeArgs } from '../arguments.js';
+import type { Fields } from '../fields.js';
+import { formFields, formOnlyParams, keptValues, readValue, valueLabel } from '../flat-fields.js';
 
-const params = {
-  label: PD.Text('', { label: 'Label' }),
-  drawing: PD.Select('outline', [
-    ['outline', 'Outline'],
-    ['filled', 'Filled'],
-  ]),
-  wholeBeads: PD.Boolean(true),
-  radius: PD.Numeric(5, { min: 0, max: 20, step: 0.5 }),
-  count: PD.Numeric(3),
-  level: PD.Select(1, [
-    [1, 'One'],
-    [2, 'Two'],
-  ]),
-  color: PD.Color(0xff0000 as any),
-  options: PD.Group({ quality: PD.Text('auto') }),
-  secret: PD.Text('x', { isHidden: true }),
-  note: PD.Optional(PD.Text('', { label: 'Note' })) as PD.Any,
+const params: Fields = {
+  label: { kind: 'text', defaultValue: '', label: 'Label' },
+  drawing: {
+    kind: 'select',
+    defaultValue: 'outline',
+    options: [
+      { value: 'outline', label: 'Outline' },
+      { value: 'filled', label: 'Filled' },
+    ],
+  },
+  wholeBeads: { kind: 'boolean', defaultValue: true },
+  radius: { kind: 'number', defaultValue: 5, min: 0, max: 20, step: 0.5 },
+  count: { kind: 'number', defaultValue: 3 },
+  level: {
+    kind: 'select',
+    defaultValue: 1,
+    options: [
+      { value: 1, label: 'One' },
+      { value: 2, label: 'Two' },
+    ],
+  },
+  color: { kind: 'color', defaultValue: 0xff0000 },
+  options: { kind: 'group', fields: { quality: { kind: 'text', defaultValue: 'auto' } } },
+  secret: { kind: 'text', defaultValue: 'x', hidden: true },
+  note: { kind: 'text', defaultValue: '', label: 'Note', optional: true },
 };
 
 describe('formFields', () => {
@@ -80,11 +89,11 @@ describe('values', () => {
     expect(valueLabel(field('radius'), 2.5)).toBe('2.5');
   });
 
-  it("gives a run the inline values over the params' defaults; optional params left empty stay absent", () => {
-    const args = argsFor(params, { label: 'Pocket', radius: 2 });
+  it("gives a run the values over the fields' defaults; optional ones left empty stay absent", () => {
+    const args = completeArgs(params, { label: 'Pocket', radius: 2 });
     expect(args).toMatchObject({ label: 'Pocket', radius: 2, drawing: 'outline', wholeBeads: true });
     expect(args.options).toEqual({ quality: 'auto' });
     expect('note' in args).toBe(false);
-    expect(argsFor(params, { note: 'hi' }).note).toBe('hi');
+    expect(completeArgs(params, { note: 'hi' }).note).toBe('hi');
   });
 });

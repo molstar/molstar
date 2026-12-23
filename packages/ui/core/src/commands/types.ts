@@ -7,9 +7,9 @@
 // What a command is and the ports the layer reads through (commands §2). DOM-free.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { KeyChord } from '../keys/keys.js';
 import type { IconName } from '../components/icon/icon.js';
+import type { CommandParams, Fields } from './fields.js';
 import type { FieldHint, FieldValue, FieldValues } from './flat-fields.js';
 
 /** A command's inline argument values by param name; primitive, as inline fields hold them. */
@@ -245,11 +245,11 @@ export interface CommandDefinition<Ctx> {
    */
   load?(): Promise<unknown>;
   /**
-   * What it takes, as params (commands §2.1): the menu asks for them unless `ask` says not to. Text, string selects,
+   * What it takes (commands §2.1), as fields or as what the manager's `readParam` reads (§2.7): the menu asks for them unless `ask` says not to. Text, string selects,
    * booleans and numbers read inline as a sentence; the rest are its options (commands §3.4). They may follow the
    * values: see `reshapes`.
    */
-  params?(ctx: Ctx, values: CommandValues): PD.Params;
+  params?(ctx: Ctx, values: CommandValues): CommandParams;
   /**
    * `false`: picked, it runs at once with its defaults and the values it is given, though it has `params` (commands
    * §2.1): what it takes is said for a button, a script and a catalogue, and the menu does not ask. Default: it asks.
@@ -440,7 +440,8 @@ export interface PreviewSink {
 
 export interface AssistRequest<Ctx> {
   command: CommandDefinition<Ctx>;
-  params: PD.Params;
+  /** What it takes. */
+  takes: Fields;
   /** Values already set (they stay unless the assistant replaces them). */
   values: CommandValues;
   /** What the person typed, in words. */

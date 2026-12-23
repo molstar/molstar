@@ -12,6 +12,7 @@ import { State } from '@molstar/core/reactive';
 import { commandItem } from '../items.js';
 import { CommandManager, type OpenOptions } from '../manager.js';
 import type { CommandDefinition, CommandOutcome } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 interface Ctx {
   picked: string;
@@ -23,6 +24,7 @@ function setup(more: Partial<CommandDefinition<Ctx>> = {}) {
   const ran: object[] = [];
   const previewed: unknown[] = [];
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     browseDelay: 0,
     preview: { set: (p) => previewed.push(p), clear: () => {} },

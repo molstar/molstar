@@ -12,12 +12,14 @@ import { describe, expect, it } from 'vitest';
 import { commandItem } from '../items.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, CommandRunOptions } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 type Ctx = object;
 const person: CommandRunOptions = { origin: 'person' };
 
 function setup() {
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: new State<Ctx>({}).asReadonly,
     formats: { get: () => undefined },
   });

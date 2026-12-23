@@ -7,7 +7,7 @@
 // An invocation's state and how it is made (commands §3.1).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandParams, Fields, ParamReader } from './fields.js';
 import type { FormFieldView } from './flat-fields.js';
 import type {
   CommandArgs,
@@ -34,8 +34,10 @@ export interface InvocationError {
 
 export interface InvocationState {
   status: InvocationStatus;
-  /** All the params now (they follow the fields that reshape them). */
-  params: PD.Params;
+  /** What the command takes now (it follows the fields that reshape it). */
+  takes: Fields;
+  /** The same, as its `params` gave it: what the app's own form draws. */
+  params: CommandParams;
   /** The sentence's fields, in order. */
   fields: readonly FormFieldView[];
   /** The params the sentence does not hold (its options), in order. */
@@ -82,6 +84,8 @@ export interface InvocationInit<Ctx> {
   offered?: CommandArgs;
   /** Values meant for it, over those (a preset's, a button's). */
   given?: CommandArgs;
+  /** Reads what the command's `params` gives that is no field (commands §2.7). */
+  readParam?: ParamReader;
   /** What in the context the preview reads; compared item by item. */
   previewDeps?: (ctx: Ctx) => readonly unknown[];
   /**

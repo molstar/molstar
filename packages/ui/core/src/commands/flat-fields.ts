@@ -5,8 +5,10 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+// The fields of a sentence (commands §2.2): which of a command's fields read inline, how a value reads in one. Pure.
+
 import { nameToLabel } from '../text/labels.js';
+import type { Field, Fields } from './fields.js';
 
 /** A value an inline field holds. */
 export type FieldValue = string | number | boolean;
@@ -17,7 +19,7 @@ export interface FormOption {
   label: string;
 }
 
-/** How a param reads inline, as part of a sentence: "show <what> as <drawing>". */
+/** How a field reads inline, as part of a sentence: "show <what> as <drawing>". */
 export interface FieldHint {
   /** A quiet word before the field: "as", "in", "onto". */
   before?: string;
@@ -27,9 +29,9 @@ export interface FieldHint {
 
 export type FieldKind = 'text' | 'select' | 'boolean' | 'number' | 'slider';
 
-/** A param that can be edited inline, as hosts need it. */
+/** A field that can be edited inline, as hosts need it. */
 export interface FormFieldView {
-  /** The param name. */
+  /** Its name. */
   id: string;
   kind: FieldKind;
   label: string;
@@ -41,7 +43,7 @@ export interface FormFieldView {
   min?: number;
   max?: number;
   step?: number;
-  /** A slider's spread: `log` over orders of magnitude (`PD.Numeric.scale`) */
+  /** A slider's spread: `log` over orders of magnitude (`NumberField.scale`) */
   scale?: 'log';
 }
 
@@ -51,17 +53,17 @@ const BooleanOptions: readonly FormOption[] = [
 ];
 
 /**
- * The params that read as inline fields, in order. Text, string selects, booleans and numbers are inline; everything
- * else (groups, mapped params, colors, …) is edited in the full form only, and hidden params never show.
+ * The fields that read inline, in order. Text, string selects, booleans and numbers do; everything else (groups,
+ * mapped ones, colors, …) is edited in the full form only, and hidden ones never show.
  */
-export function formFields(params: PD.Params, hints?: Readonly<Record<string, FieldHint>>): FormFieldView[] {
+export function formFields(params: Fields, hints?: Readonly<Record<string, FieldHint>>): FormFieldView[] {
   const fields: FormFieldView[] = [];
   for (const id of Object.keys(params)) {
     const param = params[id];
-    if (param.isHidden) continue;
+    if (param.hidden) continue;
     const hint = hints?.[id];
     // A free value with a format reads inline as its text (a target: text or a host's object; commands §2.2).
-    const field = param.type === 'value' && hint?.format ? textField(id, param) : inlineField(id, param);
+    const field = param.kind === 'value' && hint?.format ? textField(id, param) : inlineField(id, param);
     if (!field) continue;
     if (hint?.before) field.before = hint.before;
     if (hint?.format) field.format = hint.format;
@@ -70,23 +72,23 @@ export function formFields(params: PD.Params, hints?: Readonly<Record<string, Fi
   return fields;
 }
 
-function textField(id: string, param: PD.Any): FormFieldView {
-  return { id, label: param.label || nameToLabel(id), required: !param.isOptional, kind: 'text' };
+function textField(id: string, param: Field): FormFieldView {
+  return { id, label: param.label || nameToLabel(id), required: !param.optional, kind: 'text' };
 }
 
-function inlineField(id: string, param: PD.Any): FormFieldView | undefined {
-  const base = { id, label: param.label || nameToLabel(id), required: !param.isOptional };
-  switch (param.type) {
+function inlineField(id: string, param: Field): FormFieldView | undefined {
+  const base = { id, label: param.label || nameToLabel(id), required: !param.optional };
+  switch (param.kind) {
     case 'text':
       return { ...base, kind: 'text' };
     case 'boolean':
       return { ...base, kind: 'boolean', options: BooleanOptions };
     case 'select':
-      if (!param.options.every((o) => typeof o[0] === 'string')) return undefined;
+      if (!param.options.every((o) => typeof o.value === 'string')) return undefined;
       return {
         ...base,
         kind: 'select',
-        options: param.options.map(([value, label]) => ({ value: value as string, label })),
+        options: param.options.map((o) => ({ value: o.value as string, label: o.label })),
       };
     case 'number': {
       const slider = param.min !== undefined && param.max !== undefined;
@@ -104,10 +106,10 @@ function inlineField(id: string, param: PD.Any): FormFieldView | undefined {
   }
 }
 
-/** The names of params that are edited in the full form only (hidden ones are not offered anywhere). */
-export function formOnlyParams(params: PD.Params, fields: readonly FormFieldView[]): string[] {
+/** The names of fields that are edited in the full form only (hidden ones are not offered anywhere). */
+export function formOnlyParams(params: Fields, fields: readonly FormFieldView[]): string[] {
   const inline = new Set(fields.map((f) => f.id));
-  return Object.keys(params).filter((k) => !inline.has(k) && !params[k].isHidden);
+  return Object.keys(params).filter((k) => !inline.has(k) && !params[k].hidden);
 }
 
 /** Is the field's value a string (so words can name it)? */
@@ -160,19 +162,4 @@ export function valueLabel(field: FormFieldView, value: FieldValue | undefined):
   if (value === undefined) return '';
   const option = field.options?.find((o) => o.value === String(value));
   return option ? option.label : String(value);
-}
-
-/**
- * The arguments a run gets: the inline values, then the params' defaults for what is not set inline (form-only
- * params and optional fields left empty stay as PD defines them: optional ones are absent).
- */
-export function argsFor(params: PD.Params, values: FieldValues): Record<string, unknown> {
-  const args: Record<string, unknown> = { ...PD.getDefaultValues(params) };
-  for (const [k, v] of Object.entries(values)) {
-    if (v !== undefined) args[k] = v;
-  }
-  for (const k of Object.keys(params)) {
-    if (values[k] === undefined && params[k].isOptional) delete args[k];
-  }
-  return args;
 }

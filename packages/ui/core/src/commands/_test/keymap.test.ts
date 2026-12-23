@@ -11,6 +11,7 @@ import { chordFromEvent, chordId } from '../../keys/keys.js';
 import { Keymap } from '../keymap.js';
 import { CommandManager } from '../manager.js';
 import type { CommandArgs, CommandDefinition, KeyBindings, KeymapStore } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // The keymap's layers, keybinding scopes, groups' shared arguments and the menu's browsing (commands §2.3, §4.5, §6).
 
@@ -20,6 +21,7 @@ function manager(defs: CommandDefinition<Ctx>[], options: { app?: KeyBindings; s
   const context = new State<Ctx>({ log: [] });
   const preview = { set: vi.fn(), clear: vi.fn() };
   const m = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: { get: () => undefined },
     preview,

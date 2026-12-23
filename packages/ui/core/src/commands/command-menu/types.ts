@@ -7,7 +7,7 @@
 // What the command menu takes (commands §5): its props, a command's own form, a field editor by format, the assistant.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandParams } from '../fields.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager } from '../manager.js';
 import type { FieldChoices } from '../sentence.js';
@@ -81,9 +81,12 @@ export interface CommandMenuProps {
   findMode?: true | string;
 }
 
-/** The options of a sentence as a form takes them: their params, their values as they are now, and the setter. */
+/**
+ * The options of a sentence as a form takes them: what they are, as the command's `params` gave them, their values as
+ * they are now, and the setter.
+ */
 export interface CommandOptions {
-  readonly params: PD.Params;
+  readonly params: CommandParams;
   readonly values: ReadonlyState<Readonly<Record<string, unknown>>>;
   set(name: string, value: unknown): void;
 }

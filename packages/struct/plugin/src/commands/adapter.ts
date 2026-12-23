@@ -8,7 +8,9 @@
 // `when` (`struct.command.needs-missing`), its `run` through the runner (the effect's path, the guards), its typed args
 // narrowed; the plugin-only fields stay on the Struct* definition, which `definitionOf` finds again.
 
+import { type Field, fieldsOf } from '@molstar/ui/commands/fields';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { paramField } from '@molstar/ui/forms/param-fields';
 import { codeMessage } from '../reporting/codes.js';
 import { soleStructure } from './structure-format.js';
 import type { CommandRunner } from './runner.js';
@@ -21,6 +23,16 @@ export function definitionOf(def: CommandDefinition<StructCommandContext>): Stru
   return Source.get(def);
 }
 
+/** One of what a command's `params` says without a context, as its field; none when it has none or needs a context. */
+function fieldOf(params: NonNullable<StructCommand['params']>, name: string): Field | undefined {
+  try {
+    const param = params(undefined as never, {})[name];
+    return param && fieldsOf({ [name]: param }, paramField)[name];
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The params' conventions as formats unless the command says otherwise (plugin › Commands, The adapter): a param named
  * `target` that is a free value (a `TargetInput`) reads as the `target` format, the sentence's field completed and
@@ -29,14 +41,8 @@ export function definitionOf(def: CommandDefinition<StructCommandContext>): Stru
  */
 function conventionFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
   if ((def.fields?.target && def.fields?.structure) || !def.params) return def.fields;
-  let params: Record<string, { type: string } | undefined>;
-  try {
-    params = def.params(undefined as never, {}) as never;
-  } catch {
-    return def.fields;
-  }
-  const target = !def.fields?.target && params.target?.type === 'value';
-  const structure = !def.fields?.structure && params.structure?.type === 'text';
+  const target = !def.fields?.target && fieldOf(def.params, 'target')?.kind === 'value';
+  const structure = !def.fields?.structure && fieldOf(def.params, 'structure')?.kind === 'text';
   if (!target && !structure) return def.fields;
   return {
     ...def.fields,
@@ -47,11 +53,7 @@ function conventionFields(def: Omit<StructCommand, 'run'>): CommandDefinition<St
 
 /** Whether a command's param may be left out; what its `params` cannot say without a context counts as needed. */
 function isOptional(params: NonNullable<StructCommand['params']>, name: string): boolean {
-  try {
-    return !!params(undefined as never, {})[name]?.isOptional;
-  } catch {
-    return false;
-  }
+  return !!fieldOf(params, name)?.optional;
 }
 
 /** The need of a command that acts on a loaded structure (plugin › Commands, The adapter): read at run time. */

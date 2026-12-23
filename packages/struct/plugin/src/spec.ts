@@ -14,6 +14,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { PluginSpec } from '@molstar/engine/spec';
 import type { CommandGroup, CommandMenuPrefix } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/engine/context';
 import type { PluginState } from '@molstar/engine/state';
@@ -435,7 +436,7 @@ export function featureWithOptions<O extends object>(
   return {
     ...feature,
     with(options: O) {
-      const problem = checkArgs(params, options);
+      const problem = checkArgs(paramFields(params), options);
       if (problem) {
         const code = 'struct.compose.invalid-options';
         throw codedError(code, codeMessage(code, { id: feature.id, problem: problem.message }), undefined, undefined, {

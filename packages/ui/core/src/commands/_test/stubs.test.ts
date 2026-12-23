@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { commandItem } from '../items.js';
 import { CommandManager, type OpenResult } from '../manager.js';
 import type { CommandArgs, CommandDefinition } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 type Ctx = { item: string };
 type Def = CommandDefinition<Ctx>;
@@ -48,6 +49,7 @@ function setup(how: { stub?: Partial<Def>; whole?: Partial<Def>; fail?: Error } 
   });
   command.load = load;
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: new State<Ctx>({ item: 'ref:a' }).asReadonly,
     formats: { get: () => undefined },
   });

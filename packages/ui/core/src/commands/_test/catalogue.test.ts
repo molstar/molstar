@@ -11,6 +11,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it, vi } from 'vitest';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 const Empty = 'Starts empty: what a run without it does, its description or its command’s says.';
 
@@ -23,6 +24,7 @@ function setup(commands: CommandDefinition<Ctx>[], ctx: Ctx = { item: 'ref:a' })
   const save = vi.fn();
   const preview = { set: vi.fn(), clear: vi.fn() };
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: { get: () => undefined },
     preview,

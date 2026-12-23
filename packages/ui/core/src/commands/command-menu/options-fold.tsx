@@ -11,8 +11,8 @@
 // (`set`), so the run, the preview and `check` see them.
 
 import { derive } from '@molstar/core/reactive';
-import { Color } from '@molstar/core/util/color';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Color } from '@molstar/core/util/color/color';
+import type { CommandParams, Field, Fields } from '../fields.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { ChangedOption } from '../sentence.js';
 import type { CommandOptionsView } from './types.js';
@@ -30,7 +30,7 @@ export function OptionsFold(props: {
   // The form's params change only when the command reshapes (not at each edit): the form is made again then.
   const shape = derive(
     invocation.state,
-    (s) => ({ params: s.params, formOnly: s.formOnly }),
+    (s) => ({ takes: s.takes, params: s.params, formOnly: s.formOnly }),
     (a, b) => a.params === b.params && a.formOnly === b.formOnly,
   );
   // Kept over a reshape (a provider picked in the form builds the params again, the form with them): the fold stays
@@ -59,14 +59,13 @@ export function OptionsFold(props: {
           const changed = invocation.options.value.changed;
           setText(summary, changed.length ? `${changed.length} changed` : '');
           // what differs, whole, on the summary's tooltip
-          setAttr(trailing, 'title', changed.length ? summarize(changed, x.params, x.formOnly.length) : undefined);
+          setAttr(trailing, 'title', changed.length ? summarize(changed, x.takes, x.formOnly.length) : undefined);
         });
         return (
           <div class={classes.fold} ref={(el: HTMLElement) => (root = el)}>
             <Expandable variant="concise" title="Options" trailing={trailing} open={open}>
               {() => {
-                const own: PD.Params = {};
-                for (const name of x.formOnly) own[name] = x.params[name];
+                const own: CommandParams = Object.fromEntries(x.formOnly.map((name) => [name, x.params[name]]));
                 return props.draw({
                   params: own,
                   values: derive(invocation.options, (o) => o.values as Readonly<Record<string, unknown>>),
@@ -82,14 +81,14 @@ export function OptionsFold(props: {
 }
 
 /** "3 · size 0.4, color #ff0000": how many, and what differs from the defaults (or that none does). */
-export function summarize(changed: readonly ChangedOption[], params: PD.Params, count: number): string {
+export function summarize(changed: readonly ChangedOption[], takes: Fields, count: number): string {
   if (!changed.length) return `${count} at their defaults`;
-  return changed.map((c) => `${c.label.toLowerCase()} ${formatValue(params[c.name], c.value)}`).join(', ');
+  return changed.map((c) => `${c.label.toLowerCase()} ${formatValue(takes[c.name], c.value)}`).join(', ');
 }
 
-function formatValue(param: PD.Any | undefined, value: unknown): string {
-  if (param?.type === 'color' && typeof value === 'number') return Color.toHexStyle(value as Color);
-  if (param?.type === 'select') return String(param.options.find((o) => o[0] === value)?.[1] ?? value);
+function formatValue(field: Field | undefined, value: unknown): string {
+  if (field?.kind === 'color' && typeof value === 'number') return Color.toHexStyle(value as Color);
+  if (field?.kind === 'select') return String(field.options.find((o) => o.value === value)?.label ?? value);
   if (typeof value === 'boolean') return value ? 'on' : 'off';
   if (typeof value === 'number') return String(Math.round(value * 1000) / 1000);
   if (typeof value === 'string') return value.length > 24 ? `${value.slice(0, 24)}…` : value;

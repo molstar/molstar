@@ -9,13 +9,15 @@ that draws it is §5.
 | `types.ts`            | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
 | `registry.ts`         | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
 | `lazy-runs.ts`        | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
+| `fields.ts`           | `Field`, `Fields`, `fieldsOf`: what a command takes, as plain data (§2.7)                   |
+| `flat-fields.ts`      | which fields read in the sentence, and a value in one (§2.2)                                |
 | `arguments.ts`        | `startArgs`, `completeArgs`, `readFormats`: a run's arguments, for every way in (§2.5)      |
-| `catalogue.ts`        | the catalogue's entries, params as data (§4.9)                                              |
+| `catalogue.ts`        | the catalogue's entries, what a command takes as data (§4.9)                                |
 | `query.ts`            | what typed text matches (§4.3; its fit: text §1)                                            |
 | `manager.ts`          | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
 | `run-queue.ts`        | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
 | `group.ts`            | `group`'s types; `RunGroups` (internal): several runs as one step, joining (§4.6, §4.7)     |
-| `validate.ts`         | `checkArgs`, `mergeArgs`: a host's args against the params, every kind (§4.6)               |
+| `validate.ts`         | `checkArgs`, `mergeArgs`: a host's args against the fields, every kind (§4.6)               |
 | `browse.ts`           | the menu's highlighted row, previewed and counted (§4.5)                                    |
 | `invocation-state.ts` | `InvocationState`, `InvocationInit` (§3.1)                                                  |
 | `invocation-model.ts` | `InvocationModel`: values, derived views, `set`, reshaping, moving, the preview (§3.1–3.7)  |
@@ -60,10 +62,11 @@ with, as far as they are set), `on?(ctx, given?)` (§2.6), `params?(ctx, values)
   run it is part of by it, to carry its origin). `dryRun` gets the caller's options too (a policy check reads the
   origin). Optional in the type so a command written for three arguments, and a direct call, stay valid.
 
-- **Arguments are PD params.** `formFields` (`commands/flat-fields.ts`) reads the sentence's: text, string selects,
-  booleans, numbers, and a free value (`PD.Value`) whose field hint names a format, read as its text (a target: text or
-  a host's object, which no field holds). Every other param that is not hidden is an option (§3.4). `CommandValues` are
-  the sentence's flat values; `CommandArgs` what a run gets (§3.5).
+- **Arguments are fields** (§2.7), below called params, as the definition's member is. `formFields`
+  (`commands/flat-fields.ts`) reads the sentence's: text, string selects, booleans, numbers, and a free value (`value`)
+  whose field hint names a format, read as its text (a target: text or a host's object, which no field holds). Every
+  other param that is not hidden is an option (§3.4). `CommandValues` are the sentence's flat values; `CommandArgs` what
+  a run gets (§3.5).
 - **Results** (`CommandResult`: `message`, `detail`, `ops`, `undoable`, `changed`, `data`) reach the host through
   `outcomes` (`done`, `failed`, `cancelled`, `blocked`; whose, §4.10): events, never replayed.
 
@@ -155,6 +158,21 @@ Undefined: the command has no state (it does something each time). Why on the co
 say the same of it, and none keeps a copy; why not in the title ("Hide the legends"): a title that turns is not found by
 the word a person knows.
 
+### 2.7 Fields
+
+- **`params` gives `Fields`** (`fields.ts`): by name, plain data with a `kind` (text, boolean, number, select,
+  multi-select, color, interval, vec3, mat4, group, object-list, mapped, conditioned, value, custom), a `defaultValue`,
+  and `label`, `description`, `optional`, `hidden`, `same`. The defaults, the checks, the sentence and the catalogue
+  read these. Why: an app has commands without a params library.
+- **`custom` is a type of the app's**: it says itself how a value is checked (`check`), how a program gives it
+  (`describe`) and what it is `like`. Why: the layer names no type it does not draw or check itself.
+- **`readParam`** (`CommandManagerOptions`) reads a definition that is no field (it has no `kind`); fields and
+  definitions may stand side by side, in one manager and in one command. `paramField` (`forms/param-fields`, params §6)
+  reads core's `ParamDefinition`. Without a reader such a command throws, naming the param and the option. Why given and
+  not imported: the reader loads core's params (vectors, colors, assets), several times the layer's own weight.
+- **The command's own form** and the Options fold get what `params` gave (`CommandOptions.params`), not the fields made
+  of it. Why: a form draws more of a definition (a help, a preset, a legend) than a command reads.
+
 ## 3. The invocation
 
 ### 3.1 State
@@ -182,7 +200,7 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
 - **Moving**: `focus(id)`, `step(±1)` (wrapping), `tab(±1)` (assist, else take a choice, else step), `back()` (an empty
   text: clear the value, else the previous field; false at the start: the menu goes back to its list).
 - **Required** is the param's (not optional). An empty optional field stands for its default (`defaultDisplay`).
-  `differs` compares with the param's default (`PD.isParamEqual`).
+  `differs` compares with the param's default (`isSameValue`: what they hold, or the field's `same`).
 
 ### 3.3 Choices
 
@@ -209,8 +227,8 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
   option, a form-only or hidden param (kept in `optionValues`, given to the run, the preview and `check` over its
   default). `undefined` or `clear(name)` empties a field or puts an option back. Why: the menu's Options fold (and a
   command's own form) edit the same invocation; no param needs a panel just to be set.
-- **`invocation.options`** (`InvocationOptions`): `params` (the form-only params, for a params form), `values` (set over
-  the defaults), `changed` (`{ name, label, value }` in order: what differs from the default, the fold's summary).
+- **`invocation.options`** (`InvocationOptions`): `values` (set over the defaults), `changed` (`{ name, label, value }`
+  in order: what differs from the default, the fold's summary).
 - **Reshaping**: a param in `reshapes`, set or cleared (a field or an option), builds the params again from the
   sentence's values and the options, keeping what still fits; a build that throws keeps the params and says why on the
   field.
@@ -502,13 +520,13 @@ the host and an agent reach it.
 `title`, `description` (its sentence), `category`, `effect`, `asks` (§2.1), `arguments`, `on` (§2.6), `reason` (why it
 cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `load(id)`, then ask again, §4.2.1).
 
-- **An argument** (`CatalogueArgument`): `name`, `label`, `description`, `kind` (the param's type), `value` (what a run
-  left without it uses: the start of §2.5, else its default), `optional`, `hidden`, `format`, and what its type adds:
-  `options`, a range, a group's or a list item's own `arguments`, a mapped or conditioned one's `variants` by name.
-  `required`: a run without it is refused now (its format or `check` names it), and then no `value`; one that starts
-  empty and is not refused has a `note`: what empty means, only its words say. **`note`**: what the kind does not say,
-  how to give it (a list of colors, a reference, an expression) or why it cannot be given as data (a file). So every
-  argument can be filled, or says why not.
+- **An argument** (`CatalogueArgument`): `name`, `label`, `description`, `kind` (the field's, a `custom` one's `type`),
+  `value` (what a run left without it uses: the start of §2.5, else its default), `optional`, `hidden`, `format`, and
+  what its type adds: `options`, a range, a group's or a list item's own `arguments`, a mapped or conditioned one's
+  `variants` by name. `required`: a run without it is refused now (its format or `check` names it), and then no `value`;
+  one that starts empty and is not refused has a `note`: what empty means, only its words say. **`note`**: what the kind
+  does not say, how to give it (a list of colors, a reference, an expression) or why it cannot be given as data (a
+  file). So every argument can be filled, or says why not.
 - **Making it changes no state**: nothing opens, runs, previews, loads or enters the recents. Lists of commands made
   from data are made first, as a search makes them (§4.2); a part not loaded is told by its stubs (§4.2.1).
 - **It builds every command's params**: for a program that asks, once a question; no view calls it.

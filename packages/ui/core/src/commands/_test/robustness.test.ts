@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CommandInvocation } from '../invocation.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, CommandFormat } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // A format's check that throws never strands an invocation (commands §2.2); typing is one change and lists the
 // choices once; a set that changes nothing tells nothing; the slider's range is one object while it stands; a set of
@@ -17,6 +18,7 @@ import type { CommandDefinition, CommandFormat } from '../types.js';
 
 function open(command: CommandDefinition<object>, format?: CommandFormat<object>) {
   const m = new CommandManager<object>({
+    readParam: paramField,
     context: new State<object>({}).asReadonly,
     formats: { get: (n) => (n === 'sel' ? format : undefined) },
   });
@@ -122,6 +124,7 @@ describe('changes the views are told', () => {
 describe('lazy commands and keys', () => {
   it('a keydown makes stale lazy commands only for a bound key; a made or disposed contribution is not stale', () => {
     const m = new CommandManager<object>({
+      readParam: paramField,
       context: new State<object>({}).asReadonly,
       formats: { get: () => undefined },
       keymap: { app: { 'lazy.one': { key: 'l' } } },

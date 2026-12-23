@@ -16,8 +16,6 @@
   names the parts left.
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
 - **Per-args `coalesce` keys** (`representation.update`: one undo step per ref and path).
-- **`@molstar/ui`'s commands pull 72 kB of `@molstar/core`** (linear algebra, color, zip) through `param-definition`: a
-  lighter import path in core, a slice-2 lane with its own measurement (slice-1's GATE 1).
 - **Selection followups (SEL)**: EC-261 (a hash-mismatched bundle in a measurement cell) first, then EC-277 (off-frame
   resolution with a task) and EC-272 (naming the extension); the focus surroundings drawn; a dev-mode assertion that the
   engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags

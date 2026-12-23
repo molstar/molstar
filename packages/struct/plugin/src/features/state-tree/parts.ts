@@ -12,6 +12,7 @@ import { type StateAction, type StateObject, StateTransform, StateTransformer } 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import { cellOf } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -37,7 +38,7 @@ const byName = (a: StateApplicable, b: StateApplicable) => a.name.localeCompare(
 
 /** `params` checked against a definition (EC-246) and normalized over its defaults; wrong ones refused. */
 export function normalizedParams(definition: PD.Params, defaults: object, params: object | undefined): object {
-  const problem = params ? checkArgs(definition, params, 'params.') : undefined;
+  const problem = params ? checkArgs(paramFields(definition), params, 'params.') : undefined;
   if (problem) {
     throw codedError('struct.state.bad-params', problem.message, undefined, undefined, {
       field: problem.field,
@@ -114,7 +115,7 @@ export function stateParts(h: StatePartsHost) {
       } catch {
         return undefined;
       }
-      const problem = checkArgs(definition, params, 'params.');
+      const problem = checkArgs(paramFields(definition), params, 'params.');
       return problem ? { message: problem.message, field: problem.field, code: 'struct.state.bad-params' } : undefined;
     },
     /** What applies under `parent`; the actions only for an origin that may run them. */

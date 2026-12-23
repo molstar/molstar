@@ -8,6 +8,7 @@
 // each well's form, wait and field check, and what a load from Home does next (Scene opens). The view only draws it.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { formParams } from '@molstar/ui/forms/param-fields';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { LoadAction, SessionSummary, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { BuiltInWells, type FieldCheck, formatSummary, type WellSpec } from './home-forms.js';
@@ -54,7 +55,7 @@ function actionSpec(plugin: StructPlugin, action: LoadAction): WellSpec {
     label: 'Load',
     params: (p) => {
       const def = p.commands.get(action.command);
-      return def?.params?.(p.commands.context.value, {}) ?? {};
+      return formParams(def?.params?.(p.commands.context.value, {}) ?? {});
     },
     args: (values) => values,
   };

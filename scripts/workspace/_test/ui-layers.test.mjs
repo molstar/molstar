@@ -28,6 +28,9 @@ describe("the layers of @molstar/ui's sources", () => {
     expect(wrongWay('dom/x.ts', 'state.ts')).toBeUndefined();
     for (const b of ['log', 'commands'])
       for (const a of ['status', 'history']) expect(wrongWay(area(a), area(b))).toBeUndefined();
+    // (one module of an area, named by its path: the fields a command takes, which a form reads and draws)
+    expect(wrongWay('forms/x.ts', 'commands/fields.ts')).toBeUndefined();
+    expect(wrongWay('forms/x.ts', 'commands/fields/x.ts')).toBeDefined();
     for (const [a, b] of [
       ['commands', 'forms'],
       ['forms', 'commands'],

@@ -15,6 +15,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { paramField } from '@molstar/ui/forms/param-fields';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { addComposed, BehaviorRegistry } from './behaviors/registry.js';
 import type { CommandRunEvent } from './behaviors/types.js';
@@ -241,6 +242,8 @@ export async function createStructPlugin(
       // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
       // `structure` before any menu: a host's run resolves a name to its ref (plugin › Commands, The adapter)
       formats: { get: (name) => menuHost.formats.get(name) ?? (name === 'structure' ? StructureFormat : undefined) },
+      // the parts say what a command takes as core's params (plugin › Commands)
+      readParam: paramField,
       groupHooks: runner.groupHooks,
       // a gesture's step ends at its end (a transaction's commit), not at the next other run (plugin › History)
       endGesture: (gesture, options) => runner.endGesture(gesture, options),

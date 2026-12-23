@@ -9,6 +9,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { StructBehavior } from './types.js';
 
 /** A layer of a behavior's settings: its on/off and the params it changes. */
@@ -53,5 +54,5 @@ function byEntry(base: Record<string, unknown>, patch: Record<string, unknown>):
  */
 export function paramsProblem(behavior: StructBehavior<any>, params: unknown) {
   if (!plain(params)) return { field: 'params', message: '"params" takes an object.', allowed: ['an object'] };
-  return checkArgs(behavior.params as PD.Params, params, 'params.') ?? behavior.check?.(params);
+  return checkArgs(paramFields(behavior.params as PD.Params), params, 'params.') ?? behavior.check?.(params);
 }
