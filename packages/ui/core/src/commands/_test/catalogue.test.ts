@@ -12,6 +12,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
 
+const Empty = 'Starts empty: what a run without it does, its description or its command’s says.';
+
 interface Ctx {
   item?: string;
 }
@@ -110,8 +112,7 @@ describe('the catalogue (commands §4.9)', () => {
             name: 'file',
             label: 'File',
             kind: 'file',
-            required: true,
-            note: 'A file: given by code that has it, not as data.',
+            note: `A file: given by code that has it, not as data. ${Empty}`,
           },
           {
             name: 'data',
@@ -202,13 +203,31 @@ describe('the catalogue (commands §4.9)', () => {
     const [entry] = manager.catalogue();
     expect(JSON.parse(JSON.stringify(entry))).toEqual(entry);
     const by = Object.fromEntries(entry.arguments.map((a) => [a.name, a]));
-    expect(by.name).toEqual({ name: 'name', label: 'Name', kind: 'text', required: true });
+    expect(by.name).toEqual({ name: 'name', label: 'Name', kind: 'text', value: '', note: Empty });
     expect(by.size.variants).toMatchObject({ fixed: { kind: 'number', value: 2 }, named: { kind: 'text' } });
     expect(by.same).toMatchObject({ kind: 'number', value: 4, min: 1, max: 9 });
     expect(by.other).toMatchObject({ kind: 'converted', note: expect.any(String) });
-    expect(by.at).toMatchObject({ required: true, arguments: [{ name: 'ref', kind: 'text' }] });
+    expect(by.at).toMatchObject({ note: expect.stringContaining(Empty), arguments: [{ name: 'ref', kind: 'text' }] });
     expect(by.colors.arguments!.map((a) => a.name)).toEqual(['kind', 'colors']);
     expect(by.how.variants).toMatchObject({ one: { kind: 'number', min: 0, max: 5 }, many: [{ name: 'n' }] });
+  });
+
+  it('required is what a run without it is refused for, never a text that may be empty', () => {
+    const takes = (check?: CommandDefinition<Ctx>['check']) =>
+      setup([
+        {
+          ...mark,
+          defaults: undefined,
+          params: () => ({ item: PD.Text('') }),
+          ...(check ? { check } : {}),
+        },
+      ]).manager.catalogue()[0].arguments[0];
+    expect(takes()).toMatchObject({ value: '', note: Empty });
+    expect(takes()).not.toHaveProperty('required');
+    const refused = takes((a) => (a.item ? undefined : { message: 'Which?', code: 'x', field: 'item' }));
+    expect(refused).toMatchObject({ required: true });
+    expect(refused).not.toHaveProperty('value');
+    expect(refused).not.toHaveProperty('note');
   });
 
   it('a toggle is on for the values its `when` is asked with', () => {

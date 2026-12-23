@@ -111,6 +111,8 @@ it('every argument of every command says how a program fills it, or why it canno
   expect(all.length).toBeGreaterThan(100);
   expect(all.filter((c) => c.unloaded)).toEqual([]);
   expect(all.flatMap((c) => c.arguments.flatMap((a) => unfillable(a, `${c.id}.${a.name}`)))).toEqual([]);
-  const blank = all.flatMap((c) => c.arguments.filter((a) => a.value === '').map((a) => `${c.id}.${a.name}`));
+  const blank = all.flatMap((c) =>
+    c.arguments.filter((a) => a.value === '' && !a.note).map((a) => `${c.id}.${a.name}`),
+  );
   expect(blank).toEqual([]);
 });

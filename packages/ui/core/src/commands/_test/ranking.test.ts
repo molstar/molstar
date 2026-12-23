@@ -84,6 +84,23 @@ describe('the order of what is found (commands §4.3)', () => {
     expect(inside('fetch x', 'b')[0]).toBeUndefined();
   });
 
+  it('what was used lately, in a group, is the group’s', async () => {
+    const manager = new CommandManager<object>({
+      context: new State<object>({}).asReadonly,
+      formats: { get: () => undefined },
+    });
+    manager.registerGroups([{ id: 'b', title: 'B' }]);
+    const c = (id: string, group?: string) => ({ id, title: id, category: 'All', run: () => ({}), group });
+    manager.register([c('one'), c('two', 'b')] as CommandDefinition<object>[]);
+    for (const id of ['one', 'two']) {
+      const r = manager.open(id);
+      if (r.kind === 'ran') await r.result;
+    }
+    const recent = (group?: string) => manager.query('', undefined, group).recent.map((m) => m.command.id);
+    expect(recent()).toEqual(['two', 'one']);
+    expect(recent('b')).toEqual(['two']);
+  });
+
   it('a long title keeps its place, and is found', () => {
     const long = `Map ${'of every structure loaded here '.repeat(8)}`.trim();
     expect(found('map', [{ title: long }, { title: 'Remap' }])).toEqual([long, 'Remap']);

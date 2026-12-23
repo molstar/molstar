@@ -284,11 +284,15 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
   offered, the checks), so the first pick does what the second does: a `run`; a form's run (its `when` and `check` asked
   again, the whole command's); one outcome, whichever. What the stub refuses already (`when`, its declared params) loads
   nothing.
-- **A stub without `params` does not say what it takes**: `open` gives `loading` with the `result` to come (`form`,
-  `ran`, `blocked`), as its part loads before it is opened. The menu stays and says that it loads. The last one picked
-  is waited for: `close`, `cancel` or another form drops it (`cancelled`, nothing opens). The catalogue tells it
-  `unloaded`, and `manager.load(id)` loads the part, so a program asks again (§4.9). Why not run at once: the first pick
-  would do something else than the next.
+- **A pick that loads first** (a stub without `params`, which does not say what it takes, or one that does not ask):
+  `open` gives `loading` with the `result` to come (`form`, `ran`, `blocked`, `dropped`), as its part loads before it is
+  opened. The menu stays and says that it loads.
+- **It is one thing with one end**: loaded, or left. `close`, `cancel`, its removal and the next pick, refused or not,
+  leave it, and so does whatever the person does next in the menu's list (types, enters a group, picks another row):
+  `dropped`, told `cancelled`, and nothing opens or runs later; who asked says nothing of it. Why: what opens a second
+  after the person went on is over what they do now.
+- **A stub without `params`** is told by the catalogue as `unloaded`, and `manager.load(id)` loads the part, so a
+  program asks again (§4.9). Why not run at once: the first pick would do something else than the next.
 - **A part that does not load** is the run's failure (`failed`, `detail.code` the loader's), told to a person as any
   refusal (§4.10).
 - **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
@@ -501,9 +505,10 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
 - **An argument** (`CatalogueArgument`): `name`, `label`, `description`, `kind` (the param's type), `value` (what a run
   left without it uses: the start of §2.5, else its default), `optional`, `hidden`, `format`, and what its type adds:
   `options`, a range, a group's or a list item's own `arguments`, a mapped or conditioned one's `variants` by name.
-  `required`: it has no default to go on (an empty text, a reference to nothing), and then no `value`. **`note`**: what
-  the kind does not say, how to give it (a list of colors, a reference, an expression) or why it cannot be given as data
-  (a file). So every argument can be filled, or says why not.
+  `required`: a run without it is refused now (its format or `check` names it), and then no `value`; one that starts
+  empty and is not refused has a `note`: what empty means, only its words say. **`note`**: what the kind does not say,
+  how to give it (a list of colors, a reference, an expression) or why it cannot be given as data (a file). So every
+  argument can be filled, or says why not.
 - **Making it changes no state**: nothing opens, runs, previews, loads or enters the recents. Lists of commands made
   from data are made first, as a search makes them (§4.2); a part not loaded is told by its stubs (§4.2.1).
 - **It builds every command's params**: for a program that asks, once a question; no view calls it.
@@ -516,13 +521,16 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
 - **A person's run is always told on `outcomes`**, once, whatever started it: the menu, a key, a button, or a view's own
   `run` or `group` with `origin: 'person'`; however it ended: `done`, `failed`, `cancelled`, `blocked`, one refused
   before it started included (`failed` with its `code`: `invalid` or `not-found` for values that do not fit, `failed`
-  for a part that did not load). A view that runs one says what it did, never why it was refused: that is told already.
-  Why: a press that does nothing and says nothing is a fault, and which control was pressed is no reason for silence.
+  for a part that did not load). A group's outcome (§4.6) carries its first refusal's code and words; no code when the
+  run ran and failed, which its host told. A view that runs one says what it did, never why it was refused: that is told
+  already. Why: a press that does nothing and says nothing is a fault, and which control was pressed is no reason for
+  silence.
 - **A host's or a script's run is not**: its outcome is what the call returns, and only that. Why: who asked is there to
   read it; a page that runs a hundred commands is not a hundred messages to the person.
 - **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row, a button with `onBlocked`), so a
-  status line leaves it. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a view's preview), an
-  id that names no command (there is none to tell of), a held key's repeats after its refused press.
+  status line leaves it. **A gesture's runs** (a drag's, one at each frame) refused alike are told once, at the first,
+  until `endGesture` or another gesture. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a
+  view's preview), an id that names no command (there is none to tell of), a held key's repeats after its refused press.
 - `recents` keep the menu's, keys' and buttons' picks (`open`), never a `run`.
 
 ## 5. The command menu
@@ -701,12 +709,13 @@ Runs a command's key from a keydown the host forwards while the menu is closed; 
   "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why public:
   two apps had copies of the field rule.
 - **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
-  before is in flight is taken and dropped, and a refusal is said at the press, never at a repeat. A command with
-  `params` never repeats: its key opens its form. **A repeat is its press's**: only the command that took the press (run
-  or refused) is run by that key's repeats, so a held ⌘Z whose ⌘ is let go repeats as a plain Z that runs nothing. While
-  the run is in flight the key is the command's whatever its `when` says (the run itself may be why it refuses), also
-  one that `yields`: never left to the page nor handed on. Why off by default: most commands are one act per press, and
-  a toggle held would flicker. Why dropped, not queued: a slow run would go on after the key is up.
+  before is in flight, its part's load included, is taken and dropped, and a refusal is said at the press, never at a
+  repeat. A command with `params` never repeats: its key opens its form. **A repeat is its press's**: only the command
+  that took the press (run or refused) is run by that key's repeats, so a held ⌘Z whose ⌘ is let go repeats as a plain Z
+  that runs nothing. While the run is in flight the key is the command's whatever its `when` says (the run itself may be
+  why it refuses), also one that `yields`: never left to the page nor handed on. Why off by default: most commands are
+  one act per press, and a toggle held would flicker. Why dropped, not queued: a slow run would go on after the key is
+  up.
 - **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
   each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
   per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on

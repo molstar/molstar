@@ -49,7 +49,7 @@ export interface CatalogueArgument {
    * in `note` how to give it.
    */
   kind: string;
-  /** A run without it has nothing to go on: it has no default, or an empty one. */
+  /** A run without it is refused, now. Not known for one that starts empty and is not refused for it: `note` says so. */
   required?: true;
   /** What `kind` does not say: how to give it, or why it cannot be given as data. */
   note?: string;
@@ -80,11 +80,16 @@ export function describeParams(
   params: PD.Params,
   values: CommandArgs = {},
   fields: CommandDefinition<any>['fields'] = {},
+  /** Whether a run without it is refused. */
+  isRequired?: (name: string) => boolean,
 ): CatalogueArgument[] {
   return Object.entries(params).map(([name, p]) => {
     const format = fields?.[name]?.format;
     const starts = name in values ? values[name] : p.isOptional ? undefined : p.defaultValue;
-    return describeParam(name, p, starts, format ? { format } : {});
+    return describeParam(name, p, starts, {
+      ...(isRequired?.(name) ? { required: true as const } : {}),
+      ...(format ? { format } : {}),
+    });
   });
 }
 
@@ -92,23 +97,27 @@ function describeParam(
   name: string,
   p: PD.Any,
   starts: unknown,
-  more: Pick<CatalogueArgument, 'format'> = {},
+  more: Pick<CatalogueArgument, 'format' | 'required'> = {},
 ): CatalogueArgument {
-  const required = !p.isOptional && !p.isHidden && isBlank(starts);
-  const value = required ? undefined : plain(starts);
+  const blank = !p.isOptional && !p.isHidden && isBlank(starts);
+  const value = more.required ? undefined : plain(starts);
+  const { note, ...shape } = shapeOf(p, more.format);
+  const notes = [note, blank && !more.required ? StartsEmpty : undefined].filter((x) => x);
   return {
     name,
     label: p.label ?? nameToLabel(name),
     ...(p.description ? { description: p.description } : {}),
     kind: p.type,
     ...(value !== undefined ? { value } : {}),
-    ...(required ? { required: true as const } : {}),
     ...(p.isOptional ? { optional: true as const } : {}),
     ...(p.isHidden ? { hidden: true as const } : {}),
     ...more,
-    ...shapeOf(p, more.format),
+    ...shape,
+    ...(notes.length ? { note: notes.join(' ') } : {}),
   };
 }
+
+const StartsEmpty = 'Starts empty: what a run without it does, its description or its command’s says.';
 
 /** Nothing to go on: no value, an empty text, a reference to nothing. */
 function isBlank(value: unknown): boolean {
@@ -165,7 +174,7 @@ function shapeOf(p: PD.Any, format?: string): Partial<CatalogueArgument> {
       // a form edits the converted value; a run takes the other, which only the default shows, unless they are one
       const inner = p.converted as PD.Any;
       if (isSame(p)) {
-        const { name: _n, label: _l, description: _d, value: _v, required: _r, ...shown } = describeParam('', inner, 0);
+        const { name: _n, label: _l, description: _d, value: _v, ...shown } = describeParam('', inner, 0);
         return shown;
       }
       return { note: 'Shaped as its default value; a form edits it in another form.' };

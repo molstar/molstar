@@ -75,7 +75,14 @@ export function ListMode(
   const message = state<string | undefined>(undefined);
   const listId = uniqueId('msui-command-list');
   const optionId = (i: number) => `${listId}-${i}`;
-  const prefixes = [...(props.prefixes ?? []), helpPrefix(props, (t) => setText(t))];
+  const prefixes = [
+    ...(props.prefixes ?? []),
+    helpPrefix(
+      props,
+      (t) => setText(t),
+      (r) => opened(r),
+    ),
+  ];
   const prefixOf = (t: string) => prefixes.find((p) => t.startsWith(p.char));
 
   // A row the same as before (the same command at the same place) keeps its object: the list keeps its node. Keyed by
@@ -183,7 +190,16 @@ export function ListMode(
   const foundTimer = restartable(say);
   effect(rows, () => foundTimer.start(400));
 
+  // The pick that still loads (commands §4.2.1): whatever the person does next in the list leaves it, so nothing opens or
+  // runs later over what they do now.
+  let loading: OpenResult<any> | undefined;
+  const leave = () => {
+    if (!loading) return;
+    loading = undefined;
+    manager.close();
+  };
   const setText = (t: string) => {
+    leave();
     text.set(t);
     query.offer(t);
     settle();
@@ -200,12 +216,12 @@ export function ListMode(
    * What came of a pick: refused, the reason; running, the menu closes; asking, its sentence shows (the shell's). While
    * the command's part loads the menu stays and says so (commands §4.2.1): closed meanwhile, nothing opens.
    */
-  let loading: object | undefined;
   const opened = (r: OpenResult<any>, asks?: (form: CommandInvocation<any>) => void) => {
-    loading = r;
+    loading = r.kind === 'loading' ? r : undefined;
     if (r.kind === 'blocked') message.set(r.reason);
     else if (r.kind === 'ran') props.onClose();
     else if (r.kind === 'form') asks?.(r.invocation);
+    else if (r.kind === 'dropped') message.set(undefined);
     else {
       message.set('Loading…');
       // picked something else meanwhile: that says what came of it
@@ -215,6 +231,7 @@ export function ListMode(
   const ask = () => {
     const assistant = props.assistant;
     if (!assistant) return;
+    leave();
     if (!assistant.ready()) {
       assistant.setup();
       props.onClose();
@@ -235,6 +252,7 @@ export function ListMode(
   };
   const pick = (row: Pickable) => {
     settle();
+    leave();
     if (row.kind === 'group') return enter(row.group.id);
     if (row.kind === 'item') {
       const keep = row.item.run();
@@ -279,6 +297,7 @@ export function ListMode(
       autocomplete="off"
       spellcheck={false}
       onInput={(e) => {
+        leave();
         const typed = e.currentTarget.value;
         const source = props.find ? findSourceOf(props.find.sources, typed) : undefined;
         if (source && props.onFind) return props.onFind(source, typed);
@@ -605,7 +624,11 @@ function SharedChoice(props: { manager: CommandManager<any>; group: CommandGroup
 }
 
 /** `?`: the app's help (`help`), the prefixes (picking one types it), then every command with a key. */
-function helpPrefix(props: CommandMenuProps, type: (text: string) => void): CommandMenuPrefix {
+function helpPrefix(
+  props: CommandMenuProps,
+  type: (text: string) => void,
+  opened: (r: OpenResult<any>) => void,
+): CommandMenuPrefix {
   return {
     char: '?',
     title: 'Help',
@@ -644,10 +667,9 @@ function helpPrefix(props: CommandMenuProps, type: (text: string) => void): Comm
           detail: chords.map((k) => formatChord(k)).join(' or '),
           icon: c.icon ?? 'keyboard',
           run: () => {
-            const r = props.manager.open(c.id, props.values ? { offered: props.values } : {});
-            // still loading: the menu stays for what it asks, and goes when it runs
-            if (r.kind === 'loading') void r.result.then((then) => then.kind === 'ran' && props.onClose());
-            return r.kind === 'form' || r.kind === 'loading';
+            opened(props.manager.open(c.id, { shows: true, ...(props.values ? { offered: props.values } : {}) }));
+            // the menu stays, or went, as that said
+            return true;
           },
         });
       }

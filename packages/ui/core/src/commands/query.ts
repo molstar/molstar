@@ -91,7 +91,7 @@ export function queryCommands<Ctx>(
     const recent: CommandMatch<Ctx>[] = [];
     for (const id of source.recents) {
       const c = source.byId.get(id);
-      if (c && isListed(c) && !seen.has(id)) {
+      if (c && isListed(c) && (!within || within(c)) && !seen.has(id)) {
         seen.add(id);
         recent.push(source.match(c));
       }

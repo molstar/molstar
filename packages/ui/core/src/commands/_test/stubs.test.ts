@@ -51,10 +51,10 @@ function setup(how: { stub?: Partial<Def>; whole?: Partial<Def>; fail?: Error } 
     context: new State<Ctx>({ item: 'ref:a' }).asReadonly,
     formats: { get: () => undefined },
   });
-  manager.register([command]);
+  const remove = manager.register([command]);
   const told: string[] = [];
   manager.outcomes.subscribe((o) => told.push(`${o.kind}${o.kind === 'failed' && o.code ? ` (${o.code})` : ''}`));
-  return { manager, ran, load, release, told };
+  return { manager, ran, load, release, told, remove };
 }
 
 const settled = async (r: OpenResult<Ctx>) => (r.kind === 'loading' ? r.result : r);
@@ -144,16 +144,83 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     }
   });
 
-  it('closed or cancelled while it loads, nothing opens', async () => {
-    for (const stop of ['close', 'cancel'] as const) {
-      const { manager, release, told } = setup();
+  // every way out of a pick that loads: what stops it, and what may open after it
+  const outs: [string, (m: CommandManager<Ctx>, remove: () => void) => unknown][] = [
+    ['close', (m) => m.close()],
+    ['cancel', (m) => expect(m.cancel()).toBe(true)],
+    ['another command that runs', (m) => m.open('other')],
+    ['another command that asks', (m) => m.open('asks')],
+    ['another command, refused', (m) => m.open('no')],
+    ['another command’s key', (m) => m.handleKey({ ...(press as object), key: 'o', code: 'KeyO' } as never, false)],
+    ['its removal', (_m, remove) => remove()],
+    ['the manager’s end', (m) => m.retire()],
+  ];
+  const kinds: [string, Partial<Def>][] = [
+    ['does not say what it takes', {}],
+    ['says it and does not ask', { params: () => ({ size: PD.Numeric(1) }), ask: false }],
+  ];
+  it.each(outs.flatMap(([out, leave]) => kinds.map(([kind, stub]) => [kind, out, stub, leave] as const)))(
+    'one that %s, left by %s while it loads: nothing opens or runs later',
+    async (_kind, out, stub, leave) => {
+      const { manager, release, told, ran, remove } = setup({ stub, whole: { ask: stub.ask } });
+      manager.register([
+        { id: 'other', title: 'Other', category: 'All', shortcut: { key: 'o', mod: true }, run: () => ({}) },
+        { id: 'asks', title: 'Asks', category: 'All', params: () => ({ n: PD.Numeric(1) }), run: () => ({}) },
+        { id: 'no', title: 'No', category: 'All', when: () => 'Not now.', run: () => ({}) },
+      ]);
       const r = manager.open('show.membrane');
-      expect(manager[stop]()).toBe(true);
+      expect(r.kind).toBe('loading');
+      leave(manager, remove);
+      // at once, not when the part lands
+      expect(await settled(r)).toEqual({ kind: 'dropped' });
       release();
-      expect((await settled(r)).kind).toBe('blocked');
-      expect(manager.active.value).toBeUndefined();
-      expect(told).toEqual(['cancelled']);
+      await new Promise((done) => setTimeout(done, 0));
+      expect(ran).toEqual([]);
+      expect(manager.active.value?.command.id).toBe(out === 'another command that asks' ? 'asks' : undefined);
+      // gone with its registration, there is no one to tell
+      if (out !== 'its removal' && out !== 'the manager’s end')
+        expect(told.filter((t) => t === 'cancelled')).toHaveLength(1);
+    },
+  );
+
+  it('picked again while it loads, only the last goes on; a button says nothing of the first', async () => {
+    const { manager, release, load } = setup();
+    const said: string[] = [];
+    const item = commandItem(manager, 'show.membrane', { onBlocked: (reason) => said.push(reason) })!;
+    item.run!();
+    item.run!();
+    release();
+    await vi.waitFor(() => expect(manager.active.value).toBeDefined());
+    expect(said).toEqual([]);
+    expect(load.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it('a held key’s repeats wait for the end of the run, also of one that loaded first', async () => {
+    let end!: () => void;
+    let runs = 0;
+    const run = () => {
+      runs++;
+      return new Promise<object>((r) => (end = () => r({})));
+    };
+    const { manager, release } = setup({
+      stub: { repeats: true },
+      whole: { params: undefined, defaults: undefined, check: undefined, repeats: true, run },
+    });
+    const repeat = () => manager.handleKey({ ...(press as object), repeat: true } as never, false);
+    manager.handleKey(press, false);
+    repeat();
+    release();
+    await vi.waitFor(() => expect(runs).toBe(1));
+    for (let i = 0; i < 3; i++) {
+      repeat();
+      await new Promise((r) => setTimeout(r, 0));
     }
+    expect(runs).toBe(1);
+    end();
+    await new Promise((r) => setTimeout(r, 0));
+    repeat();
+    expect(runs).toBe(2);
+    end();
   });
 
   it('the catalogue says it is not loaded; a program loads it and asks again', async () => {

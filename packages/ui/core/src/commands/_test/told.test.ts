@@ -53,6 +53,41 @@ function setup() {
 }
 
 describe('who is told of a run (commands §4.10)', () => {
+  it('a group whose run is refused is told so once, with its code; one whose run ran and failed has none', async () => {
+    const steps: [id: string, args: object, told: string][] = [
+      ['no', {}, 'All blocked Not now.'],
+      ['takes', { n: 9 }, 'All failed (invalid) "n" takes a number in 0–5.'],
+      ['gone', {}, 'All failed (not-found) No command "gone".'],
+      ['throws', {}, 'All failed It broke.'],
+    ];
+    for (const [id, args, says] of steps) {
+      const { manager, told } = setup();
+      const work = async (scope: { run(id: string, args: object): Promise<{ ok: boolean; message?: string }> }) => {
+        const r = await scope.run(id, args);
+        if (!r.ok) throw new Error(r.message);
+      };
+      await manager.group('All', work as never, undefined, person);
+      expect(told, id).toEqual([says]);
+    }
+    const { manager, told } = setup();
+    await manager.group('All', () => Promise.reject(new Error('Its own.')), undefined, person);
+    expect(told).toEqual(['All failed (failed) Its own.']);
+  });
+
+  it('a drag whose runs are refused is told once, whatever its values; the next drag again', async () => {
+    const { manager, told } = setup();
+    const send = async (gesture: string) => {
+      for (const n of [9, 10, 11]) await manager.run('takes', { n }, { ...person, gesture });
+      for (let i = 0; i < 3; i++) await manager.run('no', {}, { ...person, gesture });
+    };
+    await send('drag 1');
+    expect(told).toEqual(['takes failed (invalid) "n" takes a number in 0–5.', 'no blocked Not now.']);
+    manager.endGesture('drag 1');
+    await send('drag 1');
+    await send('drag 2');
+    expect(told).toHaveLength(6);
+  });
+
   /** Every way a run ends: what is run, with what. */
   const ends: [id: string, args: object, told: string][] = [
     ['ok', {}, 'ok done'],
@@ -116,7 +151,7 @@ describe('who is told of a run (commands §4.10)', () => {
     const { manager, told } = setup();
     await manager.group('Several', async (s) => s.run('ok'), undefined, person);
     await manager.group('Several', async (s) => s.run('no'), undefined, person);
-    expect(told).toEqual(['Several done', 'Several failed Not now.']);
+    expect(told).toEqual(['Several done', 'Several blocked Not now.']);
     await manager.run('ok', {}, { ...person, dryRun: true });
     await manager.run('no', {}, { ...person, quiet: true });
     await manager.run('nope', {}, person);
