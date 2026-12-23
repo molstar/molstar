@@ -625,6 +625,7 @@
     "./shell/windows-view": null,
     "./stage/_stories/*": null,
     "./stage/_test/*": null,
+    "./stage/line-items": null,
     "./status/_stories/*": null,
     "./status/_test/*": null,
     "./styles/_test/*": null,

@@ -88,7 +88,7 @@
     "./views/scene/scene-source-view": null,
     "./views/scene/scene-unit-cell-view": null,
     "./views/scene/scene-view": null,
-    "./views/selection/clip-draw-layer": null,
+    "./views/selection/clip-draw": null,
     "./views/selection/clipping-view": null,
     "./views/selection/measure-view": null,
     "./views/selection/move-view": null,
