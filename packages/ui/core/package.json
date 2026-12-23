@@ -246,6 +246,11 @@
       "types": "./lib/components/playback/playback-bar.d.ts",
       "import": "./lib/components/playback/playback-bar.js"
     },
+    "./components/playback/playback-deck": {
+      "molstar-src": "./src/components/playback/playback-deck.tsx",
+      "types": "./lib/components/playback/playback-deck.d.ts",
+      "import": "./lib/components/playback/playback-deck.js"
+    },
     "./components/playback/playback-parts": {
       "molstar-src": "./src/components/playback/playback-parts.tsx",
       "types": "./lib/components/playback/playback-parts.d.ts",

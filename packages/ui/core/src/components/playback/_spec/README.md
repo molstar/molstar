@@ -10,12 +10,14 @@ story's scenes, a recording's frames, a spin) is the app's.
 | `timeline-model.ts`  | `TimelineModel`, `timelineKind`, what a row shows and says, `TimelineMark`, `TimelineLane`, `Timeline`, `Durationless` (§1–3)                 |
 | `clock.ts`           | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                                                               |
 | `labels.ts`          | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)                                                     |
-| `playback-parts.tsx` | `PlaybackDeck`, `MuteButton`, and what the views share (`PlayButton`, `Lead`) (§3)                                                            |
+| `playback-deck.tsx`  | `PlaybackDeck`, and a row's leading icon (`Lead`) (§3)                                                                                        |
+| `playback-parts.tsx` | `MuteButton`, and what the views share (`PlayButton`, the labels) (§3): no sheet, so the bar brings none of the rows'                         |
 | `stepper.tsx`        | `StepperRow`, `StepperBar` (a card's too), `MaxDots` (§3)                                                                                     |
 | `step-card.tsx`      | `StepCard` (§4): a file of its own, so only it brings the markdown                                                                            |
 | `playback-bar.tsx`   | `PlaybackBar` (§4)                                                                                                                            |
 | `timeline-row.tsx`   | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row, nor a row the bar; its lanes live in it too |
 | `step-list.tsx`      | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                                                             |
+| `*.module.css`       | A sheet for what is taken alone: `playback` (deck, rows, card), `bar`, `step-list`, and `scrubber`, the rows' and the bar's                   |
 | `bar-model.ts`       | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)                                                 |
 
 ## 1. Three kinds

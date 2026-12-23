@@ -28,7 +28,8 @@ import { setValue } from '../field/number-input.js';
 import { Icon } from '../icon/icon.js';
 import { Popover } from '../popover/popover.js';
 import { captionName } from '../toolbar/caption-name.js';
-import { classes } from './_generated/playback.module.css.js';
+import { classes } from './_generated/bar.module.css.js';
+import { classes as scrubberClasses } from './_generated/scrubber.module.css.js';
 import {
   type ClipModel,
   clipAction,
@@ -282,7 +283,7 @@ function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: Playbac
   return (
     <div class={classes.barGroup} data-grow="">
       <input
-        class={classes.scrubber}
+        class={scrubberClasses.range}
         type="range"
         min="0"
         max={derive(sequence.count, (n) => String(Math.max(0, n - 1)))}
@@ -346,7 +347,7 @@ function ClipGroup(props: {
         </Show>
       )}
       <input
-        class={classes.scrubber}
+        class={scrubberClasses.range}
         type="range"
         min="0"
         max={derive(clip.duration, (d) => String(Math.max(0, d)))}
