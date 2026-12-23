@@ -11,6 +11,7 @@ orchestrator.
 
 ## In progress
 
+- EXPORT, `upstream/export`, `.claude/worktrees/iui-export`: started.
 - INPUT, `upstream/input`, `.claude/worktrees/iui-input`: done, in its fix round.
 
 ## Next
