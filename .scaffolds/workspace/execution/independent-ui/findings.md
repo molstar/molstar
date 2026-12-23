@@ -42,6 +42,8 @@
     (BUGS 11, THEME).
 - On the base too: a command's form in the menu: what is under its list ("Options", a row of choices) starts left of the rows and is
   cut at the foot, with two lines over it. Done when: it stands on the rows' line, whole (FIND).
+- On the base too: status text is drawn over the axes at the bottom left, one line or three; at 390 px three lines also cross the
+  structure. The stage does not know the axes' corner. Done when: a message stands clear of the axes (TOOLS).
 - What a page from outside met (BRIDGE), each for the lane named; done when `examples/ui-react` needs no way around:
   - `Icon` brings the whole set, 22 kB, into a page whose icons are few: `Button` draws through it, since a name may be any icon (FIX).
   - `installTooltips`: disposing its scope leaves the tip's element (FLOAT).
