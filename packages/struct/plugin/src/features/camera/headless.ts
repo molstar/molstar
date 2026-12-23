@@ -39,6 +39,8 @@ export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | unde
   if (spheres.length) return spheres;
   for (const cell of cells.values()) {
     if (!PluginStateObject.Volume.Data.is(cell.obj)) continue;
+    // one made of another (its custom properties' cell) is the same map
+    if (PluginStateObject.Volume.Data.is(cells.get(cell.transform.parent)?.obj)) continue;
     const { grid, instances } = cell.obj.data;
     const sphere = Grid.getBoundingSphere(grid);
     for (const { transform } of instances) spheres.push(Sphere3D.transform(Sphere3D(), sphere, transform));
