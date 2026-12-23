@@ -24,6 +24,8 @@ export interface TreeMoveLabels {
   after: string;
   /** Move to… greyed: no row takes the rows. */
   nowhere: string;
+  /** Why it is greyed. */
+  noTarget: string;
   /**
    * What a keyboard move says once it lands, by the moved rows' names and the target's ("Moved Page 2 after Page 3").
    */
@@ -35,7 +37,8 @@ export const DefaultTreeMoveLabels: TreeMoveLabels = {
   before: 'Before',
   into: 'Into',
   after: 'After',
-  nowhere: 'No row takes it',
+  nowhere: 'No place to move to',
+  noTarget: 'No other row takes these rows',
   moved: (rows, target, where) => `Moved ${rows.length === 1 ? rows[0] : `${rows.length} rows`} ${where} ${target}`,
 };
 
@@ -612,7 +615,7 @@ export function treeMove<R>(
           }
           if (items.length) found.push({ target, index, items });
         }
-        if (!found.length) return [{ id: 'nowhere', label: labels.nowhere, reason: labels.nowhere }];
+        if (!found.length) return [{ id: 'nowhere', label: labels.nowhere, reason: labels.noTarget }];
         // a label that repeats says its path (its ancestors' labels, from the root)
         const names = found.map((f) => c.label(f.target));
         const count = new Map<string, number>();

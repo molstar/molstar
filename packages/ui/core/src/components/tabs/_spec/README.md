@@ -24,6 +24,7 @@ menu or the strip one select. Code comments cite its sections (`tabs §1`).
   it to the selected tab.
 - **Icon only** (`iconOnly`): each tab a square a strip high, its label its accessible name and its tip.
 - **Disabled** (`disabled: true | reason`): greyed, reached by the arrows (its reason read in its tip), never selected.
+  In the overflow's menu one without a reason says `labels.disabled`: a greyed row says why, never its own name again.
   Why reached: a reason no one can reach says nothing.
 - **Hidden** (`hidden`, a value or a state): the tab takes no place and moves no other (the others keep their order and
   their panels); the arrows, the menu and the select skip it. A hidden tab's panel never shows.

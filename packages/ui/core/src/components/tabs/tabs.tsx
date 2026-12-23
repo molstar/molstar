@@ -42,8 +42,8 @@ export interface TabItem {
   disabled?: boolean | string;
 }
 
-/** The strip's words (the app's): its overflow button's name and tip. */
-export const DefaultTabLabels = { more: 'More tabs' } as const;
+/** The strip's words (the app's): its overflow button's name and tip, and why a tab in its menu that gives no reason is greyed. */
+export const DefaultTabLabels = { more: 'More tabs', disabled: 'Not available now' } as const;
 
 export type TabLabels = { readonly [K in keyof typeof DefaultTabLabels]: string };
 
@@ -240,7 +240,7 @@ export function TabStrip(props: TabStripProps) {
               id: t.id,
               label: t.label,
               icon: t.icon,
-              reason: t.disabled ? t.label : undefined,
+              reason: t.disabled === true ? labels.disabled : t.disabled || undefined,
               run: () => pick(i, true),
             },
           ]

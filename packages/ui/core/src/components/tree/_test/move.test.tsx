@@ -425,7 +425,7 @@ describe('Tree’s move: the keyboard', () => {
     const t = mount({ move: r.move, onMenu: (_row, _at, _anchor, m) => (more = m) });
     t.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     const sub = rowsOf(more!.move!);
-    expect(sub.map((x) => [x.label, x.reason])).toEqual([['No row takes it', 'No row takes it']]);
+    expect(sub.map((x) => [x.label, x.reason])).toEqual([['No place to move to', 'No other row takes these rows']]);
     t.dispose();
     let none: TreeMenuMore | undefined = {};
     const u = mount({ onMenu: (_row, _at, _anchor, m) => (none = m) });
