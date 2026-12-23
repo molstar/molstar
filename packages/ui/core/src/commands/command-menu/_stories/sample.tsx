@@ -15,6 +15,7 @@ import { CommandManager } from '../../manager.js';
 import type { CommandDefinition, CommandFormat, CommandMenuPrefix } from '../../types.js';
 import { setAttr, watch } from '../../../dom/index.js';
 import type { CommandFieldView, CommandFormView, CommandMenuAssistant } from '../command-menu.js';
+import { paramField } from '../../../forms/param-fields.js';
 
 export interface SampleContext {
   loaded: boolean;
@@ -280,6 +281,7 @@ export function sampleManager(options: { loaded?: boolean } = {}) {
     grid: true,
   });
   const manager = new CommandManager<SampleContext>({
+    readParam: paramField,
     context: context.asReadonly,
     formats,
     preview: { set: () => {}, clear: () => {} },

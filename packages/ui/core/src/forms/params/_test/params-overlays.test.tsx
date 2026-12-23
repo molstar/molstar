@@ -8,7 +8,7 @@
  */
 
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import { Color } from '@molstar/core/util/color';
+import { Color } from '@molstar/core/util/color/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';

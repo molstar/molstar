@@ -7,6 +7,12 @@
 
 import { formatValue } from './string-format.js';
 
+/** `n` to `d` decimals. */
+export function round(n: number, d: number) {
+  const f = Math.pow(10, d);
+  return Math.round(f * n) / f;
+}
+
 /**
  * Determine the number of digits in a floating point number
  * Find a number M such that round(M * v) - M * v <= delta.

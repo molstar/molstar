@@ -226,7 +226,7 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
       const r = await assistant.propose(
         {
           command: this.command,
-          params: this.params,
+          takes: this.state.value.takes,
           values: this.values(),
           text: s.text,
           ...(s.field ? { field: s.field } : {}),

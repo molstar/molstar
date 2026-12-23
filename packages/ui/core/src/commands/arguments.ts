@@ -8,8 +8,7 @@
 // dry run, a preview. `startArgs` is what a command starts with, `completeArgs` what its run gets of it; a form edits
 // between the two. DOM-free.
 
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { argsFor } from './flat-fields.js';
+import { type CommandParams, defaultsOf, type Fields, fieldsOf, type ParamReader } from './fields.js';
 import { checkFormat } from './format.js';
 import type { CommandArgs, CommandDefinition, CommandFormats, CommandValues, FormatCheck } from './types.js';
 import { type ArgsProblem, checkArgs, mergeArgs } from './validate.js';
@@ -25,12 +24,16 @@ export interface StartSource<Ctx> {
   offered?: CommandArgs;
   /** Values meant for this command: a preset's, a button's, a host's. */
   given?: object;
+  /** Reads what the command's `params` gives that is no field (§2.7). */
+  read?: ParamReader;
 }
 
 export interface ArgsStart {
-  /** The params as these values make them; none for a command that declares none. */
-  params?: PD.Params;
-  /** The values that fit, over nothing: the params' defaults are not in it. */
+  /** What it takes, as these values make it; none for a command that declares none. */
+  takes?: Fields;
+  /** The same, as its `params` gave it. */
+  params?: CommandParams;
+  /** The values that fit, over nothing: the fields' defaults are not in it. */
   values: Record<string, unknown>;
   /** The first given value that does not fit. A form leaves it out and asks; any other way in refuses the run. */
   problem?: ArgsProblem;
@@ -48,20 +51,21 @@ export function startArgs<Ctx>(command: CommandDefinition<Ctx>, source: StartSou
   const all: Record<string, unknown> = Object.fromEntries([...own, ...given]);
   const params = command.params?.(source.ctx, all as CommandValues);
   if (!params) return { values: all };
+  const takes = fieldsOf(params, source.read, command);
   let values: Record<string, unknown> = {};
-  for (const [k, v] of own) if (Object.hasOwn(params, k) && !checkArgs(params, { [k]: v })) values[k] = v;
+  for (const [k, v] of own) if (Object.hasOwn(takes, k) && !checkArgs(takes, { [k]: v })) values[k] = v;
   let problem: ArgsProblem | undefined;
   for (const [k, v] of given) {
-    const wrong = checkArgs(params, { [k]: v });
+    const wrong = checkArgs(takes, { [k]: v });
     if (wrong) problem ??= wrong;
-    else values = mergeArgs(params, values, { [k]: v });
+    else values = mergeArgs(takes, values, { [k]: v });
   }
-  return { params, values, ...(problem ? { problem } : {}) };
+  return { takes, params, values, ...(problem ? { problem } : {}) };
 }
 
-/** What a run gets of the values set: the params' defaults under them (an optional one left out is absent). */
-export function completeArgs(params: PD.Params | undefined, values: CommandArgs): Record<string, unknown> {
-  return params ? mergeArgs(params, argsFor(params, {}), values) : { ...values };
+/** What a run gets of the values set: the fields' defaults under them (an optional one left out is absent). */
+export function completeArgs(takes: Fields | undefined, values: CommandArgs): Record<string, unknown> {
+  return takes ? mergeArgs(takes, defaultsOf(takes), values) : { ...values };
 }
 
 /**

@@ -9,6 +9,7 @@
 
 export * from './commands.js';
 export * from '../src/commands/flat-fields.js';
+export * from '../src/forms/param-fields.js';
 export * from '../src/forms/params-form.js';
 export * from '../src/history/history-commands.js';
 export * from '../src/history/history-model.js';

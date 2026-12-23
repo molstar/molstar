@@ -8,7 +8,9 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandParams } from '../../commands/fields.js';
 import { effect } from '../../dom/index.js';
+import { formParams } from '../form-params.js';
 import { ParamsFormModel } from '../params-form.js';
 import type { LegendDrawer } from './help.js';
 import { ParamsForm } from './params-form.js';
@@ -18,12 +20,14 @@ import { ParamsForm } from './params-form.js';
  * Options fold is drawn by it (`CommandMenu`'s `options`, commands §5.3).
  */
 export function OptionsForm(props: {
-  params: PD.Params;
+  /** What they are: core's params, or a command's fields. */
+  params: CommandParams;
   values: ReadonlyState<Readonly<Record<string, unknown>>>;
   set(name: string, value: unknown): void;
   legend?: LegendDrawer;
 }) {
-  const { params, values } = props;
+  const { values } = props;
+  const params = formParams(props.params);
   const form = new ParamsFormModel(params, values.value as PD.Values<PD.Params>, {
     onChange: (v, name) => props.set(name, v[name]),
   });

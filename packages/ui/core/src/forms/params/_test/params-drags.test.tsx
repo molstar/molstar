@@ -12,7 +12,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Vec2 } from '@molstar/core/math/linear-algebra';
+import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { Transactions } from '../../../commands/transactions.js';
 import { flushFrame, render } from '../../../dom/index.js';

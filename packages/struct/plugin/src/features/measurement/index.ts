@@ -14,6 +14,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { StructureMeasurementParams } from '@molstar/engine/state/manager/structure/measurement';
 import { MultiStructureSelectionFromBundle } from '@molstar/engine/state/transforms/structure/selection';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
@@ -358,7 +359,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
         };
       }
       // each value as its definition takes it (a number in its range, a color, text)
-      const problem = checkArgs(params, values, 'values.');
+      const problem = checkArgs(paramFields(params), values, 'values.');
       return problem
         ? { message: problem.message, code: 'struct.measurement.bad-value', field: problem.field }
         : undefined;

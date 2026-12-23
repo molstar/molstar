@@ -10,6 +10,7 @@ import { State } from '@molstar/core/reactive';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, CommandFormats, CommandOutcome, CommandResult } from '../types.js';
 import { inline, type TestField } from './inline.js';
+import { paramField } from '../../forms/param-fields.js';
 
 interface Ctx {
   current: string;
@@ -29,6 +30,7 @@ function make(
   const context = new State<Ctx>({ current: 's1', selection: ['A:1'], working: false, alignments: 0, log: [] });
   const preview = { set: vi.fn(), clear: vi.fn() };
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: options.formats ?? none,
     preview,
@@ -175,6 +177,7 @@ describe('values', () => {
     };
     const context = new State<Ctx>({ current: 's1', selection: [], working: false, alignments: 0, log: [] });
     const manager = new CommandManager<Ctx>({
+      readParam: paramField,
       context: context.asReadonly,
       formats: none,
       assistant: { propose: () => new Promise((r) => (answer = r as typeof answer)) },

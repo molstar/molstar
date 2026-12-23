@@ -20,6 +20,12 @@
       ],
       "after": ["tests"],
       "minutes": 3
+    },
+    {
+      "name": "sizes",
+      "steps": [
+        ["node", "packages/seq/_measure/sizes.mjs"]
+      ]
     }
   ],
   "scaffold": {

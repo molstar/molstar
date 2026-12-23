@@ -11,9 +11,11 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it } from 'vitest';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 function found(text: string, commands: (Partial<CommandDefinition<object>> & { title: string })[]) {
   const manager = new CommandManager<object>({
+    readParam: paramField,
     context: new State<object>({}).asReadonly,
     formats: { get: () => undefined },
   });
@@ -59,6 +61,7 @@ describe('the order of what is found (commands §4.3)', () => {
 
   it('in a group, scattered letters are left out only for what fits better in it', () => {
     const manager = new CommandManager<object>({
+      readParam: paramField,
       context: new State<object>({}).asReadonly,
       formats: { get: () => undefined },
     });
@@ -86,6 +89,7 @@ describe('the order of what is found (commands §4.3)', () => {
 
   it('what was used lately, in a group, is the group’s', async () => {
     const manager = new CommandManager<object>({
+      readParam: paramField,
       context: new State<object>({}).asReadonly,
       formats: { get: () => undefined },
     });

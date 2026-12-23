@@ -11,7 +11,7 @@
 // slider's range, and the choices as options of a listbox. Always the active field's.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { numericSlider } from '@molstar/core/util/numeric-slider';
 import type { CommandInvocation } from '../invocation.js';
 import type { FieldChoice, FieldChoices } from '../sentence.js';
 import { For, Show, setAttr, setShown, setText, watch } from '../../dom/index.js';
@@ -128,15 +128,8 @@ export function RangeRow(props: { invocation: CommandInvocation<any> }) {
     <Show when={invocation.range}>
       {(r) => {
         const field = invocation.sentence.value.find((f) => f.id === r.field);
-        // in positions: the value's, or its logarithm's on a log scale (`PD.getNumericSlider`)
-        const track = PD.getNumericSlider({
-          type: 'number',
-          defaultValue: r.min,
-          min: r.min,
-          max: r.max,
-          step: r.step,
-          scale: r.scale,
-        })!;
+        // in positions: the value's, or its logarithm's on a log scale (`numericSlider`)
+        const track = numericSlider(r);
         const shown = document.createTextNode('');
         const value = derive(invocation.sentence, (all) => {
           const f = all.find((x) => x.id === r.field);

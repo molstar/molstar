@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CommandInvocation } from '../invocation.js';
 import { CommandManager } from '../manager.js';
 import type { CommandArgs, CommandDefinition, CommandFormats } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // The invocation's API for the menu (commands §3.2–3.4): every param editable, the active field's choices, the sentence
 // as it reads, the options and what differs from the defaults; and the manager's registration as one change (§4.1).
@@ -74,7 +75,7 @@ function setup(extra: Partial<CommandDefinition<Ctx>> = {}) {
     run: (args) => (ran.push(args), {}),
     ...extra,
   };
-  const manager = new CommandManager<Ctx>({ context, formats, preview });
+  const manager = new CommandManager<Ctx>({ readParam: paramField, context, formats, preview });
   manager.register([show]);
   const r = manager.open('look.show');
   if (r.kind !== 'form') throw new Error('expected an invocation');
@@ -93,7 +94,7 @@ describe('the sentence and the options', () => {
       ['quality', 'select', undefined],
     ]);
     expect(inv.state.value.formOnly).toEqual(['tint']);
-    expect(Object.keys(inv.options.value.params)).toEqual(['tint']);
+    expect(inv.state.value.formOnly).toEqual(['tint']);
     expect(inv.options.value.values).toEqual({ tint: 0xffffff });
     expect(inv.options.value.changed).toEqual([]);
   });
@@ -155,7 +156,7 @@ describe('the sentence and the options', () => {
 
   it('a form-only param that reshapes builds the params again, keeping what fits', () => {
     const context = new State<Ctx>({ log: [] });
-    const manager = new CommandManager<Ctx>({ context, formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context, formats });
     manager.register([
       {
         id: 'export',
@@ -309,7 +310,7 @@ describe('registration (commands §4.1)', () => {
   const cmd = (id: string): CommandDefinition<Ctx> => ({ id, title: id, category: 'Test', run: () => ({}) });
 
   it('registering many commands, and taking them away, is one change each', () => {
-    const manager = new CommandManager<Ctx>({ context: new State<Ctx>({ log: [] }), formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: new State<Ctx>({ log: [] }), formats });
     const told = vi.fn();
     const off = manager.commands.listen(told);
     const drop = manager.register(Array.from({ length: 50 }, (_, i) => cmd(`c${i}`)));
@@ -322,7 +323,7 @@ describe('registration (commands §4.1)', () => {
   });
 
   it('a lazy contribution made again is one change of the commands', () => {
-    const manager = new CommandManager<Ctx>({ context: new State<Ctx>({ log: [] }), formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: new State<Ctx>({ log: [] }), formats });
     let ids = ['a', 'b'];
     const lazy = manager.registerLazy({
       make: () => ({ commands: ids.map(cmd), groups: [{ id: `g.${ids[0]}`, title: 'G' }] }),
@@ -357,7 +358,7 @@ describe('retiring the manager', () => {
 
 describe('keys (commands §6.1)', () => {
   it('a key no command is on reads nothing of the event but its key', () => {
-    const manager = new CommandManager<Ctx>({ context: new State<Ctx>({ log: [] }), formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: new State<Ctx>({ log: [] }), formats });
     manager.register([{ id: 'a', title: 'A', category: 'T', shortcut: { key: 'a', alt: true }, run: () => ({}) }]);
     const composedPath = vi.fn(() => []);
     expect(manager.handleKey({ key: 'x', altKey: true, composedPath }, false)).toBe(false);

@@ -7,8 +7,8 @@
 // Everything a program can run, as data (commands §4.9): what a command is, what it takes and whether it can run now.
 // Plain JSON, so an assistant, a script or a page elsewhere reads it. DOM-free.
 
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { nameToLabel } from '../text/labels.js';
+import { defaultOf, type Field, type FieldOption, type Fields } from './fields.js';
 import type { CommandArgs, CommandDefinition, CommandEffect } from './types.js';
 
 /** One command, as data. */
@@ -75,42 +75,42 @@ export interface CatalogueArgument {
   variants?: Readonly<Record<string, readonly CatalogueArgument[] | CatalogueArgument>>;
 }
 
-/** Params as data; `values`: what a run starts with, over their defaults. */
-export function describeParams(
-  params: PD.Params,
+/** What a command takes as data; `values`: what a run starts with, over the defaults. */
+export function describeFields(
+  takes: Fields,
   values: CommandArgs = {},
-  fields: CommandDefinition<any>['fields'] = {},
+  hints: CommandDefinition<any>['fields'] = {},
   /** Whether a run without it is refused. */
   isRequired?: (name: string) => boolean,
 ): CatalogueArgument[] {
-  return Object.entries(params).map(([name, p]) => {
-    const format = fields?.[name]?.format;
-    const starts = name in values ? values[name] : p.isOptional ? undefined : p.defaultValue;
-    return describeParam(name, p, starts, {
+  return Object.entries(takes).map(([name, f]) => {
+    const format = hints?.[name]?.format;
+    const starts = name in values ? values[name] : f.optional ? undefined : defaultOf(f);
+    return describeField(name, f, starts, {
       ...(isRequired?.(name) ? { required: true as const } : {}),
       ...(format ? { format } : {}),
     });
   });
 }
 
-function describeParam(
+function describeField(
   name: string,
-  p: PD.Any,
+  f: Field,
   starts: unknown,
   more: Pick<CatalogueArgument, 'format' | 'required'> = {},
 ): CatalogueArgument {
-  const blank = !p.isOptional && !p.isHidden && isBlank(starts);
+  const blank = !f.optional && !f.hidden && isBlank(starts);
   const value = more.required ? undefined : plain(starts);
-  const { note, ...shape } = shapeOf(p, more.format);
+  const { note, ...shape } = shapeOf(f, more.format);
   const notes = [note, blank && !more.required ? StartsEmpty : undefined].filter((x) => x);
   return {
     name,
-    label: p.label ?? nameToLabel(name),
-    ...(p.description ? { description: p.description } : {}),
-    kind: p.type,
+    label: f.label ?? nameToLabel(name),
+    ...(f.description ? { description: f.description } : {}),
+    kind: f.kind === 'custom' ? f.type : f.kind,
     ...(value !== undefined ? { value } : {}),
-    ...(p.isOptional ? { optional: true as const } : {}),
-    ...(p.isHidden ? { hidden: true as const } : {}),
+    ...(f.optional ? { optional: true as const } : {}),
+    ...(f.hidden ? { hidden: true as const } : {}),
     ...more,
     ...shape,
     ...(notes.length ? { note: notes.join(' ') } : {}),
@@ -125,81 +125,26 @@ function isBlank(value: unknown): boolean {
   return typeof value === 'object' && 'getValue' in value && !(value as { ref?: unknown }).ref;
 }
 
-const RefShape: Partial<CatalogueArgument> = {
-  note: 'A reference to a node: an object with its id as `ref`.',
-  arguments: [{ name: 'ref', label: 'Ref', kind: 'text', required: true }],
-};
-
-/** What its type adds: the choices, the range, what is inside, how to give what its kind does not say. */
-function shapeOf(p: PD.Any, format?: string): Partial<CatalogueArgument> {
-  switch (p.type) {
+/** What its kind adds: the choices, the range, what is inside, how to give what its kind does not say. */
+function shapeOf(f: Field, format?: string): Partial<CatalogueArgument> {
+  switch (f.kind) {
     case 'text':
     case 'boolean':
     case 'mat4':
-    case 'line-graph':
-    case 'url':
       return {};
     case 'color':
       return { min: 0, max: 0xffffff };
-    case 'color-list':
-      return {
-        note: 'An object: how its colors are read, and the colors.',
-        arguments: [
-          {
-            name: 'kind',
-            label: 'Kind',
-            kind: 'select',
-            value: p.defaultValue.kind,
-            options: [
-              { value: 'interpolate', label: 'Interpolate', description: 'A scale: what is between two is mixed.' },
-              { value: 'set', label: 'Set', description: 'Each color as it is.' },
-            ],
-          },
-          {
-            name: 'colors',
-            label: 'Colors',
-            kind: 'colors',
-            value: plain(p.defaultValue.colors),
-            note: 'A list of colors (numbers, 0x000000–0xFFFFFF), each alone or as [color, offset], the offset from 0 to 1.',
-          },
-        ],
-      };
     case 'conditioned': {
       const variants: Record<string, CatalogueArgument> = {};
-      for (const [name, inner] of Object.entries(p.conditionParams as Record<string, PD.Any>))
-        variants[name] = describeParam(name, inner, inner.defaultValue);
-      return { options: optionsOf(p.select.options), variants };
+      for (const [name, inner] of Object.entries(f.cases))
+        variants[name] = describeField(name, inner, defaultOf(inner));
+      return { options: optionsOf(f.options), variants };
     }
-    case 'converted': {
-      // a form edits the converted value; a run takes the other, which only the default shows, unless they are one
-      const inner = p.converted as PD.Any;
-      if (isSame(p)) {
-        const { name: _n, label: _l, description: _d, value: _v, ...shown } = describeParam('', inner, 0);
-        return shown;
-      }
-      return { note: 'Shaped as its default value; a form edits it in another form.' };
+    case 'custom': {
+      if (!f.like) return (plain(f.describe?.()) as Partial<CatalogueArgument> | undefined) ?? {};
+      const { name: _n, label: _l, description: _d, value: _v, ...shown } = describeField('', f.like, 0);
+      return shown;
     }
-    case 'value-ref':
-    case 'data-ref':
-      return RefShape;
-    case 'script':
-      return {
-        note: 'An expression: its language and its text.',
-        arguments: [
-          {
-            name: 'language',
-            label: 'Language',
-            kind: 'select',
-            value: p.defaultValue.language,
-            options: ['mol-script', 'pymol', 'vmd', 'jmol'].map((value) => ({ value, label: value })),
-          },
-          { name: 'expression', label: 'Expression', kind: 'text', value: p.defaultValue.expression },
-        ],
-      };
-    case 'file':
-      return { note: 'A file: given by code that has it, not as data.' };
-    case 'file-list':
-      return { note: 'A list of files: given by code that has them, not as data.' };
     case 'value':
       return {
         note: format
@@ -208,47 +153,33 @@ function shapeOf(p: PD.Any, format?: string): Partial<CatalogueArgument> {
       };
     case 'select':
     case 'multi-select':
-      return { options: optionsOf(p.options) };
+      return { options: optionsOf(f.options) };
     case 'number':
     case 'interval':
     case 'vec3':
       return {
-        ...(p.min !== undefined ? { min: p.min } : {}),
-        ...(p.max !== undefined ? { max: p.max } : {}),
-        ...(p.step !== undefined ? { step: p.step } : {}),
+        ...(f.min !== undefined ? { min: f.min } : {}),
+        ...(f.max !== undefined ? { max: f.max } : {}),
+        ...(f.step !== undefined ? { step: f.step } : {}),
       };
     case 'group':
-      return { arguments: describeParams(p.params) };
     case 'object-list':
-      return { arguments: describeParams(p.element) };
+      return { arguments: describeFields(f.fields) };
     case 'mapped': {
       const variants: Record<string, readonly CatalogueArgument[] | CatalogueArgument> = {};
-      for (const [name] of p.select.options) {
-        const inner = p.map(name);
+      for (const { value } of f.options) {
+        const name = String(value);
+        const inner = f.map(name);
         variants[name] =
-          inner.type === 'group' ? describeParams(inner.params) : describeParam('params', inner, inner.defaultValue);
+          inner.kind === 'group' ? describeFields(inner.fields) : describeField('params', inner, defaultOf(inner));
       }
-      return { options: optionsOf(p.select.options), variants };
+      return { options: optionsOf(f.options), variants };
     }
   }
 }
 
-/** Whether what a run takes and what a form edits are the same: its default goes through as it is. */
-function isSame(p: PD.Converted<any, any>): boolean {
-  try {
-    // (an empty one says nothing: 0 is 0 in any unit)
-    const text = JSON.stringify(p.defaultValue);
-    return (
-      !['0', '""', 'false', '[]', '{}', undefined].includes(text) &&
-      JSON.stringify(p.fromValue(p.defaultValue)) === text
-    );
-  } catch {
-    return false;
-  }
-}
-
-function optionsOf(options: readonly (readonly unknown[])[]): CatalogueArgument['options'] {
-  return options.map(([value, label, , description]) => ({
+function optionsOf(options: readonly FieldOption[]): CatalogueArgument['options'] {
+  return options.map(({ value, label, description }) => ({
     value: plain(value),
     label: String(label),
     ...(description ? { description: String(description) } : {}),

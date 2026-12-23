@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { round } from '@molstar/core/util';
+import { round } from '@molstar/core/util/number';
 import { getPrecision } from '@molstar/core/util/number';
 import { type MaybeReactive, setAttr } from '../../dom/index.js';
 import { EscapeClaim } from '../popover/dismiss.js';

@@ -12,11 +12,22 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "sideEffects": [
+    "./lib/**/_generated/*.css.js",
+    "./src/**/_generated/*.css.ts",
+    "./lib/styles/base.js",
+    "./src/styles/base.ts"
+  ],
   "exports": {
     "./*": {
       "molstar-src": "./src/*.ts",
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
+    },
+    "./components/icon/lucide/*": {
+      "molstar-src": "./src/components/icon/_generated/lucide/*.ts",
+      "types": "./lib/components/icon/_generated/lucide/*.d.ts",
+      "import": "./lib/components/icon/_generated/lucide/*.js"
     },
     "./commands/command-button": {
       "molstar-src": "./src/commands/command-button.tsx",

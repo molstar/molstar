@@ -37,6 +37,7 @@ import { SectionList } from '../section-list.js';
 import { ViewEmpty, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../../components/view/blocks.js';
 import { ViewRow } from '../../components/view/row.js';
 import { StandInBackground } from '../../_stories/support.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // Generic views for the shell's stories: what an app (or an extension) contributes, written only with the view
 // primitives (shell foundations, styles §8): no padding, gaps or type of their own.
@@ -629,6 +630,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   // As a host does: the shell's commands with a command manager (their default keys, as ⌥⌘Z for undo), the shell's
   // keydowns forwarded to it.
   const commands = new CommandManager<unknown>({
+    readParam: paramField,
     context: new State<unknown>({}).asReadonly,
     formats: { get: () => undefined },
   });

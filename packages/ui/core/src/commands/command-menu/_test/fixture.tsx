@@ -12,6 +12,7 @@ import { CommandManager, type CommandManagerOptions } from '../../manager.js';
 import type { CommandDefinition } from '../../types.js';
 import { flush, flushFrame, render } from '../../../dom/index.js';
 import { CommandMenu, type CommandMenuProps } from '../command-menu.js';
+import { paramField } from '../../../forms/param-fields.js';
 
 export const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -21,6 +22,7 @@ export function manager(
   options: Partial<CommandManagerOptions<object>> = {},
 ): CommandManager<object> {
   const m = new CommandManager<object>({
+    readParam: paramField,
     context: new State<object>({}).asReadonly,
     formats: { get: () => undefined },
     ...options,

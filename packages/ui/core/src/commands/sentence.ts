@@ -9,8 +9,17 @@
 // options, each field as it reads, the active field's choices. Pure functions; the invocation derives its states from
 // them.
 
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { nameToLabel } from '../text/labels.js';
+import {
+  type CommandParams,
+  defaultOf,
+  defaultsOf,
+  type Field,
+  type Fields,
+  fieldsOf,
+  isSameValue,
+  type ParamReader,
+} from './fields.js';
 import {
   type FieldKind,
   type FieldValue,
@@ -32,9 +41,11 @@ import type {
   FormatCompletion,
 } from './types.js';
 
-/** The params as they are now: built again when a field that reshapes them changes. */
+/** What the command takes now: built again when a field that reshapes it changes. */
 export interface Built {
-  params: PD.Params;
+  takes: Fields;
+  /** The same, as the command's `params` gave it. */
+  params: CommandParams;
   /** The sentence's fields, in order. */
   fields: readonly FormFieldView[];
   /** The params the sentence does not hold (hidden ones not), in order. */
@@ -43,19 +54,24 @@ export interface Built {
   key: string;
 }
 
-export function build<Ctx>(command: CommandDefinition<Ctx>, ctx: Ctx, values: CommandArgs): Built {
-  return split(command, command.params?.(ctx, values as CommandValues));
+export function build<Ctx>(command: CommandDefinition<Ctx>, ctx: Ctx, values: CommandArgs, read?: ParamReader): Built {
+  const params = command.params?.(ctx, values as CommandValues);
+  return split(command, params, params && fieldsOf(params, read, command));
 }
 
-/** The params split into the sentence and the options. */
-export function split(command: CommandDefinition<any>, params: PD.Params | undefined): Built {
-  if (!params) throw new Error(`Command "${command.id}" has no params.`);
-  const inline = formFields(params, command.fields);
+/** What it takes split into the sentence and the options. */
+export function split(
+  command: CommandDefinition<any>,
+  params: CommandParams | undefined,
+  takes: Fields | undefined,
+): Built {
+  if (!params || !takes) throw new Error(`Command "${command.id}" has no params.`);
+  const inline = formFields(takes, command.fields);
   // The declared few, and every required one (it must be set); the rest are options (commands §2.2).
   const primary = command.primary;
   const fields = primary ? inline.filter((f) => f.required || primary.includes(f.id)) : inline;
-  const formOnly = formOnlyParams(params, fields);
-  return { params, fields, formOnly, key: JSON.stringify([fields, formOnly]) };
+  const formOnly = formOnlyParams(takes, fields);
+  return { takes, params, fields, formOnly, key: JSON.stringify([fields, formOnly]) };
 }
 
 export function isNumeric(f: FormFieldView): boolean {
@@ -70,8 +86,8 @@ export function readNumber(text: string): number | undefined {
   return /%$/.test(t) ? n / 100 : n;
 }
 
-export function paramLabel(params: PD.Params, name: string): string {
-  return params[name]?.label || nameToLabel(name);
+function labelOf(takes: Fields, name: string): string {
+  return takes[name]?.label || nameToLabel(name);
 }
 
 /** Required fields still empty, in order. */
@@ -118,7 +134,7 @@ export interface SentenceField extends FormFieldView {
 }
 
 export function sentenceFields(
-  params: PD.Params,
+  takes: Fields,
   fields: readonly FormFieldView[],
   values: CommandValues,
   active: string | undefined,
@@ -131,10 +147,10 @@ export function sentenceFields(
     (labelOf && f.format && typeof v === 'string' && v ? labelOf(f, v) : undefined) ?? valueLabel(f, v);
   return fields.map((f) => {
     const value = values[f.id];
-    const param = params[f.id];
-    const defaultValue = param ? readValue(f, param.defaultValue as FieldValue) : undefined;
+    const field = takes[f.id] as Field | undefined;
+    const defaultValue = field ? readValue(f, defaultOf(field) as FieldValue) : undefined;
     const differs =
-      value !== undefined && (defaultValue === undefined || !PD.isParamEqual(param as PD.Any, value, defaultValue));
+      value !== undefined && (defaultValue === undefined || !isSameValue(field as Field, value, defaultValue));
     return {
       ...f,
       value,
@@ -160,8 +176,6 @@ export interface ChangedOption {
 
 /** The params the sentence does not hold, for a params form (the menu's Options fold). */
 export interface InvocationOptions {
-  /** The form-only params, in order. */
-  params: PD.Params;
   /** Their values now: those set over the defaults. */
   values: Record<string, unknown>;
   /** Those that differ from their default, in order: the fold's summary. */
@@ -169,23 +183,20 @@ export interface InvocationOptions {
 }
 
 export function optionsOf(
-  params: PD.Params,
+  takes: Fields,
   formOnly: readonly string[],
   set: Readonly<Record<string, unknown>>,
 ): InvocationOptions {
-  const own: PD.Params = {};
-  for (const name of formOnly) own[name] = params[name];
-  const defaults = PD.getDefaultValues(own) as Record<string, unknown>;
+  const defaults = defaultsOf(Object.fromEntries(formOnly.map((name) => [name, takes[name]])));
   const values: Record<string, unknown> = { ...defaults };
   const changed: ChangedOption[] = [];
   for (const name of formOnly) {
     if (!(name in set)) continue;
     const value = set[name];
     values[name] = value;
-    if (!PD.isParamEqual(own[name], value, defaults[name]))
-      changed.push({ name, label: paramLabel(params, name), value });
+    if (!isSameValue(takes[name], value, defaults[name])) changed.push({ name, label: labelOf(takes, name), value });
   }
-  return { params: own, values, changed };
+  return { values, changed };
 }
 
 // --- The active field's choices (commands §3.3) ------------------------------------------------------
@@ -218,7 +229,7 @@ export interface FieldRange {
   min: number;
   max: number;
   step?: number;
-  /** `log`: the track spread over orders of magnitude (`PD.Numeric.scale`) */
+  /** `log`: the track spread over orders of magnitude (`NumberField.scale`) */
   scale?: 'log';
 }
 

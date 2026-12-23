@@ -19,6 +19,7 @@ import { Asset } from './assets.js';
 import type { ColorListEntry } from './color/color.js';
 import { EPSILON } from '@molstar/core/math/linear-algebra/3d/common';
 import { arrayEqual, arraySetAdd } from './array.js';
+import { type NumericSlider as NumericSliderData, numericSlider } from './numeric-slider.js';
 
 export namespace ParamDefinition {
   /** What a UI reads of a param besides its value; a group's own hints (`isFlat`, `pivot`, `switchedBy`) are on `Group`. */
@@ -270,45 +271,16 @@ export namespace ParamDefinition {
     return ret;
   }
 
-  /** The stops of a slider on a log scale across its range */
-  const LogSliderStops = 200;
-  /** The significant digits a log slider's values are rounded to */
-  const LogSliderDigits = 3;
-
   /**
    * A slider over a numeric param's range (both bounds given), in positions: the value itself on a linear scale, its
    * logarithm on a log one (`Numeric.scale`), its values then rounded to 3 significant digits
    */
-  export interface NumericSlider {
-    readonly log: boolean;
-    /** The positions' bounds and step */
-    readonly min: number;
-    readonly max: number;
-    readonly step: number | undefined;
-    position(value: number): number;
-    value(position: number): number;
-  }
-
-  const LinearSlider = { log: false, position: (v: number) => v, value: (p: number) => p };
+  export type NumericSlider = NumericSliderData;
 
   /** The param's slider, or undefined without both bounds */
   export function getNumericSlider(p: Numeric): NumericSlider | undefined {
     const { min, max } = p;
-    if (min === undefined || max === undefined) return undefined;
-    if (p.scale !== 'log' || !(min > 0) || !(max > min)) return { ...LinearSlider, min, max, step: p.step };
-    const lo = Math.log(min);
-    const hi = Math.log(max);
-    return {
-      log: true,
-      min: lo,
-      max: hi,
-      step: (hi - lo) / LogSliderStops,
-      position: (v) => Math.log(Math.min(max, Math.max(min, v))),
-      value: (position) => {
-        const v = parseFloat(Math.exp(position).toPrecision(LogSliderDigits));
-        return Math.min(max, Math.max(min, v));
-      },
-    };
+    return min === undefined || max === undefined ? undefined : numericSlider({ ...p, min, max });
   }
 
   export interface Interval extends Base<[number, number]>, Range {

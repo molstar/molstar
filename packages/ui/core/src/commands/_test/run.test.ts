@@ -19,6 +19,7 @@ import type {
   CommandResult,
   CommandRunOptions,
 } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 interface Ctx {
   log: string[];
@@ -39,7 +40,7 @@ const formats: CommandFormats<Ctx> = {
 
 function make(commands: CommandDefinition<Ctx>[]) {
   const context = new State<Ctx>({ log: [], ready: true });
-  const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats });
+  const manager = new CommandManager<Ctx>({ readParam: paramField, context: context.asReadonly, formats });
   manager.register(commands);
   const outcomes: CommandOutcome<Ctx>[] = [];
   manager.outcomes.subscribe((o) => outcomes.push(o));

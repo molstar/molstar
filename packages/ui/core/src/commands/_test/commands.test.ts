@@ -11,6 +11,7 @@ import { formFields } from '../flat-fields.js';
 import { CommandManager } from '../manager.js';
 import type { CommandAssistant, CommandDefinition, CommandFormats } from '../types.js';
 import { hintsOf, inline, paramsOf, type TestField } from './inline.js';
+import { paramField } from '../../forms/param-fields.js';
 
 interface Ctx {
   selection: string[];
@@ -97,6 +98,7 @@ function setup(options: { assistant?: CommandAssistant<Ctx> } = {}) {
     assist: { instruction: 'Beads to select.' },
   };
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats,
     preview,
@@ -484,7 +486,7 @@ describe('forms that follow their values', () => {
         return {};
       },
     };
-    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: context.asReadonly, formats });
     manager.register([load]);
     return { manager, context };
   }
@@ -575,7 +577,7 @@ describe('booleans and numbers', () => {
         return {};
       },
     };
-    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: context.asReadonly, formats });
     manager.register([around]);
     const r = manager.open('select.around', { tail: 'whole off' });
     if (r.kind !== 'form') throw new Error('expected a form');

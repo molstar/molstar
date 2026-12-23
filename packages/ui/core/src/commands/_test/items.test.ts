@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commandItem, commandItems } from '../items.js';
 import { chordKeys, formatChord, KeyPlatform } from '../../keys/keys.js';
 import { CommandManager } from '../manager.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // Menu entries by command id and chord display (keys §1, commands §7).
 
@@ -22,7 +23,11 @@ afterEach(() => {
 
 function setup() {
   const context = new State({ busy: false, log: [] as string[] });
-  const manager = new CommandManager<typeof context.value>({ context, formats: { get: () => undefined } });
+  const manager = new CommandManager<typeof context.value>({
+    readParam: paramField,
+    context,
+    formats: { get: () => undefined },
+  });
   manager.register([
     {
       id: 'view.reset',

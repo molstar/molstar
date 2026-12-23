@@ -4,17 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The size of `@molstar/ui`'s headless models (what `@molstar/struct-plugin` imports of it), in the shape
-// of Seq*'s `packages/seq/_measure/sizes.mjs`: each entry of this folder bundled for the browser, minified, ESM, split,
-// from the sources (the `molstar-src` condition), and the table of its size, minified and gzipped, against its bound,
-// with the largest contributors (by folder, from esbuild's metafile).
+// The size of `@molstar/ui`'s doors, what a page that takes one part loads (an icon, a button, a tree, the commands, a
+// form, the headless models `@molstar/struct-plugin` imports, the shell, the stage): each entry of this folder bundled
+// for the browser, minified, ESM, split, from the sources (the `molstar-src` condition), and the table of its size,
+// minified and gzipped, against its bound, with the largest contributors (by folder, from esbuild's metafile).
 //
 //   node packages/ui/core/_measure/sizes.mjs [--top 8] [--only commands.ts]
 //
-// Bounds: each the size measured (minified) when its parts were last added, with room for what is planned. The shell
-// view's: its chunks loaded first (264.5 kB with the context menus by kind), about 10 % room; the drag's chunk is listed
-// apart. The models' counts include what they import from `@molstar/core` (reactive, param-definition): a host without
-// the plugin pays it.
+// Bounds: the size measured (minified) with 5 to 10 % room, so what is planned fits and a library or a set pulled in by an
+// import does not. A bound that is passed is a question first (`--top 40` says what came in): it is raised with its
+// reason, or the import goes. `@molstar/core`'s part is counted: a host without the plugin pays it.
 
 import { build } from 'esbuild';
 import { dirname, join } from 'node:path';
@@ -27,15 +26,26 @@ const args = process.argv.slice(2);
 const top = Number(args[args.indexOf('--top') + 1]) || 8;
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
 
-/** Bound and entry of each case, bytes (minified). */
+/** The doors: an entry of this folder and its bound, bytes (minified), over the size measured (in the comment). */
 const AllCases = [
-  { name: 'headless models', entry: 'models.ts', target: 220_000 },
-  { name: 'commands alone', entry: 'commands.ts', target: 193_000 },
-  // the shell view without its drag (its bound about 10 % over the view with placements, 240 kB): the drag's chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
-  { name: 'shell view', entry: 'shell-view.ts', target: 291_000, lazy: true },
-  // the stage and its chrome, its subject always loaded: 199.4 kB once the canvas ink read core's `Color` module, not the
-  // color barrel (its palettes and lists, 36.8 kB); its bound about 5 % over that
-  { name: 'stage view', entry: 'stage-view.ts', target: 210_000 },
+  // 2.7 kB: the glyph's drawing, its style, one icon; the set is 23 kB more
+  { name: 'one icon', entry: 'icon.ts', target: 3_000 },
+  // 63.8 kB: the set of icons (a name can be any) and the DOM runtime are most of it
+  { name: 'button', entry: 'button.ts', target: 68_000 },
+  // 117.4 kB: the set of icons with it
+  { name: 'tree', entry: 'tree.ts', target: 125_000 },
+  // 91.6 kB, all the layer's own and the reactive core: no params library (commands §2.7), which alone is about 90 kB
+  { name: 'commands alone', entry: 'commands.ts', target: 98_000 },
+  // 318.4 kB: core's params with what they import (vectors, colors, assets: about 90 kB) and every control
+  { name: 'params form', entry: 'form.ts', target: 335_000 },
+  // 234.2 kB: the commands, the form's model with core's params, the history, the log and the status. Above 220 for the
+  // reader of core's params (3.5), the catalogue (2.0), one way to build a run's arguments and what a pick reports
+  // (manager and `arguments`, 3.8), fields (0.7), the search's tiers (0.8)
+  { name: 'headless models', entry: 'models.ts', target: 240_000 },
+  // 262.6 kB, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
+  { name: 'shell view', entry: 'shell-view.ts', target: 278_000, lazy: true },
+  // 200.3 kB: the stage and its chrome, its subject always loaded
+  { name: 'stage view', entry: 'stage-view.ts', target: 208_000 },
 ];
 
 const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;

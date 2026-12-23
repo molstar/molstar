@@ -16,6 +16,7 @@ import type { ClipVolumesProps } from '@molstar/engine/state/transforms/shape/cl
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -295,7 +296,7 @@ export function clippingCommands(
       const tag = cut.object.tag;
       if (!tag) throw codedError('struct.clipping.not-found', `The cut '${args.ref}' has no tag to draw by`);
       const options = args.options ?? {};
-      const problem = checkArgs(DrawingParams, options);
+      const problem = checkArgs(paramFields(DrawingParams), options);
       if (problem) {
         throw codedError('struct.clipping.bad-params', problem.message, undefined, undefined, {
           field: `options.${problem.field}`,

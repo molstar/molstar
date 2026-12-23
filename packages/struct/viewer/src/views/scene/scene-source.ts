@@ -76,7 +76,7 @@ export class StructureSource {
           })
         : undefined;
     const apply = host.plugin.commands.get('structure.apply-hierarchy');
-    const preset = apply?.params?.(host.plugin.commands.context.value, {} as never).preset;
+    const preset = apply?.params?.(host.plugin.commands.context.value, {} as never).preset as PD.Any | undefined;
     this.hierarchy = preset?.type === 'select' ? new ParamsFormModel({ preset } as PD.Params) : undefined;
     void this.refresh();
   }

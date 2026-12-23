@@ -20,7 +20,8 @@ import { importsFrom } from './imports.mjs';
 
 /**
  * The table, the lowest layer first. An area is a folder of `src/`, or a module that stands in `src/` itself. `among`:
- * what an area may import beside itself in its own layer: `all`, or by area (one not named: none).
+ * what an area may import beside itself in its own layer: `all`, or by area (one not named: none): areas, or a module by
+ * its path.
  */
 export const Layers = [
   {
@@ -33,7 +34,7 @@ export const Layers = [
   {
     name: 'models with views',
     areas: ['forms', 'commands', 'log', 'history', 'status'],
-    among: { status: ['log', 'commands'], history: ['log', 'commands'] },
+    among: { forms: ['commands/fields'], status: ['log', 'commands'], history: ['log', 'commands'] },
   },
   { name: 'frames', areas: ['stage', 'shell'], among: {} },
 ];
@@ -62,7 +63,7 @@ export function wrongWay(from, to) {
   const la = Layers[layerOf(a)];
   const lb = Layers[layerOf(b)];
   if (la === lb)
-    return la.among === 'all' || la.among[a]?.includes(b)
+    return la.among === 'all' || la.among[a]?.some((x) => x === b || x === to.replace(/\.tsx?$/, ''))
       ? undefined
       : `\`${a}\` and \`${b}\` stand beside one another`;
   return layerOf(b) < layerOf(a) ? undefined : `${la.name} do not import ${lb.name}`;

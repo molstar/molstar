@@ -8,12 +8,12 @@
 // the menu's highlighted row, and the keys. A host's `run` and the lane are §4.6–4.7 (`run-queue.ts`), a group
 // `group.ts`.
 
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
-import { type CatalogueArgument, type CatalogueEntry, describeParams } from './catalogue.js';
-import { completeArgs, readFormats, runsAtOnce, startArgs } from './arguments.js';
+import { type CatalogueArgument, type CatalogueEntry, describeFields } from './catalogue.js';
+import { type ArgsStart, completeArgs, readFormats, runsAtOnce, startArgs, type StartSource } from './arguments.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
 import { KeyContexts } from './contexts.js';
+import { type Fields, fieldsOf, type ParamReader } from './fields.js';
 import { CommandInvocation } from './invocation.js';
 import { errorMessage } from './invocation-model.js';
 import { isMac, isPlainChord, type KeyChord, type KeyEventLike } from '../keys/keys.js';
@@ -48,6 +48,11 @@ export interface CommandManagerOptions<Ctx> {
   /** What commands see: the app, the selection, the focused view… */
   context: ReadonlyState<Ctx>;
   formats: CommandFormats<Ctx>;
+  /**
+   * Reads what a command's `params` gives that is no field (commands §2.7): `paramField` of `forms/param-fields` for
+   * core's `ParamDefinition`. None: commands say what they take as fields.
+   */
+  readParam?: ParamReader;
   preview?: PreviewSink;
   assistant?: CommandAssistant<Ctx>;
   recents?: RecentsStore;
@@ -196,8 +201,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
       delay: options.browseDelay ?? 80,
       blocked: this.#blocked,
       args: (c, ctx, offered) => {
-        const { params, values } = startArgs(c, { ctx, offered: this.#offeredTo(c, offered) });
-        return completeArgs(params, values);
+        const { takes, values } = this.#startArgs(c, { ctx, offered: this.#offeredTo(c, offered) });
+        return completeArgs(takes, values);
       },
     });
     let saved: string[] = [];
@@ -330,10 +335,16 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return isOn(command, this.#options.context.value, given);
   }
 
+  /** What a command starts with (commands §2.5), its params read as the app has them read. */
+  #startArgs(command: CommandDefinition<Ctx>, source: Omit<StartSource<Ctx>, 'read'>): ArgsStart {
+    const read = this.#options.readParam;
+    return startArgs(command, read ? { ...source, read } : source);
+  }
+
   /** The argument a run with nothing given is refused for (its format, `check`): required then, for certain. */
-  #refusedField(command: CommandDefinition<Ctx>, params: PD.Params, values: object, ctx: Ctx): string | undefined {
+  #refusedField(command: CommandDefinition<Ctx>, takes: Fields, values: object, ctx: Ctx): string | undefined {
     try {
-      const args = completeArgs(params, values as Record<string, unknown>);
+      const args = completeArgs(takes, values as Record<string, unknown>);
       return (
         readFormats(command, this.#options.formats, args, ctx)?.field ?? refusalOf(command.check?.(args, ctx))?.field
       );
@@ -355,11 +366,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
       let reason: string | undefined;
       let given: CommandArgs | undefined;
       try {
-        const { params, values } = startArgs(command, { ctx, offered: this.#sharedFor(command) });
+        const { takes, values } = this.#startArgs(command, { ctx, offered: this.#sharedFor(command) });
         given = values;
-        if (params) {
-          const refused = this.#refusedField(command, params, values, ctx);
-          args = describeParams(params, values, command.fields, (name) => name === refused);
+        if (takes) {
+          const refused = this.#refusedField(command, takes, values, ctx);
+          args = describeFields(takes, values, command.fields, (name) => name === refused);
         }
         reason = refusalOf(command.when?.(ctx, values))?.message;
       } catch (e) {
@@ -514,13 +525,14 @@ export class CommandManager<Ctx> extends ReactiveModel {
       if (name === undefined) return own;
       let read = this.#valueRows.get(command);
       if (!read || read.ctx !== ctx) {
-        const param = command.params?.(ctx, {})[name];
+        const params = command.params?.(ctx, {});
+        const field = params && fieldsOf(params, this.#options.readParam, command)[name];
         read = {
           ctx,
           // a value as a row (commands §5.6): a preset that sets that param, its id one no own preset has
           rows:
-            param?.type === 'select'
-              ? param.options.map(([value, label]) => ({
+            field?.kind === 'select'
+              ? field.options.map(({ value, label }) => ({
                   id: `\0${name}=${value}`,
                   title: `· ${label}`,
                   values: { [name]: value },
@@ -605,6 +617,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
         ...(tail ? { tail } : {}),
         offered: this.#offeredTo(command, how.offered),
         given,
+        ...(options.readParam ? { readParam: options.readParam } : {}),
         onRun: (signal) => {
           const stub = command.load !== undefined;
           const first = stub ? this.#loaded(command) : this.#beforeRun(command);
@@ -900,13 +913,13 @@ export class CommandManager<Ctx> extends ReactiveModel {
   ): { args: CommandArgs } | Failure {
     let args: Record<string, unknown>;
     try {
-      const { params, values, problem } = startArgs(command, {
+      const { takes, values, problem } = this.#startArgs(command, {
         ctx,
         offered: this.#offeredTo(command, offered),
         given,
       });
       if (problem) return { ok: false, code: 'invalid', ...problem };
-      args = completeArgs(params, values);
+      args = completeArgs(takes, values);
     } catch (e) {
       return failure(e);
     }

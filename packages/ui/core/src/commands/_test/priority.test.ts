@@ -9,6 +9,7 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // A command's priority and aliases (commands §4.3): suggested first while browsing, by the context; equal search matches
 // by priority; an alias found by a search, below the title.
@@ -19,7 +20,11 @@ interface Ctx {
 
 function setup(defs: CommandDefinition<Ctx>[]) {
   const ctx = new State<Ctx>({ loaded: 0 });
-  const m = new CommandManager<Ctx>({ context: ctx.asReadonly, formats: { get: () => undefined } });
+  const m = new CommandManager<Ctx>({
+    readParam: paramField,
+    context: ctx.asReadonly,
+    formats: { get: () => undefined },
+  });
   m.register(defs);
   return { m, ctx };
 }

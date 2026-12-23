@@ -15,6 +15,7 @@ import { State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type ArgsProblem, checkArgs, mergeArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { PreferenceStore, StructStores } from '../../persistence/stores.js';
 import { type CodedError, codedError } from '../../reporting/errors.js';
 import type { StructIssue } from '../../reporting/log.js';
@@ -156,7 +157,7 @@ export class SettingsModel {
       return codedError('struct.settings.invalid', '"values" takes an object.', undefined, undefined, {
         field: 'values',
       });
-    const problem = a.def.params ? checkArgs(a.def.params, values, `${area}.`) : a.def.check?.(values);
+    const problem = a.def.params ? checkArgs(paramFields(a.def.params), values, `${area}.`) : a.def.check?.(values);
     return problem
       ? codedError('struct.settings.invalid', problem.message, undefined, undefined, {
           field: problem.field,
@@ -200,7 +201,7 @@ export class SettingsModel {
   }
 
   private merge(a: Area, base: Values, patch: Values): Values {
-    return a.def.params ? mergeArgs(a.def.params, { ...base }, patch) : { ...base, ...patch };
+    return a.def.params ? mergeArgs(paramFields(a.def.params), { ...base }, patch) : { ...base, ...patch };
   }
 
   /** What shows: the person's values, the host's over them, what the person set this run over both. */

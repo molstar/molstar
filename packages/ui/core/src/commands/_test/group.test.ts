@@ -19,6 +19,7 @@ import type {
   CommandResult,
   CommandRunOptions,
 } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 interface Ctx {
   log: string[];
@@ -29,6 +30,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 function make(commands: CommandDefinition<Ctx>[] = [], groupHooks?: CommandGroupHooks) {
   const context = new State<Ctx>({ log: [] });
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: { get: () => undefined },
     ...(groupHooks ? { groupHooks } : {}),
