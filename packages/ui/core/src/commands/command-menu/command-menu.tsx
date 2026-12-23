@@ -25,7 +25,7 @@ import {
 } from '../../dom/index.js';
 import { float } from '../../components/popover/float.js';
 import { Icon } from '../../components/icon/icon.js';
-import { placeWhenLaid } from './place.js';
+import { listRoom, placeWhenLaid } from './place.js';
 import type { CommandInvocation } from '../invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
@@ -33,6 +33,7 @@ import { askFind, checkFindPrefixes, type CommandMenuFind, DefaultFindLabels, fi
 import { findLoader } from './find-load.js';
 import { type CommandMenuLabels, DefaultCommandMenuLabels } from './labels.js';
 import { ListMode } from './list.js';
+import { RowPx } from './rows.js';
 import { SearchBox, type SearchUse } from './search-box.js';
 import { SentenceMode } from './sentence-mode.js';
 import type { CommandMenuProps, FindScope } from './types.js';
@@ -66,6 +67,9 @@ export type {
  * it, the params past the sentence in an Options fold. A command that ran closes it; a failure keeps the sentence open
  * with its error. Closing gives the focus back to what opened it.
  */
+/** Kept free under it, px, where it stands clear of the sides. */
+const Gutter = 16;
+
 export function CommandMenu(props: CommandMenuProps) {
   const { manager } = props;
   // Open, the menu wants every command: lazy ones are made now and follow changes while it is open (commands §4.2).
@@ -164,16 +168,43 @@ export function CommandMenu(props: CommandMenuProps) {
       props.narrowBelow !== undefined ? { narrowBelow: props.narrowBelow } : {},
     );
   };
+  // No taller than where it is, its list ending at a row (commands §5.1): again as the menu or what it is over changes
+  // size. The list's most is written, not its height: what else the menu holds then says how tall it is.
+  let listMost = 0;
+  const fit = () => {
+    const scrim = menu?.parentElement;
+    if (!menu || !scrim?.clientHeight) return;
+    const write = (name: string, px: number) => menu!.style.setProperty(name, `${px}px`);
+    if (!anchored) {
+      const gutter = menu.offsetLeft > 0 ? Gutter : 0;
+      write('--msui-menu-room', Math.max(0, scrim.clientHeight - menu.offsetTop - gutter));
+    }
+    const list = menu.querySelector<HTMLElement>(`.${classes.list}`);
+    if (!list) return;
+    let others = 0;
+    for (const el of menu.children) if (el !== list) others += (el as HTMLElement).offsetHeight;
+    const content = getComputedStyle(list.querySelector(`.${classes.listContent}`)!);
+    const padding = Number.parseFloat(content.paddingTop) + Number.parseFloat(content.paddingBottom);
+    const most = Number.parseFloat(getComputedStyle(menu).maxHeight);
+    if (!(most > 0)) return;
+    const to = listRoom(most, others, RowPx, padding);
+    if (to === listMost) return;
+    // less room (a line came under the list): the highlighted row stays in sight
+    const less = to < listMost;
+    write('--msui-menu-list', (listMost = to));
+    if (less) list.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  };
   return (
     <div
       class={props.passThrough ? `${classes.scrim} ${classes.through}` : classes.scrim}
       data-placement={anchored ? 'anchored' : props.within ? 'within' : undefined}
       ref={(scrim: HTMLElement) => {
-        if (props.within && !anchored) {
-          // after layout (the scrim connected, its stage sized); again whenever the scrim (the stage's size) changes
-          requestAnimationFrame(() => centre(scrim));
-          observeResize(scrim, () => centre(scrim));
-        }
+        // after layout (the scrim connected, its stage sized); again whenever the scrim (the stage's size) changes
+        if (props.within && !anchored) requestAnimationFrame(() => centre(scrim));
+        observeResize(scrim, () => {
+          centre(scrim);
+          fit();
+        });
       }}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) props.onClose();
@@ -189,6 +220,7 @@ export function CommandMenu(props: CommandMenuProps) {
         data-msui-command-menu=""
         ref={(el: HTMLElement) => {
           menu = el;
+          observeResize(el, fit);
           // Anchored: under its button, with it (commands §5.1, popover §1), once it is in the document.
           if (!anchored) return;
           const scope = getScope()!;

@@ -265,15 +265,11 @@ defineStyles('commands/command-menu/sentence.module.css', `@layer msui.component
 }
 
 .msui-command-menu-sentence-below {
-  min-height: 0;
+  max-height: calc(var(--msui-menu-most) / 2);
   box-shadow: 0 -1px 0 var(--msui-line);
-  flex: 0 auto;
+  flex: none;
   position: relative;
   overflow-y: auto;
-
-  & > :first-child {
-    border-top: 0;
-  }
 
   &:empty {
     display: none;
@@ -281,8 +277,8 @@ defineStyles('commands/command-menu/sentence.module.css', `@layer msui.component
 }
 
 .msui-command-menu-sentence-form {
-  border-top: 1px solid var(--msui-line);
   padding: var(--msui-space-1) var(--msui-surface-pad);
+  padding-inline-start: calc(var(--msui-surface-pad) + var(--msui-icon-slot) + var(--msui-icon-gap));
 }
 
 .msui-command-menu-sentence-proposed {

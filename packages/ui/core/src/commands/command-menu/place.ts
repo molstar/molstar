@@ -62,3 +62,14 @@ export function placeWhenLaid(
   if (box) apply(box);
   else if (tries > 0) later(() => placeWhenLaid(read, apply, later, o, tries - 1));
 }
+
+/** The fewest rows the list keeps, whatever else the menu holds (then what is below it scrolls). */
+const FewestRows = 3;
+
+/**
+ * The most the list may be, px, so that its last row is whole (commands §5.1): as many rows as fit in what the menu may
+ * be (`most`) beside its other parts (`others`), and the list's own padding.
+ */
+export function listRoom(most: number, others: number, row: number, padding: number): number {
+  return Math.max(FewestRows, Math.floor((most - others - padding) / row)) * row + padding;
+}

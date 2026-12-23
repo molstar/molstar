@@ -70,10 +70,11 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
 
 .msui-command-menu-menu {
   --msui-icon-size: var(--msui-icon-sm);
+  --msui-menu-most: min(480px, 76vh, var(--msui-menu-room, 76vh), var(--msui-float-height, 76vh));
+  width: min(560px, 100%);
+  max-height: var(--msui-menu-most);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface);
-  width: min(560px, 100%);
-  max-height: min(480px, 76vh);
   box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
@@ -190,8 +191,9 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
 }
 
 .msui-command-menu-list {
-  flex: auto;
   min-height: 0;
+  max-height: var(--msui-menu-list, none);
+  flex: auto;
 
   &:has(.msui-command-menu-listContent:empty) {
     display: none;
@@ -234,6 +236,7 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
   cursor: default;
+  scroll-margin-block: var(--msui-space-1);
   align-items: center;
   display: grid;
 

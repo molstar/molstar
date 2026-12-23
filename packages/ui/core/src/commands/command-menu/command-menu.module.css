@@ -46,7 +46,9 @@
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
-  max-height: min(480px, 76vh);
+  /* no taller than where it is (`--msui-menu-room`; anchored: the window under or over its button) */
+  --msui-menu-most: min(480px, 76vh, var(--msui-menu-room, 76vh), var(--msui-float-height, 76vh));
+  max-height: var(--msui-menu-most);
   overflow: hidden;
   border-radius: var(--msui-radius-lg);
   /* A surface (not raised): its tokens and controls take the raised step and show on it. */
@@ -176,6 +178,8 @@
 .list {
   flex: 1 1 auto;
   min-height: 0;
+  /* ends at a row (written as the menu is laid out) */
+  max-height: var(--msui-menu-list, none);
 
   &:has(.listContent:empty) {
     display: none;
@@ -225,6 +229,8 @@
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
   cursor: default;
+  /* scrolled to, it keeps the list's padding, so no sliver of a row shows at the other end */
+  scroll-margin-block: var(--msui-space-1);
 
   &[aria-selected="true"] {
     background: var(--msui-control-hover);
