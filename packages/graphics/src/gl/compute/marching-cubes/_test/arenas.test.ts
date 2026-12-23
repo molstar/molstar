@@ -15,6 +15,7 @@ import {
   getAvailablePages,
   getIsosurfaceSize,
   growVertexArena,
+  hasVertexArenaRoom,
   isVertexArenaExhausted,
   expectVertexArenaSurfaces,
   getVertexArenas,
@@ -187,8 +188,18 @@ describe('vertex arenas', () => {
     const inTurn = await grownBy(async (compute) => {
       for (let i = 0; i < 20; ++i) await reserveVertexArenaPages(compute, size);
     });
+    // beside the surfaces of an arena
+    const beside = await grownBy((compute) => {
+      const [arena] = getVertexArenas(compute);
+      return Promise.all(
+        Array.from({ length: 20 }, () =>
+          reserveVertexArenaPages(compute, size, undefined, undefined, undefined, arena),
+        ),
+      );
+    });
     // its pages and its triangles once each
     expect(together.grown).toBe(2);
+    expect(beside.grown).toBe(2);
     expect(inTurn.grown).toBeGreaterThan(4);
     expect(together.arena.pageCount).toBeGreaterThanOrEqual(2000);
     expect(together.arena.triangleRanges.capacity).toBeGreaterThanOrEqual(20 * 600_000);
@@ -224,6 +235,36 @@ describe('vertex arenas', () => {
     expectVertexArenaSurfaces(compute, 20)();
     await Promise.all(Array.from({ length: 5 }, () => reserveVertexArenaPages(compute, size)));
     expect(arena.triangleRanges.capacity).toBeLessThan(10 * 900_000);
+  });
+
+  it('grows for the one reserving where the device has no memory for the announced ones too', async () => {
+    const size = { vertices: 100 * 2 ** LargePageShift, triangles: 600_000 };
+    const reserve = async (most: number) => {
+      const compute = fakeCompute();
+      const arena = await firstArena(compute);
+      const refused: string[] = [];
+      const create = (byteLength: number, label: string) => {
+        if (byteLength <= most) return fakeBuffer(byteLength);
+        refused.push(label);
+      };
+      compute.tryCreateBuffer = async (byteLength, label) => create(byteLength, label!);
+      compute.tryCreateBuffers = async (specs) => {
+        const made = specs.map((s) => create(s.byteLength, s.label!));
+        return made.every((b) => b) ? (made as StorageBuffer[]) : undefined;
+      };
+      const release = expectVertexArenaSurfaces(compute, 100);
+      const reservation = await reserveVertexArenaPages(compute, size);
+      release();
+      return { arena, reservation, refused, exhausted: isVertexArenaExhausted(compute) };
+    };
+    // room for one's pages (about 12 MB) and triangles (about 11 MB), not the others'
+    const { arena, reservation, refused, exhausted } = await reserve(40 * 1024 * 1024);
+    expect(refused).toContain('isosurface triangles');
+    expect(reservation.arena).toBe(arena);
+    expect(reservation.fits).toBe(true);
+    expect(exhausted).toBe(false);
+    // none for it alone
+    expect((await reserve(1024 * 1024)).exhausted).toBe(true);
   });
 
   it('makes no arena of large pages for small surfaces alone, none kept once they are gone', async () => {
@@ -470,6 +511,28 @@ describe('arena triangles', () => {
 });
 
 describe('batched extraction', () => {
+  it('tells an arena with the room for a surface, or that can grow to it, from a full one', async () => {
+    const compute = fakeCompute();
+    const reservation = await reserveVertexArenaPages(compute, { vertices: 1000, triangles: 1000 });
+    const { arena } = reservation;
+    const pageVertices = 2 ** arena.pageShift;
+    expect(hasVertexArenaRoom(compute, arena, 1000, 1000)).toBe(true);
+    // more than it has, not than it grows to
+    const free = getAvailablePages(arena);
+    expect(arena.pageCount).toBeLessThan(arena.maxPages);
+    expect(hasVertexArenaRoom(compute, arena, (free + 1) * pageVertices, 1000)).toBe(true);
+    expect(hasVertexArenaRoom(compute, arena, arena.maxPages * pageVertices, 1000)).toBe(false);
+    // the triangles a buffer's most
+    expect(hasVertexArenaRoom(compute, arena, 1000, compute.maxStorageBufferSize)).toBe(false);
+    // taken by others, and returned
+    arena.reserved += arena.maxPages;
+    expect(hasVertexArenaRoom(compute, arena, 1000, 1000)).toBe(false);
+    arena.reserved -= arena.maxPages;
+    expect(hasVertexArenaRoom(compute, arena, 1000, 1000)).toBe(true);
+    // of another context
+    expect(hasVertexArenaRoom(fakeCompute(), arena, 1000, 1000)).toBe(false);
+  });
+
   it("sizes the workgroups' bases for the dispatch as rounded to rows of 65535 workgroups", async () => {
     const compute = fakeCompute();
     const sizes = new Map<string, number>();

@@ -7,10 +7,19 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Color } from '@molstar/core/util/color';
 import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { BloomParams } from '@molstar/graphics/canvas3d/passes/bloom';
 import { getSignatureKey, type ObjectSignature, type PrecompileList } from '@molstar/graphics/gl/precompile';
+import { createRenderObject, getNextMaterialId, type GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
+import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
+import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
+import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
+import { SpheresBuilder } from '@molstar/graphics/geo/geometry/spheres/spheres-builder';
+import { Representation } from '@molstar/graphics/repr/representation';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { SpacefillParticlesRepresentationProvider } from '@molstar/graphics/repr/particles/representation/spacefill';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
@@ -285,6 +294,66 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
       expect(pending.isReady()).toBe(false);
       const skipped = stats.skippedDraws;
       const drawn = calls();
+      frame();
+      expect(stats.skippedDraws).toBe(skipped);
+      expect(calls()).toBe(drawn);
+      await pending.whenReady();
+      frame();
+      expect(stats.skippedDraws).toBe(skipped);
+      expect(calls()).toBeGreaterThan(drawn);
+    } finally {
+      plugin.dispose();
+    }
+  }, 120_000);
+
+  // a representation's objects replaced by others (a list switched from spheres to surfaces), nothing prepared while they
+  // were made: the last frame stays shown till the new ones can be drawn, not frames with neither
+  it('hold the frames after a commit that draws objects in place of others, skipping no draw', async () => {
+    const plugin = await createPlugin();
+    try {
+      const canvas = plugin.canvas3d!;
+      const { stats } = canvas.graphics;
+      const { pending } = canvas.graphics.resources;
+      let time = now();
+      const frame = () => {
+        canvas.requestDraw();
+        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+      };
+      const calls = () => Object.values(stats.calls).reduce((a, b) => a + b, 0);
+      const builder = SpheresBuilder.create(1, 1);
+      builder.add(0, 0, 0, 0);
+      const spheresProps = PD.getDefaultValues(Spheres.Params);
+      const spheres = createRenderObject(
+        'spheres',
+        Spheres.Utils.createValuesSimple(builder.getSpheres(), spheresProps, Color(0xff8800), 1),
+        Spheres.Utils.createRenderableState(spheresProps),
+        getNextMaterialId(),
+      );
+      const meshState = MeshBuilder.createState(16, 16);
+      addSphere(meshState, Vec3.zero(), 2, 1);
+      const meshProps = PD.getDefaultValues(Mesh.Params);
+      const mesh = createRenderObject(
+        'mesh',
+        Mesh.Utils.createValuesSimple(MeshBuilder.getMesh(meshState), meshProps, Color(0xff8800), 1),
+        Mesh.Utils.createRenderableState(meshProps),
+        getNextMaterialId(),
+      );
+      const repr = Representation.fromRenderObject('test', spheres);
+      let drawnObject: GraphicsRenderObject = spheres;
+      Object.defineProperty(repr, 'renderObjects', { get: () => [drawnObject] });
+      canvas.add(repr);
+      for (let i = 0; i < 3; ++i) {
+        frame();
+        await pending.whenReady();
+      }
+      // the commit's own hold alone, no warm-up in idle time
+      canvas.setAttribs({ warmUp: false });
+      const skipped = stats.skippedDraws;
+      const drawn = calls();
+      drawnObject = mesh;
+      canvas.add(repr);
+      frame();
+      expect(pending.isReady()).toBe(false);
       frame();
       expect(stats.skippedDraws).toBe(skipped);
       expect(calls()).toBe(drawn);

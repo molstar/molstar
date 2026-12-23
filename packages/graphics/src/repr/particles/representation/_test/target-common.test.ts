@@ -18,12 +18,18 @@ import { calculateTransformDataBoundingSphere } from '@molstar/graphics/gl/rende
 import { getObjectTransforms } from '@molstar/graphics/gl/transform-parts';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
+import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import {
   createTargetParticleTransform,
   getTargetCellSize,
+  isPosesGeometry,
   isTargetCulledOnGpu,
-  isTargetOccluderOff,
-} from '../target/common.js';
+} from '../target/particle-transform.js';
+import { isTargetOccluderOff } from '../target/common.js';
+import { targetGeometryPropsChanged } from '../target/geometry.js';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { ParticleTarget, ParticleTargetProps } from '@molstar/model/model/particles/particle-list';
+import { ParticleTargetStructureParams } from '../target/params.js';
 import {
   moveTransformData,
   type TransformData,
@@ -368,6 +374,48 @@ describe('createTargetParticleTransform', () => {
     }
   });
 
+  it('a texture mesh by poses: its bounds and positions those by matrices', () => {
+    const particles = createTestParticles();
+    const q = Quat.setAxisAngle(Quat(), Vec3.create(0, 0, 1), Math.PI / 3);
+    particles.rotations = new Float32Array([0, 0, 0, 1, ...q, 0, 0, 0, 1]);
+    const mesh = TextureMesh.createEmpty();
+    Sphere3D.copy(mesh.boundingSphere, sphereOffCenter);
+    mesh.vertexCount = 1;
+    mesh.meta.vertexData = {
+      vertices: new Float32Array([10, 21, 30, 1]),
+      normals: new Float32Array([1, 0, 0, 0]),
+    } as never;
+    const [byMatrices, byPoses] = [false, true].map((poses) => {
+      const transform = createTargetParticleTransform(
+        particles,
+        OrderedSet.ofBounds(0, 3),
+        sphereOffCenter,
+        100,
+        1000,
+        true,
+        undefined,
+        Vec3(),
+        poses,
+        poses && isPosesGeometry('texture-mesh'),
+      );
+      expect(getObjectTransforms(transform).kind).toBe(poses ? 'poses' : 'matrices');
+      const values = TextureMesh.Utils.createValuesSimple(mesh, {}, 0 as never, 1, transform);
+      const it = TextureMesh.Utils.createPositionIterator(mesh, transform);
+      const points: number[][] = [];
+      while (it.hasNext) {
+        const { position, normal } = it.move().location as { position: Vec3; normal: Vec3 };
+        points.push([...position, ...normal]);
+      }
+      return { sphere: values.boundingSphere.ref.value, points };
+    });
+    expect(byPoses.points.length).toBe(3);
+    for (let i = 0; i < 3; ++i) {
+      for (let k = 0; k < 6; ++k) expect(byPoses.points[i][k]).toBeCloseTo(byMatrices.points[i][k], 3);
+    }
+    expect(Vec3.distance(byPoses.sphere.center, byMatrices.sphere.center)).toBeLessThan(1e-3);
+    expect(byPoses.sphere.radius).toBeCloseTo(byMatrices.sphere.radius, 3);
+  });
+
   it("sizes a pack's target's cells by its particles' bounds, no pass over them", () => {
     // two targets as runs (a pack's), a radius each; positions spread, rotated
     const count = 40;
@@ -482,5 +530,25 @@ describe('createTargetParticleTransform', () => {
     );
     expect(data.instanceCellSize.ref.value).not.toBe(cellSize);
     expect(data.instanceGrid.ref.value.pending).toBeDefined();
+  });
+});
+
+describe('targetGeometryPropsChanged', () => {
+  // a structure target's props hold every type's params side by side: another type of the same values is another
+  // geometry (a surface kept on a type's change drew the one before)
+  it('is changed by a change of type alone', () => {
+    const target: ParticleTarget = {
+      kind: 'sites',
+      sites: { count: 1, positions: new Float32Array([0, 0, 0]), radii: new Float32Array([1]) },
+    };
+    const props = PD.getDefaultValues(ParticleTargetStructureParams);
+    const types = ['gaussian-surface', 'blob-surface', 'molecular-surface', 'spacefill'];
+    for (const from of types) {
+      for (const to of types) {
+        const a = { ...props, type: from } as unknown as ParticleTargetProps;
+        const b = { ...props, type: to } as unknown as ParticleTargetProps;
+        expect(targetGeometryPropsChanged(target, a, b, undefined), `${from} → ${to}`).toBe(from !== to);
+      }
+    }
   });
 });

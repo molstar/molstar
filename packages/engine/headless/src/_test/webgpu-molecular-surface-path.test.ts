@@ -5,18 +5,31 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { OrderedSet } from '@molstar/core/data/int';
+import { getBoundary } from '@molstar/core/math/geometry/boundary';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { openComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { createPackedAtomStore, type PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
+import {
+  getMolecularSurfaceComputeInput,
+  getPackedMolecularSurfaceComputeInput,
+} from '@molstar/graphics/repr/structure/visual/util/molecular-surface';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
+  createPositionMolecularSurfaceTextureMesh,
   getMolecularSurfaceGpuFallbackReason,
   MolecularSurfaceMeshParams,
 } from '@molstar/graphics/repr/structure/visual/molecular-surface-mesh';
 import type { Structure } from '@molstar/model/model/structure';
-import type { StorageBuffer } from '@molstar/graphics/gl/compute';
+import type { ComputeContext, StorageBuffer } from '@molstar/graphics/gl/compute';
 import { getVertexArenas, readArenaVertices } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** `count` carbon atoms in a ball at protein density (11 Å³ per atom), jittered off a grid, as PDB */
@@ -112,13 +125,9 @@ async function drawnCount(
   return { count, kind };
 }
 
-async function withPlugin(fn: (plugin: HeadlessPluginContext) => Promise<void>) {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: 16, height: 16 },
-    { backend: 'webgpu' },
-  );
+/** `own`: on a context of its own (`createWebGPUPlugin`) */
+async function withPlugin(fn: (plugin: HeadlessPluginContext) => Promise<void>, own = false) {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 }, { own });
   try {
     await plugin.init();
     await fn(plugin);
@@ -132,6 +141,99 @@ async function loadStructure(plugin: HeadlessPluginContext, lines: string[]) {
   const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
   const model = await plugin.builders.structure.createModel(trajectory);
   return plugin.builders.structure.createStructure(model);
+}
+
+/**
+ * Quantized atoms, negative values and origins of their own among them, `counts` of them by the radii of `tables`, and
+ * their surfaces on the GPU, alone and in a batch: gathered on the CPU, or packed and of a store or none
+ */
+function createPackedSets(plugin: HeadlessPluginContext, counts: readonly number[], tables: readonly Float32Array[]) {
+  type Source = PackedAtomStore | undefined | 'gathered';
+  type Surface = { vertexCount: number; center: Vec3; group: number };
+  const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
+  const scale = 0.01;
+  const sets = counts.map((count, s) => {
+    const radii = tables[s];
+    const n = Math.ceil(Math.cbrt(count));
+    const origin = Vec3.create(500 * s, -70, 3);
+    const data = new Int16Array(4 * count);
+    let sum = 0;
+    for (let i = 0; i < count; ++i) {
+      for (let d = 0; d < 3; ++d) {
+        data[4 * i + d] = Math.round((3 * ((Math.floor(i / n ** d) % n) - n / 2) + Math.sin(i * (d + 1))) / scale);
+      }
+      data[4 * i + 3] = i % radii.length;
+      sum += radii[i % radii.length];
+    }
+    const at = (d: number) => Float32Array.from({ length: count }, (_, i) => origin[d] + scale * data[4 * i + d]);
+    const id = Int32Array.from({ length: count }, (_, i) => i);
+    const position = { x: at(0), y: at(1), z: at(2), id, indices: OrderedSet.ofBounds(0, count) };
+    const max = radii.subarray(0, count).reduce((a, b) => Math.max(a, b), 0);
+    const atoms = { count, data, origin, scale, radii };
+    return { count, position, boundary: getBoundary(position), atoms, radii: { max, mean: sum / count } };
+  });
+  type Props = { probeRadius: number; resolution: number };
+  const create = ({ count, position, boundary, atoms, radii }: (typeof sets)[0], p: Props, source: Source) => {
+    const props = { ...PD.getDefaultValues(MolecularSurfaceMeshParams), ...p, tryUseGpu: true };
+    const { box, sphere } = boundary;
+    const radius = (i: number) => atoms.radii[i % atoms.radii.length];
+    const input =
+      source !== 'gathered'
+        ? getPackedMolecularSurfaceComputeInput(atoms, radii, p.probeRadius, box, props, source)
+        : getMolecularSurfaceComputeInput(position, radius, p.probeRadius, box, props);
+    return createPositionMolecularSurfaceTextureMesh(graphics, input, props, sphere, count, () => {
+      throw new Error('computed on the CPU');
+    })!;
+  };
+  const read = async (mesh: TextureMesh): Promise<Surface> => {
+    await mesh.arena.extracted;
+    const { vertexCount, vertices, groups } = (await mesh.arena.read(graphics.compute, mesh.vertexCount))!;
+    const center = Vec3();
+    let group = 0;
+    for (let i = 0; i < vertexCount; ++i) {
+      for (let k = 0; k < 3; ++k) center[k] += vertices[4 * i + k] / vertexCount;
+      // packed as group + 1
+      group += (groups[i * 4] * 65536 + groups[i * 4 + 1] * 256 + groups[i * 4 + 2] - 1) / vertexCount;
+    }
+    return { vertexCount, center, group };
+  };
+  return {
+    sets,
+    async alone(props: Props, getSource: (i: number) => Source) {
+      const all: Surface[] = [];
+      for (let i = 0; i < sets.length; ++i) all.push(await read(await create(sets[i], props, getSource(i))));
+      return all;
+    },
+    async batch(props: Props, getSource: (i: number) => Source) {
+      const scope = openComputeBatch(graphics.compute);
+      const all = sets.map((s, i) => create(s, props, getSource(i)));
+      scope.close();
+      return Promise.all((await Promise.all(all)).map(read));
+    },
+    expectSame(actual: readonly Surface[], expected: readonly Surface[], message = '', isEmptyAllowed = false) {
+      sets.forEach((s, i) => {
+        const { vertexCount, center, group } = expected[i];
+        const at = `${message} set ${i}`;
+        if (!isEmptyAllowed) expect(vertexCount, at).toBeGreaterThan(0);
+        if (vertexCount === 0) {
+          expect(actual[i].vertexCount, at).toBe(0);
+          return;
+        }
+        if (s.count === 1) {
+          // a sphere through points of its grid: the cells there cut or not by rounding, about the atom either way
+          expect(actual[i].vertexCount, at).toBeGreaterThan(0);
+          const atom = Vec3.create(s.position.x[0], s.position.y[0], s.position.z[0]);
+          expect(Vec3.distance(actual[i].center, atom), at).toBeLessThan(0.5);
+          expect(actual[i].group, at).toBe(0);
+          return;
+        }
+        expect(Math.abs(actual[i].vertexCount - vertexCount), at).toBeLessThanOrEqual(vertexCount * 0.005);
+        expect(Vec3.distance(actual[i].center, center), at).toBeLessThan(0.05);
+        if (!isEmptyAllowed) expect(group, at).toBeGreaterThan(s.count * 0.2);
+        expect(Math.abs(actual[i].group - group), at).toBeLessThan(s.count * 0.01);
+      });
+    },
+  };
 }
 
 describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () => {
@@ -172,12 +274,8 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
       const structure = await loadStructure(plugin, globulePdb(1500));
       const gpu = await drawnCount(plugin, structure, true, true);
       expect(gpu.kind).toBe('lines in the arena');
-      const cpu = await drawnCount(plugin, structure, false, true);
-      expect(cpu.kind).toBe('lines');
-      expect(cpu.count).toBeGreaterThan(0);
-      // the same field (to fp16 near the surface) and the same cells: the same lines but at ties
-      expect(Math.abs(gpu.count - cpu.count) / cpu.count).toBeLessThan(0.01);
-      // the GPU wireframe removed (`drawnCount`): its pages back in the arena, none of a surface left
+      // the GPU wireframe removed (`drawnCount`): its pages back in the arena, none of a surface left (before the CPU's: the
+      // arenas are released a while after their last surface)
       const graphics = plugin.canvas3d!.graphics;
       const arenas = getVertexArenas(graphics.compute!);
       expect(arenas.length).toBeGreaterThan(0);
@@ -186,8 +284,14 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
         expect(arena.reserved).toBe(0);
         expect(new Uint32Array(await arena.free.readAsync(0, 4))[0]).toBe(arena.pageCount);
       }
+      const cpu = await drawnCount(plugin, structure, false, true);
+      expect(cpu.kind).toBe('lines');
+      expect(cpu.count).toBeGreaterThan(0);
+      // the same field (to fp16 near the surface) and the same cells: the same lines but at ties
+      expect(Math.abs(gpu.count - cpu.count) / cpu.count).toBeLessThan(0.01);
       expect(graphics.takeErrors?.() ?? []).toEqual([]);
-    });
+      // a context of its own: the shared one's arenas may hold surfaces other tests left
+    }, true);
   });
 
   it('draws the wireframe of what the GPU field cannot compute from the CPU field', { tags: ['medium'] }, async () => {
@@ -264,6 +368,73 @@ describe.skipIf(!WebGPU.module)('molecular surfaces on WebGPU: CPU or GPU', () =
       }
       // the same field (to fp16 near the surface) and the same cells: the same triangles but at ties
       expect(Math.abs(counts.gpu - counts.cpu) / counts.cpu).toBeLessThan(0.01);
+    });
+  });
+
+  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', async () => {
+    await withPlugin(async (plugin) => {
+      const store = createPackedAtomStore();
+      const radii = Float32Array.of(1.2, 1.7, 2.4);
+      // radii of their own, as many as their types
+      const tables = [radii, radii, radii, Float32Array.of(2.1), Float32Array.of(1.5, 2)];
+      const { sets, alone, batch, expectSame } = createPackedSets(plugin, [200, 900, 1, 50, 3000], tables);
+      const props = { probeRadius: 1.4, resolution: 1 };
+      const uploads = vi.spyOn(store, 'get');
+      const expected = await alone(props, () => 'gathered');
+      expectSame(await alone(props, () => store), expected);
+      expectSame(await batch(props, () => store), expected);
+      // of both kinds in one batch
+      expectSame(await batch(props, (i) => (i % 2 === 0 ? store : 'gathered')), expected);
+      const results = uploads.mock.results.map((r) => r.value);
+      expect(results.length).toBeGreaterThan(sets.length);
+      expect([...new Set(results.flatMap((r) => r.starts))].sort((a, b) => a - b)).toEqual([0, 200, 1100, 1101, 1151]);
+      // with no store, or no room in it, uploaded for each field
+      expectSame(await alone(props, () => undefined), expected);
+      const full = { ...createPackedAtomStore(), get: vi.fn(() => undefined) };
+      expectSame(await batch(props, () => full), expected);
+      expect(full.get).toHaveBeenCalled();
+      store.dispose();
+    });
+  });
+
+  it('computes the field of a batch once, small units before and after large ones', async () => {
+    await withPlugin(async (plugin) => {
+      const counts = [1, 900, 1, 3000, 2, 200];
+      const { sets, batch } = createPackedSets(
+        plugin,
+        counts,
+        counts.map(() => Float32Array.of(1.2, 1.7)),
+      );
+      const passes = vi.spyOn(plugin.canvas3d!.graphics.compute!, 'beginComputePass');
+      for (const resolution of [1, 2]) {
+        passes.mockClear();
+        const all = await batch({ probeRadius: 1.4, resolution }, () => undefined);
+        expect(all).toHaveLength(sets.length);
+        const fields = passes.mock.calls.filter(([props]) => props?.label === 'molecular surface field');
+        expect(fields, `${resolution}`).toHaveLength(1);
+      }
+      passes.mockRestore();
+    });
+  });
+
+  it('reads packed atoms as those gathered at any probe and resolution: one, two, of many types', {
+    tags: ['medium'],
+  }, async () => {
+    await withPlugin(async (plugin) => {
+      const store = createPackedAtomStore();
+      const many = Float32Array.from({ length: 40 }, (_, t) => 1 + 0.03 * t);
+      const tables = [Float32Array.of(1.7), Float32Array.of(1.2, 2.4), Float32Array.of(1.2, 1.7, 2.4), many];
+      const { alone, batch, expectSame } = createPackedSets(plugin, [1, 2, 50, 400], tables);
+      for (const probeRadius of [0.2, 1.4, 4, 10]) {
+        for (const resolution of [0.4, 1, 3, 8]) {
+          const props = { probeRadius, resolution };
+          const expected = await alone(props, () => 'gathered');
+          const message = `probe ${probeRadius}, resolution ${resolution}`;
+          // a grid coarser than the atoms may miss a few
+          expectSame(await batch(props, () => store), expected, message, resolution >= 3);
+        }
+      }
+      store.dispose();
     });
   });
 

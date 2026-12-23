@@ -9,12 +9,14 @@ import { until } from '@molstar/test-harness/wait';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { Clip } from '@molstar/core/util/clip';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ValueCell } from '@molstar/core/util/value-cell';
 
 import { HiZPass } from '@molstar/graphics/canvas3d/passes/hi-z';
 import { createPrepareBuilder } from '@molstar/graphics/canvas3d/passes/pass-builder';
+import { setOccluderGrid } from '@molstar/graphics/gl/occluder-grid';
 import { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
@@ -93,14 +95,18 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     let time = now();
     const prepare = createPrepareBuilder(graphics, Renderer.create(graphics));
     /** the first level's texels with a depth (not the background's 0), the left and right halves' */
-    const primed = async (occluder: typeof grid | undefined, clip?: ReturnType<typeof clipOf>) => {
-      hiZ.setOccluder(occluder, clip);
+    const primed = async (
+      occluder: typeof grid | undefined,
+      clip?: ReturnType<typeof clipOf>,
+      range?: [near: number, far: number],
+    ) => {
+      hiZ.setOccluder(occluder, clip, range);
       for (let i = 0; i < 2; ++i) {
         canvas.commit(true);
         canvas.requestDraw();
         canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
         await graphics.resources.pending.whenReady();
-        hiZ.setOccluder(occluder, clip);
+        hiZ.setOccluder(occluder, clip, range);
         hiZ.plan(prepare, canvas.camera);
         hiZ.render(canvas.camera);
       }
@@ -129,6 +135,17 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     // the grid: every texel primed (its rays opaque within the grid)
     const whole = await primed(grid);
     expect(whole.left + whole.right).toBe(whole.all);
+    // drawn within a range of distances: before the grid or past it nothing hides, about it all does
+    const { position, target } = canvas.camera.state;
+    const distance = Vec3.distance(position, target);
+    const before = await primed(grid, undefined, [0, distance - 60]);
+    expect(before.left + before.right).toBe(drawn.left + drawn.right);
+    const past = await primed(grid, undefined, [distance + 60, Infinity]);
+    expect(past.left + past.right).toBe(drawn.left + drawn.right);
+    expect(await primed(grid, undefined, [distance - 20, distance + 20])).toEqual(whole);
+    // a range thinner than the march's step (half a cell): its own part of the density alone, not a step's
+    const slab = await primed(grid, undefined, [distance - 1, distance + 1]);
+    expect(slab.left + slab.right).toBe(drawn.left + drawn.right);
     // a plane through the camera's target clipping what is left of it (turned about z by 90°, its frame's y the
     // world's -x): the left half as drawn (a ray from the eye left of the target there all along)
     const at = Vec3.create(canvas.camera.state.target[0], 0, 0);
@@ -172,6 +189,44 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     expect(partial.left).toBeLessThan(whole.left);
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
     hiZ.dispose();
+  }, 60_000);
+
+  it('primes a frame by the distances the object of the grid is drawn at, not at all where nowhere whole', async () => {
+    const plugin = await sharedPlugin();
+    const canvas = plugin.canvas3d!;
+    const [object] = canvas.getRenderObjects();
+    const grid = {
+      min: Vec3.create(-200, -200, -50),
+      max: Vec3.create(200, 200, 50),
+      dimensions: [1, 1, 1] as [number, number, number],
+      density: new Float32Array(1).fill(1),
+    };
+    const { uLodRange, dLodFadeInstance } = object.values;
+    const [range, byInstance] = [Vec4.clone(uLodRange.ref.value as Vec4), dLodFadeInstance.ref.value];
+    const spy = vi.spyOn(HiZPass.prototype, 'setOccluder');
+    let time = now();
+    /** what the frame's pass holds with the object's `lod`: its grid, the distances */
+    const held = (lod: Vec4, instance: boolean) => {
+      ValueCell.update(uLodRange, lod);
+      ValueCell.update(dLodFadeInstance, instance);
+      spy.mockClear();
+      canvas.requestDraw();
+      canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+      const pass = spy.mock.contexts.at(-1) as unknown as { occluder: unknown; occluderRange: number[] };
+      return pass.occluder === grid ? [...pass.occluderRange] : undefined;
+    };
+    try {
+      setOccluderGrid(object.state, grid);
+      expect(held(Vec4.create(0, 0, 0, 0), true)).toEqual([0, Infinity]);
+      expect(held(Vec4.create(850, 1150, 50, 0), false)).toEqual([900, 1100]);
+      expect(held(Vec4.create(850, 1150, 50, 0), true)).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+      setOccluderGrid(object.state, undefined);
+      ValueCell.update(uLodRange, range);
+      ValueCell.update(dLodFadeInstance, byInstance);
+      await canvas.graphics.resources.pending.whenReady();
+    }
   }, 60_000);
 
   it('levels whose depth is the farthest of the pixels they cover, frame after frame', async () => {

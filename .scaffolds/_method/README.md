@@ -5,7 +5,7 @@ work folder and a design, and the checks every scaffold runs on itself. It is le
 fold-backs hold the evidence, a rule here keeps a one-line why. A scaffold adapts a template where its work differs, and
 says so in its loop.
 
-**Last collected**: 2026-12-12, `loop.md` at 3365 words; since then 0 fold-backs merged,
+**Last collected**: 2026-12-12, `loop.md` at 3365 words; since then 1 fold-back merged,
 0 defects found ([The method is collected](#the-method-is-collected)).
 
 The rules behind it are the principles package's ([`_core`](../principles/_core/README.md), the work-folder files in
@@ -23,6 +23,7 @@ The rules behind it are the principles package's ([`_core`](../principles/_core/
 | [state.md](state.md) | the current state only, rewritten in place, about a screen: where it stands, in progress, owners, next, blockers, verify | `execution/<work-id>/state.md` |
 | [findings.md](findings.md) | append-only: a row per merged lane and gate, the findings by kind | `execution/<work-id>/findings.md` |
 | [status.md](status.md) | optional, an instance's routing page: built and open now, edited in place | `status.md` |
+| [thread.md](thread.md) | work the author drives step by step in one session: the question, the tries summarized with their verdicts, the decisions with the author's words, mechanical work handed to lanes beside it, the measures, the close (the tests the commits reach, options across their range, one review, the records) | `execution/<work-id>/threads/<id>.md` |
 | [brief.md](brief.md) | one lane's whole instructions: model, base, numbered items with their proof, where, checks, report | `execution/<work-id>/briefs/<lane>.md` |
 | [fixes.md](fixes.md) | the fix phase's queue of small findings that need no design | `execution/<work-id>/fixes.md` |
 | none | the open questions for the next gate, each with a recommendation, a line each | `execution/<work-id>/gaps.md` |

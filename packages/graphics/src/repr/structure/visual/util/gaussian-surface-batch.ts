@@ -8,8 +8,12 @@ import { isTimingMode } from '@molstar/core/util/debug';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { ComputeContext } from '@molstar/graphics/gl/compute';
 import type { ComputeBatchRun } from '@molstar/graphics/gl/compute/batch';
+import type { PackedAtomsUnit } from '@molstar/graphics/gl/compute/packed-atoms-gather';
+import type { PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import {
   computeGaussianDensityBricks,
+  type GaussianDensityBrickAtoms,
+  type GaussianDensityPackedAtoms,
   type GaussianDensitySegment,
   getGaussianDensityReach,
 } from '@molstar/graphics/gl/compute/gaussian-density';
@@ -97,9 +101,9 @@ const BatchKey = {};
 type BatchEntry = BatchRequestEntry<GaussianSurfaceRequest, GaussianSurfaceOutcome>;
 const settle = settleBatchRequest<GaussianSurfaceRequest, GaussianSurfaceOutcome>;
 
-/** The parameters a batch's densities share: their grids' scale and the isolevel */
+/** The parameters a batch's densities share: their grids' scale and the isolevel, and how their atoms are read */
 function getParams({ density, smoothness }: GaussianSurfaceRequest) {
-  return `${density.resolution} ${density.radiusFactor} ${smoothness}`;
+  return `${density.resolution} ${density.radiusFactor} ${smoothness} ${'packed' in density.atoms}`;
 }
 
 /** A batch's densities: those of the same parameters stacked by as many as a batch holds, the others alone */
@@ -188,6 +192,60 @@ function chunkStacks(list: BatchEntry[]) {
 }
 
 /**
+ * The atoms of `densities` stacked, each grid's first cell at its `zs` (Å): packed ones to be read on the GPU, else
+ * copied (all of one kind, `getParams`)
+ */
+function stackAtoms(
+  densities: readonly GaussianDensityGridData[],
+  zs: readonly number[],
+  maxRadius: number,
+): GaussianDensityBrickAtoms | GaussianDensityPackedAtoms {
+  let count = 0;
+  for (const d of densities) count += d.count;
+  // quads placed as on a unit's own grid (`gd-accumulate`: by its box, not its resolution)
+  const getQuadScale = ({ dim, box }: GaussianDensityGridData) =>
+    [dim[0] / (box.max[0] - box.min[0]), dim[1] / (box.max[1] - box.min[1])] as const;
+
+  const units: PackedAtomsUnit[] = [];
+  const stores = new Set<PackedAtomStore | undefined>();
+  densities.forEach((d, k) => {
+    if (!('packed' in d.atoms)) return;
+    units.push({ atoms: d.atoms.packed, min: d.box.min, z: zs[k], quadScale: getQuadScale(d) });
+    stores.add(d.atoms.store);
+  });
+  if (units.length === densities.length) {
+    // of several lists: one binding reads one store
+    return { count, maxRadius, units, store: stores.size === 1 ? [...stores][0] : undefined };
+  }
+
+  const positions = new Float32Array(3 * count);
+  const quads = new Float32Array(2 * count);
+  const radii = new Float32Array(count);
+  const groups = new Float32Array(count);
+  let first = 0;
+  densities.forEach((d, k) => {
+    if ('packed' in d.atoms) throw new Error('expected atoms of one kind in a batch');
+    const { count: n, box } = d;
+    const p = d.atoms.positions;
+    const dz = zs[k];
+    const [qx, qy] = getQuadScale(d);
+    for (let i = 0; i < n; ++i) {
+      const x = p[3 * i] - box.min[0];
+      const y = p[3 * i + 1] - box.min[1];
+      positions[3 * (first + i)] = x;
+      positions[3 * (first + i) + 1] = y;
+      positions[3 * (first + i) + 2] = p[3 * i + 2] - box.min[2] + dz;
+      quads[2 * (first + i)] = x * qx;
+      quads[2 * (first + i) + 1] = y * qy;
+    }
+    radii.set(d.atoms.radii.subarray(0, n), first);
+    groups.set(d.atoms.groups.subarray(0, n), first);
+    first += n;
+  });
+  return { count, positions, quads, radii, groups, maxRadius };
+}
+
+/**
  * The densities of `chunk` as one: their atoms stacked along z (`getStack`: a unit's grid at its slab's first brick),
  * a segment each (its slab's bricks); their isosurfaces extracted together (`extractIsosurfaces`), each unit's record
  * read back with its counts (its bricks marked and kept: short ones extracted again alone). Where the bricks exceed a
@@ -201,37 +259,12 @@ async function computeStacked(chunk: Chunk) {
   const params = getParams(requests[0]);
   const B = IsosurfaceBrickSize;
   const { maxRadius, slabs, bx, by } = getStack(requests);
-  let total = 0;
-  for (const { density } of requests) total += density.count;
-  const positions = new Float32Array(3 * total);
-  const quads = new Float32Array(2 * total);
-  const radii = new Float32Array(total);
-  const groups = new Float32Array(total);
   const segments: GaussianDensitySegment[] = [];
   const origins: number[] = [];
-  let first = 0;
   let z = 0;
   for (let s = 0; s < requests.length; ++s) {
-    const { count: n, positions: p, box, dim } = requests[s].density;
-    // a unit's grid's first cell at its slab's first brick
-    const dz = z * B * resolution;
-    // its quads placed as on its own grid (`gd-accumulate`: by its box, not its resolution)
-    const qx = dim[0] / (box.max[0] - box.min[0]);
-    const qy = dim[1] / (box.max[1] - box.min[1]);
-    for (let i = 0; i < n; ++i) {
-      const x = p[3 * i] - box.min[0];
-      const y = p[3 * i + 1] - box.min[1];
-      positions[3 * (first + i)] = x;
-      positions[3 * (first + i) + 1] = y;
-      positions[3 * (first + i) + 2] = p[3 * i + 2] - box.min[2] + dz;
-      quads[2 * (first + i)] = x * qx;
-      quads[2 * (first + i) + 1] = y * qy;
-    }
-    radii.set(requests[s].density.radii.subarray(0, n), first);
-    groups.set(requests[s].density.groups.subarray(0, n), first);
     segments.push({ brickStart: z * bx * by, brickEnd: (z + slabs[s]) * bx * by, capacity: chunk.capacities[s] });
     origins.push(z);
-    first += n;
     z += slabs[s];
   }
   let capacity = 0;
@@ -243,7 +276,11 @@ async function computeStacked(chunk: Chunk) {
   try {
     bricks = computeGaussianDensityBricks(
       compute,
-      { count: total, positions, quads, radii, groups, maxRadius },
+      stackAtoms(
+        requests.map((r) => r.density),
+        origins.map((o) => o * B * resolution),
+        maxRadius,
+      ),
       { dim, resolution, smoothness, radiusFactor },
       segments,
       Math.max(1, capacity),

@@ -4,7 +4,9 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Sphere3D } from '@molstar/core/math/geometry';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -13,6 +15,7 @@ import { SpheresBuilder } from '@molstar/graphics/geo/geometry/spheres/spheres-b
 import { Color } from '@molstar/core/util/color';
 import { createObjectColor } from '@molstar/graphics/geo/geometry/color-data';
 import { createDataArray } from '../renderable/util.js';
+import type { LodLevelsValue } from '../../geo/geometry/lod-levels.js';
 import {
   createMergedValues,
   fillMergeRecord,
@@ -20,6 +23,7 @@ import {
   type MergeableValues,
   type MergedInstanceSource,
 } from '../renderable/merged.js';
+import { SegmentTexels } from '../renderable/schema.js';
 import { SegmentedArray } from '../segmented-array.js';
 
 /** `member`'s record filled with `values` as a source's member is (`getSourceRecordFillKeys`) */
@@ -134,6 +138,31 @@ describe('merged values of an instance source', () => {
     expect(merged.sync()).toBe(false);
   });
 
+  it('finds the member of the most levels once a sync, again after one its levels changed by', () => {
+    const levels = (n: number) =>
+      Object.assign(
+        Array.from({ length: n }, (_, j) => [j, j + 1, 1, 1, 1, 0]),
+        { pixelSize: 1 },
+      ) as unknown as LodLevelsValue;
+    const members = createMembers(3);
+    const set = (i: number, n: number) =>
+      ValueCell.update(members[i].lodLevels as ValueCell<LodLevelsValue>, levels(n));
+    [1, 3, 2].forEach((n, i) => set(i, n));
+    const merged = createMergedValues('spheres', members[0], members, true, false, createSource(64));
+    merged.sync();
+    expect(merged.levelsMember()).toBe(1);
+    // the members' levels not gone through again until the next sync
+    const { ref } = merged.lodLevels[2]!;
+    const read = vi.fn(() => ref);
+    Object.defineProperty(merged.lodLevels[2]!, 'ref', { get: read, configurable: true });
+    expect(merged.levelsMember()).toBe(1);
+    expect(read).not.toHaveBeenCalled();
+    Object.defineProperty(merged.lodLevels[2]!, 'ref', { value: ref, writable: true, configurable: true });
+    set(2, 4);
+    merged.sync();
+    expect(merged.levelsMember()).toBe(2);
+  });
+
   it('reads the members its source says it changed alone (takeMembers), their changes counted', () => {
     const members = createMembers(4);
     setCounts(members, [3, 0, 5, 2]);
@@ -163,6 +192,7 @@ describe('merged values of an instance source', () => {
     expect(merged.segments.instanceCounts).toEqual([4, 1, 5, 2]);
     expect(merged.values.instanceCount.ref.value).toBe(12);
     expect(Array.from(merged.memberChanges)).toEqual([seen[0] + 1, seen[1] + 1, seen[2], seen[3]]);
+    expect(merged.memberChangeCount).toBe(merged.memberChanges.reduce((n, c) => n + c, 0));
     // none: nothing read, no layout
     setCounts(members, [4, 1, 5, 7]);
     expect(merged.sync()).toBe(false);
@@ -386,6 +416,48 @@ describe('merged values of an instance source', () => {
     merged.sync();
     expect(texel(2)).toEqual(rgb(Color(0x00ff00)));
     for (const i of [0, 3]) expect(texel(i)).toEqual(rgb(colors[i]));
+  });
+
+  it("writes a member's segment row as its levels change, whatever else changed in the sync", () => {
+    const members = createMembers(4);
+    setCounts(members, [3, 1, 5, 2]);
+    // the levels' scales, in the member's row
+    const levels = (scale: number) => [[0, 10, 1, scale, 1]] as unknown as LodLevelsValue;
+    const setLevels = (i: number, scale: number) => ValueCell.update(members[i].lodLevels!, levels(scale));
+    members.forEach((_, i) => setLevels(i, 1));
+    const merged = createMergedValues('spheres', members[0], members, true, false, createSource(64));
+    merged.sync();
+    const { tSegment } = merged.values as unknown as { tSegment: ValueCell<{ array: Float32Array }> };
+    const row = (i: number) => tSegment.ref.value.array.subarray(i * SegmentTexels * 4, (i + 1) * SegmentTexels * 4);
+    const scaleOf = (i: number) => row(i)[4];
+    const synced = () => {
+      const { version } = tSegment.ref;
+      merged.sync();
+      // uploaded
+      expect(tSegment.ref.version).toBeGreaterThan(version);
+    };
+    expect(scaleOf(2)).toBe(1);
+    // alone
+    setLevels(2, 2);
+    synced();
+    expect(scaleOf(2)).toBe(2);
+    // as another member's geometry is replaced
+    setLevels(2, 3);
+    merged.replaceGeometry(1);
+    synced();
+    expect(scaleOf(2)).toBe(3);
+    // as another's instance count changes
+    setLevels(2, 4);
+    setCounts(members, [3, 1, 5, 3]);
+    synced();
+    expect(scaleOf(2)).toBe(4);
+    // as the member's own sphere changes, its row's too
+    setLevels(2, 5);
+    ValueCell.update(members[2].invariantBoundingSphere, Sphere3D.create(Vec3.create(1, 2, 3), 7));
+    synced();
+    expect(scaleOf(2)).toBe(5);
+    expect(Array.from(row(2).subarray(0, 4))).toEqual([1, 2, 3, 7]);
+    expect([0, 1, 3].map(scaleOf)).toEqual([1, 1, 1]);
   });
 
   it('without a source an instance count changed is a new layout, the geometry merged again', () => {

@@ -136,7 +136,7 @@ A store a geometry kind as a parameter, and targets other than spheres drawn by 
 
 TRANSFORM, MARKS, NOTE, DECIDE, OWNERS: none written; written after GATE 0.
 
-Re-evaluated 2026-12-12 against the host the needs were collected from (read as input, its state before it takes the
+Re-evaluated against the host the needs were collected from (read as input, its state before it takes the
 store's placement, the marked count and the helper's mode), proposed, not agreed:
 
 - **TRANSFORM's occluder is the lane's reason, not a provisional part.** A host whose unit is not the canvas's places
@@ -156,22 +156,22 @@ store's placement, the marked count and the helper's mode), proposed, not agreed
   frame view's viewport origin said; the headless camera's defaults. Candidates for the sources and a slice of their
   own, before or beside this one: the author's call.
 
-Re-planned 2026-12-12: the page store's update is deferred, both lanes, DECIDE and OWNERS (the author: "Ok to defer
+Re-planned: the page store's update is deferred, both lanes, DECIDE and OWNERS (the author: "Ok to defer
 page store update tweaks"); Stage 2 and questions 7's answer go with them, carried in `followups.md`. This work is
 TRANSFORM, MARKS and NOTE. NOTE also says how the helper's kept sphere extents (`getSphereExtents`,
 `includeExtents`) and its `'ritter'` mode stand together, after a test of the two.
 
-Re-planned 2026-12-12, correcting the line above: only OWNERS is deferred; DECIDE stays (the author: "I meant to
+Re-planned, correcting the line above: only OWNERS is deferred; DECIDE stays (the author: "I meant to
 defer only store state refactor tweaks but page store update seems important"). This work is TRANSFORM, MARKS, NOTE,
 then DECIDE in Stage 2, its table's rows the sequences a store's user relies on (a member's level moved, an id room
 reserved and grown, a page laid again from the same rows, a group of another opacity); question 7 stands.
 
-Re-planned 2026-12-12, proposed: TRANSFORM by the draft's 1b in place of its 1 (the placement a similarity folded
+Re-planned, proposed: TRANSFORM by the draft's 1b in place of its 1 (the placement a similarity folded
 into the composed poses, as an unpaged object's matrix is; `uObjectTransform` the transient transform alone). Its
 first item measures composing every page again on a placement's change. Questions 2 and 3 are then: 1b or 1; and a
 placement that is no similarity refused.
 
-Re-planned 2026-12-12, on the author's word ("the general nm to A scaling should be handled differently. There might
+Re-planned, on the author's word ("the general nm to A scaling should be handled differently. There might
 still specific object scaling. Changing transforms or probably more specifically poses will need a very fast path. Not
 sure to what extend the cullers are ready for it"); proposed, TRANSFORM not to start before it is agreed:
 
@@ -190,5 +190,5 @@ sure to what extend the cullers are ready for it"); proposed, TRANSFORM not to s
   cells, the instance grid, the occluder grid) listed with what each does on a moved pose (built again, refitted,
   padded). TRANSFORM's first item; its design follows the numbers.
 
-Re-planned 2026-12-12: parked before Gate 0 (the author: "No, just note these as concerns and targets"). Nothing of
+Re-planned: parked before Gate 0 (the author: "No, just note these as concerns and targets"). Nothing of
 this work is built now; the draft and the lines above stand as notes, the concerns and targets in `followups.md`.

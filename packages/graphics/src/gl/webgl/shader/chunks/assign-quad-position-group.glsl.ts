@@ -33,11 +33,10 @@ if (m == 0) {
 int vertexId = VertexID / 6;
 #if defined(dSegmented)
     // the member's stride at the level drawn (1 without levels, or drawn whole) from its first item
-    vec4 segmentStrides = aSegmentStride;
-    float segmentStride = uLodLevel == 0 ? segmentStrides.x : (uLodLevel == 1 ? segmentStrides.y : (uLodLevel == 2 ? segmentStrides.z : segmentStrides.w));
+    float levelStride = segmentStride(uLodLevel);
     vec4 segmentItem = aSegmentItem;
     int itemBase = int(segmentItem.x) * 65536 + int(segmentItem.y);
-    vertexId = itemBase + (vertexId - itemBase) * int(segmentStride);
+    vertexId = itemBase + (vertexId - itemBase) * int(levelStride);
 #else
     // at least 1: a draw before its uniforms are written draws every item
     vertexId *= int(max(1.0, uLodStride));

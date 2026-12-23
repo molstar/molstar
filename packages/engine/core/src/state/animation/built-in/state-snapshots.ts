@@ -39,6 +39,8 @@ async function setPartialSnapshot(
   if (entry.canvas3d?.props) {
     // with the listed effects' params: the static ones drop the values of the effects not built in
     const settings = normalizeCanvas3DProps(plugin.canvas3dEffects, entry.canvas3d.props);
+    // the stats display as it is: a tool of the device, not of the scene (set again it starts over)
+    settings.stats = undefined;
     if (entry.camera?.current || entry.camera?.focus) {
       // Avoid multiple camera transitions (creates ugly cases when camera in old and new snapshot is the same)
       settings.camera = undefined;

@@ -62,9 +62,10 @@ export interface StructHostOptions {
   readonly volumeStreamingServer?: string | null;
   /** v5's `pluginStateServer`: where `snapshot-id` reads (default v5's). */
   readonly stateServer?: string;
-  /** v5's `pixelScale`, `pickScale`, `transparency`, `resolutionMode`: the device settings for this run (over the kept ones, never kept). */
+  /** v5's `pixelScale`, `pickScale`, `pickPadding`, `transparency`, `resolutionMode`: the device settings for this run (over the kept ones, never kept). */
   readonly pixelScale?: number;
   readonly pickScale?: number;
+  readonly pickPadding?: number;
   readonly transparency?: 'blended' | 'wboit' | 'dpoit';
   readonly resolutionMode?: 'auto' | 'scaled' | 'native';
   /** The v6 viewers' `graphicsBackend` (5.x's `preferWebgl1`: `webgl1`), v5's `powerPreference`: the device's. */
@@ -134,6 +135,7 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
   const device: Record<string, unknown> = {};
   if (o.pixelScale !== undefined) device.pixelScale = o.pixelScale;
   if (o.pickScale !== undefined) device.pickScale = o.pickScale;
+  if (o.pickPadding !== undefined) device.pickPadding = o.pickPadding;
   if (o.transparency !== undefined) device.transparency = o.transparency;
   if (o.resolutionMode !== undefined) device.resolutionMode = o.resolutionMode;
   // the device's choice has no plain `webgl` (WebGL2, then WebGL1): the canvas host takes it as given

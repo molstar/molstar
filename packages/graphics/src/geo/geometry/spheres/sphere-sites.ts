@@ -25,6 +25,8 @@ export interface SphereSites {
   readonly scale: number;
   /** the spheres every `stride`-th of a whole's (a coarse read): their levels of detail from that stride (`getLodLevelsValue`'s `base`); 1 without */
   readonly stride?: number;
+  /** the dimension of their layout, the levels' strides and scales by it (`getDimensionStrides`); compact without */
+  readonly dimension?: number;
 }
 
 export namespace SphereSites {

@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Mesh } from '../mesh.js';
-import { MaxMeshLodLevels, getMeshFinestIndexCount, setMeshLodLevels } from '../mesh-levels.js';
+import { cutMeshLodLevels, MaxMeshLodLevels, getMeshFinestIndexCount, setMeshLodLevels } from '../mesh-levels.js';
 
 /** `quads` unit quads along x at height `z`, of group `group` */
 function strip(quads: number, z: number, group: number) {
@@ -77,10 +77,11 @@ describe("a mesh's levels of detail", () => {
   });
 
   it('keeps as many levels as the cullers have, and none where its buffers are set anew', () => {
-    const mesh = strip(8, 0, 0);
+    const mesh = strip(16, 0, 0);
+    // one more coarser level than the cullers have: the last one left out
     setMeshLodLevels(
       mesh,
-      [4, 3, 2, 1].map((quads, i) => ({ mesh: strip(quads, 0, 0), error: i + 1 })),
+      [12, 10, 8, 6, 4, 3, 2, 1].map((quads, i) => ({ mesh: strip(quads, 0, 0), error: i + 1 })),
     );
     expect(mesh.lodLevels.ref.value.length).toBe(MaxMeshLodLevels);
     const fresh = strip(1, 0, 0);
@@ -99,5 +100,49 @@ describe("a mesh's levels of detail", () => {
     expect(mesh.lodLevels.ref.value.length).toBe(2);
     setMeshLodLevels(mesh, []);
     expect(mesh.lodLevels.ref.value.length).toBe(0);
+  });
+
+  it('cuts the finer levels off as made from a coarser one, the finer ones stood for', () => {
+    const arrays = (m: Mesh) => ({
+      vertices: Array.from(m.vertexBuffer.ref.value.subarray(0, m.vertexCount * 3)),
+      normals: Array.from(m.normalBuffer.ref.value.subarray(0, m.vertexCount * 3)),
+      groups: Array.from(m.groupBuffer.ref.value.subarray(0, m.vertexCount)),
+      indices: Array.from(m.indexBuffer.ref.value.subarray(0, m.triangleCount * 3)),
+      levels: m.lodLevels.ref.value.map((l) => [...l]),
+      pixelSize: m.lodLevels.ref.value.pixelSize,
+      fade: m.lodLevels.ref.value.fade,
+    });
+    const errors = [1, 4, 6];
+    const surfaces = () => [strip(4, 0, 7), strip(2, 1, 8), strip(1, 2, 9), strip(1, 3, 10)];
+    const whole = () => {
+      const [finest, ...coarser] = surfaces();
+      return setMeshLodLevels(
+        finest,
+        coarser.map((mesh, j) => ({ mesh, error: errors[j], flat: j === 1 })),
+      );
+    };
+    for (const level of [1, 2]) {
+      const mesh = whole();
+      const sphere = Sphere3D.clone(mesh.boundingSphere);
+      expect(cutMeshLodLevels(mesh, level)).toBe(true);
+      const s = surfaces();
+      const made = setMeshLodLevels(
+        s[level],
+        s.slice(level + 1).map((m, j) => ({ mesh: m, error: errors[level + j], flat: level + j === 1 })),
+        undefined,
+        undefined,
+        errors.slice(0, level),
+        level === 2,
+      );
+      expect(arrays(mesh)).toEqual(arrays(made));
+      expect(Sphere3D.equals(mesh.boundingSphere, sphere)).toBe(true);
+    }
+    // no such level: nothing cut
+    const mesh = whole();
+    expect(cutMeshLodLevels(mesh, 4)).toBe(false);
+    expect(cutMeshLodLevels(mesh, 0)).toBe(false);
+    expect(cutMeshLodLevels(strip(1, 0, 0), 1)).toBe(false);
+    // the last level the one before's (no fewer triangles): not appended
+    expect(mesh.triangleCount).toBe(8 + 4 + 2);
   });
 });

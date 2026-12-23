@@ -11,8 +11,8 @@ import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { GlowLightParams, type GlowLightProps } from '@molstar/graphics/canvas3d/passes/glow-light';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const atom = (x: number) =>
@@ -26,12 +26,7 @@ type GlowLightValue = { name: 'off'; params: {} } | { name: 'on'; params: GlowLi
  * the glow light's value
  */
 async function setup(alpha: { emitter: number; receiver: number }) {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
   if (typeof ImageData === 'undefined') {
     vi.stubGlobal(

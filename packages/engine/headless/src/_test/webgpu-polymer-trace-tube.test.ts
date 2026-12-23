@@ -11,10 +11,11 @@ import { now } from '@molstar/core/util/now';
 import { describe, expect, it } from 'vitest';
 import { SortedArray } from '@molstar/core/data/int';
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
+import { ValueCell } from '@molstar/core/util/value-cell';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
-import { getTubeListLevels } from '@molstar/graphics/gl/quad-indices';
+import { getTubeListLevels, getTubeWidthScale } from '@molstar/graphics/gl/quad-indices';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import { type Structure, StructureElement, StructureProperties } from '@molstar/model/model/structure';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
@@ -162,7 +163,7 @@ const P53 = new Uint8Array(
 
 /**
  * A structure (`source`) with levels of detail by the distance: seen from where all of it is in list level `j`'s range
- * (each of `lists`, of the grids from `finest` on), the image is the trace drawn at that level's grid alone; and seen from among its chains
+ * (each of `lists`, of the grids from `finest` on), the image is the trace drawn at that level's grid alone (at its width scale); and seen from among its chains
  * (`mixed`), near ones are drawn finer than far ones
  */
 async function expectLevelsByDistance(
@@ -261,6 +262,23 @@ async function expectLevelsByDistance(
       seen.push(await image());
     }
     const mixedImage = mixed ? (look(within), await image()) : undefined;
+    // a level whose width scale is not 1 drawn alone at its grid and scale: the leveled object's members with that
+    // level's range from 0 on, the others' empty
+    const forced = new Map<number, number[]>();
+    for (const j of lists) {
+      if (getTubeWidthScale(TubeListLevels[j], TubeListLevels[0]) === 1) continue;
+      const kept = members.map((m) => m.values.lodLevels!.ref.value as LodLevelsValue);
+      for (const [k, m] of members.entries()) {
+        const value = Object.assign(
+          kept[k].map((l, i) => (i === j ? [0, Infinity, ...l.slice(2)] : [0, 0, ...l.slice(2)])),
+          { pixelSize: kept[k].pixelSize, ranges: kept[k].ranges, fade: 0 },
+        ) as unknown as LodLevelsValue;
+        ValueCell.update(m.values.lodLevels!, value);
+      }
+      look(Vec3.create(0, 0, radius + distances[j]));
+      forced.set(j, await image());
+      for (const [k, m] of members.entries()) ValueCell.update(m.values.lodLevels!, kept[k]);
+    }
     await remove(leveled.ref);
 
     // each against the trace at its grid, no levels by the distance
@@ -278,7 +296,10 @@ async function expectLevelsByDistance(
       }
       look(Vec3.create(0, 0, radius + distances[j]));
       const hand = await image();
-      expect(differing(seen[i], hand), `list level ${j}`).toBe(0);
+      // at its grid; a coarser grid's round profiles as wide as the finest's on average (its width scale): the grid
+      // drawn alone at that scale
+      expect(differing(seen[i], forced.get(j) ?? hand), `list level ${j}`).toBe(0);
+      if (forced.has(j)) expect(differing(forced.get(j)!, hand), `list level ${j}, scaled`).toBeGreaterThan(0);
     }
     if (mixedImage) {
       // from among the chains: neither the finest nor the coarsest grid for all

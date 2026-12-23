@@ -8,7 +8,8 @@
     "marking": "packages/graphics/_spec/marking.md",
     "text": "packages/graphics/_spec/text.md",
     "controls": "packages/graphics/_spec/controls.md",
-    "interaction": "packages/graphics/_spec/interaction.md"
+    "interaction": "packages/graphics/_spec/interaction.md",
+    "levels-of-detail": "packages/graphics/_spec/levels-of-detail.md"
   },
   "pending": []
 }

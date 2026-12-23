@@ -392,3 +392,94 @@ describe('ParticleTiles.getAutoCells', () => {
     expect(ParticleTiles.getAutoCells(ordered)).toBe(4);
   });
 });
+
+describe('ParticleTiles.orderByTiles', () => {
+  it('orders a list by tile in Morton order, a tile by target, as a pack written with tiles', () => {
+    const list = createList();
+    const { list: ordered, order } = ParticleTiles.orderByTiles(list, 4);
+    expect(ParticleTiles.orderByTiles(list, 4).list).toBe(ordered);
+    expect(ordered.count).toBe(Count);
+    // a permutation of the list's particles, each at its own position
+    expect(new Set(order).size).toBe(Count);
+    const a = Vec3();
+    const b = Vec3();
+    for (let k = 0; k < Count; ++k) {
+      GridPositions.get(list.coordinates, order[k], a);
+      GridPositions.get(ordered.coordinates, k, b);
+      expect(Vec3.distance(a, b)).toBeLessThan(1e-3);
+      expect(ParticleValues.get(ordered.targets, k)).toBe(ParticleValues.get(list.targets, order[k]));
+    }
+    // its directory: tiles covering the list in order, each a target's particles a run, its box holding its particles
+    const directory = ParticleTiles.getDirectory(ordered)!;
+    expect(directory.dimensions).toBe(4);
+    const { ranges, boxes } = directory;
+    let next = 0;
+    for (let t = 0; t < ranges.length / 3; ++t) {
+      const first = ranges[t * 3 + 1];
+      const count = ranges[t * 3 + 2];
+      expect(first).toBe(next);
+      next += count;
+      const seen = new Set<number>();
+      for (let k = first; k < first + count; ++k) {
+        const target = ParticleValues.get(ordered.targets, k);
+        if (k > first && target !== ParticleValues.get(ordered.targets, k - 1)) expect(seen.has(target)).toBe(false);
+        seen.add(target);
+        GridPositions.get(ordered.coordinates, k, b);
+        for (let c = 0; c < 3; ++c) {
+          expect(b[c]).toBeGreaterThanOrEqual(boxes[t * 6 + c]);
+          expect(b[c]).toBeLessThanOrEqual(boxes[t * 6 + 3 + c]);
+        }
+      }
+    }
+    expect(next).toBe(Count);
+    expect(ranges.length / 3).toBeGreaterThan(1);
+    // a tile set of its directory: no particle ordered again
+    const set = ParticleTiles.fromList(ordered, [4, 4, 4]);
+    expect(set.count).toBe(Count);
+  });
+
+  it("keeps the list's boundary on its copy, the tile set's sphere the list's", () => {
+    const list = createList();
+    expect(Particle.hasBoundary(list)).toBe(false);
+    const { list: ordered } = ParticleTiles.orderByTiles(list, 4);
+    // computed by the ordering where none was stored: the list's own, as a pass over it gives it
+    const sphere = Particle.getBoundary(ordered).sphere;
+    expect(Particle.getBoundary(list).sphere).toEqual(sphere);
+    const fresh = Particle.getBoundary({ ...createList(), _propertyData: Object.create(null) }).sphere;
+    expect(Vec3.distance(sphere.center, fresh.center)).toBeLessThan(1e-3);
+    expect(Math.abs(sphere.radius - fresh.radius)).toBeLessThan(1e-3);
+    // the tile set's sphere the list's, not its tiles' (larger)
+    const set = ParticleTiles.fromList(ordered, [4, 4, 4]);
+    expect(set.boundingSphere!.radius).toBeCloseTo(sphere.radius, 5);
+    const tiles = ParticleTiles.fromList({ ...createList(), _propertyData: Object.create(null) }, [4, 4, 4]);
+    expect(tiles.boundingSphere!.radius).toBeGreaterThan(sphere.radius);
+  });
+
+  it('puts a particle of no position (NaN) in the first cell, every particle once', () => {
+    const list = createList();
+    (list.coordinates as Float32Array)[7 * 3] = NaN;
+    (list.coordinates as Float32Array)[11 * 3 + 2] = NaN;
+    const { order } = ParticleTiles.orderByTiles(list, 4);
+    expect(new Set(order).size).toBe(Count);
+    const { ranges } = ParticleTiles.getDirectory(ParticleTiles.orderByTiles(list, 4).list)!;
+    let total = 0;
+    for (let t = 0; t < ranges.length / 3; ++t) total += ranges[t * 3 + 2];
+    expect(total).toBe(Count);
+  });
+
+  it("orders in a task alike, one run a list, its targets' measures kept", async () => {
+    const list = createList();
+    const measures = new Map([[1, { radius: 7, volume: 30 }]]);
+    ParticleTileCatalog.setTargetMeasures(list, measures);
+    const runtime = { shouldUpdate: true, isSynchronous: false, update: () => Promise.resolve() } as never;
+    const [a, b] = await Promise.all([
+      ParticleTiles.orderByTilesAsync(list, runtime, 4),
+      ParticleTiles.orderByTilesAsync(list, runtime, 4),
+    ]);
+    expect(b).toBe(a);
+    expect(ParticleTiles.orderByTiles(list, 4)).toBe(a);
+    expect(ParticleTileCatalog.getTargetMeasures(a.list)).toBe(measures);
+    const sync = ParticleTiles.orderByTiles(createList(), 4);
+    expect(Array.from(a.order)).toEqual(Array.from(sync.order));
+  });
+});

@@ -78,7 +78,8 @@ lane owns at a time>.
      host owns taken (<the undo stack, the keymap, the chrome, the animation loop>); minimal code, reuse before new
      helpers (§module-size); what is drawn against the data, each primitive inside its box on every backend; a changed
      test expectation explained against the design; a configured value drawn as set (§settings-as-set); no behaviour
-     change in a pure split.
+     change in a pure split; each path taken only past a limit, and each option's ends, forced by a test (as a thread's
+     Close, [thread.md](thread.md)).
    - **fix round**: one, by the lane or the orchestrator. The review's unverified items go with the confirmed ones, as
      "check and fix if real", each settled by a test; a design question becomes a drift note. Calls the orchestrator
      adds are listed in the re-review's prompt, each met or not with file:line: one nobody re-checks goes missing behind
@@ -88,7 +89,8 @@ lane owns at a time>.
      resolves. In order: the hot-file changes the lane asked for, applied; install; the checks on the merged tree (the
      scaffold's too), scoped to the changed packages, their consumers, the touched views' layout and the fidelity sweeps
      the work has, the wide run left to gates and the close (§tests-replace); the size rows read, not only their exit
-     (Measuring); the file-size baseline lowered where a file shrank; the design's mock deleted when its built view
+     (Measuring), the file-size check's among them: a file the lane takes past its limit split in the lane, or deferred
+     at the merge by the author's word and named in `fixes.md`; the file-size baseline lowered where a file shrank; the design's mock deleted when its built view
      lands; the lane's servers and tabs stopped, its worktree and branch removed.
    - **record**: the lane's row in `findings.md` ([findings.md](findings.md)), its drift, gaps and followups filed, its
      features rows moved to built, its checklist line ticked with the merge commit.
@@ -116,7 +118,9 @@ lane owns at a time>.
 - **What a person sees or does is done only when used.** Such an item closes by a walkthrough of <the work's examples>
   in a fresh tab of the built app, after its last change (<the moves: open, zoom, reset, hover, select, undo>; frame
   times, long tasks, memory, screenshots), its done-line naming the examples and moves. A fix is seen across the
-  examples and moves that showed its fault, never in one view. Why: a lag, a blink or a drift passes headless tests.
+  examples and moves that showed its fault, never in one view, and is reported to the author only once the served
+  bundle is checked as built after its commit. Why: a lag, a blink or a drift passes headless tests; a watcher may not
+  have rebuilt.
 - **Real boxes need the browser tier**: cut text, a sticky head, a part within its box, the focus in a frame, each a
   browser-tier case (two widths, both themes), since a headless DOM has no boxes. A story that shows a command's control
   has a smoke test running it through the real keymap.

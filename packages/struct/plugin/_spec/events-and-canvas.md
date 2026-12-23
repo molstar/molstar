@@ -188,14 +188,15 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   easing, trajectory: a reset Canvas3D asks for without a duration; the plugin's moves ease by
   `config.camera.transition`, Camera), manual reset, the trackball's other params, stereo's eyes (`stereoCamera`, while
   `stereo` is on), the interaction helper, the renderer's device items (`rendering`), the viewport, the XR pointer and
-  XR's scene (`xrView`). Every engine prop of the device side has a device setting that reaches it, every look prop is
-  read into the look and written back (`features/canvas/_test/device.test.ts`, a sweep: a new engine prop fails until
-  routed). The backend, power preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply
-  (it makes the canvas and runs the loop). One default is the device's own: the checkered transparent background is on
-  (the engine's is off), so a transparent look shows as checkers on the canvas (its element's style) while an image
-  exported keeps the transparency, no checkers in it; the person may turn them off on this device. Why: the page paints
-  the stage's color behind a transparent canvas, so without them transparency looked like the stage's color. Why not
-  forced on while transparent: the setting would then do nothing.
+  XR's scene (`xrView`); and the stats display (`stats`, for development: frame times and memory drawn on the canvas;
+  not in a session, set again it starts over). Every engine prop of the device side has a device setting that reaches
+  it, every look prop is read into the look and written back (`features/canvas/_test/device.test.ts`, a sweep: a new
+  engine prop fails until routed). The backend, power preference, XR, frame-rate cap and drawing while hidden are kept
+  for the viewer to apply (it makes the canvas and runs the loop). One default is the device's own: the checkered
+  transparent background is on (the engine's is off), so a transparent look shows as checkers on the canvas (its
+  element's style) while an image exported keeps the transparency, no checkers in it; the person may turn them off on
+  this device. Why: the page paints the stage's color behind a transparent canvas, so without them transparency looked
+  like the stage's color. Why not forced on while transparent: the setting would then do nothing.
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
   the `canvas.set` patch of edited values (`canvasLookPatch`); illumination's section is one param, the engine's group

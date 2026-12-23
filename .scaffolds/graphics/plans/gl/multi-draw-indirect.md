@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Current**: done: steps 1 to 3 done, step 4 dropped after measuring, step 5 nothing to do. Multi-draw indirect (MDI) stays where it is (GPU-culled records, behind the flag); what it
+- **Current**: done: steps 1 to 3 done, step 4 dropped after measuring, step 5 nothing to do. Multi-draw indirect (MDI) is not used any more (GPU-culled records were drawn by it behind the flag: no gain, a call a record now); what it
   would add needs a layout whose gain comes without it, so the steps below build that and measure MDI on top only at
   the end.
   - **Step 2 done, replaying unculled instead of culling on the GPU**: indirect draws in a bundle cost the GPU about
@@ -38,10 +38,10 @@
   on render pass encoders, not on bundle encoders; the spec proposal (gpuweb PR 2315) unmerged and not moving. No user
   has it. Shipped by default: `indirect-first-instance` and immediates (`setImmediates` on passes and bundles,
   `maxImmediateSize` 64, WGSL `immediate_address_space`).
-- **Used**: objects culled on the GPU draw their indirect records by one call per run of records
-  (`render-item.ts`, capability `multiDrawIndirect`), on render passes only, so their chunks are drawn directly.
-  Measured with the empty records left out: it adds about nothing (MG_1184 whole rotating 1.15 -> 1.28 ms, zoomed
-  2.58 -> 2.79; [sphere-compute-raster.md](sphere-compute-raster.md) step 8).
+- **Used before, not now**: objects culled on the GPU drew their indirect records by one call per run of records, on
+  render passes only. Measured with the empty records left out: it adds about nothing (MG_1184 whole rotating 1.15 ->
+  1.28 ms, zoomed 2.58 -> 2.79; [sphere-compute-raster.md](sphere-compute-raster.md) step 8); a call a record since
+  (`render-item.ts`).
 - **Where draws cost the CPU now** (WebGPU, rotating, the benchmark's Chrome with the flag; frame, submit, draw calls):
 
   | case                                                 | frame   | submit  | draws |

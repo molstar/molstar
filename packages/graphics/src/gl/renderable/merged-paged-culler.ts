@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ClassCount } from '../drawn-levels.js';
 import { UserTiming } from '@molstar/core/task/util/user-timing';
 import { ValueCell } from '@molstar/core/util';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
@@ -15,8 +16,16 @@ import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d
 import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import type { ComputeContext, ComputeKernel, StorageBuffer } from '../compute.js';
 import type { GraphicsResources } from '../context.js';
-import { MaxCullLevels, type OcclusionPyramid } from '../compute/cell-cull.js';
 import {
+  getIsoClassTriangles,
+  AutoItemClass,
+  getItemClassSizes,
+  IsoClasses,
+  MaxCullLevels,
+  type OcclusionPyramid,
+} from '../compute/cell-cull.js';
+import {
+  getBand,
   createPagedCuller,
   PagedCullArgsKernel,
   PagedCullArgsSchema,
@@ -25,18 +34,67 @@ import {
   type PagedCuller,
   type PagedCullSource,
   type PagedCullView,
-  PagedLevelRowFloats,
   PagedPerParticleMembers,
   PagedRecordWords,
 } from '../compute/paged-cull.js';
 import { IndirectRecordBytes, type MultiDrawBaseData } from '../render-item.js';
-import { getItemListPattern, type ItemIndexPattern } from '../quad-indices.js';
-import { type LodLevelsValue, LodView } from '../renderable.js';
-import { CulledPagedFlag, CulledSegmentVec4s, getCulledSegmentData } from '../culled-data.js';
+import { getGhostLevel, getItemListPattern, getPatternDrawCount, type ItemIndexPattern } from '../quad-indices.js';
+import {
+  getGhostLevels,
+  GhostFarLevel,
+  GhostNearLevel,
+  LevelSpreadMost,
+  type LodLevelsValue,
+  LodView,
+} from '../renderable.js';
+import { getLodLevelsBase } from '../lod-pixels.js';
+import {
+  getStageRowClass,
+  getStageRowObject,
+  isStageAnchor,
+  MemberCountMask,
+  MemberInfo,
+  PagedMemberRowWords,
+  PagedStageRowWords,
+  StageByMask,
+  StageByShift,
+  StageClassMask,
+  StageClassShift,
+  StageFlags,
+  StageObject,
+  StoreClasses,
+} from '../compute/paged-stages.js';
+import {
+  createStageMaking,
+  getPredictedRadius,
+  getStoreStageRows,
+  isSameRowScale,
+  PagedStageTimes,
+  setStageRowsMade,
+  type StageRowsPart,
+  type StoreStageRows,
+} from './paged-stage-rows.js';
+import {
+  CulledPagedFlag,
+  type CulledSegmentViews,
+  CulledSegmentVec4s,
+  getCulledSegmentData,
+  getCulledSegmentViews,
+  writeCulledSegmentRow,
+} from '../culled-data.js';
 import { ClipStorageVec4s, getCullClipCount, getInstanceClipCount, packStorageClipObjects } from '../clip-storage.js';
 import type { DataArray } from './util.js';
 import type { CulledValues, Merged, MergedInstanceSource, MergeRecord } from './merged.js';
-import { isRasterSize, type MergedCuller, type MergedRasterInput, type MergedRasterParams } from './merged-culler.js';
+import {
+  isRasterSize,
+  mayReachLevel,
+  type MergedCuller,
+  MergedCullerLimits,
+  getLeastChunks,
+  getLeastChunksOfSlots,
+  type MergedRasterInput,
+  type MergedRasterParams,
+} from './merged-culler.js';
 
 // The culler of a merged object of a page store (`MergedInstanceSource.paged`): its instances'
 // poses composed on the GPU as their pages are written, culled each frame into regions of their store indices by
@@ -47,8 +105,12 @@ import { isRasterSize, type MergedCuller, type MergedRasterInput, type MergedRas
 // the raster's (the levels' again, with its split), the ghost's. Nothing of the instances on the CPU: a view of its
 // own culled on the GPU too (`Renderable.prepareCullView`), into the same buffers (the next frame's view culled again).
 
-/** How often a store's objects asked for a view's cull, and how often one ran (a view of several objects once): for tests */
-export const PagedShareCounts = { asked: 0, culled: 0 };
+/**
+ * How often a store's objects asked for a view's cull, how often one ran (a view of several objects once), how often
+ * the stage rows were made (a member's levels changed, not a page written) and how often their stages' made flags
+ * were written (a stage made or let go), and the stages the rows last made draw by class: for tests
+ */
+export const PagedShareCounts = { asked: 0, culled: 0, rows: 0, made: 0, classed: 0 };
 
 /** a moving view's draws told to a source's owner this often at most (`MergedInstanceSource.paged.wants`) */
 const PagedWantsMs = 200;
@@ -56,36 +118,47 @@ const EmptyInt = new Int32Array(0);
 const EmptyUint = new Uint32Array(0);
 
 /**
- * a template's spacing in CSS pixels below which a copy draws it at a coarse level (a level coarser each halving: its
- * sample's spacing twice its level's before), `PagedCullView.coarse`
+ * the pixels a template's coarse level may be off by where it is drawn, its spacing (a level coarser each halving: its
+ * sample's spacing twice its level's before, each from its own distance), `PagedCullView.coarse`
  */
 export const PagedCoarsePixels = 4;
 
 /** A store's object's part of the cull it shares (`PagedShare`) */
-interface SharePart {
-  /** by member its reach, below 0 where the member is another object's */
-  readonly reaches: ArrayLike<number>;
+interface SharePart extends StageRowsPart {
+  /** its members' stages at most (its lists') */
   levelCount: number;
-  /** its levels by an instance's nearest point (`PagedCullView.levelNearest`) */
-  nearest: boolean;
   /** its last dispatch asked for the raster's split */
   raster: boolean;
   front: Uint32Array | undefined;
-  rasterRows: Float32Array | undefined;
   readonly dataVersion: () => number;
-  /** its levels' least distances and ends for `lod` (four each, from `o`) */
-  readonly fillRanges: (lod: LodView, out: Float32Array, o: number) => void;
+  /** advanced where a member's levels or padding may have changed (`Merged.memberChanges`), not by a page written */
+  readonly levelsVersion: () => number;
   /** its records of the cull another part ran (`view`: the cull's, `PagedShare.view`) */
   readonly refresh: () => void;
   /** the cull (`PagedShare.generation`) whose second phase it asked for */
   secondDone: number;
+  /** its records predicted again by the stage rows as they are now, for its last dispatch's view (none: none) */
+  readonly predictAgain: () => void;
+  /** when it last predicted its records (`performance.now()`): its stages let go only while it predicts */
+  predictedAt: number;
+}
+
+/**
+ * A page store object's stages' geometry made and freed by its host (`StageMaking`), by its source's `paged`. Why a
+ * map: the hooks are a host's for the store's objects, set beside their sources; none (every host as yet), a stage is
+ * made at once and never let go (nothing to free)
+ */
+const stageHooks = new WeakMap<object, Pick<StageRowsPart, 'make' | 'free'>>();
+export function setPagedStageHooks(paged: object, hooks: Pick<StageRowsPart, 'make' | 'free'> | undefined) {
+  if (hooks) stageHooks.set(paged, hooks);
+  else stageHooks.delete(paged);
 }
 
 /**
  * The cull the objects of a page store share (`MergedInstanceSource.paged.shared`; an object of a store of one a
- * share of its own): one culler, the store's changes synced once, its regions of one shape (the most levels of the
- * objects, the raster's and the ghost's where any asked), a member's level ranges its object's (a row a member), the
- * poses' front and the raster rows a member's object's. A view is culled once: the first object's dispatch culls, the
+ * share of its own): one culler, the store's changes synced once, its regions of one shape (the most stages of a
+ * member, the raster's and the ghost's where any asked), a member's stages its rows' (`getStoreStageRows`), the
+ * poses' front a member's object's. A view is culled once: the first object's dispatch culls, the
  * others' find it culled and write their records; a cull that replaces one other objects wrote records of (a shape
  * or a split another asked for after) has them written again. Why: the poses (32 B a particle) and a cull a frame
  * were an object's each (particle-store.md §2)
@@ -93,8 +166,22 @@ interface SharePart {
 interface PagedShare {
   readonly culler: PagedCuller;
   readonly parts: SharePart[];
-  /** the regions' shape: the levels (0 none), the raster's and the ghost's (kept once asked) */
+  /** the regions' shape: the stages a member (0 none), the raster's and the ghost's (kept once asked) */
   levels: number;
+  /** per member and stage the distances its instances may be at it for the last cull (`StoreStageRows.ranges`) */
+  stageRanges: Float32Array;
+  /** a stage row has a band taken by each part's distance (`StageByShift`): its objects' draws with `dLevelBand` */
+  levelBand: boolean;
+  /** per member its stages' largest corrected reach (`StoreStageRows.reaches`): the records predicted by it */
+  stageReaches: Float32Array;
+  /** per member and stage the distances its instances are at it, made or not (`StoreStageRows.mapped`): its wants */
+  mappedRanges: Float32Array;
+  /** stage `j` of member `m` wanted (`StageMaking.want`): its instances may be at it, the nearest at `distance` */
+  want: (m: number, j: number, distance: number) => void;
+  /** the stage rows as last written: a stage's object (`getStageRowObject`) the one whose record draws it */
+  rows: StoreStageRows | undefined;
+  /** advanced where a stage's object changed: the objects' records laid out again */
+  objectsVersion: number;
   raster: boolean;
   ghost: boolean;
   shapeVersion: number;
@@ -106,9 +193,16 @@ interface PagedShare {
   pending: boolean;
   sync: (source: PagedCullSource, changes: PagedCullChanges, reaches: ArrayLike<number>) => void;
   setShape: () => void;
-  setFront: (part: SharePart, front: Uint32Array) => void;
-  setRasterRows: (part: SharePart, rows: Float32Array) => void;
+  /** `range`: the words of `front` that changed alone (its layout the same), else all of it */
+  setFront: (part: SharePart, front: Uint32Array, range?: readonly [number, number]) => void;
   setRaster: (part: SharePart, raster: boolean) => void;
+  /**
+   * the base of the copies' coarse levels (`getLodLevelsBase`, `PagedCullView.coarse`): one for the share, its sphere
+   * members' pixel size's, whatever the object dispatching. Why one: the objects' dispatches cull one view
+   */
+  coarseBase: number;
+  /** the members' stage rows for `lod` (`stageRanges` with them) */
+  writeStageRows: (lod: LodView) => void;
   /** culls `view` (the part's: the share's shape and ranges where it is of several) unless it stands */
   cull: (
     part: SharePart,
@@ -123,6 +217,24 @@ interface PagedShare {
 
 const shares = new WeakMap<object, PagedShare>();
 
+const sameArrays = (a: Uint32Array, b: Uint32Array) => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; ++i) if (a[i] !== b[i]) return false;
+  return true;
+};
+const sameRows = (a: StoreStageRows, b: StoreStageRows) =>
+  sameArrays(a.members, b.members) && sameArrays(a.stages, b.stages);
+/** the same objects and classes a stage (`StageClassShift`): the records' layout the same */
+const sameObjects = (a: StoreStageRows, b: StoreStageRows) => {
+  if (a.stages.length !== b.stages.length || !sameArrays(a.members, b.members)) return false;
+  const classBits = StageClassMask << StageClassShift;
+  for (let o = 0; o < a.stages.length; o += PagedStageRowWords) {
+    if (a.stages[o + StageObject] !== b.stages[o + StageObject]) return false;
+    if ((a.stages[o + StageFlags] & classBits) !== (b.stages[o + StageFlags] & classBits)) return false;
+  }
+  return true;
+};
+
 function createPagedShare(
   compute: ComputeContext,
   resources: GraphicsResources,
@@ -130,15 +242,23 @@ function createPagedShare(
 ): PagedShare {
   const culler = createPagedCuller(compute, resources);
   const parts: SharePart[] = [];
+  /** the stages made by wants (`levels-of-detail.md` §1), the anchors always */
+  const making = createStageMaking();
   let storeVersion = 0;
+  /** advanced where the store's members changed (a member given, the pool grown): their reaches */
+  let membersVersion = 0;
   let rowsVersion = 0;
-  let levelRows: Float32Array | undefined;
+  /** the stage rows as last written, and what they were of */
+  let stageRows: StoreStageRows | undefined;
+  let stageKey = '';
+  /** the view's scales the rows were written by (`isSameRowScale`) */
+  let stageDepthScale = NaN;
+  let stagePixelSize = NaN;
   let lastGhost = false;
   let secondResult: boolean | undefined;
   let firstEnded = true;
-  const key = new Float64Array(6 * 4 + 4 + 16 + 20).fill(NaN);
+  const key = new Float64Array(6 * 4 + 4 + 16 + 21).fill(NaN);
   const next = new Float64Array(key.length);
-  const ranges = new Float32Array(8);
   /** the part member `m` is of */
   const ownerOf = (m: number) => {
     for (const p of parts) if (p.reaches[m] >= 0) return p;
@@ -150,9 +270,9 @@ function createPagedShare(
     return n;
   };
   /** the front and the raster rows: a part's own, or of several a member's object's */
-  function writeFront() {
+  function writeFront(range?: readonly [number, number]) {
     if (parts.length === 1) {
-      if (parts[0].front) culler.setPosesFront(parts[0].front);
+      if (parts[0].front) culler.setPosesFront(parts[0].front, range);
       return;
     }
     let size = 0;
@@ -174,55 +294,103 @@ function createPagedShare(
     }
     culler.setPosesFront(front);
   }
-  function writeRasterRows() {
-    if (parts.length === 1) {
-      if (parts[0].rasterRows) culler.setRasterRows(parts[0].rasterRows);
+  /** the share's coarse base: its first sphere member's levels' (of a pixel size, not ranges), the default without */
+  function getShareCoarseBase() {
+    for (const p of parts) {
+      for (let m = 0; m < p.reaches.length; ++m) {
+        if (!(p.reaches[m] >= 0)) continue;
+        const l = p.levelsOf(m);
+        if (l && l.length > 0 && !l.ranges && (l.pixelSize ?? 0) > 0) return getLodLevelsBase(l);
+      }
+    }
+    return getLodLevelsBase(undefined);
+  }
+  /** whether any object frees its stages' geometry (`SharePart.free`), else a stage made stays */
+  let freeing = false;
+  /**
+   * the members' stage rows (`getStoreStageRows`: a member's ranges by `lod`), made
+   * again where a member's levels, its raster's split, the regions' shape or the view's scales changed; not where a
+   * page was written (streaming)
+   */
+  function writeStageRows(lod: LodView) {
+    freeing = parts.some((p) => !!p.free);
+    let key = `${membersVersion},${parts.length},${share.levels}`;
+    // a part's classes too (none while its copies have layers of their own): the rows' class bits
+    for (const p of parts) key += `;${p.levelsVersion()},${p.raster ? 1 : 0},${p.classSizes?.join(' ') ?? ''}`;
+    if (
+      key === stageKey &&
+      stageRows &&
+      isSameRowScale(stageDepthScale, lod.depthScale) &&
+      isSameRowScale(stagePixelSize, lod.pixelSize)
+    ) {
+      writeMade(stageRows);
       return;
     }
-    const n = memberCount();
-    const rows = new Float32Array(Math.max(1, n) * 4);
-    for (let m = 0; m < n; ++m) {
-      const owner = ownerOf(m);
-      // a member of an object the raster does not draw: none of its instances the raster's
-      const from = owner?.raster ? owner.rasterRows : undefined;
-      if (from && from.length >= m * 4 + 4) rows.set(from.subarray(m * 4, m * 4 + 4), m * 4);
-    }
-    culler.setRasterRows(rows);
+    stageKey = key;
+    stageDepthScale = lod.depthScale;
+    stagePixelSize = lod.pixelSize;
+    madeVersion = making.version;
+    share.coarseBase = getShareCoarseBase();
+    PagedShareCounts.rows += 1;
+    const rows = getStoreStageRows(parts, memberCount(), share.levels, lod, making.isMade);
+    PagedShareCounts.classed = countClassedStages(rows.stages);
+    const before = stageRows;
+    stageRows = rows;
+    share.stageRanges = rows.ranges;
+    share.levelBand = hasStageBy(rows.stages);
+    share.mappedRanges = rows.mapped;
+    share.stageReaches = rows.reaches;
+    share.rows = rows;
+    if (!before || !sameObjects(before, rows)) share.objectsVersion += 1;
+    if (before && sameRows(before, rows)) return;
+    culler.setStageRows(rows);
     rowsVersion += 1;
   }
-  /** a member's level ranges its object's for `lod` */
-  function writeLevelRows(lod: LodView) {
-    if (parts.length === 1) {
-      if (levelRows) culler.setLevelRows(undefined);
-      levelRows = undefined;
-      return;
-    }
-    const n = memberCount();
-    const rows = new Float32Array(n * PagedLevelRowFloats);
-    const of = new Map<SharePart, Float32Array>();
-    for (const p of parts) {
-      const row = new Float32Array(PagedLevelRowFloats);
-      p.fillRanges(lod, ranges, 0);
-      row.set(ranges);
-      row[8] = p.levelCount;
-      row[9] = p.nearest ? 1 : 0;
-      of.set(p, row);
-    }
-    for (let m = 0; m < n; ++m) {
-      const owner = ownerOf(m);
-      if (owner) rows.set(of.get(owner)!, m * PagedLevelRowFloats);
-    }
-    let same = levelRows?.length === rows.length;
-    for (let i = 0; same && i < rows.length; ++i) same = rows[i] === levelRows![i];
-    if (same) return;
-    levelRows = rows;
-    culler.setLevelRows(rows);
+  /** the part that draws stage `j` of member `m` (its stage row's object) */
+  const stagePart = (m: number, j: number) =>
+    stageRows && m < stageRows.members.length / PagedMemberRowWords
+      ? parts[getStageRowObject(stageRows, m, j)]
+      : undefined;
+  const makeStage = (m: number, j: number) => stagePart(m, j)?.make?.(m, j) ?? true;
+  /**
+   * stage `j` of member `m` let go (its geometry freed) where its object frees geometry and predicted its records
+   * within the cooldown. Why: its wants are its object's predictions; an object not dispatched (another's view moving,
+   * its own still) wants nothing, and its stages would go to their anchor
+   */
+  function letGoStage(m: number, j: number, time: number) {
+    const p = stagePart(m, j);
+    if (!p?.free || time - p.predictedAt > PagedStageTimes.letGoCooldownMs) return false;
+    p.free(m, j);
+    return true;
+  }
+  /** the stages made as the rows have them (`StageMaking.version`) */
+  let madeVersion = -1;
+  /** a stage made or let go: the rows' flags and ranges written again, not the rows made again */
+  function writeMade(rows: StoreStageRows) {
+    if (madeVersion === making.version) return;
+    madeVersion = making.version;
+    PagedShareCounts.made += 1;
+    if (!setStageRowsMade(rows, making.isMade)) return;
+    culler.setStageRows(rows);
     rowsVersion += 1;
   }
   const share: PagedShare = {
     culler,
     parts,
     levels: 0,
+    coarseBase: getLodLevelsBase(undefined),
+    stageRanges: new Float32Array(0),
+    levelBand: false,
+    stageReaches: new Float32Array(0),
+    mappedRanges: new Float32Array(0),
+    want(m, j, distance) {
+      // the anchor always made: not wanted, not counted; nor one made where none is let go (its wants only keep it)
+      if (!freeing && making.isMade(m, j)) return;
+      if (stageRows && isStageAnchor(stageRows, m, j)) return;
+      making.want(m, j, distance);
+    },
+    rows: undefined,
+    objectsVersion: 0,
     raster: false,
     ghost: false,
     shapeVersion: 0,
@@ -242,11 +410,9 @@ function createPagedShare(
         (taken.members?.size ?? 0) > 0
       ) {
         storeVersion += 1;
-        // a member another object's now: the front's and the rows' of its
-        if (parts.length > 1) {
-          writeFront();
-          writeRasterRows();
-        }
+        if (taken.grown || (taken.members?.size ?? 0) > 0) membersVersion += 1;
+        // a member another object's now: the front's of its (its stage rows by `membersVersion`)
+        if (parts.length > 1) writeFront();
       }
     },
     setShape() {
@@ -256,38 +422,46 @@ function createPagedShare(
       share.levels = levels;
       share.shapeVersion += 1;
     },
-    setFront(part, front) {
+    setFront(part, front, range) {
       part.front = front;
-      writeFront();
+      writeFront(range);
     },
-    setRasterRows(part, rows) {
-      part.rasterRows = rows;
-      writeRasterRows();
-    },
+    writeStageRows,
     setRaster(part, raster) {
       if (raster && !share.raster) {
         share.raster = true;
         share.shapeVersion += 1;
       }
-      if (part.raster === raster) return;
       part.raster = raster;
-      if (parts.length > 1) writeRasterRows();
     },
     cull(part, own, pyramid, lod, shared) {
       const several = parts.length > 1;
       PagedShareCounts.asked += 1;
-      writeLevelRows(lod);
-      // of several objects: the share's shape, a member's ranges its row's, the split and the ghost the view's
+      // the stages wanted by the records predicted made, those wanted no more let go (a view culled: a still one's
+      // stages stand); a stage's object makes its geometry (`make`), drawn by its stand-in until then
+      const rowsBefore = rowsVersion;
+      const time = performance.now();
+      making.update(time, makeStage, freeing ? (m, j) => letGoStage(m, j, time) : false);
+      // a member's stages its rows' (its ranges by the view's scales)
+      writeStageRows(lod);
+      // other stages made: every object's records predicted again by them (a copy at a stage now made, or now let go,
+      // in another region), this one's too
+      if (rowsVersion !== rowsBefore) for (const p of parts) p.predictAgain();
+      const coarse = own.coarse && { ...own.coarse, base: share.coarseBase };
+      // the class regions: an object's each where any object draws by class (`StageClassShift`)
+      const classObjects = parts.some((p) => (p.classSizes?.length ?? 0) > 0) ? parts.length : 0;
+      // of several objects: the share's shape, the split and the ghost the view's
       const view: PagedCullView = several
         ? {
             ...own,
+            coarse,
             levelCount: share.levels,
-            levelNearest: false,
             rasterRegions: share.raster,
             raster: share.raster ? shared?.raster : undefined,
             ghost: shared ? shared.ghost && share.ghost : lastGhost,
+            classObjects,
           }
-        : own;
+        : { ...own, coarse, levelCount: share.levels, classObjects };
       const k = next;
       for (let i = 0; i < 6; ++i) {
         const { normal, constant } = view.frustum[i as 0];
@@ -315,9 +489,16 @@ function createPagedShare(
       k[52] = view.coarse?.pixels ?? 0;
       k[53] = view.coarse?.ortho ? 1 : 0;
       k[54] = view.maxInstances ?? 0;
-      k[55] = view.levelCount + (view.rasterRegions ? 16 : 0) + (view.levelNearest ? 32 : 0);
-      // of several a member's ranges are its row's (`writeLevelRows`, in `rowsVersion`), the dispatching object's not read
-      for (let i = 0; i < 8; ++i) k[56 + i] = several ? 0 : view.levels[i];
+      k[55] = view.levelCount + (view.rasterRegions ? 16 : 0);
+      // a member's stages its rows' (`writeStageRows`, in `rowsVersion`), by the view's scales
+      k[56] = lod.depthScale;
+      k[57] = lod.pixelSize;
+      // the object's distance range: one for the share, its objects all one representation's (its `lod`)
+      const band = getBand(view.band);
+      k[58] = band[0];
+      k[59] = band[1];
+      for (let i = 60; i < 64; ++i) k[i] = 0;
+      k[64] = view.coarse?.base ?? 0;
       // of one object every dispatch that gets here culls (its own key decided); of several a view once
       let same = several;
       for (let i = 0; same && i < k.length; ++i) same = k[i] === key[i];
@@ -362,10 +543,14 @@ function createPagedShare(
   return share;
 }
 
-/** the view's pixels a unit for a copy's coarse level (`LodView`: perspective by depth, orthographic everywhere) */
-function getCoarse(lod: LodView) {
-  if (lod.depthScale > 0) return { scale: 1 / lod.depthScale, ortho: false, pixels: PagedCoarsePixels };
-  if (lod.pixelSize > 0) return { scale: 1 / lod.pixelSize, ortho: true, pixels: PagedCoarsePixels };
+/**
+ * the view's pixels a unit for a copy's coarse level (`LodView`: perspective by depth, orthographic everywhere), its
+ * base the object's levels' pixel size's (`getLodLevelsBase`)
+ */
+function getCoarse(lod: LodView, levels: LodLevelsValue | undefined) {
+  const base = getLodLevelsBase(levels);
+  if (lod.depthScale > 0) return { scale: 1 / lod.depthScale, ortho: false, pixels: PagedCoarsePixels, base };
+  if (lod.pixelSize > 0) return { scale: 1 / lod.pixelSize, ortho: true, pixels: PagedCoarsePixels, base };
   return undefined;
 }
 
@@ -418,22 +603,25 @@ function makePagedMergedCuller(
   const part: SharePart = {
     reaches: paged.reaches,
     levelCount: 0,
-    nearest: false,
     raster: false,
     front: undefined,
-    rasterRows: undefined,
     dataVersion: () => dataVersion,
-    fillRanges: (lod, out, o) => {
-      const lodLevels = levelsOf(0);
-      for (let j = 0; j < 4; ++j) {
-        if (lodLevels && j < levelCount) LodView.getRange(lodLevels, j, lod, range);
-        else range[0] = range[1] = 0;
-        out[o + j] = range[0];
-        out[o + 4 + j] = range[1];
-      }
-    },
+    // the members' changes as the object's sync counted them (a member's levels among them), and their count
+    levelsVersion: () => segmentCount + merged.memberChangeCount,
+    levelsOf: (m) => (m < segmentCount ? levelsOf(m) : undefined),
+    largestOf: (m) => (members[m] as MergeRecord & { padding?: ValueCell<number> }).padding?.ref.value ?? 0,
     refresh: () => refresh(),
     secondDone: -1,
+    predictAgain: () => predictAgain(),
+    predictedAt: Number.NEGATIVE_INFINITY,
+    make: (m, j) => stageHooks.get(paged)?.make?.(m, j) ?? true,
+    get free() {
+      return stageHooks.get(paged)?.free;
+    },
+    get classSizes() {
+      return getClassSizes();
+    },
+    classCountOf: (m, j, count) => (hasItemClasses ? getStageItems(m, j, count) : count),
   };
   shared.parts.push(part);
   const stride = indexed ? IndirectRecordBytes.indexed : IndirectRecordBytes.vertex;
@@ -470,16 +658,98 @@ function makePagedMergedCuller(
   /** its copies' own layers (`MergedInstanceSource.paged.copyLayers`) as last uploaded */
   const copyLayers = ValueCell.create(createBuffer(16, 'paged copy layers'));
   let copyLayersVersion = -1;
+  /**
+   * small surfaces drawn by class (`IsoClasses`, `particle-store.md` §2), as off the store: surfaces in the vertex arena
+   * drawn indexed by its triangles. Not while its copies have layers of their own (`dCopyLayers`, as synced): a store's
+   * surface binds five storage buffers, a data page, its copies' markers, then the triangles: the core limits' 8, the
+   * layers' one more
+   */
+  const isoIndices = (values as { isoIndices?: ValueCell<StorageBuffer> }).isoIndices;
+  const hasClasses = MergedCullerLimits.isoClasses && indexed && arenaDrawn && !!isoIndices && !items;
+  /**
+   * items drawn by class too, quads (spheres, points) and tubes (their points): a class's items one indexed draw by the
+   * shared indices (a level's pattern's) from item 0, a copy's member's items from its first (`segmentClassItems`),
+   * those past its count not drawn; its classes up to its largest member's items, so none a draw of its own
+   */
+  const isTubes = !!items && !!itemLevels && items.name.startsWith('tube');
+  const hasItemClasses =
+    MergedCullerLimits.isoClasses && indexed && !!items && ((!itemLevels && items.name === 'quad') || isTubes);
+  /** the largest member's items (`drawCountMax` by its counted pattern) */
+  const getMostItems = () => (items ? (merged.values.drawCountMax.ref.value as number) / items.pattern.length : 0);
+  /** the pattern of level `j`'s draws of items of `itemCount`: a tube's level's, else the items' own */
+  const getLevelPattern = (j: number, itemCount: number) =>
+    itemLevels
+      ? itemLevels.patterns[
+          getItemListPattern(resources.limits, itemLevels.patterns, getItemLevel(), levelCount > 0, j, itemCount)
+        ]
+      : items!;
+  /**
+   * the items stage `j` of member `m` draws (of `count` indices): a sphere level's its strided count's, a tube's its
+   * points (one where its level's pattern is of its first alone, the octahedron)
+   */
+  const getStageItems = (m: number, j: number, count: number) => {
+    if (!isTubes) return count / items!.pattern.length;
+    const points = (members[m]?.drawCount.ref.value as number | undefined) ?? 0;
+    return Math.min(points / items!.pattern.length, getLevelPattern(j, getMostItems()).geometryItems ?? Infinity);
+  };
+  /** the most triangles of a class its stages are drawn by (`getClassSizes`): 0 none */
+  const getClassTriangles = () =>
+    hasClasses && !culledValues.dCopyLayers.ref.value
+      ? getIsoClassTriangles(objectLevels()?.classTriangles, segmentCount)
+      : 0;
+  let classSizesKey = -1;
+  /** the class sizes the records were laid out by (`layoutRecords`) */
+  let seenClassSizes: readonly number[] | undefined;
+  let classSizes: readonly number[] = [];
+  /**
+   * its classes' draw counts (`StageRowsPart.classSizes`): a surface's triangles' vertices (`IsoClasses` up to its
+   * limit), items' indices (`getItemClassSizes`, up to its largest member's, of `AutoItemClass` members on); empty: none
+   */
+  function getClassSizes(): readonly number[] {
+    if (hasItemClasses) {
+      const most = segmentCount >= AutoItemClass.members ? getMostItems() : 0;
+      if (most !== classSizesKey) {
+        classSizesKey = most;
+        classSizes = most > 0 ? getItemClassSizes(most, 1) : [];
+      }
+      return classSizes;
+    }
+    const most = getClassTriangles();
+    if (most !== classSizesKey) {
+      classSizesKey = most;
+      classSizes = most > 0 ? IsoClasses.filter((t) => t <= most).map((t) => t * 3) : [];
+    }
+    return classSizes;
+  }
+  /**
+   * the class records' words (`drawIndirect`: vertex count, instance count, first vertex, first instance; items
+   * `drawIndexedIndirect`: index count, instance count, first index, base vertex, first instance)
+   */
+  const classWords = hasItemClasses ? 5 : 4;
+  /** its class records (and lists): a level's `StoreClasses` where it draws by class (`getClassSizes`) */
+  const classRecordCount = () => (getClassSizes().length > 0 ? levelBlocks() * StoreClasses : 0);
   const culledValues: CulledValues = {
     sCulledIndices: indices,
     sCulledData: poses,
     dCulled: ValueCell.create(true),
     dCulledPaged: ValueCell.create(true),
+    dLevelBand: ValueCell.create(false),
     sCopyMarkers: copyMarkers,
     dCopyMarkers: ValueCell.create(false),
     sCopyLayers: copyLayers,
     dCopyLayers: ValueCell.create(false),
+    // read where it draws by class (`getClassSizes`), as its stage rows were written
+    dIsoClasses: ValueCell.create(false),
+    dItemClasses: ValueCell.create(false),
+    sIsoClassTriangles: hasClasses ? isoIndices! : poses,
+    uIsoClass: ValueCell.create(0),
   };
+  /** the class draws' define: a surface's (its triangles bound) or items' (none bound more) */
+  function syncClassDefines() {
+    const on = getClassSizes().length > 0;
+    ValueCell.updateIfChanged(culledValues.dIsoClasses, on && !hasItemClasses);
+    ValueCell.updateIfChanged(culledValues.dItemClasses, on && hasItemClasses);
+  }
   /** its copies' own layers uploaded whole where they changed (a state's), the buffer grown to half again */
   function syncCopyLayers() {
     const l = paged.copyLayers;
@@ -536,7 +806,12 @@ function makePagedMergedCuller(
     uSecond: ValueCell.create(0),
     uIndexRoom: ValueCell.create(0),
     uRasterLevels: ValueCell.create(0),
+    uFirstsBase: ValueCell.create(0),
     uRoomsBase: ValueCell.create(0),
+    uClassRecords: ValueCell.create(0),
+    uClassRegion: ValueCell.create(0),
+    uClassWords: ValueCell.create(0),
+    uClassStride: ValueCell.create(4),
     counts: ValueCell.create(culler.counts),
     bases: ValueCell.create(culler.bases),
     prior: ValueCell.create(culler.secondCounts),
@@ -562,6 +837,11 @@ function makePagedMergedCuller(
   /** the records' words as written; per segment its member's changes and its offset as read (`layoutRecords`) */
   let writtenRecords = new Uint32Array(0);
   /**
+   * a member's draw count a level block (`levelBlocks`), before a class draw takes it (its record's then 0): what the
+   * sphere raster's chunks are sized by (`setChunkCapacity`), a stage's copies drawn either way
+   */
+  let levelDraws = new Uint32Array(0);
+  /**
    * the records' template written (`layoutRecords`), and as the second phase's buffer last had it: written there only
    * where it changed (the kernel writes a record's instance count and first alone), not a phase (a frame while moving)
    */
@@ -574,10 +854,12 @@ function makePagedMergedCuller(
   let seenChanges = new Uint32Array(0);
   let seenOffsets = new Float64Array(0);
   let seenBlocks = -1;
+  /** the share's stage objects the records were laid out by (`PagedShare.objectsVersion`) */
+  let seenObjects = -1;
   /** the view of the last dispatch and the data's version: a still view culls nothing again (its records stand) */
   // the frustum, the camera plane, the level ranges, the rest, the raster's split, the transient transform, the view's
-  // pixels a unit, the budget
-  const dispatchedKey = new Float64Array(6 * 4 + 4 + 16 + 4 + 3 + 16 + 2 + 1).fill(NaN);
+  // pixels a unit, the budget, the object's distance range
+  const dispatchedKey = new Float64Array(6 * 4 + 4 + 16 + 4 + 3 + 16 + 2 + 1 + 2).fill(NaN);
   const dispatchKey = new Float64Array(dispatchedKey.length);
   let segmentDataVersion = -1;
   let frontSegments = -1;
@@ -593,15 +875,38 @@ function makePagedMergedCuller(
   /** the blocks of records (a segment's each): the levels', the raster's, the ghost's */
   const levelBlocks = () => Math.max(1, shared.levels);
   const ghostBlock = () => levelBlocks() * (rasterRegion ? 2 : 1);
-  const recordBlocks = () => ghostBlock() + (ghostRegion ? 1 : 0);
-  /** the level of block `k` (a raster block its level's, the ghost's the coarsest) */
-  const blockLevel = (k: number) => {
-    const levels = levelBlocks();
-    return k < levels ? k : k < ghostBlock() ? k - levels : levels - 1;
+  const recordBlocks = () => ghostBlock() + (ghostRegion ? 2 : 0);
+  /**
+   * the ghost's level (`getGhostLevel`): of the object's own levels, the store's other objects may have more
+   * (`levelBlocks`)
+   */
+  const ghostLevel = (far: boolean) => {
+    const levels = itemLevels && levelCount > 0 ? Math.min(levelBlocks(), levelCount) : levelBlocks();
+    return far ? levels - 1 : getGhostLevel(itemLevels?.patterns, levels);
+  };
+  /**
+   * the level of block `k` of a member of `levels` (a raster block its level's, the ghost's two its ghost's levels,
+   * `getGhostLevels`, of items their lists')
+   */
+  const blockLevel = (k: number, levels: LodLevelsValue | undefined) => {
+    const blocks = levelBlocks();
+    if (k < blocks) return k;
+    if (k < ghostBlock()) return k - blocks;
+    const far = k > ghostBlock();
+    if (itemLevels || !levels?.length) return ghostLevel(far);
+    const ghost = getGhostLevels(levels);
+    return far ? ghost.far : ghost.near;
   };
 
+  /** the object's levels: its member's of the most stages (`Merged.levelsMember`), its lists' */
+  const objectLevels = () => levelsOf(merged.levelsMember());
+  /** the object's distance range (`PagedCullView.band`): its `uLod`'s min and max, none without */
+  const getObjectBand = (): readonly [number, number] | undefined => {
+    const lod = (values as { uLod?: ValueCell<Vec4> }).uLod?.ref.value;
+    return lod ? [lod[0], lod[1]] : undefined;
+  };
   function getLevelCount() {
-    const lodLevels = levelsOf(0);
+    const lodLevels = objectLevels();
     return lodLevels ? Math.min(lodLevels.length, MaxCullLevels) : 0;
   }
 
@@ -611,13 +916,30 @@ function makePagedMergedCuller(
    */
   function layoutRecords() {
     const blocks = recordBlocks();
-    const size = blocks * segmentCount * words;
+    // the class records after the members' (`classLists`)
+    const size = blocks * segmentCount * words + classRecordCount() * classWords;
     const itemLevel = getItemLevel();
     const memberItems = items ? merged.values.drawCountMax.ref.value / items.pattern.length : 0;
+    const sizes = getClassSizes();
     const all =
-      size !== writtenRecords.length || seenBlocks !== blocks * 16 + levelCount || seenItemLevel !== itemLevel;
+      size !== writtenRecords.length ||
+      seenBlocks !== blocks * 16 + levelCount ||
+      seenItemLevel !== itemLevel ||
+      seenObjects !== shared.objectsVersion ||
+      seenClassSizes !== sizes;
     seenItemLevel = itemLevel;
+    seenObjects = shared.objectsVersion;
+    seenClassSizes = sizes;
+    // a member's stage another object's (`getStageRowObject`): its record here draws nothing, the copies picked there
+    // drawn by that object's (one pick a copy, one record: `particle-store.md` §2)
+    const rows = shared.rows;
+    const self = shared.parts.indexOf(part);
     const records = all ? new Uint32Array(size) : writtenRecords;
+    if (all || levelDraws.length !== levelBlocks() * segmentCount) {
+      const kept = levelDraws;
+      levelDraws = new Uint32Array(levelBlocks() * segmentCount);
+      if (!all) levelDraws.set(kept.subarray(0, Math.min(kept.length, levelDraws.length)));
+    }
     const changes = merged.memberChanges;
     let changed = all;
     // the changed members' span: a block's records of it written, not all (a step changes a few members of thousands)
@@ -639,8 +961,11 @@ function makePagedMergedCuller(
       const draws = arenaDrawn ? (merged.drawnCounts[s].ref.value as number) : (member.drawCount.ref.value as number);
       for (let k = 0; k < blocks; ++k) {
         const o = (k * segmentCount + s) * words;
-        const level = memberLevels?.[blockLevel(k)];
-        records[o] = level ? level[2] : draws;
+        const j = blockLevel(k, memberLevels);
+        const level = memberLevels?.[j];
+        // none at a level past its own (the store's other objects may have more, `levelBlocks`): not its whole count, by
+        // which the raster kept room for each copy at its finest
+        records[o] = memberLevels?.length ? (level?.[2] ?? 0) : draws;
         // the level's range of the member's indices or vertices (a mesh's levels), from its first
         const levelFirst = level?.[5] ?? 0;
         if (indexed && items && itemLevels) {
@@ -650,10 +975,10 @@ function makePagedMergedCuller(
             itemLevels.patterns,
             itemLevel,
             levelCount > 0,
-            blockLevel(k),
+            j,
             memberItems,
           );
-          records[o] = (draws / items.pattern.length) * itemLevels.patterns[drawn].pattern.length;
+          records[o] = getPatternDrawCount(itemLevels.patterns[drawn], draws / items.pattern.length);
           records[o + 3] = (segments.elementOffsets[s] / 4 / items.pattern.length) * items.verticesPerItem;
         } else if (indexed && items) {
           records[o + 3] =
@@ -663,6 +988,25 @@ function makePagedMergedCuller(
         } else {
           records[o + 2] = segments.drawBases[s] + levelFirst;
         }
+        if (k < levelBlocks()) levelDraws[k * segmentCount + s] = records[o];
+        // drawn by its object's class draw (a level's block): its copies there, its own record draws none
+        if (
+          rows &&
+          s < rows.members.length / PagedMemberRowWords &&
+          (getStageRowObject(rows, s, j) !== self || (k < levelBlocks() && getStageRowClass(rows, s, j) >= 0))
+        )
+          records[o] = 0;
+      }
+    }
+    if (all) {
+      // a class's draws its triangles' vertices (a surface's past its own degenerate), items' its level's pattern's
+      // indices of its items, its instances the kernel's
+      const o = blocks * segmentCount * words;
+      for (let k = 0, n = classRecordCount(); k < n; ++k) {
+        const size = sizes[k % StoreClasses] ?? 0;
+        records[o + k * classWords] = hasItemClasses
+          ? getPatternDrawCount(getLevelPattern(Math.floor(k / StoreClasses), memberItems), size)
+          : size;
       }
     }
     if (!changed) return false;
@@ -712,15 +1056,34 @@ function makePagedMergedCuller(
     const version = tSegment?.ref.version ?? -1;
     if (version === segmentDataVersion && frontSegments === segmentCount) return false;
     segmentDataVersion = version;
+    const row = CulledSegmentVec4s * 4;
+    // the same members: the rows that changed written alone (a level's start of one target), uploaded alone
+    if (front && frontViews && frontSegments === segmentCount) {
+      let lo = segmentCount;
+      let hi = -1;
+      for (let s = 0; s < segmentCount; ++s) {
+        if (!writeCulledSegmentRow(frontViews, 4 + s * row, segments, s, tSegment?.ref.value)) continue;
+        if (s < lo) lo = s;
+        hi = s;
+      }
+      if (hi < 0) return false;
+      shared.setFront(part, front, [4 + lo * row, 4 + (hi + 1) * row]);
+      ValueCell.updateIfChanged(poses, culler.poses);
+      return true;
+    }
     frontSegments = segmentCount;
     const data = getCulledSegmentData(segments, tSegment?.ref.value);
-    const front = new Uint32Array(4 + segmentCount * CulledSegmentVec4s * 4);
+    front = new Uint32Array(4 + segmentCount * row);
     front.set([0, segmentCount, 1 + segmentCount * CulledSegmentVec4s, CulledPagedFlag]);
     front.set(new Uint32Array(data.buffer, data.byteOffset, Math.min(data.length, front.length - 4)), 4);
+    frontViews = getCulledSegmentViews(front);
     shared.setFront(part, front);
     ValueCell.updateIfChanged(poses, culler.poses);
     return true;
   }
+  /** the poses' front as last written (`writePosesFront`): its rows written again where they changed */
+  let front: Uint32Array | undefined;
+  let frontViews: CulledSegmentViews | undefined;
 
   /**
    * per member its raster row (`rasterized`): its largest sphere (`padding`) at each level's scale, read again where
@@ -749,7 +1112,6 @@ function makePagedMergedCuller(
     }
     if (!changed) return false;
     rasterRows = rows;
-    shared.setRasterRows(part, rows);
     return true;
   }
 
@@ -760,23 +1122,46 @@ function makePagedMergedCuller(
   /** per member its chunks (`setChunkCapacity`): the capacity kept by the members that changed */
   let memberChunks = new Float64Array(0);
   /**
+   * the instances by the chunks one takes at the least (`MergedRasterInput.leastChunks`), and per member those chunks
+   * and its instances
+   */
+  const leastInstances = new Map<number, number>();
+  let memberLeast = new Float64Array(0);
+  let memberInstances = new Float64Array(0);
+  /**
    * the raster's chunks at most (per member and level its instances times its chunks); `changed`: the members whose
    * counts changed alone (a step's: a few of thousands), else all (the records laid out again, other members)
    */
   function setChunkCapacity(changed?: Iterable<number>) {
-    const counts = paged.source.pool.counts;
     const n = Math.min(segmentCount, paged.source.pool.count);
+    // none of another object's of the store (`paged.reaches` below 0): not culled into this one's regions
+    const countOf = (s: number) => (paged.reaches[s] < 0 ? 0 : paged.source.pool.counts[s]);
     const levels = levelBlocks();
     const chunksOf = (s: number) => {
       let c = 0;
-      for (let j = 0; j < levels; ++j)
-        c += Math.ceil(writtenRecords[(j * segmentCount + s) * words] / 6 / 64) * counts[s];
+      for (let j = 0; j < levels; ++j) c += Math.ceil(levelDraws[j * segmentCount + s] / 6 / 64) * countOf(s);
       return c;
+    };
+    const setLeast = (s: number) => {
+      if (memberInstances[s] > 0) {
+        const left = leastInstances.get(memberLeast[s])! - memberInstances[s];
+        if (left > 0) leastInstances.set(memberLeast[s], left);
+        else leastInstances.delete(memberLeast[s]);
+      }
+      const least = (memberLeast[s] = getLeastChunks(levelDraws, 1, s, segmentCount, levels));
+      const count = (memberInstances[s] = countOf(s));
+      if (count > 0) leastInstances.set(least, (leastInstances.get(least) ?? 0) + count);
     };
     if (!changed || memberChunks.length !== n) {
       memberChunks = new Float64Array(n);
+      memberLeast = new Float64Array(n);
+      memberInstances = new Float64Array(n);
+      leastInstances.clear();
       chunkCapacity = 0;
-      for (let s = 0; s < n; ++s) chunkCapacity += memberChunks[s] = chunksOf(s);
+      for (let s = 0; s < n; ++s) {
+        chunkCapacity += memberChunks[s] = chunksOf(s);
+        setLeast(s);
+      }
       return;
     }
     for (const s of changed) {
@@ -784,6 +1169,7 @@ function makePagedMergedCuller(
       const c = chunksOf(s);
       chunkCapacity += c - memberChunks[s];
       memberChunks[s] = c;
+      setLeast(s);
     }
   }
 
@@ -1095,24 +1481,42 @@ function makePagedMergedCuller(
    * every member's sphere is in view and the near levels' ranges, its records all predicted and nearly all empty
    */
   let predicted = new Uint8Array(0);
+  /** the last prediction's view (`SharePart.predictAgain`) */
+  let lastPredict: [Plane3D, Frustum3D, MergedRasterParams | undefined, Mat4] | undefined;
+  function predictAgain() {
+    if (!lastPredict) return;
+    if (predictRecords(...lastPredict) || recordsCompact) setAllRecords();
+  }
+  /** the last prediction's array, written by the next */
+  let predictedNext = new Uint8Array(0);
+  /** `predicted` for a view; whether other than the last (the lists' records the last's: not made again) */
   function predictRecords(
     cameraPlane: Plane3D,
     frustum: Frustum3D,
     raster: MergedRasterParams | undefined,
     objectTransform: Mat4,
   ) {
+    lastPredict = [cameraPlane, frustum, raster, objectTransform];
     const levels = levelBlocks();
     const blocks = recordBlocks();
-    if (predicted.length !== blocks * segmentCount) predicted = new Uint8Array(blocks * segmentCount);
-    predicted.fill(0);
+    const before = predicted;
+    predicted =
+      predictedNext.length === blocks * segmentCount ? predictedNext.fill(0) : new Uint8Array(blocks * segmentCount);
+    predictedNext = before;
     const sp = memberSpheres;
+    const ranges = shared.stageRanges;
+    const mapped = shared.mappedRanges;
     // as the kernel tests them: moved by the transient transform
     const t = objectTransform;
     const objectScale = Mat4.getMaxScaleOnAxis(t);
+    const stageReaches = shared.stageReaches;
+    const rows = shared.rows;
+    const self = shared.parts.indexOf(part);
     for (let s = 0; s < segmentCount; ++s) {
       const o = s * 4;
       if (!(sp[o + 3] >= 0)) continue;
-      const r = sp[o + 3] * objectScale;
+      const r =
+        getPredictedRadius(sp[o + 3], paged.reaches[s] ?? 0, stageReaches[s] ?? 0, culler.maxScale) * objectScale;
       const x = t[0] * sp[o] + t[4] * sp[o + 1] + t[8] * sp[o + 2] + t[12];
       const y = t[1] * sp[o] + t[5] * sp[o + 1] + t[9] * sp[o + 2] + t[13];
       const z = t[2] * sp[o] + t[6] * sp[o + 1] + t[10] * sp[o + 2] + t[14];
@@ -1123,21 +1527,52 @@ function makePagedMergedCuller(
         inside = n[0] * x + n[1] * y + n[2] * z + constant >= -r;
       }
       if (!inside) continue;
-      if (ghostRegion) predicted[ghostBlock() * segmentCount + s] = 1;
       const n = cameraPlane.normal;
       const d = n[0] * x + n[1] * y + n[2] * z + cameraPlane.constant;
+      if (ghostRegion) {
+        // its last stage's copies in the second block, the others in the first (and where it has no stages)
+        const g = ghostBlock() * segmentCount + s;
+        predicted[g] = 1;
+        const count = levelCount > 0 && rows ? rows.members[s * PagedMemberRowWords + MemberInfo] & MemberCountMask : 0;
+        const at = (s * levels + count - 1) * 2;
+        if (count === 0 || mayReachLevel(d, r, ranges[at] ?? 0, ranges[at + 1] ?? Infinity)) {
+          predicted[g + segmentCount] = 1;
+        }
+      }
       for (let j = 0; j < levels; ++j) {
-        if (levelCount > 0 && (d + r < levelRanges[j * 4] || d - r >= levelRanges[j * 4 + 1])) continue;
+        // its stage wanted where its instances may be at it, made or not (`StageMaking`)
+        if (levelCount > 0) {
+          const wlo = mapped[(s * levels + j) * 2] ?? 0;
+          const whi = mapped[(s * levels + j) * 2 + 1] ?? Infinity;
+          if (mayReachLevel(d, r, wlo, whi)) shared.want(s, j, Math.max(0, d - r));
+        }
+        // over the instances' spread (`LevelSpread`: the kernel's level by an instance's distance times its factor)
+        // its region's distances (`PagedShare.stageRanges`: its ranges, and those of the stages it
+        // is drawn for)
+        const lo = ranges[(s * levels + j) * 2] ?? 0;
+        const hi = ranges[(s * levels + j) * 2 + 1] ?? Infinity;
+        if (levelCount > 0 && !mayReachLevel(d, r, lo, hi)) continue;
+        // another object's stage: its record there draws it
+        if (rows && s < rows.members.length / PagedMemberRowWords && getStageRowObject(rows, s, j) !== self) continue;
+        // drawn by its object's class draw (`classLists`): its own record none, its raster's as any (the kernel's raster
+        // regions not classed)
+        const classed = !!rows && getStageRowClass(rows, s, j) >= 0;
         if (raster) {
           predicted[(levels + j) * segmentCount + s] = 1;
           // its instances' nearest distance at the level, their largest sphere
-          const nearest = Math.max(d - r, levelCount > 0 ? levelRanges[j * 4] : -Infinity);
+          const nearest = Math.max(d - r, levelCount > 0 ? lo / LevelSpreadMost : -Infinity);
           const largest = (rasterRows[s * 4 + Math.min(j, 3)] ?? 0) * culler.maxScale * objectScale * 1.001;
-          if (largest > 0 && nearest - largest > raster.near && isRasterSize(raster, largest, nearest)) continue;
+          // the near test by the raster's plane (the camera's own where the levels' is frozen)
+          const pl = raster.plane;
+          const own = (pl ? pl.normal[0] * x + pl.normal[1] * y + pl.normal[2] * z + pl.constant : d) - r;
+          if (largest > 0 && own - largest > raster.near && isRasterSize(raster, largest, nearest)) continue;
         }
-        predicted[j * segmentCount + s] = 1;
+        if (!classed) predicted[j * segmentCount + s] = 1;
       }
     }
+    let same = before.length === predicted.length;
+    for (let i = 0; same && i < before.length; ++i) same = before[i] === predicted[i];
+    return !same;
   }
   /** the lists' records: the predicted ones (`counts`: those the last read of the records counted instances in) */
   function setListRecords(counts: Uint32Array | undefined, of: MultiDrawBaseData[], firstBlock: number) {
@@ -1205,35 +1640,93 @@ function makePagedMergedCuller(
   let wantsGeneration = -1;
   let wantsAt = 0;
   let wantsReading = false;
-  function tellWants() {
+  /** the read back in flight (`whenTold`): whether what it read was told */
+  let wantsRead: Promise<boolean> | undefined;
+  function tellWants(lod: LodView) {
     const wants = paged.wants;
-    if (destroyed || !wants || wantsReading || lists.length === 0 || segmentCount === 0) return;
+    if (destroyed || !wants || lists.length === 0 || segmentCount === 0) return;
+    // an image's render: its view primed before it (`whenTold`), a tile's part of it not told
+    if (lod.still) return;
+    // a view not told (one read back at a time, a moving view's once a while): told again later, the last one
+    // culled perhaps a still view's
+    if (wantsReading) {
+      wants.late?.();
+      return;
+    }
     const time = performance.now();
-    const moved = wantsGeneration !== recordsGeneration && time - wantsAt >= PagedWantsMs;
-    if (wants.version === wantsVersion && !moved) return;
+    const culled = wantsGeneration !== recordsGeneration;
+    const moved = culled && time - wantsAt >= PagedWantsMs;
+    if (wants.version === wantsVersion && !moved) {
+      if (culled) wants.late?.();
+      return;
+    }
+    readWants(wants, time);
+  }
+  /**
+   * the records of the last cull read back (`args`, copied at the call: a cull after it is not read) and told to the
+   * owner, after those of a read in flight; whether they were told (not: read again when next asked)
+   */
+  function readWants(wants: NonNullable<typeof paged.wants>, time: number): Promise<boolean> {
+    const generation = recordsGeneration;
     wantsVersion = wants.version;
-    wantsGeneration = recordsGeneration;
+    wantsGeneration = generation;
     wantsAt = time;
     wantsReading = true;
     const blocks = Math.min(levelBlocks(), Math.max(1, levelCount));
     const count = segmentCount;
-    args.ref.value
-      .readAsync(0, blocks * count * stride)
-      .then((data) => {
+    const mapping = wants.mapping;
+    const before = wantsRead;
+    const copied = args.ref.value.readAsync(0, blocks * count * stride);
+    const tell = async () => {
+      const data = await copied.catch(() => undefined);
+      await before;
+      if (wantsRead === read) {
         wantsReading = false;
-        if (!destroyed && count === segmentCount) wants.tell(new Uint32Array(data), blocks, count, stride);
-      })
-      .catch(() => {
-        wantsReading = false;
-      });
+        wantsRead = undefined;
+      }
+      // the segments' members of other targets meanwhile: the next cull's told (a frame after it, `late`)
+      if (destroyed) return false;
+      const isOther = wants.mapping !== mapping;
+      if (!data || isOther || count !== segmentCount) {
+        if (wantsGeneration === generation) {
+          wantsVersion = -1;
+          wantsGeneration = -1;
+        }
+        if (isOther) wants.late?.();
+        return false;
+      }
+      wants.tell(new Uint32Array(data), blocks, count, stride);
+      return true;
+    };
+    const read: Promise<boolean> = tell();
+    wantsRead = read;
+    return read;
+  }
+  /**
+   * the records of the last cull (a primed view's, `Renderer.primeView`) read back and told, not by a cull after it as
+   * a frame's: whether they were. Read at the call, a read of an earlier cull's in flight or not: a frame drawn while
+   * it is waited for may cull another view. None where told already, or another view's since (`viewLost`)
+   */
+  function whenTold(): Promise<boolean> | undefined {
+    const wants = paged.wants;
+    // culled (`seenGeneration`), drawn or not: a view primed before any was drawn has no lists yet
+    if (destroyed || !wants || seenGeneration < 0 || segmentCount === 0 || viewLost) return undefined;
+    // told or being told, by the wants as they are now (`version`: what may be made another since, a hold released)
+    if (wantsGeneration === recordsGeneration && wantsVersion === wants.version) return wantsRead;
+    // the records read for the lists too, where the view primed is culled as the one drawn next: not from its render
+    // (an image's would be rendered again for a read it started)
+    compactRecords();
+    return readWants(wants, performance.now());
   }
 
   /** the merged values' cull version as `sync` last read it */
   let syncedCullVersion = -1;
   function sync() {
     UserTiming.span('cull: sync', syncPaged);
+    ValueCell.updateIfChanged(culledValues.dLevelBand, shared.levelBand);
     syncCopyMarkers();
     syncCopyLayers();
+    syncClassDefines();
   }
   function syncPaged() {
     const changes = paged.takeChanges();
@@ -1242,7 +1735,6 @@ function makePagedMergedCuller(
     segmentCount = segments.count;
     levelCount = getLevelCount();
     part.levelCount = levelCount;
-    part.nearest = !!levelsOf(0)?.ranges;
     shared.setShape();
     // the share's shape as it is now: this layout's (`ensureShape` after: nothing to lay out again)
     seenShape = shared.shapeVersion;
@@ -1284,18 +1776,8 @@ function makePagedMergedCuller(
     if (stored || counts || front || rows || records || cull) dataVersion += 1;
   }
 
-  /** the levels' distance ranges for `lod` (`LodView.getRange`), per level a column */
-  const levelRanges = Mat4.zero();
-  const range: number[] = [0, 0, 0];
-  function setLevelRanges(lod: LodView) {
-    Mat4.setZero(levelRanges);
-    const lodLevels = levelsOf(0);
-    for (let j = 0; j < levelCount; ++j) {
-      LodView.getRange(lodLevels!, j, lod, range);
-      levelRanges[j * 4] = range[0];
-      levelRanges[j * 4 + 1] = range[1];
-    }
-  }
+  /** no levels' ranges: a member's stages its stage rows' (`PagedShare.writeStageRows`) */
+  const noRanges = Mat4.zero();
 
   /** the lists of `levels`' uniforms over blocks from `firstBlock` of `buffer` */
   const blockLists = (levels: readonly MultiDrawBaseData[], buffer: StorageBuffer, firstBlock: number) =>
@@ -1315,18 +1797,48 @@ function makePagedMergedCuller(
       }),
     );
 
+  /** the class draws' uniform (`uIsoClass`): the vertex stage reads a copy's surface's triangles */
+  const isoClassOn = ValueCell.create(1);
+  /**
+   * the class lists of `levels` over `buffer`'s class records (a level's `StoreClasses` after the members'): a list
+   * a level, a surface's unindexed, items' indexed (`particle-store.md` §2)
+   */
+  const classListsOf = (levels: readonly MultiDrawBaseData[], buffer: StorageBuffer): MultiDrawBaseData[] =>
+    classRecordCount() === 0
+      ? []
+      : levels.slice(0, levelBlocks()).map(
+          (level, j): MultiDrawBaseData => ({
+            firsts: EmptyInt,
+            counts: EmptyInt,
+            offsets: EmptyInt,
+            instanceCounts: EmptyInt,
+            baseVertices: EmptyInt,
+            baseInstances: EmptyUint,
+            count: getClassSizes().length,
+            uniforms: [...level.uniforms, ['uIsoClass', isoClassOn]],
+            indirect: {
+              buffer,
+              byteOffset: recordBlocks() * segmentCount * stride + j * StoreClasses * classWords * 4,
+              indexed: hasItemClasses,
+            },
+            itemList: j,
+          }),
+        );
+  let classLists: MultiDrawBaseData[] = [];
+  let secondClassLists: MultiDrawBaseData[] = [];
   /** the levels' lists and the raster's (the impostors drawing its instances where the raster does not) */
   let lists: MultiDrawBaseData[] = [];
   let rasterLists: MultiDrawBaseData[] = [];
   let listsLevels: readonly MultiDrawBaseData[] | undefined;
   let listsKey = '';
   function buildLists(levels: readonly MultiDrawBaseData[]) {
-    const key = `${segmentCount},${levelCount},${args.ref.value.id},${rasterRegion}`;
+    const key = `${segmentCount},${levelCount},${args.ref.value.id},${rasterRegion},${recordBlocks()},${classRecordCount()},${getClassSizes().length}`;
     if (levels === listsLevels && key === listsKey) return;
     listsLevels = levels;
     listsKey = key;
     recordsVersion += 1;
     lists = blockLists(levels, args.ref.value, 0);
+    classLists = classListsOf(levels, args.ref.value);
     rasterLists = rasterRegion ? blockLists(levels, args.ref.value, levelBlocks()) : [];
     setListRecords(undefined, lists, 0);
     setListRecords(undefined, rasterLists, levelBlocks());
@@ -1341,6 +1853,7 @@ function makePagedMergedCuller(
     if (key === secondKey && secondLists.length > 0) return;
     secondKey = key;
     secondLists = blockLists(levels, secondArgs, 0);
+    secondClassLists = classListsOf(levels, secondArgs);
     secondRasterLists = rasterRegion ? blockLists(levels, secondArgs, levelBlocks()) : [];
     setListRecords(undefined, secondLists, 0);
     setListRecords(undefined, secondRasterLists, levelBlocks());
@@ -1357,47 +1870,52 @@ function makePagedMergedCuller(
     return c;
   }
 
-  /** the ghost's list: its block at the coarsest level, at every distance (the coarsest level list's uniforms, its range) */
+  /** the ghost's lists: a block each (`blockLevel`), at every distance (the uniforms of their level's list, its range) */
   let ghostLists: MultiDrawBaseData[] = [];
   let ghostKey = '';
   let ghostLevels: readonly MultiDrawBaseData[] | undefined;
-  const ghostLod = ValueCell.create(Vec4());
-  const ghostLodLevel = ValueCell.create(0);
+  const ghostLod = [ValueCell.create(Vec4()), ValueCell.create(Vec4())];
+  const ghostLodLevel = [ValueCell.create(0), ValueCell.create(0)];
   function getGhostListsOf(levels: readonly MultiDrawBaseData[]) {
-    const key = `${segmentCount},${levelCount},${args.ref.value.id},${ghostRegion},${rasterRegion}`;
+    const key = `${segmentCount},${levelCount},${args.ref.value.id},${ghostRegion},${rasterRegion},${levelBlocks()}`;
     if (key === ghostKey && levels === ghostLevels) return ghostLists;
     ghostKey = key;
     ghostLevels = levels;
-    const j = levelBlocks() - 1;
+    ghostLists = ghostRegion ? [getGhostList(levels, 0), getGhostList(levels, 1)] : [];
+    setListRecords(undefined, ghostLists, ghostBlock());
+    return ghostLists;
+  }
+  function getGhostList(levels: readonly MultiDrawBaseData[], block: number): MultiDrawBaseData {
+    const j = ghostLevel(block > 0);
     const level = levels[Math.min(j, levels.length - 1)];
-    const lodLevels = levelsOf(0);
+    const lodLevels = objectLevels();
     let uniforms: MultiDrawBaseData['uniforms'] = level?.uniforms ?? [];
     if (levelCount > 0 && lodLevels && level?.uniforms.length) {
       // the object's own coarsest: the store's other objects may have more levels (`levelBlocks`)
       const own = Math.min(j, lodLevels.length - 1);
-      ValueCell.update(ghostLod, Vec4.set(ghostLod.ref.value, 0, Number.MAX_VALUE, 0, lodLevels[own][3]));
-      ValueCell.updateIfChanged(ghostLodLevel, Math.min(own, 3));
+      const lod = ghostLod[block];
+      const lodLevel = ghostLodLevel[block];
+      ValueCell.update(lod, Vec4.set(lod.ref.value, 0, Number.MAX_VALUE, 0, lodLevels[own][3]));
+      // each member at its own level, items at their list's
+      const ofMember = block > 0 ? GhostFarLevel : GhostNearLevel;
+      ValueCell.updateIfChanged(lodLevel, itemLevels ? Math.min(own, MaxCullLevels - 1) : ofMember);
       uniforms = level.uniforms.map(([name, cell]) =>
-        name === 'uLod' ? ['uLod', ghostLod] : name === 'uLodLevel' ? ['uLodLevel', ghostLodLevel] : [name, cell],
+        name === 'uLod' ? ['uLod', lod] : name === 'uLodLevel' ? ['uLodLevel', lodLevel] : [name, cell],
       );
     }
-    ghostLists = [
-      {
-        firsts: EmptyInt,
-        counts: EmptyInt,
-        offsets: EmptyInt,
-        instanceCounts: EmptyInt,
-        baseVertices: EmptyInt,
-        baseInstances: EmptyUint,
-        count: segmentCount,
-        uniforms,
-        indirect: { buffer: args.ref.value, byteOffset: ghostBlock() * segmentCount * stride, indexed },
-        // its records the coarsest level's (`blockLevel`)
-        itemList: j,
-      },
-    ];
-    setListRecords(undefined, ghostLists, ghostBlock());
-    return ghostLists;
+    return {
+      firsts: EmptyInt,
+      counts: EmptyInt,
+      offsets: EmptyInt,
+      instanceCounts: EmptyInt,
+      baseVertices: EmptyInt,
+      baseInstances: EmptyUint,
+      count: segmentCount,
+      uniforms,
+      indirect: { buffer: args.ref.value, byteOffset: (ghostBlock() + block) * segmentCount * stride, indexed },
+      // its records its level's (`blockLevel`)
+      itemList: j,
+    };
   }
 
   /**
@@ -1449,9 +1967,20 @@ function makePagedMergedCuller(
     ValueCell.updateIfChanged(argsValues.uMemberCount, culler.culled ? culler.memberCount : 0);
     ValueCell.updateIfChanged(argsValues.uRasterLevels, rasterRegion ? levels : 0);
     ValueCell.updateIfChanged(argsValues.uIndexRoom, culler.indexRoom);
+    // the first phase's layout, whatever phase ran last
+    ValueCell.updateIfChanged(argsValues.uFirstsBase, 0);
     ValueCell.updateIfChanged(argsValues.uRoomsBase, culler.regionCount * 2);
+    // the class records after the members' (`classLists`), each written: none drawn where the cull culled nothing or
+    // had no class regions (its region -1), not the instances of a cull before
+    const classRecords = classRecordCount();
+    const self = shared.parts.indexOf(part);
+    const classRegion = culler.culled && culler.classRegions > 0 && self >= 0 ? culler.classRegion(self) : -1;
+    ValueCell.updateIfChanged(argsValues.uClassRecords, classRecords);
+    ValueCell.updateIfChanged(argsValues.uClassRegion, classRegion);
+    ValueCell.updateIfChanged(argsValues.uClassWords, recordCount * words);
+    ValueCell.updateIfChanged(argsValues.uClassStride, classWords);
     compute.beginComputePass({ label: 'paged draw records' });
-    dispatchItems(argsKernel!, recordCount);
+    dispatchItems(argsKernel!, recordCount + classRecords);
     compute.endComputePass();
     seenGeneration = shared.generation;
     secondDispatched = false;
@@ -1465,7 +1994,17 @@ function makePagedMergedCuller(
     for (let i = 0; i < 28 && !viewLost; ++i) viewLost = dispatchedKey[i] !== shared.view[i];
     for (let i = 0; i < 16 && !viewLost; ++i) viewLost = dispatchedKey[51 + i] !== shared.view[28 + i];
     if (viewLost || laidOut) dispatchedKey.fill(NaN);
+    // another object's dispatch made the stage rows again (another class or object of a stage): its records laid out
+    // by them, not the ones before
+    if (seenObjects !== shared.objectsVersion) layoutRecords();
     writeArgs();
+    // records of another cull (with occlusion, other copies): lists compacted by the last read would leave out what
+    // this cull draws, so the predicted lists until a read of these records
+    recordsGeneration += 1;
+    if (recordsCompact) {
+      recordsCompact = false;
+      setAllRecords();
+    }
   }
 
   function addBlocks(add: () => void) {
@@ -1499,14 +2038,16 @@ function makePagedMergedCuller(
       recordWords: words,
       levels,
       levelCount,
-      lodLevels: levelsOf(0),
+      lodLevels: objectLevels(),
       // the raster regions' slots (their rooms: the chunks' first capacity)
       instanceCount: culler.rasterRoom,
       segmentCount,
       chunkCapacity,
+      // of the slots a frame's regions laid out again may hold (`paged-cull-relayout`), not of their rooms: the first
+      // phase's finer chunks leave room for the copies the second finds
+      leastChunks: getLeastChunksOfSlots(leastInstances, culler.rasterRoomMost),
       dispatchVersion,
       recordBase: levels * segmentCount,
-      slotBase: 0,
     };
   };
 
@@ -1562,7 +2103,17 @@ function makePagedMergedCuller(
         seenFrameVersion = culler.frameVersion;
         dataVersion += 1;
       }
-      setLevelRanges(lod);
+      // the members' stages for this view (the records predicted by their distances); a stage another object's now:
+      // the records laid out again, culled again (their instance counts the kernel's)
+      shared.writeStageRows(lod);
+      // its programs' band by part as the rows now written are (`dLevelBand`): read where the cull wrote such a band,
+      // never a frame late (the caller updates its render item where it changed)
+      ValueCell.updateIfChanged(culledValues.dLevelBand, shared.levelBand);
+      syncClassDefines();
+      if (seenObjects !== shared.objectsVersion) {
+        addBlocks(() => {});
+        dataVersion += 1;
+      }
       // the same view of the same data: the last dispatch's records stand
       const key = dispatchKey;
       for (let i = 0; i < 6; ++i) {
@@ -1576,7 +2127,7 @@ function makePagedMergedCuller(
       key[25] = cameraPlane.normal[1];
       key[26] = cameraPlane.normal[2];
       key[27] = cameraPlane.constant;
-      key.set(levelRanges, 28);
+      key.fill(0, 28, 44);
       key[44] = levelCount;
       key[45] = dataVersion;
       // a view culled without a pyramid culled again with one (an app's first frames: none built yet)
@@ -1594,39 +2145,47 @@ function makePagedMergedCuller(
       // the copies' levels by a budget (`PagedCullView.maxInstances`): a new one culls again
       const maxInstances = paged.maxInstances ?? 0;
       key[69] = maxInstances;
+      // the object's distance range: copies wholly outside it not selected
+      const band = getObjectBand();
+      key[70] = band?.[0] ?? 0;
+      key[71] = band?.[1] ?? 0;
       let same = true;
       for (let i = 0; same && i < key.length; ++i) same = key[i] === dispatchedKey[i];
       // its records of the share's last cull (another object's dispatch may have culled since: `refresh` wrote them)
       if (same && seenGeneration === shared.generation) {
         compactRecords();
-        tellWants();
+        tellWants(lod);
         return true;
       }
       // a moving view's: the cull before this one's
-      tellWants();
+      tellWants(lod);
       dispatchedKey.set(key);
       recordsGeneration += 1;
+      // this cull's told by a frame after it: one asked for, the view perhaps at rest from here on
+      paged.wants?.late?.();
+      const compacted = recordsCompact;
       recordsCompact = false;
       dispatchVersion += 1;
-      predictRecords(cameraPlane, frustum, rasterRegion ? raster : undefined, objectTransform);
-      setAllRecords();
+      const changed = predictRecords(cameraPlane, frustum, rasterRegion ? raster : undefined, objectTransform);
+      // its own view's (not another's cull predicting it again: `predictAgain`)
+      part.predictedAt = performance.now();
+      if (changed || compacted) setAllRecords();
       shared.cull(
         part,
         {
           frustum,
           cameraPlane,
-          levels: levelRanges,
+          levels: noRanges,
           levelCount,
-          // levels that are draws of their own (a mesh's, a tube's): the vertex stage's test, here once
-          levelNearest: !!levelsOf(0)?.ranges,
           ghost,
           rasterRegions: rasterRegion,
           raster,
           objectTransform,
           pyramidToCome: twoPhase && !pyramid,
           secondPhase: twoPhase,
-          coarse: getCoarse(lod),
+          coarse: getCoarse(lod, objectLevels()),
           maxInstances,
+          band: getObjectBand(),
         },
         pyramid,
         lod,
@@ -1646,6 +2205,11 @@ function makePagedMergedCuller(
     },
     get viewLost() {
       return viewLost;
+    },
+    whenTold,
+    forgetTold() {
+      wantsVersion = -1;
+      wantsGeneration = -1;
     },
     dispatchSecond(pyramid) {
       if (!isSecondPending()) return false;
@@ -1674,8 +2238,10 @@ function makePagedMergedCuller(
       ValueCell.update(argsValues.prior, culler.counts);
       ValueCell.update(args, secondArgs);
       ValueCell.updateIfChanged(argsValues.uSecond, 1);
+      ValueCell.updateIfChanged(argsValues.uFirstsBase, culler.firstsBase);
+      ValueCell.updateIfChanged(argsValues.uRoomsBase, culler.roomsBase);
       compute.beginComputePass({ label: 'paged draw records, second phase' });
-      dispatchItems(argsKernel, argsValues.uRecordCount.ref.value);
+      dispatchItems(argsKernel, argsValues.uRecordCount.ref.value + argsValues.uClassRecords.ref.value);
       compute.endComputePass();
       ValueCell.updateIfChanged(argsValues.uSecond, 0);
       ValueCell.update(argsValues.counts, culler.counts);
@@ -1692,17 +2258,46 @@ function makePagedMergedCuller(
       buildLists(levels);
       buildSecondLists(levels);
       const raster = withRaster && rasterRegion && ownRaster;
-      return raster ? getCombined('second+raster', () => [secondLists, secondRasterLists]) : secondLists;
+      return raster
+        ? getCombined('second+raster', () => [secondLists, secondClassLists, secondRasterLists])
+        : getCombined('second', () => [secondLists, secondClassLists]);
     },
     getLists(levels, withRaster = true) {
       buildLists(levels);
       const raster = withRaster && rasterRegion && ownRaster;
       // after a second phase both (a still view's next frames draw what it found too)
-      if (!secondDispatched) return raster ? getCombined('raster', () => [lists, rasterLists]) : lists;
+      if (!secondDispatched) {
+        return raster
+          ? getCombined('raster', () => [lists, classLists, rasterLists])
+          : getCombined('first', () => [lists, classLists]);
+      }
       buildSecondLists(levels);
       return raster
-        ? getCombined('both+raster', () => [lists, rasterLists, secondLists, secondRasterLists])
-        : getCombined('both', () => [lists, secondLists]);
+        ? getCombined('both+raster', () => [
+            lists,
+            classLists,
+            rasterLists,
+            secondLists,
+            secondClassLists,
+            secondRasterLists,
+          ])
+        : getCombined('both', () => [lists, classLists, secondLists, secondClassLists]);
+    },
+    getClassCounts(list) {
+      const j = classLists.indexOf(list);
+      const rows = shared.rows;
+      if (j < 0 || !rows) return undefined;
+      // the regions of the stages this object draws by class: their counts (`countClassed`, `paged-cull.wgsl.ts`)
+      const self = shared.parts.indexOf(part);
+      const levels = levelBlocks();
+      const of: ClassCount[] = [];
+      // nothing culled into them (no page left): the counts a cull's before, the records drawing none
+      if (!culler.culled || culler.classRegions === 0) return { counts: culler.counts, of };
+      for (let s = 0; s < segmentCount && s < rows.members.length / PagedMemberRowWords; ++s) {
+        if (getStageRowObject(rows, s, j) !== self || getStageRowClass(rows, s, j) < 0) continue;
+        of.push({ segment: s, word: s * levels + j });
+      }
+      return { counts: culler.counts, of };
     },
     getRasterInput: () => (rasterRegion && rasterDispatched ? rasterInput() : undefined),
     get recordsCompact() {
@@ -1722,4 +2317,21 @@ function makePagedMergedCuller(
       secondArgs.destroy();
     },
   };
+}
+
+/** the stage rows drawn by class (`StageClassShift`) */
+function countClassedStages(stages: Uint32Array) {
+  let n = 0;
+  for (let i = StageFlags; i < stages.length; i += PagedStageRowWords) {
+    if ((stages[i] >>> StageClassShift) & StageClassMask) n += 1;
+  }
+  return n;
+}
+
+/** whether a stage row's band is taken by each part's distance (`StageByShift`) */
+function hasStageBy(stages: Uint32Array) {
+  for (let i = StageFlags; i < stages.length; i += PagedStageRowWords) {
+    if ((stages[i] >>> StageByShift) & StageByMask) return true;
+  }
+  return false;
 }

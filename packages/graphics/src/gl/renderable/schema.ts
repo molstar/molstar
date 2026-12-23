@@ -503,6 +503,8 @@ export const GlobalUniformSchema = {
   uDimStrength: GlobalUniformSpec('f'),
   uMarkerPriority: GlobalUniformSpec('i'),
   uMarkerAverage: GlobalUniformSpec('f'),
+  /** draws tinted by their level of detail (`RendererProps.debugLevels`, `uLodIndex`) */
+  uDebugLevels: GlobalUniformSpec('b'),
 
   uXrayEdgeFalloff: GlobalUniformSpec('f'),
   /** the near and far planes of the scene's opaque depth (`tDepth`), for the overlay's occlusion (`dOverlay`) */
@@ -577,6 +579,16 @@ export type InternalSchema = typeof InternalSchema;
 export type InternalValues = Values<InternalSchema>;
 
 /**
+ * Of the renderables whose levels are ranges of their indices (meshes, surfaces, tubes) drawn on their own: whether
+ * their levels take a band's share by each part's distance (`LodFadeBy` group, fragment: `hasLevelBandByPart`), set
+ * from their levels by the renderable; merged objects' is their culler's (`CulledSchema`)
+ */
+export const LevelBandSchema = {
+  dLevelBand: DefineSpec('boolean'),
+} as const;
+export type LevelBandValues = Values<typeof LevelBandSchema>;
+
+/**
  * For render items merged from multiple sets of member values (segments),
  * see `createMergedRenderObject`.
  */
@@ -588,21 +600,34 @@ export const SegmentSchema = {
   aSegment: AttributeSpec('int32', 4, 1, ['dSegmented']),
   /**
    * per segment `SegmentTexels` elements, read by `aSegment.w` where needed (the shaders' `aSegmentSphere`,
-   * `aSegmentLod`, `aSegmentStride`, `aSegmentItem`): the invariant bounding sphere (xyz: center, w: radius); the
+   * `segmentLod`, `segmentStride`, `aSegmentItem`): the invariant bounding sphere (xyz: center, w: radius); the
    * per-lod-level radius scales (see spheres' `lodLevels`); the per-lod-level strides (quad `p` draws item `p * stride`,
-   * spheres' and points'); its first item in the merged items, high and low 16 bits (exact as floats); its quantized
+   * spheres' and points'), or of a surface in the vertex arena the bases of its levels' page tables
+   * (`LodLevelsValue.isoBases`), then its data's first vertex, high and low 16 bits; its first item in the merged items,
+   * high and low 16 bits (exact as floats); its quantized
    * centers' origin (xyz) and scale (spheres' `dSites`); the index offset of its data per vertex and instance and its
    * vertex count, high and low 16 bits each (`vertexInstance`: its first texel less its first instance times its
-   * vertex count and its first vertex)
+   * vertex count and its first vertex); a mesh's per-lod-level offsets along its normals (`LodLevelsValue`'s `offset`),
+   * a member's own starts of levels 1 to 3 by size on screen (xyz, 0: the object's; items drawn as quads', ranges of
+   * each member's own starts, `LodLevelsValue.own`) and its clip ghost's levels (w, `getGhostLevels`); then levels 4 to 7 of the level scales, of the strides (or the
+   * surfaces' table bases), of the offsets, and the own starts of levels 4 to 7 (`MaxCullLevels`: the per-level
+   * texels 1, 2, 6 and 7 continued in 8, 9, 10 and 11); its items' count and first item by its counted pattern, high
+   * and low 16 bits each (texel 12: items drawn by class, `segmentClassItems`)
    */
   tSegment: DataSpec('rgba32f', ['dSegmented']),
   /** index of the lod level currently being drawn, selects a component of the segment's level scales */
   uLodLevel: DrawUniformSpec('i'),
+  /**
+   * how a level's draw turns a member's own level starts (Å a pixel covers, `tSegment`'s) into distances: x the
+   * distance per Å a pixel covers (0 orthographic), y the view's pixel size (orthographic: a level drawn where its
+   * range holds it)
+   */
+  uLodView: DrawUniformSpec('v2'),
   dSegmented: DefineSpec('boolean'),
 } as const;
 export type SegmentSchema = typeof SegmentSchema;
 /** The elements of `tSegment` per segment (`SegmentSchema`) */
-export const SegmentTexels = 6;
+export const SegmentTexels = 13;
 export type SegmentValues = Values<SegmentSchema>;
 
 export const ColorSchema = {
@@ -862,8 +887,36 @@ export const BaseSchema = {
   uInvariantBoundingSphere: ObjectUniformSpec('v4'),
   /** overridden per lod level via `MultiDrawBaseData.uniforms` */
   uLod: DrawUniformSpec('v4'),
+  /**
+   * the level of detail a draw is of, per lod level as `uLod` (a level's own where it has one: a level of a geometry's
+   * own, `LodLevelsValue`'s `level`); -1 without levels. Read by the levels' debug tint alone (`uDebugLevels`)
+   */
+  uLodIndex: DrawUniformSpec('f'),
+  /**
+   * the stride of the level drawn, per lod level as `uLod`: quad `p` of points and spheres draws item
+   * `p * uLodStride`; 1 without levels
+   */
+  uLodStride: DrawUniformSpec('f'),
+  /**
+   * the Å the level drawn is moved along its normals in the vertex stage, outwards above 0, per lod level as `uLod`
+   * (`LodLevelsValue`'s `offset`; merged a segment's, `tSegment`): a coarser surface level's size as its finest's,
+   * read by meshes; 0 without levels
+   */
+  uLodOffset: DrawUniformSpec('f'),
+  /**
+   * how a level's draw takes the band at its range's ends (`uLod.z`), per lod level as `uLod`: x its levels' fade mode
+   * (`LodFadeModes`' code: a dither, none, their size), y where its share is taken (`LodFadeBys`' code); 0 without
+   */
+  uLodFade: DrawUniformSpec('v2'),
+  /**
+   * the object's own lod distances (its `lod`: min, max, overlap in Å), as `uLod` without levels: what its dithered
+   * fade reads (`fadeLod`), `uLod` per level a level's range where it has levels
+   */
+  uLodRange: ObjectUniformSpec('v4'),
   /** whether the dithered fade at the object's lod distances is compiled (its `lod` min or max not 0) */
   dLodFade: DefineSpec('boolean'),
+  /** The lod fade by each instance's distance (`LodFadeBy` instance), not each fragment's: its visuals at one distance alike */
+  dLodFadeInstance: DefineSpec('boolean'),
 
   drawCount: ValueSpec('number'),
   instanceCount: ValueSpec('number'),

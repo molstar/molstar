@@ -47,8 +47,13 @@ export const assign_color_varying = `
             vColor.rgb = read_tColor(colorIndex).rgb;
         #endif
     #elif defined(dColorType_grid)
-        // the local position (volume) or the model position (volumeInstance), see \`ColorTypeIndex\`
-        vec3 cgridSource = uColorIndexType == 1 ? gridModelPosition : position;
+        // the local position (volume) or the model position (volumeInstance), see \`ColorTypeIndex\`; a mesh's as made
+        // (without its level's offset, \`assign_position\`)
+        #if defined(dGeometryType_mesh) || defined(dGeometryType_textureMesh)
+            vec3 cgridSource = uColorIndexType == 1 ? gridModelPosition : position - levelMove;
+        #else
+            vec3 cgridSource = uColorIndexType == 1 ? gridModelPosition : position;
+        #endif
         vec3 cgridPos = (uColorGridTransform.w * (cgridSource - uColorGridTransform.xyz)) / uColorGridDim;
         vColor.rgb = texture3dFrom2dLinearCorners(tColorGrid, cgridPos, uColorGridDim, uColorGridTexDim).rgb;
     #endif

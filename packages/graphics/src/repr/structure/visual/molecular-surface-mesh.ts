@@ -4,7 +4,13 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { applySurfaceLevel, isSurfaceLevelChanged, SurfaceLevelsParams } from './util/surface-levels.js';
+import {
+  applySurfaceLevel,
+  getSurfaceLevelPropsOffset,
+  isSurfaceLevelChanged,
+  SurfaceLevelsParams,
+  type SurfaceLevelsProps,
+} from './util/surface-levels.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   UnitsMeshParams,
@@ -14,6 +20,7 @@ import {
   UnitsTextureMeshVisual,
 } from '../units-visual.js';
 import type { VisualContext } from '../../visual.js';
+import { getMaxEstimatedTriangles, type VertexArena } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import type { Unit, Structure } from '@molstar/model/model/structure';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
@@ -53,6 +60,7 @@ import { Tensor } from '@molstar/core/math/linear-algebra/tensor';
 import type { MolecularSurfaceData } from '@molstar/core/math/geometry/molecular-surface';
 import { getSurfaceSignatureDefines } from '@molstar/graphics/repr/signatures';
 import type { ComputeContext } from '@molstar/graphics/gl/compute';
+import { GatherAtomsKernels } from '@molstar/graphics/gl/compute/packed-atoms-gather';
 import { type ComputeBatchTicket, joinComputeBatch } from '@molstar/graphics/gl/compute/batch';
 import { getScratchBuffer } from '@molstar/graphics/gl/compute/scratch';
 import { computeBatchedMolecularSurface } from './util/molecular-surface-batch.js';
@@ -75,6 +83,7 @@ import { ColorSmoothingKernels } from '@molstar/graphics/gl/compute/color-smooth
 import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import {
   computeTextureMeshIsosurface,
+  textureMeshIsosurfaceBeside,
   extractIsosurface,
   type IsosurfaceExtraction,
 } from '@molstar/graphics/geo/geometry/texture-mesh/compute-isosurface';
@@ -185,7 +194,11 @@ async function createLeveledMolecularSurfaceMesh(
   props: MolecularSurfaceMeshProps,
   mesh?: Mesh,
 ) {
-  return applySurfaceLevel(await createMolecularSurfaceMesh(ctx, unit, structure, theme, props, mesh), props);
+  return applySurfaceLevel(
+    await createMolecularSurfaceMesh(ctx, unit, structure, theme, props, mesh),
+    props,
+    'molecular',
+  );
 }
 
 export function MolecularSurfaceMeshVisual(materialId: number): UnitsVisual<MolecularSurfaceMeshParams> {
@@ -306,7 +319,7 @@ export function StructureMolecularSurfaceMeshVisual(materialId: number): Complex
 
 /** What the GPU path reads of the props of a molecular surface's visual (the surface's and the wireframe's) */
 export type MolecularSurfaceGpuProps = PD.Values<typeof CommonMolecularSurfaceCalculationParams> &
-  CommonSurfaceProps & { readonly tryUseGpu: boolean };
+  CommonSurfaceProps & { readonly tryUseGpu: boolean } & Partial<SurfaceLevelsProps>;
 
 /**
  * Below `40 × resolution²` atoms, at most `SmallSurfaceAtomsMax`, a surface is computed on the CPU: the compute path
@@ -471,10 +484,14 @@ export function getMolecularSurfaceCandidates(
  * Vertex count estimate of a molecular surface of `atomCount` atoms (unindexed, three per triangle), as the Gaussian
  * surface's: polymer chains of PDB entries (3j3q, 4v6x, 3pqr, 1m4x at resolutions 0.7 to 4) have 42–70 · atoms /
  * resolution² as the median (lower at coarser resolutions), 92 at most (RNA): within the arena's triangle headroom
- * (1.5×) of 70; extracted again where short
+ * (1.5×) of 70; extracted again where short. At most what the device's buffers take (`getMaxEstimatedTriangles`)
  */
-function estimateVertexCount(atomCount: number, resolution: number) {
-  return Math.min(8 * 1024 * 1024, (70 * atomCount) / (resolution * resolution));
+export function estimateMolecularSurfaceVertexCount(
+  compute: { readonly maxStorageBufferSize: number },
+  atomCount: number,
+  resolution: number,
+) {
+  return Math.min(3 * getMaxEstimatedTriangles(compute), (70 * atomCount) / (resolution * resolution));
 }
 
 /**
@@ -484,6 +501,12 @@ function estimateVertexCount(atomCount: number, resolution: number) {
  * invariant id or the structure's
  */
 const gpuUnfit = new WeakMap<object, Map<string, number>>();
+
+/**
+ * What a surface on the GPU is of: a structure's or a unit's marked where the GPU can't draw it (`setGpuUnfit`), or told
+ * so (positions of another's: their owner keeps the mark)
+ */
+type SurfaceOf = Structure | Unit | (() => void);
 
 function getElementCount(target: Structure | Unit) {
   return 'units' in target ? target.elementCount : target.elements.length;
@@ -625,8 +648,8 @@ export async function computeArenaMolecularSurface<G extends { readonly meta: { 
   groupCount: number,
   /** the field on the CPU, where the GPU can't compute it: on the update's task context, else (`own`) its own */
   cpuField: (own: boolean) => Promise<MolecularSurfaceData>,
-  /** what the surface is of: marked where the GPU can't draw it, the CPU geometry from the next update */
-  surfaceOf: Structure | Unit | undefined,
+  /** what the surface is of: marked (or told) where the GPU can't draw it, the CPU geometry from the next update */
+  surfaceOf: SurfaceOf | undefined,
   kernels: readonly KernelRequest[],
   estimate: number,
   geometry?: G,
@@ -666,8 +689,8 @@ async function computeArenaSurface<G extends { readonly meta: { [k: string]: unk
   groupCount: number,
   /** the field on the CPU, where the GPU can't compute it: on the update's task context, else (`own`) its own */
   cpuField: (own: boolean) => Promise<MolecularSurfaceData>,
-  /** what the surface is of: marked where the GPU can't draw it, the CPU geometry from the next update */
-  surfaceOf: Structure | Unit | undefined,
+  /** what the surface is of: marked (or told) where the GPU can't draw it, the CPU geometry from the next update */
+  surfaceOf: SurfaceOf | undefined,
   kernels: readonly KernelRequest[],
   estimate: number,
   geometry?: G,
@@ -715,16 +738,18 @@ async function computeArenaSurface<G extends { readonly meta: { [k: string]: unk
         // its band beyond a storage buffer either way: the CPU geometry from the next update
         // (`getGpuFallbackReason`); an extraction again keeps the surface drawn, a first draws none and its
         // representation recreates the visual as the CPU's right after (`selectVisual`)
-        if (surfaceOf) setGpuUnfit(surfaceOf, props);
+        if (typeof surfaceOf === 'function') surfaceOf();
+        else if (surfaceOf) setGpuUnfit(surfaceOf, props);
         graphics.resources.outOfMemory.next(
-          `A molecular surface (${gpu.reason}) is too large for the GPU's storage buffers: computed on the CPU.`,
+          `A molecular surface (${gpu.reason}) is too large for the GPU's storage buffers: computed on the CPU, or at a coarser grid.`,
         );
         if (target.isCurrent) return undefined;
         return extractIsosurface(graphics, getEmptyBricks(compute), grid.dim, 0, transform, false, target);
       });
     },
     groupCount,
-    () => Sphere3D.expand(Sphere3D(), sphere, maxRadius),
+    // out by the offset a coarser level is drawn at (the vertex stage's, `getSurfaceLevelPropsOffset`)
+    () => Sphere3D.expand(Sphere3D(), sphere, maxRadius + Math.max(0, getSurfaceLevelPropsOffset('molecular', props))),
     geometry,
     estimate,
   );
@@ -756,7 +781,7 @@ async function createComputeMolecularSurface(
     cpuField,
     target,
     kernels,
-    estimateVertexCount(input.atoms.count, input.resolution),
+    estimateMolecularSurfaceVertexCount(graphics.compute, input.atoms.count, input.resolution),
     textureMesh,
   );
   surface.meta.vertexBox = TextureMesh.getGridVertexBox(input.grid.dim, input.transform);
@@ -775,20 +800,24 @@ export function createPositionMolecularSurfaceTextureMesh(
   groupCount: number,
   cpuField: (own: boolean) => Promise<MolecularSurfaceData>,
   textureMesh?: TextureMesh,
+  /** told where the GPU can't draw it (its band beyond a storage buffer): an empty surface then */
+  unfit?: () => void,
+  /** the arena it is first made in (`computeTextureMeshIsosurface`) */
+  beside?: () => VertexArena | undefined,
 ): Promise<TextureMesh> | undefined {
   if (!graphics || !isMolecularSurfaceComputeSupported(graphics)) return undefined;
   return computeArenaMolecularSurface(
     graphics,
     'triangles',
-    computeTextureMeshIsosurface,
+    textureMeshIsosurfaceBeside(beside),
     input,
     props,
     sphere,
     groupCount,
     cpuField,
-    undefined,
-    NoKernels,
-    estimateVertexCount(input.atoms.count, input.resolution),
+    unfit,
+    'units' in input.atoms ? GatherAtomsKernels : NoKernels,
+    estimateMolecularSurfaceVertexCount(graphics.compute, input.atoms.count, input.resolution),
     textureMesh,
   ).then((surface) => {
     surface.meta.vertexBox = TextureMesh.getGridVertexBox(input.grid.dim, input.transform);
@@ -834,7 +863,7 @@ function createLeveledMolecularSurfaceTextureMesh(
   textureMesh?: TextureMesh,
 ) {
   return createMolecularSurfaceTextureMesh(ctx, unit, structure, theme, props, textureMesh).then((s) =>
-    applySurfaceLevel(s, props),
+    applySurfaceLevel(s, props, 'molecular'),
   );
 }
 

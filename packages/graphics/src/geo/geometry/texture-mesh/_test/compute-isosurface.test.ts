@@ -246,6 +246,20 @@ describe('compute isosurface draws', () => {
     expect(reports[0]).toMatch(/^1 surface drawn incomplete: its field/);
   });
 
+  it('tells a surface with parts missing from its first count on, also where extracting it again fails', async () => {
+    const graphics = fakeGraphics();
+    const x = fakeExtractions(graphics.compute);
+    const extract: IsosurfaceExtraction = (request) => {
+      if (x.calls() > 0) return Promise.reject(new Error('extraction failed'));
+      return x.extract(request);
+    };
+    const mesh = await computeTextureMeshIsosurface(graphics, extract, 1, Sphere3D(), undefined, 3000);
+    expect(mesh.arena.incomplete).toBe(false);
+    await x.resolve(0, 12_000, 2);
+    await mesh.arena.extracted;
+    expect(mesh.arena.incomplete).toBe(true);
+  });
+
   it('draws an empty surface directly, with no vertices', async () => {
     const graphics = fakeGraphics();
     const x = fakeExtractions(graphics.compute);

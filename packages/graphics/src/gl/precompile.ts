@@ -53,6 +53,12 @@ export interface ObjectSignature extends RenderableKind {
    */
   readonly gpuCulled?: boolean;
   /**
+   * Of an object culled on the GPU: its items drawn by class (`hasItemClasses`: by its members), another program
+   * (`dItemClasses`) where the context culls on the GPU; part of the key with `gpuCulled`. Unset where the members are
+   * not known (a list derived without the data)
+   */
+  readonly itemClasses?: boolean;
+  /**
    * Of spheres culled on the GPU for the sphere raster alone (`Renderable.rasterSpheres`): their count, which the
    * raster's `auto` takes them by (`AutoGpuCullingMinRasterSpheres`); not part of the key. Unset where not known (a
    * list derived without the data)
@@ -125,6 +131,7 @@ export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignat
     hasReflection: !!renderable.values.hasReflection?.ref.value,
     ...getDrawFlags(renderable.values as { [k: string]: ValueCell<unknown> | undefined }),
     gpuCulled: !!renderable.values.gpuCulling?.ref.value,
+    itemClasses: !!renderable.values.gpuCullingItemClasses?.ref.value,
     ...(renderable.rasterSpheres !== undefined ? { rasterSpheres: renderable.rasterSpheres } : {}),
     instancePoses: hasInstancePoses(renderable.values),
   };
@@ -162,8 +169,11 @@ function getSignatureDefineKeys(schema: RenderableSchema) {
         // support)
         k !== 'dCulled' &&
         k !== 'dCulledPaged' &&
+        k !== 'dLevelBand' &&
         k !== 'dCopyMarkers' &&
         k !== 'dCopyLayers' &&
+        k !== 'dIsoClasses' &&
+        k !== 'dItemClasses' &&
         k !== InstanceStorageDefine,
     );
     signatureDefineKeys.set(schema, keys);
@@ -189,6 +199,7 @@ const SignatureValueKeys = [
   'emissiveAverage',
   'uEmissive',
   'gpuCulling',
+  'gpuCullingItemClasses',
   'instancePoses',
 ] as const;
 
@@ -262,6 +273,7 @@ export function getRenderObjectSignature(object: GraphicsRenderObject): ObjectSi
     hasReflection: !!values.hasReflection?.ref.value,
     ...getDrawFlags(values),
     gpuCulled: !!values.gpuCulling?.ref.value,
+    itemClasses: !!values.gpuCullingItemClasses?.ref.value,
     instancePoses: hasInstancePoses(values as { instancePoses?: ValueCell<InstancePosesValue> }),
   };
 }
@@ -280,6 +292,7 @@ export function getSignatureKey(signature: ObjectSignature) {
     signature.doubleSided ? 'double' : '',
     signature.hasReflection ? 'reflection' : '',
     signature.merged && signature.gpuCulled ? 'gpu-culled' : '',
+    signature.merged && signature.gpuCulled && signature.itemClasses ? 'item-classes' : '',
     signature.instancePoses ? 'poses' : '',
   ].join('|');
 }
@@ -313,13 +326,19 @@ export function createSignatureProgramItem(
         ? !!signature.gpuCulled && canCullOnGpu(graphics)
         : k === 'dSplatGpuOrder'
           ? !!graphics.compute && isSplatSortSupported(graphics.compute)
-          : k === 'dCulledPaged' || k === 'dCopyMarkers' || k === 'dCopyLayers'
+          : k === 'dCulledPaged' ||
+              k === 'dLevelBand' ||
+              k === 'dCopyMarkers' ||
+              k === 'dCopyLayers' ||
+              k === 'dIsoClasses'
             ? false
-            : k === InstanceStorageDefine
-              ? !!signature.instancePoses && !gpuCulled && canUseInstanceStorage(graphics)
-              : ContextDefines.has(k)
-                ? globals[k as keyof GlobalDefines]
-                : signature.defines[k];
+            : k === 'dItemClasses'
+              ? gpuCulled && !!signature.itemClasses
+              : k === InstanceStorageDefine
+                ? !!signature.instancePoses && !gpuCulled && canUseInstanceStorage(graphics)
+                : ContextDefines.has(k)
+                  ? globals[k as keyof GlobalDefines]
+                  : signature.defines[k];
     // number defines (e.g. counts) are define values as well, see `getWgslDefines`
     if (value !== undefined) defineValues[k] = ValueCell.create(value as DefineType);
   }

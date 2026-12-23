@@ -23,6 +23,9 @@ import {
   apply_occlusion_wgsl,
   check_transparency_wgsl,
   material_functions_wgsl,
+  fade_lod_wgsl,
+  lod_instance_distance_wgsl,
+  lod_instance_output_wgsl,
 } from './chunks/material.wgsl.js';
 import {
   depth_output_wgsl,
@@ -36,7 +39,12 @@ import {
 } from './chunks/output.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
-import { assign_varyings_wgsl, cull_level_instance_wgsl, vertex_output_wgsl } from './chunks/varyings.wgsl.js';
+import {
+  assign_varyings_wgsl,
+  cull_level_instance_wgsl,
+  level_band_fragment_wgsl,
+  vertex_output_wgsl,
+} from './chunks/varyings.wgsl.js';
 import {
   TubeHidden,
   TubeLinear,
@@ -52,6 +60,7 @@ import {
   TubeFarStride,
   TubeGridIds,
   TubeItemIds,
+  TubeOctahedronId,
 } from '../../quad-indices.js';
 
 /** The end of a fragment stage; \`picked\`: after the pick's output */
@@ -107,6 +116,13 @@ ${vertex_output_wgsl(`    // by a triangle's first vertex: whether its profile h
     @location(10) vTubeNormal: vec3<f32>,
     // which of two levels of detail a fragment is of (\`cull_level_instance_wgsl\`)
     @location(11) @interpolate(flat) vLevelFade: f32,
+    #if defined(dLevelBand) && defined(dCulledPaged)
+        @location(12) vLevelBandT: f32,
+    #elif defined(dLevelBand)
+        // the instance's range of the level (its member's own) and its factor on the distance
+        @location(12) @interpolate(flat) vLevelBand: vec3<f32>,
+    #endif
+    ${lod_instance_output_wgsl(13)}
 `)}
 
 ${fragment_output_wgsl('    @builtin(frag_depth) fragDepth: f32,')}
@@ -199,8 +215,20 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
 
     // the control point (3 texels of \`tTube\`) and the vertex of its span's grid (rings of vertices around)
-    let item = i32(in.vertexIndex) / ${TubeItemIds};
+    var item = i32(in.vertexIndex) / ${TubeItemIds};
     let gridId = i32(in.vertexIndex) % ${TubeItemIds};
+    #if defined(dSegmented) && defined(dItemClasses)
+        // a class's draw (\`uIsoClass\`): its points from 0 for every copy, a copy's from its member's first; those past
+        // its member's points not drawn
+        if (uDraw.uIsoClass != 0) {
+            let classItems = segmentClassItems(in);
+            if (item >= classItems.x) {
+                out.position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+                return out;
+            }
+            item += classItems.y;
+        }
+    #endif
     // the data vertex ('vertex' color and layers): the point
     let vertexId = item;
     let pointFrame = read_tTube(item * 3 + 1); // the direction across the tube, half the width
@@ -221,7 +249,37 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     var tubeFlat = 0.0;
     var tubeCap = 0.0;
     var tubeDrop = false;
-    if (gridId >= ${TubeGridIds}) {
+    let tubeOctahedron = gridId >= ${TubeOctahedronId};
+    if (tubeOctahedron) {
+        // the whole tube's octahedron, the first point's (\`tube-octahedron.ts\`): an end of one of its half axes
+        let axis = (gridId - ${TubeOctahedronId}) / 2;
+        let first = pointFrame.xyz;
+        let frameU = normalize(cross(first, select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(first.x) > 0.9)));
+        let frameV = cross(first, frameU);
+        let second = cos(pointFlags.w) * frameU + sin(pointFlags.w) * frameV;
+        let axisDir = select(select(cross(first, second), second, axis == 1), first, axis == 0);
+        let axisLength = select(select(pointFlags.z, pointFlags.x, axis == 1), pointFrame.w, axis == 0);
+        // out along the axes, as a sphere's
+        tubeDir = select(axisDir, -axisDir, (gridId & 1) == 1);
+        // a pixel's area at least (its mean over all directions), as a strip is a pixel wide: smaller, most copies
+        // would fall between the pixels' centers
+        let octahedronCenter = tubePoint(in, item);
+        let octahedronView = uGlobal.uView * uGlobal.uModel * uObject.uObjectTransform * transform;
+        let octahedronScale = sqrt(max(dot(octahedronView[0].xyz, octahedronView[0].xyz), 1e-12));
+        let octahedronPixel = cssPixelSize(
+            -(octahedronView * vec4<f32>(octahedronCenter, 1.0)).z,
+            uGlobal.uIsOrtho == 1.0,
+            uGlobal.uProjection[1][1],
+            uGlobal.uCssHeight,
+        ) / octahedronScale;
+        let octahedronFaces = vec3<f32>(
+            pointFrame.w * pointFlags.x,
+            pointFlags.x * pointFlags.z,
+            pointFlags.z * pointFrame.w,
+        );
+        let octahedronSide = sqrt(max(length(octahedronFaces), 1e-12));
+        tubePosition = octahedronCenter + tubeDir * (axisLength * max(1.0, octahedronPixel / octahedronSide));
+    } else if (gridId >= ${TubeGridIds}) {
         // the far level: a strip across the view from every ${TubeFarStride}-th point of a chain to the one as many on (or the
         // chain's last, \`farAhead\` points on), as wide as the profiles there, a pixel at least; its face's normal
         let farAhead = (code >> ${TubeFarShift + 2}) & 7;
@@ -369,6 +427,18 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         let profileB = (i32(shapeB.y) >> 6) & 7;
         var sectionA = tubeSection(profileA % 4, around, sizeA, shapeA.x);
         var sectionB = tubeSection(profileB % 4, around, sizeB, shapeB.x);
+        // a round profile at a coarser grid as wide as at the finest drawn on average: the level's scale (a draw of
+        // levels, \`getTubeWidthScale\`; flat sides and corners as they are)
+        let tubeLod = uDraw.uLod;
+        if (tubeLod.w != 0.0 && (tubeLod.x != 0.0 || tubeLod.y != 0.0)) {
+            #if defined(dSegmented)
+                let tubeWidth = abs(segmentLod(in, uDraw.uLodLevel));
+            #else
+                let tubeWidth = abs(tubeLod.w);
+            #endif
+            sectionA.offset *= select(1.0, tubeWidth, sectionA.flatness == 0.0);
+            sectionB.offset *= select(1.0, tubeWidth, sectionB.flatness == 0.0);
+        }
         if (profileA >= 4) {
             sectionA.offset = vec2<f32>(-sectionA.offset.y, sectionA.offset.x);
             sectionA.normal = vec2<f32>(-sectionA.normal.y, sectionA.normal.x);
@@ -445,8 +515,9 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     #endif
     // one level of detail an instance: dropped from the other levels' draws
     ${cull_level_instance_wgsl}
+    ${lod_instance_distance_wgsl('transform')}
     // a point held for its neighbors alone (a piece's, of the chain beyond its cut): not drawn
-    if ((code & ${TubeHidden}) != 0 || tubeDrop) {
+    if (((code & ${TubeHidden}) != 0 && !tubeOctahedron) || tubeDrop) {
         out.position.z = 2.0 * out.position.w;
     }
     let instanceNormal = adjoint(uObject.uObjectTransform) * (adjoint(transform) * tubeDir);
@@ -482,7 +553,10 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     out.fragDepth = fragmentDepth;
     ${clip_pixel_wgsl('modelPosition')}
     // after the mark pass returned (it needs every face) and at the cap's position
-    if (fadeLod(in.position, modelPosition) || fadeLevel(in.position, in.vLevelFade)) {
+    var levelFade = in.vLevelFade;
+    ${level_band_fragment_wgsl('levelFade', 'modelPosition')}
+    ${fade_lod_wgsl('in.position', 'modelPosition')}
+    if (lodFaded || fadeLevel(in.position, levelFade)) {
         discard;
     }
     var normal = -normalize(in.vTubeNormal) * select(-1.0, 1.0, frontFacing);

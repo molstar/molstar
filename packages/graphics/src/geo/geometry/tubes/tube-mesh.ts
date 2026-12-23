@@ -34,6 +34,8 @@ export interface TubeMesh {
 
 type V3 = [number, number, number];
 
+// vector math of its own, not `Vec3`'s: values returned (no `out` argument), so a line reads as the vertex stage's
+// expression it mirrors (the tubes program's, `TubesShaderCode`); a mesh made once, not per frame
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];

@@ -69,7 +69,8 @@ The geometries (`geo/geometry/`) and their builders: what a builder adds, what a
 - **An image's layers go by group up to `MaxLayerEntries` (2^24) group instances, by instance past them**
   (`uLayerInstanceGranularity`), the markers by group still. Why: a layer takes 4 bytes an entry, 64 MB at the bound (a
   256³ slice), a marker one. An update that lays them out anew (that granularity, the group or instance count) in the
-  same render object gets the representation's layers again. Why: entries in the old layout are another's.
+  same render object gets the representation's layers again. Why: entries in the old layout are another's. The visuals
+  of structures apply their layers' loci by that granularity too (a plane's image).
 - **A slice's pick keeps its cell under instance granularity** (`picksGroupOfInstance`); its marking is the instance's.
   Why: the cell is the answer, the marks the cost.
 

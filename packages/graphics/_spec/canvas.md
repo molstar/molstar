@@ -14,8 +14,16 @@ takes from it.
   force a frame after its last write. Forced as before in a further sample or iteration over the last frame (its
   accumulation would blend the old values with the new, its picks read stale ids), in a marking or output frame (they
   draw no scene), and where the bounds change (the camera's planes were fitted before the event: the forced frame fits
-  them again). An update needing new programs holds the frames until they are ready, and the hold's release asks for a
-  frame.
+  them again). An update needing new programs, or a representation's objects replaced by others (a list switched from
+  spheres to surfaces: else frames with neither), holds the frames until they are ready, and the hold's release asks for
+  a frame.
+- **The camera reset to new content alone**: after a commit the camera is fitted again where the scene was empty, where
+  the view overlaps none of it, or where an object reaches past the visible bounds before the commit by more than
+  `CameraResetMargin` (0.15) of the smaller radius of the two, the view off it (`camera-reset.ts`). Why: the same
+  content drawn otherwise (cartoon for spacefill 10% larger, a particle list on a page store, whose bounds are a looser
+  bound of its copies, up to 7%) is no new content, and an object small against the bounds (a protein added off a cell)
+  is by a part of its own size; any object past the old bounds reset a view zoomed into it. Compared commit to commit:
+  content growing a little each commit is not followed.
 - **The view's frame in whole pixels**: the `viewport` prop's frame (`setViewFrame`) is in whole drawing buffer pixels,
   a `static-frame`'s CSS px times the pixel ratio rounded as a `relative-frame`'s shares are. Why: per-pixel buffers
   (the sphere raster's visibility, the pick's targets) are sized from it, and a fractional ratio (1.7) made their sizes

@@ -5,7 +5,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { ObjectSignature } from '@molstar/graphics/gl/precompile';
+import { getSignatureKey, type ObjectSignature } from '@molstar/graphics/gl/precompile';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { AutoItemClass } from '@molstar/graphics/gl/compute/cell-cull';
+import { canCullOnGpu } from '@molstar/graphics/gl/renderable/merged';
 import { getGeometrySignatures, withMergedSignatures } from '@molstar/graphics/repr/signatures';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -31,6 +34,28 @@ describe('merged signatures', () => {
     const inTextures = withMergedSignatures([textureMesh(false)], {}, undefined, true);
     expect(inTextures.map((s) => !!s.merged)).toEqual([false]);
     expect(inTextures[0].defines.dIsoArena).toBe(false);
+  });
+
+  it('tell items drawn by class where the objects are known to be many, surfaces not', () => {
+    const graphics = {
+      capabilities: { atomicMinMax64: false, indirectInstanceRanges: true },
+      compute: { isKernelSupported: () => true },
+    } as unknown as GraphicsContext;
+    const of = (type: string, objects: number) =>
+      withMergedSignatures(
+        [{ ...textureMesh(type === 'texture-mesh'), type } as ObjectSignature],
+        { gpuCulling: true },
+        { objects, instances: 100_000, levels: 1, graphics },
+        true,
+      ).map((s) => [!!s.gpuCulled, !!s.itemClasses]);
+    expect(canCullOnGpu(graphics)).toBe(true);
+    for (const type of ['tubes', 'spheres']) {
+      expect(of(type, AutoItemClass.members)).toEqual([[true, true]]);
+      expect(of(type, AutoItemClass.members - 1)).toEqual([[true, false]]);
+    }
+    expect(of('texture-mesh', AutoItemClass.members)).toEqual([[true, false]]);
+    const [s] = withMergedSignatures([textureMesh(true)], { gpuCulling: true }, undefined, true);
+    expect(getSignatureKey({ ...s, itemClasses: true })).not.toBe(getSignatureKey(s));
   });
 
   it('give smoothed layers their per-vertex type whatever the theme prefers, as the layers smooth', () => {

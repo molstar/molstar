@@ -6,6 +6,7 @@
 
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { ValueCell } from '@molstar/core/util';
+import type { LodFadeBy } from '../../../gl/lod-pixels.js';
 import type { LodLevelsValue } from '../lod-levels.js';
 import { Mesh } from './mesh.js';
 
@@ -28,6 +29,11 @@ export type MeshLodLevel = {
    * below 0)
    */
   readonly flat?: boolean;
+  /**
+   * the Å its surface is moved along its normals where drawn, outwards above 0 (`LodLevelsValue`'s `offset`, the vertex
+   * stage's): a coarser surface's size as the finest's, its vertices as made
+   */
+  readonly offset?: number;
 };
 
 /** The pixels a level's surface is off the finest's at most where it is drawn */
@@ -40,7 +46,12 @@ export const MeshLodTolerance = 2;
 export const MeshLodFade = 0.1;
 
 /** The levels of a mesh at most, the finest with them (the cullers' levels: `MaxCullLevels`) */
-export const MaxMeshLodLevels = 4;
+export const MaxMeshLodLevels = 8;
+/**
+ * The levels the builders make at most, the finest with them (cartoons, tubes, a target's surfaces off the store), fewer
+ * than a mesh can hold (`MaxMeshLodLevels`)
+ */
+export const DefaultMeshLodLevels = 4;
 
 /**
  * `mesh` with the coarser levels `coarser` (finer first, at most `MaxMeshLodLevels` less one): their vertices, normals
@@ -62,6 +73,8 @@ export function setMeshLodLevels(
   standsFor: readonly number[] = [],
   /** `mesh` itself is of flat pieces (`MeshLodLevel.flat`): a coarser level standing for the finer ones */
   flat = false,
+  /** where the band's share is taken (`LodLevelsValue.fadeBy`); none: by the instance */
+  fadeBy?: LodFadeBy,
 ) {
   const sphere = Sphere3D.clone(mesh.boundingSphere);
   const baseVertices = mesh.vertexCount;
@@ -73,8 +86,8 @@ export function setMeshLodLevels(
     return mesh;
   }
 
-  type Range = { first: number; count: number; source?: Mesh; vertexOffset: number; flat: boolean };
-  const ranges: Range[] = [{ first: 0, count: baseIndices, vertexOffset: 0, flat }];
+  type Range = { first: number; count: number; source?: Mesh; vertexOffset: number; flat: boolean; offset: number };
+  const ranges: Range[] = [{ first: 0, count: baseIndices, vertexOffset: 0, flat, offset: 0 }];
   for (let j = 0; j < stood; ++j) ranges.push(ranges[0]);
   let vertexCount = baseVertices;
   let indexCount = baseIndices;
@@ -86,7 +99,14 @@ export function setMeshLodLevels(
       ranges.push(last);
       continue;
     }
-    ranges.push({ first: indexCount, count: indices, source, vertexOffset: vertexCount, flat: !!coarser[j].flat });
+    ranges.push({
+      first: indexCount,
+      count: indices,
+      source,
+      vertexOffset: vertexCount,
+      flat: !!coarser[j].flat,
+      offset: coarser[j].offset ?? 0,
+    });
     vertexCount += source.vertexCount;
     indexCount += indices;
   }
@@ -118,19 +138,70 @@ export function setMeshLodLevels(
 
   // by size on screen (`pixelSize` above 0): a level's range in the Å a pixel covers
   const boundary = (j: number) => (j <= stood ? standsFor[j - 1] : coarser[j - 1 - stood].error) / tolerance;
-  const value = ranges.map((r, j): LodLevelsValue[0] => [
-    j === 0 ? 0 : boundary(j),
-    j === ranges.length - 1 ? Infinity : boundary(j + 1),
-    r.count,
-    r.flat ? -1 : 1,
-    1,
-    r.first,
-  ]);
+  const value = ranges.map((r, j): LodLevelsValue[0] => {
+    const level: LodLevelsValue[0] = [
+      j === 0 ? 0 : boundary(j),
+      j === ranges.length - 1 ? Infinity : boundary(j + 1),
+      r.count,
+      r.flat ? -1 : 1,
+      1,
+      r.first,
+    ];
+    // its surface's offset along its normals where it has one
+    if (r.offset !== 0) level.push(undefined, r.offset);
+    return level;
+  });
   ValueCell.update(
     mesh.lodLevels,
-    Object.assign(value, { pixelSize: tolerance, ranges: true, fade }) as LodLevelsValue,
+    Object.assign(value, { pixelSize: tolerance, ranges: true, fade, ...(fadeBy ? { fadeBy } : {}) }) as LodLevelsValue,
   );
   return mesh;
+}
+
+/**
+ * `mesh` (in place) without the surfaces finer than level `level`: its vertices, normals, groups and indices from that
+ * level's on, its levels' ranges as `setMeshLodLevels` makes them with that level's surface standing for the finer
+ * ones (drawn in their ranges). The coarser surfaces are not made again: they are the arrays' tail (appended after the
+ * finer ones'). The bounding sphere is kept. False where `mesh` has no such level (no ranges, or `level` past them)
+ */
+export function cutMeshLodLevels(mesh: Mesh, level: number) {
+  const levels = mesh.lodLevels.ref.value;
+  if (!levels.ranges || level <= 0 || level >= levels.length) return false;
+  const base = levels[level];
+  const first = base[5] ?? 0;
+  if (first > 0) {
+    const sphere = Sphere3D.clone(mesh.boundingSphere);
+    const indexCount = mesh.triangleCount * 3;
+    const ib = mesh.indexBuffer.ref.value;
+    // the coarser surfaces' vertices: from the lowest index they draw on to the end
+    let from = mesh.vertexCount;
+    for (let i = first; i < indexCount; ++i) if (ib[i] < from) from = ib[i];
+    const vertexCount = mesh.vertexCount - from;
+    const count = indexCount - first;
+    const indices = new Uint32Array(count);
+    for (let i = 0; i < count; ++i) indices[i] = ib[first + i] - from;
+    Mesh.create(
+      mesh.vertexBuffer.ref.value.slice(from * 3, mesh.vertexCount * 3),
+      indices,
+      mesh.normalBuffer.ref.value.slice(from * 3, mesh.vertexCount * 3),
+      mesh.groupBuffer.ref.value.slice(from, mesh.vertexCount),
+      vertexCount,
+      count / 3,
+      mesh,
+    );
+    mesh.setBoundingSphere(sphere);
+  }
+  const value = levels.map((l, j): LodLevelsValue[0] => {
+    const [from, offset] = j <= level ? [base, base[7]] : [l, l[7]];
+    const cut: LodLevelsValue[0] = [l[0], l[1], from[2], from[3], l[4], j <= level ? 0 : (l[5] ?? 0) - first];
+    if (offset) cut.push(undefined, offset);
+    return cut;
+  });
+  ValueCell.update(
+    mesh.lodLevels,
+    Object.assign(value, { pixelSize: levels.pixelSize, ranges: true, fade: levels.fade }) as LodLevelsValue,
+  );
+  return true;
 }
 
 /** The indices of `mesh`'s finest level: all of them without levels */

@@ -2,6 +2,7 @@
  * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sukolsak Sakshuwong <sukolsak@stanford.edu>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
@@ -68,10 +69,9 @@ export class GeometryControls extends PluginComponent {
             throw new Error('Unsupported format.');
         }
 
-        for (let i = 0, il = renderObjects.length; i < il; ++i) {
-          await ctx.update({ message: `Exporting object ${i}/${il}` });
-          await renderObjectExporter.add(renderObjects[i], this.plugin.canvas3d?.graphics!, ctx);
-        }
+        await renderObjectExporter.addAll(renderObjects, this.plugin.canvas3d?.graphics!, ctx, (i, count) =>
+          ctx.update({ message: `Exporting object ${i}/${count}` }),
+        );
 
         const blob = await renderObjectExporter.getBlob(ctx);
         return {

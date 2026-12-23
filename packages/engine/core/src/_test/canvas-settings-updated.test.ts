@@ -194,6 +194,22 @@ describe('canvas props emit settingsUpdated', () => {
     expect(updated).toHaveBeenCalledTimes(2);
   });
 
+  it("a snapshot holds no stats display, nor sets it: the device's, not the scene's", async () => {
+    const { plugin, canvas3d } = await createPlugin();
+    const on = { name: 'on', params: { interval: 500 } };
+    (canvas3d as { props: object }).props = { ...PD.getDefaultValues(Canvas3DParams), stats: on };
+    const snapshot = plugin.state.getSnapshot({ camera: false, canvas3d: true });
+    expect(snapshot.canvas3d?.props).toBeDefined();
+    expect('stats' in snapshot.canvas3d!.props!).toBe(false);
+    // one made before (with it), and one without (normalized: the default's off)
+    for (const props of [{ stats: on }, {}]) {
+      canvas3d.setProps.mockClear();
+      await plugin.state.setSnapshot({ id: 'test', canvas3d: { props } } as any);
+      expect(canvas3d.setProps).toHaveBeenCalledTimes(1);
+      expect(canvas3d.setProps.mock.calls[0][0].stats).toBeUndefined();
+    }
+  });
+
   it('scrubbed transition frames with canvas3d props emit once they settle', async () => {
     const { plugin, canvas3d, updated } = await createPlugin();
     vi.useFakeTimers();

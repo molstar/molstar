@@ -14,6 +14,9 @@ import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { ownLayerCells } from '@molstar/graphics/geo/geometry/empty-layers';
 import { getMergeKey, type MergeableValues, sharesMergeKey } from '../renderable/merged.js';
+import { conformLodLevels, getLayoutMergeKey } from '../renderable/merge-key.js';
+import { getMergeLodKey } from '../renderable/merge-lod-key.js';
+import type { LodLevelsValue } from '../renderable.js';
 
 type Cells = { [k: string]: ValueCell<unknown> | undefined };
 
@@ -73,6 +76,23 @@ describe('sharesMergeKey', () => {
     ).toBe(true);
   });
 
+  it('follows the finest grid of items with levels by patterns, set again after their key was read', () => {
+    const withLevel = (level: number) => (v: Cells) => (v.itemLevel = ValueCell.create(level));
+    const shared = values(withLevel(0));
+    const key = getMergeKey(shared);
+    expect(sharesMergeKey(values(withLevel(0)), shared)).toBe(true);
+    expect(sharesMergeKey(values(withLevel(1)), shared)).toBe(false);
+    ValueCell.update((shared as unknown as Cells).itemLevel as ValueCell<number>, 1);
+    expect(getMergeKey(shared)).not.toBe(key);
+    expect(getMergeKey(shared)).toBe(getMergeKey(values(withLevel(1))));
+    expect(sharesMergeKey(values(withLevel(1)), shared)).toBe(true);
+    // a merged object's layout is not of the grid (its members keep their data), but of what else the key holds
+    expect(getLayoutMergeKey(shared)).toBe(getLayoutMergeKey(values(withLevel(0))));
+    expect(getLayoutMergeKey(shared)).not.toBe(
+      getLayoutMergeKey(values((v) => (withLevel(1)(v), ValueCell.update(v.dColorType!, 'instance')))),
+    );
+  });
+
   it('compares a record (its shared values its prototype) by the keys', () => {
     const shared = values();
     const record = Object.create(shared) as { [k: string]: unknown };
@@ -118,5 +138,38 @@ describe('sharesMergeKey', () => {
         expect(sharesMergeKey(v, sh, true), `${what} against ${sharedWhat}`).toBe(expected);
       }
     }
+  });
+});
+
+describe("a band's mode and fadeBy in the merge key", () => {
+  const levels = (props: Partial<LodLevelsValue>, ranges = true) =>
+    Object.assign(
+      [
+        [0, 20, 6, 1, 1],
+        [20, Infinity, 0, 1, 1],
+      ],
+      { ranges, fade: 0.2, ...props },
+    ) as unknown as LodLevelsValue;
+  const key = (props: Partial<LodLevelsValue>, ranges = true) =>
+    getMergeLodKey(ValueCell.create(levels(props, ranges)));
+
+  it('keeps apart levels differing only in them, ranges and by pixel size alike', () => {
+    for (const ranges of [true, false]) {
+      const extra = ranges ? {} : { pixelSize: 1 };
+      const base = key(extra, ranges);
+      expect(key({ ...extra, fadeMode: 'dither', fadeBy: 'instance' }, ranges)).toBe(base);
+      expect(key({ ...extra, fadeMode: 'none' }, ranges)).not.toBe(base);
+      expect(key({ ...extra, fadeMode: 'size' }, ranges)).not.toBe(key({ ...extra, fadeMode: 'none' }, ranges));
+      expect(key({ ...extra, fadeBy: 'group' }, ranges)).not.toBe(base);
+      expect(key({ ...extra, fadeBy: 'fragment' }, ranges)).not.toBe(key({ ...extra, fadeBy: 'group' }, ranges));
+    }
+  });
+
+  it("conforms a member's levels to the object's mode and fadeBy", () => {
+    const to = levels({ fadeMode: 'none', fadeBy: 'fragment' });
+    const conformed = conformLodLevels(levels({}, false), to);
+    expect(conformed.fadeMode).toBe('none');
+    expect(conformed.fadeBy).toBe('fragment');
+    expect(conformed.fade).toBe(0.2);
   });
 });

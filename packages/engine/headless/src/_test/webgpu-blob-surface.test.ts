@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
@@ -21,6 +22,7 @@ import type { TimerResult } from '@molstar/graphics/gl/timer';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { openComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { createPackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import { getBlobShMaxDegree } from '@molstar/graphics/gl/compute/blob-surface';
 import { releaseScratchBuffers, ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
 import { UnitsRepresentation } from '@molstar/graphics/repr/structure/units-representation';
@@ -37,7 +39,13 @@ import {
   computeUnitBlobSurface,
   getBlobSurfaceBoundingSphere,
 } from '@molstar/graphics/repr/structure/visual/util/blob-surface';
-import type { BlobSurfaceMeta } from '@molstar/graphics/repr/structure/visual/util/blob-surface-gpu';
+import {
+  type BlobSurfaceGpuProps,
+  type BlobSurfaceMeta,
+  computeArenaBlobSurface,
+  estimateBlobSurfaceVertexCount,
+  getBlobSurfaceAtoms,
+} from '@molstar/graphics/repr/structure/visual/util/blob-surface-gpu';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { PhysicalSizeThemeProvider } from '@molstar/graphics/theme/size/physical';
 import { Structure, type Unit } from '@molstar/model/model/structure';
@@ -369,6 +377,103 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
       plugin.dispose();
     }
   });
+
+  for (const [name, counts, options] of [
+    ['alone and in a batch, each uploaded once', [200, 900, 50, 3000], { tags: ['medium'] }],
+    ['one surface', [200], {}],
+  ] as const) {
+    it(`reads packed atoms on the GPU as those gathered on the CPU: ${name}`, options, async () => {
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
+      try {
+        await plugin.init();
+        const graphics = plugin.canvas3d!.graphics as Parameters<typeof computeArenaBlobSurface>[0];
+        const store = createPackedAtomStore();
+        const radii = Float32Array.of(1.2, 1.7, 2.4);
+        const scale = 0.01;
+        const props: BlobSurfaceGpuProps = {
+          blobSize: 12,
+          method: 'clustering',
+          iterations: 3,
+          radiusOffset: 1,
+          smoothness: 1.5,
+          resolution: 2,
+        };
+        const sets = counts.map((count, s) => {
+          const n = Math.ceil(Math.cbrt(count));
+          const origin = Vec3.create(500 * s, -70, 3);
+          const data = new Int16Array(4 * count);
+          for (let i = 0; i < count; ++i) {
+            for (let d = 0; d < 3; ++d) {
+              data[4 * i + d] = Math.round(
+                (3 * ((Math.floor(i / n ** d) % n) - n / 2) + Math.sin(i * (d + 1))) / scale,
+              );
+            }
+            data[4 * i + 3] = i % 3;
+          }
+          const at = (d: number) => Float32Array.from({ length: count }, (_, i) => origin[d] + scale * data[4 * i + d]);
+          const position = { x: at(0), y: at(1), z: at(2), indices: OrderedSet.ofBounds(0, count) };
+          const box = Box3D.create(
+            Vec3.create(
+              ...([position.x, position.y, position.z].map((a) => Math.min(...a)) as [number, number, number]),
+            ),
+            Vec3.create(
+              ...([position.x, position.y, position.z].map((a) => Math.max(...a)) as [number, number, number]),
+            ),
+          );
+          const plain = getBlobSurfaceAtoms(position, box, (i) => radii[i % 3]);
+          const packed = { count, packed: { count, data, origin, scale, radii }, box, maxRadius: radii[2], store };
+          return { plain, packed, sphere: Sphere3D.fromBox3D(Sphere3D(), box) };
+        });
+        const create = ({ plain, packed, sphere }: (typeof sets)[0], isPacked: boolean, batched: boolean) => {
+          const atoms = isPacked ? packed : plain;
+          const estimate = estimateBlobSurfaceVertexCount(graphics.compute, atoms, props);
+          expect(estimate).toBe(estimateBlobSurfaceVertexCount(graphics.compute, plain, props));
+          return computeArenaBlobSurface(graphics, atoms, props, atoms.count, sphere, estimate, undefined, batched);
+        };
+        const read = async (mesh: TextureMesh) => {
+          await mesh.arena.extracted;
+          const { vertexCount, vertices, groups } = (await mesh.arena.read(graphics.compute, mesh.vertexCount))!;
+          const center = Vec3();
+          let group = 0;
+          for (let i = 0; i < vertexCount; ++i) {
+            for (let k = 0; k < 3; ++k) center[k] += vertices[4 * i + k] / vertexCount;
+            group += (groups[i * 4] * 65536 + groups[i * 4 + 1] * 256 + groups[i * 4 + 2] - 1) / vertexCount;
+          }
+          return { vertexCount, center, group };
+        };
+        const batch = async (isPacked: (i: number) => boolean) => {
+          const scope = openComputeBatch(graphics.compute);
+          const all = sets.map((s, i) => create(s, isPacked(i), true));
+          scope.close();
+          return Promise.all((await Promise.all(all)).map(read));
+        };
+        const alone = async (isPacked: boolean) => {
+          const all = [];
+          for (const s of sets) all.push(await read(await create(s, isPacked, false)));
+          return all;
+        };
+        const uploads = vi.spyOn(store, 'get');
+        const expected = await alone(false);
+        const packed = [await alone(true)];
+        if (sets.length > 1) packed.push(await batch(() => true), await batch((i) => i % 2 === 0));
+        for (const actual of packed) {
+          sets.forEach((s, i) => {
+            const { vertexCount, center, group } = expected[i];
+            expect(vertexCount).toBeGreaterThan(0);
+            expect(Math.abs(actual[i].vertexCount - vertexCount), `${i}`).toBeLessThanOrEqual(vertexCount * 0.005);
+            expect(Vec3.distance(actual[i].center, center), `${i}`).toBeLessThan(0.05);
+            expect(group).toBeGreaterThan(s.plain.count * 0.2);
+            expect(Math.abs(actual[i].group - group), `${i}`).toBeLessThan(s.plain.count * 0.01);
+          });
+        }
+        const starts = uploads.mock.results.flatMap((r) => r.value.starts);
+        expect([...new Set(starts)].sort((a, b) => a - b)).toEqual([0, 200, 1100, 1150].slice(0, sets.length));
+        store.dispose();
+      } finally {
+        plugin.dispose();
+      }
+    });
+  }
 
   // radii and offset 0: blobs of one atom, or of collinear or coplanar atoms, have a zero semi-axis; the CPU's `q`
   // there is not finite and they add nothing, the GPU's skip them too (no NaN in the field, no vertex of one)

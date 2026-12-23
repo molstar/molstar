@@ -9,6 +9,8 @@ import { ValueCell } from '@molstar/core/util';
 import { clamp } from '@molstar/core/math/interpolate';
 import type { BaseValues } from '@molstar/graphics/gl/renderable/schema';
 import type { DrawIndirect } from '@molstar/graphics/gl/compute';
+import { hasItemClasses } from '@molstar/graphics/gl/compute/cell-cull';
+import { StoreClasses } from '@molstar/graphics/gl/compute/paged-stages';
 import { AutoGpuCullingMinRasterSpheres } from '@molstar/graphics/gl/renderable/merged';
 import { LocationIterator } from '../util/location-iterator.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -21,6 +23,7 @@ import { UniformSizeTheme } from '@molstar/graphics/theme/size/uniform';
 import { smoothstep } from '@molstar/core/math/interpolate';
 import { Material } from '@molstar/core/util/material';
 import { Clip } from '@molstar/core/util/clip';
+import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import type { InteriorProps } from './interior.js';
@@ -119,15 +122,15 @@ export const GpuCullingOptions: [GpuCullingValue, string][] = [
 ];
 
 /**
- * Instances per draw (a segment and level) from which `gpuCulling: 'auto'` culls on the GPU: it replays a draw per
- * segment and level every frame (about 0.28 µs each), the CPU culling costs about 10 ns per instance in frames whose
+ * Instances per draw (`getCulledDrawCount`) from which `gpuCulling: 'auto'` culls on the GPU: it replays its
+ * draws every frame (about 0.28 µs each), the CPU culling costs about 10 ns per instance in frames whose
  * view changed
  */
 export const AutoGpuCullingThreshold = 30;
 
 /**
  * Instances from which `gpuCulling: 'auto'` culls on the GPU: a GPU-culled object costs about 0.1-0.3 ms per frame of
- * its own (its dispatches, the Hi-Z levels it asks for, a draw per segment and level), the CPU's 10 ns per instance in
+ * its own (its dispatches, the Hi-Z levels it asks for, its draws), the CPU's 10 ns per instance in
  * frames whose view changed. 100 chains as spacefill rotating, CPU / GPU: 30k instances 0.52 / 0.78 ms, 50k 0.75 /
  * 0.75, 100k 1.40 / 0.84; as cartoon the CPU ahead up to 100k (1.25 / 1.32) (`merging/instances-*`)
  */
@@ -137,7 +140,17 @@ export const AutoGpuCullingMinInstances = 50000;
 export { AutoGpuCullingMinRasterSpheres };
 
 /**
- * Resolves the `gpuCulling` param value for `instanceCount` instances drawn by `drawCount` segments times levels;
+ * The draws a frame of `objects` of `type` merged and culled on the GPU, of `levels` each (`resolveGpuCulling`): a
+ * segment and level's, or a level and class's where its items are drawn by class (spheres, points and tubes,
+ * `hasItemClasses`), so no more with more objects. 3,216 targets' cartoon of 196k copies by class, whole view: 14.3 ms
+ * culled on the CPU, 4.7 on the GPU
+ */
+export function getCulledDrawCount(type: string, objects: number, levels: number) {
+  return Math.max(1, levels) * (hasItemClasses(type, objects) ? Math.min(objects, StoreClasses) : objects);
+}
+
+/**
+ * Resolves the `gpuCulling` param value for `instanceCount` instances drawn by `drawCount` draws (`getCulledDrawCount`);
  * `rasterSpheres`: the spheres of those instances the sphere raster could draw, 0 where the device has no raster
  */
 export function resolveGpuCulling(
@@ -159,6 +172,27 @@ export namespace BaseGeometry {
   /** Whether objects fade at their lod distances (`dLodFade`): `lod` with a min or max distance */
   export function hasLodFade(lod: Vec3): boolean {
     return lod[0] !== 0 || lod[1] !== 0;
+  }
+
+  /**
+   * Whether objects fade at their lod distances by each instance's distance (`dLodFadeInstance`), not each fragment's:
+   * a band (`hasLodFade`) and `lodFadeBy` 'instance', what a particle target's props carry (no other geometry's). Why:
+   * two objects drawing an instance at different depths (a cartoon inside its surface) hand over by one distance
+   */
+  export function hasLodFadeInstance(props: { readonly lod: Vec3; readonly lodFadeBy?: string }): boolean {
+    return hasLodFade(props.lod) && props.lodFadeBy === 'instance';
+  }
+
+  /** the max of a range with a min and no max (`lod`'s max 0 or below): beyond any scene, finite in a shader's f32 */
+  export const UnboundedLodMax = 1e30;
+
+  /**
+   * The max distance `uLod` and `uLodRange` hold for `lod`: its own, `UnboundedLodMax` where it has a min and no max (0
+   * or below). Why: the culls (the CPU's, the cell cull, the sphere raster's) test a sphere past the max as out, a max of
+   * 0 too, where the fragment's fade (`fadeLod`) read it as none: a band with no max drew nothing
+   */
+  export function getLodMax(lod: Vec3): number {
+    return lod[1] > 0 || lod[0] === 0 ? lod[1] : UnboundedLodMax;
   }
 
   /**
@@ -216,7 +250,8 @@ export namespace BaseGeometry {
     }),
     lod: PD.Vec3(Vec3(), undefined, {
       ...CullingLodCategory,
-      description: 'Level of detail.',
+      description:
+        'The range the whole representation is drawn in: from the min to the max distance from the camera plane, in Å, faded over the overlap at both ends. A max of 0: no max. All 0: at any distance. Not its levels of detail by size on screen.',
       fieldLabels: { x: 'Min Distance', y: 'Max Distance', z: 'Overlap (Shader)' },
     }),
     cellSize: PD.Numeric(
@@ -283,8 +318,15 @@ export namespace BaseGeometry {
       uClipObjectShape: ValueCell.create(clip.objects.shape),
       clipGhost: ValueCell.create(props.clipGhost),
 
-      uLod: ValueCell.create(Vec4.create(props.lod[0], props.lod[1], props.lod[2], 0)),
+      uLod: ValueCell.create(Vec4.create(props.lod[0], getLodMax(props.lod), props.lod[2], 0)),
+      uLodRange: ValueCell.create(Vec4.create(props.lod[0], getLodMax(props.lod), props.lod[2], 0)),
+      uLodIndex: ValueCell.create(-1),
+      uLodStride: ValueCell.create(1),
+      uLodOffset: ValueCell.create(0),
+      // a level draw's band mode and fadeBy (`LodFadeModes`, `LodFadeBys`), set per level by the renderable
+      uLodFade: ValueCell.create(Vec2()),
       dLodFade: ValueCell.create(hasLodFade(props.lod)),
+      dLodFadeInstance: ValueCell.create(hasLodFadeInstance(props)),
     };
   }
 
@@ -379,8 +421,11 @@ export namespace BaseGeometry {
         values.instanceCount.ref.value,
       ),
     );
-    ValueCell.update(values.uLod, Vec4.set(values.uLod.ref.value, props.lod[0], props.lod[1], props.lod[2], 0));
+    const max = getLodMax(props.lod);
+    ValueCell.update(values.uLod, Vec4.set(values.uLod.ref.value, props.lod[0], max, props.lod[2], 0));
+    ValueCell.update(values.uLodRange, Vec4.set(values.uLodRange.ref.value, props.lod[0], max, props.lod[2], 0));
     ValueCell.updateIfChanged(values.dLodFade, hasLodFade(props.lod));
+    ValueCell.updateIfChanged(values.dLodFadeInstance, hasLodFadeInstance(props));
   }
 
   export function createRenderableState(props: Partial<PD.Values<Params>> = {}): RenderableState {

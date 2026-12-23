@@ -68,7 +68,21 @@ export const assign_quad_position_group_wgsl = /* wgsl */ `
     #if defined(dSegmented)
         // the member's stride at the level drawn (1 without levels, or drawn whole) from its first item
         let itemBase = segmentItem(in);
-        vertexId = itemBase + (vertexId - itemBase) * i32(segmentStride(in)[clamp(uDraw.uLodLevel, 0, 3)]);
+        let itemStride = i32(segmentStride(in, uDraw.uLodLevel));
+        #if defined(dItemClasses)
+            // a class's draw (\`uIsoClass\`): its items from 0 for every copy, a copy's from its member's first; those
+            // past the member's count at the level (\`ceil(count / stride)\`, its own draw's) not drawn
+            if (uDraw.uIsoClass != 0) {
+                let local = i32(in.vertexIndex) / 6;
+                let itemCount = segmentClassItems(in).x;
+                if (local >= (itemCount + itemStride - 1) / itemStride) {
+                    out.position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+                    return out;
+                }
+                vertexId = itemBase + local;
+            }
+        #endif
+        vertexId = itemBase + (vertexId - itemBase) * itemStride;
     #else
         // at least 1: a draw before its uniforms are written draws every item
         vertexId *= max(1, i32(uDraw.uLodStride));
@@ -98,25 +112,52 @@ export const assign_quad_position_group_wgsl = /* wgsl */ `
 
 /**
  * Levels of detail of the items drawn as quads (spheres, points), after `out.vModelPosition`: `lodFactor` the level's
- * scale (a coarser level's fewer items larger) faded at the level's range (1 without levels), `lodCulled` beyond the
- * range
+ * scale (a coarser level's fewer items larger, 1 without levels), `lodCulled` beyond the range; within a band at the
+ * range's ends (`uLod.z`) each item's side by its center's distance and its levels' mode (`levelRangeFade`): at its
+ * size in `lodFactor`, a dither in `lodFade` (`vLevelFade`, spheres)
  */
 export const assign_lod_factor_wgsl = /* wgsl */ `
     var lodFactor = 1.0;
     var lodCulled = false;
+    var lodFade = 0.0;
     let lod = uDraw.uLod;
+    // a merged culler's without room in its own level's region: here in its place, whatever its distance
+    #if defined(dCulled) && !defined(dCulledPaged)
+        let lodAny = in.anyLevel;
+    #else
+        let lodAny = false;
+    #endif
     if (lod.w != 0.0 && (lod.x != 0.0 || lod.y != 0.0)) {
         #if defined(dSegmented)
             // members of a merged item can have different scales for the same lod level (item-count dependent)
-            let lodScale = segmentLod(in)[clamp(uDraw.uLodLevel, 0, 3)];
+            let lodScale = segmentLod(in, uDraw.uLodLevel);
         #else
             let lodScale = lod.w;
         #endif
-        // the distance unscaled, as the instances are culled (any camera scale)
-        let d = (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale;
-        let level = lodAt(d, lod.xyz, lodScale);
-        lodFactor = level.factor;
-        lodCulled = level.culled;
+        #if defined(dCulledPaged)
+            // a page store's cull picked the instance's one level (\`paged-cull.ts\`, its distance spread by its
+            // placement, a copy's by its copy's, which its particles' poses don't tell): at its scale, not culled again
+            lodFactor = lodScale;
+        #else
+            // the distance unscaled, as the instances are culled (any camera scale); spread by the instance's
+            // placement (\`levelSpreadAt\`): the instances at one distance change level over a range of distances
+            let d = (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale *
+                levelSpreadAt(aTransform[3].xyz);
+            var levelRange = lod.xy;
+            #if defined(dSegmented)
+                // a member's own ranges where its levels start elsewhere than the object's (all members' together)
+                let ownStarts = segmentLevelStarts(in);
+                if (ownStarts[0] > 0.0) {
+                    levelRange = memberLodRange(ownStarts, uDraw.uLodLevel, uDraw.uLodView, lod.z);
+                }
+            #endif
+            // \`uLod.z\` a level draw's share (the band before its boundary, \`memberLodRange\`'s): its side by its levels'
+            // mode, at its size (\`levelSizeFactor\`) or dithered
+            let levelFade = levelRangeFade(d, levelRange, lod.z, u32(uDraw.uLodFade.x));
+            lodFactor = lodScale * select(levelSizeFactor(levelFade), 1.0, lodAny);
+            lodFade = select(levelFade, 0.0, lodAny || abs(levelFade) >= 3.0);
+            lodCulled = !lodAny && (d < levelRange.x || d > levelRange.y);
+        #endif
     }
 `;
 
@@ -131,6 +172,27 @@ export const assign_lod_factor_wgsl = /* wgsl */ `
  */
 export const cull_level_instance_wgsl = /* wgsl */ `
     out.vLevelFade = 0.0;
+    #if defined(dCulledPaged)
+        // a page store's: the cull's, a band's two stages' complements (its entry's); a side at its size drawn whole
+        // here (\`levelSizeFactor\`: spheres alone)
+        out.vLevelFade = select(in.levelFade, 0.0, abs(in.levelFade) >= 3.0);
+        #if defined(dLevelBand)
+            // a band by each part's distance (\`isLevelBand\`): the side's sign here, its share at the vertex (linear in
+            // its position: the fragment's, interpolated), clamped and added in the fragment stage (\`levelBandFade\`)
+            out.vLevelBandT = 0.0;
+            if (isLevelBand(in.levelFade)) {
+                let bandSize = (u32(abs(in.levelFade) - LevelBandBase) & 0x400000u) != 0u;
+                out.vLevelFade = select(select(-1.0, 1.0, in.levelFade > 0.0), 0.0, bandSize);
+                out.vLevelBandT = levelBandT(
+                    in.levelFade,
+                    (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale
+                );
+            }
+        #endif
+    #elif defined(dLevelBand)
+        // off the store the instance's range of the level and its factor on its fragments' distances (\`levelSpreadAt\`)
+        out.vLevelBand = vec3<f32>(0.0, 0.0, 1.0);
+    #endif
     let levelLod = uDraw.uLod;
     if (levelLod.w != 0.0 && (levelLod.x != 0.0 || levelLod.y != 0.0)) {
         let levelSphere = invariantBoundingSphere(in);
@@ -142,31 +204,55 @@ export const cull_level_instance_wgsl = /* wgsl */ `
         ));
         // unscaled, as the instances are culled (any camera scale)
         let levelCenterDistance = (dot(uGlobal.uCameraPlane.xyz, levelCenter) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale;
-        let levelDistance = max(levelCenterDistance - levelSphere.w * levelScale, 0.0);
-        // the range from a band before the level's boundary (\`z\` its share of the boundary's distance, 0 for none)
-        let levelBoundary = levelLod.x / (1.0 - levelLod.z);
-        let levelEnd = levelLod.y * (1.0 - levelLod.z);
+        // spread by the instance's placement (\`levelSpreadAt\`), as the quads' (\`assign_lod_factor_wgsl\`)
+        let levelSpread = levelSpreadAt(aTransform[3].xyz);
+        let levelDistance = max(levelCenterDistance - levelSphere.w * levelScale, 0.0) * levelSpread;
+        var levelRange = levelLod.xy;
+        #if defined(dSegmented) && !defined(dCulledPaged)
+            // a member's own range where its levels start elsewhere than the object's (all members' together: a
+            // target's far level from the smallest target's start), as the quads' (\`assign_lod_factor_wgsl\`)
+            let levelStarts = segmentLevelStarts(in);
+            if (levelStarts[0] > 0.0) {
+                levelRange = memberLodRange(levelStarts, uDraw.uLodLevel, uDraw.uLodView, levelLod.z);
+            }
+        #endif
         // a page store's cull picked the instance's one level (\`paged-cull.ts\`, by another sphere of it: its reach from
         // its particle): not tested again, an instance the two place either side of a boundary would be drawn by none
         #if defined(dCulledPaged)
             let levelPicked = true;
+        #elif defined(dCulled)
+            // its own level's region full: here in its place; a ghost's, whatever its distance
+            let levelPicked = in.anyLevel;
         #else
             let levelPicked = false;
         #endif
+        #if defined(dLevelBand) && !defined(dCulledPaged)
+            // off the store, a band by each part's distance (\`LodFadeBy\` group, fragment): the instance kept where any
+            // of it is in the range (its nearest point to its farthest), each fragment its side by its own distance
+            // (\`level_band_fragment_wgsl\`), in its member's own range as here (a merged object's \`uLod\` is all its
+            // members' together)
+            let levelFar = (levelCenterDistance + levelSphere.w * levelScale) * levelSpread;
+            // (a ghost's drawn whatever its distance, by every fragment, in no band)
+            out.vLevelBand = vec3<f32>(select(levelRange, vec2<f32>(0.0, 1.0e30), levelPicked), levelSpread);
+            if (!levelPicked && (levelFar < levelRange.x || levelDistance >= levelRange.y)) {
+                out.position.z = 2.0 * out.position.w;
+            }
+        #else
         if (levelPicked) {
-        } else if (levelDistance < levelLod.x || levelDistance >= levelLod.y) {
+        } else if (levelDistance < levelRange.x || levelDistance >= levelRange.y) {
             // move out of [0, w] to 'discard' in the vertex stage
             out.position.z = 2.0 * out.position.w;
-        } else if (levelDistance < levelBoundary) {
-            // fading in, the coarser of two levels
-            out.vLevelFade = 1.0 + (levelDistance - levelLod.x) / (levelBoundary - levelLod.x);
-        } else if (levelDistance >= levelEnd && levelLod.z > 0.0) {
-            // fading out, the finer one
-            out.vLevelFade = -1.0 - (levelDistance - levelEnd) / (levelLod.y - levelEnd);
+        } else {
+            // within the band before the level's boundary (\`z\` its share of the boundary's distance, 0 for none) the
+            // coarser of two levels fading in, before its end the finer one fading out, by its levels' mode; a side at
+            // its size drawn whole (meshes and tubes, as the page store's)
+            let levelFade = levelRangeFade(levelDistance, levelRange, levelLod.z, u32(uDraw.uLodFade.x));
+            out.vLevelFade = select(levelFade, 0.0, abs(levelFade) >= 3.0);
         }
+        #endif
         // a level of flat pieces (its scale below 0, a merged member's its own): 8 more
         #if defined(dSegmented)
-            let levelFlat = segmentLod(in)[clamp(uDraw.uLodLevel, 0, 3)] < 0.0;
+            let levelFlat = segmentLod(in, uDraw.uLodLevel) < 0.0;
         #else
             let levelFlat = levelLod.w < 0.0;
         #endif
@@ -451,4 +537,30 @@ export const assign_size_wgsl = /* wgsl */ `
         var size = unpackSize(read_tSize(sizeDataIndex));
     #endif
     size *= uMaterial.uSizeFactor;
+`;
+
+/**
+ * A fragment's band fade (\`vLevelFade\` less a flat level's 8): a page store's band by each part's distance its share
+ * at the fragment added (\`vLevelBandT\`, \`cull_level_instance_wgsl\`), clamped; off the store the level draw's side at
+ * the fragment's distance (\`position\`, \`levelRangeFade\`: a side at its size drawn whole) spread by the instance's
+ * factor, in the instance's range (\`vLevelBand\`: its member's own), dropped outside it; else as it is
+ */
+export const level_band_fragment_wgsl = (fade: string, position: string) => /* wgsl */ `
+    #if defined(dLevelBand) && defined(dCulledPaged)
+        ${fade} += sign(${fade}) * clamp(in.vLevelBandT, 0.0, 1.0);
+    #elif defined(dLevelBand)
+        {
+            let bandLod = uDraw.uLod;
+            if (bandLod.w != 0.0 && (bandLod.x != 0.0 || bandLod.y != 0.0)) {
+                let bandD = (dot(uGlobal.uCameraPlane.xyz, ${position}) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale *
+                    in.vLevelBand.z;
+                let bandRange = in.vLevelBand.xy;
+                if (bandD < bandRange.x || bandD >= bandRange.y) {
+                    discard;
+                }
+                let bandFade = levelRangeFade(bandD, bandRange, bandLod.z, u32(uDraw.uLodFade.x));
+                ${fade} = select(bandFade, 0.0, abs(bandFade) >= 3.0);
+            }
+        }
+    #endif
 `;

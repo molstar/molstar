@@ -5,7 +5,7 @@
  */
 
 import { getAttributeLayout } from '../attribute-layout.js';
-import { CulledData } from '../culled-data.js';
+import { CulledData, CulledRegionAnyLevel } from '../culled-data.js';
 import { CopyLayerBlock, CopyLayerKinds } from '../instance-expansion.js';
 import type { DefineLookup, RenderableSchema } from '../renderable/schema.js';
 import { getWgslVertexAttributes, getWgslVertexInputs } from './wgsl-declarations.js';
@@ -65,12 +65,33 @@ export function getCulledVertexInputDeclaration(
     '    @builtin(instance_index) instanceIndex: u32,',
   ];
   const input = ['struct VertexInput {', '    vertexIndex: u32,', '    instanceIndex: u32,'];
+  // a page store's: its entry's fade (\`vLevelFade\`: a band's; the cull's after its slots, the buffer's second half)
+  const faded = indexed && paged;
+  if (faded) input.push('    levelFade: f32,');
+  // a merged culler's: in the coarsest level's region whatever its distance (`CulledRegionAnyLevel`)
+  const regions = indexed && !paged;
+  if (regions) input.push('    anyLevel: bool,');
   const reader = [
     'fn readCulledVertexInput(stage: VertexStageInput) -> VertexInput {',
     '    var in: VertexInput;',
     '    in.vertexIndex = stage.vertexIndex;',
-    indexed ? `    let i = ${IndicesName}[stage.instanceIndex];` : '    let i = stage.instanceIndex;',
+    ...(regions
+      ? [
+          // from the regions' end on the instances in their own order (`MergedCuller.identityBase`)
+          `    let regionSlots = arrayLength(&${IndicesName});`,
+          '    var i = stage.instanceIndex - regionSlots;',
+          '    in.anyLevel = false;',
+          '    if (stage.instanceIndex < regionSlots) {',
+          `        let index = ${IndicesName}[stage.instanceIndex];`,
+          `        i = index & ${CulledRegionAnyLevel - 1}u;`,
+          `        in.anyLevel = index >= ${CulledRegionAnyLevel}u;`,
+          '    }',
+        ]
+      : [indexed ? `    let i = ${IndicesName}[stage.instanceIndex];` : '    let i = stage.instanceIndex;']),
     '    in.instanceIndex = i;',
+    faded
+      ? `    in.levelFade = bitcast<f32>(${IndicesName}[arrayLength(&${IndicesName}) / 2u + stage.instanceIndex]);`
+      : '',
     // the transform's rows, built from the pose where the instance has one (`CulledData`; a page store's its store
     // index's)
     '    let transformRows = culledRows(i);',

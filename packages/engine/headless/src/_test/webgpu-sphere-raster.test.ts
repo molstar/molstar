@@ -12,6 +12,7 @@ import { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
+import { interleavePositionGroup } from '@molstar/graphics/geo/geometry/center-group';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { createTransform } from '@molstar/graphics/geo/geometry/transform-data';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
@@ -47,8 +48,16 @@ function getCameraPlane(camera: Camera) {
   return plane;
 }
 
-/** Spheres at several depths, as an instance at each of `translations` */
-function createSpheres(translations: Vec3[], params: Partial<PD.Values<Spheres.Params>> = {}, levels?: LodLevels) {
+/**
+ * Spheres at several depths, as an instance at each of `translations`; `dimension` their layout's (the levels' strides
+ * by it, `Spheres.fromPositionGroup`)
+ */
+function createSpheres(
+  translations: Vec3[],
+  params: Partial<PD.Values<Spheres.Params>> = {},
+  levels?: LodLevels,
+  dimension?: number,
+) {
   const count = 12;
   const centers = new Float32Array(count * 3);
   const groups = new Float32Array(count);
@@ -58,7 +67,10 @@ function createSpheres(translations: Vec3[], params: Partial<PD.Values<Spheres.P
     centers[i * 3 + 2] = -i * 1.5;
     groups[i] = i;
   }
-  const spheres = Spheres.create(centers, groups, count);
+  const spheres =
+    dimension === undefined
+      ? Spheres.create(centers, groups, count)
+      : Spheres.fromPositionGroup(interleavePositionGroup(centers, groups, count), count, undefined, 1, dimension);
   const n = translations.length;
   const transforms = new Float32Array(n * 16);
   for (let i = 0; i < n; ++i) Mat4.toArray(Mat4.fromTranslation(Mat4(), translations[i]), transforms, i * 16);
@@ -434,6 +446,132 @@ describe.skipIf(!WebGPU.module)('sphere raster on WebGPU', () => {
       memberScene.clear();
     }
 
+    raster.destroy();
+    vis.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  });
+
+  it('draws merged members of other pixel levels at their own ranges, as their members unmerged', async () => {
+    const plugin = await shared();
+    const graphics = plugin.canvas3d!.graphics;
+    if (!graphics.capabilities.atomicMinMax64) return;
+    const compute = graphics.compute!;
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    camera.setState({ ...camera.getFocus(Vec3.create(0, 2, -15), 40), radiusMax: 60 }, 0);
+    camera.update();
+    const plane = getCameraPlane(camera);
+    const lod = LodView.set(LodView(), camera.projection, Size, false);
+    const view: SphereRasterView = {
+      modelView: camera.view,
+      projection: camera.projection,
+      cameraPlane: Plane3D.toArray(plane, Vec4(), 0),
+      modelScale: 1,
+      near: camera.near,
+      width: Size,
+      height: Size,
+      maxRadius: 1e6,
+      lod,
+    };
+    // levels by size on screen: the members of other layouts (the second flat), so their levels start at other
+    // distances, the merged object culled by their ranges together
+    const translations = [Vec3.create(-6, 0, 12), Vec3.create(6, 0, -8), Vec3.create(0, 6, -30)];
+    const members = [
+      createSpheres(translations, { lodPixelSize: 12 }),
+      createSpheres(
+        translations.map((t) => Vec3.add(Vec3(), t, Vec3.create(0, -6, 0))),
+        { lodPixelSize: 12 },
+        undefined,
+        2,
+      ),
+    ];
+    const starts = members.map((m) => (m.values as SpheresValues).lodLevels.ref.value.map((l) => l[0]));
+    // (level 1 at the finest spheres' size alike; the coarser by each one's scales)
+    expect(starts[0][3]).toBeGreaterThan(0);
+    expect(starts[0][3]).not.toBe(starts[1][3]);
+    const mergedScene = Scene.create(graphics);
+    mergedScene.add(createMergedRenderObject(members, { gpuCulling: true }));
+    mergedScene.commit();
+    expect(mergedScene.renderables.length).toBe(1);
+    const memberScene = Scene.create(graphics);
+    for (const m of members) memberScene.add(m);
+    memberScene.commit();
+
+    const renderer = Renderer.create(graphics, { sphereRaster: 'only' });
+    renderer.setViewport(0, 0, Size, Size);
+    const renderable = mergedScene.renderables[0];
+    const cullFrustum = Frustum3D.fromProjectionMatrix(Frustum3D(), camera.projectionView);
+    let culled;
+    for (let i = 0; i < 50 && !culled; ++i) {
+      const frame = createFrame();
+      renderer.update(camera, mergedScene, frame);
+      renderer.prepareCull(mergedScene);
+      culled = renderable.getRasterInput?.(frame, plane, cullFrustum);
+      await graphics.resources.pending.whenReady();
+    }
+    expect(culled).toBeDefined();
+
+    const raster = createSphereRaster(compute, graphics.resources);
+    const vis = compute.createBuffer(Size * Size * SphereRasterVisibilityBytes);
+    const draw = async (objects: Parameters<typeof raster.draw>[0]) => {
+      vis.clear();
+      const table = raster.draw(objects, view, vis);
+      const [visData, chunkData] = await Promise.all([vis.readAsync(), table.chunks.readAsync()]);
+      const data = new Uint32Array(visData);
+      const chunks = new Uint32Array(chunkData);
+      const depths = new Uint32Array(Size * Size);
+      const levels = new Set<number>();
+      for (let o = 0; o < Size * Size; ++o) {
+        depths[o] = data[o * 2 + 1];
+        const sphere = decodeSphereRasterId(table, chunks, data[o * 2]);
+        if (sphere) levels.add(sphere.level);
+      }
+      return { depths, levels };
+    };
+    const merged = await draw([
+      { item: renderable.renderItem, values: renderable.values as unknown as SpheresValues, culled },
+    ]);
+    const unmerged = await draw(
+      memberScene.renderables.map((r) => ({ item: r.renderItem, values: r.values as unknown as SpheresValues })),
+    );
+    // more than the finest level drawn, and the same spheres at the same depths
+    expect(unmerged.levels.size).toBeGreaterThan(1);
+    expect(merged.depths.filter((d) => d !== 0).length).toBeGreaterThan(40);
+    expect(Array.from(merged.depths)).toEqual(Array.from(unmerged.depths));
+
+    // one member's levels changed alone (its stride step): the raster reads its new starts, as the vertex stage does
+    const values1 = members[1].values as SpheresValues;
+    const before = values1.lodLevels.ref.value.map((l) => l[0]);
+    Spheres.Utils.updateValues(values1, {
+      ...PD.getDefaultValues(Spheres.Params),
+      sizeFactor: 2,
+      lodPixelSize: 12,
+      lodStrideStep: 3,
+    });
+    expect(values1.lodLevels.ref.value.map((l) => l[0])).not.toEqual(before);
+    // as a scene's update of the changed objects does
+    renderable.update();
+    for (const r of memberScene.renderables) r.update();
+    culled = undefined;
+    for (let i = 0; i < 50 && !culled; ++i) {
+      const frame = createFrame();
+      renderer.update(camera, mergedScene, frame);
+      renderer.prepareCull(mergedScene);
+      culled = renderable.getRasterInput?.(frame, plane, cullFrustum);
+      await graphics.resources.pending.whenReady();
+    }
+    expect(culled).toBeDefined();
+    const mergedAfter = await draw([
+      { item: renderable.renderItem, values: renderable.values as unknown as SpheresValues, culled },
+    ]);
+    const unmergedAfter = await draw(
+      memberScene.renderables.map((r) => ({ item: r.renderItem, values: r.values as unknown as SpheresValues })),
+    );
+    expect(Array.from(mergedAfter.depths)).toEqual(Array.from(unmergedAfter.depths));
+
+    renderer.dispose();
+    mergedScene.clear();
+    memberScene.clear();
     raster.destroy();
     vis.destroy();
     expect(graphics.takeErrors?.() ?? []).toEqual([]);

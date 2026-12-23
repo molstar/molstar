@@ -100,6 +100,10 @@ provider gives a value a reader set.
     bytes (WebGPU's copy alignment), then the JSON of the small tables and the blocks' directory: raw little-endian
     arrays, no encoding, so they are views of the file (a compressed block cannot be viewed; transport compression is
     the server's). The JSON after the blocks: their offsets known when it is written.
+  - A target's sites written in a spatial order (`ParticleSites.inSpatialOrder`: Morton order of a fine grid over their
+    box, each chain's among its own), as the mmCIF reader orders them at load where asked (`spatialOrder`, off by
+    default: its cost at load). Why: a level of detail keeps every stride-th site, and a pack's sites are read as views,
+    no order made at load (graphics' `levels-of-detail.md` §7).
   - The reader's list holds the targets, entities, compartments and radii as runs (`ParticleValues`), a value a target,
     and no keys.
   - A target's bounds (`bounds`, optional in its row: its positions' box and largest distance from its center, rounded
@@ -179,6 +183,9 @@ provider gives a value a reader set.
     of all sites without chains; `ParticleSitesQuantized.extremes`): a chain's box, its boundary's, decoded as the sites
     are with no pass over them (the yeast cell's 20 M sites: 113 ms at load); computed where absent. An optional field
     as the bounds are.
+  - A target's sites' dimension (`dimension`, optional in its `sites`: `ParticleSites.dimension`, its layout's, what its
+    levels' strides are by): estimated as written, where absent as the spheres load, which waits for it with thousands
+    of targets. An optional field as the extremes are.
 - A list's per-particle values (`ParticleList.targets`, `entities`, `compartments`, `radii`) are `ParticleValues`: an
   array, or runs (a value a run of consecutive particles). Why: a list sorted by target holds a target's values once,
   not a particle (the yeast cell: 0.63 GB). Readers take either: `ParticleValues.get` for a particle (a binary search,

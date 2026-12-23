@@ -112,6 +112,14 @@ interface Scene extends Object3D {
    * of their members updated (`updateChangedMembers`): drawn so in this view's frame, not from the next (`levels-of-detail.md §1`)
    */
   tellView: (cameraPlane: Plane3D, frustum: Frustum3D, lod: LodView) => void;
+  /**
+   * Settles once what the views culled so far want of the visible objects' finer levels is made and drawn
+   * (`Renderable.whenViewMade`): whether there was anything to make, an image's view told again then; none: nothing to
+   * wait for (`levels-of-detail.md §5`)
+   */
+  whenViewMade: () => Promise<boolean> | undefined;
+  /** what earlier views wanted made let go (`Renderable.letGoViewMade`); none: nothing to let go */
+  letGoViewMade: () => Promise<void> | undefined;
   add: (o: GraphicsRenderObject) => void; // GraphicsRenderable
   remove: (o: GraphicsRenderObject) => void;
   commit: (maxTimeMs?: number) => boolean;
@@ -167,6 +175,8 @@ namespace Scene {
 
     /** the renderables told a view before it is culled (`tellView`) */
     const viewTold: GraphicsRenderable[] = [];
+    /** the renderables whose finer levels are made as a view wants them (`whenViewMade`) */
+    const viewMade: GraphicsRenderable[] = [];
     const primitives: GraphicsRenderable[] = [];
     const volumes: GraphicsRenderable[] = [];
     const renderablesTable = createDrawTable(renderables);
@@ -213,6 +223,7 @@ namespace Scene {
         }
         renderableMap.set(o, renderable);
         if (renderable.tellView) viewTold.push(renderable);
+        if (renderable.whenViewMade) viewMade.push(renderable);
         boundingSphereDirty = true;
         boundingSphereVisibleDirty = true;
       } else {
@@ -226,6 +237,7 @@ namespace Scene {
         renderable.dispose();
         arraySetRemove(renderables, renderable);
         if (renderable.tellView) arraySetRemove(viewTold, renderable);
+        if (renderable.whenViewMade) arraySetRemove(viewMade, renderable);
         arraySetRemove(primitives, renderable);
         arraySetRemove(volumes, renderable);
         renderablesTable.remove(renderable);
@@ -324,6 +336,15 @@ namespace Scene {
 
     /** the visibility of the renderables last synced (`DrawTable.visibleVersion` of all renderables) */
     let visibleVersion = -1;
+
+    /**
+     * `r` of `slot` updated: not again by the next `updateChanged` unless changed after it. What the update writes
+     * itself (a merged object's values from its members') is no change: it would be updated twice for each
+     */
+    function updateSlot(slot: number, r: GraphicsRenderable | undefined, observedOnly?: boolean) {
+      r?.update(observedOnly);
+      if (slot >= 0) renderablesTable.dropChanged(slot);
+    }
 
     /** after renderables were updated: what depends on their values computed again when read */
     function updated(keepBoundingSphere: boolean) {
@@ -501,16 +522,11 @@ namespace Scene {
           for (let i = 0, il = objects.length; i < il; ++i) {
             const renderable = renderableMap.get(objects[i]);
             if (!renderable) continue;
-            // updated: not again by the next `updateChanged` (a hover after a recolor of all), unless changed meanwhile
-            const slot = renderablesTable.getSlot(renderable);
-            if (slot >= 0) renderablesTable.dropChanged(slot);
-            renderable.update();
+            updateSlot(renderablesTable.getSlot(renderable), renderable);
           }
         } else {
-          // all updated: so are the changed ones
-          renderablesTable.takeChanged();
           for (let i = 0, il = renderables.length; i < il; ++i) {
-            renderables[i].update();
+            updateSlot(renderablesTable.getSlot(renderables[i]), renderables[i]);
           }
         }
         updated(keepBoundingSphere);
@@ -519,7 +535,7 @@ namespace Scene {
         const slots = renderablesTable.takeChanged();
         const { objects } = renderablesTable;
         // only observed cells changed: a merged object's members read where theirs did
-        for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
+        for (let i = 0, il = slots.length; i < il; ++i) updateSlot(slots[i], objects[slots[i]], true);
         updated(keepBoundingSphere);
       },
       updateChangedMembers(keepBoundingSphere) {
@@ -527,7 +543,7 @@ namespace Scene {
         const { objects } = renderablesTable;
         const slots = renderablesTable.takeChanged((slot) => !!objects[slot]?.memberCells);
         if (slots.length === 0) return false;
-        for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
+        for (let i = 0, il = slots.length; i < il; ++i) updateSlot(slots[i], objects[slots[i]], true);
         updated(keepBoundingSphere);
         return true;
       },
@@ -537,7 +553,25 @@ namespace Scene {
         if (!renderablesTable.hasChanged) return;
         const { objects } = renderablesTable;
         const slots = renderablesTable.takeChanged((slot) => !!objects[slot]?.memberCells);
-        for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
+        for (let i = 0, il = slots.length; i < il; ++i) updateSlot(slots[i], objects[slots[i]], true);
+      },
+      whenViewMade() {
+        let waits: Promise<boolean>[] | undefined;
+        for (let i = 0, il = viewMade.length; i < il; ++i) {
+          const r = viewMade[i];
+          if (!r.state.visible) continue;
+          const made = r.whenViewMade!();
+          if (made) (waits ??= []).push(made);
+        }
+        return waits && Promise.all(waits).then((made) => made.includes(true));
+      },
+      letGoViewMade() {
+        const waits: Promise<void>[] = [];
+        for (const r of viewMade) {
+          const gone = r.letGoViewMade?.();
+          if (gone) waits.push(gone);
+        }
+        return waits.length > 0 ? Promise.all(waits).then(() => {}) : undefined;
       },
       add: (o: GraphicsRenderObject) => commitQueue.add(o),
       remove: (o: GraphicsRenderObject) => commitQueue.remove(o),

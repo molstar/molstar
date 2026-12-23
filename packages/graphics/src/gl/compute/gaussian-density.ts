@@ -34,6 +34,13 @@ import {
   writeSegmentSlots,
 } from './molecular-surface.js';
 import { createPrefixSum, getDispatchSize, type PrefixSum, PrefixSumKernels } from './prefix-sum.js';
+import type { PackedAtomStore } from './packed-atoms.js';
+import {
+  GatherAtomQuadsSchema,
+  GatherAtomsKernel,
+  type PackedAtomsUnit,
+  writePackedAtoms,
+} from './packed-atoms-gather.js';
 import { getScratchBuffer } from './scratch.js';
 // the kernels' WGSL, registered there: bundled only with the GPU Gaussian density
 import '../extend/gaussian-density-wgsl.js';
@@ -44,8 +51,8 @@ import '../extend/gaussian-density-wgsl.js';
  * the nearest atom (`gd-accumulate`), then the group of the nearest atom (`gd-group`), written as rgb (packed group)
  * and alpha (density) into the texture (`gd-write`). Grids whose cells exceed the storage buffer limit are processed in
  * slabs of slices. Or into bricks (`computeGaussianDensityBricks`): a batch of units stacked along z, the bricks their
- * atoms' footprints touch (`gd-mark`), the cells stored by slot, the density and group written for the marching cubes
- * (`gd-brick-write`).
+ * atoms' footprints touch (`gd-mark`; packed atoms decoded and stacked before, `atoms-gather`), the cells stored by
+ * slot, the density and group written for the marching cubes (`gd-brick-write`).
  */
 
 export const GdAccumulateKernel = KernelCode('gd-accumulate', [64]);
@@ -213,7 +220,7 @@ export const GaussianDensityBrickKernels: readonly KernelRequest[] = [
  */
 export function computeGaussianDensity(
   compute: ComputeContext,
-  atoms: GaussianDensityAtoms,
+  atoms: GaussianDensityAtoms | GaussianDensityPackedAtoms,
   grid: GaussianDensityGrid,
   texture: Texture,
   options?: { growTexture?: boolean },
@@ -228,17 +235,41 @@ export function computeGaussianDensity(
   }
   if (atoms.count === 0) return;
 
-  const atomData = new Float32Array(atoms.count * 4);
-  for (let i = 0; i < atoms.count; ++i) {
-    atomData[i * 4] = atoms.positions[i * 3];
-    atomData[i * 4 + 1] = atoms.positions[i * 3 + 1];
-    atomData[i * 4 + 2] = atoms.positions[i * 3 + 2];
-    atomData[i * 4 + 3] = atoms.radii[i];
+  const { count } = atoms;
+  // of their own, not kept ones: those of an earlier density may not be submitted yet
+  const created: StorageBuffer[] = [];
+  const buffer = (byteLength: number, label: string) => {
+    const b = compute.createBuffer(Math.max(4, byteLength), label);
+    created.push(b);
+    return b;
+  };
+  const atomBuffer = buffer(count * 16, 'gaussian density atoms');
+  const groupBuffer = buffer(count * 4, 'gaussian density groups');
+  let gatherKernel: ComputeKernel | undefined;
+  if ('units' in atoms) {
+    gatherKernel = compute.createKernel(GatherAtomsKernel, GatherAtomQuadsSchema, {
+      ...writePackedAtoms(compute, atoms.units, atoms.store, buffer),
+      dGroups: ValueCell.create(true),
+      dQuads: ValueCell.create(true),
+      uAtomCount: ValueCell.create(count),
+      atoms: ValueCell.create(atomBuffer),
+      quads: ValueCell.create(buffer(count * 8, 'gaussian density quads')),
+      groups: ValueCell.create(groupBuffer),
+    });
+    compute.beginComputePass({ label: 'gaussian density atoms' });
+    dispatchThreads(gatherKernel, count);
+    compute.endComputePass();
+  } else {
+    const atomData = new Float32Array(count * 4);
+    for (let i = 0; i < count; ++i) {
+      atomData[i * 4] = atoms.positions[i * 3];
+      atomData[i * 4 + 1] = atoms.positions[i * 3 + 1];
+      atomData[i * 4 + 2] = atoms.positions[i * 3 + 2];
+      atomData[i * 4 + 3] = atoms.radii[i];
+    }
+    atomBuffer.write(atomData);
+    groupBuffer.write(atoms.groups);
   }
-  const atomBuffer = compute.createBuffer(atomData.byteLength, 'gaussian density atoms');
-  atomBuffer.write(atomData);
-  const groupBuffer = compute.createBuffer(atoms.groups.byteLength, 'gaussian density groups');
-  groupBuffer.write(atoms.groups);
 
   const sliceSize = dx * dy * 4;
   const slabDepth = Math.min(dz, Math.floor(compute.maxStorageBufferSize / sliceSize));
@@ -258,7 +289,8 @@ export function computeGaussianDensity(
     uSlab: slab,
     uAtomCount: ValueCell.create(atoms.count),
     uFootprint: ValueCell.create(footprint),
-    uBboxMin: ValueCell.create(Vec3.clone(box.min)),
+    // packed ones are gathered from the box's corner
+    uBboxMin: ValueCell.create('units' in atoms ? Vec3() : Vec3.clone(box.min)),
     uBboxSize: ValueCell.create(Vec3.sub(Vec3(), box.max, box.min)),
     uResolution: ValueCell.create(resolution),
     uRadiusFactorInv: ValueCell.create(1 / radiusFactor),
@@ -303,8 +335,8 @@ export function computeGaussianDensity(
   accumulateKernel.destroy();
   groupKernel.destroy();
   writeKernel.destroy();
-  atomBuffer.destroy();
-  groupBuffer.destroy();
+  gatherKernel?.destroy();
+  for (const b of created) b.destroy();
 }
 
 /**
@@ -319,6 +351,15 @@ export interface GaussianDensityBrickAtoms {
   radii: Float32Array;
   groups: Float32Array;
   maxRadius: number;
+}
+
+/** As `GaussianDensityBrickAtoms`, of units of packed atoms: decoded and stacked on the GPU (`atoms-gather`) */
+export interface GaussianDensityPackedAtoms {
+  count: number;
+  maxRadius: number;
+  units: readonly PackedAtomsUnit[];
+  /** where the units' atoms are kept on the GPU; without, or without room there, uploaded for this density */
+  store: PackedAtomStore | undefined;
 }
 
 /**
@@ -384,7 +425,7 @@ function dispatchThreads(kernel: ComputeKernel, threads: number) {
  */
 export function computeGaussianDensityBricks(
   compute: ComputeContext,
-  atoms: GaussianDensityBrickAtoms,
+  atoms: GaussianDensityBrickAtoms | GaussianDensityPackedAtoms,
   grid: { dim: Vec3; resolution: number; smoothness: number; radiusFactor: number },
   segments: readonly GaussianDensitySegment[],
   capacity: number,
@@ -402,25 +443,27 @@ export function computeGaussianDensityBricks(
   const count = brickDim[0] * brickDim[1] * brickDim[2];
   if ((count + 1) * 4 > compute.maxStorageBufferSize) return undefined;
 
-  const atomData = new Float32Array(Math.max(1, n) * 4);
-  for (let i = 0; i < n; ++i) {
-    atomData[4 * i] = atoms.positions[3 * i];
-    atomData[4 * i + 1] = atoms.positions[3 * i + 1];
-    atomData[4 * i + 2] = atoms.positions[3 * i + 2];
-    atomData[4 * i + 3] = atoms.radii[i];
-  }
   // the commands of an earlier density submitted: the buffers below are kept between densities, and a write goes ahead
   // of commands not yet submitted (`StorageBuffer.write`)
   compute.submit();
   const buffer = (byteLength: number, label: string) => getScratchBuffer(compute, label, Math.max(4, byteLength));
-  const upload = (data: Float32Array, label: string) => {
-    const b = buffer(data.byteLength, label);
-    if (data.byteLength > 0) b.write(data);
-    return b;
-  };
-  const atomBuffer = upload(atomData, 'gaussian bricks atoms');
-  const quadBuffer = upload(atoms.quads.length ? atoms.quads : new Float32Array(2), 'gaussian bricks quads');
-  const groupBuffer = upload(atoms.groups.length ? atoms.groups : new Float32Array(1), 'gaussian bricks groups');
+  const atomBuffer = buffer(n * 16, 'gaussian bricks atoms');
+  const quadBuffer = buffer(n * 8, 'gaussian bricks quads');
+  const groupBuffer = buffer(n * 4, 'gaussian bricks groups');
+  const packed = 'units' in atoms ? writePackedAtoms(compute, atoms.units, atoms.store, buffer) : undefined;
+  if (!('units' in atoms) && n > 0) {
+    const { positions, quads, radii, groups } = atoms;
+    const atomData = new Float32Array(n * 4);
+    for (let i = 0; i < n; ++i) {
+      atomData[4 * i] = positions[3 * i];
+      atomData[4 * i + 1] = positions[3 * i + 1];
+      atomData[4 * i + 2] = positions[3 * i + 2];
+      atomData[4 * i + 3] = radii[i];
+    }
+    atomBuffer.write(atomData);
+    quadBuffer.write(quads);
+    groupBuffer.write(groups);
+  }
 
   // a last 0: the starts end with the total
   const flags = buffer((count + 1) * 4, 'gaussian bricks flags');
@@ -465,6 +508,18 @@ export function computeGaussianDensityBricks(
   };
 
   compute.beginComputePass({ label: 'gaussian density bricks' });
+  if (packed) {
+    const gather = kernel(GatherAtomsKernel, GatherAtomQuadsSchema, {
+      dGroups: ValueCell.create(true),
+      dQuads: ValueCell.create(true),
+      ...packed,
+      uAtomCount: ValueCell.create(n),
+      atoms: ValueCell.create(atomBuffer),
+      quads: ValueCell.create(quadBuffer),
+      groups: ValueCell.create(groupBuffer),
+    });
+    dispatchThreads(gather, n);
+  }
   const mark = kernel(GdMarkKernel, GdMarkSchema, { ...gridValues, brickFlags: ValueCell.create(flags) });
   dispatchThreads(mark, n);
   getPrefixSum(compute).run(flags, starts, count + 1);

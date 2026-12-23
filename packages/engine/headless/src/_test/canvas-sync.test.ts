@@ -177,6 +177,20 @@ for (const [backend, modules] of Backends) {
       await settle();
     });
 
+    it("draws a changed scene's frame once a tick, not again as a sample added to it", async () => {
+      const { canvas, repr, settle } = ctx;
+      await settle();
+      const { multiSample } = canvas.props;
+      canvas.setProps({ multiSample: { ...multiSample, mode: 'temporal' } });
+      await settle();
+      canvas.remove(repr);
+      canvas.add(repr);
+      const events = await recordFrames(canvas, () => canvas.tick(now(), { isSynchronous: true }));
+      expect(events.map((e) => `${e.event} ${e.kind}`)).toEqual(['started scene', 'drawn scene']);
+      canvas.setProps({ multiSample });
+      await settle();
+    });
+
     it("runs a host's loop as the docs give it: ticking until idle, woken by `wake`", async () => {
       const { canvas, tick, settle } = ctx;
       await settle();

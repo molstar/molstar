@@ -143,14 +143,21 @@ export function releaseGpuDataArrays(values: object) {
  */
 export async function readGpuDataArrays<V extends object>(values: V): Promise<V> {
   let view: { [k: string]: unknown } | undefined;
+  // all begun before any is waited for: a writer may be disposed meanwhile, and reads as zeros then
+  const reads: Promise<void>[] = [];
   for (const k in values) {
     const cell = (values as { [k: string]: unknown })[k] as ValueCell<DataArray<any>> | undefined;
     const data = cell && typeof cell === 'object' && 'ref' in cell ? cell.ref.value : undefined;
     if (!data?.gpu) continue;
-    const bytes = await data.gpu.read();
-    view ??= Object.create(values) as { [k: string]: unknown };
-    view[k] = ValueCell.create({ array: bytes, count: data.count });
+    const target = (view ??= Object.create(values) as { [k: string]: unknown });
+    const { count } = data;
+    reads.push(
+      data.gpu.read().then((array) => {
+        target[k] = ValueCell.create({ array, count });
+      }),
+    );
   }
+  await Promise.all(reads);
   return (view ?? values) as V;
 }
 

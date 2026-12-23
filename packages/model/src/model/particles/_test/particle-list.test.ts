@@ -42,6 +42,51 @@ function createParticles(coordinates: Float32Array, rotations?: ParticleRotation
   };
 }
 
+describe('Particle.create', () => {
+  const sites = (x: number): ParticleTarget => ({
+    kind: 'sites',
+    sites: { count: 1, positions: new Float32Array([x, 0, 0]), radii: new Float32Array([1]) },
+  });
+
+  it('fills what is not given: one target, its info, labels and caches of its own', () => {
+    const coordinates = new Float32Array([0, 0, 0, 10, 0, 0]);
+    const a = Particle.create({ coordinates, label: 'Two' });
+    const b = Particle.create({ coordinates });
+    expect(Particle.is(a)).toBe(true);
+    expect(a.count).toBe(2);
+    expect(Array.from(ParticleValues.toArray(a.targets, a.count, Int32Array))).toEqual([0, 0]);
+    expect(Array.from(a.targetInfo.keys())).toEqual([0]);
+    expect(a.getParticleLabel(1)).toBe('Particle 2');
+    expect(a.sourceData.name).toBe('Two');
+    expect(a._propertyData).not.toBe(b._propertyData);
+    expect(Particle.getBoundary(a).sphere.radius).toBeGreaterThanOrEqual(5);
+  });
+
+  it('groups the particles by their targets', () => {
+    const list = Particle.create({
+      coordinates: new Float32Array(9),
+      targets: new Int32Array([4, 2, 4]),
+      targetMapping: new Map([
+        [2, sites(0)],
+        [4, sites(5)],
+      ]),
+    });
+    const { targetIds, sets } = getParticleTargetGroups(list);
+    expect(Array.from(targetIds)).toEqual([2, 4]);
+    expect(sets.map((s) => OrderedSet.size(s))).toEqual([1, 2]);
+    expect(Array.from(list.targetInfo.keys()).sort()).toEqual([2, 4]);
+  });
+
+  it('refuses fields that are not of its particles', () => {
+    const coordinates = new Float32Array(6);
+    expect(() => Particle.create({ coordinates: new Float32Array(4) })).toThrow('3 a particle');
+    expect(() => Particle.create({ coordinates, rotations: new Float32Array(4) })).toThrow('for 2 particles');
+    expect(() => Particle.create({ coordinates, targets: new Int32Array(3) })).toThrow('3 targets for 2 particles');
+    const targetMapping = new Map([[1, sites(0)]]);
+    expect(() => Particle.create({ coordinates, targetMapping })).toThrow('target 0 is not in the target mapping');
+  });
+});
+
 describe('ParticleTarget.getCenter', () => {
   it("places a volume by its box center, whatever its isosurface's", () => {
     // density only in one corner: the isosurface's sphere is far from the box's center
@@ -426,6 +471,242 @@ describe('a target in several runs (a tile-ordered list: a run a tile it is in)'
   });
 });
 
+describe('ParticleSites.inSpatialOrder', () => {
+  /**
+   * A bilayer of `side`² lipid pairs 8 Å apart, a lipid 10 beads along z, head (bead 0) out: in the data's order a
+   * cell's upper lipid, then its lower one
+   */
+  function bilayer(side: number) {
+    const count = side * side * 2 * 10;
+    const positions = new Float32Array(count * 3);
+    const radii = new Float32Array(count).fill(2);
+    for (let c = 0, i = 0; c < side * side; ++c) {
+      for (const sign of [1, -1]) {
+        for (let b = 0; b < 10; ++b, ++i)
+          positions.set([(c % side) * 8, Math.floor(c / side) * 8, sign * (20 - 2 * b)], i * 3);
+      }
+    }
+    return { count, positions, radii } as ParticleSites;
+  }
+
+  /** of the sites a level keeps (every `stride`-th, `coarsen`) the upper leaflet's share and the heads' (`|z| > 11`) */
+  function shares(sites: ParticleSites, stride: number) {
+    const kept = ParticleSites.coarsen(sites, stride);
+    let upper = 0;
+    let heads = 0;
+    for (let i = 0; i < kept.count; ++i) {
+      const z = kept.positions[i * 3 + 2];
+      if (z > 0) upper++;
+      if (Math.abs(z) > 11) heads++;
+    }
+    return { upper: upper / kept.count, heads: heads / kept.count };
+  }
+
+  it("keeps both leaflets, heads and tails, at a level's stride: in the data's order one leaflet's heads", () => {
+    const sites = bilayer(32);
+    const ordered = ParticleSites.inSpatialOrder(sites);
+    for (const stride of [5, 10, 20, 40, 100]) {
+      const { upper, heads } = shares(ordered, stride);
+      expect(upper).toBeGreaterThan(0.4);
+      expect(upper).toBeLessThan(0.6);
+      expect(heads).toBeGreaterThan(0.35);
+      expect(heads).toBeLessThan(0.65);
+    }
+    // the data's order: every 20th site the upper lipid's head
+    expect(shares(sites, 20)).toEqual({ upper: 1, heads: 1 });
+    expect(shares(sites, 10).heads).toBe(1);
+  });
+
+  it('keeps both leaflets where many sites share a cell (a box far larger than the bilayer: its ties not by index)', () => {
+    const sites = bilayer(32);
+    // a site 1e6 Å off on x and z: a row of the bilayer's lipids, both leaflets, in a cell of the grid
+    const n = sites.count + 1;
+    const positions = new Float32Array(n * 3);
+    positions.set(sites.positions);
+    positions.set([1e6, 0, 1e6], sites.count * 3);
+    const ordered = ParticleSites.inSpatialOrder({ count: n, positions, radii: new Float32Array(n).fill(2) });
+    for (const stride of [5, 10, 20, 40, 100]) {
+      const { upper, heads } = shares(ordered, stride);
+      expect(upper).toBeGreaterThan(0.4);
+      expect(upper).toBeLessThan(0.6);
+      expect(heads).toBeGreaterThan(0.35);
+      expect(heads).toBeLessThan(0.65);
+    }
+  });
+
+  it("keeps each chain's sites in its run, its values with it; in that order already: the sites themselves", () => {
+    // two chains interleaved in space: A at even x, B at odd x, each in descending x
+    const n = 16;
+    const positions = new Float32Array(n * 3);
+    const radii = new Float32Array(n);
+    const elements = new Uint8Array(n);
+    for (let i = 0; i < 8; ++i) {
+      positions.set([14 - 2 * i, 0, 0], i * 3);
+      positions.set([15 - 2 * i, 0, 0], (8 + i) * 3);
+    }
+    for (let i = 0; i < n; ++i) {
+      radii[i] = positions[i * 3] / 10;
+      elements[i] = positions[i * 3];
+    }
+    const chains = { offsets: Int32Array.of(0, 8, 16), labels: ['A', 'B'] };
+    const sites: ParticleSites = { count: n, positions, radii, elements, chains, label: 'x', dimension: 1 };
+    const ordered = ParticleSites.inSpatialOrder(sites);
+    const xs = Array.from(ordered.positions.filter((_, k) => k % 3 === 0));
+    expect(xs).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 1, 3, 5, 7, 9, 11, 13, 15]);
+    expect(Array.from(ordered.radii)).toEqual(xs.map((x) => Math.fround(x / 10)));
+    expect(Array.from(ordered.elements!)).toEqual(xs);
+    expect(ordered.chains).toBe(chains);
+    expect(ordered.label).toBe('x');
+    expect(ordered.dimension).toBe(1);
+    expect(ParticleSites.inSpatialOrder(ordered)).toBe(ordered);
+    // in place: the same values in its own arrays (along the order's cycles)
+    const own = { ...sites, positions: positions.slice(), radii: radii.slice(), elements: elements.slice() };
+    expect(ParticleSites.inSpatialOrder(own, true)).toBe(own);
+    expect(Array.from(own.positions)).toEqual(Array.from(ordered.positions));
+    expect(Array.from(own.radii)).toEqual(Array.from(ordered.radii));
+    expect(Array.from(own.elements)).toEqual(Array.from(ordered.elements!));
+
+    // quantized: the same order, of the stored integers
+    const data = new Int16Array(n * 4);
+    for (let i = 0; i < n; ++i) data.set([positions[i * 3] * 100, 0, 0, i % 2], i * 4);
+    const quantized = ParticleSites.ofQuantized(
+      n,
+      { data, origin: Vec3.create(1, 0, 0), scale: 0.01, typeRadii: Float32Array.of(1, 2) },
+      'q',
+      chains,
+    );
+    const q = ParticleSites.inSpatialOrder(quantized);
+    expect(Array.from(q.positions.filter((_, k) => k % 3 === 0)).map((x) => Math.round(x - 1))).toEqual(xs);
+    expect(q.quantized!.typeRadii).toBe(quantized.quantized!.typeRadii);
+  });
+
+  it('in place: the arrays given reordered as the copy is, none copied (plain and quantized)', () => {
+    // scattered sites in three chains: the order's cycles long and many
+    const n = 2000;
+    let seed = 7;
+    const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    const positions = new Float32Array(n * 3);
+    const radii = new Float32Array(n);
+    const elements = new Uint8Array(n);
+    const data = new Int16Array(n * 4);
+    for (let i = 0; i < n; ++i) {
+      for (let c = 0; c < 3; ++c) positions[i * 3 + c] = next() * 100;
+      radii[i] = i / 7;
+      elements[i] = i % 251;
+      data.set([positions[i * 3] * 100, positions[i * 3 + 1] * 100, positions[i * 3 + 2] * 100, i % 3], i * 4);
+    }
+    const chains = { offsets: Int32Array.of(0, 500, 1300, n), labels: ['A', 'B', 'C'] };
+    const plain: ParticleSites = { count: n, positions, radii, elements, chains, label: 'p' };
+    const quantized = ParticleSites.ofQuantized(
+      n,
+      { data, origin: Vec3.create(0, 0, 0), scale: 0.01, typeRadii: Float32Array.of(1, 2, 3) },
+      'q',
+      chains,
+    );
+    const copy = ParticleSites.inSpatialOrder(plain);
+    const copyQ = ParticleSites.inSpatialOrder(quantized);
+    expect(copy).not.toBe(plain);
+    expect(copyQ).not.toBe(quantized);
+
+    const slice = vi.spyOn(Object.getPrototypeOf(Int16Array.prototype), 'slice');
+    try {
+      expect(ParticleSites.inSpatialOrder(plain, true)).toBe(plain);
+      expect(ParticleSites.inSpatialOrder(quantized, true)).toBe(quantized);
+      // no array of the sites' values copied (the chains' cursors are the chains')
+      expect(slice.mock.contexts.filter((a) => (a as ArrayLike<number>).length >= n)).toEqual([]);
+    } finally {
+      slice.mockRestore();
+    }
+    expect(plain.positions).toBe(positions);
+    expect(plain.radii).toBe(radii);
+    expect(plain.elements).toBe(elements);
+    expect(quantized.quantized!.data).toBe(data);
+    expect(Array.from(positions)).toEqual(Array.from(copy.positions));
+    expect(Array.from(radii)).toEqual(Array.from(copy.radii));
+    expect(Array.from(elements)).toEqual(Array.from(copy.elements!));
+    expect(Array.from(data)).toEqual(Array.from(copyQ.quantized!.data));
+    // in their order now: a second time nothing to do
+    expect(ParticleSites.getSpatialOrder(plain)).toBeUndefined();
+  });
+
+  it("is made with one array of the sites' codes, read in the scrambled order (none in the data's)", () => {
+    const n = 5000;
+    const positions = new Float32Array(n * 3);
+    for (let i = 0; i < n; ++i) positions.set([(i * 37) % 101, (i * 53) % 97, (i * 11) % 89], i * 3);
+    const sites: ParticleSites = { count: n, positions, radii: new Float32Array(n).fill(1) };
+    const expected = ParticleSites.getSpatialOrder(sites)!;
+    let large = 0;
+    class Counted extends Uint32Array {
+      constructor(...args: any[]) {
+        super(...(args as [number]));
+        if (this.length >= n) large++;
+      }
+    }
+    vi.stubGlobal('Uint32Array', Counted);
+    let order: Int32Array | undefined;
+    try {
+      order = ParticleSites.getSpatialOrder(sites);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(large).toBe(1);
+    expect(Array.from(order!)).toEqual(Array.from(expected));
+    // a permutation of the sites
+    expect(Array.from(order!).sort((x, y) => x - y)).toEqual(Array.from({ length: n }, (_, i) => i));
+  });
+
+  it("orders with one scratch across targets as without: none of a target's size made once it holds the largest", () => {
+    /** scattered sites, in two chains where `chains` */
+    function target(n: number, seed: number, chains: boolean): ParticleSites {
+      const positions = new Float32Array(n * 3);
+      for (let i = 0; i < n * 3; ++i) positions[i] = ((i * 7919 + seed * 104729) % 1009) / 10;
+      const radii = Float32Array.from({ length: n }, (_, i) => i);
+      const offsets = Int32Array.of(0, n >> 1, n);
+      return { count: n, positions, radii, chains: chains ? { offsets, labels: ['A', 'B'] } : undefined };
+    }
+    const clone = (s: ParticleSites) => ({ ...s, positions: s.positions.slice(), radii: s.radii.slice() });
+    const scratch = ParticleSites.OrderScratch();
+    // a larger target, then smaller ones (a view of the scratch), one chain and two, a large one on the bucket path
+    for (const [n, seed, chains] of [
+      [70_000, 1, false],
+      [3000, 2, true],
+      [500, 3, false],
+      [70_000, 4, true],
+    ] as const) {
+      const a = target(n, seed, chains);
+      const b = clone(a);
+      ParticleSites.inSpatialOrder(a, true);
+      ParticleSites.inSpatialOrder(b, true, scratch);
+      expect(Array.from(b.positions)).toEqual(Array.from(a.positions));
+      expect(Array.from(b.radii)).toEqual(Array.from(a.radii));
+    }
+
+    let made = 0;
+    class CountedInt32 extends Int32Array {
+      constructor(...args: [number]) {
+        super(...args);
+        if (this.length >= 1000) made++;
+      }
+    }
+    class CountedUint32 extends Uint32Array {
+      constructor(...args: [number]) {
+        super(...args);
+        if (this.length >= 1000) made++;
+      }
+    }
+    // targets of the sizes and layouts seen (a bucket of the sort no larger than its scratch)
+    const sites = [target(3000, 2, true), target(70_000, 4, true)];
+    vi.stubGlobal('Int32Array', CountedInt32);
+    vi.stubGlobal('Uint32Array', CountedUint32);
+    try {
+      for (const s of sites) ParticleSites.inSpatialOrder(s, true, scratch);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(made).toBe(0);
+  });
+});
+
 describe('ParticleSites.coarsen', () => {
   it("keeps every stride-th site, a chain's first its first kept one, the strides multiplied", () => {
     // 7 sites in chains of 3, 1 and 3: x the site's index
@@ -470,5 +751,42 @@ describe('ParticleSites.coarsen', () => {
       [6, 1],
     ]);
     expect(Array.from(plain.positions)).toEqual([0, 1, 2, 9, 10, 11]);
+  });
+});
+
+describe("a coarse sample of copies (`Particle.sampleByTarget`) in a spatial order, not the list's", () => {
+  /** the largest distance (in spacings) of a copy of a `side`² field from the nearest kept one */
+  function largestGap(side: number, kept: ArrayLike<number>) {
+    let largest = 0;
+    for (let i = 0; i < side * side; ++i) {
+      let nearest = Infinity;
+      for (let k = 0; k < kept.length; ++k) {
+        const j = kept[k];
+        nearest = Math.min(nearest, Math.hypot((i % side) - (j % side), Math.floor(i / side) - Math.floor(j / side)));
+      }
+      largest = Math.max(largest, nearest);
+    }
+    return largest;
+  }
+
+  it('covers a regular field of copies evenly: rows a multiple of the strides, no columns', () => {
+    // 64 copies a row, 4 Å apart: in the rows' order every 8th a column, every 64th the first
+    // (the ideal at level 2 a lattice of 8: 5.7 spacings; Morton on a grid not aligned to it 9.9)
+    const side = 64;
+    const coordinates = new Float32Array(side * side * 3);
+    for (let i = 0; i < side * side; ++i) coordinates.set([(i % side) * 4, Math.floor(i / side) * 4, 0], i * 3);
+    const list = createParticles(coordinates);
+    for (const [level, bound, byRows] of [
+      [1, 3.2, 4],
+      [2, 10, 63],
+    ]) {
+      const sample = Particle.sampleByTarget(list, level)!;
+      expect(sample.indices.length).toBe((side * side) / 8 ** level);
+      expect(largestGap(side, sample.indices)).toBeLessThanOrEqual(bound);
+      // the rows' order's every stride-th
+      const stride = 8 ** level;
+      const rows = Int32Array.from({ length: (side * side) / stride }, (_, k) => k * stride);
+      expect(largestGap(side, rows)).toBeGreaterThanOrEqual(byRows);
+    }
   });
 });

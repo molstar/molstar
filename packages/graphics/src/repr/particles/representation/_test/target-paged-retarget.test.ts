@@ -7,13 +7,7 @@
 
 import { ValueCell } from '@molstar/core/util/value-cell';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
-import { getMergeLodKey } from '@molstar/graphics/gl/renderable/merge-lod-key';
-import {
-  getStoreObjectKey,
-  MaxStoreTypeObjects,
-  NoStoreLevels,
-  setStoreMemberLevels,
-} from '../target/paged-targets.js';
+import { getStoreObjectKey, MaxStoreTypeObjects } from '../target/paged-targets.js';
 import { Shape } from '@molstar/model/model/shape';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
@@ -30,7 +24,8 @@ import { Color } from '@molstar/core/util/color';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { ParticleTargetRepresentationParams } from '../target/common.js';
 import { ParticlePageStore } from '../target/page-store.js';
-import { createTargetPagedObject, type TargetSlotsObject } from '../target/paged.js';
+import { createTargetPagedObject } from '../target/paged.js';
+import type { TargetSlotsObject } from '../target/paged-object.js';
 import { createGl } from '../../../../gl/_test/gl.shim.js';
 import { createContext } from '../../../../gl/webgl/context.js';
 
@@ -358,55 +353,6 @@ describe('a page store given another target for a known id', () => {
   });
 });
 
-describe("a store's mesh member's levels of detail", () => {
-  const levels = (starts: number[], counts: number[], pixelSize = 1): LodLevelsValue =>
-    Object.assign(
-      starts.map((min, j): LodLevelsValue[0] => [min, starts[j + 1] ?? Infinity, counts[j], 1, 1, j * 100]),
-      { pixelSize, ranges: true, fade: 0.1 },
-    ) as LodLevelsValue;
-  const member = (value: LodLevelsValue, draws = 999) => ({
-    drawCount: ValueCell.create(draws),
-    lodLevels: ValueCell.create(value),
-  });
-
-  it("makes the first member's the store's, none where it has none", () => {
-    const own = levels([0, 2], [60, 12]);
-    expect(setStoreMemberLevels(member(own), undefined)).toBe(own);
-    expect(setStoreMemberLevels(member(NoStoreLevels), undefined)).toBe(NoStoreLevels);
-  });
-
-  it('keeps a member of the same ranges, whatever its counts', () => {
-    const store = levels([0, 2], [60, 12]);
-    const m = member(levels([0, 2], [600, 120]));
-    expect(setStoreMemberLevels(m, store)).toBe(store);
-    expect(m.lodLevels.ref.value.map((l) => l[2])).toEqual([600, 120]);
-  });
-
-  it("draws a member of other ranges or of none at its finest in each of the store's", () => {
-    const store = levels([0, 2, 8], [60, 12, 6]);
-    const other = member(levels([0, 5], [600, 120]));
-    setStoreMemberLevels(other, store);
-    expect(other.lodLevels.ref.value.map((l) => [l[0], l[1], l[2], l[5]])).toEqual([
-      [0, 2, 600, 0],
-      [2, 8, 600, 0],
-      [8, Infinity, 600, 0],
-    ]);
-    expect(getMergeLodKey(other.lodLevels)).toBe(getMergeLodKey(ValueCell.create(store)));
-    const none = member(NoStoreLevels, 300);
-    setStoreMemberLevels(none, store);
-    expect(none.lodLevels.ref.value.map((l) => l[2])).toEqual([300, 300, 300]);
-    expect(getMergeLodKey(none.lodLevels)).toBe(getMergeLodKey(ValueCell.create(store)));
-  });
-
-  it('leaves a member of an object of no levels as it is', () => {
-    const own = levels([0, 2], [60, 12]);
-    const m = member(own);
-    expect(setStoreMemberLevels(m, NoStoreLevels)).toBe(NoStoreLevels);
-    expect(m.lodLevels.ref.value).toBe(own);
-    expect(setStoreMemberLevels(member(NoStoreLevels), NoStoreLevels)).toBe(NoStoreLevels);
-  });
-});
-
 // A store's objects (particle-store.md §2): a member in the object of its merge, the empty record in the others.
 
 /** a ball's mesh of `radius`, with a coarser level of detail where `error` is given */
@@ -486,28 +432,10 @@ describe("a page store's objects", () => {
     paged.destroy();
   });
 
-  it('gives meshes of other level ranges an object each, of one set of ranges', async () => {
+  it('draws meshes of other level ranges by one object, each member at its own levels (its stages)', async () => {
     const paged = createTargetPagedObject(0, graphics);
-    const list = createList(
-      new Map([
-        [1, ball(2)],
-        [2, ball(2, 3)],
-        [3, ball(4, 3)],
-      ]),
-    );
-    await paged.update(ctx, slots(list), theme, props);
-    // one of no levels, the two of the same error's ranges together
-    expect(paged.renderObjects.map((o) => o.type)).toEqual(['mesh', 'mesh']);
-    const leveled = paged.renderObjects.find((o) => o.merged.source!.paged!.reaches[paged.store.pool.get(2)] >= 0)!;
-    expect(leveled.merged.source!.paged!.reaches[paged.store.pool.get(3)]).toBeGreaterThan(0);
-    expect(leveled.merged.source!.paged!.reaches[paged.store.pool.get(1)]).toBe(-1);
-    paged.destroy();
-  });
-
-  it('past the objects a type has, draws a mesh of further ranges by the first of levels, at its finest', async () => {
-    const paged = createTargetPagedObject(0, graphics);
-    // a ball of no levels, then balls of an error each (ranges of their own): two more than the type's objects
     const n = MaxStoreTypeObjects + 2;
+    // a ball of no levels, then balls of an error each (ranges of their own): more than the type's objects
     const mapping = new Map<number, ParticleTarget>([[1, ball(2)]]);
     for (let k = 2; k <= n; ++k) mapping.set(k, ball(2, k));
     const list: ParticleList = {
@@ -518,33 +446,23 @@ describe("a page store's objects", () => {
       coordinates: Float32Array.from({ length: n * 6 }, (_, k) => k * 4),
     };
     await paged.update(ctx, ParticleSlots.create(list, 64, [pageOf(list, 0, n * 2)]), theme, props);
-    expect(paged.renderObjects.length).toBe(MaxStoreTypeObjects);
-    const ownerOf = (target: number) =>
-      paged.renderObjects.find((o) => o.merged.source!.paged!.reaches[paged.store.pool.get(target)] >= 0)!;
-    const ranges = (target: number) => {
-      const record = ownerOf(target).merged.records[paged.store.pool.get(target)] as unknown as {
-        lodLevels: ValueCell<LodLevelsValue>;
-      };
-      return record.lodLevels.ref.value.map((l) => [l[0], l[1]]);
-    };
-    const counts = (target: number) => {
-      const record = ownerOf(target).merged.records[paged.store.pool.get(target)] as unknown as {
-        lodLevels: ValueCell<LodLevelsValue>;
-      };
-      return record.lodLevels.ref.value.map((l) => l[2]);
-    };
-    // the last two in target 2's object (the first of levels): its ranges, their finest in each
-    for (const t of [n - 1, n]) {
-      expect(ownerOf(t)).toBe(ownerOf(2));
-      expect(ranges(t)).toEqual(ranges(2));
-      expect(new Set(counts(t)).size).toBe(1);
+    expect(paged.renderObjects.map((o) => o.type)).toEqual(['mesh']);
+    const [object] = paged.renderObjects;
+    const levelsOf = (target: number) =>
+      (object.merged.records[paged.store.pool.get(target)] as unknown as { lodLevels: ValueCell<LodLevelsValue> })
+        .lodLevels.ref.value;
+    // each its own ranges (an error each), its finest and coarser counts
+    const starts = new Set<number>();
+    for (let t = 2; t <= n; ++t) {
+      expect(new Set(levelsOf(t).map((l) => l[2])).size).toBe(2);
+      starts.add(levelsOf(t)[1][0]);
     }
-    expect(new Set(counts(2)).size).toBe(2);
-    expect(ownerOf(3)).not.toBe(ownerOf(2));
+    expect(starts.size).toBe(n - 1);
+    expect(levelsOf(1).length).toBe(0);
     paged.destroy();
   });
 
-  it('keys a member by its kind, a mesh by its ranges, a tube by its finest grid', () => {
+  it('keys a member by its kind whatever its levels (its stages its own), a tube by its finest grid', () => {
     const lod = (starts: number[]) =>
       ValueCell.create(
         Object.assign(
@@ -552,12 +470,9 @@ describe("a page store's objects", () => {
           { pixelSize: 1, ranges: true, fade: 0 },
         ) as LodLevelsValue,
       );
-    expect(getStoreObjectKey('spheres', { lodLevels: lod([0, 2]) })).toBe(getStoreObjectKey('spheres', {}));
-    expect(getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) })).toBe(
-      getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) }),
-    );
-    expect(getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) })).not.toBe(
-      getStoreObjectKey('mesh', { lodLevels: lod([0, 3]) }),
+    expect(getStoreObjectKey('spheres', { lodLevels: lod([0, 2]) } as never)).toBe(getStoreObjectKey('spheres', {}));
+    expect(getStoreObjectKey('mesh', { lodLevels: lod([0, 2]) } as never)).toBe(
+      getStoreObjectKey('mesh', { lodLevels: lod([0, 3]) } as never),
     );
     expect(getStoreObjectKey('tubes', { itemLevel: ValueCell.create(0) })).not.toBe(
       getStoreObjectKey('tubes', { itemLevel: ValueCell.create(1) }),

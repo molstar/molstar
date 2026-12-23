@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, afterAll, describe, expect, it, vi } from 'vitest';
 import { Mat4, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { StructureUnitTransforms } from '@molstar/model/model/structure/structure/util/unit-transforms';
 import { setTimingMode } from '@molstar/core/util/debug';
@@ -18,10 +18,26 @@ import { Interval } from '@molstar/core/data/int';
 import { Color } from '@molstar/core/util/color';
 import { ColorTheme } from '@molstar/graphics/theme/color';
 import { isPositionLocation } from '@molstar/graphics/geo/util/location-iterator';
-import { Renderer } from '@molstar/graphics/gl/renderer';
-import { createFrame } from '@molstar/graphics/gl/renderable';
-import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
-import { MergedCullerCounts } from '@molstar/graphics/gl/renderable/merged-culler';
+import { PickType, Renderer } from '@molstar/graphics/gl/renderer';
+import { createRenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+import { createFrame, type LodLevelsValue, type MultiDrawBaseData } from '@molstar/graphics/gl/renderable';
+import {
+  createMergedRenderObject,
+  createRenderObject,
+  getMergedMembers,
+  type GraphicsRenderObject,
+  isMergedRenderObject,
+} from '@molstar/graphics/gl/render-object';
+import { MergedCullerCounts, MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
+import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
+import { AutoIsoClass, getIsoClass, IsoClasses, type OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
+import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
+import { createTransform } from '@molstar/graphics/geo/geometry/transform-data';
+import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
+import {
+  computeTextureMeshIsosurface,
+  extractIsosurface,
+} from '@molstar/graphics/geo/geometry/texture-mesh/compute-isosurface';
 import type { DataArray } from '@molstar/graphics/gl/renderable/util';
 import type { ComputeContext, KernelRequest, StorageBuffer } from '@molstar/graphics/gl/compute';
 import {
@@ -57,10 +73,11 @@ import {
   getBatchedIsosurfaceKernels,
   type IsosurfacePrimitive,
 } from '@molstar/graphics/gl/compute/marching-cubes/compute';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { type AddMeshInput, MeshExporter } from '@molstar/geo-export-extension/mesh-exporter';
 import type { RenderObjectExportData } from '@molstar/geo-export-extension/render-object-exporter';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 96;
@@ -160,19 +177,15 @@ class LineColorExporter extends MeshExporter<RenderObjectExportData> {
   }
 }
 
-async function createPlugin() {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+/** a plugin on a context of its own, or the worker's (`own` false: one plugin on it at a time) */
+async function createPlugin(own = true) {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own });
   await plugin.init();
   return plugin;
 }
 
 let shared: Promise<HeadlessPluginContext> | undefined;
-const sharedPlugin = () => (shared ??= createPlugin());
+const sharedPlugin = () => (shared ??= createPlugin(false));
 afterAll(async () => (await shared)?.dispose());
 
 /** three chains of 300 atoms in a row: each a GPU surface (above the CPU cutoff), small (pages of one arena) */
@@ -445,11 +458,10 @@ async function readSurface(graphics: GraphicsContext, object: any, primitive: Is
   return { vertices, vertexCount };
 }
 
-/** the high and low 16 bits of a segment's page table base (`segmentIsoTableBase`): texel 2's x and y */
+/** a segment's page table base (`segmentIsoTableBase`), its first level's: texel 2's x */
 function segmentTableBase(object: any, segment: number) {
   const { array } = object.values.tSegment.ref.value as DataArray<Float32Array>;
-  const o = (segment * SegmentTexels + 2) * 4;
-  return array[o] * 65536 + array[o + 1];
+  return array[(segment * SegmentTexels + 2) * 4];
 }
 
 type ChainSurface = { items: number; vertexCount: number; sum: number[]; min: number[]; max: number[] };
@@ -535,7 +547,604 @@ function expectAsAlone(together: readonly ChainSurface[], alone: readonly ChainS
   }
 }
 
+/** where the balls' second level starts (Å a pixel covers): at a distance of 75 in a view of 45 degrees */
+const BallsStart = (75 * 2 * Math.tan(Math.PI / 8)) / Size;
+
+/**
+ * Balls of `radii` (cells of a field each its own, extracted in one arena: few triangles to many) as members of 5 x 5
+ * copies in layers one behind the other, each drawn as the first ball's surface past a distance, and the merged object
+ * of them, culled on the GPU and told its wants by what it drew
+ */
+async function createBalls(graphics: GraphicsContext & { compute: ComputeContext }, radii: readonly number[]) {
+  const spacing = 8;
+  const clip = {
+    variant: 'pixel' as const,
+    objects: [
+      {
+        type: 'plane' as const,
+        invert: false,
+        position: Vec3.create(3, 2, 0),
+        rotation: { axis: Vec3.create(0, 0, 1), angle: 20 },
+        scale: Vec3.create(1, 1, 1),
+        transform: Mat4.identity(),
+      },
+    ],
+  };
+  const members: GraphicsRenderObject<'texture-mesh'>[] = [];
+  const meshes: TextureMesh[] = [];
+  for (const radius of radii) {
+    const n = 2 * Math.ceil(radius) + 1;
+    const array = new Float32Array(n * n * n * 4);
+    const c = (n - 1) / 2;
+    for (let i = 0; i < n * n * n; ++i) {
+      const d = Math.hypot((i % n) - c, (Math.floor(i / n) % n) - c, Math.floor(i / (n * n)) - c);
+      array[i * 4 + 2] = 1 / 255;
+      array[i * 4 + 3] = Math.max(0, 0.5 + (radius - d) / 4);
+    }
+    const field = graphics.resources.texture('volume-float32', 'rgba', 'float', 'nearest');
+    field.load({ array, width: n, height: n, depth: n });
+    const input = { kind: 'texture', texture: field, channel: 'alpha', packedGroup: true } as const;
+    // all of one size
+    const scale = 2 / radius;
+    const toBall = Mat4.mul(
+      Mat4(),
+      Mat4.fromUniformScaling(Mat4(), scale),
+      Mat4.fromTranslation(Mat4(), Vec3.create(-c, -c, -c)),
+    );
+    const sphere = Sphere3D.create(Vec3(), 3);
+    const mesh = await computeTextureMeshIsosurface(
+      graphics,
+      (target) => extractIsosurface(graphics, input, Vec3.create(n, n, n), 0.5, toBall, false, target),
+      1,
+      sphere,
+    );
+    meshes.push(mesh);
+    await graphics.resources.pending.whenReady();
+    field.destroy();
+    const i = members.length;
+    const transforms = new Float32Array(25 * 16);
+    for (let k = 0; k < 25; ++k) {
+      const at = Vec3.create(((k % 5) - 2) * spacing + i * 0.9, (Math.floor(k / 5) - 2) * spacing + i * 0.7, i * -12);
+      Mat4.toArray(Mat4.fromTranslation(Mat4(), at), transforms, k * 16);
+    }
+    const props = { ...PD.getDefaultValues(TextureMesh.Params), cellSize: 16, batchSize: 4, clip };
+    const transform = createTransform(transforms, 25, sphere, props.cellSize, props.batchSize);
+    const color = Color(0x3060c0 + i * 0x170b05);
+    const values = TextureMesh.Utils.createValuesSimple(mesh, props, color, 1, transform);
+    members.push(createRenderObject('texture-mesh', values, TextureMesh.Utils.createRenderableState(props), -1));
+  }
+  // the balls' own levels: as made up to a distance, then the first's surface
+  const args = members.map((m) => m.values.drawIndirect.ref.value!);
+  const bases = members.map((m) => m.values.uIsoTableBase.ref.value);
+  const levels = members.map((_, i) => {
+    const rows = [
+      [0, BallsStart, args[i].count, 1, 1, 0],
+      [BallsStart, 1e9, args[0].count, 1, 1, args[0].firstIndex! - args[i].firstIndex!],
+    ];
+    const own = { ranges: true, own: true, pixelSize: 8, isoBases: [bases[i], bases[0]] };
+    return Object.assign(rows, own) as unknown as LodLevelsValue;
+  });
+  for (let i = 0; i < members.length; ++i) ValueCell.update(members[i].values.lodLevels as ValueCell<any>, levels[i]);
+  /** every ball's surfaces of at most `most` triangles drawn by class (`LodLevelsValue.classTriangles`) */
+  const setClassTriangles = (
+    most: LodLevelsValue['classTriangles'],
+    balls: readonly number[] = members.map((_, i) => i),
+  ) => {
+    for (const i of balls) {
+      const cell = members[i].values.lodLevels as ValueCell<any>;
+      const value = cell.ref.value as LodLevelsValue;
+      const { ranges, own, pixelSize, isoBases } = value;
+      ValueCell.update(cell, Object.assign([...value], { ranges, own, pixelSize, isoBases, classTriangles: most }));
+    }
+  };
+  const create = (records?: ValueCell<number>) => {
+    const wants: MergedWants = {
+      records,
+      finest: new Uint8Array(members.length),
+      count: 0,
+      version: 0,
+      made: false,
+      levels: levels[0],
+      byInstance: true,
+      drawn: true,
+      want: () => {},
+    };
+    return createMergedRenderObject(members, { gpuCulling: true, wants });
+  };
+  const destroy = () => {
+    for (const mesh of meshes) TextureMesh.destroy(mesh);
+  };
+  /** ball `i`'s levels: the balls whose surfaces they draw (-1: none), the second from `start` on */
+  const setLevels = (i: number, drawn: readonly number[], start = BallsStart) => {
+    const row = (b: number, min: number, max: number) =>
+      b < 0 ? [min, max, 0, 1, 1, 0] : [min, max, args[b].count, 1, 1, (args[b].firstIndex! - args[i].firstIndex!) | 0];
+    const rows = [row(drawn[0], 0, start), row(drawn[1], start, 1e9)];
+    const isoBases = drawn.map((b) => bases[Math.max(b, 0)]);
+    const own = { ranges: true, own: true, pixelSize: 8, isoBases };
+    ValueCell.update(members[i].values.lodLevels as ValueCell<any>, Object.assign(rows, own));
+  };
+  return { create, counts: args.map((a) => a.count!), setLevels, setClassTriangles, destroy };
+}
+
 describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
+  const limits = { ...MergedCullerLimits };
+  afterEach(() => {
+    Object.assign(MergedCullerLimits, limits);
+  });
+
+  it('draws small surfaces several by one draw as a draw each: every pass, the ghost and the second phase', async () => {
+    const plugin = await sharedPlugin();
+    const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
+    const { create, counts, setClassTriangles, destroy } = await createBalls(
+      graphics,
+      [0.6, 3.2, 6.5, 1.2, 1.6, 2.3, 2.6, 0.6],
+    );
+    // surfaces of several classes, two of some, and two of none (near: drawn as they are, not as the first)
+    const classes = counts.map((c) => getIsoClass(c));
+    expect(new Set(classes).size).toBeGreaterThan(3);
+    expect([classes[1], classes[2]]).toEqual([-1, -1]);
+    // of larger ones where they are used, the largest still of none at 512
+    expect(getIsoClass(counts[1], 512)).toBeGreaterThan(4);
+    expect(getIsoClass(counts[2], 512)).toBe(-1);
+    expect(getIsoClass(counts[2], 2048)).toBeGreaterThan(getIsoClass(counts[1], 2048));
+
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    camera.setState({ ...camera.getFocus(Vec3.create(3, 3, -40), 42), radius: 120, radiusMax: 120 }, 0);
+    camera.update();
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    const ghostTarget = graphics.createRenderTarget(Size, Size, 'depth-stencil', 'uint8', 'nearest');
+    // objects, instances, groups and depths
+    const pickTextures = Array.from({ length: 4 }, () => {
+      const t = graphics.resources.texture('image-uint8', 'rgba', 'ubyte', 'nearest');
+      t.define(Size, Size);
+      return t;
+    });
+    const pickDepth = graphics.resources.renderbuffer('depth32f-stencil8', 'depth-stencil', Size, Size);
+    const pickTarget = createRenderPassAttachments(graphics.resources, pickTextures, pickDepth);
+    const texture = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
+    texture.load({ array: new Float32Array(1).fill(1), width: 1, height: 1 });
+    const near = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
+    near.load({ array: new Float32Array(1), width: 1, height: 1 });
+    let version = 0;
+    const pyramid = (t: typeof texture) => (): OcclusionPyramid => ({
+      texture: t,
+      levelCount: 1,
+      minLevel: 0,
+      width: 1,
+      height: 1,
+      view: camera.view,
+      projection: camera.projection,
+      near: camera.near,
+      far: camera.far,
+      version: ++version,
+    });
+
+    const draw = async (isoClasses: boolean, most?: LodLevelsValue['classTriangles'], packed = false) => {
+      setClassTriangles(most);
+      const { regionSlots } = MergedCullerLimits;
+      if (packed) MergedCullerLimits.regionSlots = 0;
+      const before = MergedCullerLimits.isoClasses;
+      MergedCullerLimits.isoClasses = isoClasses;
+      const scene = Scene.create(graphics);
+      scene.add(create());
+      scene.commit();
+      MergedCullerLimits.isoClasses = before;
+      const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+      renderer.setViewport(0, 0, Size, Size);
+      await graphics.resources.preparePipelines([
+        ...renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+        ...renderer.collect({ name: 'depthOpaque' }, scene, graphics.describeTarget(target)),
+        ...renderer.collect({ name: 'pick', variant: 'pick' }, scene, graphics.describeTarget(pickTarget)),
+        ...renderer.collect({ name: 'clipGhost' }, scene, graphics.describeTarget(ghostTarget)),
+      ]);
+      const item = scene.renderables[0].renderItem;
+      const render = item.render;
+      let lists: MultiDrawBaseData[] = [];
+      item.render = (variant, globals, list) => {
+        lists = list ?? [];
+        render(variant, globals, list);
+      };
+      const pass = async (t: typeof target, f: () => void) => {
+        graphics.beginRenderPass(t);
+        renderer.clear(true);
+        f();
+        graphics.flush();
+        return Array.from(await graphics.readRenderTarget(t, 0, 0, Size, Size));
+      };
+      const cull = (twoPhase: boolean) => {
+        scene.updateChanged(false);
+        renderer.update(camera, scene, createFrame());
+        renderer.prepareCull(scene, twoPhase, !twoPhase);
+      };
+      // the kernels compile in the background
+      for (let i = 0; i < 20 && !lists[0]?.indirect; ++i) {
+        cull(false);
+        await pass(target, () => renderer.renderOpaque(scene, camera));
+        await graphics.resources.pending.whenReady();
+      }
+      cull(false);
+      const images: { [k: string]: number[] } = {};
+      images.opaque = await pass(target, () => renderer.renderOpaque(scene, camera));
+      const draws = lists.map((l) => ({ indexed: l.indirect!.indexed, count: l.count }));
+      images.depth = await pass(target, () => renderer.renderDepthOpaque(scene, camera));
+      graphics.beginRenderPass(pickTarget);
+      renderer.clear(false);
+      renderer.renderPick(scene, camera, 'pick', PickType.None);
+      graphics.flush();
+      images.instances = Array.from(await graphics.readTextureAsync(pickTextures[1], 0, 0, Size, Size));
+      images.ghost = await pass(ghostTarget, () => renderer.renderClipGhost(scene, camera));
+      // all hidden by the frame before, none by its own: all drawn by the second part
+      renderer.setOcclusionPyramid(pyramid(texture));
+      cull(true);
+      images.hidden = await pass(target, () => renderer.renderOpaque(scene, camera));
+      renderer.prepareCullSecond(scene, pyramid(near)());
+      images.second = await pass(target, () => renderer.renderOpaqueSecond(scene, camera));
+      await graphics.resources.pending.whenReady();
+      scene.clear();
+      renderer.dispose();
+      MergedCullerLimits.regionSlots = regionSlots;
+      return { images, draws };
+    };
+    const alone = await draw(false);
+    const together = await draw(true);
+    for (const k of Object.keys(alone.images)) {
+      // (compared as text: a difference of arrays this long is slow to print)
+      expect(`${k} ${together.images[k].join() === alone.images[k].join()}`).toBe(`${k} true`);
+      if (k !== 'hidden') expect(new Set(alone.images[k]).size).toBeGreaterThan(3);
+    }
+    expect(alone.images.second).toEqual(alone.images.opaque);
+    // the regions laid out one after another by their room (here for all), the coarsest level's and the ghost's first
+    for (const isoClasses of [false, true]) {
+      const { images } = await draw(isoClasses, undefined, true);
+      for (const k of Object.keys(alone.images)) {
+        expect(`packed ${k} ${images[k].join() === alone.images[k].join()}`).toBe(`packed ${k} true`);
+      }
+    }
+    // a draw a class and level beside those of the surface of none
+    expect(alone.draws.every((d) => d.indexed)).toBe(true);
+    const indexed = together.draws.filter((d) => d.indexed).reduce((n, d) => n + d.count, 0);
+    const byClass = together.draws.filter((d) => !d.indexed).reduce((n, d) => n + d.count, 0);
+    expect(indexed).toBeGreaterThan(0);
+    expect(indexed).toBeLessThanOrEqual(4);
+    expect(byClass).toBeGreaterThan(1);
+    expect(byClass).toBeLessThanOrEqual(2 * IsoClasses.length);
+    // each member's own limit: the same images, records of their own those above it alone
+    for (const most of [0, 512, 2048]) {
+      const { images, draws } = await draw(true, most);
+      for (const k of Object.keys(alone.images)) {
+        expect(`${most} ${k} ${images[k].join() === alone.images[k].join()}`).toBe(`${most} ${k} true`);
+      }
+      const own = draws.filter((d) => d.indexed).reduce((n, d) => n + d.count, 0);
+      const classed = draws.reduce((n, d) => n + d.count, 0) - own;
+      // (those without copies in view left out once the cull's counts are read back: how many differs)
+      if (most === 0) expect([own > 2, classed]).toEqual([true, 0]);
+      else expect([own, classed > 1], `${most}`).toEqual([most === 512 ? 1 : 0, true]);
+    }
+    // by the object's members: as 128 with few, as 512 from so many on
+    const few = await draw(true, 'auto');
+    const { members } = AutoIsoClass;
+    AutoIsoClass.members = 8;
+    const many = await draw(true, 'auto');
+    AutoIsoClass.members = members;
+    const own = [few, many].map((d) => d.draws.filter((l) => l.indexed).reduce((n, l) => n + l.count, 0));
+    expect([own[0] > 1, own[1]]).toEqual([true, 1]);
+    expect(many.images.opaque.join() === alone.images.opaque.join()).toBe(true);
+    destroy();
+    target.destroy();
+    ghostTarget.destroy();
+    pickTarget.destroy();
+    for (const t of pickTextures) t.destroy();
+    pickDepth.destroy();
+    texture.destroy();
+    near.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 60_000);
+
+  it('draws the copies a level has no room for at the coarsest, none left out, until its region has grown', async () => {
+    const plugin = await sharedPlugin();
+    const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
+    const { create, counts, destroy } = await createBalls(graphics, [0.6, 1.2, 1.6, 0.6, 2.3, 6.5, 2.6, 6]);
+    // drawn by class and by records of their own
+    expect(new Set(counts.map((c) => getIsoClass(c) < 0)).size).toBe(2);
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    camera.setState({ ...camera.getFocus(Vec3.create(3, 3, -40), 42), radius: 120, radiusMax: 120 }, 0);
+    camera.update();
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    const depth = (value: number) => {
+      const t = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
+      t.load({ array: new Float32Array(1).fill(value), width: 1, height: 1 });
+      return t;
+    };
+    // of a frame that hides everything, and of one that hides nothing
+    const far = depth(1);
+    const near = depth(0);
+    let version = 0;
+    const pyramid = (texture: typeof far) => (): OcclusionPyramid => ({
+      texture,
+      levelCount: 1,
+      minLevel: 0,
+      width: 1,
+      height: 1,
+      view: camera.view,
+      projection: camera.projection,
+      near: camera.near,
+      far: camera.far,
+      version: ++version,
+    });
+    const open = async () => {
+      const object = create();
+      // a list that has its drawn copies read back (`MergedWants.drawn`)
+      (object.merged.wants as { count: number }).count = 1;
+      const scene = Scene.create(graphics);
+      scene.add(object);
+      scene.commit();
+      const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+      renderer.setViewport(0, 0, Size, Size);
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+      );
+      const item = scene.renderables[0].renderItem;
+      const render = item.render;
+      let lists: MultiDrawBaseData[] = [];
+      item.render = (variant, globals, list) => {
+        lists = list ?? [];
+        render(variant, globals, list);
+      };
+      const frame = async () => {
+        scene.updateChanged(false);
+        renderer.update(camera, scene, createFrame());
+        renderer.prepareCull(scene, false, true);
+        graphics.beginRenderPass(target);
+        renderer.clear(true);
+        renderer.renderOpaque(scene, camera);
+        graphics.flush();
+        const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+        if (!lists[0]?.indirect) return undefined;
+        // the copies issued, by level
+        const copies = await count();
+        // the ghost's: the region after the two levels'
+        const args = new Uint32Array(await (lists[0].indirect!.buffer as StorageBuffer).readAsync());
+        let ghost = 0;
+        for (let m = 0; m < 8; ++m) ghost += args[(2 * 8 + m) * 5 + 1];
+        return { pixels, copies, ghost };
+      };
+      const count = async () => {
+        const copies = [0, 0];
+        const args = new Uint32Array(await (lists[0].indirect!.buffer as StorageBuffer).readAsync());
+        lists.forEach((l, i) => {
+          const { byteOffset, indexed, records } = l.indirect!;
+          const words = indexed ? 5 : 4;
+          for (const r of records!.subarray(0, l.count)) copies[i % 2] += args[byteOffset / 4 + r * words + 1];
+        });
+        return copies;
+      };
+      const sum = (copies: number[]) => copies[0] + copies[1];
+      const twoPhases = async () => {
+        const pass = (f: () => void) => {
+          graphics.beginRenderPass(target);
+          renderer.clear(true);
+          f();
+          graphics.flush();
+        };
+        renderer.setOcclusionPyramid(pyramid(far));
+        scene.updateChanged(false);
+        renderer.update(camera, scene, createFrame());
+        renderer.prepareCull(scene, true, true);
+        pass(() => renderer.renderOpaque(scene, camera));
+        const first = sum(await count());
+        renderer.prepareCullSecond(scene, pyramid(near)());
+        pass(() => renderer.renderOpaqueSecond(scene, camera));
+        const second = sum(await count());
+        // both phases' together
+        pass(() => renderer.renderOpaque(scene, camera));
+        const copies = await count();
+        const args = new Uint32Array(await (lists[0].indirect!.buffer as StorageBuffer).readAsync());
+        let ghost = 0;
+        for (let m = 0; m < 8; ++m) ghost += args[(2 * 8 + m) * 5 + 1];
+        return { first, second, copies, ghost };
+      };
+      const first = async () => {
+        for (let i = 0; i < 20; ++i) {
+          const f = await frame();
+          if (f) return f;
+          await graphics.resources.pending.whenReady();
+        }
+        throw new Error('not culled on the GPU');
+      };
+      const close = () => {
+        scene.clear();
+        renderer.dispose();
+      };
+      return { frame, first, twoPhases, close };
+    };
+    const roomy = await open();
+    const reference = await roomy.first();
+    roomy.close();
+    MergedCullerLimits.regionSlots = 0;
+    MergedCullerLimits.regionLeast = 1;
+    const before = MergedCullerCounts.grown;
+    const small = await open();
+    const short = await small.first();
+    const all = reference.copies[0] + reference.copies[1];
+    // the near level short of room: its copies at the coarsest level, as many drawn
+    expect(short.copies[0]).toBeGreaterThan(0);
+    expect(short.copies[0]).toBeLessThan(reference.copies[0]);
+    expect(short.copies[0] + short.copies[1]).toBe(all);
+    expect(short.pixels.join() === reference.pixels.join()).toBe(false);
+    // read back by the next frame's cull, laid out larger at the one after
+    let last = short;
+    for (let i = 0; i < 3; ++i) {
+      last = (await small.frame())!;
+      await graphics.resources.pending.whenReady();
+    }
+    expect(MergedCullerCounts.grown).toBe(before + 1);
+    expect(last.copies).toEqual(reference.copies);
+    expect(last.pixels.join() === reference.pixels.join()).toBe(true);
+    small.close();
+    // in two phases, all hidden by the frame before and none by its own: short of room in the second alone, beside the
+    // ghost's region
+    const split = await open();
+    await split.first();
+    const second = await split.twoPhases();
+    expect(second.first).toBe(0);
+    expect(second.copies[0]).toBeGreaterThan(0);
+    expect(second.copies[0]).toBeLessThan(reference.copies[0]);
+    expect([second.second, second.copies[0] + second.copies[1]]).toEqual([all, all]);
+    expect(second.ghost).toBe(reference.ghost);
+    split.close();
+    far.destroy();
+    near.destroy();
+    destroy();
+    target.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 60_000);
+
+  it.each([
+    ['', false],
+    [', in regions by their room', true],
+  ])(
+    "draws a member's levels written alone as the object made of them: their records, the others kept%s",
+    async (_, packed) => {
+      if (packed) MergedCullerLimits.regionSlots = 0;
+      /** the records but their first slots where the regions are by their room: laid out by what was there before */
+      const recordsOf = (args: number[]) =>
+        packed ? args.filter((_, i) => (i < classBase ? i % 5 !== 4 : (i - classBase) % 4 !== 3)) : args;
+      const plugin = await sharedPlugin();
+      const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
+      const { create, counts, setLevels, setClassTriangles, destroy } = await createBalls(
+        graphics,
+        [0.6, 1.2, 1.6, 0.6, 2.3, 6.5, 2.6, 6],
+      );
+      const classes = counts.map((c) => getIsoClass(c));
+      expect([classes[5], classes[7]]).toEqual([-1, -1]);
+      const camera = new Camera();
+      Viewport.set(camera.viewport, 0, 0, Size, Size);
+      camera.setState({ ...camera.getFocus(Vec3.create(3, 3, -40), 42), radius: 120, radiusMax: 120 }, 0);
+      camera.update();
+      // the classes' records after the segments': of the two levels and the ghost's two regions
+      // (the levels' starts each member's own: copies at the last apart)
+      const classBase = 4 * 8 * 5;
+      const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      const open = async (object: GraphicsRenderObject) => {
+        const scene = Scene.create(graphics);
+        scene.add(object);
+        scene.commit();
+        const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+        renderer.setViewport(0, 0, Size, Size);
+        await graphics.resources.preparePipelines(
+          renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+        );
+        const item = scene.renderables[0].renderItem;
+        const render = item.render;
+        let lists: MultiDrawBaseData[] = [];
+        item.render = (variant, globals, list) => {
+          lists = list ?? [];
+          render(variant, globals, list);
+        };
+        /** the image, the records issued and all of the records with their instance counts */
+        const draw = async () => {
+          for (let i = 0; i < 20; ++i) {
+            scene.updateChanged(false);
+            renderer.update(camera, scene, createFrame());
+            renderer.prepareCull(scene, false, true);
+            graphics.beginRenderPass(target);
+            renderer.clear(true);
+            renderer.renderOpaque(scene, camera);
+            graphics.flush();
+            if (lists[0]?.indirect) break;
+            await graphics.resources.pending.whenReady();
+          }
+          const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+          const bytes = (classBase + 2 * IsoClasses.length * 4) * 4;
+          const args = new Uint32Array(await (lists[0].indirect!.buffer as StorageBuffer).readAsync(0, bytes));
+          const issued = lists.map((l) => Array.from(l.indirect!.records!.subarray(0, l.count)));
+          return { pixels, args: Array.from(args), issued };
+        };
+        const close = () => {
+          scene.clear();
+          renderer.dispose();
+        };
+        return { scene, draw, close };
+      };
+      const records = ValueCell.create(0);
+      const object = create(records);
+      const kept = await open(object);
+      await kept.draw();
+      const steps: (() => void)[] = [
+        // a level of no triangles, two members at once
+        () => [setLevels(2, [-1, 0]), setLevels(6, [6, -1])],
+        // and drawn again, by a surface of another class
+        () => setLevels(2, [4, 0]),
+        // none of a class: a record of its own, from one of a class and back
+        () => setLevels(1, [5, 7]),
+        () => setLevels(5, [1, 3]),
+        () => setLevels(1, [1, 0]),
+        // of the same class: no slots moved
+        () => setLevels(3, [0, 3]),
+        // from one without a class to another
+        () => setLevels(7, [5, 0]),
+        // another start than the others': the object's ranges with it
+        () => setLevels(3, [0, 3], BallsStart * 0.8),
+        // the largest class used another: all of them to classes, one back
+        () => setClassTriangles(2048),
+        () => setClassTriangles(0, [4]),
+        () => setClassTriangles('auto', [4]),
+      ];
+      const drawnCopies = new Set<number>();
+      for (let i = 0; i < steps.length; ++i) {
+        const layouts = MergedCullerCounts.layouts;
+        const changes = Array.from(object.merged.memberChanges);
+        steps[i]();
+        // told by its count, as an owner does
+        ValueCell.update(object.values.drawCount, object.values.drawCount.ref.value);
+        kept.scene.update([object], false);
+        // what the update wrote itself is no change: not updated again for it
+        expect(kept.scene.updateChangedMembers(true)).toBe(false);
+        expect(MergedCullerCounts.layouts).toBe(layouts);
+        expect(object.merged.memberChanges.filter((c, m) => c !== changes[m])).toHaveLength(
+          i === 0 ? 2 : i === 8 ? 8 : 1,
+        );
+        const a = await kept.draw();
+        const made = await open(create());
+        const b = await made.draw();
+        made.close();
+        expect(a.issued, `step ${i}`).toEqual(b.issued);
+        expect(recordsOf(a.args), `step ${i}`).toEqual(recordsOf(b.args));
+        expect(`step ${i} ${a.pixels.join() === b.pixels.join()}`).toBe(`step ${i} true`);
+        expect(new Set(a.pixels).size).toBeGreaterThan(3);
+        // a level without triangles issued by none
+        for (const l of a.issued.slice(0, 2)) expect(l.every((s) => s < 8)).toBe(true);
+        if (i === 0) expect(a.args[2 * 5]).toBe(0);
+        // copies at both levels: of records of their own or of classes
+        let all = 0;
+        for (let j = 0; j < 2; ++j) {
+          let copies = 0;
+          for (let m = 0; m < 8; ++m) copies += a.args[(j * 8 + m) * 5 + 1];
+          for (let c = 0; c < IsoClasses.length; ++c) copies += a.args[classBase + (j * IsoClasses.length + c) * 4 + 1];
+          expect(copies).toBeGreaterThan(10);
+          all += copies;
+        }
+        drawnCopies.add(all);
+      }
+      // a copy at one level, also where a member's starts are others than the object's ranges (the last step)
+      expect(Array.from(drawnCopies)).toHaveLength(1);
+      // another member's cells written: read with the rest once the owner's version says so
+      const all = Array.from(object.merged.memberChanges);
+      ValueCell.update(records, records.ref.value + 1);
+      ValueCell.update(object.values.drawCount, object.values.drawCount.ref.value);
+      kept.scene.update([object], false);
+      expect(Array.from(object.merged.memberChanges)).toEqual(all);
+      expect(object.merged.recordsUnchanged!()).toBe(true);
+      kept.close();
+      destroy();
+      target.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    },
+    60_000,
+  );
+
   it('draw the units of one arena merged as each unit alone: each segment from its page table', {
     tags: ['medium'],
   }, async () => {
@@ -1037,29 +1646,34 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
   it('releases the arenas a while after the merged surfaces are destroyed: no buffers kept without surfaces', {
     tags: ['medium'],
   }, async () => {
-    const plugin = await sharedPlugin();
-    const graphics = plugin.canvas3d!.graphics as GraphicsContext;
-    const structure = await loadChains(plugin);
-    const molecular = await surfaceRepr(plugin, structure, 'merged');
-    const gaussian = await surfaceRepr(plugin, structure, 'merged', false, true);
-    await graphics.resources.pending.whenReady();
-    expect(getVertexArenaStats(graphics.compute!)!.usedPages).toBeGreaterThan(0);
-    // the merged objects hold the arenas they bind (kept while drawn, its members moved away or not)
-    expect(getVertexArenas(graphics.compute!).some((a) => a.holds > 0)).toBe(true);
-    vi.useFakeTimers();
+    // a context of its own: the worker's may hold arenas of a file run before
+    const plugin = await createPlugin();
     try {
-      molecular.destroy();
-      gaussian.destroy();
-      expect(getVertexArenas(graphics.compute!).every((a) => a.holds === 0)).toBe(true);
-      // kept for a trajectory's next frame, then released
-      vi.advanceTimersByTime(1000);
-      expect(getVertexArenaStats(graphics.compute!)!.arenas).toBeGreaterThan(0);
-      vi.advanceTimersByTime(5000);
-      expect(getVertexArenaStats(graphics.compute!)).toMatchObject({ arenas: 0, byteCount: 0 });
+      const graphics = plugin.canvas3d!.graphics as GraphicsContext;
+      const structure = await loadChains(plugin);
+      const molecular = await surfaceRepr(plugin, structure, 'merged');
+      const gaussian = await surfaceRepr(plugin, structure, 'merged', false, true);
+      await graphics.resources.pending.whenReady();
+      expect(getVertexArenaStats(graphics.compute!)!.usedPages).toBeGreaterThan(0);
+      // the merged objects hold the arenas they bind (kept while drawn, its members moved away or not)
+      expect(getVertexArenas(graphics.compute!).some((a) => a.holds > 0)).toBe(true);
+      vi.useFakeTimers();
+      try {
+        molecular.destroy();
+        gaussian.destroy();
+        expect(getVertexArenas(graphics.compute!).every((a) => a.holds === 0)).toBe(true);
+        // kept for a trajectory's next frame, then released
+        vi.advanceTimersByTime(1000);
+        expect(getVertexArenaStats(graphics.compute!)!.arenas).toBeGreaterThan(0);
+        vi.advanceTimersByTime(5000);
+        expect(getVertexArenaStats(graphics.compute!)).toMatchObject({ arenas: 0, byteCount: 0 });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
     } finally {
-      vi.useRealTimers();
+      plugin.dispose();
     }
-    expect(graphics.takeErrors?.() ?? []).toEqual([]);
   });
 
   it("takes a member's table moved after the commit into its segment, without an update of the object", {

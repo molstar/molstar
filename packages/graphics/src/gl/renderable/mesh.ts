@@ -6,7 +6,13 @@
  */
 
 import { createInstanceStorage, usesInstanceStorage, withInstanceStorage } from '../instance-storage.js';
-import { type Renderable, type RenderableState, createRenderable } from '../renderable.js';
+import {
+  type Renderable,
+  type RenderableState,
+  createRenderable,
+  hasLevelBandByPart,
+  type LodLevelsValue,
+} from '../renderable.js';
 import type { GraphicsContext } from '../context.js';
 import type { Transparency } from '../render-item.js';
 import {
@@ -17,6 +23,8 @@ import {
   DefineSpec,
   type Values,
   InternalSchema,
+  LevelBandSchema,
+  type LevelBandValues,
   type InternalValues,
   GlobalTextureSchema,
   ValueSpec,
@@ -74,6 +82,7 @@ export const MeshRenderableSchema = withInstanceStorage({
   ...GlobalTextureSchema,
   ...GlobalDefineSchema,
   ...InternalSchema,
+  ...LevelBandSchema,
   ...MeshSchema,
 });
 
@@ -87,9 +96,13 @@ export function MeshRenderable(
   globals: GlobalDefines,
 ): Renderable<MeshValues> {
   const schema = MeshRenderableSchema;
-  const renderValues: MeshValues & InternalValues & GlobalDefineValues = {
+  const renderValues: MeshValues & InternalValues & LevelBandValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
+    // kept with its levels by the renderable (`createRenderable`); merged, its culler's (`CulledSchema`)
+    dLevelBand:
+      (values as Partial<LevelBandValues>).dLevelBand ??
+      ValueCell.create(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined)),
     dLightCount: ValueCell.create(globals.dLightCount),
     dColorMarker: ValueCell.create(globals.dColorMarker),
     dLinearColor: ValueCell.create(globals.dLinearColor),

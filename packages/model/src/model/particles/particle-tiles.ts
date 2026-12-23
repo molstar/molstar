@@ -9,8 +9,9 @@ import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
-import { Task } from '@molstar/core/task';
+import { type RuntimeContext, Task } from '@molstar/core/task';
 import { getSharedSerial } from '@molstar/core/util/array';
+import { mortonOrder3d } from '@molstar/core/data/util/hash-functions';
 import { CustomPropertyDescriptor } from '../custom-property.js';
 import type { Cell } from '@molstar/core/math/geometry/spacegroup/cell';
 import {
@@ -19,6 +20,7 @@ import {
   type ParticleEntityInfo,
   type ParticleList,
   ParticleSites,
+  ParticleRangeBoundsValues,
   ParticleTarget,
   type ParticleTargetInfo,
   ParticleValues,
@@ -82,12 +84,15 @@ export namespace ParticleTileCatalog {
     list._propertyData[MeasuresDescriptor.name] = measures;
   }
 
+  /** `list`'s targets' measures where known (`setTargetMeasures`) */
+  export function getTargetMeasures(list: ParticleList): ReadonlyMap<number, ParticleTargetMeasures> | undefined {
+    return list._propertyData?.[MeasuresDescriptor.name];
+  }
+
   /** The catalog of `list`'s targets: their info, entities and compartments the list's own objects */
   export function fromList(list: ParticleList): ParticleTileCatalog {
     const targets = new Map<number, ParticleTileTargetInfo>();
-    const measures = list._propertyData?.[MeasuresDescriptor.name] as
-      | ReadonlyMap<number, ParticleTargetMeasures>
-      | undefined;
+    const measures = getTargetMeasures(list);
     for (const id of list.targetInfo.keys()) {
       const target = list.targetMapping?.get(id);
       if (target) targets.set(id, getTargetInfo(id, target, measures?.get(id)));
@@ -364,7 +369,8 @@ export interface ParticleTileSet {
   /** the particles of all tiles */
   readonly count: number;
   /**
-   * the sphere its particles are all within (of the first frame; its tiles' bounds' union): a view's, whatever tiles it
+   * the sphere its particles are all within: the list's own where known (`Particle.hasBoundary`: a pack's, one computed
+   * by `orderByTiles`), else its tiles' bounds' union (of every frame of a trajectory): a view's, whatever tiles it
    * shows (its object's bounds, the camera's reset to the whole)
    */
   readonly boundingSphere?: Sphere3D;
@@ -457,6 +463,250 @@ export namespace ParticleTiles {
     if (directory) return directory.dimensions;
     const n = Math.cbrt(Math.max(1, list.count) / AutoTileParticles);
     return Math.min(64, Math.max(1, 2 ** Math.round(Math.log2(Math.max(1, n)))));
+  }
+
+  /** A list ordered by tile (`orderByTiles`): `order` an index of `list` the particle's in the list it was made of */
+  export interface TileOrdered {
+    readonly list: ParticleList;
+    readonly order: Int32Array;
+  }
+
+  const tileOrdered = new WeakMap<ParticleList, TileOrdered>();
+  /** per list ordered by tile (`orderByTiles`' copy) the ordering it was made by */
+  const orderedFrom = new WeakMap<ParticleList, TileOrdered>();
+
+  /**
+   * the order `ordered` was made by where it is `orderByTiles`' copy of a list (a particle's index in that list), else
+   * undefined. Why: what is drawn of the copy (the store's pages) shows the list's own particles, an index theme's
+   * colors theirs
+   */
+  export function getTileOrderOf(ordered: ParticleList): Int32Array | undefined {
+    return orderedFrom.get(ordered)?.order;
+  }
+
+  /**
+   * `list` as a pack written with tiles holds it (`ParticleTileDirectory`, set on the copy): its particles by tile of
+   * a grid of `dimensions` cells an axis (the automatic grid's by default, `getAutoCells`) over their box, the tiles in Morton order, a tile's by target (a target's
+   * particles a run a tile). Two counting sorts, by target then by tile (stable), and a copy of every particle; kept
+   * per list. Why: a whole list is drawn by a page store as its tiles' slot list (`ParticleTileView.ofWhole`), a tile
+   * a page, a target's particles a range of it
+   */
+  export function orderByTiles(list: ParticleList, dimensions?: number): TileOrdered {
+    const d = dimensions ?? getAutoCells(list);
+    const kept = getOrderedByTiles(list, d);
+    if (kept) return kept;
+    const steps = orderSteps(list, d);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    return step.value;
+  }
+
+  /** `orderByTiles`'s result where it is kept (made before), else undefined: nothing ordered */
+  export function getOrderedByTiles(list: ParticleList, dimensions?: number): TileOrdered | undefined {
+    const d = dimensions ?? getAutoCells(list);
+    const kept = tileOrdered.get(list);
+    return kept && getDirectory(kept.list)?.dimensions === d ? kept : undefined;
+  }
+
+  /**
+   * `orderByTiles` in a task's `runtime`: its passes over every particle (31.5 M in the yeast cell, seconds) a yield
+   * apart where the runtime asks for one, and within a pass every `OrderChunk` particles. Why: a list's first build
+   * on a page store orders it, the main thread not held for all of it
+   */
+  export async function orderByTilesAsync(
+    list: ParticleList,
+    runtime: RuntimeContext,
+    dimensions?: number,
+  ): Promise<TileOrdered> {
+    const d = dimensions ?? getAutoCells(list);
+    const kept = getOrderedByTiles(list, d);
+    if (kept) return kept;
+    // another's run of the same: awaited, not a second copy of every particle
+    const running = orderingRuns.get(list);
+    if (running?.dimensions === d) return running.ordered;
+    const ordered = (async () => {
+      const steps = orderSteps(list, d);
+      let step = steps.next();
+      while (!step.done) {
+        if (runtime.shouldUpdate) await runtime.update({ message: 'Ordering particles by tile' });
+        step = steps.next();
+      }
+      return step.value;
+    })();
+    const run = { dimensions: d, ordered };
+    orderingRuns.set(list, run);
+    try {
+      return await ordered;
+    } finally {
+      if (orderingRuns.get(list) === run) orderingRuns.delete(list);
+    }
+  }
+
+  /** a list's ordering in a task's runtime under way (`orderByTilesAsync`): one at a time a list */
+  const orderingRuns = new WeakMap<ParticleList, { dimensions: number; ordered: Promise<TileOrdered> }>();
+
+  /** particles a step of `orderSteps` within a pass */
+  const OrderChunk = 1 << 21;
+
+  /** `orderByTiles`'s work, a yield between its steps (`orderByTilesAsync`) */
+  function* orderSteps(list: ParticleList, d: number): Generator<void, TileOrdered> {
+    const n = list.count;
+    const bounds = new Float64Array(ParticleRangeBoundsValues);
+    Particle.computeRangeBounds(list.coordinates, 0, n, bounds);
+    const min = Vec3.create(bounds[0], bounds[1], bounds[2]);
+    const max = Vec3.create(bounds[3], bounds[4], bounds[5]);
+    const grid = ParticleTileGrid.create(min, max, [d, d, d]);
+
+    // by target: a run's target its rank among the targets, ascending (a list by target: one pass, in its order)
+    const ranks = new Map<number, number>();
+    ParticleValues.forEachRun(list.targets, n, (_, __, t) => {
+      if (!ranks.has(t)) ranks.set(t, 0);
+    });
+    const ids = Int32Array.from(ranks.keys()).sort();
+    for (let r = 0; r < ids.length; ++r) ranks.set(ids[r], r);
+    const rankCounts = new Int32Array(ids.length + 1);
+    ParticleValues.forEachRun(list.targets, n, (start, end, t) => {
+      rankCounts[ranks.get(t)! + 1] += end - start;
+    });
+    for (let r = 1; r <= ids.length; ++r) rankCounts[r] += rankCounts[r - 1];
+    const byTarget = new Int32Array(n);
+    ParticleValues.forEachRun(list.targets, n, (start, end, t) => {
+      const r = ranks.get(t)!;
+      for (let i = start; i < end; ++i) byTarget[rankCounts[r]++] = i;
+    });
+
+    // by tile, its Morton code, stable: a tile's particles by target
+    const cells = d * d * d;
+    const codeOf = new Int32Array(n);
+    const counts = new Int32Array(cells);
+    const idOf = new Int32Array(cells);
+    // a cell's code once, not a particle's (cells at most 64³ where the particles are millions)
+    const codeOfCell = new Int32Array(cells);
+    for (let id = 0; id < cells; ++id) {
+      const code = mortonOrder3d(id % d, Math.floor(id / d) % d, Math.floor(id / (d * d)));
+      codeOfCell[id] = code;
+      idOf[code] = id;
+    }
+    // `ParticleTileGrid.getIdOf` inlined, the positions decoded in place: a pass over every particle (31.5 M in the
+    // yeast cell), a call and a vector a particle its larger part
+    const { origin: go, cellSize: cs } = grid;
+    const coordinates = list.coordinates;
+    const isGrid = GridPositions.is(coordinates);
+    const data = isGrid ? coordinates.data : undefined;
+    const po = isGrid ? coordinates.origin : Vec3();
+    const step = isGrid ? coordinates.step : 1;
+    const xyz = isGrid ? undefined : (coordinates as Float32Array);
+    const m = d - 1;
+    for (let i = 0; i < n; ++i) {
+      if (i > 0 && i % OrderChunk === 0) yield;
+      let x: number;
+      let y: number;
+      let z: number;
+      if (data) {
+        const a = data[i * 2];
+        const b = data[i * 2 + 1];
+        x = po[0] + step * (a & 0x1fffff);
+        y = po[1] + step * ((a >>> 21) | ((b & 0x3ff) << 11));
+        z = po[2] + step * ((b >>> 10) & 0x1fffff);
+      } else {
+        x = xyz![i * 3];
+        y = xyz![i * 3 + 1];
+        z = xyz![i * 3 + 2];
+      }
+      let cx = Math.floor((x - go[0]) / cs[0]);
+      let cy = Math.floor((y - go[1]) / cs[1]);
+      let cz = Math.floor((z - go[2]) / cs[2]);
+      // NaN to 0, as `getIdOf`'s (its Morton code 0): a position of none in the first cell, counted where it is put
+      cx = cx > 0 ? (cx > m ? m : cx) : 0;
+      cy = cy > 0 ? (cy > m ? m : cy) : 0;
+      cz = cz > 0 ? (cz > m ? m : cz) : 0;
+      const code = codeOfCell[cx + cy * d + cz * d * d];
+      codeOf[i] = code;
+      counts[code] += 1;
+    }
+    const firsts = new Int32Array(cells);
+    for (let c = 0, first = 0; c < cells; ++c) {
+      firsts[c] = first;
+      first += counts[c];
+    }
+    const next = firsts.slice();
+    const order = new Int32Array(n);
+    for (let k = 0; k < n; ++k) {
+      const i = byTarget[k];
+      order[next[codeOf[i]]++] = i;
+    }
+
+    yield;
+    // a step a field gathered (a pass over every particle each)
+    const targets = Particle.gatherField(list, order, 'targets') as ParticleValues<Int32Array>;
+    yield;
+    const compartments = Particle.gatherField(list, order, 'compartments') as ParticleValues<Int32Array> | undefined;
+    yield;
+    const entities = Particle.gatherField(list, order, 'entities') as ParticleValues<Int32Array> | undefined;
+    yield;
+    const radii = Particle.gatherField(list, order, 'radii') as ParticleValues<Float32Array> | undefined;
+    yield;
+    const positions = Particle.gatherField(list, order, 'coordinates') as ParticleList['coordinates'];
+    yield;
+    const rotations = Particle.gatherField(list, order, 'rotations') as ParticleList['rotations'];
+    yield;
+    const ordered = Particle.subset(list, order, {
+      label: list.label,
+      given: { targets, compartments, entities, radii, coordinates: positions, rotations },
+    });
+    // its targets the same: their measures (a pack's) kept, the catalog's (`ofWhole`) no pass over their data
+    const measures = ParticleTileCatalog.getTargetMeasures(list);
+    if (measures) ParticleTileCatalog.setTargetMeasures(ordered, measures);
+    // its particles the same: their boundary (a pack's stored, else computed here, chunked as the passes above) kept,
+    // the tile set's sphere (`fromList`) the list's as drawn off the store
+    if (!Particle.hasBoundary(list)) {
+      const helper = new BoundaryHelper(n > 10_000 ? '14' : '98');
+      const p = Vec3();
+      const radii = list.radii;
+      helper.reset();
+      for (let i = 0; i < n; ++i) {
+        if (i > 0 && i % OrderChunk === 0) yield;
+        GridPositions.get(list.coordinates, i, p);
+        helper.includePositionRadius(p, radii ? ParticleValues.get(radii, i) : 0);
+      }
+      helper.finishedIncludeStep();
+      for (let i = 0; i < n; ++i) {
+        if (i > 0 && i % OrderChunk === 0) yield;
+        GridPositions.get(list.coordinates, i, p);
+        helper.radiusPositionRadius(p, radii ? ParticleValues.get(radii, i) : 0);
+      }
+      Particle.setBoundary(list, { box: helper.getBox(), sphere: helper.getSphere() });
+    }
+    yield;
+    Particle.setBoundary(ordered, Particle.getBoundary(list));
+    const ranges: number[] = [];
+    const boxes: number[] = [];
+    yield;
+    for (let c = 0; c < cells; ++c) {
+      if (counts[c] === 0) continue;
+      ranges.push(idOf[c], firsts[c], counts[c]);
+      Particle.computeRangeBounds(ordered.coordinates, firsts[c], firsts[c] + counts[c], bounds);
+      boxes.push(bounds[0], bounds[1], bounds[2], bounds[3], bounds[4], bounds[5]);
+    }
+    setDirectory(ordered, {
+      min,
+      max,
+      dimensions: d,
+      ranges: Int32Array.from(ranges),
+      // outward to float32: a tile's box holds its particles
+      boxes: Float32Array.from(boxes, (v, k) => {
+        const f = Math.fround(v);
+        if (k % 6 < 3) return f > v ? Math.fround(v - Math.abs(v) * 2 ** -23 - 1e-30) : f;
+        return f < v ? Math.fround(v + Math.abs(v) * 2 ** -23 + 1e-30) : f;
+      }),
+    });
+    // one result a list: where another run kept one meanwhile (a sync run beside an async one), that one
+    const kept = getOrderedByTiles(list, d);
+    if (kept) return kept;
+    const result = { list: ordered, order };
+    tileOrdered.set(list, result);
+    orderedFrom.set(ordered, result);
+    return result;
   }
 
   export function fromTrajectory(
@@ -640,7 +890,11 @@ export namespace ParticleTiles {
   ): ParticleTileSet {
     const n = list.count;
     const p = Vec3();
-    let boundingSphere = getTilesSphere(list, centers, counts);
+    // the list's own sphere where it is known (a pack's, one computed or kept by `orderByTiles`): the store's bounds as
+    // off it, the camera's fit the same; else its tiles' (no pass over the particles), up to half again larger
+    let boundingSphere = Particle.hasBoundary(list)
+      ? Sphere3D.clone(Particle.getBoundary(list).sphere)
+      : getTilesSphere(list, centers, counts);
     const bytesPerParticle =
       (GridPositions.is(list.coordinates) ? 8 : 12) +
       (list.rotations ? list.rotations.BYTES_PER_ELEMENT * 4 : 0) +

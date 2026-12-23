@@ -24,6 +24,9 @@ import {
   apply_occlusion_wgsl,
   check_transparency_wgsl,
   material_functions_wgsl,
+  fade_lod_wgsl,
+  lod_instance_distance_wgsl,
+  lod_instance_output_wgsl,
 } from './chunks/material.wgsl.js';
 import {
   depth_output_wgsl,
@@ -35,12 +38,14 @@ import {
   tracing_output_wgsl,
   wboit_output_wgsl,
 } from './chunks/output.wgsl.js';
+import { IsosurfaceTableTriangleBase } from '../../compute/marching-cubes/page-size.js';
 import { iso_local_index_wgsl, iso_vertex_wgsl } from './chunks/iso-vertex.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 import {
   assign_varyings_wgsl,
   cull_level_instance_wgsl,
+  level_band_fragment_wgsl,
   grid_functions_wgsl,
   vertex_output_wgsl,
 } from './chunks/varyings.wgsl.js';
@@ -57,7 +62,14 @@ ${packing_wgsl}
 ${grid_functions_wgsl}
 
 ${vertex_output_wgsl(`    @location(9) vNormal: vec3<f32>,
-    @location(10) @interpolate(flat) vLevelFade: f32,`)}
+    @location(10) @interpolate(flat) vLevelFade: f32,
+    #if defined(dLevelBand) && defined(dCulledPaged)
+        @location(11) vLevelBandT: f32,
+    #elif defined(dLevelBand)
+        // the instance's range of the level (its member's own) and its factor on the distance
+        @location(11) @interpolate(flat) vLevelBand: vec3<f32>,
+    #endif
+    ${lod_instance_output_wgsl(12)}`)}
 ${fragment_output_wgsl(`#if defined(dSolidInterior)
     @builtin(frag_depth) fragDepth: f32,
 #endif`)}
@@ -67,6 +79,12 @@ ${fragment_output_wgsl(`#if defined(dSolidInterior)
 var<private> isoTableBase: u32;
 ${iso_vertex_wgsl('sIsoTable', 'sIsoVertices', 'isoTableBase')}
 ${iso_local_index_wgsl('sIsoTable', 'sIsoPageIndex', 'isoTableBase')}
+    #if defined(dIsoClasses)
+/** the slot of vertex \`i\` of the surface's triangles: a draw of several surfaces has no indices of one's own */
+fn isoClassSlot(i: u32) -> u32 {
+    return sIsoClassTriangles[sIsoTable[isoTableBase + ${IsosurfaceTableTriangleBase}u] * 3u + i];
+}
+    #endif
 #endif
 
 @vertex
@@ -82,7 +100,16 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         #else
             isoTableBase = u32(uObject.uIsoTableBase);
         #endif
-        let slot = in.vertexIndex;
+        var slot = in.vertexIndex;
+        #if defined(dIsoClasses)
+            if (uDraw.uIsoClass != 0) {
+                // a class's triangles past the surface's own: none (all of a triangle's vertices at one point)
+                if (in.vertexIndex >= isoDrawn()) {
+                    return out;
+                }
+                slot = isoClassSlot(in.vertexIndex);
+            }
+        #endif
         // the data index of the vertex (\`vertex\`, \`vertexInstance\` data): its index in the surface, its data's stride
         // the surface's vertex capacity (\`uIsoVertexCapacity\`)
         let vertexId = i32(isoLocalIndex(slot));
@@ -106,8 +133,19 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 
     let aTransform = affineTransform(in.aTransform0, in.aTransform1, in.aTransform2);
     let transform = applyTumble(aTransform, invariantBoundingSphere(in));
+    // the level's offset along the unit normal (none without one): a coarser surface level's size as its finest's
+    // (\`LodLevelsValue\`'s \`offset\`), the surface as made; merged a segment's by the list's level
+    #if defined(dSegmented)
+        let levelOffset = segmentLevelOffset(in, uDraw.uLodLevel);
+    #else
+        let levelOffset = uDraw.uLodOffset;
+    #endif
+    var levelMove = vec3<f32>(0.0);
+    if (levelOffset != 0.0 && dot(baseNormal, baseNormal) > 0.0) {
+        levelMove = normalize(baseNormal) * levelOffset;
+    }
     ${assign_wiggle_wgsl}
-    var position4 = vec4<f32>(applyWiggle(basePosition, f32(group), wiggle), 1.0);
+    var position4 = vec4<f32>(applyWiggle(basePosition + levelMove, f32(group), wiggle), 1.0);
     #if defined(dGeometryType_mesh)
         if (uObject.uScreenSize > 0.0) {
             // constant on screen: scaled about the instance's origin by the world size of a CSS pixel there, as
@@ -141,8 +179,8 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     // after the positions: grid data (smoothed colors) is read at the vertex position
     let gridPosition = basePosition;
     // where the instance is placed, without the transient transform: grids are built from \`aTransform\` (\`uModel\` is
-    // the camera's uniform scale, its scene group's view the identity)
-    let gridModelPosition = placed.xyz;
+    // the camera's uniform scale, its scene group's view the identity); of the surface as made (its grids')
+    let gridModelPosition = placed.xyz - (transform * vec4<f32>(levelMove, 0.0)).xyz;
     ${assign_varyings_wgsl}
 
     // the normal by each transform's cofactors in turn (those of a product are the product of theirs)
@@ -164,6 +202,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     #endif
     ${clip_instance_wgsl}
     ${cull_level_instance_wgsl}
+    ${lod_instance_distance_wgsl('transform')}
     return out;
 }
 
@@ -174,7 +213,7 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
     if (in.vLevelFade > 4.0 && !frontFacing) {
         discard;
     }
-    let levelFade = in.vLevelFade - select(0.0, 8.0, in.vLevelFade > 4.0);
+    var levelFade = in.vLevelFade - select(0.0, 8.0, in.vLevelFade > 4.0);
     var out: FragmentOutput;
     ${clip_flag_wgsl('in.vMarkerClipping.y')}
 
@@ -187,11 +226,15 @@ fn fragmentMain(in: VertexOutput, @builtin(front_facing) frontFacing: bool) -> F
         out.fragDepth = fragmentDepth;
         ${clip_pixel_wgsl('modelPosition')}
         // after the mark pass returned (it needs every face) and at the cap position
-        if (fadeLod(in.position, modelPosition) || fadeLevel(in.position, levelFade)) {
+        ${level_band_fragment_wgsl('levelFade', 'modelPosition')}
+        ${fade_lod_wgsl('in.position', 'modelPosition')}
+        if (lodFaded || fadeLevel(in.position, levelFade)) {
             discard;
         }
     #else
-        if (fadeLod(in.position, in.vModelPosition) || fadeLevel(in.position, levelFade)) {
+        ${level_band_fragment_wgsl('levelFade', 'in.vModelPosition')}
+        ${fade_lod_wgsl('in.position', 'in.vModelPosition')}
+        if (lodFaded || fadeLevel(in.position, levelFade)) {
             discard;
         }
         ${clip_pixel_wgsl('in.vModelPosition')}

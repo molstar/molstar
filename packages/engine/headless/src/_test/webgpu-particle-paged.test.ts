@@ -12,6 +12,7 @@ import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { createFrame } from '@molstar/graphics/gl/renderable';
+import { MergedCullerLimits } from '@molstar/graphics/gl/renderable/merged-culler';
 import { Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { MarkerAction } from '@molstar/core/util/marker-action';
@@ -783,10 +784,20 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles as a page store o
         };
         // every sphere small enough for the raster
         const on: Partial<RendererProps> = { sphereRaster: 'on', sphereRasterRadius: 64 };
-        const flat = await render(flatObjects, on);
-        const paged = await render(pagedObjects, on);
-        // a later scene's culler of the same store too (its first sync every page: the changes taken by the first)
-        const impostors = await render(pagedObjects, { sphereRaster: 'off' });
+        // the members' own records counted: none drawn by class
+        const classes = MergedCullerLimits.isoClasses;
+        MergedCullerLimits.isoClasses = false;
+        let flat: Awaited<ReturnType<typeof render>>;
+        let paged: Awaited<ReturnType<typeof render>>;
+        let impostors: Awaited<ReturnType<typeof render>>;
+        try {
+          flat = await render(flatObjects, on);
+          paged = await render(pagedObjects, on);
+          // a later scene's culler of the same store too (its first sync every page: the changes taken by the first)
+          impostors = await render(pagedObjects, { sphereRaster: 'off' });
+        } finally {
+          MergedCullerLimits.isoClasses = classes;
+        }
         expect(new Set(impostors.pixels).size).toBeGreaterThan(4);
         expect(flat.resolved).toBeGreaterThan(0);
         expect(paged.resolved).toBeGreaterThan(0);
@@ -1048,6 +1059,107 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles as a page store o
           .value;
         expect(indexType).toBe('instance');
         expect(differing(await frame(), flatIndexImage)).toBeLessThanOrEqual(8);
+        expect(graphics.takeErrors?.() ?? []).toEqual([]);
+      } finally {
+        plugin.dispose();
+      }
+    },
+    120_000,
+  );
+
+  it(
+    "colors an untiled list by index on the page store as off it (its copy ordered by tile: the list's own indices)",
+    { tags: ['medium'] },
+    async () => {
+      const spec = DefaultPluginSpec();
+      const plugin = await createWebGPUPlugin(
+        { ...spec, registry: [...(spec.registry ?? []), ...ParticlesRegistry] },
+        { width: Size, height: Size },
+      );
+      if (typeof ImageData === 'undefined') {
+        vi.stubGlobal(
+          'ImageData',
+          class {
+            constructor(
+              readonly data: Uint8ClampedArray,
+              readonly width: number,
+              readonly height: number,
+            ) {}
+          },
+        );
+      }
+      try {
+        await plugin.init();
+        const canvas = plugin.canvas3d!;
+        canvas.setProps({
+          camera: { mode: 'orthographic' } as never,
+          cameraFog: { name: 'off', params: {} },
+          multiSample: { mode: 'off' } as never,
+          postprocessing: { occlusion: { name: 'off', params: {} }, outline: { name: 'off', params: {} } },
+        });
+        const graphics = canvas.graphics as WebGPUContext;
+        // the lattice's particles shuffled (by `(i * 37) % 64`): its copy ordered by tile another order, the targets'
+        // runs apart
+        const base = createList();
+        const shuffled: ParticleList = {
+          ...base,
+          coordinates: new Float32Array(Count * 3),
+          rotations: new Float32Array(Count * 4),
+          targets: new Int32Array(Count),
+        };
+        for (let i = 0; i < Count; ++i) {
+          const k = (i * 37) % Count;
+          (shuffled.coordinates as Float32Array).set(
+            (base.coordinates as Float32Array).subarray(k * 3, k * 3 + 3),
+            i * 3,
+          );
+          (shuffled.rotations as Float32Array).set((base.rotations as Float32Array).subarray(k * 4, k * 4 + 4), i * 4);
+          (shuffled.targets as Int32Array)[i] = (base.targets as Int32Array)[k];
+        }
+        const list = await plugin.build().toRoot().apply(ListOf, { list: shuffled }).commit();
+        let time = now();
+        const frame = async () => {
+          for (let i = 0; i < 12; ++i) {
+            canvas.commit(true);
+            canvas.camera.setState(canvas.camera.getFocus(Vec3.create(45, 45, 45), 70), 0);
+            canvas.requestDraw();
+            canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+            await graphics.resources.pending.whenReady();
+          }
+          return Array.from((await graphics.readDrawingBuffer()).data);
+        };
+        const draw = async (pageStore: 'auto' | 'on') => {
+          const repr = await plugin
+            .build()
+            .to(list.ref)
+            .apply(ParticlesRepresentation3D, {
+              type: { name: 'target', params: { lodPixelSize: 0, pageStore } },
+              colorTheme: { name: 'particle-index', params: {} },
+            } as never)
+            .commit();
+          const image = await frame();
+          const paged = !!(repr.data!.repr.renderObjects[0] as MergedGraphicsRenderObject | undefined)?.merged?.source
+            ?.paged;
+          await plugin.build().delete(repr.ref).commit();
+          return { image, paged };
+        };
+        const differing = (a: number[], b: number[]) => {
+          let n = 0;
+          for (let i = 0; i < a.length; i += 4) {
+            if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) n += 1;
+          }
+          return n;
+        };
+        const off = await draw('auto');
+        const on = await draw('on');
+        expect(off.paged).toBe(false);
+        expect(on.paged).toBe(true);
+        // colors of many particles, not a few
+        const colors = new Set<number>();
+        for (let i = 0; i < off.image.length; i += 4)
+          colors.add((off.image[i] << 16) | (off.image[i + 1] << 8) | off.image[i + 2]);
+        expect(colors.size).toBeGreaterThan(8);
+        expect(differing(on.image, off.image)).toBeLessThanOrEqual(8);
         expect(graphics.takeErrors?.() ?? []).toEqual([]);
       } finally {
         plugin.dispose();

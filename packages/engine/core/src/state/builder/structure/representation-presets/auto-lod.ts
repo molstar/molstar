@@ -9,6 +9,7 @@
 
 import { StateObjectRef } from '@molstar/core/state';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import { VisualBands } from '@molstar/graphics/repr/visual-bands';
 import { mergeRegistryEntries } from '@molstar/engine/registry/merge';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
@@ -53,13 +54,17 @@ export const AutoLodPreset = StructureRepresentationPresetProvider({
       ballAndStickColor,
     } = reprBuilder(plugin, params, structure);
 
+    // the ranges as bands (`fadeLod`): ball & stick handing over to the cartoon over 20 to 40 Å, each pixel by one
+    // (`VisualBands.handOver`); the surface fading in over 30 to 130 Å over the cartoon whole, which fades out behind it
+    // after, to 150 Å
+    const [ballAndStickLod, cartoonLod] = VisualBands.handOver([30], 20, 150);
     const representations = {
       gaussianSurface: builder.buildRepresentation(
         update,
         components.all,
         {
           type: GaussianSurfaceRepresentationProvider,
-          typeParams: { ...surfaceTypeParams, lod: Vec3.create(30, 10000000, 100) },
+          typeParams: { ...surfaceTypeParams, lod: Vec3.create(30, 0, 100) },
           color: symmetryColor,
           colorParams: symmetryColorParams,
         },
@@ -70,7 +75,7 @@ export const AutoLodPreset = StructureRepresentationPresetProvider({
         components.all,
         {
           type: CartoonRepresentationProvider,
-          typeParams: { ...typeParams, lod: Vec3.create(-20, 300, 100) },
+          typeParams: { ...typeParams, lod: cartoonLod },
           color: symmetryColor,
           colorParams: symmetryColorParams,
         },
@@ -81,7 +86,7 @@ export const AutoLodPreset = StructureRepresentationPresetProvider({
         components.all,
         {
           type: BallAndStickRepresentationProvider,
-          typeParams: { ...typeParams, lod: Vec3.create(-20, 40, 20) },
+          typeParams: { ...typeParams, lod: ballAndStickLod },
           color,
           colorParams: ballAndStickColor,
         },

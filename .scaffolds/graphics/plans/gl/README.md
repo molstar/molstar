@@ -298,6 +298,13 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
   overrides (a few posed, pinned or hidden; the nearest promoted), moving instances (bounds by reach or law, a
   spatial index for free motion), motion evaluated on the GPU, mesh levels by index ranges, aggregates a region
   far away; how it fits meso\*'s render IR and runtimes.
+- [lod-ladder.md](lod-ladder.md): proposed: one ladder of levels by a rule (any count, the same distances for every
+  target) and stages a target (what it draws at a level, any kind), a member's map between them; sphere strides by the
+  data's dimension, a size correction a stage (sphere scale, a surface's normal offset, a tube's width), far spheres for
+  meshes and tubes, a member's stages in several objects over one cull.
+- [copy-visuals.md](copy-visuals.md): proposed: a store an instance source, every visual of its representations a
+  member over one cull (overlapping and concurrent visuals, size corrections coupled within a selection, one stage of
+  the copy far out).
 
 - [clip-drag.md](clip-drag.md): a clip object's drag on the yeast cell was about 74 ms a mousemove, all CPU (every
   particle target updated in full, every merged group checked); the merge check cheap and a clip-only path done
@@ -315,7 +322,7 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
   the raster takes them, the 8 largest with `auto` (whole rotating 26 -> 4.2 ms); next: visibility per instance in
   render objects and the explorer on fewer representations, merging across representations if needed.
 
-- [multi-draw-indirect.md](multi-draw-indirect.md): multi-draw indirect stays behind its flag; many objects' passes
+- [multi-draw-indirect.md](multi-draw-indirect.md): multi-draw indirect not used (no gain measured); many objects' passes
   replayed while the camera moves (solid interiors no longer view dependent, rows unculled while the visible set
   changes) done, GPU culling's threshold 20k -> 50k instances; immediates measured, no gain (dropped).
 

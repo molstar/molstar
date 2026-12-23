@@ -6,6 +6,24 @@
 
 import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
 import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
+import { getLodLevelsBase } from '../lod-pixels.js';
+import {
+  getStageClass,
+  getStageFloat,
+  MemberCountMask,
+  MemberFirst,
+  MemberInfo,
+  MemberNearest,
+  PagedMemberRowWords,
+  type PagedStageRows,
+  PagedStageRowWords,
+  setMemberRow,
+  setStageRow,
+  StageMade,
+  StageObject,
+  StageReach,
+  StoreClasses,
+} from './paged-stages.js';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { Quat } from '@molstar/core/math/linear-algebra/3d/quat';
@@ -35,7 +53,8 @@ import { PagedSegmentMask } from '../culled-data.js';
 // pose's 32: the yeast's pass 2.6-3.0 ms against 3.0-3.3), a
 // visible instance's pose slot written into its region (a member and level, the raster's, the ghost's) at its cursor;
 // the regions laid out on the CPU (a region's room by what culls needed, read back: `PagedRegionRoomShare`; a raster
-// region's from its end), so no count and no prefix sum before. The draws read a pose by the slot (`CulledData`, `CulledPagedFlag`). The store's tables in one
+// region's from its end), so no count and no prefix sum before; a frame past a room lays them out again by its counts
+// and culls once more (`paged-cull-relayout`). The draws read a pose by the slot (`CulledData`, `CulledPagedFlag`). The store's tables in one
 // buffer (the records, the runs, the members, the active pages, the pages' pose slots: the storage buffers a stage has
 // are few: the extras there too), its values in one (a block a page: its positions, then its rotations). A template's
 // pages have no pose slots: its copies' visible instances' poses composed by the cull from the values.
@@ -115,12 +134,30 @@ export const PagedRegionRoomShare = 1 / 16;
  */
 export const PagedRegionMinRoom = 512;
 /**
- * the regions' rooms at first at most this many slots in all (64 MB): the shares scaled down where more (each at least
- * `PagedRegionMinRoom`), grown by what culls need. Why: a share of every instance outgrew the device's buffer limit
- * with many copies (the isg cell on a 16x16x16 grid, 1.9 G instances: a sixteenth at nine regions a member past 2^29
- * slots, the regions past the limit not written, nothing drawn)
+ * the regions' rooms at first at most this many slots in all (64 MB, a slot its index and its fade): the shares scaled
+ * down where more (each at least `PagedRegionMinRoom`), grown by what culls need. Why: a share of every instance
+ * outgrew the device's buffer limit with many copies (the isg cell on a 16x16x16 grid, 1.9 G instances: a sixteenth at
+ * nine regions a member past 2^29 slots, the regions past the limit not written, nothing drawn). Few: a frame past
+ * them is laid out again over the slots kept free (`PagedRelayoutSlots`)
  */
-export const PagedRegionInitialSlots = 1 << 24;
+export const PagedRegionInitialSlots = 1 << 23;
+/**
+ * the indices' slots past the regions' rooms at most (96 MB): with them a frame's instances past a region's room are
+ * drawn in it (`paged-cull-relayout`: the first phase's regions laid out again over all of the indices, the second's
+ * over what the first's leave), as many as the store's instances can take where fewer. Why: without, a jump to copies
+ * a region had no room for left them out till their counts were read back. Not every instance's: a slot each of 31.5 M
+ * is 250 MB a layer, of which a view draws a few percent. Why this many: a jump out from the whole yeast cell to a
+ * nearer view needed 9.1 M in its second phase alone (the first's slots elsewhere are its draws')
+ */
+export const PagedRelayoutSlots = 3 << 22;
+/** the share of a region's count more it is given where laid out again (`paged-cull-relayout`): the second phase's */
+export const PagedRelayoutSlack = 0.25;
+/** `relay`'s words before the blocks' (`paged-cull-relayout`), its dispatches' among them; its threads (a block's regions) */
+export const PagedRelayHeader = 12;
+export const PagedRelayArgs = 6;
+const RelayBlock = 256;
+/** its two words of the phase's frame cursors at its start */
+const RelayCursors = 4;
 /**
  * the selected entries the occlusion bits hold at first (1 KB an entry: 4 MB), grown to half again a cull's count past
  * them (read back); an entry past them not tested against the pyramid (drawn in the first phase: culled less, none
@@ -164,6 +201,8 @@ const IdentityTransform = Mat4.identity();
 export const PagedCullComposeKernel = KernelCode('paged-cull-compose', [PagedCullWorkgroupKeys]);
 export const PagedCullKernel = KernelCode('paged-cull', [PagedCullWorkgroupKeys]);
 export const PagedCullArgsKernel = KernelCode('paged-cull-args', [64]);
+/** the regions laid out again by a cull's counts, in its frame (the steps of `paged-cull-relayout`) */
+export const PagedCullRelayoutKernel = KernelCode('paged-cull-relayout', [RelayBlock]);
 /**
  * the entries the cull runs over (`paged-cull-select`, a thread an active entry): a page drawn as it is, a template's
  * page at its copy's level (`PagedCullView.coarse`) where the copy's sphere is in the frustum, compacted into the
@@ -211,12 +250,10 @@ const PagedCullUniforms = {
   uPlane4: UniformSpec('v4'),
   uPlane5: UniformSpec('v4'),
   uCameraPlane: UniformSpec('v4'),
-  /** per level (column) its distance range in x and y */
-  uLevels: UniformSpec('m4'),
-  /** 0 without levels (all at level 0) */
+  /** the object's distance range (`PagedCullView.band`): least and most in x and y, every distance where none */
+  uBand: UniformSpec('v4'),
+  /** the stages a member at most (the regions a member: `member * stages + stage`), 0 without levels (all at stage 0) */
   uLevelCount: UniformSpec('i'),
-  /** not 0: a level by the distance of an instance's nearest point (`PagedCullView.levelNearest`) */
-  uLevelNearest: UniformSpec('i'),
   /**
    * the active entries: the dispatch's pages, a page's particles a thread each; an entry its page and its copy (two
    * words: `NoCopy` a page drawn as it is, else a template's page placed by its copy, `uCopiesBase`)
@@ -245,12 +282,15 @@ const PagedCullUniforms = {
   uCopiesBase: UniformSpec('i'),
   /**
    * a copy's coarse level (`PagedCullView.coarse`): a template's spacing at its center's distance this many pixels a
-   * unit (at a distance of 1; orthographic at any, `uCoarseOrtho`), a level coarser each halving below
-   * `uCoarsePixels` (0: none)
+   * unit (at a distance of 1; orthographic at any, `uCoarseOrtho`), a level coarser each halving of the spacing its own
+   * distance allows at `uCoarsePixels` pixels (0: none; none under `uCoarseBase` Å a pixel: whole), and
+   * `uCoarseBias` levels coarser still from level 1 (a budget's, `PagedCullView.maxInstances`; a copy at level 0 whole)
    */
   uCoarseScale: UniformSpec('f'),
   uCoarseOrtho: UniformSpec('i'),
   uCoarsePixels: UniformSpec('f'),
+  uCoarseBase: UniformSpec('f'),
+  uCoarseBias: UniformSpec('i'),
   /**
    * 1: a copy lacking a leaf page in view split at level 0 (`paged-cull-select`); 0 while wanted pages find no room in
    * the value blocks (they may not come: held coarse, no holes that stay)
@@ -284,7 +324,7 @@ const PagedCullUniforms = {
   uClipBase: UniformSpec('i'),
   /** instance clipping: an instance's center tested too */
   uClipInstance: UniformSpec('i'),
-  /** the ghost of what the clip objects remove (`Renderer.renderClipGhost`): a region a member from `uGhostBase` */
+  /** the ghost of what the clip objects remove (`Renderer.renderClipGhost`): two regions a member from `uGhostBase` */
   uGhost: UniformSpec('i'),
   uGhostBase: UniformSpec('i'),
   /** the members of the regions */
@@ -296,22 +336,25 @@ const PagedCullUniforms = {
   /** the indices' slots (the device's buffer limit): those past it not written, not drawn */
   uIndexRoom: UniformSpec('i'),
   /**
-   * the sphere raster's split (`MergedRasterParams`, a radius of 0 none): an instance it draws into its level's raster
-   * region (from `uRasterBase`, level-major; none where it is `uGhostBase`) by its member's raster row (the tables from
-   * vec4 `uRasterRowsBase`)
+   * the sphere raster's split (`MergedRasterParams`, a radius of 0 none): an instance it draws into its stage row's
+   * raster region (`uRasterBase` plus the row; none where it is `uGhostBase`) by its stage's largest sphere
    */
   uRasterRadius: UniformSpec('f'),
   uRasterScale: UniformSpec('f'),
   uRasterNear: UniformSpec('f'),
+  /** the plane of the near test (`MergedRasterParams.plane`: the camera's own where the levels' is frozen) */
+  uRasterPlane: UniformSpec('v4'),
   /** 1 orthographic: a sphere's size on screen the same at every distance (`MergedRasterParams.ortho`) */
   uRasterOrtho: UniformSpec('f'),
   uRasterBase: UniformSpec('i'),
-  uRasterRowsBase: UniformSpec('i'),
   /**
-   * the tables' level rows (`PagedCuller.setLevelRows`: three vec4s a member), below 0 without: every member's
-   * levels the view's (`uLevels`, `uLevelCount`, `uLevelNearest`)
+   * the class regions' first (after the ghost's): an object's levels' each, `StoreClasses` a level,
+   * a copy of a stage of a class (`StageClassShift`) into its object's region of its level and class
    */
-  uLevelRowsBase: UniformSpec('i'),
+  uClassBase: UniformSpec('i'),
+  /** the tables' member rows (a vec4 a member) and stage rows (two a row, `paged-stages.ts`) */
+  uMemberRowsBase: UniformSpec('i'),
+  uStageRowsBase: UniformSpec('i'),
   /**
    * the largest member's reach: a group's sphere padded by it times the group's largest scale (`groupBoxes`' w, the
    * compose's), a copy's by it times its block's (the copies' fourth vec4's y), what a group or a copy tested whole
@@ -323,8 +366,11 @@ const PagedCullUniforms = {
   uPageBitsBase: UniformSpec('i'),
   /** the selected entries with occlusion bits (`PagedOcclusionInitialEntries`): those past it not tested by the pyramid */
   uBitsRoom: UniformSpec('i'),
-  /** the regions (`regions`: their firsts, then the first phase's counts) */
+  /** the regions (`regions`: their firsts, then the first phase's counts, then their rooms) */
   uRegionCount: UniformSpec('i'),
+  /** the phase's firsts and rooms in `regions` (the second's its own where it may be laid out again) */
+  uFirstsBase: UniformSpec('i'),
+  uRoomsBase: UniformSpec('i'),
   /**
    * the survivors in `regions` (`bases`) from this word (`paged-cull-groups`: their count, the order buckets' cursors,
    * then a word each), at most `uSurvivorsRoom` of them
@@ -387,8 +433,8 @@ export const PagedCullSchema = {
 };
 
 /**
- * The draw records of a page store's regions (`paged-cull-args`): a record a level and segment (level-major), its
- * instance count and first instance from its region's count and first
+ * The draw records of a page store's regions (`paged-cull-args`): a record a block (a stage, the raster's after) and
+ * segment (block-major), its instance count and first instance from its stage row's region's count and first
  */
 export const PagedCullArgsSchema = {
   uRecordCount: UniformSpec('i'),
@@ -404,8 +450,20 @@ export const PagedCullArgsSchema = {
   uIndexRoom: UniformSpec('i'),
   /** the raster's blocks of records after the levels' (0 or the levels), the ghost's after them */
   uRasterLevels: UniformSpec('i'),
-  /** the regions' rooms in `bases` (after their firsts and the first phase's counts: twice the regions) */
+  /** the phase's regions' firsts and rooms in `bases` (`PagedCuller.firstsBase`, `roomsBase`) */
+  uFirstsBase: UniformSpec('i'),
   uRoomsBase: UniformSpec('i'),
+  /**
+   * the object's class records after the others (`uRecordCount`), a level's classes each (`drawIndirect`, four words,
+   * or items' `drawIndexedIndirect`, five: `uClassStride`; from word `uClassWords`), of its class regions from
+   * `uClassRegion`; 0 none
+   */
+  uClassRecords: UniformSpec('i'),
+  /** -1: none culled (the records' instances none) */
+  uClassRegion: UniformSpec('i'),
+  uClassWords: UniformSpec('i'),
+  /** the class records' words: 4 (`drawIndirect`), 5 (`drawIndexedIndirect`: items by their shared indices) */
+  uClassStride: UniformSpec('i'),
   counts: StorageBufferSpec('u32', 'read'),
   bases: StorageBufferSpec('u32', 'read'),
   prior: StorageBufferSpec('u32', 'read'),
@@ -415,6 +473,8 @@ export const PagedCullArgsSchema = {
 /** The selected entries of the cull (`PagedCullSelectKernel`) */
 export const PagedCullSelectSchema = {
   uRowThreads: UniformSpec('i'),
+  /** the object's distance range (`PagedCullView.band`): least and most in x and y, every distance where none */
+  uBand: UniformSpec('v4'),
   uActiveCount: UniformSpec('i'),
   uActiveBase: UniformSpec('i'),
   uCopiesBase: UniformSpec('i'),
@@ -422,6 +482,8 @@ export const PagedCullSelectSchema = {
   uCoarseScale: UniformSpec('f'),
   uCoarseOrtho: UniformSpec('i'),
   uCoarsePixels: UniformSpec('f'),
+  uCoarseBase: UniformSpec('f'),
+  uCoarseBias: UniformSpec('i'),
   uCameraPlane: UniformSpec('v4'),
   uObjectTransform: UniformSpec('m4'),
   uObjectScale: UniformSpec('f'),
@@ -476,6 +538,8 @@ export const PagedCullWantsSchema = {
   uCoarseScale: UniformSpec('f'),
   uCoarseOrtho: UniformSpec('i'),
   uCoarsePixels: UniformSpec('f'),
+  uCoarseBase: UniformSpec('f'),
+  uCoarseBias: UniformSpec('i'),
   uCameraPlane: UniformSpec('v4'),
   uObjectTransform: UniformSpec('m4'),
   uObjectScale: UniformSpec('f'),
@@ -518,6 +582,31 @@ export const PagedCullSelectArgsSchema = {
   selectArgs: StorageBufferSpec('atomic<u32>', 'read-write'),
 };
 
+/** The regions laid out again (`PagedCullRelayoutKernel`) */
+export const PagedCullRelayoutSchema = {
+  uStep: UniformSpec('i'),
+  uSecond: UniformSpec('i'),
+  uRegionCount: UniformSpec('i'),
+  uFirstsBase: UniformSpec('i'),
+  uRoomsBase: UniformSpec('i'),
+  /** the raster's regions (their slots down from their firsts): from, to */
+  uRasterBase: UniformSpec('i'),
+  uRasterEnd: UniformSpec('i'),
+  uIndexRoom: UniformSpec('i'),
+  /** the slots of the regions as laid out on the CPU: where the free ones begin */
+  uIndexTotal: UniformSpec('i'),
+  counts: StorageBufferSpec('u32', 'read-write'),
+  regions: StorageBufferSpec('u32', 'read-write'),
+  /** the regions as laid out on the CPU: their firsts, their rooms, whether drawn by class */
+  layouts: StorageBufferSpec('u32', 'read'),
+  /**
+   * the first free slot, the sums, the phase's frame cursors at its start, the indirect dispatches (the regions', the
+   * cull's once more); then two words a block of regions
+   */
+  relay: StorageBufferSpec('u32', 'read-write'),
+  selectArgs: StorageBufferSpec('u32', 'read'),
+};
+
 export const PagedCullKernels: readonly KernelRequest[] = [
   { code: PagedCullComposeKernel, schema: PagedCullComposeSchema },
   { code: PagedCullSelectKernel, schema: PagedCullSelectSchema },
@@ -526,6 +615,7 @@ export const PagedCullKernels: readonly KernelRequest[] = [
   { code: PagedCullWantsKernel, schema: PagedCullWantsSchema },
   { code: PagedCullKernel, schema: PagedCullSchema },
   { code: PagedCullArgsKernel, schema: PagedCullArgsSchema },
+  { code: PagedCullRelayoutKernel, schema: PagedCullRelayoutSchema },
 ];
 
 /** What the culler reads of a page store (`ParticlePageStore` is one) */
@@ -591,26 +681,53 @@ export interface PagedCullChanges {
   readonly grown: boolean;
 }
 
+/** A distance past any scene, finite in a float uniform (as `BaseGeometry.UnboundedLodMax`) */
+const NoBand = 1e30;
+
+/**
+ * A cull's distance range for `band` (`PagedCullView.band`): its least and most, every distance where none or both
+ * 0, no most where its max is 0
+ */
+export function getBand(band: readonly [number, number] | undefined): [number, number] {
+  if (!band || (band[0] === 0 && band[1] === 0)) return [-NoBand, NoBand];
+  return [band[0], band[1] > 0 ? band[1] : NoBand];
+}
+
 /** The camera's view a cull is of, and the levels' distance ranges */
 export interface PagedCullView {
   readonly frustum: Frustum3D;
   readonly cameraPlane: Plane3D;
-  /** per level (column) its distance range in x and y */
+  /**
+   * per level (column) its distance range in x and y: every member's stages by these ranges where no stage rows are
+   * set (`PagedCuller.setStageRows`)
+   */
   readonly levels: Mat4;
-  /** 0 without levels */
+  /** the stages a member at most (the regions'), 0 without levels */
   readonly levelCount: number;
   /**
-   * an instance's level by the distance of its nearest point (its sphere's, not below 0), as the vertex stage places
-   * an instance of levels that are draws of their own (a mesh's ranges of its indices, a tube's grids:
-   * `cull_level_instance_wgsl`); else by its center's (an item's: a sphere's)
+   * with `levels`: an instance's level by the distance of its nearest point (its sphere's, not below 0), as the vertex
+   * stage places an instance of levels that are draws of their own (a mesh's ranges of its indices, a tube's grids:
+   * `cull_level_instance_wgsl`); else by its center's (an item's: a sphere's). Stage rows carry it a member
    */
   readonly levelNearest?: boolean;
-  /** the ghost of what the clip objects remove too, into a region a member after the levels' and the raster's */
+  /** the ghost of what the clip objects remove too, into two regions a member after the levels' and the raster's */
   readonly ghost?: boolean;
-  /** the raster's regions (the levels' again, level-major after theirs): its split's instances into them (`raster`) */
+  /** the raster's regions (a stage row's each, after theirs: `uRasterBase` plus the row): its split's instances (`raster`) */
   readonly rasterRegions?: boolean;
+  /**
+   * the objects of class regions (`uClassBase`, their index the stage rows' object): an object's levels' classes each,
+   * after the ghost's; 0 or none: none
+   */
+  readonly classObjects?: number;
   /** the sphere raster's split (`MergedRasterParams`), with `rasterRegions` */
-  readonly raster?: { readonly radius: number; readonly scale: number; readonly near: number; readonly ortho: boolean };
+  readonly raster?: {
+    readonly radius: number;
+    readonly scale: number;
+    readonly near: number;
+    readonly ortho: boolean;
+    /** the plane of its near test, `cameraPlane` without (the camera's own where the levels' is frozen) */
+    readonly plane?: Plane3D;
+  };
   /** the object's transient transform (`uObjectTransform`), the identity where none */
   readonly objectTransform?: Mat4;
   /**
@@ -624,29 +741,45 @@ export interface PagedCullView {
    */
   readonly secondPhase?: boolean;
   /**
-   * a copy drawn at its template's coarse level (`PagedEntryLevelShift`) where its template's spacing at its center's
-   * distance is below `pixels` (a level coarser each halving: its sample's spacing twice its level's before): `scale`
-   * pixels a unit at a distance of 1 (orthographic at any); none: every copy the template whole
+   * a copy drawn at its template's coarse level (`PagedEntryLevelShift`): level `l` of its sample's spacing twice its
+   * level's before, from its own distance, where that spacing is `pixels` pixels (`spacingHalvings`), none under `base`
+   * (in Å a pixel covers, an atom the pixel size across; none: the default pixel size's, `getLodLevelsBase`); `scale` pixels a
+   * unit at a distance of 1 (orthographic at any); none: every copy the template whole
    */
-  readonly coarse?: { readonly scale: number; readonly ortho: boolean; readonly pixels: number };
+  readonly coarse?: {
+    readonly scale: number;
+    readonly ortho: boolean;
+    readonly pixels: number;
+    readonly base?: number;
+  };
   /**
-   * the instances a frame draws at most (0 or none: no cap), by the copies' levels (`coarse`): its pixels doubled a
-   * step of `coarseBias` (every copy finer than its coarsest a level coarser). Begun at the coarsest
-   * (`PagedMaxCoarseBias`: no leaf page wanted before a read back tells what the view needs), a step finer where a
+   * the instances a frame draws at most (0 or none: no cap), by the copies' levels (`coarse`): a level coarser a step
+   * of `coarseBias` (every copy at level 1 or coarser and finer than its coarsest; one at level 0 whole, its leaves
+   * wanted). Begun at the coarsest (`PagedMaxCoarseBias`: no far copy's leaves wanted before a read back tells what
+   * the view needs), a step finer where a
    * read back needs few enough that the step's growth keeps it within (eight times: a level keeps at least every
    * eighth particle of a target; more where a step finer was seen to grow it more, what is visible not scaling with
    * the level: kept till the budget changes), coarser where one needs more
    */
   readonly maxInstances?: number;
+  /**
+   * the object's distance range (its `uLod`: min and max, a max of 0 none, both 0 every distance): a copy whose sphere
+   * is wholly before it or past it not selected, as its draws drop every fragment there (`fadeLod`); none: every
+   * distance
+   */
+  readonly band?: readonly [min: number, max: number];
 }
 
-/** the most steps of a budget's bias (`PagedCullView.maxInstances`): the coarse pixels 2^8 times theirs */
+/**
+ * the most steps of a budget's bias (`PagedCullView.maxInstances`): every copy at level 1 or coarser eight levels
+ * coarser, its coarsest at most
+ */
 export const PagedMaxCoarseBias = 8;
 /** a level finer draws at most this many times a copy's instances (a level every eighth particle of a target) */
 const PagedLevelRatio = 8;
 
-/** the floats of a member's level row (`PagedCuller.setLevelRows`): three vec4s */
-export const PagedLevelRowFloats = 12;
+/** a member's stages the tables hold at most (its draws' lists: `MaxCullLevels`) */
+export const PagedTableStages = 8;
 
 /** The clip objects a cull is of (`packStorageClipObjects`'s, `ClipStorageVec4s` a clip object) */
 export interface PagedCullClip {
@@ -671,22 +804,22 @@ export interface PagedCuller {
   /** the clip objects of the next culls (in the tables: kept through their layouts) */
   setClip: (clip: PagedCullClip) => void;
   /**
-   * per member its raster row (a vec4 a member: its largest sphere at each level's scale, `rasterized`), kept through
-   * the tables' layouts
+   * per member its largest sphere at each level's scale (a vec4 a member), for the stage rows made of the view's ranges
+   * where none are set (`setStageRows`)
    */
   setRasterRows: (rows: Float32Array) => void;
   /**
-   * per member its levels' distance ranges (`PagedLevelRowFloats` floats a member: the levels' least distances, their
-   * ends, then its count of levels (0: all at level 0) and whether a level is by its nearest point,
-   * `PagedCullView.levelNearest`), kept through the tables' layouts; none: every member's the view's. For members of
-   * several objects with ranges of their own (a store's objects); `PagedCullView.levelCount` then the most of them
+   * the members' rows and their stages' (`paged-stages.ts`: a member's ranges, a stage's largest sphere and
+   * flags), kept through the tables' layouts; a member's stages from row `member * levelCount`, at most
+   * `PagedTableStages`; none: made of the view's ranges (`PagedCullView.levels`) and the raster rows
    */
-  setLevelRows: (rows: Float32Array | undefined) => void;
+  setStageRows: (rows: PagedStageRows | undefined) => void;
   /**
    * the vec4s before the poses in `poses` (their `CulledData`'s header and segments, its slots' first their count):
-   * another count of them moves the poses (a copy)
+   * another count of them moves the poses (a copy). `range`: the words of `front` that changed alone (its length the
+   * same), written alone; else all of it
    */
-  setPosesFront: (front: Uint32Array) => void;
+  setPosesFront: (front: Uint32Array, range?: readonly [number, number]) => void;
   /**
    * The second phase of the last `cull` (it had a pyramid): the instances the first occluded tested against `pyramid`
    * (of the frame's depth so far), the visible written into the same regions past the first's (`secondCounts` their
@@ -705,9 +838,13 @@ export interface PagedCuller {
   readonly secondCounts: StorageBuffer;
   /**
    * the regions' firsts in `indices` (a raster region's its end), the first phase's counts after them (copied there by
-   * `cullSecond`), the regions' rooms after those (`regionRooms`)
+   * `cullSecond`), the regions' rooms after those (`regionRooms`, or as laid out again in the frame:
+   * `paged-cull-relayout`); then the second phase's firsts and rooms
    */
   readonly bases: StorageBuffer;
+  /** the first word in `bases` of the last phase's firsts and of its rooms */
+  readonly firstsBase: number;
+  readonly roomsBase: number;
   /** the visible instances' pose slots by region (the regions' rooms one after another) */
   readonly indices: StorageBuffer;
   /** the slots of `indices` written (within the device's buffer limit), as of the last cull */
@@ -717,14 +854,26 @@ export interface PagedCuller {
   /** the store's instances, as of the last sync */
   readonly instanceTotal: number;
   /**
-   * per region its room (its slots in `indices`, `PagedRegionRoomShare`), as of the last cull; a region's instances
-   * past it not written (its count still taken), the room grown and the view culled again (`frameVersion`)
+   * per region its room (its slots in `indices`, `PagedRegionRoomShare`) as laid out on the CPU, as of the last cull; a
+   * region's instances past it: the regions laid out again on the GPU and the cull run once more
+   * (`paged-cull-relayout`), the room grown and the view culled again (`frameVersion`)
    */
   readonly regionRooms: Uint32Array;
-  /** the raster regions' rooms summed, as of the last cull */
+  /** the raster regions' rooms summed, as of the last cull; and their slots at most where laid out again */
   readonly rasterRoom: number;
-  /** regions: members times levels (at least one), the raster's, and a member the ghost's after, as of the last cull */
+  readonly rasterRoomMost: number;
+  /**
+   * regions: members times levels (at least one), the raster's, two a member the ghost's, then the class regions
+   * (`PagedCullView.classObjects`), as of the last cull
+   */
   readonly regionCount: number;
+  /**
+   * object `o`'s first class region (`PagedCullView.classObjects`: its levels' classes from there, `StoreClasses`
+   * a level), as of the last cull
+   */
+  classRegion(o: number): number;
+  /** the class regions (`PagedCullView.classObjects`), as of the last cull: 0 none */
+  readonly classRegions: number;
   /** the members of the regions, as of the last cull */
   readonly memberCount: number;
   /** whether the last `cull` culled (a store with pages and members) */
@@ -749,6 +898,8 @@ export interface PagedCuller {
    * member's raster row times it (a bound for a prediction on the CPU)
    */
   readonly maxScale: number;
+  /** advanced where a sync's members' reaches changed (the view's rows made again by them): for tests */
+  readonly reachesVersion: number;
   destroy: () => void;
 }
 
@@ -759,6 +910,8 @@ export interface PagedCullerOptions {
   readonly regionRoomShare?: number;
   /** the regions' rooms at first at most this many slots in all (`PagedRegionInitialSlots` by default) */
   readonly regionInitialSlots?: number;
+  /** the indices' slots past the regions' rooms at most (`PagedRelayoutSlots` by default) */
+  readonly relayoutSlots?: number;
   /** the selected entries the occlusion bits hold at first (`PagedOcclusionInitialEntries` by default) */
   readonly occlusionInitialEntries?: number;
   /** the selected entries whose groups the survivors hold at first (`PagedOcclusionInitialEntries` by default) */
@@ -791,6 +944,10 @@ export function createPagedCuller(
   const counts = cell('paged cull counts');
   const prior = cell('paged cull second counts');
   const bases = cell('paged cull bases');
+  const layouts = cell('paged cull layout');
+  const relay = cell('paged cull relayout');
+  /** `relay`'s dispatches copied (a dispatch's own size not from a buffer it binds) */
+  const relayArgs = ValueCell.create(createBuffer(24, 'paged cull relayout args'));
   const poses = cell('paged cull poses');
   const groupBoxes = cell('paged cull group boxes');
   const indices = cell('paged cull indices');
@@ -813,9 +970,8 @@ export function createPagedCuller(
     uPlane4: ValueCell.create(Vec4()),
     uPlane5: ValueCell.create(Vec4()),
     uCameraPlane: ValueCell.create(Vec4()),
-    uLevels: ValueCell.create(Mat4()),
+    uBand: ValueCell.create(Vec4.create(-NoBand, NoBand, 0, 0)),
     uLevelCount: ValueCell.create(0),
-    uLevelNearest: ValueCell.create(0),
     uActiveCount: ValueCell.create(0),
     uRowThreads: ValueCell.create(0),
     uRunsBase: ValueCell.create(0),
@@ -829,6 +985,8 @@ export function createPagedCuller(
     uCoarseScale: ValueCell.create(0),
     uCoarseOrtho: ValueCell.create(0),
     uCoarsePixels: ValueCell.create(0),
+    uCoarseBase: ValueCell.create(0),
+    uCoarseBias: ValueCell.create(0),
     uSplitNear: ValueCell.create(1),
     uFrameBase: ValueCell.create(0),
     uFrameRoom: ValueCell.create(0),
@@ -851,14 +1009,18 @@ export function createPagedCuller(
     uRasterRadius: ValueCell.create(0),
     uRasterScale: ValueCell.create(0),
     uRasterNear: ValueCell.create(0),
+    uRasterPlane: ValueCell.create(Vec4()),
     uRasterOrtho: ValueCell.create(0),
     uRasterBase: ValueCell.create(0),
-    uRasterRowsBase: ValueCell.create(0),
-    uLevelRowsBase: ValueCell.create(-1),
+    uClassBase: ValueCell.create(0),
+    uMemberRowsBase: ValueCell.create(0),
+    uStageRowsBase: ValueCell.create(0),
     uMaxReach: ValueCell.create(0),
     uPageBitsBase: ValueCell.create(0),
     uBitsRoom: ValueCell.create(0),
     uRegionCount: ValueCell.create(0),
+    uFirstsBase: ValueCell.create(0),
+    uRoomsBase: ValueCell.create(0),
     uSurvivorsBase: ValueCell.create(0),
     uSurvivorsRoom: ValueCell.create(0),
     uGroupsPass: ValueCell.create(0),
@@ -908,7 +1070,10 @@ export function createPagedCuller(
     uCoarseScale: uniforms.uCoarseScale,
     uCoarseOrtho: uniforms.uCoarseOrtho,
     uCoarsePixels: uniforms.uCoarsePixels,
+    uCoarseBase: uniforms.uCoarseBase,
+    uCoarseBias: uniforms.uCoarseBias,
     uCameraPlane: uniforms.uCameraPlane,
+    uBand: uniforms.uBand,
     uObjectTransform: uniforms.uObjectTransform,
     uObjectScale: uniforms.uObjectScale,
     uPlane0: uniforms.uPlane0,
@@ -952,6 +1117,23 @@ export function createPagedCuller(
     wanted,
     lacking,
   };
+  const relayoutValues = {
+    uStep: ValueCell.create(0),
+    uSecond: uniforms.uPhase,
+    uRegionCount: uniforms.uRegionCount,
+    uFirstsBase: uniforms.uFirstsBase,
+    uRoomsBase: uniforms.uRoomsBase,
+    uRasterBase: uniforms.uRasterBase,
+    uRasterEnd: uniforms.uGhostBase,
+    uIndexRoom: uniforms.uIndexRoom,
+    uIndexTotal: ValueCell.create(0),
+    counts,
+    regions: bases,
+    layouts,
+    relay,
+    selectArgs,
+  };
+  let relayoutKernel: ComputeKernel | undefined;
   let wantsKernel: ComputeKernel | undefined;
   let composeKernel: ComputeKernel | undefined;
   let selectKernel: ComputeKernel | undefined;
@@ -1005,10 +1187,17 @@ export function createPagedCuller(
   let regionWanted = new Float64Array(0);
   let regionShape = '';
   let regionRooms = new Uint32Array(0);
+  /** the levels of the class regions as of the last cull (`classRegion`) */
+  let classLevels = 1;
+  /** per region whether it is a stage row's drawn by class (`layoutBases`): a room of one slot, its count its wants' */
+  let regionClassed = new Uint8Array(0);
   let roomsVersion = 0;
   let indexTotal = 0;
   let rasterRoom = 0;
   let budgeted = false;
+  /** the slots kept past the rooms (`PagedRelayoutSlots`), as of the last cull */
+  let relayoutRoom = 0;
+  const relayoutSlots = options.relayoutSlots ?? PagedRelayoutSlots;
   const regionRoomShare = options.regionRoomShare ?? PagedRegionRoomShare;
   const regionInitialSlots = options.regionInitialSlots ?? PagedRegionInitialSlots;
   /**
@@ -1047,6 +1236,8 @@ export function createPagedCuller(
   /** the source and the members' reaches of the last sync: one changing nothing of them none (`sync`) */
   let syncedSource: PagedCullSource | undefined;
   let syncedReaches: number[] = [];
+  /** advanced where the reaches synced changed (the view's rows by them, `viewStageRows`) */
+  let reachesVersion = 0;
   const isUnchanged = (c: PagedCullChanges) =>
     c.written.length === 0 &&
     c.released.length === 0 &&
@@ -1291,19 +1482,59 @@ export function createPagedCuller(
     }
   };
 
+  /** the stage rows set (`setStageRows`), else made of the view's ranges and the raster rows (`viewStageRows`) */
+  let stageRows: PagedStageRows | undefined;
+  /**
+   * the members' largest reach (synced) and their stages' largest corrected reach (the rows set): a group's padding
+   * the larger (`uMaxReach`), its instances tested by their stage's (`getStageReach`)
+   */
+  let membersReach = 0;
+  let stagesReach = 0;
+  const updateMaxReach = () => ValueCell.updateIfChanged(uniforms.uMaxReach, Math.max(membersReach, stagesReach));
   let rasterRows: Float32Array | undefined;
-  const writeRasterRows = () => {
-    if (!rasterRows || tablesPages < 0) return;
-    const n = Math.min(rasterRows.length / 4, tablesMembers);
-    if (n > 0) tables.ref.value.write(rasterRows.subarray(0, n * 4), uniforms.uRasterRowsBase.ref.value * 16);
+  let rasterVersion = 0;
+  let viewRows: PagedStageRows | undefined;
+  let viewRowsKey = '';
+  /** the rows of every member by the view's ranges: by ranges, its stages' near ends the ranges' least distances */
+  const viewStageRows = (view: PagedCullView) => {
+    const n = memberCount;
+    const count = Math.min(view.levelCount, PagedTableStages);
+    const key = `${n},${count},${view.levelNearest},${Array.from(view.levels).join()},${rasterVersion},${reachesVersion}`;
+    if (key === viewRowsKey && viewRows) return viewRows;
+    viewRowsKey = key;
+    const members = new Uint32Array(Math.max(1, n) * PagedMemberRowWords);
+    const stages = new Uint32Array(Math.max(1, n * Math.max(1, count)) * PagedStageRowWords);
+    const levels = Math.max(1, count);
+    for (let m = 0; m < n; ++m) {
+      setMemberRow(members, m, m * levels, count, view.levelNearest ? MemberNearest : 0);
+      for (let j = 0; j < levels; ++j) {
+        const largest = rasterRows?.[m * 4 + j] ?? 0;
+        // its reach the member's (a level's scale 1: as corrected)
+        const reach = syncedReaches[m] ?? 0;
+        const row = { object: 0, first: 0, count: 0, scale: 1, reach, largest, flags: StageMade };
+        setStageRow(stages, m * levels + j, row, view.levels[j * 4]);
+      }
+    }
+    viewRows = { members, stages };
+    return viewRows;
   };
-  let levelRows: Float32Array | undefined;
-  /** the level rows' first vec4 in the tables (after the raster rows) */
-  let levelRowsAt = -1;
-  const writeLevelRows = () => {
-    const n = levelRows && tablesPages >= 0 ? Math.min(levelRows.length / PagedLevelRowFloats, tablesMembers) : 0;
-    ValueCell.updateIfChanged(uniforms.uLevelRowsBase, n > 0 ? levelRowsAt : -1);
-    if (n > 0) tables.ref.value.write(levelRows!.subarray(0, n * PagedLevelRowFloats), levelRowsAt * 16);
+  /** the rows written (`writeStageRows`): written again where another */
+  let writtenRows: PagedStageRows | undefined;
+  /** advanced where other rows are written: their classes another layout of the regions' rooms (`layoutBases`) */
+  let rowsVersion = 0;
+  const writeStageRows = (rows = writtenRows) => {
+    if (rows !== writtenRows) rowsVersion += 1;
+    writtenRows = rows;
+    if (!rows || tablesPages < 0) return;
+    const n = Math.min(rows.members.length / PagedMemberRowWords, tablesMembers);
+    const r = Math.min(rows.stages.length / PagedStageRowWords, tablesMembers * PagedTableStages);
+    if (n > 0)
+      tables.ref.value.write(
+        rows.members.subarray(0, n * PagedMemberRowWords),
+        uniforms.uMemberRowsBase.ref.value * 16,
+      );
+    if (r > 0)
+      tables.ref.value.write(rows.stages.subarray(0, r * PagedStageRowWords), uniforms.uStageRowsBase.ref.value * 16);
   };
   let posesFront: Uint32Array = new Uint32Array(0);
   const writeFront = () => {
@@ -1434,8 +1665,9 @@ export function createPagedCuller(
   /**
    * The cursors of the cull just run read back (its last phase's `counts`: the regions' and the frame's, the first's
    * and the second's slots; in the second phase the first's region counts too, in `bases`), one read at a time, where
-   * the frame's slots or a region's are fewer than could be needed. Past a room instances were not drawn: the view
-   * culled again (`frameVersion`) and a draw asked for (a settled promise tracked as pending work); the room grown to
+   * the frame's slots or a region's are fewer than could be needed. Past the frame's slots instances were not drawn,
+   * past a region's room the regions were laid out again in the frame (`relayout`): the view culled again
+   * (`frameVersion`) and a draw asked for (a settled promise tracked as pending work); the room grown to
    * half again what it needed (`grow`), not where a pyramid is to come (`PagedCullView.pyramidToCome`: an app's first
    * frames, nothing occluded, every instance in view needed; the next cull's pyramid hides most of them: the isg cell
    * on a 4x4x4 grid 29.4 M without, 0.56 M with), nor where a cull of a pyramid (`tested`) selected entries past the
@@ -1449,6 +1681,7 @@ export function createPagedCuller(
     const max = maxInstances;
     const n = regionCount;
     const rooms = regionRooms;
+    const classed = regionClassed;
     const bits = bitsRoom;
     const phasesRoom = uniforms.uFrameRoom.ref.value;
     compute.submit();
@@ -1508,6 +1741,8 @@ export function createPagedCuller(
         if (budgeted && rooms === regionRooms) {
           let grown = false;
           for (let r = 0; r < n; ++r) {
+            // drawn by class: its copies in its class's region, its count its wants' alone
+            if (classed[r]) continue;
             const needed = c[r] + (prior ? prior[r] : 0);
             if (needed <= rooms[r]) continue;
             overflowed = true;
@@ -1578,59 +1813,113 @@ export function createPagedCuller(
   };
 
   /**
-   * The regions' rooms and firsts, one after another in region order: a level's region (`member * levels + level`), a
-   * raster region's (from `levels * members`, level-major; its first its end, its slots down from it), the ghost's
+   * The regions' rooms and firsts, one after another in region order: a stage row's region (`member * levels + stage`),
+   * a raster region's (from `levels * members`, by stage row too; its first its end, its slots down from it), the ghost's
    * after them. A region's room what a cull needed (`regionWanted`), at first its member's instances times
    * `regionRoomShare` (at least `PagedRegionMinRoom`; the shares within `PagedRegionInitialSlots` in all), at most
    * its member's instances (the ghost's too). Laid
    * out where the store's members' instances, the regions or a room changed
    */
-  const layoutBases = (levels: number, raster: boolean, ghost: boolean) => {
+  /**
+   * the class region of region `r` (a level's of member `m`, stage `j`): its stage row's class (`StageClassShift`) in
+   * its object's regions from `classBase`; -1 none
+   */
+  const getClassRegion = (rows: PagedStageRows, m: number, j: number, levels: number, classBase: number) => {
+    const o = m * PagedMemberRowWords;
+    if (o >= rows.members.length) return -1;
+    const count = rows.members[o + MemberInfo] & MemberCountMask;
+    if (j >= Math.max(1, count)) return -1;
+    const row = rows.members[o + MemberFirst] + j;
+    if ((row + 1) * PagedStageRowWords > rows.stages.length) return -1;
+    const c = getStageClass(rows.stages, row);
+    if (c < 0) return -1;
+    const object = rows.stages[row * PagedStageRowWords + StageObject];
+    return classBase + (object * levels + j) * StoreClasses + c;
+  };
+  const layoutBases = (levels: number, raster: boolean, ghost: boolean, classRegions: number) => {
     const n = memberCount;
-    const shape = `${n},${levels},${raster},${ghost}`;
+    const shape = `${n},${levels},${raster},${ghost},${classRegions}`;
     if (shape !== regionShape) {
       regionShape = shape;
       regionWanted = new Float64Array(regionCount);
     }
-    const key = `${syncVersion},${shape},${roomsVersion}`;
+    const key = `${syncVersion},${shape},${roomsVersion},${rowsVersion}`;
     if (key === basesKey) return;
     basesKey = key;
     const count = Math.max(1, regionCount);
     const rasterBase = n * levels;
     const ghostBase = rasterBase + (raster ? levels * n : 0);
+    const classBase = ghostBase + (ghost ? 2 * n : 0);
     const rooms = new Uint32Array(count);
     const firsts = new Uint32Array(count);
+    const classed = new Uint8Array(count);
+    const laid = new Uint32Array(count * 3);
+    // a class region's room its rows' (`particle-store.md` §2): what they would have had, their instances at most. Why:
+    // a row moving into a class brings its copies, none of them without room for a frame
+    const classStart = new Float64Array(classRegions);
+    const classAll = new Float64Array(classRegions);
     budgeted = false;
     rasterRoom = 0;
     const memberOf = (r: number) =>
-      r < rasterBase ? Math.floor(r / levels) : r < ghostBase ? (r - rasterBase) % n : r - ghostBase;
+      r < rasterBase
+        ? Math.floor(r / levels)
+        : r < ghostBase
+          ? Math.floor((r - rasterBase) / levels)
+          : (r - ghostBase) >> 1;
     // the shares scaled down where their sum passes the first rooms' budget (not where every instance has room)
     let shares = 0;
-    for (let r = 0; r < regionCount; ++r) shares += memberCounts[memberOf(r)] * regionRoomShare;
+    for (let r = 0; r < classBase; ++r) shares += memberCounts[memberOf(r)] * regionRoomShare;
     const share =
       regionRoomShare < 1 && shares > regionInitialSlots
         ? (regionRoomShare * regionInitialSlots) / shares
         : regionRoomShare;
+    const rows = classRegions > 0 ? writtenRows : undefined;
     let sum = 0;
     for (let r = 0; r < regionCount; ++r) {
-      const m = memberOf(r);
-      const all = memberCounts[m];
-      const start = Math.min(all, Math.max(PagedRegionMinRoom, Math.ceil(all * share)));
-      const room = Math.min(all, Math.max(start, regionWanted[r]));
-      rooms[r] = room;
-      if (room < all) budgeted = true;
+      let room: number;
       const isRaster = r >= rasterBase && r < ghostBase;
+      if (r < classBase) {
+        const m = memberOf(r);
+        const all = memberCounts[m];
+        const start = Math.min(all, Math.max(PagedRegionMinRoom, Math.ceil(all * share)));
+        room = Math.min(all, Math.max(start, regionWanted[r]));
+        const c = rows && r < rasterBase ? getClassRegion(rows, m, r % levels, levels, classBase) : -1;
+        if (c >= 0 && c < regionCount) {
+          // drawn by class: its copies in its class's region, its own one slot (its count read as its wants', the
+          // args' record of no indices)
+          classStart[c - classBase] += room;
+          classAll[c - classBase] += all;
+          classed[r] = 1;
+          room = 1;
+        } else if (room < all) budgeted = true;
+      } else {
+        const k = r - classBase;
+        const all = classAll[k];
+        room = all > 0 ? Math.min(all, Math.max(classStart[k], regionWanted[r])) : 0;
+        if (room < all) budgeted = true;
+      }
+      rooms[r] = room;
       if (isRaster) rasterRoom += room;
-      // a first past 2^32 slots: its region none written (the indices' room far below)
-      firsts[r] = Math.min(0xffffffff, isRaster ? sum + room : sum);
+      // slots past 2^32: none of its region written (the indices' room far below)
+      const past = sum + room > 0xffffffff;
+      firsts[r] = past ? 0 : isRaster ? sum + room : sum;
+      laid[r] = firsts[r];
+      laid[count + r] = past ? 0 : room;
+      laid[count * 2 + r] = classed[r];
       sum += room;
     }
     regionRooms = rooms;
+    regionClassed = classed;
     indexTotal = sum;
-    // the first phase's counts after the firsts (the second's), the rooms after them
-    ensure(bases, count * 12);
-    bases.ref.value.write(firsts, 0);
-    bases.ref.value.write(rooms, count * 8);
+    ensure(layouts, count * 12);
+    layouts.ref.value.write(laid, 0);
+  };
+  /** the regions as laid out on the CPU into `bases` (a frame before may have laid them out again there) */
+  const restoreLayout = () => {
+    const bytes = Math.max(1, regionCount) * 4;
+    // the first phase's counts between them (the second's)
+    layouts.ref.value.copyTo(bases.ref.value, 0, 0, bytes);
+    layouts.ref.value.copyTo(bases.ref.value, bytes, bytes * 2, bytes);
   };
 
   /** the phase's pass: its cursors cleared, its particles culled into the regions */
@@ -1641,6 +1930,32 @@ export function createPagedCuller(
     // its frame slots past them)
     counts.ref.value.clear(0, regionCount * 4 + (frameCursor ? 8 : 0));
     cullGroups(label);
+    if (budgeted) relayout(label);
+  };
+  const createRelayoutKernel = () =>
+    (relayoutKernel ??= compute.createKernel(PagedCullRelayoutKernel, PagedCullRelayoutSchema, relayoutValues));
+  const runRelayoutStep = (step: number) => {
+    ValueCell.updateIfChanged(relayoutValues.uStep, step);
+    createRelayoutKernel().dispatch(step === 1 ? 1 : Math.ceil(regionCount / RelayBlock));
+  };
+  /**
+   * The regions of the phase just culled laid out again by its counts where one had no room for its instances, and the
+   * phase's cull run once more over the same groups into them (`paged-cull-relayout`; none past a room: no workgroups):
+   * no copy left out of the frame for a room grown a read later. What the first run marked
+   * occluded is marked again; a copy group it dropped (the frame's slots full) stays marked, the fallback drawing it
+   * coarser even where the run once more had slots for it: twice for a frame, not left out
+   */
+  const relayout = (label: string) => {
+    compute.beginComputePass({ label: `${label}, relayout` });
+    runRelayoutStep(0);
+    runRelayoutStep(1);
+    compute.endComputePass();
+    relay.ref.value.copyTo(relayArgs.ref.value, PagedRelayArgs * 4, 0, 24);
+    compute.beginComputePass({ label: `${label}, once more` });
+    ValueCell.updateIfChanged(relayoutValues.uStep, 2);
+    createRelayoutKernel().dispatchIndirect(relayArgs.ref.value, 0);
+    cullKernel!.dispatchIndirect(relayArgs.ref.value, 12);
+    compute.endComputePass();
   };
   /**
    * The selected entries' groups tested whole (`PagedCullGroupsKernel`, a thread a group: the survivors), then the cull
@@ -2026,10 +2341,16 @@ export function createPagedCuller(
       // nothing the cull reads changed (a marker's change: the object updated): none of it again. Why: the active
       // entries and the copies' poses collected again were most of a hover's frame with many copies (the isg cell on
       // a 16x16x16 grid, 12 k copies: 7.2 ms)
-      if (!forceSync && everSynced && src === syncedSource && isUnchanged(changes) && sameReaches(src, reaches)) return;
+      const same = sameReaches(src, reaches);
+      if (!forceSync && everSynced && src === syncedSource && isUnchanged(changes) && same) return;
       forceSync = false;
       syncedSource = src;
-      syncedReaches = Array.from({ length: src.pool.count }, (_, m) => reaches[m] ?? 0);
+      // the view's rows again only where a reach changed. Why: a sync by a page written or a pose moved leaves them as
+      // they are; rebuilt, they were made and written to the tables again at every such sync
+      if (!same) {
+        syncedReaches = Array.from({ length: src.pool.count }, (_, m) => reaches[m] ?? 0);
+        reachesVersion += 1;
+      }
 
       // the tables: written whole where a section's capacity changed, else by what changed
       // a pose's segment its member in 16 bits (`PagedSegmentMask`: the copy of a pick above it)
@@ -2069,10 +2390,11 @@ export function createPagedCuller(
         ValueCell.updateIfChanged(uniforms.uValueBlocksBase, valueBlocksBase);
         const clipBase = valueBlocksBase + Math.ceil(tablesPages / 4);
         ValueCell.updateIfChanged(uniforms.uClipBase, clipBase);
-        const rasterRowsBase = clipBase + Clip.MaxObjectCount * ClipStorageVec4s;
-        ValueCell.updateIfChanged(uniforms.uRasterRowsBase, rasterRowsBase);
-        levelRowsAt = rasterRowsBase + tablesMembers;
-        const selectedBase = levelRowsAt + tablesMembers * (PagedLevelRowFloats / 4);
+        const memberRowsBase = clipBase + Clip.MaxObjectCount * ClipStorageVec4s;
+        ValueCell.updateIfChanged(uniforms.uMemberRowsBase, memberRowsBase);
+        const stageRowsBase = memberRowsBase + tablesMembers;
+        ValueCell.updateIfChanged(uniforms.uStageRowsBase, stageRowsBase);
+        const selectedBase = stageRowsBase + tablesMembers * PagedTableStages * 2;
         ValueCell.updateIfChanged(uniforms.uSelectedBase, selectedBase);
         // the selected entries a vec4 each (a thread's store its own vector: `paged-cull-select`)
         const copiesBase = selectedBase + 1 + tablesActive;
@@ -2083,8 +2405,7 @@ export function createPagedCuller(
         const vec4s = extrasBase + Math.ceil((tablesExtras * 2) / 4);
         ensure(tables, vec4s * 16);
         writeClip();
-        writeRasterRows();
-        writeLevelRows();
+        writeStageRows();
         tables.ref.value.write(src.records.subarray(0, src.pageCapacity * RecordVec4s * 4), 0);
         tables.ref.value.write(src.runs.subarray(0, src.runCapacity * 4), runsBase * 16);
         if (tablesExtras > 0) tables.ref.value.write(src.extras.subarray(0, tablesExtras * 2), extrasBase * 16);
@@ -2129,9 +2450,9 @@ export function createPagedCuller(
           scanScales(extraScales, 2, changes.extras[k], changes.extras[k + 1]);
         }
       }
-      let maxReach = 0;
-      for (let m = 0; m < src.pool.count; ++m) maxReach = Math.max(maxReach, reaches[m] ?? 0);
-      ValueCell.updateIfChanged(uniforms.uMaxReach, maxReach);
+      membersReach = 0;
+      for (let m = 0; m < src.pool.count; ++m) membersReach = Math.max(membersReach, reaches[m] ?? 0);
+      updateMaxReach();
       memberCount = src.pool.count;
 
       // the values by page (their offsets kept as the store grows): the buffers grown by a copy of what was there (the
@@ -2232,20 +2553,30 @@ export function createPagedCuller(
         uniforms.uCameraPlane,
         Vec4.set(uniforms.uCameraPlane.ref.value, normal[0], normal[1], normal[2], constant),
       );
-      ValueCell.update(uniforms.uLevels, Mat4.copy(uniforms.uLevels.ref.value, view.levels));
+      const [bandMin, bandMax] = getBand(view.band);
+      if (uniforms.uBand.ref.value[0] !== bandMin || uniforms.uBand.ref.value[1] !== bandMax) {
+        ValueCell.update(uniforms.uBand, Vec4.set(uniforms.uBand.ref.value, bandMin, bandMax, 0, 0));
+      }
       const objectTransform = view.objectTransform ?? IdentityTransform;
       ValueCell.update(uniforms.uObjectTransform, Mat4.copy(uniforms.uObjectTransform.ref.value, objectTransform));
       ValueCell.updateIfChanged(uniforms.uObjectScale, Mat4.getMaxScaleOnAxis(objectTransform));
       setOrderRange(view, objectTransform);
 
-      ValueCell.updateIfChanged(uniforms.uLevelCount, view.levelCount);
-      ValueCell.updateIfChanged(uniforms.uLevelNearest, view.levelNearest ? 1 : 0);
-      const levels = Math.max(1, view.levelCount);
+      ValueCell.updateIfChanged(uniforms.uLevelCount, Math.min(view.levelCount, PagedTableStages));
+      // a member's stages: its row's (set, or of the view's ranges)
+      const rows = stageRows ?? viewStageRows(view);
+      if (rows !== writtenRows) writeStageRows(rows);
+      const levels = Math.max(1, Math.min(view.levelCount, PagedTableStages));
       const ghost = !!view.ghost;
       const raster = !!view.rasterRegions;
-      // the regions: the levels', the raster's (level-major), the ghost's
+      // the regions: a stage row each (`member * levels + stage`), the raster's as many after them, the ghost's
       const rasterRegions = raster ? levels * memberCount : 0;
-      regionCount = memberCount * levels + rasterRegions + (ghost ? memberCount : 0);
+      // the class regions after the ghost's (`uClassBase`): an object's levels' classes each
+      const classRegions = (view.classObjects ?? 0) * levels * StoreClasses;
+      classLevels = levels;
+      const classBase = memberCount * levels + rasterRegions + (ghost ? 2 * memberCount : 0);
+      regionCount = classBase + classRegions;
+      ValueCell.updateIfChanged(uniforms.uClassBase, classBase);
       ValueCell.updateIfChanged(uniforms.uGhost, ghost ? 1 : 0);
       ValueCell.updateIfChanged(uniforms.uGhostBase, memberCount * levels + rasterRegions);
       ValueCell.updateIfChanged(uniforms.uMemberCount, memberCount);
@@ -2254,9 +2585,16 @@ export function createPagedCuller(
       ValueCell.updateIfChanged(uniforms.uRasterRadius, split?.radius ?? 0);
       ValueCell.updateIfChanged(uniforms.uRasterScale, split?.scale ?? 0);
       ValueCell.updateIfChanged(uniforms.uRasterNear, split?.near ?? 0);
+      const rasterPlane = split?.plane ?? view.cameraPlane;
+      const rp = uniforms.uRasterPlane.ref.value;
+      const rn = rasterPlane.normal;
+      if (rp[0] !== rn[0] || rp[1] !== rn[1] || rp[2] !== rn[2] || rp[3] !== rasterPlane.constant) {
+        ValueCell.update(uniforms.uRasterPlane, Vec4.set(rp, rn[0], rn[1], rn[2], rasterPlane.constant));
+      }
       ValueCell.updateIfChanged(uniforms.uRasterOrtho, split?.ortho ? 1 : 0);
       ValueCell.updateIfChanged(uniforms.uCoarseScale, view.coarse?.scale ?? 0);
       ValueCell.updateIfChanged(uniforms.uCoarseOrtho, view.coarse?.ortho ? 1 : 0);
+      ValueCell.updateIfChanged(uniforms.uCoarseBase, view.coarse?.base ?? getLodLevelsBase(undefined));
       // a budget's bias (`maxInstances`): none without one
       const max = view.maxInstances && view.maxInstances > 0 ? view.maxInstances : 0;
       if (max !== maxInstances) {
@@ -2267,7 +2605,8 @@ export function createPagedCuller(
         readBias = -1;
       }
       cullBias = coarseBias;
-      ValueCell.updateIfChanged(uniforms.uCoarsePixels, (view.coarse?.pixels ?? 0) * 2 ** cullBias);
+      ValueCell.updateIfChanged(uniforms.uCoarsePixels, view.coarse?.pixels ?? 0);
+      ValueCell.updateIfChanged(uniforms.uCoarseBias, cullBias);
       // the phases' cursors (the second's bound as the first's prior)
       ValueCell.update(counts, firstCounts);
       ValueCell.update(prior, secondCounts);
@@ -2278,13 +2617,23 @@ export function createPagedCuller(
       firstCounts = counts.ref.value;
       secondCounts = prior.ref.value;
       ValueCell.updateIfChanged(uniforms.uRegionCount, regionCount);
-      layoutBases(levels, raster, ghost);
+      ValueCell.updateIfChanged(uniforms.uFirstsBase, 0);
+      ValueCell.updateIfChanged(uniforms.uRoomsBase, regionCount * 2);
+      layoutBases(levels, raster, ghost, classRegions);
+      // the slots a frame past the rooms is laid out in: an instance's (two levels' where it may be in a band, its
+      // ghost's) and a classed row's one, over both phases, the first's with its slack
+      const most = instanceTotal * ((levels > 1 ? 2 : 1) + (ghost ? 1 : 0)) + regionCount;
+      relayoutRoom = budgeted ? Math.min(relayoutSlots, Math.ceil(most * (1 + PagedRelayoutSlack))) : 0;
       // the indices: the regions' rooms (`layoutBases`); within the device's limit (the slots past it not written,
       // their regions' counts cut)
-      const maxSlots = Math.floor(compute.maxStorageBufferSize / 4);
-      indexRoom = Math.min(Math.max(1, indexTotal), maxSlots);
+      // and after them a fade a slot (\`vLevelFade\`: a band's): the room half the buffer, as the draws find the fades
+      // (\`arrayLength\` over two)
+      const maxSlots = Math.floor(compute.maxStorageBufferSize / 8);
+      ensure(indices, Math.min(Math.max(1, indexTotal + relayoutRoom), maxSlots) * 8);
+      indexRoom = Math.min(Math.floor(indices.ref.value.byteLength / 8), maxSlots);
       ValueCell.updateIfChanged(uniforms.uIndexRoom, indexRoom);
-      ensure(indices, indexRoom * 4);
+      ValueCell.updateIfChanged(relayoutValues.uIndexTotal, Math.min(indexTotal, indexRoom));
+      ensure(relay, (PagedRelayHeader + Math.ceil(regionCount / RelayBlock) * 2) * 4);
 
       // the select's: a thread an active entry; the cull's rows of `PagedCullMaxRow` workgroups (its dispatch's x where
       // in 2d: `paged-cull-select-args`)
@@ -2314,13 +2663,14 @@ export function createPagedCuller(
       ValueCell.updateIfChanged(selectValues.uCopyMarksBase, droppedBase + droppedWords);
       ValueCell.updateIfChanged(uniforms.uPageBitsBase, particleWords);
       ValueCell.updateIfChanged(uniforms.uBitsRoom, bitsRoom);
-      // the survivors after the regions' firsts, counts and rooms (their count, then a word a group): the groups of the
+      // the survivors after the regions' firsts, counts and rooms, the second phase's firsts and rooms (their count, then a word a group): the groups of the
       // entries a cull selected (read back, grown: `readSelected`), not of every active entry (the isg 16x16x16's
       // 2.7 M: 340 MB); past it a frame's groups not culled, culled again
-      const survivorsBase = Math.max(1, regionCount) * 3;
+      const survivorsBase = Math.max(1, regionCount) * 5;
       survivorsEntries = Math.max(1, Math.min(survivorsWanted, activeCount));
       const survivorsRoom = survivorsEntries * PagedCullGroupsPerPage;
-      ensure(bases, (survivorsBase + 1 + PagedCullOrderBuckets + survivorsRoom) * 4, survivorsBase * 4);
+      ensure(bases, (survivorsBase + 1 + PagedCullOrderBuckets + survivorsRoom) * 4);
+      restoreLayout();
       ValueCell.updateIfChanged(uniforms.uSurvivorsBase, survivorsBase);
       ValueCell.updateIfChanged(uniforms.uSurvivorsRoom, survivorsRoom);
       ValueCell.updateIfChanged(uniforms.uDroppedBase, droppedBase);
@@ -2329,6 +2679,8 @@ export function createPagedCuller(
       wants();
       select();
       readWants();
+      // the phase's frame cursors at its start (`paged-cull-relayout`: set back to them)
+      relay.ref.value.clear(RelayCursors * 4, 8);
       runPass('paged cull', true);
       // no second phase to follow: this phase's slots the frame's (read before the fallback's), its selected entries
       // the survivors' room's (`PagedCullGroupsKernel`) and with a pyramid the bits'; else read where the phases end
@@ -2354,9 +2706,18 @@ export function createPagedCuller(
       firstCounts.copyTo(bases.ref.value, 0, regionCount * 4, regionCount * 4);
       // the frame's cursors the first's: the second's frame slots past them (the fallback's none yet)
       firstCounts.copyTo(secondCounts, regionCount * 4, regionCount * 4, 8);
+      firstCounts.copyTo(relay.ref.value, regionCount * 4, RelayCursors * 4, 8);
       ValueCell.update(counts, secondCounts);
       setHiZValues(uniforms, pyramid, emptyHiZ);
       ValueCell.updateIfChanged(uniforms.uPhase, 1);
+      if (budgeted) {
+        // its regions' layout its own, laid out again where they have no room: the first's records read theirs
+        ValueCell.updateIfChanged(uniforms.uFirstsBase, regionCount * 3);
+        ValueCell.updateIfChanged(uniforms.uRoomsBase, regionCount * 4);
+        compute.beginComputePass({ label: 'paged cull, second phase layout' });
+        runRelayoutStep(3);
+        compute.endComputePass();
+      }
       // the copies the first left out that the frame's pyramid shows, after the first's entries
       select(true);
       runPass('paged cull, second phase', false);
@@ -2371,13 +2732,20 @@ export function createPagedCuller(
     },
     setRasterRows(rows) {
       rasterRows = rows;
-      writeRasterRows();
+      rasterVersion += 1;
     },
-    setLevelRows(rows) {
-      levelRows = rows;
-      writeLevelRows();
+    setStageRows(rows) {
+      stageRows = rows;
+      stagesReach = 0;
+      if (rows) {
+        for (let r = 0, n = rows.stages.length / PagedStageRowWords; r < n; ++r) {
+          stagesReach = Math.max(stagesReach, getStageFloat(rows.stages, r, StageReach));
+        }
+      }
+      updateMaxReach();
+      if (rows) writeStageRows(rows);
     },
-    setPosesFront(front) {
+    setPosesFront(front, range) {
       const from = posesFront.byteLength;
       posesFront = front;
       ValueCell.updateIfChanged(uniforms.uPoseBase, front.length / 4);
@@ -2386,7 +2754,9 @@ export function createPagedCuller(
         const capacity = Math.min(slots.capacity, maxPoseSlots());
         sizePoses(capacity, from, front.byteLength);
         ValueCell.updateIfChanged(uniforms.uPoseRoom, capacity);
-      } else {
+      } else if (range && range[1] > range[0]) {
+        poses.ref.value.write(front.subarray(range[0], range[1]), range[0] * 4);
+      } else if (!range) {
         writeFront();
       }
     },
@@ -2420,8 +2790,17 @@ export function createPagedCuller(
     get instanceTotal() {
       return instanceTotal;
     },
+    get firstsBase() {
+      return uniforms.uFirstsBase.ref.value;
+    },
+    get roomsBase() {
+      return uniforms.uRoomsBase.ref.value;
+    },
     get rasterRoom() {
       return rasterRoom;
+    },
+    get rasterRoomMost() {
+      return budgeted && rasterRoom > 0 ? Math.max(rasterRoom, indexRoom) : rasterRoom;
     },
     get regionRooms() {
       return regionRooms;
@@ -2429,11 +2808,18 @@ export function createPagedCuller(
     get regionCount() {
       return regionCount;
     },
+    classRegion: (o) => uniforms.uClassBase.ref.value + o * classLevels * StoreClasses,
+    get classRegions() {
+      return regionCount - uniforms.uClassBase.ref.value;
+    },
     get memberCount() {
       return memberCount;
     },
     get frameVersion() {
       return frameVersion;
+    },
+    get reachesVersion() {
+      return reachesVersion;
     },
     get coarseBias() {
       return coarseBias;
@@ -2473,6 +2859,7 @@ export function createPagedCuller(
       selectKernel?.destroy();
       selectArgsKernel?.destroy();
       cullKernel?.destroy();
+      relayoutKernel?.destroy();
       wantsKernel?.destroy();
       groupsKernel?.destroy();
       for (const c of [
@@ -2480,6 +2867,9 @@ export function createPagedCuller(
         positions,
         composePages,
         bases,
+        layouts,
+        relay,
+        relayArgs,
         poses,
         groupBoxes,
         indices,

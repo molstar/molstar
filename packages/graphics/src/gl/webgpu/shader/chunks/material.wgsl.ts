@@ -5,10 +5,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { level_dither_wgsl } from './level-dither.wgsl.js';
 import { texture_sample_wgsl } from './quad.wgsl.js';
 
 /** Functions of the fragment chunks below */
 export const material_functions_wgsl = /* wgsl */ `
+${level_dither_wgsl}
 #if defined(dUsePalette)
     ${texture_sample_wgsl('tPalette')}
 #endif
@@ -27,49 +29,68 @@ export const material_functions_wgsl = /* wgsl */ `
     }
 #endif
 
+/**
+ * The levels' debug tint of level \`level\` (\`uDebugLevels\`): red for level 0 through orange, yellow, green and cyan to
+ * blue for level 5 and coarser, a level between two (a fraction) between their hues
+ */
+fn levelTintColor(level: f32) -> vec3<f32> {
+    let h = clamp(level, 0.0, 5.0) / 5.0 * (2.0 / 3.0);
+    return clamp(abs(fract(vec3<f32>(h) + vec3<f32>(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, vec3<f32>(0.0),
+        vec3<f32>(1.0));
+}
+
 /** The 4x4 ordered dither's threshold of a fragment; coordinates with a bottom-left origin as on WebGL */
 fn ditherThreshold(position: vec4<f32>) -> f32 {
     // in the frame's pixels (uFrameRect): a tile of an image dithers as the whole frame
-    let coord = vec2<f32>(position.x, uGlobal.uDrawingBufferSize.y - position.y) + uGlobal.uFrameRect.xy + uGlobal.uViewOffset * 0.25;
-    let thresholds = mat4x4<f32>(
-        1.0 / 17.0, 9.0 / 17.0, 3.0 / 17.0, 11.0 / 17.0,
-        13.0 / 17.0, 5.0 / 17.0, 15.0 / 17.0, 7.0 / 17.0,
-        4.0 / 17.0, 12.0 / 17.0, 2.0 / 17.0, 10.0 / 17.0,
-        16.0 / 17.0, 8.0 / 17.0, 14.0 / 17.0, 6.0 / 17.0
-    );
-    return thresholds[i32(coord.x) % 4][i32(coord.y) % 4];
+    return ditherThresholdAt(vec2<f32>(position.x, uGlobal.uDrawingBufferSize.y - position.y) + uGlobal.uFrameRect.xy + uGlobal.uViewOffset * 0.25);
 }
 
 /**
  * Whether a fragment of an instance between two levels of detail is the other level's (\`vLevelFade\`,
- * \`cull_level_instance_wgsl\`): the coarser level's below one threshold, the finer's from it on, so every pixel once
+ * \`cull_level_instance_wgsl\`, \`isOtherLevel\`): the coarser level's below one threshold, the finer's from it on, so
+ * every pixel once
  */
 fn fadeLevel(position: vec4<f32>, fade: f32) -> bool {
     if (fade == 0.0) {
         return false;
     }
-    let at = ditherThreshold(position);
-    if (fade > 0.0) {
-        return at >= fade - 1.0;
-    }
-    return at < -fade - 1.0;
+    return isOtherLevel(ditherThreshold(position), fade);
 }
 
 /**
- * Dithered fade at the object's lod distances, only where it has them (\`dLodFade\`); coordinates with a bottom-left
- * origin as on WebGL
+ * Dithered fade at the object's lod distances (\`uLodRange\`: min, max, overlap; with levels too, whose draws' \`uLod\`
+ * are their own), only where it has them (\`dLodFade\`), at the fragment's distance; coordinates with a bottom-left
+ * origin as on WebGL. Fading in over the overlap after its min it is a band's coarser side, fading out before its max
+ * the finer side (\`isOtherLevel\`, a share by the same curve): where one object's max less the overlap is another's
+ * min, with the same overlap, the two keep complementary pixels, each drawn by one. No max where it is 0
  */
 fn fadeLod(position: vec4<f32>, modelPosition: vec3<f32>) -> bool {
+    let plane = uGlobal.uCameraPlane;
+    return fadeLodAt(position, (dot(plane.xyz, modelPosition) + plane.w) / uGlobal.uModelScale);
+}
+
+/**
+ * \`fadeLod\` at distance \`d\` (unscaled, as the culls'): the fragment's, or its instance's where the object fades by
+ * its instances (\`dLodFadeInstance\`, \`lod_instance_distance_wgsl\`: its visuals at one distance alike)
+ */
+fn fadeLodAt(position: vec4<f32>, d: f32) -> bool {
     #if defined(dLodFade)
-    let lod = uDraw.uLod;
-    if (lod.w != 0.0 || (lod.x == 0.0 && lod.y == 0.0)) {
+    let lod = uObject.uLodRange;
+    if (lod.x == 0.0 && lod.y == 0.0) {
         return false;
     }
-    let plane = uGlobal.uCameraPlane;
-    let d = (dot(plane.xyz, modelPosition) + plane.w) / uGlobal.uModelScale;
-    let ta = min(smoothstep(lod.x, lod.x + lod.z, d), 1.0 - smoothstep(lod.y - lod.z, lod.y, d));
+    let bounded = lod.y > 0.0;
+    if (d < lod.x || (bounded && d > lod.y)) {
+        return true;
+    }
+    if (lod.z <= 0.0) {
+        return false;
+    }
     let at = ditherThreshold(position);
-    return ta < 0.99 && (ta < 0.01 || ta < at);
+    if (d < lod.x + lod.z && isOtherLevel(at, 1.0 + smoothstep(lod.x, lod.x + lod.z, d))) {
+        return true;
+    }
+    return bounded && d > lod.y - lod.z && isOtherLevel(at, -1.0 - smoothstep(lod.y - lod.z, lod.y, d));
     #else
     return false;
     #endif
@@ -239,9 +260,19 @@ export const apply_interior_wgsl = /* wgsl */ `
 
 /**
  * Lit (or unlit with \`dIgnoreLight\`) \`color\` with bump mapping (its noise only where an object may
- * have bumps: \`dBump\`, a substance layer) and exposure; expects \`normal\`, \`modelPosition\` and \`viewPosition\`
+ * have bumps: \`dBump\`, a substance layer) and exposure; expects \`normal\`, \`modelPosition\` and \`viewPosition\`.
+ * The levels' debug tint (\`uDebugLevels\`) in place of the material's color, lit as it: a draw's level (\`uLodIndex\`),
+ * the sphere raster's resolve its chunk's (\`rasterLevelIndex\`)
  */
 export const apply_light_wgsl = /* wgsl */ `
+    #if defined(dSphereResolve)
+        let levelIndex = rasterLevelIndex;
+    #else
+        let levelIndex = uDraw.uLodIndex;
+    #endif
+    if (uGlobal.uDebugLevels != 0u && levelIndex >= 0.0) {
+        material = vec4<f32>(levelTintColor(levelIndex), material.a);
+    }
     #if defined(dBump) || defined(dSubstance)
         let bumpFrequency = uMaterial.uBumpFrequency;
         let bumpAmplitude = uMaterial.uBumpAmplitude;
@@ -319,3 +350,32 @@ export const apply_fog_wgsl = /* wgsl */ `
 
 /** Highlight, select and dim markers and fog on \`color\`; expects \`marker\` and \`fragmentDepth\` */
 export const apply_marker_fog_wgsl = apply_marker_wgsl + apply_fog_wgsl;
+
+/**
+ * The instance's distance for its fade (\`LodFadeBy\` instance, \`dLodFadeInstance\`), in the vertex stage: its
+ * bounding sphere's center placed by \`transform\` (the instance's), the object's transient transform and the model,
+ * unscaled as the fragments' (\`fadeLod\`). Every fragment of the instance fades by it (\`fade_lod_wgsl\`), so two
+ * objects drawing it hand over by its distance alike, each pixel by one, not each fragment by its own depth
+ */
+export const lod_instance_distance_wgsl = (transform: string) => /* wgsl */ `
+    #if defined(dLodFadeInstance)
+        let lodSphere = invariantBoundingSphere(in);
+        let lodCenter = (uGlobal.uModel * (uObject.uObjectTransform * (${transform} * vec4<f32>(lodSphere.xyz, 1.0)))).xyz;
+        out.vLodDistance = (dot(uGlobal.uCameraPlane.xyz, lodCenter) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale;
+    #endif
+`;
+
+/** Whether a fragment is dropped by the lod fade (\`fadeLod\`): by its instance's distance where the object fades by them */
+export const fade_lod_wgsl = (position: string, modelPosition: string) => /* wgsl */ `
+    #if defined(dLodFadeInstance)
+        let lodFaded = fadeLodAt(${position}, in.vLodDistance);
+    #else
+        let lodFaded = fadeLod(${position}, ${modelPosition});
+    #endif
+`;
+
+/** The vertex output of the instance's distance (\`lod_instance_distance_wgsl\`) at \`location\` */
+export const lod_instance_output_wgsl = (location: number) => `
+    #if defined(dLodFadeInstance)
+        @location(${location}) @interpolate(flat) vLodDistance: f32,
+    #endif`;

@@ -308,8 +308,6 @@ const OptionalFeatures: GPUFeatureName[] = [
   'indirect-first-instance',
   // 64-bit atomic min and max (`atomicStoreMax` on `atomic<vec2u>`), not in the WebGPU types yet
   'atomic-vec2u-min-max' as GPUFeatureName,
-  // draws of indirect records by one call, on render passes (`--enable-unsafe-webgpu`), not in the WebGPU types
-  'chromium-experimental-multi-draw-indirect' as GPUFeatureName,
 ];
 
 /** Image bitmap of `source` with the raw pixel values, as WebGL uploads with `UNPACK_COLORSPACE_CONVERSION_WEBGL` `NONE` */
@@ -1868,6 +1866,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     backend: 'webgpu',
     texture3d: true,
     flatInterpolation: true,
+    integerArithmetic: true,
     integerTextures: true,
     mixedAttachmentFormats: true,
     floatTextureLinear: device.features.has('float32-filterable'),
@@ -1886,7 +1885,6 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     depthClamp: device.features.has('depth-clip-control'),
     compute: true,
     indirectInstanceRanges: device.features.has('indirect-first-instance'),
-    multiDrawIndirect: device.features.has('chromium-experimental-multi-draw-indirect' as GPUFeatureName),
     atomicMinMax64: device.features.has('atomic-vec2u-min-max' as GPUFeatureName),
     parallelCompile: true,
     instanceExpansion: false,

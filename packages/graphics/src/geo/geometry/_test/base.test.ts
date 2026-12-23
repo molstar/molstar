@@ -60,3 +60,16 @@ describe('BaseGeometry.updateClip', () => {
     expect(Array.from(shared.uClipObjectFrame.ref.value)).toEqual(frameA);
   });
 });
+
+describe('BaseGeometry.getLodMax', () => {
+  it('is the max of a range with one, none where there is no range', () => {
+    expect(BaseGeometry.getLodMax(Vec3.create(10, 100, 5))).toBe(100);
+    expect(BaseGeometry.getLodMax(Vec3.create(0, 0, 0))).toBe(0);
+    expect(BaseGeometry.getLodMax(Vec3.create(0, 50, 0))).toBe(50);
+  });
+
+  it('is past any scene for a range with a min and no max: the culls test a max of 0 as 0', () => {
+    expect(BaseGeometry.getLodMax(Vec3.create(30, 0, 10))).toBe(BaseGeometry.UnboundedLodMax);
+    expect(BaseGeometry.getLodMax(Vec3.create(-20, 0, 10))).toBe(BaseGeometry.UnboundedLodMax);
+  });
+});

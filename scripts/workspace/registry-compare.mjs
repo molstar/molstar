@@ -56,6 +56,8 @@ const Allowed = {
   ],
   /** Behaviors new in v6, the Viewer's: a particle tiles view following the camera, with particles */
   viewerBehaviors: ['ms-plugin.particle-tiles-follow-camera'],
+  /** The Viewer's test action of visual effects at the mesoscale, for as long as it is there */
+  viewerActions: ['action:Visual Effect (test)'],
 };
 /** The allowed entries registered with the particles only (`ParticlesRegistry`): present where they are composed */
 const ParticleOnly = new Set([
@@ -152,9 +154,10 @@ function withoutAllowed(target) {
   copy.formats = copy.formats.filter((n) => !Allowed.formats.includes(n));
   if (copy.behaviors) copy.behaviors = copy.behaviors.filter((n) => !Allowed.viewerBehaviors.includes(n));
   const data = copy.actions.data;
-  data.all = data.all.filter((id) => !Allowed.transforms.includes(id));
+  const isAllowed = (id) => Allowed.transforms.includes(id) || Allowed.viewerActions.includes(id);
+  data.all = data.all.filter((id) => !isAllowed(id));
   for (const [from, ids] of Object.entries(data.byFromType)) {
-    const kept = ids.filter((id) => !Allowed.transforms.includes(id));
+    const kept = ids.filter((id) => !isAllowed(id));
     if (kept.length) data.byFromType[from] = kept;
     else delete data.byFromType[from];
   }
@@ -219,6 +222,9 @@ try {
     }
     for (const id of Allowed.viewerBehaviors) {
       if (viewer && !c.behaviors?.includes(id)) problems.push(`${target}.behaviors: expected '${id}'`);
+    }
+    for (const id of Allowed.viewerActions) {
+      if (viewer && !c.actions.data.all.includes(id)) problems.push(`${target}.actions.data.all: expected '${id}'`);
     }
     for (const id of Allowed.transforms) {
       // the particles' only where they are composed (the Viewer)

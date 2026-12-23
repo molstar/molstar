@@ -29,18 +29,51 @@ const fakeArena = () => ({
   triangles: ValueCell.create(buffer()),
 });
 
+const fakeSurface = () =>
+  ({
+    arena: fakeArena(),
+    table: buffer(),
+    tableBase: 0,
+    dataPages: 1,
+    triangleBase: 0,
+    triangleCapacity: 100,
+    drawArgs: buffer(),
+    retired: [],
+  }) as unknown as ArenaAllocation & { arena: unknown };
+
 describe('arena surface', () => {
+  it('keeps its pages while a reader holds it, destroyed meanwhile or not', () => {
+    const surface = fakeSurface();
+    let destroyed = 0;
+    const free = () => {};
+    Object.assign(surface, {
+      drawArgs: { destroy: () => (destroyed += 1) },
+      kernels: { destroy: () => {} },
+    });
+    Object.assign(surface.arena, { tableRanges: { free }, triangleRanges: { free } });
+    const arena = new ArenaSurface('triangles');
+    arena.bind(surface, compute, 1);
+    const [a, b] = [arena.hold(), arena.hold()];
+    arena.destroy();
+    a();
+    a();
+    expect(arena.vertexArena).toBe(surface.arena);
+    expect(destroyed).toBe(0);
+    // bound again: not destroyed any more
+    arena.bind(surface, compute, 1);
+    b();
+    expect(arena.vertexArena).toBe(surface.arena);
+    // destroyed once the last reader is done
+    const c = arena.hold();
+    arena.destroy();
+    expect(destroyed).toBe(0);
+    c();
+    expect(arena.vertexArena).toBeUndefined();
+    expect(destroyed).toBe(1);
+  });
+
   it('advances its draw arguments where it moves to another arena at the same table base and first index', () => {
-    const surface = {
-      arena: fakeArena(),
-      table: buffer(),
-      tableBase: 0,
-      dataPages: 1,
-      triangleBase: 0,
-      triangleCapacity: 100,
-      drawArgs: buffer(),
-      retired: [],
-    } as unknown as ArenaAllocation & { arena: unknown };
+    const surface = fakeSurface();
     const arena = new ArenaSurface('triangles');
     arena.bind(surface, compute, 1);
     const version = arena.drawIndirect.ref.version;

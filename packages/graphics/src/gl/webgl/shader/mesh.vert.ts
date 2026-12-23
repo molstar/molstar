@@ -5,6 +5,7 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
+import { lod_instance_distance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
 import { common } from './chunks/common.glsl.js';
 import { read_from_texture } from './chunks/read-from-texture.glsl.js';
 import { common_vert_params } from './chunks/common-vert-params.glsl.js';
@@ -34,6 +35,21 @@ ${common_animation}
 ${texture3d_from_2d_linear}
 
 varying vec3 vNormal;
+${lod_instance_varying('out')}
+// which of two levels of detail a fragment is of (\`cull_level_instance\`)
+#if __VERSION__ == 100
+    varying float vLevelFade;
+#else
+    flat out float vLevelFade;
+#endif
+// an instance's range of the level and its factor on the distance where its fragments take a band's share (\`cull_level_instance\`)
+#if defined(dLevelBand)
+    #if __VERSION__ == 100
+        varying vec3 vLevelBand;
+    #else
+        flat out vec3 vLevelBand;
+    #endif
+#endif
 
 void main(){
     int vertexId = VertexID;
@@ -57,6 +73,7 @@ void main(){
     ${assign_color_varying}
     ${clip_instance}
     ${cull_level_instance}
+    ${lod_instance_distance('transform')}
 
     #ifdef dGeometryType_textureMesh
         vec3 normal = readFromTexture(tNormal, vertexId, uGeoTexDim).xyz;
