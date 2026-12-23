@@ -192,10 +192,10 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   viewer's (`placeState`), and the order lists and overrides `resolvePlaces`'.
 - **Canvas overlay** (`canvas-overlay`, `overlays.tsx`): a view in a corner (`top-left`, `top-right`, `bottom-left`,
   `bottom-right`) while its `when(viewer)` holds, after the corner's own chrome (the story's and the frames' bar, the
-  legends, the status line, the toolbar), stacked; the first `viewerSpec.overlay.maxPerCorner` (2) shown, one on a
-  narrow stage (`StageModel.compact`), the rest behind the corner's "N more" (pressed: all, "Fewer"). Never in the image
-  export: the export draws the engine's overlays (axes, scale, legend); an extension's overlay into the image is open
-  (TODO). Why a cap: a corner never covers the structure.
+  legends, the status line, the toolbar), in ui's corner stack (corner-stack §1); the first
+  `viewerSpec.overlay.maxPerCorner` (2) shown, one on a narrow stage (`StageModel.compact`), the rest behind the stack's
+  "N more". Never in the image export: the export draws the engine's overlays (axes, scale, legend); an extension's
+  overlay into the image is open (TODO). Why a cap: a corner never covers the structure.
 - **A view that takes Escape** (a stage pane, a card, an overlay of an extension's) calls `preventDefault` on the key it
   handled: Escape's one order (Command menu) skips a prevented key, so the viewer's later rungs (the tool, the menu, the
   focus and the selection) never run on the same press. Why: one press, one rung.

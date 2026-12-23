@@ -196,9 +196,9 @@ describe('the stand-in in every place', () => {
 
   it("a corner's overlays stacked, the cap's rest behind N more; one whose `when` turns false goes (EC-40)", async () => {
     const m = await mount();
-    const corner = () => m.el.querySelector('[data-struct-overlays="top-left"]')!;
+    const corner = () => m.el.querySelector('[data-msui-corner-stack][data-corner="top-left"]')!;
     const shown = () =>
-      [...corner().querySelectorAll('[data-struct-overlay]')].map((e) => e.getAttribute('data-struct-overlay'));
+      [...corner().querySelectorAll('[data-stack-part]')].map((e) => e.getAttribute('data-stack-part'));
     const button = () => [...corner().querySelectorAll('button')].find((b) => /more|Fewer/.test(b.textContent ?? ''));
     expect(shown()).toEqual(['stand.overlay.1', 'stand.overlay.2']);
     expect(button()?.textContent?.trim()).toBe('1 more');
@@ -215,7 +215,8 @@ describe('the stand-in in every place', () => {
 
   it('a corner shows maxPerCorner, one on a narrow stage', async () => {
     const m = await mount({ overlay: { maxPerCorner: 3 } });
-    const shown = () => m.el.querySelectorAll('[data-struct-overlays="top-left"] [data-struct-overlay]').length;
+    const shown = () =>
+      m.el.querySelectorAll('[data-msui-corner-stack][data-corner="top-left"] [data-stack-part]').length;
     expect(shown()).toBe(3);
     m.viewer.stage.setSize(400, 600);
     flush();
@@ -378,14 +379,14 @@ describe('the sequence track', () => {
 describe('the places, their edges', () => {
   it('"Fewer" goes once the corner holds no more than its cap', async () => {
     const m = await mount();
-    const corner = () => m.el.querySelector('[data-struct-overlays="top-left"]')!;
+    const corner = () => m.el.querySelector('[data-msui-corner-stack][data-corner="top-left"]')!;
     const button = () => [...corner().querySelectorAll('button')].find((b) => /more|Fewer/.test(b.textContent ?? ''));
     button()!.click();
     flush();
     expect(button()?.textContent?.trim()).toBe('Fewer');
     m.on.overlay.set(false);
     flush();
-    expect(corner().querySelectorAll('[data-struct-overlay]')).toHaveLength(2);
+    expect(corner().querySelectorAll('[data-stack-part]')).toHaveLength(2);
     expect(button()).toBeUndefined();
   });
 
@@ -425,8 +426,8 @@ describe('the places, their edges', () => {
     const request = plugin.models.export.request.value;
     expect(Object.keys(request.overlays ?? {}).filter((k) => !['axes', 'scale', 'legend'].includes(k))).toEqual([]);
     const preview = m.el.querySelector('[data-msui-view="core.tab.export"]')!;
-    expect(preview.querySelector('[data-struct-overlay]')).toBeNull();
-    expect(m.el.querySelectorAll('[data-struct-overlays] [data-struct-overlay]').length).toBeGreaterThan(0);
+    expect(preview.querySelector('[data-stack-part]')).toBeNull();
+    expect(m.el.querySelectorAll('[data-msui-corner-stack] [data-stack-part]').length).toBeGreaterThan(0);
   });
 
   it("a chunk that fails to load leaves one line in its place, the shell's Retry beside it (lazyView)", async () => {
@@ -503,16 +504,16 @@ describe('an extension that throws never breaks the shell', () => {
     expect(m.el.querySelector('nav button[aria-label="Bad tab"]')).toBeNull();
     const r = await m.viewer.run('view.open', { view: 'bad.pane.when' });
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.view-unavailable' } });
-    expect(m.el.querySelector('[data-struct-overlay="bad.overlay.when"]')).toBeNull();
+    expect(m.el.querySelector('[data-stack-part="bad.overlay.when"]')).toBeNull();
     for (const id of ['bad.tab.when', 'bad.pane.when', 'bad.overlay.when'])
       expect(warned('struct.place.when-threw', id)).toBe(1);
   });
 
   it('a view that throws draws nothing, said once: an overlay, a pane (its chrome kept)', async () => {
     const m = await mount({ places: failing });
-    const el = m.el.querySelector('[data-struct-overlay="bad.overlay.view"]');
+    const el = m.el.querySelector('[data-stack-part="bad.overlay.view"]');
     expect(el).toBeTruthy();
-    expect(el!.childNodes.length).toBe(0);
+    expect(el!.firstElementChild!.childNodes.length).toBe(0);
     await m.open('bad.pane.view');
     expect(viewOpen(m.viewer.shell.layout.value, 'bad.pane.view')).toBe(true);
     expect(
