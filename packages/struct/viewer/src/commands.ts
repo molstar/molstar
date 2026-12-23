@@ -24,7 +24,9 @@ import type { ViewerXr } from './xr.js';
 
 type NoArgs = Record<never, never>;
 
-declare module '@molstar/struct-plugin' {
+// The table's own module, not the package's root: through the root, features' rows loaded after these are lost to a host
+// (plugin › Composition, Extending a table).
+declare module '@molstar/struct-plugin/commands/table' {
   interface StructCommandTable {
     /** A tab, a card, a page or a stage pane, at a section; `context` what it is about (the shell's subject). */
     'view.open': { args: { view: string; section?: string; context?: object }; result: void };
