@@ -59,8 +59,13 @@ export function toolRuns(model: ToolModel, commands: StructCommandManager): Comm
     } catch (e) {
       // a start that fails leaves no tool on (its state was set for the start to read)
       if (model.state.value?.id === t.id) model.state.set(undefined);
-      // what its last mode had begun, which it left to the start that failed
-      if (again) await runOf(t.end?.(was.args, ctx.models), signal, options);
+      // what its last mode had begun, which it left to the start that failed: without the run's signal, as a stop is one
+      // of the ways to fail; the failure told is the start's
+      if (again)
+        await runOf(t.end?.(was.args, ctx.models), new AbortController().signal, {
+          ...options,
+          signal: undefined,
+        }).catch(() => undefined);
       throw e;
     }
     const ended = was && was.id !== t.id ? ` (${was.title} ended)` : '';

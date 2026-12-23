@@ -138,6 +138,26 @@ describe('tool mode', () => {
     expect(p.models.measureTool.value).toMatchObject({ kind: 'angle', picks: [] });
   });
 
+  it('another kind stopped before it starts leaves no tool on and no picks', async () => {
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
+    await clickAtom();
+    expect(p.models.measureTool.value?.picks).toHaveLength(1);
+    const stop = new AbortController();
+    const sub = p.models.tool.subscribe((t) => {
+      if (t?.args.kind === 'angle') stop.abort();
+    });
+    const r = await p.plugin.commands.run(
+      'tool.set',
+      { tool: 'measure', args: { kind: 'angle' } },
+      { signal: stop.signal },
+    );
+    sub.unsubscribe();
+    await p.settle();
+    expect(r.ok).toBe(false);
+    expect(p.models.tool.value).toBeUndefined();
+    expect(p.models.measureTool.value).toBeUndefined();
+  });
+
   it('Escape releases the canvas: the picks dropped, the bindings act again', async () => {
     await p.run('tool.set', { tool: 'measure' });
     await clickAtom();
