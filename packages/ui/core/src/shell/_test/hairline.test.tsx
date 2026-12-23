@@ -60,3 +60,19 @@ describe('the docked groups’ hairline', () => {
     }
   });
 });
+
+describe('right to left', () => {
+  it('the main area’s panes stay at the sides the model says: a row of them is laid left to right', () => {
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated', 'shell.module.css.ts'));
+    try {
+      const m = (mounted = mountDocked());
+      m.root.dir = 'rtl';
+      m.shell.move('outline', { kind: 'region', side: 'right' });
+      flush();
+      const row = m.root.querySelector('.msui-shell-region [data-dir="row"]:has([data-pane])')!;
+      expect(getComputedStyle(row).flexDirection).toBe('row-reverse');
+    } finally {
+      remove();
+    }
+  });
+});

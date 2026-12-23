@@ -60,14 +60,15 @@ export const WindowMargin = 16;
 
 /**
  * Where a new window opens (shell §2): beside `anchor` (a button's rectangle, relative to the area: to its left, its top
- * level with the anchor's, else below it), else cascaded from the area's top-left past the windows already there;
- * clamped into the area.
+ * level with the anchor's, else below it), else cascaded from the top-left of `within` (its free rectangle; default all
+ * of it) past the windows already there, inside it while it has the room; clamped into the area.
  */
 export function placeWindow(
   size: { width: number; height: number },
   area: { width: number; height: number },
   existing: readonly Rect[],
   anchor?: Rect,
+  within: Rect = { x: 0, y: 0, ...area },
 ): Rect {
   if (anchor) {
     const left = anchor.x - size.width - WindowMargin / 2;
@@ -75,16 +76,20 @@ export function placeWindow(
     const y = left >= 0 ? anchor.y : anchor.y + anchor.height + WindowMargin / 2;
     return clampRect({ x, y, ...size }, area);
   }
-  let x = WindowMargin;
-  let y = WindowMargin;
+  const right = within.x + within.width - size.width;
+  const bottom = within.y + within.height - size.height;
+  let x = within.x + WindowMargin;
+  let y = within.y + WindowMargin;
   for (let i = 0; i < 64 && existing.some((r) => Math.abs(r.x - x) < 4 && Math.abs(r.y - y) < 4); i++) {
     x += CascadeStep;
     y += CascadeStep;
-    if (x + size.width > area.width || y + size.height > area.height) {
-      x = WindowMargin + ((i + 1) % 4) * 8;
-      y = WindowMargin;
+    if (x > right || y > bottom) {
+      x = within.x + WindowMargin + ((i + 1) % 4) * 8;
+      y = within.y + WindowMargin;
     }
   }
+  x = Math.max(within.x, Math.min(x, right));
+  y = Math.max(within.y, Math.min(y, bottom));
   return clampRect({ x, y, ...size }, area);
 }
 

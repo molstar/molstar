@@ -98,16 +98,19 @@ const kept = (plugin: StructPlugin) => {
 
 type Places = Record<string, object>;
 
-/** A recorded store value as it is stored now: a window's rectangle, a pane's place and a band's size in `places`. */
+/**
+ * A recorded store value as it is stored now: a window's rectangle, a pane's place, a band's size and where it lay (the
+ * sequence's, open in each) in `places`.
+ */
 export function asNow(value: unknown): unknown {
   const { shell, panes, bands } = value as { shell: { places?: Places }; panes?: Places; bands?: Places };
   const { places: rects = {}, ...rest } = shell;
   const places = {
     ...Object.fromEntries(Object.entries(rects).map(([id, rect]) => [id, { floating: true, rect }])),
     ...panes,
-    ...Object.fromEntries(Object.entries(bands ?? {}).map(([id, size]) => [id, { size }])),
+    'core.top.sequence': { edge: 'top', at: 0, ...(bands && { size: bands['core.top.sequence'] }) },
   };
-  return { shell: Object.keys(places).length ? { ...rest, places } : rest };
+  return { shell: { ...rest, places } };
 }
 
 /** An opened layout without where its views were left: what shows. */

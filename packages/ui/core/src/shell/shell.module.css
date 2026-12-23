@@ -252,6 +252,12 @@
   }
 }
 
+/* The main area's sides are the page's, as every rectangle and band of it: a row of panes lies left to right in a
+   right-to-left page too (shell §2.1). */
+.region [data-dir="row"]:dir(rtl) {
+  flex-direction: row-reverse;
+}
+
 /* Panes side by side or stacked: a hairline between them, over what they show (a canvas runs to its pane's edge). */
 .region [data-dir] > .node + .node::before {
   content: "";

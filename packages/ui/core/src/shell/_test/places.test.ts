@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { freeCorner, findView, type Rect, validateLayout } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { standardParts } from '../standard-parts.js';
+import { MaxInstancePlaces } from '../view-places.js';
 
 // A view's place kept with the layout (shell §2, A place kept) and the free corner a new window takes.
 
@@ -141,7 +142,7 @@ describe('where a view was left', () => {
     const s = strip(shellOf());
     s.bands.setSize('strip', 70);
     const stored = through(s.save());
-    expect(stored.places).toEqual({ strip: { size: 70 } });
+    expect(stored.places).toEqual({ strip: { edge: 'top', at: 0, size: 70 } });
     s.close('strip');
     expect(findView(s.layout.value, 'strip')).toBeUndefined();
     s.show('strip');
@@ -151,9 +152,97 @@ describe('where a view was left', () => {
     expect(size(strip(t))).toBe(70);
     t.bands.fit('strip');
     t.close('strip');
-    expect('places' in t.save()).toBe(false);
+    expect(t.save().places).toEqual({ strip: { edge: 'top', at: 0 } });
     t.show('strip');
     expect(size(t)).toBeUndefined();
+  });
+
+  it('an on-demand band comes back at its edge, in its mode, in its order, however they closed', () => {
+    const refs = ['a', 'b', 'c'];
+    const three = () => {
+      const s = shellOf();
+      s.registerViews(refs.map((id) => def(id, { home: 'band', onDemand: true })));
+      return s;
+    };
+    const order = (s: ShellModel) => s.bands.list.map((b) => b.views[0]);
+    for (const closing of [refs, [...refs].reverse(), ['b', 'c', 'a']]) {
+      for (const opening of [refs, [...refs].reverse(), ['c', 'a', 'b']]) {
+        const s = three();
+        for (const ref of refs) s.show(ref);
+        for (const ref of closing) s.close(ref);
+        expect(order(s)).toEqual([]);
+        for (const ref of opening) s.show(ref);
+        expect(order(s)).toEqual(refs);
+      }
+    }
+    const s = three();
+    s.show('a');
+    s.show('b');
+    s.place('a', 'band', 'bottom');
+    s.bands.setMode('a', 'push');
+    s.close('a');
+    const t = three();
+    t.restore(through(s.save()));
+    for (const x of [s, t]) {
+      x.show('a');
+      expect(x.bands.of('a')).toMatchObject({ edge: 'bottom', mode: 'push' });
+    }
+    // an edge the view takes no more: its home's
+    const u = shellOf();
+    u.registerViews([def('a', { home: 'band', onDemand: true, placements: { edges: ['left'] } })]);
+    u.restore(through(s.save()));
+    u.close('a');
+    u.restore({ ...through(u.save()), places: { a: { edge: 'bottom', at: 0, size: 50 } } });
+    u.show('a');
+    expect(u.bands.of('a')).toMatchObject({ edge: 'left' });
+    expect(u.bands.of('a')?.size).toBeUndefined();
+  });
+
+  it('a named layout keeps the places it says nothing of; its own win', () => {
+    const named = { ...through(shellOf().save()), places: { form: { rect: moved } } };
+    const s = shellOf({ layouts: [{ id: 'one', label: 'One', layout: named }] });
+    s.float('plot');
+    s.setWindowRect(findView(s.layout.value, 'plot')!.group.id, moved);
+    s.close('plot');
+    s.float('form');
+    s.close('form');
+    s.applyLayout('one', { by: 'person' });
+    expect(s.save().places).toEqual({ plot: { floating: true, rect: moved }, form: { rect: moved } });
+  });
+
+  it('an undo gives back only the places its step changed', () => {
+    const s = shellOf({ moves: 'all' });
+    const person = { by: 'person' } as const;
+    s.float('form', undefined, person);
+    s.close('form', person);
+    const form = s.save().places!.form;
+    // a step of the person's that remembers nothing, then the app's own close of a window
+    s.fold('right', person);
+    s.float('plot');
+    s.close('plot');
+    expect(s.undoLayout()).toBe(true);
+    expect(Object.keys(s.save().places!).sort()).toEqual(['form', 'plot']);
+    expect(s.save().places!.form).toEqual(form);
+    // the close, then the float that first remembered it
+    s.undoLayout();
+    s.undoLayout();
+    expect(Object.keys(s.save().places!)).toEqual(['plot']);
+  });
+
+  it('keeps the places of the last instances only', () => {
+    const s = shellOf();
+    s.registerViews([def('note', { instances: 'many', home: 'float' })]);
+    s.float('plot');
+    s.close('plot');
+    for (let i = 0; i < MaxInstancePlaces + 8; i++) {
+      s.show('note', { key: String(i) });
+      s.close(`note#${i}`);
+    }
+    const kept = Object.keys(s.save().places!);
+    expect(kept.length).toBe(MaxInstancePlaces + 1);
+    expect(kept).toContain('plot');
+    expect(kept).toContain(`note#${MaxInstancePlaces + 7}`);
+    expect(kept).not.toContain('note#0');
   });
 
   it('a reset forgets it, its undo brings it back', () => {
@@ -240,6 +329,17 @@ describe('a new window without a kept place', () => {
     s.show('track');
     s.float('plot');
     expect(rectOf(s, 'plot')).toMatchObject({ x: 16, y: 116 });
+  });
+
+  it('with every corner taken it cascades inside the free rectangle, below the bands', () => {
+    const all = ['top-right', 'top-left', 'bottom-left', 'bottom-right'] as const;
+    const s = shellOf({ windowCorners: { occupied: () => all, inset: 16 } });
+    s.registerViews([def('track', { home: 'band', band: { mode: 'push' }, region: { size: 60 } })]);
+    s.show('track');
+    s.float('plot');
+    s.float('form');
+    expect(rectOf(s, 'plot')).toMatchObject({ x: 16, y: 76 });
+    expect(rectOf(s, 'form')).toMatchObject({ x: 40, y: 100 });
   });
 
   it('keeps the cascade without it, and a kept place wins', () => {

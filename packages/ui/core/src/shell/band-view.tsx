@@ -142,7 +142,7 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
   // its corner of the content's share (the content's own edge, past the bands), `--msui-stage-edge` (8) in: computed
   // from the model (never measured), followed only while it shows (a layout write with nothing folded reads nothing);
   // further in past an open band's own buttons
-  watch([shown, shell.layout, shell.bands.geometry, shell.area], () => {
+  watch([shown, shell.layout, shell.bands.geometry, shell.paneRects, shell.area], () => {
     if (!shown.value) return;
     const f = shell.contentRect.value;
     const a = shell.area.value;
@@ -151,7 +151,7 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
     const top = corner.startsWith('top');
     const left = corner.endsWith('left');
     // past an open band's fold and menu, neither over the other
-    const s = stackShift(shell, shell.bands.geometry.value.boxes, corner);
+    const s = stackShift(shell, corner);
     const inX = Edge + s.x;
     const inY = Edge + s.y;
     setStyle(el, 'top', top ? `${f.y + inY}px` : '');
@@ -408,7 +408,7 @@ function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: MenuAt
 
 /**
  * A band's little chrome (shell §2.1, Bands): no header and no title; at its end, past its inner edge (over none of its
- * content; in room of its own at the band's end where another band lies there: `chromeInside`), its fold and, when its
+ * content; in room of its own at the band's end where another band or a pane's header lies there: `chromeInside`), its fold and, when its
  * menu has rows, its menu (⋯), their tips naming the band; shown while the pointer is over the band or on its way to
  * them (`hoverOrFocus`), or the focus in it (`data-shown`; the keys reach them in the tab order).
  */
@@ -424,9 +424,8 @@ function BandEnd(props: {
   const edge = derive(box, (b) => b?.edge ?? 'top');
   // ⋯ only while its menu has rows (Fold is the button beside it, never in the menu)
   const hasMenu = derive([shell.layout, shell.views, shell.absent], () => bandMenu(shell, ref).length > 0);
-  // past its inner edge, or in room of its own at the band's end where another band lies there
-  const end = shell.view(ref)?.band?.end ?? 0;
-  const inside = derive([box, shell.bands.geometry], (b, g) => !!b && chromeInside(g.boxes, b, end));
+  // past its inner edge, or in room of its own at the band's end where another band or a pane's header lies there
+  const inside = derive([box, shell.bands.geometry, shell.paneRects], (b) => !!b && chromeInside(shell, b));
   const el = (
     <div class={classes.end} data-band-end="" data-inside={inside}>
       <span

@@ -15,7 +15,6 @@ import {
   type WindowNode,
 } from './layout-types.js';
 import { clean, normalize } from './layout-normalize.js';
-import { placeOf } from './view-places.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Stored layouts
@@ -59,12 +58,18 @@ function validPlaces(v: unknown): Record<string, KeptPlace> | undefined {
     if (!isObject(p)) continue;
     const r = isObject(p.rect) ? p.rect : p;
     const { x, y, width, height } = r;
-    const place = placeOf(
-      typeof p.floating === 'boolean' ? p.floating : undefined,
-      isNumber(x) && isNumber(y) && isNumber(width) && isNumber(height) ? { x, y, width, height } : undefined,
-      isNumber(p.size) ? p.size : undefined,
-    );
-    if (place) out[ref] = place;
+    const whole = isNumber(x) && isNumber(y) && isNumber(width) && isNumber(height);
+    const place: KeptPlace = clean({
+      floating: typeof p.floating === 'boolean' ? p.floating : undefined,
+      rect: whole ? { x, y, width, height } : undefined,
+      size: isNumber(p.size) ? p.size : undefined,
+      ...(Edges.includes(p.edge) && {
+        edge: p.edge as KeptPlace['edge'],
+        mode: p.mode === 'over' || p.mode === 'push' ? p.mode : undefined,
+        at: isNumber(p.at) ? p.at : undefined,
+      }),
+    });
+    if (Object.keys(place).length) out[ref] = place;
   }
   return Object.keys(out).length ? out : undefined;
 }

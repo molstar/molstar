@@ -250,6 +250,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
+.msui-shell-region [data-dir="row"]:dir(rtl) {
+  flex-direction: row-reverse;
+}
+
 .msui-shell-region [data-dir] > .msui-shell-node + .msui-shell-node:before {
   content: "";
   z-index: 2;

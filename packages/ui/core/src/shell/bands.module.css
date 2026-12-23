@@ -95,6 +95,11 @@
     color: var(--msui-text-muted);
   }
 
+  /* 24 px to press, the icon a small control's */
+  & > :last-child button.msui-button-button {
+    --msui-button-icon: var(--msui-icon-sm);
+  }
+
   & > [data-band-controls],
   & > :last-child {
     display: flex;
@@ -124,7 +129,6 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--msui-space-1);
   max-width: 100%;
   opacity: 0;
   pointer-events: none;
@@ -138,6 +142,8 @@
 
   /* no box of its own: each button its own see-through ground, as wide as its icon, the content showing past it */
   & button {
+    --msui-button-icon: var(--msui-icon-sm);
+
     background: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 60%, transparent);
   }
 

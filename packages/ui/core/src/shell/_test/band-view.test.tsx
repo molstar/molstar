@@ -101,6 +101,16 @@ describe('bands drawn', () => {
     expect(buttons('[data-band-header]')).toBe(3);
     expect(buttons('[data-msui-view="plot"] > header')).toBeGreaterThan(0);
     expect(m.root.querySelectorAll('button.msui-button-small, button.msui-button-tiny')).toHaveLength(0);
+    // the icon keeps a small control's size
+    const sheets = ['bands', 'view'].map((n) =>
+      applyGeneratedSheet(path.resolve(import.meta.dirname, '..', `_generated/${n}.module.css.ts`)),
+    );
+    try {
+      for (const b of m.root.querySelectorAll('[data-band-end] button, [data-band-header] button, header button'))
+        expect(getComputedStyle(b).getPropertyValue('--msui-button-icon')).toBe('var(--msui-icon-sm)');
+    } finally {
+      for (const remove of sheets) remove();
+    }
   });
 
   it('bare: no padding around its view', () => {
@@ -406,6 +416,36 @@ describe('little chrome', () => {
     } finally {
       remove();
     }
+  });
+
+  it('keeps that room where a pane’s header lies past it: a pushing band over a pane beside the content', () => {
+    m = mountShell(
+      [
+        probeView('track', { region: { size: 60 }, moves: true, band: { mode: 'push' } }),
+        probeView('plot', { region: { size: 200 }, moves: true }),
+        probeView('stage', { canvas: true, region: { size: 200 }, moves: true }),
+      ],
+      { moves: 'all' },
+    );
+    const { shell } = m;
+    shell.setArea(800, 400);
+    shell.place('track', 'band', 'top');
+    flush();
+    const inside = () => end(m!, 'track').hasAttribute('data-inside');
+    expect(inside()).toBe(false);
+    shell.place('plot', 'beside', 'right');
+    flush();
+    expect(inside()).toBe(true);
+    // over the content alone, no pane is under them
+    shell.bands.setMode('track', 'over');
+    flush();
+    expect(inside()).toBe(false);
+    shell.bands.setMode('track', 'push');
+    shell.close('plot');
+    // a canvas alone in its pane has no header
+    shell.place('stage', 'beside', 'right');
+    flush();
+    expect(inside()).toBe(false);
   });
 
   it('waits only for a pointer that left by its inner edge near them and comes nearer; not for one that goes elsewhere', () => {

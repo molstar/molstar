@@ -30,7 +30,7 @@ import type { HeldClaims, Holds } from './holds.js';
 import type { RegionSizing } from './region-sizing.js';
 import type { LayoutWrite } from './shell-moves.js';
 import { type PlacementHost, placeMissing } from './view-placement.js';
-import { remembered } from './view-places.js';
+import { remembered, withPlaces } from './view-places.js';
 import { isLayerHome, isShownHome, type NamedLayout, type ShellViewDef } from './shell-types.js';
 
 /** What the layout's store reads of the model and does to it. */
@@ -159,7 +159,8 @@ export class LayoutStore {
     const l = validateLayout(this.layouts.find((x) => x.id === id)?.layout);
     if (!l) return { refused: 'nowhere' };
     const back = this.#chosen();
-    this.apply(l);
+    // its own places win, the others stay (only a reset forgets them)
+    this.apply(withPlaces(l, { ...back.was.places, ...l.places }));
     this.#current = id;
     return this.#unchanged(back, rules);
   }

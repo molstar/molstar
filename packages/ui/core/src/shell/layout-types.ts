@@ -126,6 +126,10 @@ export interface KeptPlace {
   readonly rect?: Rect;
   /** The size kept of the band it left (px across its edge); none: it fitted its content. */
   readonly size?: number;
+  /** The edge that band lay at, its mode, its place among the bands there (those left there counted). */
+  readonly edge?: Side;
+  readonly mode?: BandMode;
+  readonly at?: number;
 }
 
 /** The right group's id: the default home of a view. */
@@ -183,7 +187,14 @@ export type DockTarget =
   /** A window at `rect` (relative to the main area). */
   | { readonly kind: 'float'; readonly rect: Rect }
   /** A band along `edge` of the content (shell §2.1, Bands), last in that edge's stack; `size` the size it keeps. */
-  | { readonly kind: 'band'; readonly edge: Side; readonly size?: number };
+  | {
+      readonly kind: 'band';
+      readonly edge: Side;
+      readonly size?: number;
+      readonly mode?: BandMode;
+      /** Its place among the bands there (default the last). */
+      readonly index?: number;
+    };
 
 /** A group split below another (Split below, px). */
 export const DefaultSplitSize = 240;

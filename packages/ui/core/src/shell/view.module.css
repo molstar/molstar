@@ -72,9 +72,16 @@
   gap: var(--msui-space-1);
 }
 
+/* 24 px to press, its icon a small control's; half a unit of it in the gaps, so the icons stand as small buttons' do. */
 .headerButton {
   display: inline-flex;
   flex: none;
+  margin-inline: calc(-0.5 * var(--msui-unit));
+}
+
+.header button.headerButton,
+.header .headerButton > button {
+  --msui-button-icon: var(--msui-icon-sm);
 }
 
 /* The body: one scroll (styles §8.4). Its content pads the view's padding at the sides and the bottom (so a section's

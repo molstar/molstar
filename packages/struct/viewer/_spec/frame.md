@@ -130,13 +130,13 @@ are `config.<area>.<item>` (plugin › Configuration).
   toolbar button is pressed while its id is in it). `view.open` opens one where the person left it (the shell's: ui
   shell §2, A place kept; floating stays floating), else at `stagePane.open` (its `home`: the panel or a window);
   `view.pop-out` floats it at its last box, else in the canvas's first free corner below the bands over it, one the
-  legends or another window show in taken (the shell's `windowCorners`), `stagePane.floating` (420 × 480, 12 px in),
-  drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
-  shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out (docked; its ✕ goes back to the
-  panel it was opened over), Dock (floating). One open pane shows its title only; two or more their names over the body
-  as a `Segmented` while they fit, else a Plot select (ui's styles §5, `segmentedFits`; never a second tab strip),
-  switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
-  `view.reset-layout` forgets every kept place.
+  legends or another window show in taken (the shell's `windowCorners`; all taken: cascaded below the bands),
+  `stagePane.floating` (420 × 480, 12 px in), drawn over every stage chrome (the shell's windows are over its region's
+  dividers: a band's never crosses a pane, ui shell §3.4); `view.dock` puts it back; `view.close` closes it. The title
+  bar: Pop out (docked; its ✕ goes back to the panel it was opened over), Dock (floating). One open pane shows its title
+  only; two or more their names over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5,
+  `segmentedFits`; never a second tab strip), switching keeps the others open, the list emptied when none shows. Not a
+  pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
   shown before it opens (the shell's giving way, ui shell §2 Visible flags; EC-209); its place in a kept layout stays
   (EC-202).

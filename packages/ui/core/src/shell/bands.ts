@@ -18,6 +18,7 @@ import {
   type BandNode,
   bandsOf,
   DefaultBandSize,
+  findView,
   MinBandSize,
   type Rect,
   type ShellLayout,
@@ -33,7 +34,8 @@ import { contentRectOf, NoFreeInsets, regionInsets, sameInsets } from './free-re
 import { insetRect, NoInsets, type PartInsets } from './part-insets.js';
 import type { ShellModel } from './shell-model.js';
 import type { PartHost, PartModel } from './shell-part.js';
-import { bandEdge } from './view-placement.js';
+import { bandEdges } from './view-placement.js';
+import { bandPlace } from './view-places.js';
 import {
   type ActOptions,
   type BandOptions,
@@ -63,8 +65,11 @@ export interface BandBox {
 /** A band's header line (px; shell §2.1, A band's header): its folded form too. */
 export const BandHeaderSize = 28;
 
-/** What a band's fold and menu take at most (px): two 20 px buttons and their gap along the band, one across. */
-const Chrome = { along: 52, across: 24 };
+/** What a band's fold and menu take at most (px): two 24 px buttons along the band, one across. */
+const Chrome = { along: 48, across: 24 };
+
+/** A pane's header (px, `--msui-header`). */
+const PaneHeader = 32;
 
 /** The corner of the content a band's fold and menu lie at, past its inner edge at its end (right across, bottom upright). */
 const ChromeCorner: Record<Side, ContentCorner> = {
@@ -75,33 +80,36 @@ const ChromeCorner: Record<Side, ContentCorner> = {
 };
 
 /**
- * Whether a band's fold and menu keep room at its own end (shell §2.1, Little chrome): past its inner edge there (`end` px
- * from its end) lies another band, whose content they would cover.
+ * Whether a band's fold and menu keep room at its own end (shell §2.1, Little chrome): past its inner edge there lies
+ * another band, whose content they would cover, or a pane's header (a pushing band's end may lie over any pane).
  */
-export function chromeInside(boxes: readonly BandBox[], b: BandBox, end: number): boolean {
+export function chromeInside(shell: ShellModel, b: BandBox): boolean {
   const { x, y, width, height } = b.rect;
+  const end = shell.view(b.ref)?.band?.end ?? 0;
   const upright = b.edge === 'left' || b.edge === 'right';
   const w = upright ? Chrome.across : Chrome.along;
   const h = upright ? Chrome.along : Chrome.across;
   const left = b.edge === 'left' ? x + width : b.edge === 'right' ? x - w : x + width - end - w;
   const top = b.edge === 'top' ? y + height : b.edge === 'bottom' ? y - h : y + height - end - h;
-  return boxes.some(
-    ({ ref, rect: r }) =>
-      ref !== b.ref && r.x < left + w && left < r.x + r.width && r.y < top + h && top < r.y + r.height,
-  );
+  const under = (r: Rect, tall = r.height) =>
+    r.x < left + w && left < r.x + r.width && r.y < top + h && top < r.y + Math.min(tall, r.height);
+  for (const o of shell.bands.geometry.value.boxes) if (o.ref !== b.ref && under(o.rect)) return true;
+  for (const [pane, r] of shell.paneRects.value) if (hasHeader(shell, pane) && under(r, PaneHeader)) return true;
+  return false;
+}
+
+/** Whether a pane has a header: not the content, nor a canvas alone in its pane (shell §2.1, Canvas views). */
+function hasHeader(shell: ShellModel, pane: 'content' | ViewRef): boolean {
+  if (pane === 'content') return false;
+  return !shell.view(pane)?.canvas || (findView(shell.layout.value, pane)?.group.views.length ?? 0) > 1;
 }
 
 /** How far the folded bands' stack lies further in from its corner (px): past the fold and menu of an open band there. */
-export function stackShift(
-  shell: ShellModel,
-  boxes: readonly BandBox[],
-  corner: ContentCorner,
-): { x: number; y: number } {
+export function stackShift(shell: ShellModel, corner: ContentCorner): { x: number; y: number } {
   let x = 0;
   let y = 0;
-  for (const b of boxes) {
-    const band = shell.view(b.ref)?.band;
-    if (band?.header || ChromeCorner[b.edge] !== corner || chromeInside(boxes, b, band?.end ?? 0)) continue;
+  for (const b of shell.bands.geometry.value.boxes) {
+    if (shell.view(b.ref)?.band?.header || ChromeCorner[b.edge] !== corner || chromeInside(shell, b)) continue;
     if (b.edge === 'left' || b.edge === 'right') x = Chrome.across;
     else y = Chrome.across;
   }
@@ -584,7 +592,7 @@ export function bandsModel(host: PartHost): BandsModel {
     insets: api.geometry,
     homes: {
       band: {
-        place: (l, ref, def) => moveView(l, ref, { kind: 'band', edge: bandEdge(def), size: l.places?.[ref]?.size }),
+        place: (l, ref, def) => moveView(l, ref, { kind: 'band', ...bandPlace(l, ref, bandEdges(def)) }),
       },
     },
     collectFolds: (fn) => cap.collectFolds(fn),

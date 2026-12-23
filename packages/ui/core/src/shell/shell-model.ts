@@ -226,7 +226,7 @@ export class ShellModel {
    * A new value only when an edge moves (a change of the stage's chrome moves none of them).
    */
   readonly stageInsets: ReadonlyState<ContentInsets>;
-  /** The region's box (`FreeRect.frame`): a grid is even over it. */
+  /** The region's box (`FreeRect.frame`): its panes are kept within it, a grid is even over it. */
   readonly #frame: ReadonlyState<Rect>;
   readonly #stageChrome = new State<ContentChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
 
@@ -286,7 +286,7 @@ export class ShellModel {
       personAct: () => (this.#acts?.inStep ?? false) && !this.#holding,
       desktop: () => this.#chrome.modeState.value === 'desktop',
       unmaximize: () => this.#maximized.set(undefined),
-      gridArea: () => this.#frame.value,
+      frame: () => this.#frame,
     });
     this.#panes = new PaneState({
       layout: this.#layout,
@@ -664,6 +664,7 @@ export class ShellModel {
         this.#viewState.forget(ref);
       }
     });
+    this.#sizing.follow(next);
   }
 
   /** The layout as a value to keep (shell §2, Persistence; `LayoutStore.save`): the app stores it. */

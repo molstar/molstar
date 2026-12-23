@@ -71,6 +71,65 @@ describe('the panes’ rectangles', () => {
     expect([...s.paneRects.value.keys()]).toEqual(['content']);
   });
 
+  it('a pushing band takes the panes’ room as a smaller area does: the content keeps its least, given back as it goes', () => {
+    const s = shell();
+    s.setArea(1000, 800);
+    s.registerViews([view('tall', { home: 'band', band: { mode: 'push' }, region: { size: 500 } })]);
+    s.split('plot', 'bottom', 'content', 560);
+    expect(rects(s).plot).toEqual({ x: 0, y: 240, width: 1000, height: 560 });
+    s.show('tall');
+    const { content, plot } = rects(s);
+    expect(content.y).toBe(320);
+    expect(content.height).toBeGreaterThanOrEqual(200);
+    expect(plot.y + plot.height).toBe(800);
+    // a drag, a move and a restore keep it so
+    s.resize(s.paneNode('plot')!, 700);
+    expect(rects(s).content.height).toBeGreaterThanOrEqual(200);
+    const saved = s.save();
+    s.resize(s.paneNode('plot')!, 100);
+    s.restore(saved);
+    expect(rects(s).plot.y + rects(s).plot.height).toBe(800);
+    expect(rects(s).content.height).toBeGreaterThanOrEqual(200);
+  });
+
+  it('a band and a pane restored together, or shown in one act, fit; what the band took comes back', () => {
+    const tall = [view('tall', { home: 'band', band: { mode: 'push' }, region: { size: 500 } })];
+    const made = () => {
+      const s = shell();
+      s.setArea(1000, 800);
+      s.registerViews(tall);
+      return s;
+    };
+    const a = made();
+    a.act({ by: 'app' }, () => {
+      a.split('plot', 'bottom', 'content', 560);
+      a.show('tall');
+      a.show('files');
+      a.setActivePane('plot');
+    });
+    const b = made();
+    b.restore(a.save());
+    for (const s of [a, b]) {
+      expect(rects(s).content.height).toBeGreaterThanOrEqual(200);
+      expect(rects(s).plot.y + rects(s).plot.height).toBe(800);
+      s.bands.fold('tall', true);
+      expect(rects(s).plot.height).toBe(560);
+    }
+  });
+
+  it('what a pushing band took of a pane comes back with its room, and is saved', () => {
+    const s = shell();
+    s.setArea(1000, 800);
+    s.registerViews([view('tall', { home: 'band', band: { mode: 'push' }, region: { size: 500 } })]);
+    s.split('plot', 'bottom', 'content', 560);
+    const node = s.paneNode('plot')!;
+    s.show('tall');
+    expect(JSON.stringify(s.save())).toContain('"size":560');
+    s.bands.fold('tall', true);
+    expect(s.paneNode('plot')).toBe(node);
+    expect(rects(s).plot.height).toBe(560);
+  });
+
   it('live, one change a move; a write that moves no pane keeps the map', () => {
     const s = shell();
     s.split('plot', 'right', 'content', 300);

@@ -63,7 +63,7 @@ export function fitWindows(
 
 /**
  * A new window's rectangle (shell §2, window geometry): the one it was left at (`places`), else beside `anchorRect`, else
- * at a free corner of the free rectangle when the app says what is taken (`corners`), else cascaded; embedded at 0.8 of its size; at least its `minSize` (`fitWindows` keeps it so).
+ * at a free corner of the free rectangle when the app says what is taken (`corners`), else cascaded in it; embedded at 0.8 of its size; at least its `minSize` (`fitWindows` keeps it so).
  */
 export function newWindowRect(
   host: WindowHost,
@@ -95,7 +95,7 @@ export function newWindowRect(
     });
     if (free) return free;
   }
-  return placeWindow(scaled, area, existing, anchorRect);
+  return placeWindow(scaled, area, existing, anchorRect, host.free);
 }
 
 /** The windows' model as the shell has it (`windowsModel`). */
