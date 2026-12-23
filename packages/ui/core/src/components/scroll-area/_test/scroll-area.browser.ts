@@ -8,7 +8,7 @@
 // over text, wherever it is, in either direction, and code in a page leaves the wheel to the page. The page is
 // `scroll-area.fixture.tsx`.
 
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FixturePage, openFixture } from '../../../_test/browser-page.js';
 import type { Scrolled } from './scroll-area.fixture.js';
 
@@ -113,3 +113,70 @@ it.each(['menu', 'popover', 'menu popover'] as const)(
     expect(hit).toEqual({ corner: false, inside: true });
   },
 );
+
+describe.each(['ltr', 'rtl'] as const)('its thumbs, %s', (dir) => {
+  /** How far the content is scrolled from its start, and where the thumb is on its track from there (0 to 1). */
+  const read = (way: 'horizontal' | 'vertical') =>
+    fixture.page.evaluate(
+      ([way, dir]) => {
+        const track = document.querySelector(`#wide [data-orientation="${way}"]`)!;
+        const view = track.parentElement!.firstElementChild!;
+        const t = track.getBoundingClientRect();
+        const b = track.firstElementChild!.getBoundingClientRect();
+        const x = way === 'horizontal';
+        const sign = x && dir === 'rtl' ? -1 : 1;
+        return {
+          scrolled: x
+            ? (sign * view.scrollLeft) / (view.scrollWidth - view.clientWidth)
+            : view.scrollTop / (view.scrollHeight - view.clientHeight),
+          thumb: x
+            ? (sign > 0 ? b.left - t.left : t.right - b.right) / (t.width - b.width)
+            : (b.top - t.top) / (t.height - b.height),
+          sign,
+          track: { left: t.left, right: t.right, top: t.top, bottom: t.bottom },
+          at: { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width },
+        };
+      },
+      [way, dir] as const,
+    );
+  const near = (a: number, b: number) => expect(Math.abs(a - b), `${a} is not ${b}`).toBeLessThan(0.05);
+
+  it.each(['horizontal', 'vertical'] as const)(
+    '%s: it follows the scroll, a drag and a press on the track',
+    async (way) => {
+      await show('wide', dir);
+      const { page } = fixture;
+      near((await read(way)).thumb, 0);
+      await page.evaluate(
+        ([dir]) =>
+          document
+            .querySelector('#wide [data-orientation]')!
+            .parentElement!.firstElementChild!.scrollTo(dir === 'rtl' ? -300 : 300, 170),
+        [dir] as const,
+      );
+      await settled();
+      let r = await read(way);
+      near(r.scrolled, 0.5);
+      near(r.thumb, 0.5);
+      // dragged on towards the end, and past it
+      const x = way === 'horizontal';
+      await page.mouse.move(r.at.x, r.at.y);
+      await page.mouse.down();
+      await page.mouse.move(r.at.x + (x ? r.sign * 20 : 0), r.at.y + (x ? 0 : 8), { steps: 4 });
+      await settled();
+      r = await read(way);
+      expect(r.scrolled).toBeGreaterThan(0.55);
+      near(r.scrolled, r.thumb);
+      await page.mouse.move(r.at.x + (x ? r.sign * 300 : 0), r.at.y + (x ? 0 : 300), { steps: 4 });
+      await settled();
+      near((await read(way)).scrolled, 1);
+      await page.mouse.up();
+      // a press near the start of the track jumps there
+      r = await read(way);
+      const start = x ? (r.sign > 0 ? r.track.left + 3 : r.track.right - 3) : r.track.top + 3;
+      await page.mouse.click(x ? start : r.at.x, x ? r.at.y : start);
+      await settled();
+      near((await read(way)).scrolled, 0);
+    },
+  );
+});

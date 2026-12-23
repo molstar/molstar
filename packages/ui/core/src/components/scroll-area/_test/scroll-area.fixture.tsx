@@ -17,6 +17,7 @@ import { openMenu } from '../../context-menu/context-menu.js';
 import { Legend } from '../../legend/legend.js';
 import { Markdown } from '../../markdown/markdown.js';
 import { Popover } from '../../popover/popover.js';
+import { ScrollArea } from '../scroll-area.js';
 import { MenuPopover } from '../../select/select.js';
 
 adoptStyles(document);
@@ -59,6 +60,13 @@ const Views = {
         selected={new State<string | undefined>(undefined)}
         select={() => {}}
       />
+    </div>
+  ),
+  wide: () => (
+    <div id="wide" style="width: 200px; height: 60px; display: grid">
+      <ScrollArea axis="both">
+        <div style="width: 800px; height: 400px">wide</div>
+      </ScrollArea>
     </div>
   ),
   text: () => (

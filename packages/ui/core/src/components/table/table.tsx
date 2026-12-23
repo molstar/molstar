@@ -28,6 +28,7 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
+import { inlineSign } from '../../dom/inline-scroll.js';
 import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { type MenuItem, openMenu } from '../context-menu/context-menu.js';
@@ -189,7 +190,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     grid.style.setProperty(name, was);
     setWidth(i, fitWidth(cols[i], measured));
   };
-  const rtl = () => typeof getComputedStyle === 'function' && getComputedStyle(grid).direction === 'rtl';
+  const rtl = () => inlineSign(grid) < 0;
 
   // --- The cursor and the one Tab stop ---
   let cursor: At<K> | undefined;
@@ -272,8 +273,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     const view = viewport.clientWidth;
     let start = cell.offsetLeft;
     let end = start + cell.offsetWidth;
-    // right to left, `scrollLeft` is 0 at the right edge and negative leftward: measured from the right edge
-    const sign = rtl() ? -1 : 1;
+    const sign = inlineSign(grid);
     if (sign < 0) [start, end] = [grid.offsetWidth - end, grid.offsetWidth - start];
     const at = sign * viewport.scrollLeft;
     if (start < at) viewport.scrollLeft = sign * start;
@@ -530,7 +530,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
         if (e.button !== 0) return undefined;
         e.preventDefault();
         e.stopPropagation();
-        return { x: e.clientX, w: widthOf(i), dir: rtl() ? -1 : 1, before: widths.value };
+        return { x: e.clientX, w: widthOf(i), dir: inlineSign(grid), before: widths.value };
       },
       move: (e, s) => {
         pending = s.w + s.dir * (e.clientX - s.x);

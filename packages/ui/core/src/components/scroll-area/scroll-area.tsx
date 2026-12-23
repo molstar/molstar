@@ -9,6 +9,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ElementProps } from '../../dom/index.js';
 import { drag, observeResize, on, onCleanup, watch } from '../../dom/index.js';
+import { inlineSign } from '../../dom/inline-scroll.js';
 import { classes } from './_generated/scroll-area.module.css.js';
 
 /** The thumb never gets smaller than this (px). */
@@ -84,7 +85,7 @@ export function ScrollArea(props: ScrollAreaProps) {
     // a bar across the way it scrolls now (`axis` turned) overflows by nothing
     const axis = axisNow();
     if (bars.y) layoutBar(bars.y, viewport.clientHeight, axis === 'x' ? 0 : viewport.scrollHeight, viewport.scrollTop);
-    if (bars.x) layoutBar(bars.x, viewport.clientWidth, axis === 'y' ? 0 : viewport.scrollWidth, viewport.scrollLeft);
+    if (bars.x) layoutBar(bars.x, viewport.clientWidth, axis === 'y' ? 0 : viewport.scrollWidth, scrollOf(bars.x));
   };
   const layoutBar = (bar: Bar, visible: number, total: number, position: number) => {
     const overflows = total - visible > 1;
@@ -93,6 +94,11 @@ export function ScrollArea(props: ScrollAreaProps) {
       root.toggleAttribute(bar.axis === 'y' ? 'data-overflow-y' : 'data-overflow-x', overflows);
     }
     if (!overflows) return;
+    const sign = bar.axis === 'x' ? inlineSign(viewport) : 1;
+    if (sign !== bar.sign) {
+      bar.sign = sign;
+      bar.offset = -1;
+    }
     const track = bar.axis === 'y' ? bar.track.clientHeight : bar.track.clientWidth;
     const size = Math.max(MinThumb, Math.round((track * visible) / total));
     if (size !== bar.size) {
@@ -105,7 +111,7 @@ export function ScrollArea(props: ScrollAreaProps) {
     const offset = Math.round((bar.travel * Math.min(Math.max(position, 0), bar.range)) / bar.range);
     if (offset !== bar.offset) {
       bar.offset = offset;
-      bar.thumb.style.transform = bar.axis === 'y' ? `translateY(${offset}px)` : `translateX(${offset}px)`;
+      bar.thumb.style.transform = bar.axis === 'y' ? `translateY(${offset}px)` : `translateX(${sign * offset}px)`;
     }
   };
 
@@ -124,10 +130,11 @@ export function ScrollArea(props: ScrollAreaProps) {
 
   const scrollTo = (bar: Bar, value: number) => {
     if (bar.axis === 'y') viewport.scrollTop = value;
-    else viewport.scrollLeft = value;
+    else viewport.scrollLeft = inlineSign(viewport) * value;
   };
-  const scrollOf = (bar: Bar) => (bar.axis === 'y' ? viewport.scrollTop : viewport.scrollLeft);
-  const along = (bar: Bar, e: PointerEvent) => (bar.axis === 'y' ? e.clientY : e.clientX);
+  const scrollOf = (bar: Bar) => (bar.axis === 'y' ? viewport.scrollTop : inlineSign(viewport) * viewport.scrollLeft);
+  // from the start of the way it scrolls: from the right, right to left
+  const along = (bar: Bar, e: PointerEvent) => (bar.axis === 'y' ? e.clientY : bar.sign * e.clientX);
 
   // A press on the thumb drags it; on the track it jumps there (the thumb centred on the pointer) and drags on. The
   // drag's listeners are attached once (`drag`, dom/scoped.ts: every end path ends it), acting while a drag is on.
@@ -138,7 +145,7 @@ export function ScrollArea(props: ScrollAreaProps) {
         e.preventDefault();
         if (e.target !== bar.thumb && bar.travel > 0) {
           const r = bar.track.getBoundingClientRect();
-          const at = along(bar, e) - (bar.axis === 'y' ? r.top : r.left) - bar.size / 2;
+          const at = along(bar, e) - (bar.axis === 'y' ? r.top : bar.sign > 0 ? r.left : -r.right) - bar.size / 2;
           scrollTo(bar, (Math.min(Math.max(at, 0), bar.travel) / bar.travel) * bar.range);
         }
         bar.track.setAttribute('data-dragging', '');
@@ -163,7 +170,17 @@ export function ScrollArea(props: ScrollAreaProps) {
         {thumb}
       </div>
     ) as HTMLDivElement;
-    const bar: Bar = { axis: which, track, thumb, overflows: false, size: -1, offset: -1, travel: 0, range: 0 };
+    const bar: Bar = {
+      axis: which,
+      track,
+      thumb,
+      overflows: false,
+      size: -1,
+      offset: -1,
+      travel: 0,
+      range: 0,
+      sign: 1,
+    };
     dragBar(bar);
     bars[which] = bar;
     return track;
@@ -223,4 +240,6 @@ interface Bar {
   offset: number;
   travel: number;
   range: number;
+  /** Which way the text runs across (`inlineSign`); 1 down. */
+  sign: 1 | -1;
 }
