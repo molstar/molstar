@@ -6,23 +6,23 @@ the empty mark) in the canvas's ink. Its sizes follow the foundations (`styles �
 An app with tools and their options puts them in the toolbar line over its content (§2, §3.2). Code comments cite this
 spec's sections (`stage §2`). The code is the truth for how.
 
-| File                        | What                                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `canvas-ink.ts`             | `luminance`, `themeForColor`, `inkIn`, `inkForColor`: the chrome's theme by color (§2)                              |
-| `stage-model.ts`            | `StageModel` (§1)                                                                                                   |
-| `stage.tsx`                 | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                          |
-| `toolbar.tsx`               | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                                   |
-| `toolbar-line.tsx`          | `ToolbarLine`: the toolbar line's view (§3.2)                                                                       |
-| `toolbar-line-types.ts`     | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2)     |
-| `stage-canvas.ts`           | `stageCanvas`: the canvas box of the stage an element is in, to give the focus to (§2); `StageCanvas`: its selector |
-| `stage-tools.ts`            | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                                |
-| `toolbar-line-subject.tsx`  | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)                |
-| `toolbar-line-parts.ts`     | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)        |
-| `toolbar-line-model.ts`     | `lineFit`, `ToolbarLineModel`: the line's fit, DOM-free (§3.2)                                                      |
-| `stage-labels.ts`           | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                      |
-| `empty-stage.tsx`           | `EmptyStage` (§4)                                                                                                   |
-| `../styles/theme-change.ts` | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                      |
-| `_stories/placeholders.tsx` | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)         |
+| File                        | What                                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `canvas-ink.ts`             | `luminance`, `themeForColor`, `inkIn`, `inkForColor`: the chrome's theme by color (§2)                          |
+| `stage-model.ts`            | `StageModel` (§1)                                                                                               |
+| `stage.tsx`                 | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                      |
+| `toolbar.tsx`               | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                               |
+| `toolbar-line.tsx`          | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
+| `toolbar-line-types.ts`     | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
+| `stage-canvas.ts`           | `stageCanvas`: the canvas box of an element's stage, to focus (§2); `StageCanvas`: its selector                 |
+| `stage-tools.ts`            | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
+| `toolbar-line-subject.tsx`  | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
+| `toolbar-line-parts.ts`     | the line's parts: what a fit shows and hides, the focus handed on, the items' plan, `lineButtonWidth` (§3.2)    |
+| `toolbar-line-model.ts`     | `lineFit`, `ToolbarLineModel`: the line's fit, DOM-free (§3.2)                                                  |
+| `stage-labels.ts`           | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                                  |
+| `empty-stage.tsx`           | `EmptyStage` (§4)                                                                                               |
+| `../styles/theme-change.ts` | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                                  |
+| `_stories/placeholders.tsx` | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)     |
 
 ## 1. The model
 
