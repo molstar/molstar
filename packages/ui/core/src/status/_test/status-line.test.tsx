@@ -21,6 +21,7 @@ import { messageMs, StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
+import { hover } from '../../testing/gestures.js';
 
 // The status column's lines (status §2): a finished one goes on its own, held while hovered (a ring around its first
 // action counts it down, no bar); an error stays until its ✕; a task's pill is made once and follows its progress.
@@ -57,7 +58,7 @@ describe('StatusPill', () => {
     expect(host.querySelector('svg[class*="ring"]')).toBeNull();
     vi.advanceTimersByTime(600);
     const line = host.firstElementChild as HTMLElement;
-    line.dispatchEvent(new Event('pointerenter'));
+    hover(line);
     vi.advanceTimersByTime(2000);
     expect(dismissed).not.toHaveBeenCalled();
     line.dispatchEvent(new Event('pointerleave'));
@@ -65,6 +66,32 @@ describe('StatusPill', () => {
     expect(dismissed).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(dismissed).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes under a resting pointer: not held, until the pointer moves (input §1)', () => {
+    const at = { clientX: 20, clientY: 20 };
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    const pill = () => host.querySelector<HTMLElement>('[data-kind]')!;
+    const enter = () => {
+      pill().dispatchEvent(new PointerEvent('pointerover', { bubbles: true, ...at }));
+      pill().dispatchEvent(new PointerEvent('pointerenter', at));
+    };
+    hover(document.body, at);
+    status.post('Saved', 'success');
+    flush();
+    enter();
+    vi.advanceTimersByTime(3000);
+    flush();
+    expect(pill()).toBeNull();
+    hover(document.body, at);
+    status.post('Saved', 'success');
+    flush();
+    enter();
+    pill().dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 21, clientY: 20 }));
+    vi.advanceTimersByTime(10000);
+    flush();
+    expect(pill()).not.toBeNull();
   });
 
   it('is held while the focus is in it', () => {
@@ -143,7 +170,7 @@ describe('StatusLine', () => {
       const rect = ring.querySelector('rect')!;
       const playState = () => getComputedStyle(rect).getPropertyValue('animation-play-state');
       expect(playState()).not.toBe('paused');
-      pill.dispatchEvent(new Event('pointerenter'));
+      hover(pill);
       expect(pill.hasAttribute('data-held')).toBe(true);
       expect(playState()).toBe('paused');
       pill.dispatchEvent(new Event('pointerleave'));
@@ -153,7 +180,7 @@ describe('StatusLine', () => {
     removeSheet();
     // the toast's time held, then on from where it was
     vi.advanceTimersByTime(600);
-    line()!.dispatchEvent(new Event('pointerenter'));
+    hover(line()!);
     vi.advanceTimersByTime(3000);
     flush();
     expect(line()).not.toBeNull();
@@ -653,7 +680,7 @@ describe('a message cut on the line (status §2, styles §10)', () => {
     const text = host.querySelector('[data-kind] [data-tip-part]')!;
     Object.defineProperty(text, 'scrollWidth', { value: 300 });
     Object.defineProperty(text, 'clientWidth', { value: cut ? 100 : 300 });
-    text.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    hover(text);
     vi.advanceTimersByTime(1000);
     const tip = host.querySelector<HTMLElement>('[role="tooltip"]')!;
     return tip.hidden ? undefined : tip.textContent;
