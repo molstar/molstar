@@ -18,8 +18,8 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { gestureWords } from './gesture-words.js';
 
 export interface StatusBridgeOptions {
-  /** Opens the Log at its problems (a failure's Show). */
-  showLog?(): void;
+  /** Opens the Log at its problems (a failure's Show), its entry (`text`, its words) read whole. */
+  showLog?(text: string): void;
   readonly timers?: StatusTimers;
   /** The busy overlay shows once a task that holds the app has run this long (`viewerSpec.busy.showAfterMs`, 1,000 ms). */
   readonly busyAfterMs?: number;
@@ -167,7 +167,12 @@ export function statusBridge(
   };
   // its messages go into the plugin's one log (reporting: one log), as Messages (no source); a run's failure is the
   // runner's entry already (plugin › Reporting › Log), and a cancel logs nothing
-  const status = new StatusModel({ timers, log: plugin.models.log });
+  const status = new StatusModel({
+    timers,
+    log: plugin.models.log,
+    // a run shows once it lasted (ui's status §1, A task's wait), its parts with it
+    taskWaitMs: plugin.config.reporting.tasks.showAfterMs,
+  });
   const run = (id: string, args: object = {}) =>
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
@@ -257,7 +262,9 @@ export function statusBridge(
     }
     const actions = [
       ...(r.code === 'failed' ? [{ label: 'Retry', icon: 'refresh-cw' as const, run: () => run(e.id, e.args) }] : []),
-      ...(options.showLog ? [{ label: 'Show', icon: 'scroll-text' as const, run: () => options.showLog?.() }] : []),
+      ...(options.showLog
+        ? [{ label: 'Show', icon: 'scroll-text' as const, run: () => options.showLog?.(r.message) }]
+        : []),
     ];
     status.post(r.message, r.code === 'blocked' ? 'warning' : 'error', {
       ...(r.hint ? { detail: r.hint } : {}),
@@ -274,20 +281,14 @@ export function statusBridge(
     else if (o.kind === 'failed' && o.code && !o.open) status.post(o.message, 'error', { log: false });
   });
 
-  // Tasks: the roots running past the wait and their parts (a run's engine work, a host task's own), each with its
-  // progress and Cancel (the root's signal: plugin › Reporting › Tasks).
+  // Tasks: the roots and their parts (a run's engine work, a host task's own), each with its progress and Cancel (the
+  // root's signal: plugin › Reporting › Tasks); the status shows those past the wait.
   const tasks = plugin.models.tasks;
-  const showAfter = plugin.config.reporting.tasks.showAfterMs;
-  const seen = new Set<string>();
-  let timer: unknown;
   // the task on the busy overlay now (Busy, below): the overlay's, no longer the pill's
   const held = new State<string | undefined>(undefined);
   const mirror = () => {
     const list = tasks.list.value;
-    const live = new Set(list.map((t) => t.id));
-    for (const id of seen) if (!live.has(id)) seen.delete(id);
     const shown: StatusTask[] = [];
-    let waiting = false;
     const byId = new Map(list.map((t) => [t.id, t]));
     const rootOf = (t: (typeof list)[number]) => {
       let r = t;
@@ -303,11 +304,6 @@ export function statusBridge(
       else groups.set(r, [t]);
     }
     for (const t of list) {
-      // a root and its parts show once the root has run past the wait
-      if (!seen.has(rootOf(t).id)) {
-        waiting = true;
-        continue;
-      }
       const label = partLabel(t, t.parent !== undefined && byId.has(t.parent));
       if (label === undefined) continue;
       const p = t.progress;
@@ -333,18 +329,8 @@ export function statusBridge(
       });
     }
     status.setTasks(shown);
-    if (waiting && timer === undefined) {
-      timer = timers.setTimeout(() => {
-        timer = undefined;
-        for (const t of tasks.list.value) seen.add(t.id);
-        mirror();
-      }, showAfter);
-    }
   };
-  const watched = tasks.list.subscribe(() => {
-    if (showAfter <= 0) for (const t of tasks.list.value) seen.add(t.id);
-    mirror();
-  });
+  const watched = tasks.list.subscribe(mirror);
 
   // What holds the app (F-SHELL-12; viewer › Stage › Busy): a running root task that says so (`StructTask.holds`: its
   // command's or its run's choice, plugin › Reporting › Tasks), once it has run `busyAfterMs`: a short one never flashes
@@ -395,7 +381,6 @@ export function statusBridge(
       watched.unsubscribe();
       holding.unsubscribe();
       heldShown.unsubscribe();
-      if (timer !== undefined) timers.clearTimeout(timer);
       if (holdTimer !== undefined) timers.clearTimeout(holdTimer);
       status.retire();
     },
