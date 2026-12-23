@@ -23,6 +23,12 @@ describe('view CSS', () => {
   it('a list that fills a view reaches through the view’s padding: its viewport ends on the frame’s edge (shell §3.1)', () => {
     expect(rule(view, '.msui-shell-view-frame')).toContain('--msui-scroll-edge: var(--msui-view-pad)');
   });
+
+  it('a view’s own buttons in its header are the size of its ✕: 24 px, a 12 px icon (shell §3.1)', () => {
+    const own = rule(view, '.msui-shell-view-header .msui-shell-view-actions button.msui-button-button');
+    expect(own).toContain('--msui-button-height: var(--msui-row)');
+    expect(own).toContain('--msui-button-icon: var(--msui-icon-sm)');
+  });
 });
 
 describe('a view’s leading search', () => {
