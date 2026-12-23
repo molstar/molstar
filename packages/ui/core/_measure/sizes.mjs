@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The size of `@molstar/ui`'s doors, what a page that takes one part loads (an icon, a button, a tree, the commands, a form,
-// the headless models `@molstar/struct-plugin` imports, the shell, the stage): each entry of this folder bundled for the browser, minified, ESM, split,
-// from the sources (the `molstar-src` condition), and the table of its size, minified and gzipped, against its bound,
-// with the largest contributors (by folder, from esbuild's metafile).
+// The size of `@molstar/ui`'s doors, what a page that takes one part loads (an icon, a button, a tree, the commands, a
+// form, the headless models `@molstar/struct-plugin` imports, the shell, the stage): each entry of this folder bundled
+// for the browser, minified, ESM, split, from the sources (the `molstar-src` condition), and the table of its size,
+// minified and gzipped, against its bound, with the largest contributors (by folder, from esbuild's metafile).
 //
 //   node packages/ui/core/_measure/sizes.mjs [--top 8] [--only commands.ts]
 //
@@ -28,7 +28,7 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefi
 
 /** The doors: an entry of this folder and its bound, bytes (minified), over the size measured (in the comment). */
 const AllCases = [
-  // 2.7 kB: the glyph's drawing, its style, one icon; the set is 24 kB more
+  // 2.7 kB: the glyph's drawing, its style, one icon; the set is 23 kB more
   { name: 'one icon', entry: 'icon.ts', target: 3_200 },
   // 63.8 kB: the set of icons (a name can be any) and the DOM runtime are most of it
   { name: 'button', entry: 'button.ts', target: 68_000 },

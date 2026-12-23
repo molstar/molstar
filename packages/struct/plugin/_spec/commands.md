@@ -118,6 +118,10 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   (required), `safe`, `cancellable`, `reshapesScene`, `view`, `dryRun`, `coalesce`, `needs`, `record`.
   `run(args, ctx, signal, options)` returns ui's `CommandResult` with typed `data` and fails by throwing a coded error.
   No views in a definition. `plugin.commands` is ui's `CommandManager` itself.
+- **Params are core's `ParamDefinition`**: the manager's reader is ui's `paramField` (`readParam`, ui's commands §2.7),
+  and what checks values against params outside a run (settings, behaviors, a node's params) reads them the same way
+  (`paramFields`). Why: the engine's params are these, and a form draws all they say. A command may give plain fields
+  too.
 - **The adapter** (`toDefinition`) makes each one ui's definition: `needs` folded into `when` (a need not composed:
   `blocked`, `struct.command.needs-missing`, `data.needs`; `page` is never composed headless), `run` through the runner;
   `definitionOf` finds the Struct\* definition again.
