@@ -51,7 +51,7 @@ const view = (id: string, home?: string): ShellViewDef => ({
   title: id,
   icon: 'file',
   home,
-  render: () => undefined as never,
+  render: undefined as never,
 });
 
 describe.each([

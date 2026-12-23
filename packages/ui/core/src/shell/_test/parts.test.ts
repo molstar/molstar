@@ -26,7 +26,7 @@ const def = (id: string, home?: string, extra: Partial<ShellViewDef> = {}): Shel
   title: id,
   icon: 'file',
   home,
-  render: () => undefined as never,
+  render: undefined as never,
   ...extra,
 });
 const Views = [
