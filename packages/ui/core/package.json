@@ -399,6 +399,7 @@
       "types": "./lib/history/history-view.d.ts",
       "import": "./lib/history/history-view.js"
     },
+    "./log/log-entry": null,
     "./log/log-view": {
       "molstar-src": "./src/log/log-view.tsx",
       "types": "./lib/log/log-view.d.ts",
