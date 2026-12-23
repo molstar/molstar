@@ -53,17 +53,20 @@
   seconds, 1 of 4 pictures); it never comes later, a resize does not bring it. So `seq-ring-small` differs by chance. Done when:
   the cause is named, and the legend is there on every load, or never by a rule (done, SEQDOM: every load).
 - On the base too: a volume loaded alone shows "No structure is loaded.": `frame-on-load` runs `camera.frame`, which refuses. Done
-  when: a volume is framed, or nothing is run and nothing said (FIX).
+  when: a volume is framed, or nothing is run and nothing said (done, FIX).
 - **The maintainer's words**, on the base too: the measure bar over the canvas, "the spacing in the toolbar is off: the nested buttons
   look weird": a well with its own pad inside a padded pill, uneven left and right. Done when: the modes and Done are one row of equal buttons on one surface with one pad, in Struct\*'s pictures too (done, TOOLS).
 - On the base too: an arrow key in the measure bar's modes drops the focus to the page: `ToolChip` is built again on each change of
-  mode. Done when: the focus stays on the mode chosen, by a test (FIX).
+  mode. Done when: the focus stays on the mode chosen, by a test (done, FIX).
 - The axes and scale line are drawn raised by wrapping the canvas's `props` and `setProps` (`features/canvas/helper-raise.ts`),
   since graphics is not owned here. Done when: the canvas takes such an inset itself (graphics' TODO, named in the message).
 - **polish**: right to left with docking `over`, the docked columns mirror but the free rectangle does not; Struct\*'s strip with a
-  pane at its right shows 32 px of its hairline there. Done when: both are right in a picture (FIX).
+  pane at its right shows 32 px of its hairline there. Done when: both are right in a picture (done, FIX).
 - On the base too: Struct\*'s Reset layout takes the sequence strip away though a structure is loaded (it is put there as one loads).
   Not this work's: into Struct\*'s TODO at FINALIZE. Done when: a reset leaves the layout a load gives.
+- On the base too, by reading: with no canvas, `camera.frame` frames a structure moved by a decorator where it was (`frameSpheres` skips
+  a structure made of another; a volume's is right). Not this work's: into Struct\*'s TODO at FINALIZE. Done when: the last of a chain
+  is framed, by a test.
 - The shell's heads stay off `ItemLine` (decided: their few buttons never yield, so it is no less code).
 
 ## Questions for the next gate

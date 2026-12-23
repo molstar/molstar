@@ -11,11 +11,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## In progress
 
-- FIX, `upstream/fix`, `.claude/worktrees/iui-shell`: the faults known now; NOVICE's failures after it.
+- NOVICE, `upstream/novice`, `.claude/worktrees/iui-tools`: nothing of it is merged.
 
 ## Next
 
-1. FIX merged; then NOVICE, SLIM, the close.
+1. NOVICE's failures fixed; then SLIM, the close.
 
 ## Blocked
 

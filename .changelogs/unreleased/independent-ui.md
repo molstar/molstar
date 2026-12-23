@@ -64,7 +64,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - The axes and the scale line stand clear of the selection bar, and messages start beside the axes; exported images are
   as before
 - While a clip is drawn, the wheel, a pinch and the right button work the view between strokes; Space moves the camera
-- The measure bar's modes and Done are one even row of buttons
+- The measure bar's modes and Done are one even row of buttons, and the focus stays on the mode chosen by an arrow key
+- A volume alone is framed where it is drawn, moved or instanced; a view's header buttons are one size
 - The sequence strip's Fold no longer covers the end of the ruler; on a narrow screen the names of the tabs are apart
 - In high contrast the controls over the canvas are in high contrast too
 - The command search finds a representation by its type ("spacefill"); commands that are on are checked; one that cannot
@@ -118,6 +119,9 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Text that does not fit ends after a whole word, then "…", and what trails a name goes first (`CutText`, `CutLine`,
   `CutMiddle`, `wholeWords`); the whole is shown by hover, keyboard focus or a held press
 - A combination of keys reads left to right in right-to-left pages: key help, menus, captions, tips
+- Right to left, columns docked `over` leave the free room on the correct side
+- A button, a tree, a select or the command menu brings no icon set: it loads when a name needs it, or an app imports
+  `components/icon/set`. `registerIcons`: an app's glyph under a name of the set is drawn for it
 - `ScrollArea`: everything that scrolls has one bar, never over text, right to left too
 - `ShellOptions.parts`: a shell loads and draws only the parts it takes (`standardParts()` for all) or an app's own
   (`ShellPart`, with its view and styles); what a missing part would do is refused with that reason, and a stored layout
