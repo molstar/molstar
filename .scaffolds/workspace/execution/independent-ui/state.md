@@ -12,11 +12,12 @@ orchestrator.
 ## In progress
 
 - ACTION, `upstream/action`, `.claude/worktrees/iui-action`: started.
-- EXPORT, `upstream/export`, `.claude/worktrees/iui-export`: started.
+- EXPORT, `upstream/export`, `.claude/worktrees/iui-export`: done, in review.
 
 ## Next
 
-1. Both apps used by hand: stage 3 ends. ACTION.
+1. Stage 3 is done, both apps used by hand; its pictures being compared with stage 2's.
+2. ACTION and EXPORT merged; then FLOAT.
 
 ## Blocked
 
