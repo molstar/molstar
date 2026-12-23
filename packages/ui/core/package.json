@@ -12,6 +12,12 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "sideEffects": [
+    "./lib/**/_generated/*.css.js",
+    "./src/**/_generated/*.css.ts",
+    "./lib/styles/base.js",
+    "./src/styles/base.ts"
+  ],
   "exports": {
     "./*": {
       "molstar-src": "./src/*.ts",
