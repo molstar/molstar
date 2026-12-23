@@ -202,11 +202,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   written (a scene's own spin goes on), and the canvas's props never say it (`helper-raise.ts`): what reads them (a
   snapshot, a session, an image) has the helper where it was asked for, and what writes them (a reset, a snapshot, an
   animation's frame) is drawn with the raise. Why there: a snapshot is a copy of the props by whoever takes it, and one
-  that held a raise would put it back with nothing over the canvas. One default is the device's own: the checkered transparent background is on (the
-  engine's is off), so a transparent look shows as checkers on the canvas (its element's style) while an image exported
-  keeps the transparency, no checkers in it; the person may turn them off on this device. Why: the page paints the
-  stage's color behind a transparent canvas, so without them transparency looked like the stage's color. Why not forced
-  on while transparent: the setting would then do nothing.
+  that held a raise would put it back with nothing over the canvas. One default is the device's own: the checkered
+  transparent background is on (the engine's is off), so a transparent look shows as checkers on the canvas (its
+  element's style) while an image exported keeps the transparency, no checkers in it; the person may turn them off on
+  this device. Why: the page paints the stage's color behind a transparent canvas, so without them transparency looked
+  like the stage's color. Why not forced on while transparent: the setting would then do nothing.
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
   the `canvas.set` patch of edited values (`canvasLookPatch`); illumination's section is one param, the engine's group

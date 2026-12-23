@@ -328,8 +328,9 @@ press on the canvas. Its modes, hint and status are its chip's (§3.3).
   value or a state, over the canvas's own.
 - **Space held, the canvas has the press**, whatever the tool (`passing`): held only with the pointer or the focus on
   the canvas, and only while a tool takes presses; never from a field, a menu or a control the keyboard focused. A
-  control a press left the focus on (the button that armed the tool) does not have it, nor is it pressed. A tap is the app's key, told again
-  at its release; a hold with a press in it runs nothing; a blur ends it. Why: an app may play or pause with it.
+  control a press left the focus on (the button that armed the tool) does not have it, nor is it pressed. A tap is the
+  app's key, told again at its release; a hold with a press in it runs nothing; a blur ends it. Why: an app may play or
+  pause with it.
 - **What cancels**: Escape (the drag's alone, `dragEscape`, dom §6; the next one is the app's ladder's, whose rung ends
   the tool), another tool or mode, the stage's end, `cancel()`. A cancelled drag leaves nothing behind: that is the
   tool's part.

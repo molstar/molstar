@@ -433,7 +433,7 @@ describe('Space held over the canvas', () => {
     s.canvasBox.dispatchEvent(new PointerEvent('pointerenter'));
     expect(held(document.body)).toEqual([true, true]);
     // (jsdom shows no focus ring: focused as from the keyboard)
-    button.matches = ((s: string) => s === ':focus-visible') as typeof button.matches;
+    vi.spyOn(button, 'matches').mockReturnValue(true);
     button.focus();
     expect([held(field), held(button)]).toEqual([
       [false, false],
