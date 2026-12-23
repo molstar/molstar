@@ -58,4 +58,5 @@ and says when it ends. Code comments cite its sections (`popover §1`).
   Why: kept on screen, it was over what it has nothing to do with, or in the window's corner.
 - **Meanwhile it keeps the focus**, what was typed in it and its keys (Escape closes it): it is clipped
   (`data-float-away`), not `hidden`, as a field scrolled out of its panel. Why: `hidden` drops the focus to the page,
-  and a wheel over a panel lost a half-typed value. A menu closes instead, the focus back on its button (`away`).
+  and a wheel over a panel lost a half-typed value. A menu closes instead, the focus back on its button (`away`). Ended
+  meanwhile, it is unmarked: an element kept and floated again (one card for every item) is drawn.

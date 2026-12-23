@@ -12,7 +12,8 @@ import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Select } from '../../select/select.js';
 import { showPopovers } from '../../../testing/popovers.js';
-import { render } from '../../../dom/index.js';
+import { createRoot, render } from '../../../dom/index.js';
+import { float } from '../float.js';
 import { Floating } from '../floating.js';
 
 let removePopoverStyle: (() => void) | undefined;
@@ -101,6 +102,28 @@ describe('Floating', () => {
     expect(floating.hasAttribute('data-float-away')).toBe(false);
     container.remove();
     anchor.remove();
+  });
+
+  it('ended while its anchor is out of sight, it is not left hidden: its element floats again', () => {
+    const anchor = document.createElement('button');
+    const el = document.createElement('div');
+    document.body.append(anchor, el);
+    let top = -50;
+    anchor.getBoundingClientRect = () => new DOMRect(10, top, 100, 20);
+    const start = () =>
+      createRoot((end) => {
+        float(el, { anchor, gone() {} });
+        return end;
+      });
+    const shown = () => [el.hasAttribute('data-float-away'), el.style.clipPath];
+    const end = start();
+    expect(shown()).toEqual([true, 'inset(50%)']);
+    end();
+    expect(shown()).toEqual([false, '']);
+    top = 100;
+    const again = start();
+    expect(shown()).toEqual([false, '']);
+    again();
   });
 
   it('over: centers the current option on its anchor, measured once', async () => {
