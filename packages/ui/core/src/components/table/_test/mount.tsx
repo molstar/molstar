@@ -46,6 +46,7 @@ export function mountTable(
     total?: ReadonlyState<number>;
     selection?: SelectionPort<string>;
     menu?: (row: Hit, anchor: HTMLElement) => void;
+    onOver?: (row: Hit | undefined, el: HTMLElement | undefined) => void;
     empty?: string;
     labels?: TableLabels;
     locale?: string;
@@ -65,6 +66,7 @@ export function mountTable(
         total={options.total}
         selection={options.selection}
         menu={options.menu}
+        onOver={options.onOver}
         empty={options.empty}
         labels={options.labels}
         locale={options.locale}

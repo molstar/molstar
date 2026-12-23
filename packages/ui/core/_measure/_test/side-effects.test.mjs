@@ -133,7 +133,7 @@ async function starts(code) {
 
 const bundle = (code, options) =>
   build({
-    stdin: { contents: code, resolveDir: root, loader: 'ts' },
+    stdin: { contents: code, resolveDir: root, loader: 'tsx' },
     bundle: true,
     minify: true,
     format: 'esm',
@@ -200,10 +200,24 @@ describe('a page a bundler builds', () => {
       document.body.append(Button({ icon: lucideEye, title: 'Show', onClick() {} }));`);
     expect(button).toContain('src/components/icon/icon-on-demand.ts');
     expect(button).not.toContain('src/components/icon/_generated/lucide.ts');
+    for (const [name, at] of [
+      ['Table', 'components/table/table'],
+      ['StatusLine', 'status/status-line'],
+      ['FloatingCard', 'components/card/floating-card'],
+    ]) {
+      const part = await starts(`import { ${name} } from '@molstar/ui/${at}'; console.log(${name});`);
+      expect(part, name).not.toContain('src/components/icon/_generated/lucide.ts');
+    }
     const toolbar = await starts(`
       import { Toolbar } from '@molstar/ui/components/toolbar/toolbar';
       console.log(Toolbar);`);
     expect(toolbar).toContain('src/components/icon/_generated/lucide.ts');
+  });
+
+  it("the README's first example loads no set of icons, no shell and no commands", async () => {
+    const example = await starts(fs.readFileSync(path.join(root, 'src/_test/readme-example.tsx'), 'utf8'));
+    expect(example).toContain('src/elements/mount.ts');
+    expect(example.filter((f) => /\/lucide\.ts$|^src\/(?:shell|commands|stage|forms)\//.test(f))).toEqual([]);
   });
 
   it('with commands loads neither the params library nor the look', async () => {

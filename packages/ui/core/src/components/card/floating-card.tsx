@@ -19,7 +19,10 @@ import {
 } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { CutText } from '../cut-text/cut-text.js';
-import { Icon } from '../icon/icon.js';
+import { Glyph } from '../icon/glyph.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
+import { lucideChevronRight } from '../icon/_generated/lucide/chevron-right.js';
+import { lucideX } from '../icon/_generated/lucide/x.js';
 import { dismissable } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/card.module.css.js';
@@ -58,6 +61,8 @@ export interface FloatingCardProps {
   /** Its size: px or CSS. Default: a share of its room wide (220 to 320 px), as high as its content; never past its room. */
   width?: number | string;
   height?: number | string;
+  /** Whether it has a Fold; without one it stays open. Default true. */
+  folds?: boolean;
   /**
    * What the person chose, folded or open; undefined before they did: `startsFolded` then. Given, the app keeps it (a
    * card made anew for each step stays as it was left).
@@ -78,14 +83,16 @@ const size = (v: number | string | undefined) => (typeof v === 'number' ? `${v}p
 
 /**
  * A card over an app's content (card §1): a title, Fold and Close, a body that wraps and scrolls, an optional footer. It
- * needs no shell: it lies where it is laid out (a stage's lead), or with `at` over the box it is in.
+ * needs no shell: it lies where it is laid out (a stage's lead), or with `at` over the box it is in. It follows nothing: a
+ * card beside a row or a button is one in a `Floating` (popover §1), which places it and keeps it there.
  */
 export function FloatingCard(props: FloatingCardProps): HTMLElement {
   const labels = { ...DefaultCardLabels, ...props.labels };
   const choice = props.folded ?? new State<boolean | undefined>(undefined);
   const starts = new State(false);
   bind(props.startsFolded ?? false, (s) => starts.set(s));
-  const folded = derive([choice, starts], (c, s) => c ?? s);
+  const folds = props.folds ?? true;
+  const folded = derive([choice, starts], (c, s) => folds && (c ?? s));
   const body = uniqueId('msui-card');
   const named = uniqueId('msui-card-title');
   let viewport: HTMLElement | undefined;
@@ -108,20 +115,22 @@ export function FloatingCard(props: FloatingCardProps): HTMLElement {
         <div id={named} class={classes.title}>
           <CutText text={props.title} />
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={derive(folded, (f) => <Icon name={f ? 'chevron-right' : 'chevron-down'} />)}
-          title={derive(folded, (f) => (f ? labels.unfold : labels.fold))}
-          aria-expanded={derive(folded, (f) => !f)}
-          aria-controls={body}
-          onClick={() => choice.set(!folded.value)}
-        />
+        {folds ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={derive(folded, (f) => <Glyph glyph={f ? lucideChevronRight : lucideChevronDown} />)}
+            title={derive(folded, (f) => (f ? labels.unfold : labels.fold))}
+            aria-expanded={derive(folded, (f) => !f)}
+            aria-controls={body}
+            onClick={() => choice.set(!folded.value)}
+          />
+        ) : null}
         {props.onClose ? (
           <Button
             variant="ghost"
             size="sm"
-            icon="x"
+            icon={lucideX}
             title={labels.close}
             onClick={() => {
               closing();

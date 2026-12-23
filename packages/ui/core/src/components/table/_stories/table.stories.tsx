@@ -12,7 +12,10 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
+import { Show } from '../../../dom/index.js';
+import { FloatingCard } from '../../card/floating-card.js';
 import { openMenu } from '../../context-menu/context-menu.js';
+import { Floating } from '../../popover/floating.js';
 import { Table, type TableColumn, type TableSort } from '../table.js';
 
 const meta: Meta = { title: 'Components/Table' };
@@ -126,6 +129,41 @@ export const Empty: StoryObj = {
             </div>
           )}
         />
+      </div>
+    )),
+};
+
+function WithCard() {
+  const over = state<{ readonly entry: Entry; readonly el: HTMLElement } | undefined>(undefined);
+  return (
+    <div class="msui-surface" style="width: 460px; height: 260px; display: flex; flex-direction: column;">
+      <Table
+        rows={state(Shown)}
+        rowKey={(e) => e.id}
+        columns={Columns}
+        onOver={(entry, el) => over.set(entry && el && { entry, el })}
+        aria-label="Files"
+      />
+      <Show when={over}>
+        {({ entry, el }) => (
+          <Floating anchor={el} placement="right" gap={8} onGone={() => over.set(undefined)}>
+            <FloatingCard title={entry.name} folds={false} width={180}>
+              {entry.kind}, {entry.size.toLocaleString('en-US')} bytes
+            </FloatingCard>
+          </Floating>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+/** A card beside the row the pointer or the focus is on (`onOver`): a `FloatingCard` without a Fold, in a `Floating`. */
+export const CardBesideARow: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>Point at a row, or Tab in and use the arrows.</Note>
+        <WithCard />
       </div>
     )),
 };
