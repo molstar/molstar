@@ -10,7 +10,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultOf, defaultsOf, type Fields, isSameValue } from '../../commands/fields.js';
 import { checkArgs } from '../../commands/validate.js';
-import { formParams, paramField, paramFields } from '../param-fields.js';
+import { formParams } from '../form-params.js';
+import { paramField, paramFields } from '../param-fields.js';
 
 const params: PD.Params = {
   text: PD.Text('a', { label: 'Words', description: 'Some.' }),

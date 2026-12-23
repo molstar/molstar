@@ -123,9 +123,10 @@ number field without a params model are the field spec's (field §1, §2), the r
 
 ## 6. Core's params and a command's fields
 
-- **`forms/param-fields.ts` is the one translation**, both ways: `paramField`, `paramFields` read params as the fields
-  of the command layer (commands §2.7), `formParams` gives a form what it draws of a command's `params`, a field as the
-  param of its kind. What a type of core's is (a list of colors, a reference, a script, a file: how it is checked and
-  given) is said there as `custom` fields. Why there: `forms/` stands on core's params anyway; a command does not.
+- **One translation, a module each way** (`forms/param-fields.ts`, `forms/form-params.ts`: a host without a form loads
+  the first only): `paramField`, `paramFields` read params as the fields of the command layer (commands §2.7),
+  `formParams` gives a form what it draws of a command's `params`, a field as the param of its kind. What a type of
+  core's is (a list of colors, a reference, a script, a file: how it is checked and given) is said there as `custom`
+  fields. Why there: `forms/` stands on core's params anyway; a command does not.
 - A group's fields and a mapped param's cases are read when asked for. Why: a representation's params hold hundreds.
 - `OptionsForm` takes either, so a command of plain fields has its Options fold drawn by the same form.

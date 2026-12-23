@@ -164,6 +164,8 @@
   two Opacity rows, read as duplicates; the command palette has no command to add a state snapshot; a second copy of a
   loaded structure is stacked over the first without a word; the inspector at 1024 × 768 shows about 250 px of a
   Molecular Surface's form.
+- **The default engine is 72 kB gzipped over the 1,393 kB it had** before graphics' modular passes: for graphics'
+  authors.
 - **The minimal plugin loads every canvas pass and effect** (`features/export/plan.ts` names `DefaultCanvasEffects`;
   about 390 kB minified with their shaders, half of its growth over the minimal engine): passes loaded when first drawn
   would halve it (`packages/struct/_measure/sizes.mjs`).

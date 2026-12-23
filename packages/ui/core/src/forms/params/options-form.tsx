@@ -10,7 +10,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandParams } from '../../commands/fields.js';
 import { effect } from '../../dom/index.js';
-import { formParams } from '../param-fields.js';
+import { formParams } from '../form-params.js';
 import { ParamsFormModel } from '../params-form.js';
 import type { LegendDrawer } from './help.js';
 import { ParamsForm } from './params-form.js';
