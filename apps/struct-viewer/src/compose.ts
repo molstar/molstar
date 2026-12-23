@@ -40,7 +40,25 @@ import { VideoExportViews } from '@molstar/video-export-extension/struct-viewer'
 import { Wwpdb } from '@molstar/wwpdb-extension/struct-plugin';
 import { Zenodo } from '@molstar/zenodo-extension/struct-plugin';
 import { ZenodoViews } from '@molstar/zenodo-extension/struct-viewer';
-import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { Canvas } from '@molstar/struct-plugin';
+import { OcclusionPart } from '@molstar/struct-plugin/features/canvas/parts/occlusion';
+import { BloomPart } from '@molstar/struct-plugin/features/canvas/parts/bloom';
+import { AntialiasingPart } from '@molstar/struct-plugin/features/canvas/parts/antialiasing';
+import { WboitPart } from '@molstar/struct-plugin/features/canvas/parts/wboit';
+import { ToneMappingPart } from '@molstar/struct-plugin/features/canvas/parts/tone-mapping';
+import { VolumePart } from '@molstar/struct-plugin/features/canvas/parts/volume';
+import { MultiSamplePart } from '@molstar/struct-plugin/features/canvas/parts/multi-sample';
+import {
+  LazyClipGhost,
+  LazyDepthOfField,
+  LazyDpoit,
+  LazyGlowLight,
+  LazyIllumination,
+  LazyOutline,
+  LazyShadow,
+  LazySharpening,
+} from '@molstar/struct-plugin/features/canvas/parts/lazy';
+import { FullStructPluginSpec } from '@molstar/struct-plugin/spec-full';
 import { State } from '@molstar/core/reactive';
 import {
   createStructViewer,
@@ -65,6 +83,27 @@ import type { DomCanvasOptions } from '@molstar/struct-viewer';
 import { defineStructViewerElement } from '@molstar/struct-viewer/element';
 import { readUrlOptions, reportUrl, runUrlLoads, type UrlOptions } from './url.js';
 
+/** The canvas's parts: what the first picture draws with in the start, the rest fetched when it is turned on. */
+const AppCanvas = Canvas.with({
+  parts: [
+    OcclusionPart,
+    BloomPart,
+    AntialiasingPart,
+    WboitPart,
+    VolumePart,
+    MultiSamplePart,
+    LazyOutline,
+    LazyShadow,
+    LazyGlowLight,
+    LazyDepthOfField,
+    ToneMappingPart,
+    LazySharpening,
+    LazyDpoit,
+    LazyClipGhost,
+    LazyIllumination,
+  ],
+});
+
 /** The look's secondary mark tone in the app (red; the engine's default is a brown). */
 const MarkSecondaryColor = 0xe5001a;
 
@@ -76,7 +115,7 @@ const MarkSecondaryColor = 0xe5001a;
  * until first use).
  */
 export function appPluginSpec(): StructPluginSpec {
-  const spec = DefaultStructPluginSpec();
+  const spec = FullStructPluginSpec(AppCanvas);
   return {
     ...spec,
     extensions: [
