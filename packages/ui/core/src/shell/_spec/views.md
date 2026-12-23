@@ -213,8 +213,8 @@ keeps its state (a canvas is not rebuilt).
 
 ### 3.4 Windows
 
-- A window (`WindowView`) floats over the main area, never over a docked group: a raised surface with an edge and a
-  float shadow, a 32 px header (its title, or tabs when it holds several views), `role="dialog"`, `aria-modal="false"`.
+- A window (`WindowView`) floats over the main area, never over a docked group: a card (card §1) that is dragged, with a
+  32 px header (its title, or tabs when it holds several views), `role="dialog"`, `aria-modal="false"`.
 - Its header drags it (not from a button, tab or field), its right edge, bottom edge and corner resize it, both in the
   frame lane, the release's place committed through it too; it stays clamped in the main area (§2). A window whose views
   the person may move is dragged by the drag (§3.10, docking L4): it follows the pointer (the press's offset kept)

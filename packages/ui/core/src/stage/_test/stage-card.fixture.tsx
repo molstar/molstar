@@ -44,7 +44,7 @@ const stageCard = {
   blocks(id: string): DrawnBlock[] {
     const root = document.querySelector<HTMLElement>(`#${id} [data-line-stage]`)!;
     return blocksIn(root, (el) =>
-      el.hasAttribute('data-stage-card')
+      el.hasAttribute('data-msui-card')
         ? 'card'
         : el.hasAttribute('data-stage-block')
           ? 'deck'

@@ -380,15 +380,15 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   the content where they part), or `replace` while maximized; else `off`. `lastOf(ref)` is its last placement that was
   not off.
 - **The `over` home**: the view over the content's share (`contentRect`; the free rectangle under a `replace`) inset by
-  `--msui-stage-edge` (8), a raised frame over the panes and the shell's chrome, under the windows (`OverHost`); the
-  content dimmed to `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like
-  the maximize: never a place in the layout value (a drop on the content's Over, §3.10, is a `place` call); the view
-  placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is back there and no
-  longer over; `save()` writes it shown there (as a maximized view is saved shown; `placements.saved`), and a view
-  flagged off (`visible` false) or unregistered is no longer over. Its body and what is kept for it (subject, port) stay
-  while it is over (`ViewBodies`) and go when it leaves the placement for no place; a view open in a layer (a card, a
-  page, a modal) placed over leaves the layer, so its body is drawn once. Why a state: a view over the content is a look
-  at it for now, not an arrangement to keep; the stored layout stays one tree.
+  `--msui-stage-edge` (8), a card's surface (card §1) over the panes and the shell's chrome, under the windows
+  (`OverHost`); the content dimmed to `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model
+  (`placements.over`), like the maximize: never a place in the layout value (a drop on the content's Over, §3.10, is a
+  `place` call); the view placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it
+  is back there and no longer over; `save()` writes it shown there (as a maximized view is saved shown;
+  `placements.saved`), and a view flagged off (`visible` false) or unregistered is no longer over. Its body and what is
+  kept for it (subject, port) stay while it is over (`ViewBodies`) and go when it leaves the placement for no place; a
+  view open in a layer (a card, a page, a modal) placed over leaves the layer, so its body is drawn once. Why a state: a
+  view over the content is a look at it for now, not an arrangement to keep; the stored layout stays one tree.
 - **Refusals**
   (`ShellViewDef.placements?: { sides?; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`,
   `placements.refusal(ref, placement, side?, by?)`): the view's own reason (read when asked: a state's reason comes and
@@ -412,7 +412,7 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   end (a `separator`: a drag, one undo step; the arrows, 16 px, 64 with Shift), at least `MinAcrossSize` (56: a header
   and a row), at most the side's; a double-click on it fits again (`undefined`); saved with the layout. Its splitter
   along is as long as the pane. Why: a view short across (a square plot) left the rest of its pane an empty surface over
-  the content; a property of the view, never of a `place` call, as `overSize`.
+  the content; a property of the view, never of a `place` call, as `card`.
 - **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
   Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
   each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement
@@ -440,26 +440,20 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   the menu's Maximize is the keyboard's path. The shell draws no grid of panes for a stage: the region splits, grids and
   resizes them. One toolbar, the active pane's: the stage's `toolbarShown` from its port's `active`.
 
-**An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`; `placements.cardMax`, default
-`CardMax` 960 × 640 px; `OverHost`): with `card` the over host draws the view's body on a raised card (the surface, its
-line and shadow), no header (hidden) and no ✕, centred in the content's rectangle clear of the stage's line and bottom
-row (`contentRect` less `stageChrome`, as `contentInsets`), at most `cardMax` and `--msui-stage-edge` in from it; a
-scrim over that rectangle dims what lies under the card to `--msui-stage-over-dim` (the content not dimmed itself:
-`data-dimmed` only when framed, so the line and the row stay as they are). Escape removes it as it does a framed one,
-the focus back on the content's group. A property of the view, never of a `place` call: two calls never draw one view
-two ways. Why: a drawing over the content whose marks never mix with the content's, one line over both.
-
-**An over view of a size** (`placements.overSize?: { width, height }`, each `RegionSize`: px or a share of the
-rectangle): the framed over view at that size, at most the whole of the content's rectangle clear of the stage's line
-and bottom row (`contentRect` less `stageChrome`), at its top right, `--msui-stage-edge` in; its header and ✕ as a
-framed one's. The content is not dimmed and outside the frame nothing covers it: a pick there reaches the content.
-Ignored for a card (`overFrame: 'card'`). A property of the view, as `overFrame`. Why: a view over the content's whole
-share dims and covers it, so nothing on the canvas can be picked while it is there; a small view beside the content's
+**An over view as a card** (`placements.card?: { at?, width?, height?, header? }`; `OverHost`): the view on a card (card
+§2) in the content's rectangle clear of the stage's line and bottom row (`contentRect` less `stageChrome`, as
+`contentInsets`), `--msui-stage-edge` in. Its size is px or a share of that rectangle, never past it (`CardSize`, 960 ×
+640 px, by default). `at: 'center'` (default) dims what lies under it to `--msui-stage-over-dim`, by its room, not the
+content (`data-dimmed` only with no card), so the line and the row stay as they are; at a corner the content is neither
+dimmed nor covered outside the card, and a pick there reaches it. Its header and ✕ are a window's; `header: false` draws
+the body alone, its name and close the app's, on its line. Escape removes it as it does one with no card, the focus back
+on the content's group. A property of the view, never of a `place` call: two calls never draw one view two ways. Why: a
+drawing over the content whose marks never mix with the content's, one line over both; a small view beside the content's
 work needs the rest live.
 
 - **An over view's name and close on a shared bar** are the app's: `placements.over` says which view, `paneTitle` its
   title, `placementRows` its menu, `place(ref, 'off')` its close; `viewHandle` makes the bar's button its handle
-  (below). A card has no header, so an app that uses `card` gives these.
+  (below). A card with `header: false` has none of its own, so its app gives these.
 
 - **A replace that keeps the content's chrome** (`placements.replaceKeeps?: 'none' | 'chrome'`, default `none`;
   `placements.inPlace`): with `chrome`, `place(ref, 'replace')` draws the view on the content's ground in the content's

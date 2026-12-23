@@ -198,13 +198,12 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   `place` returns `{ ok: true, changed }` or `{ ok: false, reason }`; the reason is the app's words. A command for it,
   `view.place` (`shellCommands`), greys a refused row with its reason. Why: a view that cannot sit beside the content
   (too wide, a document lacking its data) says so where the person asked.
-- **An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`): with `card` the over host
-  draws the view's body on a raised card (the surface, its line and shadow) with no header and no ✕, centred in the
-  content's rectangle clear of the line and the status row (`contentInsets`), at most `placements.cardMax` (default
-  960 × 640 px), the content dimmed to 60 % behind it. Its name, menu and close are the app's, on the line. Escape removes
-  it as it does a framed one. A property of the view, not of a `place` call: two calls never draw one view two ways.
-  Why: a drawing over the content whose marks never mix with the content's, one line over both (the authors,
-  2026-12-11).
+- **An over view as a card** (`placements.card?: { at?, width?, height?, header? }`): the view on a floating card in the
+  content's rectangle clear of the line and the status row (`contentInsets`), at most its size (default 960 × 640 px).
+  In the middle the content is dimmed to 60 % under it; at a corner the rest stays live. Its header is a window's; with
+  `header: false` its name, menu and close are the app's, on the line. Escape removes it as it does a view over the whole
+  content. A property of the view, not of a `place` call: two calls never draw one view two ways. Why: a drawing over the
+  content whose marks never mix with the content's, one line over both (the authors, 2026-12-11).
 - **An over view's name and close on the shared bar** are the app's item: the shell gives which view is over
   (`placements.over`), its places as rows (`placementRows`), its close (`place(ref, 'off')`) and its handle
   (`viewHandle`, docking L2). Why: the thing in focus puts its name and close on the shared bar, one line over both.
@@ -450,8 +449,8 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `ToolbarLine.activity` | none | | |
 | `LineSubject.minWidth` | 120 px | a count and a few characters each side of a middle cut | any px |
 | `measureText`'s cache | 2,000 entries | a line, a breadcrumb, a legend | unbounded |
-| `placements.overFrame` | `frame` | the over view as built | `card`; a `place` option (rejected) |
-| `placements.cardMax` | 960 × 640 px | a drawing's room beside the content's edge | px |
+| `placements.card` | none | the over view covers the content's share | a card at the middle or a corner; a `place` option (rejected) |
+| `placements.card.width`, `height` | 960 × 640 px | a drawing's room beside the content's edge | px or a share |
 | `placements.first` | beside, over, replace | the press order as built | any placement |
 | `placements.drop` | `window` | a drop on the content's centre as built | `stage`: In place and Over on the compass |
 | `placements.replaceKeeps` | `none` | the replace as built | `chrome` |
@@ -506,7 +505,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
   `SelectionSummary` in its frame, its behaviour unchanged; `CutText` and `measureText` are parts of their own; a line
   with only `tools`, `options` and `view` lays out as without priorities (a test at 13 widths). `ToolbarLine` is
   composed by the package's stories only: Struct\*'s and Seq\*'s viewers are untouched.
-- **Over, in place, the grid, strips**: `OverHost` reads `overFrame`, `data-dimmed` only when framed; the region's
+- **Over, in place, the grid, strips**: `OverHost` reads `card`, `data-dimmed` only when framed; the region's
   replace has a second form; `PlaceResult` gains `folded`; `ShellLabels` gains the band header's
   labels; `arrangeGrid` reads the free rectangle under `over`. Struct\*'s placements, bands and grid under `beside` are
   unchanged (its tests).

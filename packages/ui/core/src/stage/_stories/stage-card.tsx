@@ -19,7 +19,8 @@ import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { Stage } from '../stage.js';
 import { StageBlock, StageBlockWords } from '../../components/stage-block/stage-block.js';
-import { StageCard } from '../stage-card.js';
+import { FloatingCard } from '../../components/card/floating-card.js';
+import { staysWhileIdle } from '../stage-idle.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 import { ToolbarLine } from '../toolbar-line.js';
@@ -163,11 +164,12 @@ export function StageCardDemo(props: StageCardDemoProps) {
               </Show>
               <Show when={card}>
                 {() => (
-                  <StageCard
-                    stage={stage}
+                  <FloatingCard
+                    startsFolded={stage.compact}
                     title={derive(at, (i) => Steps[i][0])}
                     onClose={() => card.set(false)}
-                    stays={stays}
+                    refocus={stageCanvas}
+                    ref={(el) => staysWhileIdle(el, stays)}
                     footer={
                       <>
                         <Button variant="ghost" icon="chevron-left" title="Back" onClick={() => go(-1)} />
@@ -209,7 +211,7 @@ export function StageCardDemo(props: StageCardDemoProps) {
                         )}
                       </For>
                     </div>
-                  </StageCard>
+                  </FloatingCard>
                 )}
               </Show>
             </>

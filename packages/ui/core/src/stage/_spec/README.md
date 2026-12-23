@@ -14,7 +14,6 @@ spec's sections (`stage §2`). The code is the truth for how.
 | `toolbar.tsx`               | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                               |
 | `toolbar-line.tsx`          | `ToolbarLine`: the toolbar line's view (§3.2)                                                                   |
 | `toolbar-line-types.ts`     | the line's types as an app gives them (`ToolbarLineProps`, `LineActivity` …), `DefaultToolbarLineLabels` (§3.2) |
-| `stage-card.tsx`            | `StageCard`, the lead's card (§2)                                                                               |
 | `stage-canvas.ts`           | `stageCanvas`: the canvas box of the stage an element is in, to give the focus to (§2)                          |
 | `stage-tools.ts`            | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                            |
 | `toolbar-line-subject.tsx`  | `LineSubject`, `LineSubjectMinWidth`, `subjectPart`: the subject the line draws from its prop (§3.2)            |
@@ -73,18 +72,12 @@ spec's sections (`stage §2`). The code is the truth for how.
 - **The lead stacks** (`lead`): its items one over another (a playback deck over a frames bar), each one line cut on its
   own to the column (an ellipsis, whole on hover, marked as a line's are), the column yielding to the top-right column
   beside it. Why: an app's lead holds several bars at once, and side by side the first was cut to nothing.
-- **The card** (`StageCard`, `stage-card.tsx`): the last item of the lead, under the toolbar line and any deck. Why: the
-  top left has one owner, so nothing is placed by hand over something else.
-  - A title (its region's name), a body, an optional `footer` (a step's arrows), Fold and Close (`onClose`; none, no
-    Close). The body wraps and scrolls: the lead's one exception to a line cut. Why: a caption is read whole.
-  - Its width is a share of the stage (40%, 220 to 320 px: the lead's line is a size container), its height the room the
-    lead has left above the bottom row: the lead is as high as that room, and the card alone shrinks in it. The header
-    and the footer are the line's 36, their buttons 28.
-  - Folded it is its title alone, as high as the line's blocks. Until the person says, it is folded while the stage is
-    compact (`folded`, a state the app may keep, so a card made anew for each step stays as it was left). Why: at 420 px
-    the open card covers half the stage.
-  - What scrolls is a Tab stop, what does not is none; another title is read from its start. Closed with the focus in
-    it, the focus goes to the canvas that takes keys. Escape is not the card's: the app's ladder closes it or not.
+- **A card** (`FloatingCard`, card §1) is the last item of the lead, under the toolbar line and any deck. Why: the top
+  left has one owner, so nothing is placed by hand over something else.
+  - The lead's line is a size container (the card's width is a share of the stage) and the lead is as high as the room
+    above the bottom row: the card alone shrinks in it, its body the lead's one exception to a line cut.
+  - The app gives it the stage's: `startsFolded={stage.compact}` (at 420 px the open card covers half the stage),
+    `refocus={stageCanvas}`, and `ref={staysWhileIdle}` while it is read, not worked.
 - **A block beside or under the line** (`StageBlock`, `StageBlockWords`, `components/stage-block`; a deck, a pane's
   label): the line's block (§3.2), its buttons and a toolbar in it bare. Why one part: the app draws no surface of its
   own over the stage.
@@ -105,8 +98,8 @@ spec's sections (`stage §2`). The code is the truth for how.
   - Opacity and no pointer, never `visibility`, `display` or `inert`: all stays in the tab order and the accessibility
     tree, and Tab coming to it ends idle. A touch that ends idle does only that (its press is kept from what is under
     it, as a tool's, §3.4); a mouse press goes on. Why: a tap to see the chrome must not press what was hidden there.
-  - An item that stays (`data-msui-stage-stays`; the card by default, `stays`) keeps its place, and so do the faded
-    ones: nothing moves as idle comes or goes.
+  - An item that stays (`data-msui-stage-stays`, `staysWhileIdle`: a caption's card) keeps its place, and so do the
+    faded ones: nothing moves as idle comes or goes.
 - **The top-right column** (`topRight`, `data-msui-stage-top-right`): below the band and the edge, one column at the
   right edge of the lead's line: the hover label first while it is at the top right, then the app's (legends), each its
   own width. Stacked, never overlapping: what is under the label moves down while it shows, and up once it has faded (it
@@ -444,7 +437,7 @@ pane's label goes in its lead (`PaneLabel`, shell §2.1), as the line's block.
 | `LineSubject`       | `ToolbarLine.subject`'s content (above); `empty` (`LineSubjectEmpty`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                             |
 | `Contributions<T>`  | `contribution-list.ts`: `register(...items)` returns its undo; `items`; `Items<T>`, `itemsOf`                                                                                                                                                                                                                 |
 | `lineFit`           | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                               |
-| `StageLabels`       | `CornerStackLabels`' `more(n)` and `fewer`; `fold`, `unfold`, `close` (a card's); `DefaultStageLabels`                                                                                                                                                                                                        |
+| `StageLabels`       | `CornerStackLabels`' `more(n)` and `fewer`; `DefaultStageLabels`                                                                                                                                                                                                                                              |
 | `ToolbarLineLabels` | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options"), `activity` ("Activity")                                                                                                                                                                                               |
 
 ## Tests

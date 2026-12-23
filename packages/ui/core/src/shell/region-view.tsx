@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive } from '@molstar/core/reactive';
 import { on, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import { findGroup, findView, layoutIndex, mainNode } from './layout.js';
@@ -17,7 +17,8 @@ import { holds, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 import type { Side } from './layout.js';
 import type { PlacementMotion } from './placements.js';
-import { CardMax, regionSizeOf } from './shell-types.js';
+import { CardSize, type OverCard, type RegionSize } from './shell-types.js';
+import { cardRoom, cardSurface } from '../components/card/floating-card.js';
 import { milliseconds } from '../styles/transitions.js';
 
 /**
@@ -115,19 +116,19 @@ export function Region(props: {
   on(host, 'pointerover', (e: Event) => shell.setPaneHovered(paneOf(e.target)));
   on(host, 'pointerleave', () => shell.setPaneHovered(undefined));
   watch([marked, several], () => mark(tree));
-  // A view over the content (shell §2.1, Placements): the content dimmed under it (`--msui-stage-over-dim`); a card
-  // dims what lies under it only, its own scrim (the stage's line and status row stay as they are).
+  // A view over the whole content (shell §2.1, Placements): the content dimmed under it (`--msui-stage-over-dim`); a
+  // card in the middle dims its own room (the stage's line and status row stay as they are).
   watch([shell.placements.over], () => {
     const o = shell.placements.over.value;
-    setAttr(props.content, 'data-dimmed', !!o && !isCard(shell, o) && !overSize(shell, o));
+    setAttr(props.content, 'data-dimmed', !!o && !cardOf(shell, o));
   });
   return host;
 }
 
 /**
- * The view over the content (shell §2.1, Placements): its frame inside the content's share of the free rectangle
- * (`contentRect`), inset by `--msui-stage-edge`, over the panes and the shell's chrome, under the windows. Its ✕ places
- * it off.
+ * The view over the content (shell §2.1, Placements): a card (card §2) over the content's share of the free
+ * rectangle (`contentRect`), or of its own size in the part of it clear of the stage's chrome (`placements.card`), over
+ * the panes and the shell's chrome, under the windows. Its ✕ places it off.
  */
 export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
   const { shell, bodies } = props;
@@ -136,49 +137,47 @@ export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
     (c) =>
       `--msui-over-x: ${c.x}px; --msui-over-y: ${c.y}px; --msui-over-w: ${c.width}px; --msui-over-h: ${c.height}px;`,
   );
-  // A card (shell §2.1, An over view as a card): the content's rectangle clear of the stage's line and bottom row
-  // (`contentInsets`' chrome), the card centred in it at most its `cardMax`.
+  // A card's room (shell §2.1, An over view as a card): the content's rectangle clear of the stage's line and bottom
+  // row (`contentInsets`' chrome).
   const clear = derive([shell.contentRect, shell.stageChrome], (c, k) => {
     const h = Math.max(0, c.height - k.top - k.bottom);
     return `--msui-over-x: ${c.x}px; --msui-over-y: ${c.y + k.top}px; --msui-over-w: ${c.width}px; --msui-over-h: ${h}px;`;
   });
-  // Of a size (shell §2.1, An over view of a size): at the top right of the content's rectangle clear of the chrome.
-  const sized = derive([shell.placements.over, shell.contentRect, shell.stageChrome], (o, c, k) => {
-    const size = o ? overSize(shell, o) : undefined;
-    if (!size) return undefined;
-    const h = Math.max(0, c.height - k.top - k.bottom);
-    const free = { width: c.width, height: h };
-    const width = Math.min(c.width, regionSizeOf(size.width, 'left', free) ?? c.width);
-    const height = Math.min(h, regionSizeOf(size.height, 'top', free) ?? h);
-    return `--msui-over-x: ${c.x + c.width - width}px; --msui-over-y: ${c.y + k.top}px; --msui-over-w: ${width}px; --msui-over-h: ${height}px;`;
-  });
-  const framedBox = derive([box, sized], (b, s) => s ?? b);
-  const card = derive(shell.placements.over, (o) => (o && isCard(shell, o) ? o : undefined));
-  const framed = derive(shell.placements.over, (o) => (o && !isCard(shell, o) ? o : undefined));
   return (
     <>
-      <Show when={card}>
+      <Show when={shell.placements.over}>
         {(ref) => {
-          const max = shell.view(ref)?.placements?.cardMax ?? CardMax;
+          const card = cardOf(shell, ref);
+          const headed = card?.header !== false;
           return (
             <div
-              class={classes.overCard}
+              class={cardRoom}
               data-over-view={ref}
-              data-over-frame="card"
-              style={clear}
+              data-at={card && (card.at ?? 'center')}
+              style={card ? clear : box}
               ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
             >
               <div
-                class={classes.overCardSurface}
-                style={`--msui-card-w: ${max.width}px; --msui-card-h: ${max.height}px;`}
+                class={`${cardSurface} ${classes.overSurface}`}
+                style={
+                  card
+                    ? `--msui-card-w: ${cssSize(card.width ?? CardSize.width)}; --msui-card-h: ${cssSize(card.height ?? CardSize.height)};`
+                    : undefined
+                }
               >
-                <KeptFrame shell={shell} bodies={bodies} ref={ref} placement="stage" head="none" />
+                <KeptFrame
+                  shell={shell}
+                  bodies={bodies}
+                  ref={ref}
+                  placement="stage"
+                  head={headed ? 'header' : 'none'}
+                  onClose={headed ? () => shell.place(ref, 'off', undefined, { by: 'person' }) : undefined}
+                />
               </div>
             </div>
           );
         }}
       </Show>
-      <Show when={framed}>{(ref) => framedOver(shell, bodies, ref, framedBox)}</Show>
       {/* in the content's place keeping its chrome (shell §2.1, A replace that keeps the content's chrome): on the
           content's ground in its rectangle clear of the stage's line and bottom row, under the bands */}
       <Show when={shell.placements.inPlace}>
@@ -204,38 +203,12 @@ export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
   );
 }
 
-/** Whether `ref` is drawn over the content as a card (`placements.overFrame`, shell §2.1). */
-function isCard(shell: ShellModel, ref: string): boolean {
-  return shell.view(ref)?.placements?.overFrame === 'card';
+/** The card `ref` is over the content, if its view says one (`placements.card`, shell §2.1). */
+function cardOf(shell: ShellModel, ref: string): OverCard | undefined {
+  return shell.view(ref)?.placements?.card;
 }
 
-/** A framed over view's size, if its view gives one (`placements.overSize`, shell §2.1). */
-function overSize(shell: ShellModel, ref: string) {
-  const p = shell.view(ref)?.placements;
-  return p?.overFrame === 'card' ? undefined : p?.overSize;
-}
-
-/** The framed over view (shell §2.1, Placements): its header and ✕, inset by the stage's edge. */
-function framedOver(shell: ShellModel, bodies: ViewBodies, ref: string, box: ReadonlyState<string>) {
-  return (
-    <div
-      class={classes.overView}
-      data-over-view={ref}
-      data-over-size={overSize(shell, ref) ? '' : undefined}
-      style={box}
-      ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
-    >
-      <KeptFrame
-        shell={shell}
-        bodies={bodies}
-        ref={ref}
-        placement="stage"
-        head="header"
-        onClose={() => shell.place(ref, 'off', undefined, { by: 'person' })}
-      />
-    </div>
-  );
-}
+const cssSize = (size: RegionSize) => (typeof size === 'number' ? `${size}px` : size);
 
 /**
  * A window's pane maximized (shell §2.1): its body out of the window, over the main area (the shell's chrome stays),

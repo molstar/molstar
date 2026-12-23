@@ -41,11 +41,9 @@ export const classes = {
   'modal': 'msui-shell-modal',
   'node': 'msui-shell-node',
   'over': 'msui-shell-over',
-  'overCard': 'msui-shell-overCard',
-  'overCardSurface': 'msui-shell-overCardSurface',
   'overCorner': 'msui-shell-overCorner',
   'overStatus': 'msui-shell-overStatus',
-  'overView': 'msui-shell-overView',
+  'overSurface': 'msui-shell-overSurface',
   'page': 'msui-shell-page',
   'rail': 'msui-shell-rail',
   'railButton': 'msui-shell-railButton',
@@ -289,51 +287,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-overView {
-  --msui-over-edge: var(--msui-stage-edge, var(--msui-space-2));
-  left: calc(var(--msui-over-x, 0px) + var(--msui-over-edge));
-  top: calc(var(--msui-over-y, 0px) + var(--msui-over-edge));
-  width: calc(var(--msui-over-w, 100%) - 2 * var(--msui-over-edge));
-  height: calc(var(--msui-over-h, 100%) - 2 * var(--msui-over-edge));
-  z-index: 2;
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface);
-  min-width: 0;
-  min-height: 0;
-  box-shadow: var(--msui-edge), var(--msui-shadow-float);
-  pointer-events: auto;
-  flex-direction: column;
-  display: flex;
-  position: absolute;
-  overflow: hidden;
-}
-
-.msui-shell-overCard {
-  --msui-over-edge: var(--msui-stage-edge, var(--msui-space-2));
-  left: var(--msui-over-x, 0px);
-  top: var(--msui-over-y, 0px);
-  width: var(--msui-over-w, 100%);
-  height: var(--msui-over-h, 100%);
-  z-index: 2;
-  background: color-mix(in srgb,
-    var(--msui-stage-color, #fff) calc((1 - var(--msui-stage-over-dim, .6)) * 100%),
-    transparent);
-  pointer-events: none;
-  justify-content: center;
-  align-items: center;
-  display: flex;
-  position: absolute;
-}
-
-.msui-shell-overCardSurface {
-  width: min(var(--msui-card-w), calc(100% - 2 * var(--msui-over-edge)));
-  height: min(var(--msui-card-h), calc(100% - 2 * var(--msui-over-edge)));
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface);
-  min-width: 0;
-  min-height: 0;
-  box-shadow: var(--msui-edge), var(--msui-shadow-float);
-  pointer-events: auto;
+.msui-shell-overSurface {
+  width: var(--msui-card-w, 100%);
+  height: var(--msui-card-h, 100%);
   flex-direction: column;
   display: flex;
   overflow: hidden;
@@ -989,11 +945,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-window {
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface);
-  min-width: 0;
-  min-height: 0;
-  box-shadow: var(--msui-edge), var(--msui-shadow-float);
   pointer-events: auto;
   flex-direction: column;
   display: flex;

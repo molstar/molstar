@@ -34,7 +34,7 @@ const story = (name: keyof typeof Stories) => draw((Stories[name] as { render: (
 describe('the placements’ stage stories', () => {
   it('OverCard: the card without a header, the over item and its ✕ on the line', async () => {
     const el = await story('OverCard');
-    expect(el.querySelector('[data-over-frame="card"][data-over-view="crop"]')).not.toBeNull();
+    expect(el.querySelector('[data-at="center"][data-over-view="crop"]')).not.toBeNull();
     const line = el.querySelector('[data-msui-stage-toolbar]')!;
     expect(line.querySelector('button[aria-label="Close Crop"]')).not.toBeNull();
   });

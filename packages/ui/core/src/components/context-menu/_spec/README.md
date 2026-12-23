@@ -18,20 +18,15 @@ row); the level never places its first level nor takes the focus unasked (`focus
 the class it gives) is `title.module.css`, so a toolbar's path loads none of it. Its rows carry a value at their end as
 it is (`hint`), a group's heading in place of its separator (`heading`), a reason or none for a greyed row
 (`disabled: true`), and a check that follows a state while open (`on` as a state). Why: two implementations drifted, and
-the toolbar's had no menu aim (its flyouts closed under a diagonal move). **A greyed row says why on itself**: its
-reason under its label, small and wrapping, never widening the menu past a tip's 240 px; its description to a reader
-(`aria-description`), not in its name. Why: a tip needed a pointer at rest (a touch had none), and stood over the canvas
-beside the menu.
-
-**Its width** is its longest label's, up to 320 px: past that a row's quiet text (a value, `hint`) wraps first, at its
-end, then its label; a key (`kbd`) never does. A row grows with its lines. Why: a value of a sentence made a menu as
-wide as the window.
+the toolbar's had no menu aim (its flyouts closed under a diagonal move). **Its width** is its longest label's, up to
+320 px: past that a row's quiet text (a value, `hint`) wraps first, at its end, then its label; a key (`kbd`) never
+does. A row grows with its lines. Why: a value of a sentence made a menu as wide as the window.
 
 **A row is an action** (action §1) and where it goes (`id`, `separated`, `hint`, `items`): what it says of itself is the
 action's, read as the menu opens and followed where it is a state. One that names a command nobody registered is left
 out.
 
-## 1. Checked rows
+## 1. Checked rows, greyed rows
 
 - **A choice** (`choice` on every item of it, the chosen one `on`): `menuitemradio` rows, the chosen one in the accent
   with a check at its end, focused first when the menu opens (a flyout too, from →, or from a press when it holds a
@@ -49,6 +44,10 @@ out.
   Why: a checked command keeps its key in sight, and the check is the row's state.
 - A run closes the menu either way; the host reads the state again the next time it opens the menu, unless `on` is a
   state, which the row follows while open.
+
+**A greyed row says why on itself**: its reason under its label, small and wrapping, never widening the menu past a
+tip's 240 px; its description to a reader (`aria-description`), not in its name. Why: a tip needed a pointer at rest (a
+touch had none), and stood over the canvas beside the menu.
 
 ## 2. Submenus: menu aim
 

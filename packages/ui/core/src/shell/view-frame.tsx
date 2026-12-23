@@ -9,6 +9,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
 import { Button } from '../components/button/button.js';
+import { cardHeader, cardTitle } from '../components/card/floating-card.js';
 import { changedProps } from './badge.js';
 import { type MenuItem, type MenuAt, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
@@ -228,7 +229,7 @@ export function ViewFrame(props: ViewFrameProps) {
         data-msui-view={ref}
       >
         <header
-          class={classes.header}
+          class={`${cardHeader} ${classes.header}`}
           data-head={props.head ?? 'header'}
           hidden={props.head === 'none'}
           ref={(el: HTMLElement) => props.headerRef?.(el)}
@@ -262,7 +263,7 @@ export function ViewFrame(props: ViewFrameProps) {
           {props.tabs ?? (
             // A heading that is a view (a wordmark) is drawn as it is: not clipped, not faded (its own size).
             <h2
-              class={classes.title}
+              class={`${cardTitle} ${classes.title}`}
               id={titleId}
               title={title}
               data-view={typeof heading === 'function' ? '' : undefined}

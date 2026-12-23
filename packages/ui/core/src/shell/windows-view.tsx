@@ -7,6 +7,7 @@
  */
 
 import { derive, listen, State } from '@molstar/core/reactive';
+import { cardSurface } from '../components/card/floating-card.js';
 import { dismissable } from '../components/popover/dismiss.js';
 import { activity, drag, For, frameState, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
@@ -54,7 +55,7 @@ export function WindowsLayer(props: { shell: ShellModel; bodies: ViewBodies }) {
 }
 
 /**
- * A window (shell §3.4): its header drags it, its right and bottom edges and corner resize it (in the frame lane), kept
+ * A window (shell §3.4), a card (card §1) that is dragged: its header drags it, its right and bottom edges and corner resize it (in the frame lane), kept
  * inside the main area; a press or focus in it brings it to the top. ✕ or Escape (the focused window's) closes its
  * views; a press outside does not. Its menu docks it, moves it into another window, or moves and resizes it from the
  * keyboard (arrows by `WindowKeyStep`, Shift by `WindowKeyStepLarge`, Enter or Escape ends; a hint says so meanwhile).
@@ -113,7 +114,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
   };
   const el = (
     <div
-      class={classes.window}
+      class={`${cardSurface} ${classes.window}`}
       role="dialog"
       aria-modal="false"
       data-window={id}

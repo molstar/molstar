@@ -13,6 +13,7 @@ import {
   requireScope,
   runInScope,
   setAttr,
+  type MaybeReactive,
   type ViewScope,
 } from '../dom/index.js';
 import { pressGuard } from './press-guard.js';
@@ -23,6 +24,10 @@ import type { StageModel } from './stage-model.js';
 
 /** An item of the chrome that stays while it is idle (a caption): `data-msui-stage-stays`. */
 export const StaysAttribute = 'data-msui-stage-stays';
+/** Keeps an item of the chrome while it is idle: what is read, not worked (a caption's card, its `ref`). In a scope. */
+export function staysWhileIdle(el: HTMLElement, stays: MaybeReactive<boolean> = true): void {
+  bind(stays, (s) => setAttr(el, StaysAttribute, s));
+}
 /** What keeps the chrome awake while it is shown (a notice with an action): `data-msui-stage-awake`. */
 export const AwakeAttribute = 'data-msui-stage-awake';
 

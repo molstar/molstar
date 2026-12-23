@@ -42,10 +42,10 @@ const waitIdle = async () => {
 /** Each block's opacity and top, as drawn. */
 const drawn = () =>
   page.$eval(Stage, (root) =>
-    [...root.querySelectorAll('[data-line-segment], [data-stage-block], [data-stage-card], [role="toolbar"]')]
+    [...root.querySelectorAll('[data-line-segment], [data-stage-block], [data-msui-card], [role="toolbar"]')]
       .filter((el) => !el.parentElement?.closest('[data-line-segment], [role="toolbar"]'))
       .map((el) => {
-        const name = el.hasAttribute('data-stage-card') ? 'card' : el.hasAttribute('data-stage-block') ? 'deck' : 'bar';
+        const name = el.hasAttribute('data-msui-card') ? 'card' : el.hasAttribute('data-stage-block') ? 'deck' : 'bar';
         let o = 1;
         for (let e: Element | null = el; e && e !== root; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
         return { name, opacity: o, top: Math.round(el.getBoundingClientRect().top) };
