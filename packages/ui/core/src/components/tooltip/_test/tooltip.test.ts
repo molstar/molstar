@@ -48,19 +48,18 @@ describe('tooltips', () => {
     expect(tip().hidden).toBe(true);
   });
 
-  it('a key in it is a piece of its own, left to right (keys §1): the words as given', () => {
+  it('a combination of keys in it is isolated, left to right (keys §1); a key alone and other words are not', () => {
     const keysOf = (text: string) => {
       a().setAttribute('data-tip', text);
       over(a());
       vi.advanceTimersByTime(400);
-      expect(tip().textContent).toBe(text);
-      const keys = [...tip().children].map((k) => `${k.getAttribute('dir')} ${k.textContent}`);
+      const shown = tip().textContent;
       a().dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
-      return keys;
+      return shown;
     };
-    expect(keysOf('Back (⌥←)')).toEqual(['ltr ⌥←']);
-    expect(keysOf('Back (Alt+←) · Ctrl+Shift+Z')).toEqual(['ltr Alt+←', 'ltr Ctrl+Shift+Z']);
-    expect(keysOf('Reset (Esc) <b>+1</b>')).toEqual([]);
+    expect(keysOf('Back (⌥←)')).toBe('Back (\u2066⌥←\u2069)');
+    expect(keysOf('Back (Alt+←) · Ctrl+Shift+Z')).toBe('Back (\u2066Alt+←\u2069) · \u2066Ctrl+Shift+Z\u2069');
+    expect(keysOf('Reset (Esc) <b>+1</b>')).toBe('Reset (Esc) <b>+1</b>');
   });
 
   it('is none over the open menu of its own button, and is back once that closed', () => {

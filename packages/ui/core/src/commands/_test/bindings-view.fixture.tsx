@@ -77,7 +77,7 @@ render(
       >
         x
       </button>
-      <Toolbar label="Keys" groups={[{ id: 'k', items: [{ id: 'b', label: 'Menu', caption: '⌥←' }] }]} />
+      <Toolbar groups={[{ id: 'k', items: [{ id: 'b', label: 'Menu', caption: '⌥←' }] }]} />
     </>
   ),
   keys,
