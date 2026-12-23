@@ -364,7 +364,8 @@ describe("a menu button's caption (Toolbar)", () => {
     expect(caption.textContent).toBe('');
     box(caption, 300, 40);
     hover(caption);
-    expect(shown()).toBe('Ctrl+Shift+L');
+    // isolated, left to right in every page (keys §1)
+    expect(shown()).toBe('\u2066Ctrl+Shift+L\u2069');
   });
 });
 
