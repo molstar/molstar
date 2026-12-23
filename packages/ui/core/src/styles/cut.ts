@@ -19,6 +19,9 @@ const Space = '\u00a0';
 /** Scripts written without spaces: their words are found by a dictionary. */
 const Unspaced =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+/** Letters a line may end between by itself (no space, no hyphen): joined in a word that is never cut. */
+const Breaking =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Yi}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3000-\u30ff\uff00-\uffef]/u;
 /** What a cut leaves out with the words after it: a comma, a dash, a separating dot. */
 const Trailing = /[,;:.·•|/\\–—_\-([{]+$/u;
 const Ascii = /^[\x21-\x7e]*$/;
@@ -44,11 +47,13 @@ function inside(word: string): string {
   return out;
 }
 
-/** A word that is never cut: joined where the browser would let a line end (a hyphen, a slash, an emoji). */
+/** A word that is never cut: joined where the browser would let a line end (a hyphen, a slash, an emoji, letters
+ * without spaces between words). `word-break: keep-all` would join those too, but WebKit then breaks at no soft hyphen. */
 function whole(word: string): string {
   if (Ascii.test(word)) return word.replace(AsciiMark, `$&${Join}`);
   let out = '';
-  for (const c of charactersOf(word)) out += Word.test(c) ? c : `${Join}${c}${Join}`;
+  // (none before a letter: a joiner after a word's cut would take that cut away)
+  for (const c of charactersOf(word)) out += !Word.test(c) ? `${Join}${c}${Join}` : Breaking.test(c) ? c + Join : c;
   return out;
 }
 
@@ -72,11 +77,12 @@ export function wordsIn(run: string): string[] {
  */
 export function cutWords(text: string, trails = false): string {
   let out = '';
+  // a word came: a separator before the first is none
+  let begun = false;
   for (const run of text.split(/[^\S\u00a0\u202f]+/u)) {
     if (!run) continue;
     if (out) out += Space;
     for (const word of wordsIn(run)) {
-      const first = !out;
       const end = word.length - (Trailing.exec(word)?.[0].length ?? 0);
       // separators alone: no word to cut after
       if (!end) {
@@ -84,7 +90,8 @@ export function cutWords(text: string, trails = false): string {
         continue;
       }
       const name = word.slice(0, end);
-      out += first && !trails ? inside(name) : whole(name) + Cut;
+      out += !begun && !trails ? inside(name) : whole(name) + Cut;
+      begun = true;
       if (end < word.length) out += Letter + whole(word.slice(end));
     }
   }

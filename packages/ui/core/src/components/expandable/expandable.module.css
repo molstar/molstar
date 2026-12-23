@@ -100,7 +100,7 @@
 }
 
 /* Down when open, right when closed (start, right to left); it turns as the header says, ahead of the body. At the
-   header's end whatever the title does (styles §5, one section row): a fixed title (Home's wells) and a fading one (an
+   header's end whatever the title does (styles §5, one section row): a fixed title (Home's wells) and a cut one (an
    extension's section) put it on one column. */
 .chevron {
   flex: none;

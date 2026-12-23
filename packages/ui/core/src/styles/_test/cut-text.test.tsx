@@ -276,3 +276,26 @@ describe('measured where it is drawn, cut once a settled width', () => {
     restore();
   });
 });
+
+describe('the words drawn', () => {
+  it('a separator before the first word leaves it the first: cut inside', () => {
+    const inside = cutWords('Supercalifragilistic');
+    expect(cutWords('– Supercalifragilistic').endsWith(inside)).toBe(true);
+  });
+
+  it('the same text again writes nothing; an absurd one is drawn by its first part, its text whole', async () => {
+    const el = document.createElement('div');
+    writeCutText(el, 'A name of a thing');
+    const seen = new MutationObserver(() => {});
+    seen.observe(el, { attributes: true, childList: true, subtree: true, characterData: true });
+    writeCutText(el, 'A name of a thing');
+    expect(seen.takeRecords()).toEqual([]);
+    writeCutText(el, 'A name of a thing', true);
+    expect(el.hasAttribute('data-trails')).toBe(true);
+    const long = 'word '.repeat(20_000);
+    writeCutText(el, long);
+    expect(el.textContent).toBe(long);
+    expect(el.dataset.words!.length).toBeLessThan(10_000);
+    seen.disconnect();
+  });
+});

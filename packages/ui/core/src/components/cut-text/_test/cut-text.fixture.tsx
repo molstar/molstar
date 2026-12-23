@@ -10,8 +10,10 @@
 // (`window.show`), a cut text or a line of a name and what trails it, above the same words written out as expected.
 
 import '../../../styles/base.js';
-import { flush, render } from '../../../dom/index.js';
+import { flush, onCleanup, render } from '../../../dom/index.js';
 import { adoptStyles } from '../../../styles/registry.js';
+import { Expandable } from '../../expandable/expandable.js';
+import { installTooltips } from '../../tooltip/tooltip.js';
 import { CutMiddle } from '../cut-middle.js';
 import { CutLine, CutText } from '../cut-text.js';
 
@@ -87,4 +89,54 @@ const muted = 'color: rgb(120, 120, 120)';
   );
   flush();
   dispose = end;
+};
+
+/** A section's header with a count that fits, in all three looks. */
+(window as unknown as { headers(width: number): void }).headers = (width) => {
+  dispose();
+  const end = render(
+    () => (
+      <div id="headers" style={`width: ${width}px`}>
+        {(['well', 'flat', 'concise'] as const).map((variant) => (
+          <Expandable title="Color" trailing="3" variant={variant}>
+            {() => null}
+          </Expandable>
+        ))}
+      </div>
+    ),
+    container,
+  );
+  flush();
+  dispose = end;
+};
+
+/** A list of cut names under the tooltip layer. */
+(window as unknown as { list(): void }).list = () => {
+  dispose();
+  const end = render(() => {
+    onCleanup(installTooltips(container));
+    return (
+      <div id="list" role="listbox" style="margin: 60px 0 0 40px; width: 90px">
+        {['one', 'two', 'three'].map((n) => (
+          <div role="option" tabIndex={0} style="height: 24px" data-n={n}>
+            <CutText text={`The chain of number ${n} here`} />
+          </div>
+        ))}
+      </div>
+    );
+  }, container);
+  flush();
+  dispose = end;
+};
+
+/** Every sheet of the page with `from` read as `to`: a browser that lacks something, as near as a page can say it. */
+(window as unknown as { lacking(from: string, to: string): number }).lacking = (from, to) => {
+  let found = 0;
+  for (const sheet of document.adoptedStyleSheets) {
+    const text = [...sheet.cssRules].map((r) => r.cssText).join('\n');
+    if (!text.includes(from)) continue;
+    found++;
+    sheet.replaceSync(text.replaceAll(from, to));
+  }
+  return found;
 };

@@ -91,7 +91,7 @@ function measure(w: number): {
     wordsWidth: words.getBoundingClientRect().width,
     wordsWhole: textWidth(words, Words),
     wordsCut: words.scrollWidth - words.clientWidth > 1,
-    wordsDrawnCut: getComputedStyle(words, '::before').display === 'block',
+    wordsDrawnCut: getComputedStyle(words, '::after').display === 'block',
     past:
       Math.max(
         ...[pill, ...pill.querySelectorAll<HTMLElement>(':not([data-words] > *)')].map(

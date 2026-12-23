@@ -36,21 +36,26 @@ defineStyles('components/cut-text/cut-text.module.css', `@layer msui.components 
   from, to {
     --msui-cut: block;
     --msui-cut-shown: visible;
-    --msui-cut-ink: 0;
+    --msui-cut-ink: transparent;
+    --msui-cut-shadow: none;
+    --msui-cut-forced: 0;
+    --msui-cut-box: inline-block;
+    text-overflow: clip;
   }
 }
 
 .msui-cut-text-cut[data-words] {
-  text-overflow: clip;
   hyphenate-character: "…";
 
-  &:before {
+  &:after {
+    content: attr(data-words);
     content: attr(data-words) / "";
     display: var(--msui-cut, none);
     padding: inherit;
     text-decoration: inherit;
+    text-align: start;
     white-space: normal;
-    word-break: keep-all;
+    word-break: normal;
     hyphens: manual;
     position: absolute;
     inset: 0;
@@ -58,36 +63,74 @@ defineStyles('components/cut-text/cut-text.module.css', `@layer msui.components 
   }
 
   & > .msui-cut-text-whole {
-    opacity: var(--msui-cut-ink, 1);
+    color: var(--msui-cut-ink, inherit);
+    text-shadow: var(--msui-cut-shadow, inherit);
+    display: var(--msui-cut-box, inline);
+
+    @media (forced-colors: active) {
+      opacity: var(--msui-cut-forced, 1);
+    }
   }
 
-  @supports (animation-timeline: scroll()) {
+  @supports (animation-timeline: scroll()) and (hyphenate-character: "…") and (content: "…" / "") {
     animation-name: msui-cut;
     animation-fill-mode: both;
     animation-timeline: scroll(self inline);
   }
 
-  @supports not (animation-timeline: scroll()) {
+  @supports (not (animation-timeline: scroll())) and (hyphenate-character: "…") and (content: "…" / "") {
     --msui-cut: block;
     --msui-cut-shown: visible;
-    --msui-cut-ink: 0;
+    --msui-cut-ink: transparent;
+    --msui-cut-shadow: none;
+    --msui-cut-forced: 0;
+    text-overflow: clip;
+
+    &:after {
+      vertical-align: top;
+      max-width: 100%;
+      height: 1lh;
+      padding: 0;
+      display: inline-block;
+      position: static;
+      overflow: visible clip;
+    }
+
+    & > .msui-cut-text-whole {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+    }
   }
 }
 
 .msui-cut-text-cut[data-trails] {
   flex: 1 1 min-content;
 
-  &:before {
+  &:after {
+    text-align: inherit;
     height: 1lh;
     visibility: var(--msui-cut-shown, hidden);
+    padding: 0;
     display: block;
-    position: static;
+    position: relative;
+    inset: auto;
   }
 
-  & > .msui-cut-text-whole {
+  &:before {
+    content: attr(data-words);
+    visibility: hidden;
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
+  }
+
+  & > .msui-cut-text-whole {
+    text-overflow: ellipsis;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    overflow: hidden;
   }
 }
 
@@ -121,13 +164,19 @@ defineStyles('components/cut-text/cut-text.module.css', `@layer msui.components 
   text-overflow: clip;
 
   &:before {
+    content: attr(data-cut);
     content: attr(data-cut) / "";
     position: absolute;
     inset-inline-start: 0;
   }
 
   & > .msui-cut-text-whole {
-    opacity: 0;
+    color: #0000;
+    text-shadow: none;
+
+    @media (forced-colors: active) {
+      opacity: 0;
+    }
   }
 }
 }
