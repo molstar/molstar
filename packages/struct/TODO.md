@@ -164,9 +164,9 @@
   two Opacity rows, read as duplicates; the command palette has no command to add a state snapshot; a second copy of a
   loaded structure is stacked over the first without a word; the inspector at 1024 × 768 shows about 250 px of a
   Molecular Surface's form.
-- **The plugin's `engine, default` size row fails** (`pnpm -C packages/struct/plugin size`): 1402.1 kB gzip against its
-  1393 kB bound on origin/master since graphics' modular render passes (`fa0d09748`; 1281.8 kB before): for graphics'
-  authors, a bound re-set or the passes' code trimmed.
+- **The minimal plugin loads every canvas pass and effect** (`features/export/plan.ts` names `DefaultCanvasEffects`;
+  about 390 kB minified with their shaders, half of its growth over the minimal engine): passes loaded when first drawn
+  would halve it (`packages/struct/_measure/sizes.mjs`).
 - **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
   (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
   color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
