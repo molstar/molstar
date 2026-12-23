@@ -767,10 +767,26 @@ export function letterSize(config: RenderConfig, cell: number, room: number, cap
   return size || Math.min(config.letterSizes[0] ?? 9, cap);
 }
 
+/** The sizes read, by font: a frame lays out every label again and its config names a few fonts (a match allocates). */
+const FontSizes = new Map<string, number>();
+const FontSizesCap = 256;
+
+/** The px a font's shorthand names (-1: none), parsed once a font. */
+export function fontPx(font: string): number {
+  let size = FontSizes.get(font);
+  if (size === undefined) {
+    const m = /(\d+(?:\.\d+)?)px/.exec(font);
+    size = m ? Number(m[1]) : -1;
+    if (FontSizes.size >= FontSizesCap) FontSizes.clear();
+    FontSizes.set(font, size);
+  }
+  return size;
+}
+
 /** The size of a font's shorthand in px (12 when it names none). */
 export function fontSize(font: string): number {
-  const m = /(\d+(?:\.\d+)?)px/.exec(font);
-  return m ? Number(m[1]) : 12;
+  const size = fontPx(font);
+  return size < 0 ? 12 : size;
 }
 
 /** Whether a step draws a mark per position (per cell), not per device column. */

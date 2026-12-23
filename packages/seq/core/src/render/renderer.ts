@@ -196,7 +196,8 @@ class KeyParts {
       this.settled === (input.settled ?? false) &&
       this.cvdSafe === (input.cvdSafe ?? false) &&
       this.figure === (input.figure ?? false) &&
-      (this.fillHeight === input.fillHeight || (Number.isNaN(this.fillHeight) && input.fillHeight === undefined)) &&
+      // undefined asked first: a number field compared with undefined is boxed
+      (input.fillHeight === undefined ? Number.isNaN(this.fillHeight) : this.fillHeight === input.fillHeight) &&
       this.compact === (input.textDensity === 'compact') &&
       this.windows === (input.windows ?? false) &&
       this.folds === input.folds &&
