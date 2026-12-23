@@ -418,7 +418,7 @@ describe('Space held over the canvas', () => {
     expect(s.told).toEqual(['down 10,10']);
   });
 
-  it('never from a field or a button, nor without the pointer or the focus on the canvas; a blur ends it', () => {
+  it('never from a field or a control the keyboard focused, nor without the pointer or the focus on the canvas; a blur ends it', () => {
     const s = mount();
     const field = document.createElement('input');
     const button = document.createElement('button');
@@ -432,6 +432,9 @@ describe('Space held over the canvas', () => {
     expect(held(document.body)).toEqual([false, false]);
     s.canvasBox.dispatchEvent(new PointerEvent('pointerenter'));
     expect(held(document.body)).toEqual([true, true]);
+    // (jsdom shows no focus ring: focused as from the keyboard)
+    button.matches = (s) => s === ':focus-visible';
+    button.focus();
     expect([held(field), held(button)]).toEqual([
       [false, false],
       [false, false],

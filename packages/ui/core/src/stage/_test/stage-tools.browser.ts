@@ -57,14 +57,17 @@ describe('what a camera turns by', () => {
     expect((await heard()).canvas).toEqual(['drag', 'end']);
   });
 
-  it('the other buttons and the wheel stay the canvas’s, the wheel during a claim too', async () => {
+  it('the other buttons stay the canvas’s, and the wheel but while a press is claimed', async () => {
     await dragged(200, 150, 'right');
     expect(await heard()).toEqual({ canvas: ['drag', 'end'], tool: [] });
     await page.mouse.down();
     await page.mouse.wheel(0, 40);
     await page.waitForTimeout(100);
     await page.mouse.up();
-    expect(await heard()).toEqual({ canvas: ['wheel'], tool: ['click'] });
+    expect(await heard()).toEqual({ canvas: [], tool: ['click'] });
+    await page.mouse.wheel(0, 40);
+    await page.waitForTimeout(100);
+    expect(await heard()).toEqual({ canvas: ['wheel'], tool: [] });
   });
 
   it('by touch: nothing of a claimed finger; a second one gives the canvas its pinch', async () => {
@@ -119,6 +122,36 @@ describe('the story’s drawing', () => {
     expect([await tool(), await pan()]).toEqual(['Draw', still]);
     await page.keyboard.press('Escape');
     expect(await tool()).toBe('Select: shape');
+  });
+
+  it('Space right after a click on the tool’s button is the canvas’s; on one the keyboard focused, the button’s', async () => {
+    const button = page.locator('#drawing button[aria-label="Draw"]');
+    await button.evaluate((el) => {
+      el.addEventListener('click', () => (el.dataset.clicks = String(Number(el.dataset.clicks ?? 0) + 1)));
+    });
+    const clicks = async () => Number(await button.getAttribute('data-clicks'));
+    const [x, y] = await at(400, 200);
+    const before = await shapes();
+    // another tool first, then this one by the mouse: the focus stays on its button
+    await page.locator('#drawing button[aria-label="Erase"]').click();
+    await button.click();
+    await page.mouse.move(x, y, { steps: 3 });
+    expect(await button.evaluate((el) => document.activeElement === el)).toBe(true);
+    await page.keyboard.press(' ');
+    expect([await clicks(), await tool()]).toEqual([1, 'Draw']);
+    const still = await pan();
+    await page.keyboard.down(' ');
+    await dragged(x, y);
+    await page.keyboard.up(' ');
+    expect([await clicks(), await tool(), await shapes()]).toEqual([1, 'Draw', before]);
+    expect(await pan()).not.toBe(still);
+    await button.click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await page.mouse.move(x, y, { steps: 3 });
+    expect(await button.evaluate((el) => document.activeElement === el)).toBe(true);
+    await page.keyboard.press(' ');
+    expect(await clicks()).toBe(3);
   });
 
   it('Space held, the drag pans and the key runs nothing; tapped, it runs at its release', async () => {

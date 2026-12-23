@@ -320,12 +320,15 @@ press on the canvas. Its modes, hint and status are its chip's (§3.3).
   value an app gives, its press and its line together (the story `Lasso`).
 - **A finger and a pen draw as a mouse does**: while a tool takes presses the canvas has `touch-action: none`. Why: the
   browser reads it as the press starts, and would pan the page and cancel the drag.
-- **The canvas keeps** the other buttons (`buttons`, default the main one) and the wheel, during a claim too. A second
-  finger cancels the claim and the canvas has both. Why: a pinch is the camera's.
+- **The canvas keeps** the other buttons (`buttons`, default the main one), and the wheel between claims. During one it
+  gets neither a wheel nor a trackpad's pinch: the camera holds still. Why: the tool's points are the canvas's, read at
+  the release (a clip's two corners); a zoom between them would cut elsewhere than what was drawn. A second finger
+  cancels the claim and the canvas has both. Why: a pinch is the camera's.
 - **Outside a drag**: `hover(at)` once a frame, ended (`undefined`) as the pointer leaves or a drag begins; `cursor`, a
   value or a state, over the canvas's own.
 - **Space held, the canvas has the press**, whatever the tool (`passing`): held only with the pointer or the focus on
-  the canvas, never from a field or a control, and only while a tool takes presses. A tap is the app's key, told again
+  the canvas, and only while a tool takes presses; never from a field, a menu or a control the keyboard focused. A
+  control a press left the focus on (the button that armed the tool) does not have it, nor is it pressed. A tap is the app's key, told again
   at its release; a hold with a press in it runs nothing; a blur ends it. Why: an app may play or pause with it.
 - **What cancels**: Escape (the drag's alone, `dragEscape`, dom §6; the next one is the app's ladder's, whose rung ends
   the tool), another tool or mode, the stage's end, `cancel()`. A cancelled drag leaves nothing behind: that is the

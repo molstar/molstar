@@ -8,11 +8,14 @@ import { isState, type ReadonlyState, State, type Subscription } from '@molstar/
 import {
   bind,
   type Child,
+  deepActiveElement,
   drag,
   dragEscape,
   eventTarget,
+  focusedByKeyboard,
   frames,
   InteractiveSelector,
+  isEditable,
   type MaybeReactive,
   on,
   requireScope,
@@ -129,6 +132,8 @@ export interface StageTools {
 /** How far a press moves before it is a drag, not a click (CSS pixels): a mouse or a pen, and a finger. */
 const ClickSlopPx = 4;
 const TouchSlopPx = 10;
+/** Layers whose rows a Space presses, however they were opened. */
+const OwnSpace = '[role="menu"], [role="listbox"], [role="dialog"], dialog';
 const ModifierKeys = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
 interface Claimed {
@@ -217,13 +222,32 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
         },
         { capture: true },
       );
-      /** From the canvas itself, or from nothing that takes keys while the pointer is over it. */
+      /**
+       * From the canvas itself, or while the pointer is over it from what takes no Space: nothing, or a control a press
+       * left the focus on (the button that armed the tool). Never from a field, a menu, or what the keyboard focused.
+       */
       const holds = (target: EventTarget) => {
         const el = target instanceof Element ? target : undefined;
         const taking = el?.closest(InteractiveSelector);
         if (taking === box || taking?.contains(box)) return over || taking === box;
-        return !taking && (over || (!!el && box.contains(el)));
+        if (!taking) return over || (!!el && box.contains(el));
+        return over && !isEditable(el!) && !taking.closest(OwnSpace) && taking !== keyed;
       };
+      /** The control the keyboard focused, told as it is: the Space itself makes its focus ring show (`:focus-visible`). */
+      let keyed: Element | undefined;
+      const focused = (el: Element | null | undefined) => {
+        keyed = focusedByKeyboard(el) ? (el!.closest(InteractiveSelector) ?? undefined) : undefined;
+      };
+      focused(deepActiveElement(doc));
+      on<FocusEvent>(win, 'focusin', (e) => focused(eventTarget(e) as Element), { capture: true });
+      on<PointerEvent>(
+        win,
+        'pointerdown',
+        (e) => {
+          if (keyed?.contains(eventTarget(e) as Node)) keyed = undefined;
+        },
+        { capture: true, passive: true },
+      );
       on<KeyboardEvent>(
         win,
         'keyup',
@@ -232,12 +256,16 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
           if (e.key !== ' ' || !space) return;
           const { target, used } = space;
           space = undefined;
+          // (a button in Firefox is pressed at the key's release, whatever its press was told)
+          e.preventDefault();
           passing.set(false);
           if (used) return;
           // a tap: its press told now, to whoever has the key
           replaying = true;
           try {
-            const at = target instanceof Node && !target.isConnected ? box : target;
+            const control = target instanceof Element && target.closest(InteractiveSelector);
+            const at =
+              (target instanceof Node && !target.isConnected) || (control && !control.contains(box)) ? box : target;
             const init = { key: ' ', code: 'Space', bubbles: true, cancelable: true, composed: true };
             at.dispatchEvent(new KeyboardEvent('keydown', init));
           } finally {

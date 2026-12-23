@@ -112,7 +112,7 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     shape that each cut then offered to switch (the author, 2026-11-30). **Draw** (the mock `clipping-cut--draw`): the
     draw tool (`clip-draw`, its args the shape and what `clipping.add` takes) is on while armed, a tool of the stage
     (`clip-draw.tsx`; ui stage §3.4): a press is its (a mouse's, a finger's, a pen's), the camera's while Space is held;
-    the wheel, a pinch, a right press and the hover stay the canvas's; a crosshair cursor; press and drag draw the
+    the wheel between drags, a pinch, a right press and the hover stay the canvas's (a drag holds the camera still); a crosshair cursor; press and drag draw the
     outline dashed (a box the rectangle, a sphere, cylinder and cone a circle from the press, a plane the line and an
     arrow to the side cut away), what will be cut away dimmed; the release is one `clipping.add` with `drawn` (the press
     and the release in the canvas's CSS px: the plugin's depth pick and frame, plugin › Tools › Clipping), one step,
