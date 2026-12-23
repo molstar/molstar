@@ -288,11 +288,17 @@ export class HiZPass {
   /**
    * What the frame's content hides (`OccluderGrid`, a visible object's): the first level primed from it, a texel's
    * depth the nearer of the drawn depth's and where its ray through the grid reaches the occlusion's threshold
-   * (`HiZProps.occluderOpticalDepth`), so the levels hold through the gaps between molecules. WebGPU; none: as drawn
+   * (`HiZProps.occluderOpticalDepth`), so the levels hold through the gaps between molecules. `range`: the distances
+   * from the camera plane its content is drawn at (`getOccluderRange`), all by default. WebGPU; none: as drawn
    */
-  setOccluder(grid: OccluderGrid | undefined, clip?: ClipStorageValues) {
+  setOccluder(
+    grid: OccluderGrid | undefined,
+    clip?: ClipStorageValues,
+    range: readonly [near: number, far: number] = [0, Infinity],
+  ) {
     // WebGPU's program primes the level (WebGL's builds it plain: no grid uploaded there)
     this.occluder = this.supported && usesOccluderGrid(this.graphics) ? grid : undefined;
+    this.occluderRange = range;
     // the grid's object's clip objects (its values: a drag's moved cut too, its uniforms the same frame)
     this.occluderClip = this.occluder ? clip : undefined;
   }
@@ -300,6 +306,7 @@ export class HiZPass {
   /** the clip values of the occluder's object (`setOccluder`), and the version of them packed last */
   private occluderClip?: ClipStorageValues;
   private occluderClipVersion = '';
+  private occluderRange: readonly [near: number, far: number] = [0, Infinity];
   private occluderClipPackedOf?: ClipStorageValues;
   private readonly occluderClipPacked = new Float32Array(Clip.MaxObjectCount * ClipStorageVec4s * 4);
 
@@ -490,6 +497,12 @@ export class HiZPass {
       Mat4.invert(this.invViewProjection, this.viewProjection);
       ValueCell.update(o.uViewProjection, Mat4.copy(o.uViewProjection.ref.value, this.viewProjection));
       ValueCell.update(o.uInvViewProjection, Mat4.copy(o.uInvViewProjection.ref.value, this.invViewProjection));
+      // the distance from the camera plane, unscaled as the objects' ranges are (`fadeLod`)
+      const m = this.buildView;
+      const s = -1 / Math.hypot(m[2], m[6], m[10]);
+      ValueCell.update(o.uGridPlane, Vec4.set(o.uGridPlane.ref.value, m[2] * s, m[6] * s, m[10] * s, m[14] * s));
+      const [near, far] = this.occluderRange;
+      ValueCell.update(o.uGridRange, Vec2.set(o.uGridRange.ref.value, near, Math.min(far, 1e30)));
       ValueCell.update(
         o.uViewportRect,
         Vec4.set(

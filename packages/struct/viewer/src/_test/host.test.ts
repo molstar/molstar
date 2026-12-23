@@ -150,6 +150,7 @@ describe('embedding: a viewer in an element by one call', () => {
       panel: 'hidden',
       theme: 'dark',
       pixelScale: 1.5,
+      pickPadding: 2,
       transparency: 'blended',
       pdbProvider: 'rcsb',
       stats: true,
@@ -158,7 +159,11 @@ describe('embedding: a viewer in an element by one call', () => {
     expect(host.plugin.models.settings.get('device')).toMatchObject({ stats: { name: 'on' } });
     expect(host.viewer.shell.railShown.value).toBe(false);
     expect(host.viewer.theme.value).toBe('dark');
-    expect(host.plugin.models.settings.get('device')).toMatchObject({ pixelScale: 1.5, transparency: 'blended' });
+    expect(host.plugin.models.settings.get('device')).toMatchObject({
+      pixelScale: 1.5,
+      pickPadding: 2,
+      transparency: 'blended',
+    });
     expect(host.plugin.config.data.providers.pdb).toBe('rcsb');
 
     const embedded = await embed({ embedded: true, panel: 'collapsed', controls: 'compact' });

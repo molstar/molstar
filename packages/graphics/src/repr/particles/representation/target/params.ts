@@ -5,16 +5,21 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
+import { FarOctahedronPixels } from './surface-levels.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParticleTarget } from '@molstar/model/model/particles/particle-list';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
+import { type LodFadeBy, LodFadeBys } from '@molstar/graphics/gl/lod-pixels';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { SiteColorParams } from './site-color.js';
 import { VolumeIsosurfaceParams } from '../../../volume/isosurface.js';
 import { BlobSurfaceCoreParams } from '../../../structure/visual/util/blob-surface.js';
 import { MolecularSurfaceCalculationParams } from '@molstar/core/math/geometry/molecular-surface';
 import { getElementCountQuality, getQualityProps } from '../../../util.js';
+import type { VisualQuality } from '@molstar/graphics/geo/geometry/base';
+import { getSurfaceTargetGpuFirst, type SurfaceTargetGpuLevelProps } from './surface-gpu-levels.js';
 
 // A particle target representation's params, by target kind and geometry type, and the props of a target.
 
@@ -40,11 +45,21 @@ function forType<P extends PD.Params>(type: string | readonly string[], params: 
 // part of the per-kind groups, where it also drives the hiding of custom quality params.
 const { quality, ...BaseParams } = BaseGeometry.Params;
 
+/**
+ * Where a fade's share is taken, of its levels' bands and of its distance range (`lod`) alike: by each copy's
+ * distance (`instance`, the visuals of a copy handing over together), or by each fragment's
+ */
+const LodFadeByParam = PD.Select<LodFadeBy>('instance', PD.arrayToOptions(LodFadeBys), {
+  description:
+    "Where a fade's share is taken, at the distance range's ends and between levels of detail: by the copy (a copy changing as a whole, every representation of it alike), or by each fragment's distance (the change sweeping through a large copy).",
+});
+
 /** Params shared by all target kinds; the per-kind groups below are merged on top of these. */
 export const ParticleTargetCommonParams = {
   ...BaseParams,
   instanceGranularity: PD.Boolean(true, { isHidden: true }), // groupCount is always 1, so granularity is moot
   lodPixelSize: Spheres.getLodPixelSizeParam(Spheres.LodPixelPresets.quality),
+  lodFadeBy: LodFadeByParam,
 };
 export type ParticleTargetCommonParams = typeof ParticleTargetCommonParams;
 
@@ -98,13 +113,72 @@ export const ParticleTargetStructureParams = {
       },
     ),
   }),
-  ...forType(['gaussian-surface', 'molecular-surface'], {
+  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface', 'cartoon'], {
+    lodFarPixels: PD.Numeric(
+      FarOctahedronPixels,
+      { min: 1, max: 64, step: 1 },
+      {
+        description:
+          "Levels of detail: the pixels a target's bounding radius covers where it is drawn as one octahedron; nearer, its surface is made, or its cartoon drawn.",
+        hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
+      },
+    ),
+  }),
+  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
+    lodFade: PD.Numeric(
+      MeshLodFade,
+      { min: 0, max: 0.5, step: 0.01 },
+      {
+        description:
+          "Levels of detail: the share of a level's start before it over which an instance is drawn at both levels, each fragment by one (a dither). 0: levels switch.",
+        hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
+      },
+    ),
+    lodNearMemory: PD.Numeric(
+      256,
+      { min: 0, max: 4096, step: 32 },
+      {
+        description:
+          "With levels of detail of a surface made on the CPU: the MiB of the targets' surfaces made for near copies, with those copies, kept; over them the ones no view drew near lately are let go, their octahedra standing in again. 0: all kept.",
+        hideIf: (p: { lodTolerance: number }) => !p.lodTolerance,
+      },
+    ),
+  }),
+  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
     tryUseGpu: PD.Boolean(true, {
       description:
-        "Make the surface on the GPU where it can (WebGPU). Experimental. With levels of detail a coarse grid for every target and finer ones for the targets a view is near, made as it draws them (to 2 Å with the quality by size, else to the quality's grid, 1 Å at the finest); without, every target at its own grid.",
+        "Make the surface on the GPU where it can (WebGPU). Experimental. With levels of detail a coarse grid for every target and finer ones for the targets a view is near, made as it draws them (to 2 Å with the quality by size, else to the quality's grid, 1 Å at the finest; a blob surface's grids by its blobs' size); without, every target at its own grid.",
     }),
   }),
+  ...forType(['blob-surface', 'gaussian-surface', 'molecular-surface'], {
+    lodClassTriangles: PD.Select<number | 'auto'>(
+      'auto',
+      [
+        ['auto', 'Auto'],
+        [0, 'Off'],
+        [128, '128'],
+        [512, '512'],
+        [2048, '2048'],
+      ],
+      {
+        description:
+          "With levels of detail of a surface made on the GPU: the triangles of the largest surfaces drawn together by size, not each target's level by a draw of its own. The image is the same. More: less work for the CPU with thousands of targets, more for the GPU (vertices not shared). Auto: 512 with thousands of targets, else 128.",
+        hideIf: (p: { lodTolerance: number; tryUseGpu: boolean }) => !p.lodTolerance || !p.tryUseGpu,
+      },
+    ),
+  }),
   // a type's own memory of its levels of detail (`getTargetLodMemory`: what a target's props name `lodMemory`)
+  ...forType('blob-surface', {
+    blobLodMemory: PD.Numeric(
+      256,
+      { min: 0, max: 4096, step: 32 },
+      {
+        description:
+          'With levels of detail of a blob surface made on the GPU: the MiB of the finer levels kept; over them the ones no view drew lately are let go. 0: all kept.',
+        hideIf: (p: { lodTolerance: number; tryUseGpu: boolean }) => !p.lodTolerance || !p.tryUseGpu,
+      },
+    ),
+  }),
   ...forType('gaussian-surface', {
     gaussianLodMemory: PD.Numeric(
       256,
@@ -142,14 +216,16 @@ export type ParticleTargetStructureParams = typeof ParticleTargetStructureParams
 
 /**
  * The memory (MiB) of the levels of detail of a structure target of `props`' type: its type's own param
- * (`gaussianLodMemory`, `molecularLodMemory`, `cartoonLodMemory`); 0 for a type without
+ * (`blobLodMemory`, `gaussianLodMemory`, `molecularLodMemory`, `cartoonLodMemory`); 0 for a type without
  */
 export function getTargetLodMemory(props: {
   type: string;
+  blobLodMemory?: number;
   gaussianLodMemory?: number;
   molecularLodMemory?: number;
   cartoonLodMemory?: number;
 }) {
+  if (props.type === 'blob-surface') return props.blobLodMemory ?? 0;
   if (props.type === 'gaussian-surface') return props.gaussianLodMemory ?? 0;
   if (props.type === 'molecular-surface') return props.molecularLodMemory ?? 0;
   if (props.type === 'cartoon') return props.cartoonLodMemory ?? 0;
@@ -215,6 +291,19 @@ export const ParticleTargetRepresentationParams = {
       isEssential: false,
     },
   ),
+  pageStore: PD.Select<'auto' | 'on'>(
+    'auto',
+    [
+      ['auto', 'Tiled lists of spheres'],
+      ['on', 'Every list'],
+    ],
+    {
+      label: 'Page Store',
+      description:
+        "Which whole lists the GPU's page store draws (WebGPU): auto, a list written with tiles whose targets are all spheres (a tile view's always); every list, also an untiled one (ordered by tile once when drawn: a pass and a copy of its particles) and surfaces and traces, their levels picked by copy on the GPU, nothing rebuilt on the CPU as a view moves. Off the store a level's copies are merged on the CPU.",
+      isEssential: false,
+    },
+  ),
   maxParticles: PD.Numeric(
     0,
     { min: 0, max: 50_000_000, step: 100_000 },
@@ -254,6 +343,21 @@ export type ParticleTargetProps = PD.Values<ParticleTargetCommonParams> &
 /** Resolves the flat props for a single target, see `createParticleTargetPropsProvider`. */
 export type ParticleTargetPropsProvider = (target: ParticleTarget) => ParticleTargetProps;
 
+/** The first grid a list of `targets` has a level of its surfaces made on the GPU at (`getSurfaceTargetGpuFirst`) */
+export function getTargetLodFirst(
+  props: ParticleTargetRepresentationProps,
+  targets: ReadonlyMap<number, ParticleTarget>,
+) {
+  const own = { ...props, ...props.structure } as Partial<SurfaceTargetGpuLevelProps & { quality: VisualQuality }>;
+  const { quality, resolution, lodTolerance, tryUseGpu } = own;
+  // no such levels: nothing of the list by them
+  if (!tryUseGpu || !lodTolerance) return 0;
+  return getSurfaceTargetGpuFirst({ ...own, resolution: getQualityProps({ quality, resolution }).resolution }, () => {
+    for (const target of targets.values()) if (target.kind === 'sites') return true;
+    return false;
+  });
+}
+
 /**
  * Create a provider that flattens the representation props for a single target: common props
  * with the group for the target's kind merged on top, with quality-derived props resolved
@@ -263,17 +367,19 @@ export type ParticleTargetPropsProvider = (target: ParticleTarget) => ParticleTa
  * target data object, since targets are commonly shared between many particles and the work
  * would otherwise be repeated for every target on every update.
  *
- * Create one provider per update; it holds the props by value.
+ * Create one provider per update; it holds the props by value. `lodFirst`: of the list's
+ * targets (`getTargetLodFirst`), for what makes or draws its surfaces' levels.
  */
 export function createParticleTargetPropsProvider(
   props: ParticleTargetRepresentationProps,
+  lodFirst?: number,
 ): ParticleTargetPropsProvider {
   const { structure, shape, volume, ...common } = props;
   const bases = {
     // `lodMemory`: its type's own (`getTargetLodMemory`), what the types' geometries read
-    structure: { ...common, ...structure, lodMemory: getTargetLodMemory(structure) } as ParticleTargetProps,
+    structure: { ...common, ...structure, lodMemory: getTargetLodMemory(structure), lodFirst } as ParticleTargetProps,
     // sites drawn as a structure's elements are
-    sites: { ...common, ...structure, lodMemory: getTargetLodMemory(structure) } as ParticleTargetProps,
+    sites: { ...common, ...structure, lodMemory: getTargetLodMemory(structure), lodFirst } as ParticleTargetProps,
     shape: { ...common, ...shape } as ParticleTargetProps,
     volume: { ...common, ...volume } as ParticleTargetProps,
     // a template's: never drawn as one (its leaves are, `templateNotDrawn`), keyed alike

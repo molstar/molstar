@@ -133,13 +133,9 @@ output does not fit: surfaces keep their vertices until the next update.
   sampled by texture coordinates (the density volume visual keeps an exact texture).
 - **One storage per surface on WebGPU**: an update writes after the frames that drew the previous vertices (queue
   order), so the double buffer is not needed (WebGL keeps it).
-- **Multi-draw indirect** (`chromium-experimental-multi-draw-indirect`, optional, requested where the adapter has it):
-  draws the multi-draw lists (culled and level-of-detail ranges) from an arguments buffer with one `multiDrawIndirect`,
-  instead of one draw per range; the fallback is the loop of draws (core). For GPU surfaces in multi-draw lists the
-  per-range counts can then come from the GPU (decision 2B of indirect-draws.md, today the capacity is drawn). With all
-  GPU surfaces in the same arenas, surfaces sharing a pipeline could later be drawn by one call (per-draw data indexed
-  by draw). Not in the TypeScript DOM types: declared locally. Few adapters report it so far (web3dsurvey: about 0.25%
-  on Windows), so the core path stays the measured one.
+- **Multi-draw indirect** (`chromium-experimental-multi-draw-indirect`): built for records written by GPU culling and
+  removed: a call per run of records cost more than the draws of short runs and saved nothing for long ones (the yeast
+  cell's spheres, turned from a quarter of the distance: 31 frames a second with it, 58 without).
 
 ## Decisions
 

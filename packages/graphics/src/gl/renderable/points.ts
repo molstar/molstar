@@ -32,8 +32,6 @@ export const PointsSchema = {
   ...SizeSchema,
   tPositionGroup: DataSpec('rgb32f-i32'),
   lodLevels: ValueSpec('unknown'),
-  /** the stride of the level drawn (per level list, `lodLevels`): quad `p` draws item `p * uLodStride`; 1 without */
-  uLodStride: UniformSpec('f', undefined, 'draw'),
   /** what a point's size is in (`Points.Params.pointSizeUnit`) */
   dPointSizeUnit: DefineSpec('string', ['pixel', 'angstrom']),
   dPointStyle: DefineSpec('string', ['square', 'circle', 'fuzzy', 'ring']),

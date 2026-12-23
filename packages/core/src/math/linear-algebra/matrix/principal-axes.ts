@@ -130,40 +130,49 @@ namespace PrincipalAxes {
     let d3a = -Infinity;
     let d3b = -Infinity;
 
-    const p = Vec3();
-    const t = Vec3();
-
     const center = momentsAxes.origin;
     const a = calculateNormalizedAxes(momentsAxes);
 
+    // the points' distances from the center along each axis (unit vectors), inlined: the same as their projections'
+    const [cx, cy, cz] = center;
+    const [ax, ay, az] = a.dirA;
+    const [bx, by, bz] = a.dirB;
+    const [ex, ey, ez] = a.dirC;
     for (let i = 0, il = positions.length; i < il; i += 3) {
-      Vec3.projectPointOnVector(p, Vec3.fromArray(p, positions, i), a.dirA, center);
-      const dp1 = Vec3.dot(a.dirA, Vec3.normalize(t, Vec3.sub(t, p, center)));
-      const dt1 = Vec3.distance(p, center);
-      if (dp1 > 0) {
-        if (dt1 > d1a) d1a = dt1;
-      } else {
-        if (dt1 > d1b) d1b = dt1;
-      }
-
-      Vec3.projectPointOnVector(p, Vec3.fromArray(p, positions, i), a.dirB, center);
-      const dp2 = Vec3.dot(a.dirB, Vec3.normalize(t, Vec3.sub(t, p, center)));
-      const dt2 = Vec3.distance(p, center);
-      if (dp2 > 0) {
-        if (dt2 > d2a) d2a = dt2;
-      } else {
-        if (dt2 > d2b) d2b = dt2;
-      }
-
-      Vec3.projectPointOnVector(p, Vec3.fromArray(p, positions, i), a.dirC, center);
-      const dp3 = Vec3.dot(a.dirC, Vec3.normalize(t, Vec3.sub(t, p, center)));
-      const dt3 = Vec3.distance(p, center);
-      if (dp3 > 0) {
-        if (dt3 > d3a) d3a = dt3;
-      } else {
-        if (dt3 > d3b) d3b = dt3;
-      }
+      const x = positions[i] - cx;
+      const y = positions[i + 1] - cy;
+      const z = positions[i + 2] - cz;
+      const d1 = x * ax + y * ay + z * az;
+      const d2 = x * bx + y * by + z * bz;
+      const d3 = x * ex + y * ey + z * ez;
+      if (d1 > 0) {
+        if (d1 > d1a) d1a = d1;
+      } else if (-d1 > d1b) d1b = -d1;
+      if (d2 > 0) {
+        if (d2 > d2a) d2a = d2;
+      } else if (-d2 > d2b) d2b = -d2;
+      if (d3 > 0) {
+        if (d3 > d3a) d3a = d3;
+      } else if (-d3 > d3b) d3b = -d3;
     }
+
+    return boxAxesOfExtents(momentsAxes, [-d1b, d1a, -d2b, d2a, -d3b, d3a]);
+  }
+
+  /**
+   * The box axes of points from their `momentsAxes` and the least and largest of their distances from its origin along
+   * each of its normalized axes (`calculateNormalizedAxes`: a, b, then c), for callers that read the points without a
+   * positions array
+   */
+  export function boxAxesOfExtents(momentsAxes: Axes3D, extents: ArrayLike<number>): Axes3D {
+    const center = momentsAxes.origin;
+    const a = calculateNormalizedAxes(momentsAxes);
+    const d1a = extents[1];
+    const d1b = -extents[0];
+    const d2a = extents[3];
+    const d2b = -extents[2];
+    const d3a = extents[5];
+    const d3b = -extents[4];
 
     const dirA = Vec3.setMagnitude(Vec3(), a.dirA, (d1a + d1b) / 2);
     const dirB = Vec3.setMagnitude(Vec3(), a.dirB, (d2a + d2b) / 2);

@@ -9,12 +9,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { now } from '@molstar/core/util/now';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { ArenaTimes, getVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
+import { LevelsOnDemandTimes } from '@molstar/graphics/repr/levels-on-demand';
 import type { Representation } from '@molstar/graphics/repr/representation';
-import { getSurfaceLevels, type SurfaceLevelsProps } from '@molstar/graphics/repr/structure/visual/util/surface-levels';
+import {
+  getSurfaceLevelOffset,
+  getSurfaceLevels,
+  SurfaceLevelError,
+  type SurfaceLevelsProps,
+} from '@molstar/graphics/repr/structure/visual/util/surface-levels';
 import { BlobSurfaceLevels, BlobSurfaceMeshParams } from '@molstar/graphics/repr/structure/visual/blob-surface-mesh';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Structure } from '@molstar/model/model/structure';
@@ -31,6 +37,24 @@ const P53 = new Uint8Array(
 );
 
 type SurfaceType = 'gaussian-surface' | 'molecular-surface' | 'blob-surface';
+
+/**
+ * The wall clock's waits shorter: a level no view drew let go after `LetGoMs`, an arena's buffer made smaller after
+ * `ArenaIdleMs` without a range freed (the defaults set back after the file)
+ */
+const LetGoMs = 500;
+const ArenaIdleMs = 1000;
+/** a wait for what is let go: the cooldown and a turn's frames */
+const letGoWait = () => new Promise((resolve) => setTimeout(resolve, LetGoMs + 300));
+const defaultTimes = { letGo: LevelsOnDemandTimes.letGoCooldownMs, arenaIdle: ArenaTimes.idleMs };
+beforeAll(() => {
+  LevelsOnDemandTimes.letGoCooldownMs = LetGoMs;
+  ArenaTimes.idleMs = ArenaIdleMs;
+});
+afterAll(() => {
+  LevelsOnDemandTimes.letGoCooldownMs = defaultTimes.letGo;
+  ArenaTimes.idleMs = defaultTimes.arenaIdle;
+});
 
 /** A structure in a plugin drawn by distance, and what the tests of a Gaussian surface's levels read of it */
 async function withSurfaces(
@@ -204,6 +228,15 @@ async function createScene(
 
 type LevelGrid = { resolution: number; lodRange: readonly [number, number] };
 
+/** The vertices each surface of a representation draws (3 a triangle), its objects' members' */
+function drawCounts(repr: Representation<Structure>) {
+  return repr.renderObjects.flatMap((o) =>
+    (isMergedRenderObject(o) ? getMergedMembers(o) : [o]).map(
+      (m) => (m.values as { drawCount: { ref: { value: number } } }).drawCount.ref.value,
+    ),
+  );
+}
+
 /**
  * A surface of `props` with the levels `levels` (their grids and ranges), seen from far off and from within its
  * finest level's range, is the surface made at the coarsest and at the finest grid alone (`alone`: the props a
@@ -256,9 +289,12 @@ async function expectSurfaceLevels(type: SurfaceType, levels: readonly number[])
     const radius = sphere.radius;
 
     const seen: number[][] = [];
+    /** the vertices the levels' surfaces draw (3 a triangle), all made by then */
+    const made = new Set<number>();
     for (const j of levels) {
       look(Vec3.create(0, 0, radius + distances[j]));
       const pixels = await image();
+      for (const c of drawCounts(leveled.repr)) made.add(c);
       expect(covered(pixels), `level ${j} drawn`).toBeGreaterThan(20);
       // the unit's level and every coarser one made
       expect(members(leveled.repr).length, `levels made for level ${j}`).toBeGreaterThanOrEqual(4 - j);
@@ -266,16 +302,65 @@ async function expectSurfaceLevels(type: SurfaceType, levels: readonly number[])
     }
     await remove(leveled.ref);
 
-    // each against the surface at its grid, without levels
+    // each against the surface at its grid, without levels; a level offset (`getSurfaceLevelOffset`) its grid's
+    // triangles, moved out: more pixels
+    const kind = type === 'molecular-surface' ? 'molecular' : 'gaussian';
     for (let i = 0; i < levels.length; ++i) {
       const j = levels[i];
-      const alone = await add({ resolution: Resolution * 2 ** j });
+      const grid = Resolution * 2 ** j;
+      const alone = await add({ resolution: grid });
       look(Vec3.create(0, 0, radius + distances[j]));
-      expect(differing(seen[i], await image()), `level ${j}`).toBe(0);
+      const pixels = await image();
+      if (getSurfaceLevelOffset(kind, grid, Resolution) === 0) {
+        expect(differing(seen[i], pixels), `level ${j}`).toBe(0);
+      } else {
+        expect(made.has(drawCounts(alone.repr)[0]), `level ${j}: its grid's triangles`).toBe(true);
+        expect(covered(seen[i]), `level ${j}: out`).toBeGreaterThan(covered(pixels));
+      }
       await remove(alone.ref);
     }
   });
 }
+
+/**
+ * The pixels a surface's coarser level `j` covers in its range (near its start, at the most tolerance: the most
+ * pixels), against the surface at the finest grid alone and at level `j`'s grid alone (not offset) from there:
+ * `[level, finest, grid]`
+ */
+async function measureLevelCoverage(type: SurfaceType, j: number) {
+  const out: number[] = [];
+  const lodTolerance = 8;
+  await withSurfaces(type, Crambin, async ({ image, add, remove, look, covered, center, pixel }) => {
+    const leveled = await add({ lodTolerance });
+    const first = leveled.repr.renderObjects[0];
+    const sphere = (isMergedRenderObject(first) ? getMergedMembers(first)[0] : first).values.boundingSphere.ref.value;
+    Vec3.copy(center, sphere.center);
+    const grid = Resolution * 2 ** j;
+    const at = Vec3.create(0, 0, sphere.radius + ((SurfaceLevelError * grid) / lodTolerance / pixel) * 1.2);
+    look(at);
+    out.push(covered(await image()));
+    await remove(leveled.ref);
+    for (const resolution of [Resolution, grid]) {
+      const alone = await add({ resolution });
+      look(at);
+      out.push(covered(await image()));
+      await remove(alone.ref);
+    }
+  });
+  return out;
+}
+
+describe.skipIf(!WebGPU.module)("a surface's coarser levels", () => {
+  it("are a molecular surface's offset to about the finest's pixels, at most half as far off as their grid", {
+    tags: ['medium'],
+  }, async () => {
+    // crambin at 2, 4 and 8 Å, against 1 Å: −5, −22, −30 % at the grid, −0.3, −10, +6 % offset
+    for (const j of [1, 2, 3]) {
+      const [level, finest, grid] = await measureLevelCoverage('molecular-surface', j);
+      expect(Math.abs(level / finest - 1), `level ${j}`).toBeLessThan(Math.abs(grid / finest - 1) / 2);
+    }
+  });
+});
 
 describe.skipIf(!WebGPU.module)("a Gaussian surface's levels of detail", () => {
   it('far off is the surface at the coarsest grid', async () => {
@@ -344,7 +429,7 @@ describe.skipIf(!WebGPU.module)("a Gaussian surface's levels of detail", () => {
       // moved off: let go once no view drew them for a while (the wall clock's)
       look(far);
       await image();
-      await new Promise((resolve) => setTimeout(resolve, 1300));
+      await letGoWait();
       await image();
       expect(members(leveled.repr)).toEqual([1]);
 
@@ -436,7 +521,7 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail made again", () =>
       const far = covered(await image());
       expect(far).toBeGreaterThan(20);
       // let go once no view drew them for a while (the wall clock's), frames drawn meanwhile
-      const going = await coveredWhile(new Promise((resolve) => setTimeout(resolve, 1500)));
+      const going = await coveredWhile(new Promise((resolve) => setTimeout(resolve, LetGoMs + 500)));
       await image();
       expect(members(leveled.repr)).toEqual([1]);
       expect(Math.min(...going)).toBeGreaterThan(far * 0.75);
@@ -489,13 +574,13 @@ describe.skipIf(!WebGPU.module)("a surface's levels of detail let go", () => {
       await image();
       // the levels made last a turn later than the others
       for (let k = 0; k < 2; ++k) {
-        await new Promise((resolve) => setTimeout(resolve, 1300));
+        await letGoWait();
         await image();
       }
       // all but what holds next to nothing (an ion's surface: under the memory to keep)
       expect(sum(members(leveled.repr))).toBeLessThan(structure.units.length + 4);
       expect(sum(members(leveled.repr))).toBeLessThan(made);
-      await new Promise((resolve) => setTimeout(resolve, 3300));
+      await new Promise((resolve) => setTimeout(resolve, ArenaIdleMs + 300));
       expect(triangleCapacity()).toBeLessThan(held);
       expect(differing(coarse, await image()), 'the coarsest').toBe(0);
       // made again

@@ -15,3 +15,4 @@ something drawn has a `## Defaults` section (what a reader sees with no setting)
 | [text](text.md) | text geometry and its sizes on both backends; what screen-constant sizes exist elsewhere |
 | [trackball](trackball.md) | the trackball's wheel and pinch: the input it reads (core's input observer), zoom, its clamp |
 | [interaction-picks](interaction-picks.md) | the canvas's hover and click picks, synchronous and asynchronous, and their events |
+| [levels-of-detail](levels-of-detail.md) | levels of detail as one ladder of distances: a target's stages by error with size corrections, of any kind in one cull; the spread, fades and the fallback |

@@ -13,6 +13,13 @@ import type { U32Run } from './compute/u32-runs.js';
 import { isSharedSerial } from '@molstar/core/util/array';
 import { SegmentTexels } from './renderable/schema.js';
 
+/**
+ * In an instance's index in a region (`InstanceCopySchema.indices`): drawn by the level whatever its distance. An
+ * instance whose own level's region is full goes into the coarsest level's, which has room for every instance: drawn
+ * coarser until the region has grown (`createMergedCuller`), never left out
+ */
+export const CulledRegionAnyLevel = 0x80000000;
+
 /** The segments (a merged object's members, an unmerged object's one) instances belong to, by their first instance */
 export interface CulledSegments {
   readonly count: number;
@@ -77,10 +84,11 @@ export interface CulledPoseSlots {
  * - 0: the header, u32s: `n`, `segmentCount`, the slots' first vec4, 0 (`CulledPagedFlag`: a page store's)
  * - from 1: each instance's slot word (u32, four a vec4): its slot's vec4 from the slots' first, `PoseBit` for a pose
  * - from 1 + q: `aInstance` (four a vec4, u32 bits), from 1 + 2 q: each instance's segment index (four a vec4)
- * - from 1 + 3 q: each segment's data, three vec4s (`CulledSegmentVec4s`): its groups (`aSegment.xyz`, the same for its
+ * - from 1 + 3 q: each segment's data, five vec4s (`CulledSegmentVec4s`): its groups (`aSegment.xyz`, the same for its
  *   instances, i32 bits) and its first item (u32 bits, spheres' and points'); its quantized centers' origin (xyz) and scale
  *   (spheres' `dSites`); its first entries of the size table (spheres' `siteType` sizes) and of the second color's
- *   (spheres' `dSiteColor` 'siteType')
+ *   (spheres' `dSiteColor` 'siteType'); its own starts of levels 1 to 3 (xyz) and 4 to 7 (the fifth vec4; a merged
+ *   sphere member's, `tSegment`'s; 0 for the object's ranges)
  * - the slots: an instance of matrices its affine rows (three vec4s, `affine-rows.ts`); an id of poses (its element of
  *   the particle list, by the part's `indices` or `first`; an instance's slot by its id, `order`) two vec4s:
  *   `t = p - s R c` and `s`, and `R`'s quaternion, its part's matrix folded in (a similarity: `k Rm` and `m`, so
@@ -108,17 +116,19 @@ export const PagedCopyShift = 16;
 export const CopyMarkerBlock = 0x80000000;
 export const PagedSegmentMask = 0xffff;
 /** vec4s of a segment's data in `CulledData` */
-export const CulledSegmentVec4s = 3;
+export const CulledSegmentVec4s = 5;
 
 export const CulledData = {
   /** vec4s of `n` instances' values: four a vec4 */
   quarter: (n: number) => Math.ceil(n / 4),
+  /** the byte offset of the segments' data in the data of `n` instances */
+  segmentByteOffset: (n: number) => (1 + 3 * Math.ceil(n / 4)) * 16,
   /**
    * WGSL readers of instance `i` (`u32`) of `data` (an `array<vec4<f32>>`), named by `prefix`: `<prefix>Rows` (the
    * transform's affine rows, `mat3x4<f32>` a row each), `<prefix>Instance`, `<prefix>Segment` (as `aSegment`: the
    * segment's groups, its index), and of segment `s` (`u32`) `<prefix>SegmentItem` (its first item), `<prefix>SegmentSites`
-   * (its quantized centers' origin and scale), `<prefix>SegmentSizeBase` (its first entry of the size table) and
-   * `<prefix>SegmentSiteColorBase` (of the second color's)
+   * (its quantized centers' origin and scale), `<prefix>SegmentSizeBase` (its first entry of the size table),
+   * `<prefix>SegmentSiteColorBase` (of the second color's) and `<prefix>SegmentLevelStarts` (its own starts of levels)
    */
   wgsl: (data: string, prefix = 'culled') => /* wgsl */ `
 fn ${prefix}Quarter() -> u32 { return (bitcast<u32>(${data}[0].x) + 3u) / 4u; }
@@ -151,6 +161,12 @@ fn ${prefix}SegmentSizeBase(s: u32) -> u32 {
 }
 fn ${prefix}SegmentSiteColorBase(s: u32) -> u32 {
     return u32(${data}[1u + 3u * ${prefix}Quarter() + ${CulledSegmentVec4s}u * s + 2u].y);
+}
+fn ${prefix}SegmentLevelStarts(s: u32) -> array<f32, 7> {
+    let o = 1u + 3u * ${prefix}Quarter() + ${CulledSegmentVec4s}u * s;
+    let a = ${data}[o + 3u];
+    let b = ${data}[o + 4u];
+    return array<f32, 7>(a.x, a.y, a.z, b.x, b.y, b.z, b.w);
 }
 fn ${prefix}Rows(i: u32) -> mat3x4<f32> {
     let paged = ${prefix}Paged();
@@ -490,30 +506,99 @@ function writePoses(slots: CulledPoseSlots, first: number, count: number, out: F
 
 /**
  * The segments' data of `CulledData` (`CulledSegmentVec4s` a segment): their groups and first item (u32 bits), their
- * quantized centers' origin and scale (from `tSegment`'s, `SegmentTexels`)
+ * quantized centers' origin and scale, their own starts of levels (from `tSegment`'s, `SegmentTexels`)
  */
 export function getCulledSegmentData(
   segments: CulledSegmentGroups,
   tSegment: { readonly array: Float32Array } | undefined,
 ) {
   const out = new Float32Array(segments.count * CulledSegmentVec4s * 4);
-  const bits = new Uint32Array(out.buffer);
-  const signed = new Int32Array(out.buffer);
-  const segment = tSegment?.array;
-  for (let s = 0; s < segments.count; ++s) {
-    const o = s * CulledSegmentVec4s * 4;
-    // the groups as i32 bits: exact past 2^24
-    signed[o] = segments.groupCounts[s];
-    signed[o + 1] = segments.groupInstanceOffsets[s];
-    signed[o + 2] = segments.groupBases[s];
-    bits[o + 3] = segments.drawBases[s] / 6;
-    const t = (s * SegmentTexels + 4) * 4;
-    out[o + 4] = segment?.[t] ?? 0;
-    out[o + 5] = segment?.[t + 1] ?? 0;
-    out[o + 6] = segment?.[t + 2] ?? 0;
-    out[o + 7] = segment?.[t + 3] ?? 1;
-    out[o + 8] = segment?.[(s * SegmentTexels + 3) * 4 + 2] ?? 0;
-    out[o + 9] = segment?.[(s * SegmentTexels + 3) * 4 + 3] ?? 0;
-  }
+  const views = getCulledSegmentViews(out);
+  for (let s = 0; s < segments.count; ++s)
+    writeCulledSegmentRow(views, s * CulledSegmentVec4s * 4, segments, s, tSegment);
   return out;
+}
+
+/** the views `writeCulledSegmentRow` writes a row through: the same buffer as floats, i32 and u32 bits */
+export interface CulledSegmentViews {
+  readonly floats: Float32Array;
+  readonly signed: Int32Array;
+  readonly bits: Uint32Array;
+}
+export function getCulledSegmentViews(array: ArrayBufferView): CulledSegmentViews {
+  const { buffer, byteOffset, byteLength } = array;
+  return {
+    floats: new Float32Array(buffer, byteOffset, byteLength / 4),
+    signed: new Int32Array(buffer, byteOffset, byteLength / 4),
+    bits: new Uint32Array(buffer, byteOffset, byteLength / 4),
+  };
+}
+
+/**
+ * Segment `s`'s row of `getCulledSegmentData` at word `o` of `views`; whether a word changed. Why a row alone: a page
+ * store's members rewritten where one changed (its levels' starts: thousands as a view of many targets settles), not
+ * all of them
+ */
+export function writeCulledSegmentRow(
+  views: CulledSegmentViews,
+  o: number,
+  segments: CulledSegmentGroups,
+  s: number,
+  tSegment: { readonly array: Float32Array } | undefined,
+) {
+  const { floats: out, signed, bits } = views;
+  const segment = tSegment?.array;
+  const t = (s * SegmentTexels + 4) * 4;
+  const l = (s * SegmentTexels + 3) * 4;
+  // a merged sphere member's own starts of levels 1 to 3 (texel 7 xyz) and 4 to 7 (texel 11)
+  const g = (s * SegmentTexels + 7) * 4;
+  const h = (s * SegmentTexels + 11) * 4;
+  const f4 = segment?.[t] ?? 0;
+  const f5 = segment?.[t + 1] ?? 0;
+  const f6 = segment?.[t + 2] ?? 0;
+  const f7 = segment?.[t + 3] ?? 1;
+  const f8 = segment?.[l + 2] ?? 0;
+  const f9 = segment?.[l + 3] ?? 0;
+  const f12 = segment?.[g] ?? 0;
+  const f13 = segment?.[g + 1] ?? 0;
+  const f14 = segment?.[g + 2] ?? 0;
+  const draw = segments.drawBases[s] / 6;
+  const changed =
+    signed[o] !== segments.groupCounts[s] ||
+    signed[o + 1] !== segments.groupInstanceOffsets[s] ||
+    signed[o + 2] !== segments.groupBases[s] ||
+    bits[o + 3] !== draw ||
+    !Object.is(out[o + 4], Math.fround(f4)) ||
+    !Object.is(out[o + 5], Math.fround(f5)) ||
+    !Object.is(out[o + 6], Math.fround(f6)) ||
+    !Object.is(out[o + 7], Math.fround(f7)) ||
+    !Object.is(out[o + 8], Math.fround(f8)) ||
+    !Object.is(out[o + 9], Math.fround(f9)) ||
+    !Object.is(out[o + 12], Math.fround(f12)) ||
+    !Object.is(out[o + 13], Math.fround(f13)) ||
+    !Object.is(out[o + 14], Math.fround(f14)) ||
+    !isSameStarts(out, o + 16, segment, h);
+  if (!changed) return false;
+  // the groups as i32 bits: exact past 2^24
+  signed[o] = segments.groupCounts[s];
+  signed[o + 1] = segments.groupInstanceOffsets[s];
+  signed[o + 2] = segments.groupBases[s];
+  bits[o + 3] = draw;
+  out[o + 4] = f4;
+  out[o + 5] = f5;
+  out[o + 6] = f6;
+  out[o + 7] = f7;
+  out[o + 8] = f8;
+  out[o + 9] = f9;
+  out[o + 12] = f12;
+  out[o + 13] = f13;
+  out[o + 14] = f14;
+  for (let k = 0; k < 4; ++k) out[o + 16 + k] = segment?.[h + k] ?? 0;
+  return true;
+}
+
+/** whether words `o` to `o + 3` of `out` are `segment`'s from `h` (0 without), as floats */
+function isSameStarts(out: Float32Array, o: number, segment: Float32Array | undefined, h: number) {
+  for (let k = 0; k < 4; ++k) if (!Object.is(out[o + k], Math.fround(segment?.[h + k] ?? 0))) return false;
+  return true;
 }

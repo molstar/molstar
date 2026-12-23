@@ -11,7 +11,7 @@ import { color_frag_params } from './chunks/color-frag-params.glsl.js';
 import { light_frag_params } from './chunks/light-frag-params.glsl.js';
 import { normal_frag_params } from './chunks/normal-frag-params.glsl.js';
 import { common_clip } from './chunks/common-clip.glsl.js';
-import { fade_lod } from './chunks/fade-lod.glsl.js';
+import { fade_level, fade_lod_instance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
 import { clip_pixel } from './chunks/clip-pixel.glsl.js';
 import { assign_material_color } from './chunks/assign-material-color.glsl.js';
 import { check_transparency } from './chunks/check-transparency.glsl.js';
@@ -35,6 +35,22 @@ ${color_frag_params}
 ${light_frag_params}
 ${normal_frag_params}
 ${common_clip}
+
+${lod_instance_varying('in')}
+// which of two levels of detail a fragment is of (\`cull_level_instance\`)
+#if __VERSION__ == 100
+    varying float vLevelFade;
+#else
+    flat in float vLevelFade;
+#endif
+// an instance's range of the level and its factor on the distance where its fragments take a band's share (\`cull_level_instance\`)
+#if defined(dLevelBand)
+    #if __VERSION__ == 100
+        varying vec3 vLevelBand;
+    #else
+        flat in vec3 vLevelBand;
+    #endif
+#endif
 
 void main() {
     #ifdef dSolidInterior
@@ -75,9 +91,11 @@ void main() {
         vec3 vViewPosition = viewPosition;
         vec3 vModelPosition = modelPosition;
         // after the mark pass returned (it needs every face) and at the cap position
-        ${fade_lod}
+        ${fade_lod_instance}
+        ${fade_level}
     #else
-        ${fade_lod}
+        ${fade_lod_instance}
+        ${fade_level}
         ${clip_pixel}
         float fragmentDepth = gl_FragCoord.z;
     #endif

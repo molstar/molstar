@@ -5,7 +5,8 @@
  */
 
 import { clip_storage_wgsl } from './chunks/clip.wgsl.js';
-import { CulledData } from '../../culled-data.js';
+import { lod_at_wgsl } from './chunks/lod.wgsl.js';
+import { CulledData, CulledRegionAnyLevel } from '../../culled-data.js';
 
 /**
  * The occlusion test of a sphere (world space, `occluded`) against a pyramid (`HiZSchema` in `cell-cull.ts`), as
@@ -123,6 +124,7 @@ fn occluded(sphere: vec4<f32>) -> bool {
 
 /** The tests of a sphere (a cell's, an instance's) both kernels make (`SphereTestSchema` in `cell-cull.ts`) */
 const sphere_test_wgsl = /* wgsl */ `
+${lod_at_wgsl}
 ${hiz_occlusion_wgsl}
 ${clip_storage_wgsl('segmentData', 'u32(uParams.uClipBase)', 'uParams.uClipObjectCount')}
 /** a sphere of the object as drawn: moved by its transient transform (\`uObjectTransform\`, the identity at rest) */
@@ -154,6 +156,25 @@ fn inView(sphere: vec4<f32>) -> bool {
 /** in a cell's levels: its instances go into the ghost's region too (\`uGhostRegion\`) */
 const GhostBit = 0x10000u;
 
+/** vec4s of a segment's row of \`segmentData\` (\`CullSegmentFloats\`) */
+const SegmentVec4s = 4u;
+
+/** level \`j\`'s distance range (x, y) and more (\`uLevels\`, levels from 4 \`uLevels2\`) */
+fn cullLevel(j: u32) -> vec4<f32> {
+    if (j < 4u) {
+        return uParams.uLevels[j];
+    }
+    return uParams.uLevels2[min(j - 4u, 3u)];
+}
+
+/** segment \`segment\`'s scale of level \`j\` (\`tSegment\`'s) */
+fn segmentScale(segment: u32, j: u32) -> f32 {
+    if (j < 4u) {
+        return segmentData[segment * SegmentVec4s + 2u][j];
+    }
+    return segmentData[segment * SegmentVec4s + 3u][min(j - 4u, 3u)];
+}
+
 /**
  * Whether a sphere is the ghost's (\`uGhostRegion\`): in the frustum, reached by the clip objects (clipped whole or cut;
  * with none classified, a clipping layer's, all, the vertex stage deciding). Not tested against the pyramid: the ghost
@@ -182,8 +203,9 @@ fn sphereLevels(sphere: vec4<f32>) -> u32 {
     }
     var mask = 0u;
     for (var j = 0u; j < levels; j++) {
-        let level = uParams.uLevels[j];
-        if (!(d + sphere.w < level.x || d - sphere.w > level.y)) {
+        let level = cullLevel(j);
+        // over the spread of its instances' distances (\`levelSpreadAt\`: the vertex stage tells which)
+        if (!((d + sphere.w) * LevelSpreadMax < level.x || (d - sphere.w) * LevelSpreadMin > level.y)) {
             mask |= 1u << j;
         }
     }
@@ -233,13 +255,14 @@ const DrawnBit = 0x80000000u;
 
 var<workgroup> wgCount: atomic<u32>;
 var<workgroup> wgBase: u32;
+var<workgroup> wgNearest: atomic<u32>;
 
 /**
  * the sphere of instance \`i\` (\`CulledData\`) of \`segment\`: its invariant sphere transformed, by the largest scale; as
  * drawn (\`moved\`)
  */
 fn instanceSphere(i: u32, segment: u32) -> vec4<f32> {
-    let s = segmentData[segment * 3u];
+    let s = segmentData[segment * SegmentVec4s];
     // the transform's rows (\`affine-rows.ts\`)
     let rows = culledRows(i);
     let r0 = rows[0];
@@ -257,18 +280,22 @@ fn instanceSphere(i: u32, segment: u32) -> vec4<f32> {
  * 0): in front of the near plane, its segment's largest sphere at the level's scale at most \`uRasterRadius\` pixels
  * across at its nearest point; it then goes into the level's raster region, not the impostors'
  */
-fn rasterized(sphere: vec4<f32>, segment: u32, j: u32) -> bool {
+fn rasterized(sphere: vec4<f32>, segment: u32, j: u32, spread: f32, anyLevel: bool) -> bool {
     if (uParams.uRasterRadius <= 0.0) {
         return false;
     }
-    let s = segmentData[segment * 3u];
+    let s = segmentData[segment * SegmentVec4s];
     if (s.w <= 0.0) {
         return false;
     }
-    let r = segmentData[segment * 3u + 1u].y * (sphere.w / s.w) * segmentData[segment * 3u + 2u][min(j, 3u)];
-    // its spheres' centers at least at the level's minimum distance (closer ones the level culls) and in the instance
-    let d = max(dot(uParams.uCameraPlane.xyz, sphere.xyz) + uParams.uCameraPlane.w - sphere.w, uParams.uLevels[j].x);
-    if (d - r <= uParams.uRasterNear) {
+    let r = segmentData[segment * SegmentVec4s + 1u].y * (sphere.w / s.w) * segmentScale(segment, j);
+    // its spheres' centers at least at the level's minimum distance over its factor \`spread\` (closer ones the level
+    // culls, \`levelSpreadAt\`; none of \`anyLevel\`) and in the instance
+    let d = max(dot(uParams.uCameraPlane.xyz, sphere.xyz) + uParams.uCameraPlane.w - sphere.w,
+        select(cullLevel(j).x / spread, 0.0, anyLevel));
+    // in front of the near plane by the camera's own plane (\`uRasterPlane\`: the levels' may be frozen), unclamped
+    let own = dot(uParams.uRasterPlane.xyz, sphere.xyz) + uParams.uRasterPlane.w - sphere.w;
+    if (own - r <= uParams.uRasterNear) {
         return false;
     }
     // the tangents from the eye, as the raster's bounds; orthographic its radius (\`isRasterSize\`)
@@ -278,24 +305,54 @@ fn rasterized(sphere: vec4<f32>, segment: u32, j: u32) -> bool {
 
 /**
  * The levels (bits) an instance of sphere \`sphere\` is drawn at where they are ranges of its indices (a mesh's,
- * \`uLevelRanges\`): those whose range holds its nearest point's distance, as the vertex stage draws it at one and
+ * \`uLevelRanges\`): those whose range holds its nearest point's distance times its factor \`spread\`
+ * (\`levelSpreadAt\`), as the vertex stage draws it at one and
  * drops it from the others' draws (\`cull_level_instance_wgsl\`; two over a fade's band, and within a hair of a
- * boundary, where the vertex stage tells). All of them for other levels
+ * boundary, where the vertex stage tells); a band by each part's distance (\`uLevelRanges\` 2, \`dLevelBand\`) every
+ * level its extent reaches, its nearest point to its farthest, as the vertex stage keeps it. By its member's own starts
+ * where it has them (\`memberLodRange\`): the object's ranges are all members' together, several at one distance, an
+ * instance copied to each shaded once a level and drawn by one. All of them for other levels
  */
-fn nearestLevels(sphere: vec4<f32>) -> u32 {
+fn nearestLevels(sphere: vec4<f32>, segment: u32, spread: f32) -> u32 {
     if (uParams.uLevelRanges == 0) {
         return 0xffffffffu;
     }
-    let d = max(dot(uParams.uCameraPlane.xyz, sphere.xyz) + uParams.uCameraPlane.w - sphere.w, 0.0);
+    let center = dot(uParams.uCameraPlane.xyz, sphere.xyz) + uParams.uCameraPlane.w;
+    let d = max(center - sphere.w, 0.0) * spread;
+    let reach = select(d, (center + sphere.w) * spread, uParams.uLevelRanges == 2);
     let hair = 0.001 * d + 0.001;
+    let starts = culledSegmentLevelStarts(segment);
+    let own = starts[0] > 0.0;
     var mask = 0u;
     for (var j = 0u; j < u32(uParams.uLevelCount); j++) {
-        let level = uParams.uLevels[j];
-        if (d >= level.x - hair && d < level.y + hair) {
+        var level = cullLevel(j).xy;
+        if (own) {
+            level = memberLodRange(starts, i32(j), uParams.uLodView.xy, uParams.uLodView.z);
+        }
+        if (reach >= level.x - hair && d < level.y + hair) {
             mask |= 1u << j;
         }
     }
     return mask;
+}
+
+/** where instances of \`segment\` at level \`j\` (from \`uRasterLevels\` on the raster's) go: their counter and their region's first slot (\`uTargetBase\`) */
+fn copyTarget(j: u32, segment: u32) -> vec2<u32> {
+    let k = j * u32(uParams.uSegmentCount) + segment;
+    if (uParams.uTargetBase == 0) {
+        let first = bitcast<u32>(segmentData[segment * SegmentVec4s + 1u].x);
+        return vec2<u32>(k, j * u32(uParams.uInstanceCount) + first);
+    }
+    let v = bitcast<vec4<u32>>(segmentData[u32(uParams.uTargetBase) + k / 2u]);
+    return select(v.xy, v.zw, (k & 1u) != 0u);
+}
+
+/** the slots of the region of counter \`k\` (\`uCapacityBase\`) */
+fn regionRoom(k: u32) -> u32 {
+    if (uParams.uCapacityBase == 0) {
+        return 0xffffffffu;
+    }
+    return bitcast<vec4<u32>>(segmentData[u32(uParams.uCapacityBase) + k / 4u])[k % 4u];
 }
 
 /** instance \`i\` into slot \`t\` of a region, by its index */
@@ -319,6 +376,8 @@ fn main(
     var mask = 0u;
     var segment = 0u;
     var sphere = vec4<f32>(0.0);
+    // its factor on its distance (\`levelSpreadAt\` of its rows, as the vertex stage's)
+    var spread = 1.0;
     var ghost = false;
     if (valid) {
         let cs = instanceCells[instance];
@@ -334,7 +393,9 @@ fn main(
         }
         if (mask != 0u || ghostCell) {
             sphere = instanceSphere(instance, segment);
-            mask &= sphereLevels(sphere) & nearestLevels(sphere);
+            let rows = culledRows(instance);
+            spread = levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w));
+            mask &= sphereLevels(sphere) & nearestLevels(sphere, segment, spread);
             // clipped by its center, as the vertex stage clips instances (\`clip_instance_wgsl\`)
             let centerClipped = uParams.uClipInstance != 0 && clipTest(sphere.xyz, 0);
             if (centerClipped) {
@@ -346,50 +407,104 @@ fn main(
             instanceCells[instance].x = (cs.x & ~DrawnBit) | select(0u, DrawnBit, mask != 0u);
         }
     }
-    // the ghost's instances into its region (by the global counters)
+    // the ghost's instances into its region (by the global counters), drawn whatever their distance; those at their
+    // member's far level alone (the last) into the region after it
     if (ghost) {
-        let k = u32(uParams.uGhostRegion);
+        var far = 0u;
+        if (uParams.uGhostFar != 0 && nearestLevels(sphere, segment, spread) == 1u << u32(uParams.uLevelCount - 1)) {
+            far = 1u;
+        }
+        let k = u32(uParams.uGhostRegion) + far;
         let slot = atomicAdd(&counters[k * segmentCount + segment], 1u);
-        copyInstance(instance, k * instanceCount + bitcast<u32>(segmentData[segment * 3u + 1u].x) + slot);
+        let first = bitcast<u32>(segmentData[segment * SegmentVec4s + 1u].x);
+        copyInstance(instance | ${CulledRegionAnyLevel}u, u32(uParams.uGhostStart) + far * instanceCount + first + slot);
     }
     let rasterBase = u32(uParams.uRasterLevels);
     // the segment of the workgroup's first instance (always valid)
     let wgSegment = instanceCells[workgroup * WorkgroupSizeX].y;
     let firstSegment = segment == wgSegment;
-    let o = instance;
-    for (var j = 0u; j < 4u; j++) {
+    var o = instance;
+    // a region it has no room in: into the coarsest level's, the last (\`CulledRegionAnyLevel\`)
+    var full = false;
+    // the segment's nearest instance drawn (\`nearest\`): the workgroup's first segment's by one global atomic
+    if (uParams.uNearest != 0) {
+        var near = 0u;
+        if (mask != 0u) {
+            let d = dot(uParams.uCameraPlane.xyz, sphere.xyz) + uParams.uCameraPlane.w - sphere.w;
+            near = 0xffffffffu - bitcast<u32>(abs(max(d, 0.0) * spread));
+        }
+        if (local == 0u) {
+            atomicStore(&wgNearest, 0u);
+        }
+        workgroupBarrier();
+        if (near != 0u) {
+            if (firstSegment) {
+                atomicMax(&wgNearest, near);
+            } else {
+                atomicMax(&nearest[segment], near);
+            }
+        }
+        workgroupBarrier();
+        if (local == 0u) {
+            let most = atomicLoad(&wgNearest);
+            if (most != 0u) {
+                atomicMax(&nearest[wgSegment], most);
+            }
+        }
+    }
+    // as many passes as the object's levels (uniform: the barriers' control flow)
+    let levelPasses = max(u32(uParams.uLevelCount), 1u);
+    for (var j = 0u; j < levelPasses; j++) {
         var drawn = (mask & (1u << j)) != 0u;
+        if (full && j == levelPasses - 1u) {
+            drawn = true;
+            o = instance | ${CulledRegionAnyLevel}u;
+        }
         // the raster's instances into its regions after the levels' (by the global counters)
-        if (drawn && rasterized(sphere, segment, j)) {
-            let k = rasterBase + j;
-            let slot = atomicAdd(&counters[k * segmentCount + segment], 1u);
-            copyInstance(o, k * instanceCount + bitcast<u32>(segmentData[segment * 3u + 1u].x) + slot);
+        if (drawn && rasterized(sphere, segment, j, spread, o != instance)) {
+            let rasterTo = copyTarget(rasterBase + j, segment);
+            let slot = atomicAdd(&counters[rasterTo.x], 1u);
+            if (slot < regionRoom(rasterTo.x)) {
+                copyInstance(o, rasterTo.y + slot);
+            } else {
+                full = true;
+            }
             drawn = false;
         }
         if (local == 0u) {
             atomicStore(&wgCount, 0u);
         }
         workgroupBarrier();
+        // those of the first segment's counter (others of its class too) by one global atomic
+        let wgTarget = copyTarget(j, wgSegment);
+        var copyTo = wgTarget;
+        if (drawn && !firstSegment) {
+            copyTo = copyTarget(j, segment);
+        }
+        let firstTarget = copyTo.x == wgTarget.x;
         var slot = 0u;
-        if (drawn && firstSegment) {
+        if (drawn && firstTarget) {
             slot = atomicAdd(&wgCount, 1u);
         }
         workgroupBarrier();
         if (local == 0u) {
             let total = atomicLoad(&wgCount);
             if (total > 0u) {
-                wgBase = atomicAdd(&counters[j * segmentCount + wgSegment], total);
+                wgBase = atomicAdd(&counters[wgTarget.x], total);
             }
         }
         workgroupBarrier();
         if (drawn) {
-            if (firstSegment) {
+            if (firstTarget) {
                 slot += wgBase;
             } else {
-                slot = atomicAdd(&counters[j * segmentCount + segment], 1u);
+                slot = atomicAdd(&counters[copyTo.x], 1u);
             }
-            let s = select(segment, wgSegment, firstSegment);
-            copyInstance(o, j * instanceCount + bitcast<u32>(segmentData[s * 3u + 1u].x) + slot);
+            if (slot < regionRoom(copyTo.x)) {
+                copyInstance(o, copyTo.y + slot);
+            } else {
+                full = true;
+            }
         }
         workgroupBarrier();
     }
@@ -397,8 +512,8 @@ fn main(
 `;
 
 /**
- * Per (level, segment) record: the instances drawn as its instance count. The second phase (\`uPhase\`): those of the
- * first phase's on in a record of \`second\`, the record the sum for the frame's later passes
+ * Per (level, segment) record, and (level, class) after them, the instances drawn as its instance count. The second
+ * phase (\`uPhase\`): those of the first phase's on in a record of \`second\`, the record the sum for the frame's later passes
  */
 export const cull_args_wgsl = /* wgsl */ `
 @compute @workgroup_size(WorkgroupSizeX)
@@ -408,13 +523,21 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) g
     if (k >= u32(uParams.uRecordCount)) {
         return;
     }
-    let words = u32(uParams.uRecordWords);
-    let o = k * words;
+    // those of the classes after the segments', of other records
+    let classBase = u32(uParams.uClassBase);
+    let isClass = k >= classBase;
+    let words = select(u32(uParams.uRecordWords), u32(uParams.uClassWords), isClass);
+    let o = select(k * words, classBase * u32(uParams.uRecordWords) + (k - classBase) * words, isClass);
+    // those past the region's room are in the coarsest level's
+    var count = counters[k];
+    if (uParams.uCapacityBase != 0) {
+        count = min(count, bitcast<vec4<u32>>(segmentData[u32(uParams.uCapacityBase) + k / 4u])[k % 4u]);
+    }
     if (uParams.uPhase != 0) {
         let first = args[o + 1u];
-        second[o + 1u] = counters[k] - first;
+        second[o + 1u] = count - first;
         second[o + words - 1u] = args[o + words - 1u] + first;
     }
-    args[o + 1u] = counters[k];
+    args[o + 1u] = count;
 }
 `;

@@ -71,3 +71,14 @@ export function packStorageClipObjects(values: ClipStorageValues, out: Float32Ar
   }
   return count;
 }
+
+/** Whether the clip objects of `a` and `b` are the same */
+export function isSameStorageClip(a: ClipStorageValues, b: ClipStorageValues) {
+  const count = getStorageClipCount(a);
+  if (count !== getStorageClipCount(b)) return false;
+  const [frameA, frameB] = [a.uClipObjectFrame.ref.value, b.uClipObjectFrame.ref.value];
+  for (let i = 0; i < count * 16; ++i) if (frameA[i] !== frameB[i]) return false;
+  const [shapeA, shapeB] = [a.uClipObjectShape.ref.value, b.uClipObjectShape.ref.value];
+  for (let i = 0; i < count * 4; ++i) if (shapeA[i] !== shapeB[i]) return false;
+  return true;
+}

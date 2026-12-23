@@ -90,17 +90,17 @@ Marking's colours and widths (`effects.md`, section 1, stands).
 
 SURVEY written; EDGES at GATE 0b.
 
-Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+Re-planned: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
 "i think we can skip foldbacks for this run; this is fairly routine stuff").
 
-Gate 0 answered 2026-12-12 as recommended, questions 1–2, and GATE 0b (the survey's draft) as its recommendation, the drafts agreed: the author, 2026-12-12: "yes, continue with all the work planned here; this should not need my supervision; i will go
+Gate 0 answered as recommended, questions 1–2, and GATE 0b (the survey's draft) as its recommendation, the drafts agreed: the author: "yes, continue with all the work planned here; this should not need my supervision; i will go
 though it in the end"). Each answer stands for the
 author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
 smaller change.
 
-Re-planned 2026-12-13 (the author, asked whether a setting turns the new marking off: "yes, add them with defaults
+Re-planned (the author, asked whether a setting turns the new marking off: "yes, add them with defaults
 off"): D1 and D2 behind `occluderEdges` and `closeGaps`, off by default, compiled in by defines; off, the shaders are
 the plain edge's.
 
-Re-planned 2026-12-13 (the author, after trying them on: "actually, make the new outlines on by default"): both
+Re-planned (the author, after trying them on: "actually, make the new outlines on by default"): both
 options on by default, each switchable; the Dawn off case sets them off itself.

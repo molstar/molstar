@@ -14,6 +14,12 @@
       "port": 6007
     },
     {
+      "name": "apps",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/esbuild/app.mjs", "--dev", "--kind", "app", "viewer", "mesoscale-explorer", "--port", "1338"],
+      "port": 1338
+    },
+    {
       "name": "docs",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@molstar/docs", "dev", "--port", "4321"],

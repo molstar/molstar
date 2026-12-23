@@ -224,12 +224,50 @@ const RadixBucketMin = 1 << 16;
 const _radixBounds = new Uint32Array(257);
 
 /**
+ * The temporary arrays of `radixSortIndices`, given to reuse them across calls (many sorts in a row: no array of the
+ * keys' size made each time, nor collected). A field missing or too small is made and kept in it, so each grows to the
+ * largest size asked. The sort returns a view of one of them (`out` or `indices`), valid until the next sort with it
+ */
+export interface RadixSortScratch {
+  out?: Int32Array;
+  indices?: Int32Array;
+  keysA?: Uint32Array;
+  keysB?: Uint32Array;
+  indicesA?: Int32Array;
+  indicesB?: Int32Array;
+}
+
+/** `scratch[name]` at least `n` long (made and kept where missing or shorter), a view of its first `n` */
+function scratchOf<K extends keyof RadixSortScratch>(
+  scratch: RadixSortScratch | undefined,
+  name: K,
+  n: number,
+  make: (n: number) => NonNullable<RadixSortScratch[K]>,
+): NonNullable<RadixSortScratch[K]> {
+  if (!scratch) return make(n);
+  let array = scratch[name];
+  if (!array || array.length < n) {
+    array = make(n);
+    scratch[name] = array;
+  }
+  return (array.length === n ? array : array.subarray(0, n)) as NonNullable<RadixSortScratch[K]>;
+}
+
+const makeInt32 = (n: number) => new Int32Array(n);
+const makeUint32 = (n: number) => new Uint32Array(n);
+
+/**
  * The indices `0..n-1` of `keys` (non-negative integers) ordered by their key, ascending, equal keys by index (stable):
  * an LSD radix sort (8-bit digits) of the indices, the keys read in place. `maxValue` is an inclusive upper bound of the
  * keys and determines the number of passes; it is computed from the keys when omitted. Two index arrays of `n`. Many
- * keys of more than two digits by bucket (`radixSortIndicesByBucket`, the same order)
+ * keys of more than two digits by bucket (`radixSortIndicesByBucket`, the same order). `scratch`: the arrays taken from
+ * it, none made once it holds the largest (the result a view of one of them)
  */
-export function radixSortIndices(keys: Int32Array | Uint32Array, maxValue?: number): Int32Array {
+export function radixSortIndices(
+  keys: Int32Array | Uint32Array,
+  maxValue?: number,
+  scratch?: RadixSortScratch,
+): Int32Array {
   const n = keys.length;
   let max = maxValue;
   if (max === undefined) {
@@ -238,12 +276,12 @@ export function radixSortIndices(keys: Int32Array | Uint32Array, maxValue?: numb
       if (keys[i] > max) max = keys[i];
     }
   }
-  if (n >= RadixBucketMin && max >>> 16 > 0) return radixSortIndicesByBucket(keys, max);
+  if (n >= RadixBucketMin && max >>> 16 > 0) return radixSortIndicesByBucket(keys, max, scratch);
 
-  let a = new Int32Array(n);
+  let a = scratchOf(scratch, 'out', n, makeInt32);
   for (let i = 0; i < n; i++) a[i] = i;
   if (n < 2) return a;
-  let b = new Int32Array(n);
+  let b = scratchOf(scratch, 'indices', n, makeInt32);
   const counts = _radixCounts;
   for (let shift = 0; shift < 32 && max >>> shift > 0; shift += 8) {
     counts.fill(0);
@@ -266,7 +304,11 @@ export function radixSortIndices(keys: Int32Array | Uint32Array, maxValue?: numb
  * a key read out of order once, not a pass each (31.5 M Morton codes of 27 bits: 3.8 to 1.0 s in Node). Stable, as the LSD
  * sort: a bucket's indices ascending, its passes stable. Scratch of the largest bucket's size
  */
-function radixSortIndicesByBucket(keys: Int32Array | Uint32Array, max: number): Int32Array {
+function radixSortIndicesByBucket(
+  keys: Int32Array | Uint32Array,
+  max: number,
+  scratch: RadixSortScratch | undefined,
+): Int32Array {
   const n = keys.length;
   const top = 32 - Math.clz32(max) - 8;
   const counts = _radixCounts;
@@ -277,14 +319,14 @@ function radixSortIndicesByBucket(keys: Int32Array | Uint32Array, max: number): 
   bounds.set(counts);
   let largest = 0;
   for (let d = 0; d < 256; d++) largest = Math.max(largest, bounds[d + 1] - bounds[d]);
-  const byBucket = new Int32Array(n);
+  const byBucket = scratchOf(scratch, 'indices', n, makeInt32);
   for (let i = 0; i < n; i++) byBucket[counts[keys[i] >>> top]++] = i;
 
-  const out = new Int32Array(n);
-  const kA = new Uint32Array(largest);
-  const kB = new Uint32Array(largest);
-  const iA = new Int32Array(largest);
-  const iB = new Int32Array(largest);
+  const out = scratchOf(scratch, 'out', n, makeInt32);
+  const kA = scratchOf(scratch, 'keysA', largest, makeUint32);
+  const kB = scratchOf(scratch, 'keysB', largest, makeUint32);
+  const iA = scratchOf(scratch, 'indicesA', largest, makeInt32);
+  const iB = scratchOf(scratch, 'indicesB', largest, makeInt32);
   const mask = 2 ** top - 1;
   for (let d = 0; d < 256; d++) {
     const s = bounds[d];

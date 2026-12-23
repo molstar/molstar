@@ -34,6 +34,7 @@ import {
 } from './util/element.js';
 import type { VisualUpdateState } from '../../util.js';
 import {
+  BlobMaxResolution,
   BlobDensityParams,
   type BlobDensityProps,
   computeUnitBlobSurface,
@@ -55,9 +56,12 @@ import {
   getBlobSurfaceAtoms,
   getBlobSurfaceGpuGridFit,
   isBlobSurfaceGpuSupported,
+  type PackedBlobSurfaceAtoms,
 } from './util/blob-surface-gpu.js';
 import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import { getBlobShMaxDegree } from '@molstar/graphics/gl/compute/blob-surface';
+import type { VertexArena } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import type { ComputeContext } from '@molstar/graphics/gl/compute';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { logGpuFallback } from '../../util.js';
 import { selectVisual } from '../../visual-factory.js';
@@ -138,7 +142,7 @@ async function createBlobSurfaceMesh(
   checkBlobSurfaceBoundingSphere(surface.vertexBuffer.ref.value, surface.vertexCount, sphere);
 
   // with the range it is drawn over where it is a level of detail (`BlobSurfaceLevels`)
-  return applySurfaceLevel(surface, props);
+  return applySurfaceLevel(surface, props, 'blob');
 }
 
 export function BlobSurfaceMeshVisual(materialId: number): UnitsVisual<BlobSurfaceMeshParams> {
@@ -267,7 +271,7 @@ export function createBlobSurfaceTextureMesh(
   const gathered = getBlobAtoms(structure, unit, theme.size, props, textureMesh);
   return computeGathered(graphics, gathered, props, unit.elements.length, textureMesh, true).then((surface) => {
     (surface.meta as BlobSurfaceMeta).blobAtoms = gathered;
-    return applySurfaceLevel(surface, props);
+    return applySurfaceLevel(surface, props, 'blob');
   });
 }
 
@@ -281,8 +285,14 @@ export const BlobSurfaceLevels: UnitsLevels<any> = {
     getSurfaceLevels(props, data, getBlobSurfaceLevelResolutions, LevelGridProps),
 };
 
+/** What a blob surface on the GPU reads of the props, but its grid's */
+type BlobSurfaceShapeProps = Pick<
+  BlobDensityProps,
+  'blobSize' | 'blobMethod' | 'blobShape' | 'radiusOffset' | 'smoothness'
+>;
+
 /** What the GPU computes of the props: the CPU's passes, at `resolution` */
-function getGpuProps(props: BlobDensityProps, resolution: number): BlobSurfaceGpuProps {
+function getGpuProps(props: BlobSurfaceShapeProps, resolution: number): BlobSurfaceGpuProps {
   return {
     blobSize: props.blobSize,
     method: props.blobMethod.name,
@@ -304,33 +314,67 @@ function computeGathered(
   batched: boolean,
 ) {
   const resolution = getBlobSurfaceResolution(gathered.box, props);
-  const gpuProps = getGpuProps(props, resolution);
-  // the CPU's sphere: of the unit's or structure's boundary, the atoms' largest radius and the props
   const { unit, structure, atoms } = gathered;
   const target = unit ?? structure;
-  const boundary = target.boundary.sphere;
+  return createAtomsBlobSurfaceTextureMesh(graphics, atoms, target.boundary.sphere, props, resolution, groupCount, {
+    textureMesh,
+    batched,
+  }).catch((e) => {
+    // its representation recreates the visual as the CPU's (`selectVisual`)
+    if (e instanceof BlobSurfaceGpuLimitError) setBlobGpuUnfit(target, props);
+    throw e;
+  });
+}
+
+/**
+ * The surface of `atoms` (within `boundary`) at the grid of `resolution` alone, rejected with a
+ * `BlobSurfaceGpuLimitError` past the GPU's limits. `batched`: with the open batch's; `beside`: first made in that arena
+ */
+export function createAtomsBlobSurfaceTextureMesh(
+  graphics: GraphicsContext,
+  atoms: BlobSurfaceAtoms | PackedBlobSurfaceAtoms,
+  boundary: Sphere3D,
+  props: BlobSurfaceShapeProps,
+  resolution: number,
+  groupCount: number,
+  { textureMesh, batched, beside }: { textureMesh?: TextureMesh; batched: boolean; beside?: VertexArena },
+): Promise<TextureMesh> {
+  const gpuProps = getGpuProps(props, resolution);
+  // the CPU's sphere: of the boundary, the atoms' largest radius and the props
   const sphere = getBlobSurfaceBoundingSphere(Sphere3D(), boundary, atoms.maxRadius, props, resolution);
   const compute = graphics.compute!;
   // the first grid by the atoms' radii, not their bound (`MaxRadiusBound`), and their count: past the limits on the CPU
-  const unfit = getBlobSurfaceGpuGridFit(gathered.box, atoms.maxRadius, atoms.count, gpuProps, compute);
-  if (unfit) {
-    setBlobGpuUnfit(target, props);
-    return Promise.reject(new BlobSurfaceGpuLimitError(`blob surface: ${unfit}`));
-  }
+  const unfit = getBlobSurfaceGpuGridFit(atoms.box, atoms.maxRadius, atoms.count, gpuProps, compute);
+  if (unfit) return Promise.reject(new BlobSurfaceGpuLimitError(`blob surface: ${unfit}`));
   return computeArenaBlobSurface(
     graphics as typeof graphics & { compute: NonNullable<typeof graphics.compute> },
     atoms,
     gpuProps,
     groupCount,
     sphere,
-    estimateBlobSurfaceVertexCount(gathered.box, resolution),
+    estimateBlobSurfaceVertexCount(compute, atoms, gpuProps),
     textureMesh,
     batched,
-  ).catch((e) => {
-    // its representation recreates the visual as the CPU's (`selectVisual`)
-    if (e instanceof BlobSurfaceGpuLimitError) setBlobGpuUnfit(target, props);
-    throw e;
-  });
+    beside,
+  );
+}
+
+/**
+ * The finest grid from `resolution` on, each twice the one before to the blobs' coarsest (`BlobMaxResolution`), at
+ * which the surface of `count` atoms in `box` is within the GPU's limits; none: past them at any grid (its clustering)
+ */
+export function getBlobSurfaceGpuResolution(
+  compute: ComputeContext,
+  box: Box3D,
+  count: number,
+  props: BlobSurfaceShapeProps,
+  resolution: number,
+  maxRadius = MaxRadiusBound,
+) {
+  for (let r = resolution; ; r = Math.min(2 * r, BlobMaxResolution)) {
+    if (!getBlobSurfaceGpuGridFit(box, maxRadius, count, getGpuProps(props, r), compute)) return r;
+    if (r >= BlobMaxResolution) return undefined;
+  }
 }
 
 /**
@@ -488,7 +532,10 @@ const SmallSurfaceAtoms = 5000;
 const MaxRadiusBound = 3;
 
 /** Why not on the GPU by the props and the context alone */
-function getPropsGpuFallbackReason(props: BlobSurfaceSelectProps, graphics: GraphicsContext | undefined) {
+export function getBlobSurfacePropsGpuFallbackReason(
+  props: Pick<BlobSurfaceSelectProps, 'tryUseGpu' | 'blobShape'> & { readonly includeParent?: boolean },
+  graphics: GraphicsContext | undefined,
+) {
   if (!props.tryUseGpu) return 'tryUseGpu is off';
   if (!graphics) return 'no graphics context';
   if (props.blobShape.name === 'sphericalHarmonics') {
@@ -516,7 +563,7 @@ export function getBlobSurfaceGpuFallbackReason(
   graphics: GraphicsContext | undefined,
   groups = 1,
 ) {
-  const reason = getPropsGpuFallbackReason(props, graphics);
+  const reason = getBlobSurfacePropsGpuFallbackReason(props, graphics);
   if (reason || !graphics?.compute) return reason;
   const isUnit = !('units' in target);
   const { box } = target.boundary;
@@ -544,7 +591,7 @@ function useBlobSurfaceGpu(
 }
 
 function getBlobSurfaceCandidates(props: BlobSurfaceSelectProps, graphics: GraphicsContext | undefined) {
-  return getPropsGpuFallbackReason(props, graphics) ? (['cpu'] as const) : (['gpu', 'cpu'] as const);
+  return getBlobSurfacePropsGpuFallbackReason(props, graphics) ? (['cpu'] as const) : (['gpu', 'cpu'] as const);
 }
 
 export const BlobSurfaceVisual = selectVisual(

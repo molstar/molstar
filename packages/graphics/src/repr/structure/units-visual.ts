@@ -39,6 +39,7 @@ import type { Overpaint } from '@molstar/graphics/theme/overpaint';
 import type { Transparency } from '@molstar/graphics/theme/transparency';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import {
+  cutMeshLodLevels,
   MaxMeshLodLevels,
   MeshLodFade,
   type MeshLodLevel,
@@ -150,6 +151,11 @@ interface UnitsVisualBuilder<P extends StructureParams, G extends Geometry> {
    * levels no view drew for a while are let go, the longest unused first; 0 or none: all kept
    */
   levelsMemory?: (props: PD.Values<P>) => number;
+  /**
+   * With `levelsOnDemand`: `geometry` (in place) without its levels finer than `finest`, its coarser ones kept as they
+   * are (not made again); false where it can't (the geometry made again from `finest` then)
+   */
+  letGoLevels?: (geometry: G, finest: number) => boolean;
   createLocationIterator(structureGroup: StructureGroup, props: PD.Values<P>): LocationIterator;
   getLoci(pickingId: PickingId, structureGroup: StructureGroup, id: number): Loci;
   eachLocation(
@@ -651,10 +657,11 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
     return getGroupLoci(loci, lociGroup.units, lociGroup.unitIndexMap!);
   }
 
-  function lociApply(loci: Loci, apply: (interval: Interval) => boolean, isMarking: boolean) {
+  /** the markers' entries of `loci`, or the layers' where `byInstance` is theirs (`Visual.isLayerByInstance`) */
+  function lociApply(loci: Loci, apply: (interval: Interval) => boolean, isMarking: boolean, byInstance?: boolean) {
     return applyUnitsLoci(
       eachLocation,
-      currentProps.instanceGranularity,
+      byInstance ?? currentProps.instanceGranularity,
       currentStructureGroup,
       locationIt.groupCount,
       locationIt.instanceCount,
@@ -664,6 +671,9 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
       isMarking,
     );
   }
+
+  const layerLociApply: Visual.LociApply = (loci, apply, isMarking) =>
+    lociApply(loci, apply, isMarking, renderObject ? Visual.isLayerByInstance(renderObject.values) : undefined);
 
   function finalize(ctx: VisualContext) {
     if (renderObject) {
@@ -749,25 +759,25 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
     },
     setOverpaint(overpaint: Overpaint, graphics?: GraphicsContext, smooth = true) {
       const smoothing = smooth ? { geometry, props: currentProps, graphics } : undefined;
-      Visual.setOverpaint(renderObject, overpaint, lociApply, true, smoothing);
+      Visual.setOverpaint(renderObject, overpaint, layerLociApply, true, smoothing);
     },
     setTransparency(transparency: Transparency, graphics?: GraphicsContext, smooth = true) {
       const smoothing = smooth ? { geometry, props: currentProps, graphics } : undefined;
-      Visual.setTransparency(renderObject, transparency, lociApply, true, smoothing);
+      Visual.setTransparency(renderObject, transparency, layerLociApply, true, smoothing);
     },
     setEmissive(emissive: Emissive, graphics?: GraphicsContext, smooth = true) {
       const smoothing = smooth ? { geometry, props: currentProps, graphics } : undefined;
-      Visual.setEmissive(renderObject, emissive, lociApply, true, smoothing);
+      Visual.setEmissive(renderObject, emissive, layerLociApply, true, smoothing);
     },
     setSubstance(substance: Substance, graphics?: GraphicsContext, smooth = true) {
       const smoothing = smooth ? { geometry, props: currentProps, graphics } : undefined;
-      Visual.setSubstance(renderObject, substance, lociApply, true, smoothing);
+      Visual.setSubstance(renderObject, substance, layerLociApply, true, smoothing);
     },
     setClipping(clipping: Clipping) {
-      Visual.setClipping(renderObject, clipping, lociApply, true);
+      Visual.setClipping(renderObject, clipping, layerLociApply, true);
     },
     setWiggle(wiggle: Wiggle, graphics?: GraphicsContext) {
-      Visual.setWiggle(renderObject, wiggle, lociApply, true);
+      Visual.setWiggle(renderObject, wiggle, layerLociApply, true);
     },
     setThemeStrength(strength: {
       overpaint: number;
@@ -898,6 +908,7 @@ export function UnitsMeshVisual<P extends UnitsMeshParams>(
               : 0
         : undefined,
       levelsMemory: (props) => ((props as { lodMemory?: number }).lodMemory ?? 0) * 1024 * 1024,
+      letGoLevels: builder.levels ? cutMeshLodLevels : undefined,
       setUpdateState: (
         state: VisualUpdateState,
         newProps: PD.Values<P>,

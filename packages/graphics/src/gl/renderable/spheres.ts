@@ -128,8 +128,6 @@ export const SpheresSchema = {
   uBumpAmplitude: UniformSpec('f', 'material'),
 
   lodLevels: ValueSpec('unknown'),
-  /** the stride of the level drawn (per level list, `lodLevels`): quad `p` draws item `p * uLodStride`; 1 without */
-  uLodStride: UniformSpec('f', undefined, 'draw'),
 
   ...InteriorSchema,
   ...AnimationSchema,

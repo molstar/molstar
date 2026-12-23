@@ -20,6 +20,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Mat4, Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
+import { ImagePass } from '@molstar/graphics/canvas3d/passes/image';
 import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { OrderedSet } from '@molstar/core/data/int';
@@ -252,7 +253,7 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
           canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
           // the cull's read-backs landed, then the work they asked for
           await graphics.waitForGpuCommandsComplete();
-          await new Promise((r) => setTimeout(r, 0));
+          await new Promise((r) => setImmediate(r));
           await pending.whenReady();
           const next = Array.from((await graphics.readDrawingBuffer()).data);
           const same = pending.trackedCount === tracked && next.every((v, k) => v === image[k]);
@@ -313,8 +314,9 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
       // a shape's mesh: a pixel's shade off at an edge (2 values of the image's 4096)
       expect(differing(slotImage, flat.image)).toBeLessThanOrEqual(mappings || distances ? size * size * 0.04 : 0);
       if (distances) {
-        // the most levels an object of it has
+        // the most levels an object of it has (its member's of the most: its lists')
         const levels = Math.max(
+          ...stored.map((ro) => ro.merged.lodLevels[ro.merged.levelsMember()]?.ref.value.length ?? 0),
           ...stored.map((ro) => (ro.values as { lodLevels?: ValueCell<unknown[]> }).lodLevels?.ref.value.length ?? 0),
         );
         if (distances.levels >= 0) expect(levels).toBe(distances.levels);
@@ -350,6 +352,25 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
               }
               expect(most()).toBe(1);
               expect(differing(far, farImage)).toBe(0);
+              // near in one frame, then at rest: the canvas draws only what it is told to (an app's frame loop, no
+              // frame requested), the levels that view wants made all the same
+              canvas.camera.setState(canvas.camera.getFocus(Vec3.create(45, 15, 0), distances.near), 0);
+              canvas.requestDraw();
+              canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+              for (let k = 0; k < 40 && most() === 1; ++k) {
+                await new Promise((r) => setTimeout(r, 50));
+                await graphics.waitForGpuCommandsComplete();
+                await pending.whenReady();
+                canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+              }
+              expect(most()).toBeGreaterThan(1);
+              // let go again from far
+              far = await image(distances.far);
+              for (let k = 0; k < 12 && most() > 1; ++k) {
+                await new Promise((r) => setTimeout(r, 300));
+                far = await image(distances.far);
+              }
+              expect(most()).toBe(1);
               // near while a host holds the levels' work: none made, the coarsest drawn; made once released
               const held = r as unknown as { setLevelsHeld(held: boolean): void };
               held.setLevelsHeld(true);
@@ -359,6 +380,25 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
               const again = await image(distances.near);
               expect(most()).toBeGreaterThan(1);
               expect(differing(again, nearImage)).toBeLessThanOrEqual(nearImage.length / 100);
+              // let go from far, then near with no frame: an image alone waits for what its view wants made (its
+              // records read back, told, made)
+              far = await image(distances.far);
+              for (let k = 0; k < 12 && most() > 1; ++k) {
+                await new Promise((r) => setTimeout(r, 300));
+                far = await image(distances.far);
+              }
+              expect(most()).toBe(1);
+              canvas.camera.setState(canvas.camera.getFocus(Vec3.create(45, 15, 0), distances.near), 0);
+              const shot = async () => Array.from((await plugin.getImageRaw({ width: size, height: size })).data);
+              // its view primed till settled, then rendered once: no render to tell the store's records
+              const renders = vi.spyOn(ImagePass.prototype as never as { renderOnce(): unknown }, 'renderOnce');
+              const atOnce = await shot();
+              expect(renders).toHaveBeenCalledTimes(1);
+              renders.mockRestore();
+              expect(most()).toBeGreaterThan(1);
+              await image(distances.near);
+              const atRest = await shot();
+              expect(differing(atOnce, atRest)).toBeLessThanOrEqual(atRest.length / 100);
             }
           }
         }
@@ -473,10 +513,10 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
     await slotsAsFlat('spheres');
   }, 60_000);
 
-  // shape targets of meshes (a host's own geometry): one of levels of detail and one of none an object each of the
-  // store, each at its own
+  // shape targets of meshes (a host's own geometry): one of levels of detail and one of none, one object of the store,
+  // each at its own stages
   it(
-    "draws shape targets' meshes as the flat view of the same tiles, one of levels and one of none an object each",
+    "draws shape targets' meshes as the flat view of the same tiles, one of levels and one of none by one object",
     {
       tags: ['medium'],
     },
@@ -506,7 +546,7 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
         'mesh',
         undefined,
         { flat: targets(), slots: targets() },
-        { size: 64, far: 150, levels: 2, objects: 2 },
+        { size: 64, far: 150, levels: 2, objects: 1 },
       );
     },
     60_000,
@@ -548,11 +588,20 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
         );
       // from afar the coarser level: more of the image than the finest alone
       expect(await at(true)).toBeGreaterThan(1.5 * (await at(false)));
+      // no copy at its far level (one octahedron, surfaces made on the CPU) in any view here: the store has none (its
+      // start, a target's radius over at least a pixel, `getTargetFarStart`, nearer than a view from 150 is)
       await slotsAsFlat(
         'mesh',
-        { type: 'blob-surface', quality: 'custom', resolution: 2, lodTolerance: 4, tryUseGpu: false },
+        {
+          type: 'blob-surface',
+          quality: 'custom',
+          resolution: 2,
+          lodTolerance: 4,
+          tryUseGpu: false,
+          lodFarPixels: 1,
+        },
         undefined,
-        { size: 64, far: 150, levels: 4 },
+        { size: 64, far: 100, levels: 4 },
       );
     },
     120_000,
@@ -610,6 +659,9 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
     async () => {
       await slotsAsFlat('tubes', cartoon(0), crambin);
       await slotsAsFlat('tubes', cartoon(2), crambin, { size: 64, far: 400, levels: -1 });
+      // the ghost of what a clip plane removes: the strips (the flat view's by its distance, at 8 pixels its strips too)
+      const strips = { ...cartoon(8), lodFarPixels: 1 };
+      await slotsAsFlat('tubes', strips, crambin, { size: 64, far: 400, levels: -1 }, { clipGhost: true });
       await slotsAsFlat('tubes', cartoon(0), long);
       await slotsAsFlat('tubes', cartoon(2), long, { size: 64, far: 400, levels: -1 });
     },
@@ -657,8 +709,11 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
       // objects of level ranges of their own (a mesh without, a tube's): a view still culled once, not by each
       const asked = PagedShareCounts.asked;
       const culled = PagedShareCounts.culled;
+      const rows = PagedShareCounts.rows;
       await slotsAsFlat(['mesh', 'tubes'], cartoon(2), mixed, { size: 64, far: 400, levels: -1, near: 12 });
       expect(PagedShareCounts.asked - asked).toBeGreaterThan(4);
+      // the stage rows made as each object joined, not as the store's pages were written or its objects culled
+      expect(PagedShareCounts.rows - rows).toBeLessThanOrEqual(2);
       expect((PagedShareCounts.culled - culled) * 4).toBeLessThanOrEqual((PagedShareCounts.asked - asked) * 3);
       // a target of few points and one of many: the latter from a coarser grid on by the memory of its indices
       // (`cartoonLodMemory`), an object of its own
@@ -696,7 +751,7 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
   }
 
   // a store of surfaces made on the GPU (in the vertex arena), without levels of detail: a surface a target
-  for (const surface of ['gaussian-surface', 'molecular-surface']) {
+  for (const surface of ['blob-surface', 'gaussian-surface', 'molecular-surface']) {
     it(
       `draws targets as ${surface}s made on the GPU as the flat view of the same tiles`,
       { tags: ['medium'] },
@@ -723,8 +778,9 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
           'texture-mesh',
           { type: surface, quality: 'custom', resolution: 1, lodTolerance: 4, tryUseGpu: true },
           undefined,
-          // from far a target a few pixels still (past the coarsest level's boundary: 1 Å a pixel)
-          { size: 64, far: 100, levels: 4, near: 6, settle: 120 },
+          // from far a target a few pixels still (past the coarsest level's boundary: 1 Å a pixel); its levels six grids
+          // and its octahedron
+          { size: 64, far: 100, levels: 7, near: 6, settle: 120 },
         );
       },
       120_000,
@@ -742,14 +798,17 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
           type: 'gaussian-surface',
           quality: 'custom',
           resolution: 1,
-          lodTolerance: 4,
+          // the first view's copies between two levels' starts whatever their factors (`LevelSpread`), by the store's
+          // sphere about a particle and by the flat view's own, which is smaller
+          lodTolerance: 4.6,
+          lodFade: 0,
           tryUseGpu: true,
           solidInterior: false,
         },
         // a structure whose finest surface is past an arena of small pages' (its coarsest in one)
         structureTargets('1cbs_updated.cif'),
         // (from the first view already: an object of that arena made with it)
-        { size: 64, far: 200, levels: 4, near: 12, settle: 150, objects: 2, objectsNear: 2 },
+        { size: 64, far: 200, levels: 7, near: 12, settle: 150, objects: 2, objectsNear: 2 },
       );
     },
     120_000,
@@ -770,7 +829,7 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
           gaussianLodMemory: 0.001,
         },
         undefined,
-        { size: 64, far: 100, levels: 4, near: 6, settle: 120, letGo: true },
+        { size: 64, far: 100, levels: 7, near: 6, settle: 120, letGo: true },
       );
     },
     120_000,
@@ -805,7 +864,7 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
             // the cull's read-backs landed (a room overflowed asks for another cull, tracked once it is read: on a slow
             // device, a software Vulkan's, after the frame), then the work they asked for
             await plugin.canvas3d!.graphics.waitForGpuCommandsComplete();
-            await new Promise((r) => setTimeout(r, 0));
+            await new Promise((r) => setImmediate(r));
             await plugin.canvas3d!.graphics.resources.pending.whenReady();
             const camera = plugin.canvas3d!.camera;
             camera.setState(camera.getFocus(Vec3.create(45, 45, 45), 70), 0);
@@ -1054,7 +1113,7 @@ describe.skipIf(!WebGPU.module)('a slot view of particle tiles on WebGPU', () =>
           // the cull's read-backs landed (a room overflowed asks for another cull, tracked once it is read: on a slow
           // device, a software Vulkan's, after the frame), then the work they asked for
           await plugin.canvas3d!.graphics.waitForGpuCommandsComplete();
-          await new Promise((r) => setTimeout(r, 0));
+          await new Promise((r) => setImmediate(r));
           await plugin.canvas3d!.graphics.resources.pending.whenReady();
           const camera = plugin.canvas3d!.camera;
           camera.setState(camera.getFocus(Vec3.create(45, 45, 45), 90), 0);

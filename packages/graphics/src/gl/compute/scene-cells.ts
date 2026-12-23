@@ -40,7 +40,7 @@ export const SceneCellBinSchema = {
   uSceneGrids: UniformSpec('m4'),
   /** per class its first cell */
   uSceneFirsts: UniformSpec('iv4'),
-  /** per segment three vec4s, the first its invariant sphere (the culling's `segmentData`) */
+  /** per segment four vec4s (`CullSegmentFloats`), the first its invariant sphere (the culling's `segmentData`) */
   segmentData: StorageBufferSpec('vec4<f32>', 'read'),
   /** per segment its class (`SceneGrid.classes`) */
   cellClasses: StorageBufferSpec('u32', 'read'),

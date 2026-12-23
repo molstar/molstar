@@ -18,6 +18,7 @@ import {
   SceneCellKernels,
   type SceneGrid,
 } from '@molstar/graphics/gl/compute/scene-cells';
+import { CullSegmentFloats } from '@molstar/graphics/gl/compute/cell-cull';
 import { CulledData } from '@molstar/graphics/gl/culled-data';
 import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
@@ -155,11 +156,11 @@ describe.skipIf(!WebGPU.module)('scene cells built on the GPU', () => {
         const layout = CulledData.layout(parts, new Uint32Array(n), segments, undefined, n, 128);
         const data = cell(layout.vec4s * 16);
         layout.write((d, o) => data.ref.value.write(d, o));
-        const segmentData = cell(segments.count * 48);
-        const segmentValues = new Float32Array(segments.count * 12);
+        const segmentData = cell(segments.count * CullSegmentFloats * 4);
+        const segmentValues = new Float32Array(segments.count * CullSegmentFloats);
         for (let s = 0; s < segments.count; ++s) {
           const { center, radius } = input.invariants[s];
-          segmentValues.set([center[0], center[1], center[2], radius], s * 12);
+          segmentValues.set([center[0], center[1], center[2], radius], s * CullSegmentFloats);
         }
         segmentData.ref.value.write(segmentValues);
         const instanceCells = cell(n * 8);

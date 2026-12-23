@@ -12,9 +12,12 @@ import {
   GaussianDensityTexture,
   GaussianDensityTexture2d,
   prepareGaussianDensityGrid,
+  PackedGaussianDensityTexture3d,
+  preparePackedGaussianDensityGrid,
 } from '@molstar/graphics/geo/gaussian-density/gpu';
 import { isComputeGaussianDensitySupported } from '@molstar/graphics/gl/compute/gaussian-density';
 import type { ComputeContext } from '@molstar/graphics/gl/compute';
+import type { PackedAtoms, PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import { Box3D } from '@molstar/core/math/geometry';
 import { OrderedSet } from '@molstar/core/data/int';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
@@ -176,6 +179,45 @@ export function computeStructureGaussianDensity(
   return Task.create('Gaussian Density', async (ctx) => {
     return await GaussianDensityCPU(ctx, position, boundary.box, radius, p);
   });
+}
+
+/** The atoms and grid of `position`s' 3d density on the GPU, not computed (`computePositionGaussianDensityTexture`'s) */
+export function preparePositionGaussianDensity(
+  position: PositionData,
+  box: Box3D,
+  radius: (index: number) => number,
+  props: Omit<GaussianDensityProps, 'floodfill'>,
+  compute: ComputeContext,
+) {
+  return prepareGaussianDensityGrid(position, box, radius, ensureComputeResolution(box, props, compute));
+}
+
+/** As `preparePositionGaussianDensity`, of packed `atoms`, read on the GPU alone */
+export function preparePackedGaussianDensity(
+  atoms: PackedAtoms,
+  box: Box3D,
+  maxRadius: number,
+  props: Omit<GaussianDensityProps, 'floodfill'>,
+  compute: ComputeContext,
+  store: PackedAtomStore | undefined,
+) {
+  const p = ensureComputeResolution(box, props, compute);
+  return preparePackedGaussianDensityGrid(atoms, box, maxRadius, p, store);
+}
+
+/** As `computePositionGaussianDensityTexture`, of packed `atoms` */
+export function computePackedGaussianDensityTexture(
+  atoms: PackedAtoms,
+  box: Box3D,
+  maxRadius: number,
+  props: Omit<GaussianDensityProps, 'floodfill'>,
+  graphics: GraphicsContext & { compute: ComputeContext },
+  store: PackedAtomStore | undefined,
+  texture?: Texture,
+  growTexture?: boolean,
+) {
+  const p = ensureComputeResolution(box, props, graphics.compute);
+  return PackedGaussianDensityTexture3d(graphics, atoms, box, maxRadius, p, store, texture, growTexture);
 }
 
 /** The 3d density of `position`s within `box` on the GPU (compute kernels), as a structure's */

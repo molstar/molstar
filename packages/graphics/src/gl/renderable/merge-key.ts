@@ -527,6 +527,9 @@ export function getMergeKey(values: MergeableValues): string {
     const uColor = (values as unknown as { uColor?: ValueCell<Vec3> }).uColor;
     const color = uColor ? cells.push(uColor) - 1 : -1;
     if (values.lodLevels) cells.push(values.lodLevels);
+    // items with levels by patterns: their finest grid, set again as a quality changes (`computeMergeKey`)
+    const itemLevel = (values as { itemLevel?: ValueCell<number> }).itemLevel;
+    if (itemLevel) cells.push(itemLevel);
     // a surface in the vertex arena: its arena (`getArenaKey`) read again where its vertices' buffer changed (grown, or
     // the surface moved)
     const isoVertices = (values as { sIsoVertices?: ValueCell<unknown> }).sIsoVertices;
@@ -594,6 +597,7 @@ export function sharesMergeKey(values: MergeableValues, shared: MergeableValues,
   if (uColor && sharedColor && !Vec3.exactEquals(uColor.ref.value, sharedColor.ref.value)) return false;
   if (!Vec4.exactEquals(values.uLod.ref.value as Vec4, seen[lod] as Vec4)) return false;
   if (getMergeLodKey(values.lodLevels) !== getMergeLodKey(shared.lodLevels)) return false;
+  if (getItemLevel(values) !== getItemLevel(shared)) return false;
   const arena = (values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value;
   return !arena || getArenaKey(values) === getArenaKey(shared);
 }
@@ -672,11 +676,26 @@ function computeMergeKey(values: MergeableValues, defineKeys: readonly string[])
   if (uColor) parts.push(`uColor:${(uColor.ref.value as Vec3).join(',')}`);
   parts.push(`uLod:${(values.uLod.ref.value as Vec4).join(',')}`);
   // items with levels by patterns (`ItemLevelsSchema`): an object is drawn from one finest grid on
-  const itemLevel = (values as { itemLevel?: ValueCell<number> }).itemLevel;
-  if (itemLevel) parts.push(`il:${itemLevel.ref.value}`);
+  const itemLevel = getItemLevel(values);
+  if (itemLevel !== undefined) parts.push(`il:${itemLevel}`);
   parts.push(getMergeLodKey(values.lodLevels));
   if ((values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) parts.push(`arena:${getArenaKey(values)}`);
   return parts.join('|');
+}
+
+/** The finest grid items with levels by patterns are drawn from (`ItemLevelsSchema.itemLevel`), none without */
+export function getItemLevel(values: MergeableValues | object): number | undefined {
+  return (values as { itemLevel?: ValueCell<number> }).itemLevel?.ref.value;
+}
+
+/**
+ * `getMergeKey` without the finest grid of items with levels by patterns: what a merged object's layout is of. Why: a
+ * grid is an index pattern over the same vertex ids, so members that change it together keep their data where it is
+ */
+export function getLayoutMergeKey(values: MergeableValues): string {
+  const key = getMergeKey(values);
+  const itemLevel = getItemLevel(values);
+  return itemLevel === undefined ? key : key.replace(`|il:${itemLevel}|`, '|');
 }
 
 const arenaKeys = new WeakMap<object, number>();
@@ -707,6 +726,8 @@ export function getArenaKey(values: MergeableValues | MergeRecord) {
  * members grouped again only after: a member of other levels is drawn by the object's until then, not left out
  */
 export function conformLodLevels(value: LodLevelsValue | undefined, to: LodLevelsValue): LodLevelsValue {
+  // each member's own starts (`LodLevelsValue.own`): its own, of as many levels
+  if (value?.ranges && value.own && to.own && value.length === to.length) return value;
   if (value?.ranges && value.length === to.length) {
     let same = true;
     for (let j = 0; j < to.length && same; ++j) same = value[j][0] === to[j][0] && value[j][1] === to[j][1];
@@ -714,9 +735,15 @@ export function conformLodLevels(value: LodLevelsValue | undefined, to: LodLevel
   }
   const levels = to.map((r): LodLevelsValue[0] => {
     const own = value?.ranges ? value.find((l) => l[0] <= r[0] && r[0] < l[1]) : undefined;
-    return own ? [r[0], r[1], own[2], own[3], own[4], own[5]] : [r[0], r[1], LodWholeCount, 1, 1, 0];
+    return own ? [r[0], r[1], own[2], own[3], own[4], own[5], own[6], own[7]] : [r[0], r[1], LodWholeCount, 1, 1, 0];
   });
-  return Object.assign(levels, { pixelSize: to.pixelSize, ranges: true, fade: to.fade }) as LodLevelsValue;
+  return Object.assign(levels, {
+    pixelSize: to.pixelSize,
+    ranges: true,
+    fade: to.fade,
+    fadeMode: to.fadeMode,
+    fadeBy: to.fadeBy,
+  }) as LodLevelsValue;
 }
 
 const SupportedSizeTypes = ['uniform', 'object', 'instance', 'group', 'groupInstance', 'vertex', 'siteType'];

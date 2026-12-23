@@ -39,19 +39,15 @@ export function isSphereRasterEligible(values: SpheresValues) {
   if (values.dXrayShaded.ref.value !== 'off' || values.dApproximate.ref.value) return false;
   if (!isStorageClipSupported(values)) return false;
   if (values.dWiggleAnimation.ref.value || values.dTumbleAnimation.ref.value) return false;
-  const lod = values.uLod.ref.value;
-  if (values.dLodFade.ref.value && lod[3] === 0 && (lod[0] !== 0 || lod[1] !== 0)) return false;
+  // the object's own range (`uLodRange`), with levels too (`fadeLod` reads it in their draws as well)
+  const lod = values.uLodRange.ref.value;
+  if (values.dLodFade.ref.value && (lod[0] !== 0 || lod[1] !== 0)) return false;
   return canRasterSpheres(values);
 }
 
 /** The prepares a bound object may go unlisted by every view, not disposed, before debug mode reports it */
 export const UnlistedPrepareLimit = 60;
 
-/**
- * The bound objects that no view listed for `limit` prepares and that are not disposed, each reported once: an owner
- * that let its object go without `state.disposed`, whose buffers the pass keeps for its life (sphere-raster.md
- * §2). Not a release: a view may draw an object another view does not list
- */
 /**
  * The visibility buffer's size for a view of `width` × `height` pixels: whole pixels (a view's size may be fractional
  * at a fractional pixel ratio; a buffer's byte length may not), the raster's row width with it (`canvas.md` §1)
@@ -62,6 +58,11 @@ export function getSphereRasterVisibilitySize(width: number, height: number) {
   return { width: w, height: h, bytes: w * h * SphereRasterVisibilityBytes };
 }
 
+/**
+ * The bound objects that no view listed for `limit` prepares and that are not disposed, each reported once: an owner
+ * that let its object go without `state.disposed`, whose buffers the pass keeps for its life (sphere-raster.md
+ * §2). Not a release: a view may draw an object another view does not list
+ */
 export function createUnlistedWatch<T extends { readonly state: { readonly disposed: boolean } }>(
   limit = UnlistedPrepareLimit,
 ) {

@@ -146,6 +146,73 @@ describe('a page store disposes what it drops', () => {
     expect(second.state.opaque).toBe(true);
   });
 
+  it('grown past the room of its pool: told apart before anything is changed where it may not be made again', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const first = createList(
+      new Map([
+        [1, site()],
+        [2, site()],
+      ]),
+    );
+    const before = slotsOf(first, [[0, 0, 12]]);
+    await paged.update(ctx, before, theme, props);
+    const object = paged.renderObjects[0]!;
+    const { store } = paged;
+    const { count, capacity } = store.pool;
+    expect([count, Number.isFinite(capacity)]).toEqual([2, true]);
+    const add = vi.spyOn(ParticlePageStore.prototype, 'add').mockClear();
+
+    /** the list with a page more, of a particle of each of `n` targets new to it */
+    const grown = (n: number, pages = before.pages!.pages) => {
+      const ids = Array.from({ length: n }, (_, i) => 3 + i);
+      const list: ParticleList = {
+        ...first,
+        count: Count + n,
+        targets: Int32Array.from([...(first.targets as Int32Array), ...ids]),
+        targetInfo: new Map([1, 2, ...ids].map((t) => [t, { name: `${t}` }])),
+        targetMapping: new Map([...first.targetMapping!, ...ids.map((t) => [t, site()] as const)]),
+        coordinates: Float32Array.from({ length: (Count + n) * 3 }, (_, k) => k * 4),
+      };
+      return ParticleSlots.create(list, 64, [...pages, pageOf(list, 12, Count, Count + n)], before);
+    };
+    // one target more than there is room for: nothing done, what is drawn as it was
+    const past = grown(capacity - count + 1);
+    expect(await paged.update(ctx, past, theme, props, false)).toBe(false);
+    expect(add).not.toHaveBeenCalled();
+    expect(paged.store).toBe(store);
+    expect(paged.renderObjects).toEqual([object]);
+    expect(object.state.disposed ?? false).toBe(false);
+    expect(store.pool.count).toBe(count);
+    // as many as there is room for, also the members of a page let go: kept
+    expect(await paged.update(ctx, grown(capacity - count), theme, props, false)).toBe(true);
+    expect(paged.renderObjects).toEqual([object]);
+    expect(store.pool.count).toBe(capacity);
+  });
+
+  it('fills the members of pages let go before it grows past its room', async () => {
+    const paged = createTargetPagedObject(0, graphics);
+    const n = 40;
+    const list: ParticleList = {
+      ...createList(new Map(Array.from({ length: n }, (_, i) => [1 + i, site()]))),
+      count: n,
+      targets: Int32Array.from({ length: n }, (_, i) => 1 + i),
+      targetInfo: undefined,
+      coordinates: new Float32Array(n * 3),
+    };
+    const before = slotsOf(list, [[0, 0, 10]]);
+    await paged.update(ctx, before, theme, props);
+    const object = paged.renderObjects[0]!;
+    const { capacity } = paged.store.pool;
+    expect(capacity).toBeLessThan(20);
+    // ten targets for ten others; then both
+    const next = slotsOf(list, [[10, 10, 20]], before);
+    expect(await paged.update(ctx, next, theme, props, false)).toBe(true);
+    expect(paged.renderObjects).toEqual([object]);
+    const both = ParticleSlots.create(list, 64, [...next.pages!.pages, pageOf(list, 20, 20, 30)], next);
+    expect(await paged.update(ctx, both, theme, props, false)).toBe(false);
+    expect(paged.renderObjects).toEqual([object]);
+  });
+
   it('disposes its object when destroyed', async () => {
     const paged = createTargetPagedObject(0, graphics);
     const list = createList(

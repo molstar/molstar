@@ -8,10 +8,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { now } from '@molstar/core/util/now';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SortedArray } from '@molstar/core/data/int';
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { MarkerAction } from '@molstar/core/util/marker-action';
+import { ImagePass, ImageWaitTimes } from '@molstar/graphics/canvas3d/passes/image';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import {
@@ -57,7 +58,7 @@ async function expectLevelsAsBuilt(levels: readonly number[], marks: boolean, on
       if (onDemand) {
         // the levels the frame's view wanted made in turns between frames, then drawn
         for (let k = 0; k < 4; ++k) {
-          await new Promise((resolve) => setTimeout(resolve, 2));
+          await new Promise((resolve) => setImmediate(resolve));
           canvas.commit(true);
           canvas.requestDraw();
           canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
@@ -224,7 +225,7 @@ async function expectOnDemandAsMade(gpuCulling: 'on' | 'off') {
     const image = async (repr: Representation<Structure>) => {
       for (let quiet = 0, count = -1; quiet < 3; ) {
         frame();
-        await new Promise((resolve) => setTimeout(resolve, 2));
+        await new Promise((resolve) => setImmediate(resolve));
         const next = getVertexCount(repr);
         quiet = next === count ? quiet + 1 : 0;
         count = next;
@@ -340,7 +341,7 @@ async function expectDrawnThroughout() {
       const out: number[] = [];
       for (let k = 0; k < count; ++k) {
         out.push(await frame());
-        await new Promise((resolve) => setTimeout(resolve, 2));
+        await new Promise((resolve) => setImmediate(resolve));
       }
       return out;
     };
@@ -426,7 +427,7 @@ async function expectLevelsLetGo() {
     const image = async (repr: Representation<Structure>, wait = 0) => {
       for (let quiet = 0, count = -1, since = now(); quiet < 3 || now() - since < wait; ) {
         frame();
-        await new Promise((resolve) => setTimeout(resolve, 2));
+        await new Promise((resolve) => setImmediate(resolve));
         const next = getDrawCount(repr);
         if (next !== count) since = now();
         quiet = next === count ? quiet + 1 : 0;
@@ -483,7 +484,86 @@ async function expectLevelsLetGo() {
   }
 }
 
+/**
+ * An image taken as soon as the view moved near, no frame drawn since, waits for the levels its view wants made
+ * (`ImageWaitTimes`): as the image of the cartoon with every level made at first; without the wait, not
+ */
+async function expectImageWaits(gpuCulling: 'on' | 'off') {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  const levelsMs = ImageWaitTimes.levelsMs;
+  try {
+    await plugin.init();
+    const canvas = plugin.canvas3d!;
+    canvas.setProps({ camera: { ...canvas.props.camera, mode: 'perspective' } });
+    const data = await plugin.builders.data.rawData({ data: P53, label: '1tup' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    const { center, radius } = (structure.data as Structure).boundary.sphere;
+
+    let time = now();
+    const frame = () => {
+      canvas.commit(true);
+      canvas.requestDraw();
+      canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+    };
+    const getVertexCount = (repr: Representation<Structure>) => {
+      let count = 0;
+      for (const o of repr.renderObjects) if (o.type === 'mesh') count += o.values.uVertexCount.ref.value;
+      return count;
+    };
+    const look = (view: Vec3) =>
+      canvas.camera.setState({ target: center, position: Vec3.add(Vec3(), center, view), up: Vec3.create(0, 1, 0) });
+    const image = async () => Array.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
+    const shot = async (onDemand: boolean) => {
+      const cartoon = await plugin.builders.structure.representation.addRepresentation(structure, {
+        type: 'cartoon',
+        typeParams: { ...Finest, lodTolerance: Tolerance, lodOnDemand: onDemand, gpuCulling },
+      } as never);
+      const repr = cartoon.cell!.obj!.data.repr as Representation<Structure>;
+      look(Vec3.create(0, 0, radius * 40));
+      frame();
+      const made = getVertexCount(repr);
+      // near, and the image at once: its view primed till settled, then rendered once
+      look(Vec3.create(0, 0, radius * 0.15));
+      const spy = vi.spyOn(ImagePass.prototype as never as { renderOnce(): unknown }, 'renderOnce');
+      const first = await image();
+      const renders = spy.mock.calls.length;
+      spy.mockRestore();
+      const count = getVertexCount(repr);
+      await plugin.build().delete(cartoon.ref).commit();
+      return { first, made, count, renders };
+    };
+
+    const whole = await shot(false);
+    const wanted = await shot(true);
+    expect(wanted.count).toBeGreaterThan(wanted.made * 2);
+    expect(wanted.first).toEqual(whole.first);
+    expect(wanted.renders).toBe(1);
+    // without the wait: the levels made after the image, which shows what was made before it
+    ImageWaitTimes.levelsMs = 0;
+    const unwaited = await shot(true);
+    expect(unwaited.first).not.toEqual(whole.first);
+    expect(canvas.graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    ImageWaitTimes.levelsMs = levelsMs;
+    plugin.dispose();
+  }
+}
+
 describe.skipIf(!WebGPU.module)("a cartoon's levels of detail", () => {
+  it(
+    'in an image taken at once after the view moved, waits for the levels its view wants',
+    { tags: ['medium'], timeout: 120_000 },
+    () => expectImageWaits('off'),
+  );
+
+  it(
+    'in an image taken at once after the view moved, waits for the levels its view wants, culled on the GPU',
+    { tags: ['medium'], timeout: 120_000 },
+    () => expectImageWaits('on'),
+  );
+
   it('far off is the cartoon built at the coarsest segments', () => expectLevelsAsBuilt([3], false), 60_000);
 
   it(

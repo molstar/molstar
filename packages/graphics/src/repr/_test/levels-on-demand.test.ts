@@ -10,15 +10,20 @@ import {
   type LevelValues,
   type LevelsOnDemandHost,
   type LevelsOnDemandKind,
+  LevelsOnDemandTimes,
 } from '../levels-on-demand.js';
 
-type Geometry = { range: boolean; before: boolean; bytes: number };
+type Geometry = { range: boolean; before: boolean; bytes: number; partial?: boolean; empty?: boolean };
 
 /** items in three levels (two finer ones before the coarsest), their geometries made by the host as the levels hold them */
 function create(memory = 0, finest?: (item: number) => number, updateMs = 0) {
   const levels: Map<number, Geometry>[] = [new Map(), new Map(), new Map()];
   for (const item of [1, 2, 3]) levels[2].set(item, { range: true, before: true, bytes: 0 });
   const updates: number[][] = [];
+  /** what the host makes of an item at a level (`item * 10 + level`): with parts missing, or nothing */
+  const made = new Map<number, Pick<Geometry, 'partial' | 'empty'>>();
+  /** the host's next update throws (a make failed) */
+  const fail = { next: false };
   const kind: LevelsOnDemandKind = {
     setDrawn(values, range, before) {
       const g = values as unknown as Geometry;
@@ -29,6 +34,8 @@ function create(memory = 0, finest?: (item: number) => number, updateMs = 0) {
     },
     getToken: (values) => values,
     whenReady: () => undefined,
+    isWhole: (values) => !(values as unknown as Geometry).partial,
+    isEmpty: (values) => !!(values as unknown as Geometry).empty,
     getBytes: (values) => (values as unknown as Geometry).bytes,
   };
   let told = 0;
@@ -43,11 +50,16 @@ function create(memory = 0, finest?: (item: number) => number, updateMs = 0) {
     async update(changed, added) {
       updates.push(added.map((a) => a.item * 10 + a.level));
       if (updateMs > 0) await new Promise((resolve) => setTimeout(resolve, updateMs));
+      if (fail.next) {
+        fail.next = false;
+        throw new Error('make failed');
+      }
       for (const j of changed) {
         const held = new Set(onDemand.getHeld(j));
         for (const item of [...levels[j].keys()]) if (!held.has(item)) levels[j].delete(item);
         for (const item of held) {
-          if (!levels[j].has(item)) levels[j].set(item, { range: false, before: false, bytes: 1024 * 1024 });
+          if (levels[j].has(item)) continue;
+          levels[j].set(item, { range: false, before: false, bytes: 1024 * 1024, ...made.get(item * 10 + j) });
         }
       }
       return true;
@@ -72,7 +84,7 @@ function create(memory = 0, finest?: (item: number) => number, updateMs = 0) {
     await vi.advanceTimersByTimeAsync(1);
     await turns;
   };
-  return { onDemand, levels, updates, settle, told: () => told, retold: () => retold };
+  return { onDemand, levels, updates, settle, fail, made, told: () => told, retold: () => retold };
 }
 
 describe('levels of detail made as a view draws them', () => {
@@ -92,6 +104,90 @@ describe('levels of detail made as a view draws them', () => {
     expect(levels[2].get(1)).toMatchObject({ range: true, before: false });
     expect(levels[1].get(2)).toMatchObject({ range: true, before: true });
     expect(levels[2].get(3)).toMatchObject({ range: true, before: true });
+    onDemand.dispose();
+  });
+
+  it('lets go of every level and wants nothing told before (letGoAll), till a view tells again', async () => {
+    vi.useFakeTimers();
+    const { onDemand, levels, updates, settle } = create();
+    onDemand.tell([1, 2], [0, 1], [10, 20]);
+    await settle();
+    expect([...onDemand.getHeld(0)]).toEqual([1]);
+    // wanted, not made yet
+    onDemand.tell([3], [0], [30]);
+    onDemand.letGoAll();
+    let settled = false;
+    onDemand.whenSettled()!.then(() => {
+      settled = true;
+    });
+    await settle();
+    expect(settled).toBe(true);
+    expect(updates.at(-1)).toEqual([]);
+    for (const j of [0, 1]) {
+      expect([...onDemand.getHeld(j)]).toEqual([]);
+      expect(levels[j].size).toBe(0);
+    }
+    for (const item of [1, 2, 3]) expect(levels[2].get(item)).toMatchObject({ range: true, before: true });
+    onDemand.tell([1], [1], [10]);
+    await settle();
+    expect(updates.at(-1)).toEqual([11]);
+    onDemand.dispose();
+  });
+
+  it('lets go of every level after the turn that runs (letGoAll)', async () => {
+    vi.useFakeTimers();
+    const { onDemand, settle } = create(0, undefined, 50);
+    onDemand.tell([1], [0], [10]);
+    await vi.advanceTimersByTimeAsync(10);
+    onDemand.letGoAll();
+    expect(onDemand.whenSettled()).toBeDefined();
+    await vi.advanceTimersByTimeAsync(200);
+    await settle();
+    expect([...onDemand.getHeld(0), ...onDemand.getHeld(1)]).toEqual([]);
+    expect(onDemand.whenSettled()).toBeUndefined();
+    onDemand.dispose();
+  });
+
+  it('settles once what a view wants is made, over its turns (whenSettled), and at once with nothing wanted or held', async () => {
+    vi.useFakeTimers();
+    const { onDemand, updates, settle } = create();
+    expect(onDemand.whenSettled()).toBeUndefined();
+    // six levels to make, four a turn: two turns
+    onDemand.tell([1, 2, 3], [0, 0, 0], [10, 20, 30]);
+    let settled = false;
+    onDemand.whenSettled()!.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await settle();
+    await settle();
+    expect(updates.length).toBe(2);
+    expect(settled).toBe(true);
+    expect(onDemand.whenSettled()).toBeUndefined();
+    // held: nothing made, so nothing to wait for
+    onDemand.tell([1, 2, 3], [0, 0, 0], [10, 20, 30]);
+    onDemand.setHeld(true);
+    onDemand.tell([4], [0], [10]);
+    expect(onDemand.whenSettled()).toBeUndefined();
+    onDemand.dispose();
+  });
+
+  it('asks again for a level whose make failed, not holding it meanwhile', async () => {
+    vi.useFakeTimers();
+    const { onDemand, levels, updates, settle, fail } = create();
+    fail.next = true;
+    onDemand.tell([1], [1], [10]);
+    await settle();
+    expect(updates).toEqual([[11]]);
+    // not held: the coarsest draws it, a view that wants it again has it made
+    expect([...onDemand.getHeld(1)]).toEqual([]);
+    expect(levels[2].get(1)).toMatchObject({ range: true, before: true });
+    onDemand.tell([1], [1], [10]);
+    await settle();
+    expect(updates).toEqual([[11], [11]]);
+    expect([...onDemand.getHeld(1)]).toEqual([1]);
+    expect(levels[1].get(1)).toMatchObject({ range: true, before: true });
     onDemand.dispose();
   });
 
@@ -212,6 +308,75 @@ describe('levels of detail made as a view draws them', () => {
     await settle();
     expect(updates.length).toBe(2);
     expect(updates[1]).toEqual([11, 10]);
+    onDemand.dispose();
+  });
+
+  it('draws a coarser level for one with parts missing, makes none finer over it, and makes it again later', async () => {
+    vi.useFakeTimers();
+    const { onDemand, levels, updates, settle, made } = create();
+    made.set(11, { partial: true });
+    onDemand.tell([1], [1], [10]);
+    await settle();
+    expect(updates).toEqual([[11]]);
+    expect(levels[1].get(1)).toMatchObject({ range: false, before: false });
+    expect(levels[2].get(1)).toMatchObject({ range: true, before: true });
+    // nearer: nothing finer made over it
+    onDemand.tell([1], [0], [5]);
+    await settle();
+    expect(updates).toEqual([[11]]);
+    expect(onDemand.whenSettled()).toBeUndefined();
+    // a while later there is room for it: let go, then made again, the finer one with it
+    made.clear();
+    await vi.advanceTimersByTimeAsync(LevelsOnDemandTimes.retryMs);
+    onDemand.tell([1], [0], [5]);
+    await settle();
+    await settle();
+    expect(updates).toEqual([[11], [], [11, 10]]);
+    expect(levels[0].get(1)).toMatchObject({ range: true, before: true });
+    expect(levels[1].get(1)).toMatchObject({ range: true, before: false });
+    onDemand.dispose();
+  });
+
+  it('makes a level that never fits again ever more seldom, and not for a still view', async () => {
+    vi.useFakeTimers();
+    const { onDemand, levels, updates, settle, made } = create();
+    made.set(11, { partial: true });
+    // a view moving for a minute, told each 100 ms
+    for (let k = 0; k < 600; ++k) {
+      onDemand.tell([1], [0], [10]);
+      await settle();
+      await vi.advanceTimersByTimeAsync(99);
+    }
+    const tries = updates.filter((added) => added.includes(11)).length;
+    expect(tries).toBeGreaterThan(3);
+    expect(tries).toBeLessThan(8);
+    expect(levels[2].get(1)).toMatchObject({ range: true, before: true });
+    const { length } = updates;
+    await vi.advanceTimersByTimeAsync(1000 * 1000);
+    expect(updates.length).toBe(length);
+    onDemand.dispose();
+  });
+
+  it('draws a coarser level for one without any geometry, but where none coarser has any', async () => {
+    vi.useFakeTimers();
+    const { onDemand, levels, updates, settle, made } = create();
+    made.set(11, { empty: true });
+    onDemand.tell([1], [1], [10]);
+    await settle();
+    expect(levels[2].get(1)).toMatchObject({ range: true, before: true });
+    // as it is made: not made again, nor a finer one it is not drawn with
+    await vi.advanceTimersByTimeAsync(10 * 1000);
+    onDemand.tell([1], [0], [5]);
+    await settle();
+    expect(updates).toEqual([[11]]);
+    // the coarsest empty too: the finest drawn
+    levels[2].get(2)!.empty = true;
+    made.set(21, { empty: true });
+    onDemand.tell([2], [1], [10]);
+    await settle();
+    onDemand.tell([2], [0], [5]);
+    await settle();
+    expect(levels[0].get(2)).toMatchObject({ range: true, before: true });
     onDemand.dispose();
   });
 });

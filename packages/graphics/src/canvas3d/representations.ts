@@ -64,6 +64,18 @@ export interface Canvas3DRepresentations {
   getSceneCount: () => number;
   /** whether a representation added holds `o` */
   owns: (o: GraphicsRenderObject) => boolean;
+  /**
+   * the representations whose objects changed alone since the last commit (`Representation.setObjectsChanged`) synced
+   * into their scenes: by the canvas' commit, once a frame. Why: such changes come one a geometry made (thousands as a
+   * view of a large list settles), each a scene update of the representation's objects; synced at each, the main thread
+   * was blocked for seconds at once
+   */
+  syncChanged: () => void;
+  /**
+   * the scenes are committed: what was taken is drawn from here on (`Representation.takeObjects`); whether objects
+   * are drawn in place of others (a list's surfaces of its spheres), whose programs frames wait for
+   */
+  committed: () => boolean;
   /** `o` left out of its scene by a context change, until its representation updates it */
   drop: (o: GraphicsRenderObject) => void;
   isDropped: (o: GraphicsRenderObject) => boolean;
@@ -78,6 +90,16 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
   const markIndex = new MarkIndex();
   /** render objects left out of the scene by a context change until their representation updated them */
   const droppedRenderObjects = new Set<GraphicsRenderObject>();
+  /** the representations whose objects changed alone, synced at the next commit (`syncChanged`) */
+  const changedAlone = new Set<Representation.Any>();
+  /** told at the next commit that their objects as taken are drawn (`Representation.takeObjects`) */
+  const taken = new Map<Representation.Any, () => void>();
+  /** the objects drawn from the next commit in place of others of their representation */
+  const replacing = new Set<GraphicsRenderObject>();
+  function take(repr: Representation.Any) {
+    const drawn = repr.takeObjects?.();
+    if (drawn) taken.set(repr, drawn);
+  }
 
   /** The scene of the layer `repr` is drawn in (`Representation.State.layer`) */
   function layerScene(repr: Representation.Any): Scene {
@@ -134,8 +156,11 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
     // its objects changed outside an update (geometry made as a view wants it): synced as an update's, while the
     // canvas holds it (not one removed since, its work of then finishing later)
     repr.setObjectsChanged?.(() => {
-      if (reprUpdatedSubscriptions.has(repr)) add(repr, true);
+      if (!reprUpdatedSubscriptions.has(repr)) return;
+      changedAlone.add(repr);
+      host.busy();
     });
+    changedAlone.delete(repr);
     host.objectsChanged(alone);
     host.busy();
     host.markPreparedObjectsAdded(repr);
@@ -161,11 +186,19 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
     if (oldRO) {
       const old = oldRO;
       if (!SetUtils.areEqual(newRO, old)) {
+        let removed = false;
+        old.forEach((o) => {
+          if (!newRO.has(o)) removed = true;
+        });
         newRO.forEach((o) => {
-          if (!old.has(o)) target.add(o);
+          if (old.has(o)) return;
+          target.add(o);
+          if (removed) replacing.add(o);
         });
         old.forEach((o) => {
-          if (!newRO.has(o)) target.remove(o);
+          if (newRO.has(o)) return;
+          target.remove(o);
+          replacing.delete(o);
         });
       }
       if (droppedRenderObjects.size > 0) {
@@ -184,6 +217,7 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
     }
     reprRenderObjects.set(repr, newRO);
     reprScenes.set(repr, target);
+    take(repr);
     markIndex.set(repr);
 
     target.update(repr.renderObjects, false);
@@ -209,6 +243,8 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function remove(repr: Representation.Any) {
     unregisterAutoUpdate(repr);
+    changedAlone.delete(repr);
+    taken.delete(repr);
     repr.setObjectsChanged?.(undefined);
     host.objectsChanged(false);
     host.busy();
@@ -240,6 +276,7 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
       const { renderObjects } = repr;
       const target = layerScene(repr);
       target.update(renderObjects, keepSphere);
+      take(repr);
       // only the representation's, not the whole scene's: callers update one representation at a time (a drag)
       holdForUpdated(renderObjects, target);
     } else {
@@ -259,6 +296,9 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
 
   function clear() {
     const { scene, helper } = parts;
+    changedAlone.clear();
+    taken.clear();
+    replacing.clear();
     reprUpdatedSubscriptions.forEach((v, repr) => {
       v.unsubscribe();
       repr.setObjectsChanged?.(undefined);
@@ -312,6 +352,20 @@ export function createCanvas3DRepresentations(host: Canvas3DRepresentationsHost)
         if (renderObjects.has(o)) return true;
       }
       return false;
+    },
+    syncChanged: () => {
+      if (changedAlone.size === 0) return;
+      const changed = [...changedAlone];
+      changedAlone.clear();
+      for (const repr of changed) if (reprUpdatedSubscriptions.has(repr)) add(repr, true);
+    },
+    committed: () => {
+      const drawn = [...taken.values()];
+      taken.clear();
+      for (const f of drawn) f();
+      const replaced = replacing.size > 0;
+      replacing.clear();
+      return replaced;
     },
     drop: (o) => {
       droppedRenderObjects.add(o);

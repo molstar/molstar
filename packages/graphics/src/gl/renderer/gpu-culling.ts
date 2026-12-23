@@ -61,8 +61,11 @@ export interface GpuCulling {
   readonly records: number;
   /** The objects whose second phase is to run after the last `prepare` with `twoPhase` */
   readonly secondPending: number;
-  /** The view of `camera` (an `update`): the raster's split for the next `prepare`, the scale culled on the GPU at */
-  setView: (camera: RenderCamera) => void;
+  /**
+   * The view of `camera` (an `update`): the raster's split for the next `prepare`, the scale culled on the GPU at;
+   * `ownPlane` the camera's own plane, unscaled (the raster's near test by it: `MergedRasterParams.plane`)
+   */
+  setView: (camera: RenderCamera, ownPlane?: Plane3D) => void;
   setOcclusionPyramid: (get: (() => OcclusionPyramid | undefined) | null) => void;
   /** Culls on the GPU with the planes of the last `update`, outside of passes (`Renderer.prepareCull`) */
   prepare: (scene: Scene.Group, twoPhase?: boolean, clipGhost?: boolean) => void;
@@ -160,8 +163,10 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
     for (let i = 0, il = renderables.length; i < il; ++i) {
       const r = renderables[i];
       const spheres = r.rasterSpheres;
-      // left to the CPU culling: drawn by its lists, as where the kernels are not ready; hidden, not culled at all
-      if (spheres !== undefined && (spheres < rasterSpheresMin || !r.state.visible)) continue;
+      // hidden: not culled (shown, by the frame that draws it)
+      if (!r.state.visible) continue;
+      // left to the CPU culling: drawn by its lists, as where the kernels are not ready
+      if (spheres !== undefined && spheres < rasterSpheresMin) continue;
       if (r.prepareCull?.(cameraPlane, frustum, frame, lodView, pyramid, cullRaster, cullBatch, clipGhost, twoPhase)) {
         culledCount += 1;
       }
@@ -182,7 +187,7 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
     const { renderables } = scene;
     const frame = host.frame;
     for (let i = 0, il = renderables.length; i < il; ++i) {
-      renderables[i].prepareCullSecond?.(frame, pyramid, cullBatch);
+      if (renderables[i].state.visible) renderables[i].prepareCullSecond?.(frame, pyramid, cullBatch);
     }
     runCullBatch('merged cell culling, second phase');
     if (pyramid) sphereRasterPass?.second();
@@ -293,6 +298,12 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
       width: viewport.width,
       height: viewport.height,
       origin: [viewport.x, viewport.y],
+      dither: {
+        origin: [viewport.x, viewport.y],
+        height: globalUniforms.uDrawingBufferSize.ref.value[1],
+        frameRect: globalUniforms.uFrameRect.ref.value,
+        viewOffset: globalUniforms.uViewOffset.ref.value,
+      },
       maxRadius: getSphereRasterRadius(),
       lod: lodView,
       pyramid: getPyramid(),
@@ -303,8 +314,9 @@ export function createGpuCulling(host: GpuCullingHost): GpuCulling {
   };
 
   let cullRasterLogged = '';
-  const setView = (camera: RenderCamera) => {
+  const setView = (camera: RenderCamera, ownPlane?: Plane3D) => {
     cullRaster = getCullRaster(camera);
+    if (cullRaster && ownPlane) cullRaster = { ...cullRaster, plane: ownPlane };
     updateScale = camera.scale;
     if (isDebugMode && p.sphereRaster !== 'off') {
       const text = `sphere raster culling: ${cullRaster ? JSON.stringify(cullRaster) : 'off for this view'}`;

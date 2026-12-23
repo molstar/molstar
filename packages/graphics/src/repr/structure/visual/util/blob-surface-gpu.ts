@@ -7,10 +7,12 @@
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import type { PositionData } from '@molstar/core/math/geometry/common';
 import { getBlobGridLayout } from '@molstar/core/math/geometry/blob-surface';
+import { getGridLookup3DLayout } from '@molstar/core/math/geometry/lookup3d/grid';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { isTimingMode } from '@molstar/core/util/debug';
+import { ValueCell } from '@molstar/core/util/value-cell';
 import type { ComputeContext, StorageBuffer } from '@molstar/graphics/gl/compute';
 import { type ComputeBatchTicket, joinComputeBatch } from '@molstar/graphics/gl/compute/batch';
 import {
@@ -26,9 +28,22 @@ import {
   readBlobFieldRecord,
 } from '@molstar/graphics/gl/compute/blob-surface';
 import { getBatchedIsosurfaceKernels, IsosurfaceBrickSize } from '@molstar/graphics/gl/compute/marching-cubes/compute';
-import type { ArenaExtractionResult } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import {
+  type ArenaExtractionResult,
+  getMaxEstimatedTriangles,
+  type VertexArena,
+} from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { KeptKernels } from '@molstar/graphics/gl/compute/kept-kernels';
+import { getDispatchSize } from '@molstar/graphics/gl/compute/prefix-sum';
 import { getSegmentBrickSlack } from '@molstar/graphics/gl/compute/molecular-surface';
-import { ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
+import type { PackedAtoms, PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
+import {
+  GatherAtomPositionsKernels,
+  GatherAtomPositionsSchema,
+  GatherAtomsKernel,
+  writePackedAtoms,
+} from '@molstar/graphics/gl/compute/packed-atoms-gather';
+import { getScratchBuffer, ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
   computeTextureMeshIsosurface,
@@ -46,6 +61,16 @@ export interface BlobSurfaceAtoms {
   readonly maxRadius: number;
   /** per atom its group (`Uint32Array`), else its index */
   readonly groups?: Uint32Array;
+}
+
+/** As `BlobSurfaceAtoms`, packed (their radii the surface's, their groups their indices): decoded on the GPU */
+export interface PackedBlobSurfaceAtoms {
+  readonly count: number;
+  readonly packed: PackedAtoms;
+  readonly box: Box3D;
+  readonly maxRadius: number;
+  /** where the packed atoms are kept on the GPU, else uploaded for each surface */
+  readonly store: PackedAtomStore | undefined;
 }
 
 /**
@@ -93,18 +118,81 @@ export function getBlobSurfaceAtoms(position: PositionData, box: Box3D, radius: 
   return { count, data, box, maxRadius, groups } satisfies BlobSurfaceAtoms;
 }
 
-/** Upper limit of the estimate, as the Gaussian surface's */
-const MaxVertexEstimate = 8 * 1024 * 1024;
+/** The most workgroups of a dispatch along a dimension */
+const MaxWorkgroups = 65535;
+
+/** The bins of `size` (Å) that hold atoms: the `grid` method's blobs (`getGridLookup3DLayout`), about the clusterings' */
+function getOccupiedBins(atoms: BlobSurfaceAtoms | PackedBlobSurfaceAtoms, size: number) {
+  if (!('packed' in atoms)) return countOccupiedBins(atoms, size, atoms.data, NoOrigin, 1);
+  // once for a target's levels, all of the same bins: kept with its packed atoms
+  const { data, origin, scale } = atoms.packed;
+  const kept = packedBins.get(data);
+  if (kept && kept.size === size && kept.scale === scale && Box3D.equals(kept.box, atoms.box)) return kept.bins;
+  const bins = countOccupiedBins(atoms, size, data, origin, scale);
+  packedBins.set(data, { size, scale, box: Box3D.clone(atoms.box), bins });
+  return bins;
+}
+const NoOrigin = Vec3();
+const packedBins = new WeakMap<
+  Int16Array,
+  { size: number; scale: number; box: Box3D; bins: ReturnType<typeof countOccupiedBins> }
+>();
+
+/** `getOccupiedBins` of the positions `origin + data * scale`, four values an atom */
+function countOccupiedBins(
+  { count, box }: Pick<BlobSurfaceAtoms, 'count' | 'box'>,
+  size: number,
+  data: Float32Array | Int16Array,
+  origin: Vec3,
+  scale: number,
+) {
+  const { expandedBox, size: dim, delta } = getGridLookup3DLayout(box, Vec3.create(size, size, size), count);
+  const [minX, minY, minZ] = Vec3.sub(Vec3(), expandedBox.min, origin);
+  const occupied = new Uint8Array(dim[0] * dim[1] * dim[2]);
+  let bins = 0;
+  for (let i = 0, il = 4 * count; i < il; i += 4) {
+    const x = Math.floor((data[i] * scale - minX) / delta[0]);
+    const y = Math.floor((data[i + 1] * scale - minY) / delta[1]);
+    const z = Math.floor((data[i + 2] * scale - minZ) / delta[2]);
+    const bin = (x * dim[1] + y) * dim[2] + z;
+    // (none of an atom outside the box or not finite: undefined)
+    if (occupied[bin] === 0) {
+      occupied[bin] = 1;
+      bins += 1;
+    }
+  }
+  return { bins, delta };
+}
+
+/** Vertices of a blob's surface per cell of a face of its bin, its atoms' radii about (`estimateBlobSurfaceVertexCount`) */
+const VerticesPerBlobCell = 7;
+/** Å the side of a blob is past its bin's: about an atom's radius */
+const BlobSidePad = 1.7;
 
 /**
- * Vertex count estimate of a blob surface of atoms in `box` (unindexed, three per triangle): about two triangles a
- * cell of its surface, taken as twice its box's (a blob surface wraps its atoms' envelope, cavities and all); extracted
- * again where more
+ * Vertex count estimate of a blob surface of `atoms` (unindexed, three per triangle): by its blobs (the bins of
+ * `blobSize` that hold atoms), each with about as much surface to itself whatever its neighbours (the gaps and cavities
+ * between blobs are drawn too), not by its atoms (a blob of 10 or 1,000) or its box (mostly empty where sparse, many
+ * layers of blobs deep where dense). `radiusOffset` closes the gaps narrower than it (larger bins) and grows the
+ * whole. Measured over 2,800 surfaces (1cbs to 3j3q, their units, sparse parts, `blobSize` 4 to 60, the methods, shapes
+ * and `smoothness`): 0.6 to 1.3 of it, none but a few beyond the arena's triangle headroom (1.5×); with a
+ * `radiusOffset` of 1 to 10 0.5 to 1.2, 2% beyond (ions far apart), extracted again. At most what the device's buffers
+ * take (`getMaxEstimatedTriangles`). A pass over the atoms (2.4 M: 18 ms)
  */
-export function estimateBlobSurfaceVertexCount(box: Box3D, resolution: number) {
-  const [x, y, z] = Vec3.sub(Vec3(), box.max, box.min);
-  const area = (2 * (x * y + y * z + z * x)) / (resolution * resolution);
-  return Math.min(MaxVertexEstimate, Math.ceil(12 * area));
+export function estimateBlobSurfaceVertexCount(
+  compute: { readonly maxStorageBufferSize: number },
+  atoms: BlobSurfaceAtoms | PackedBlobSurfaceAtoms,
+  { blobSize, radiusOffset, resolution }: Pick<BlobSurfaceGpuProps, 'blobSize' | 'radiusOffset' | 'resolution'>,
+) {
+  if (atoms.count === 0) return 0;
+  const { bins, delta } = getOccupiedBins(atoms, blobSize + radiusOffset);
+  const extent = Vec3.sub(Vec3(), atoms.box.max, atoms.box.min);
+  // a blob's sides: its bin's, less where the atoms' box is thinner
+  const side = (k: number) => Math.min(delta[k], extent[k] + 2 * atoms.maxRadius) + BlobSidePad + 0.5 * radiusOffset;
+  const [x, y, z] = [side(0), side(1), side(2)];
+  const face = (x * y + y * z + z * x) / 3;
+  const area = (Math.sqrt(bins * face) + 5 * radiusOffset) ** 2;
+  return Math.min(3 * getMaxEstimatedTriangles(compute), Math.ceil((VerticesPerBlobCell * area) / resolution ** 2));
 }
 
 /** What the GPU blob surface computes: the CPU's `computeBlobSurface` options */
@@ -121,8 +209,10 @@ export interface BlobSurfaceGpuProps {
 
 /** The kernels of the GPU blob surface: the clustering, fits and field, and the extraction from bricks */
 export const BlobSurfaceGpuKernels = [...BlobClusteringKernels, ...getBatchedIsosurfaceKernels('triangles')];
+/** As `BlobSurfaceGpuKernels`, of packed atoms */
+const PackedBlobSurfaceGpuKernels = [...GatherAtomPositionsKernels, ...BlobSurfaceGpuKernels];
 
-/** The most bricks of a surface's grid: their flags and prefix sum. A grid past them fails (the CPU's, step 3.7) */
+/** The most bricks of a surface's grid: their flags and prefix sum. A grid past them fails (`BlobSurfaceGpuLimitError`) */
 const MaxBricks = 1 << 22;
 /**
  * The most kept bricks of a surface: its field's, 4 KB a brick (values and groups), within a storage buffer (scratch,
@@ -220,6 +310,8 @@ type Shared = {
   clustering: BlobClustering;
   atoms?: StorageBuffer;
   groups?: StorageBuffer;
+  /** of the packed atoms */
+  kernels: KeptKernels;
   queue: Promise<unknown>;
   /** the stacks queued or running */
   pending: number;
@@ -229,7 +321,7 @@ const shared = new WeakMap<ComputeContext, Shared>();
 function getShared(compute: ComputeContext) {
   let s = shared.get(compute);
   if (!s) {
-    s = { clustering: createBlobClustering(compute), queue: Promise.resolve(), pending: 0 };
+    s = { clustering: createBlobClustering(compute), kernels: new KeptKernels(), queue: Promise.resolve(), pending: 0 };
     shared.set(compute, s);
   }
   return s;
@@ -259,15 +351,75 @@ function armRelease(s: Shared) {
   if (typeof s.release === 'object') s.release.unref();
 }
 
-/** A buffer of `shared` holding `data`, grown as needed */
-function upload(compute: ComputeContext, s: Shared, key: 'atoms' | 'groups', data: Float32Array | Uint32Array) {
+/** A buffer of `shared` of at least `byteLength`, grown as needed */
+function getBuffer(compute: ComputeContext, s: Shared, key: 'atoms' | 'groups', byteLength: number) {
   let b = s[key];
-  if (!b || b.byteLength < data.byteLength) {
+  if (!b || b.byteLength < byteLength) {
     b?.destroy();
-    b = s[key] = compute.createBuffer(Math.max(16, data.byteLength), `blob surface ${key}`);
+    b = s[key] = compute.createBuffer(Math.max(16, byteLength), `blob surface ${key}`);
   }
-  b.write(data);
   return b;
+}
+
+/**
+ * The atoms of `requests` in a buffer, a unit's after the previous unit's, and their groups where any unit's are not
+ * their indices: copied there, or packed ones decoded on the GPU (all of one kind, `computeBatch`)
+ */
+function stackAtoms(compute: ComputeContext, s: Shared, requests: readonly BlobSurfaceRequest[], count: number) {
+  const packed: PackedBlobSurfaceAtoms[] = [];
+  const plain: BlobSurfaceAtoms[] = [];
+  for (const { atoms } of requests) {
+    if ('packed' in atoms) packed.push(atoms);
+    else plain.push(atoms);
+  }
+  const buffer = getBuffer(compute, s, 'atoms', count * 16);
+  if (packed.length > 0) {
+    if (plain.length > 0) throw new Error('expected atoms of one kind in a batch');
+    // of several lists: one binding reads one store
+    const stores = new Set(packed.map((a) => a.store));
+    // where they are: a segment's box places it
+    const units = packed.map((a) => ({ atoms: a.packed, min: NoOrigin, z: 0 }));
+    const values = {
+      ...writePackedAtoms(compute, units, stores.size === 1 ? [...stores][0] : undefined, (byteLength, label) =>
+        getScratchBuffer(compute, `blob surface ${label}`, byteLength),
+      ),
+      dGroups: ValueCell.create(false),
+      dQuads: ValueCell.create(false),
+      uAtomCount: ValueCell.create(count),
+      atoms: ValueCell.create(buffer),
+    };
+    const gather = s.kernels.get(compute, 'gather', GatherAtomsKernel, GatherAtomPositionsSchema, values);
+    const { x, y } = getDispatchSize(Math.ceil(count / GatherAtomsKernel.workgroupSize[0]), MaxWorkgroups);
+    compute.beginComputePass({ label: 'blob surface atoms' });
+    gather.dispatch(x, y);
+    compute.endComputePass();
+    return { buffer };
+  }
+  const mapped = plain.some((a) => a.groups);
+  if (plain.length === 1) {
+    const { data, groups } = plain[0];
+    buffer.write(data);
+    if (!groups) return { buffer };
+    const groupBuffer = getBuffer(compute, s, 'groups', count * 4);
+    groupBuffer.write(groups);
+    return { buffer, groups: groupBuffer };
+  }
+  const data = new Float32Array(4 * count);
+  const groups = mapped ? new Uint32Array(count) : undefined;
+  let first = 0;
+  for (const atoms of plain) {
+    data.set(atoms.data.subarray(0, 4 * atoms.count), 4 * first);
+    if (groups) {
+      if (atoms.groups) groups.set(atoms.groups.subarray(0, atoms.count), first);
+      else for (let t = 0; t < atoms.count; ++t) groups[first + t] = t;
+    }
+    first += atoms.count;
+  }
+  buffer.write(data);
+  if (!groups) return { buffer };
+  const groupBuffer = getBuffer(compute, s, 'groups', count * 4);
+  groupBuffer.write(groups);
+  return { buffer, groups: groupBuffer };
 }
 
 function getParams(props: BlobSurfaceGpuProps) {
@@ -342,7 +494,7 @@ export function getBlobSurfaceGpuGridFit(
   }
 }
 
-/** A blob surface past the GPU's limits, found computing it: on the CPU from then on (`markBlobSurfaceGpuUnfit`) */
+/** A blob surface past the GPU's limits, found computing it: its maker's to make at a coarser grid, or on the CPU */
 export class BlobSurfaceGpuLimitError extends Error {}
 
 /** Whether the blobs of a field's record are within its grid, its marks too */
@@ -363,7 +515,7 @@ type Holder = { mesh?: TextureMesh; vertexBox?: Box3D };
 /** A surface's extraction, alone or in a batch's stack (`extractStacked`) */
 interface BlobSurfaceRequest {
   readonly graphics: GraphicsContext & { compute: ComputeContext };
-  readonly atoms: BlobSurfaceAtoms;
+  readonly atoms: BlobSurfaceAtoms | PackedBlobSurfaceAtoms;
   readonly props: BlobSurfaceGpuProps;
   /** of its needs (`lastNeeds`) */
   readonly key: object;
@@ -402,7 +554,6 @@ async function extractStacked(
   let bz = 0;
   let count = 0;
   let capacity = 0;
-  let mapped = false;
   for (let k = 0; k < requests.length; ++k) {
     const { brickDim } = grids[k];
     bx = Math.max(bx, brickDim[0]);
@@ -410,7 +561,6 @@ async function extractStacked(
     bz += brickDim[2];
     capacity += grids[k].capacity;
     count += requests[k].atoms.count;
-    if (requests[k].atoms.groups) mapped = true;
   }
   if (bx * by * bz > MaxBricks) throw new BlobSurfaceGpuLimitError('blob surface grid exceeds the GPU limits');
   const size = { cells: 0, atoms: 0 };
@@ -419,22 +569,6 @@ async function extractStacked(
     throw new BlobSurfaceGpuLimitError('blob surface clustering exceeds a storage buffer');
   }
 
-  // a unit's atoms after the previous unit's; groups where any unit's are not their places
-  let data = requests[0].atoms.data;
-  let groups = requests[0].atoms.groups;
-  if (requests.length > 1) {
-    data = new Float32Array(4 * count);
-    groups = mapped ? new Uint32Array(count) : undefined;
-    let first = 0;
-    for (const { atoms } of requests) {
-      data.set(atoms.data.subarray(0, 4 * atoms.count), 4 * first);
-      if (groups) {
-        if (atoms.groups) groups.set(atoms.groups.subarray(0, atoms.count), first);
-        else for (let t = 0; t < atoms.count; ++t) groups[first + t] = t;
-      }
-      first += atoms.count;
-    }
-  }
   const segments: BlobGridSegment[] = [];
   const fieldSegments: BlobFieldSegment[] = [];
   let atomStart = 0;
@@ -450,8 +584,7 @@ async function extractStacked(
 
   // the commands of the last stack submitted before its buffers are written again
   compute.submit();
-  const atomBuffer = upload(compute, s, 'atoms', data);
-  const groupBuffer = groups ? upload(compute, s, 'groups', groups) : undefined;
+  const { buffer: atomBuffer, groups: groupBuffer } = stackAtoms(compute, s, requests, count);
   const { clustering } = s;
   const method = props.method === 'emeans' ? 'emeans' : 'clustering';
   const iterations = props.method === 'grid' ? 0 : props.iterations;
@@ -530,10 +663,11 @@ const BatchKey = {};
 async function computeBatch(entries: readonly BatchEntry[]) {
   const sets = new Map<string, BatchEntry[]>();
   for (const entry of entries) {
-    const { target, props } = entry.request;
+    const { target, props, atoms } = entry.request;
     if (target.isCurrent && !target.isCurrent()) entry.resolve(undefined);
     else {
-      const params = getParams(props);
+      // packed atoms not with others (`stackAtoms`)
+      const params = `${getParams(props)}${'packed' in atoms ? ' packed' : ''}`;
       const list = sets.get(params);
       if (list) list.push(entry);
       else sets.set(params, [entry]);
@@ -559,7 +693,7 @@ async function computeBatch(entries: readonly BatchEntry[]) {
 /** `size` grown by the clustering's of `atoms` (`getBlobClusteringSize`) */
 function addClusteringSize(
   size: { cells: number; atoms: number },
-  atoms: BlobSurfaceAtoms,
+  atoms: BlobSurfaceAtoms | PackedBlobSurfaceAtoms,
   props: BlobSurfaceGpuProps,
 ) {
   const { cells } = getBlobClusteringSize(atoms.box, atoms.count, props.blobSize);
@@ -625,33 +759,44 @@ function chunkStacks(list: readonly BatchEntry[]) {
  */
 export function computeArenaBlobSurface(
   graphics: GraphicsContext & { compute: ComputeContext },
-  atoms: BlobSurfaceAtoms,
+  atoms: BlobSurfaceAtoms | PackedBlobSurfaceAtoms,
   props: BlobSurfaceGpuProps,
   groupCount: number,
   boundingSphere: Sphere3D,
   estimate: number,
   textureMesh?: TextureMesh,
   batched = false,
+  /** the arena it is first made in where that has the room (`computeTextureMeshIsosurface`) */
+  beside?: VertexArena,
 ): Promise<TextureMesh> {
   if (atoms.count === 0) return Promise.resolve(TextureMesh.createEmpty(textureMesh));
   const batch = { ticket: batched ? joinComputeBatch(graphics.compute) : undefined };
-  return computeSurface(batch, graphics, atoms, props, groupCount, boundingSphere, estimate, textureMesh).finally(() =>
-    batch.ticket?.leave(),
-  );
+  return computeSurface(
+    batch,
+    graphics,
+    atoms,
+    props,
+    groupCount,
+    boundingSphere,
+    estimate,
+    textureMesh,
+    beside,
+  ).finally(() => batch.ticket?.leave());
 }
 
 async function computeSurface(
   batch: { ticket: ComputeBatchTicket | undefined },
   graphics: GraphicsContext & { compute: ComputeContext },
-  atoms: BlobSurfaceAtoms,
+  atoms: BlobSurfaceAtoms | PackedBlobSurfaceAtoms,
   props: BlobSurfaceGpuProps,
   groupCount: number,
   boundingSphere: Sphere3D,
   estimate: number,
   textureMesh: TextureMesh | undefined,
+  beside: VertexArena | undefined,
 ) {
   const { compute } = graphics;
-  await compute.prepareKernels(BlobSurfaceGpuKernels);
+  await compute.prepareKernels('packed' in atoms ? PackedBlobSurfaceGpuKernels : BlobSurfaceGpuKernels);
   const s = getShared(compute);
   const key = (textureMesh?.meta as BlobSurfaceMeta | undefined)?.blobKey ?? {};
   const holder: Holder = {};
@@ -673,7 +818,15 @@ async function computeSurface(
     });
   };
 
-  const mesh = await computeTextureMeshIsosurface(graphics, extract, groupCount, boundingSphere, textureMesh, estimate);
+  const mesh = await computeTextureMeshIsosurface(
+    graphics,
+    extract,
+    groupCount,
+    boundingSphere,
+    textureMesh,
+    estimate,
+    beside,
+  );
   holder.mesh = mesh;
   (mesh.meta as BlobSurfaceMeta).blobKey = key;
   mesh.meta.vertexBox = holder.vertexBox;

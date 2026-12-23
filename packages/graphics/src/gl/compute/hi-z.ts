@@ -63,6 +63,9 @@ export const HiZOccluderSchema = {
   uGridDims: UniformSpec('v3'),
   uGridColumns: UniformSpec('f'),
   uOpticalDepth: UniformSpec('f'),
+  /** the camera plane (a point's distance from it), and the distances the grid's content is drawn at (near, far) */
+  uGridPlane: UniformSpec('v4'),
+  uGridRange: UniformSpec('v2'),
   /**
    * the grid's object's clip objects (`clip_storage_wgsl`: `ClipStorageVec4s` vec4s each, `uClipCount` of them): what
    * they remove hides nothing (a ray's samples there skipped), as the object draws it; its uniforms each frame, a cut
@@ -94,6 +97,8 @@ export function createHiZOccluderRenderable(
     uGridDims: ValueCell.create(Vec3()),
     uGridColumns: ValueCell.create(1),
     uOpticalDepth: ValueCell.create(5),
+    uGridPlane: ValueCell.create(Vec4()),
+    uGridRange: ValueCell.create(Vec2()),
     uClipCount: ValueCell.create(0),
     uClipData: ValueCell.create(new Array<number>(Clip.MaxObjectCount * ClipStorageVec4s * 4).fill(0)),
   };

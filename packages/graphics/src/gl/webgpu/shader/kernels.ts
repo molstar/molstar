@@ -17,6 +17,7 @@ import { scene_cell_bin_wgsl, scene_cell_spheres_wgsl } from './scene-cells.wgsl
 import { culled_poses_wgsl } from './culled-poses.wgsl.js';
 import {
   paged_cull_args_wgsl,
+  paged_cull_relayout_wgsl,
   paged_cull_compose_wgsl,
   paged_cull_select_args_wgsl,
   paged_cull_groups_wgsl,
@@ -68,6 +69,7 @@ const BuiltInKernels: [name: string, source: string][] = [
   ['paged-cull-wants', paged_cull_wants_wgsl],
   ['paged-cull', paged_cull_wgsl],
   ['paged-cull-args', paged_cull_args_wgsl],
+  ['paged-cull-relayout', paged_cull_relayout_wgsl],
   ['paged-pick', paged_pick_wgsl],
   ['u32-runs', u32_runs_wgsl],
   ['sphere-raster-cull', sphere_raster_cull_wgsl],

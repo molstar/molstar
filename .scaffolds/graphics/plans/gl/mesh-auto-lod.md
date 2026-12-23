@@ -50,7 +50,7 @@ made as wanted and within a budget?
   - GPU, a merged object from 50,000 instances (`AutoGpuCullingMinInstances`, `base.ts`): `sphereLevels`
     (`gl/webgpu/shader/cell-cull.wgsl.ts`) sets a bit a level the cell's, then the instance's, sphere overlaps; an
     instance is copied into each such level's region; a record a level and segment holds the level's count
-    (`merged-culler.ts`). At most 4 levels (`MaxCullLevels`, `cell-cull.ts`), one range list an object.
+    (`merged-culler.ts`). At most 8 levels (`MaxCullLevels`, `cell-cull.ts`), one range list an object.
   - The page store's cull (`merged-paged-culler.ts`): the same records by member and level.
   - Spheres and points drop an item outside the draw's level in the vertex stage (`assign_lod_factor`,
     `chunks/varyings.wgsl.ts`, `chunks/assign-lod-factor.glsl.ts`). The mesh program has no such test: with levels
@@ -80,7 +80,8 @@ made as wanted and within a budget?
      member built to them. Why: members of one merged object share their ranges (`getMergeLodKey`); errors a mesh
      would split a structure's chains into an object each. Kinds differ (below), which costs nothing: they are
      different objects already.
-   - **Four levels at most** (`MaxCullLevels`), the finest included. The step after the last is another kind (7).
+   - **Four levels made** (`DefaultMeshLodLevels`; the culls take eight, `MaxCullLevels`), the finest included. The
+     step after the last is another kind (7).
    - What the ladders are (the cartoon's measured, Steps 3; the others estimates from the builders' counts):
 
      | Kind              | Level 0     | 1           | 2               | 3                 |
@@ -469,7 +470,8 @@ made as wanted and within a budget?
    - **A still view is asked again** by a value of its object advanced a second after it drew a segment coarser than
      held (a recorded frame culls nothing, so tells no needs): one frame more, only where over the memory to keep.
    - **The policy in a neutral helper** (the queue, the turn, the budget): in the merged units visual for now.
-   - **A still image** (an export) draws what is made at the time: no wait for what its view wants.
+   - **A still image** (an export) primes its view, waits for what it wants, then renders once
+     (`levels-of-detail.md §5`).
    - **Per-group visuals** (not merged) and builders that smooth or batch on the GPU make every level.
    - **Made on the GPU**: a kind whose levels a compute pass makes (the GPU surfaces: all 1,356 of 3j3q at 1 Å in half
      a second, step 0) needs no CPU turn; the cartoon's 6 ms a turn is the CPU builder's. Whether levels by wants are
@@ -616,7 +618,7 @@ made as wanted and within a budget?
      one close view of 3j3q); a benchmark case with `auto`.
    - What a turn makes (units a turn, the cooldown) by measurement on a slow GPU; the extraction's cost is the
      GPU's, not timed apart.
-   - An image or export draws the levels made at that moment.
+   - An image or export primes its view and waits for its levels (`levels-of-detail.md §5`).
    - A particle target's other meshes (a volume's isosurface, the sphere mesh) have no levels.
    - The wireframes, the surface of a whole structure (one instance: by brick,
      step 12).
@@ -694,12 +696,9 @@ made as wanted and within a budget?
     - a chain is at one level, by its nearest point: a long chain near the camera is fine all over (4a).
   - **Tubular helices** want the helix orientation's control points in the frames; nucleic spans start 0.3 before
      the point in the built trace, 0.5 here.
-   - **The frame between two points** is their normals mixed and made orthogonal to the curve again: a quarter of
-     the spans of 1tup and 2ocj have normals over 60° apart, where the mix turns unevenly along the span (the built
-     trace turns by the angle), and on a tight turn it can come near the curve's tangent (the fallback then is an
-     arbitrary normal). The rotation minimizing frames of the built trace's fix
-     belong in the frames by unit: the directions carried along the chain there, the residual twist spread, so two
-     neighbors never differ by more than the mix takes.
+   - **The frame between two points** is their normals turned by the angle between them and made orthogonal to the
+     curve again, as the built trace does (once a linear mix, uneven where the normals are far apart). Rotation
+     minimizing frames in the frames by unit were measured and are not needed (the Todo).
    - **Flat sides at coarse levels** are shaded by the face's normal from derivatives where the vertices' are far
      off it (a rectangle without its corners twice, the strip).
    - **Chain ends** stop at the last control point (the built trace overhangs it), open.
@@ -1277,7 +1276,7 @@ many copies.
 | A chain's ends out by the overhang (`OverhangFactor`) | not done |
 | A chain of one residue a sphere | not drawn |
 | `linearSegments`, `radialSegments` any number; 2 around a ribbon, 4 a plank | five grids (16/32 to 1/2), the finest by the quality |
-| The frame turned by angle between points | mixed linearly: uneven on a tight turn |
+| The frame turned by angle between points | done |
 | A mesh: every pass, clip variant, export, WebGL2 | cylinders' tube items: WebGPU; clipped by pixel and by instance, capped where solid, culled on the GPU, drawn unmerged with levels (step 3) |
 
 Parity within reason: the first six rows and the frame, and every pass and clip variant a mesh has. Not sought:
@@ -1636,6 +1635,41 @@ Then step 4 above (one visual) on the new kind.
 
 What the built steps leave, by piece (each step's own text has the detail).
 
+- **From the review after the merge** (verified by reading the merged code, nothing run; all fixed. Paths under
+  `packages/graphics/src`: `T` = `repr/particles/representation/target`, `G` = `gl`, `PC` =
+  `gl/renderable/merged-paged-culler.ts`, `M` = `gl/renderable/merged.ts`; line numbers as of the merge.)
+  - **Fixed with a test that fails without the fix**: a level whose make throws asked for again; a merged visual
+    made while its representation was destroyed disposed; a molecular surface target the GPU can't fit drawn by the
+    CPU; a cartoon's mesh not made into another type's; a trace of no points not written (the pack writer); the
+    tubes' finest grid (`itemLevel`) watched and compared by the merge key, the group key by it too, a merged object's
+    layout not of it (`getLayoutMergeKey`: members that change it together keep their data); a merged object's
+    levels the first member's with ranges where member 0 has none, the others' segment rows conformed to them.
+  - **Tests' waits**: the timers a test waits for are module values it sets shorter and back (`LevelsOnDemandTimes`,
+    `MergedWantsTimes`, `ArenaTimes`): the cooldown 500 ms, the arena's idle 1 s, the wants' 50 and 75 ms in the two
+    level files. The two bands' test draws the blob surface and the cartoon once (their levels made with the visual;
+    only the surfaces on the GPU make theirs as a view wants them).
+  - **Fixed after the review by reading alone, no test**: a store object's arena buffers (`fillExtra` reads them
+    again: an object of extras alone held none as its arena grew); a store's fifth surface object (a surface in the
+    vertex arena has an object of its arena whatever `MaxStoreTypeObjects`: five arenas needed to see it); the pause
+    and a page store's `updating` unset where an update throws (`finally`); the cut's spheres in the draw slots' order
+    where a pending member's grid is built (`getCutSpheres`); the wants by the bounds as drawn, told again as the
+    transient transform changes (a headless test of a preview transform did not reach the merged object's drawn
+    transform through `canvas.update`: not traced); `wants.made` cleared by a read of all members alone; a freed part
+    an empty array of its own; a page store's wants not told after a pool member's target changed (`mapping`); the
+    dead guard of `letGo` (`units-merged-visual.ts`) now the segments a turn makes, not the plan's `seg.need`;
+    `getVertexBox` by `Box3D.fromPositionArray`; the tubes' mesh's own vector math commented; a page store object's
+    compacted lists back to the predicted ones where another object's cull wrote its records (no test reaches a store
+    of several objects with occlusion and a still view).
+  - **Fixed in the review by reading alone, no test**: a store's second occlusion phase with several objects;
+    the tubes' index buffers and draw lists; the GPU cull's level counts; the near plane's cap over 1,024 copies;
+    GPU surfaces freed; layers on levels made later; a removed representation adding itself back; the ray pick.
+    The pick inside a level's member update (seen in the viewer on postsynstubby, blob to Gaussian) not
+    reproduced headless.
+  - **Local alone**: `webgpu-image-tiles`, `webgpu-motion-blur` and `webgpu-sphere-raster-split` (over its 120 s
+    in the whole suite) fail on this Windows machine with or without this work; they pass in CI.
+- **Decided for later**: the solid interior's caps (their cost, a store's missing cap, the long run), templates on
+  a store of several objects (instance compositions reused without their memory again), a target's long chains in
+  pieces (above), the fade (below).
 - **The trace drawn from control points** (step 9)
   - **A particle target's long chains in pieces, on flat lists and in a page store** (needs planning, after this
     work): a copy's parts at levels and culled apart as a structure's chains are (over 384 points in pieces of 256),
@@ -1643,9 +1677,14 @@ What the built steps leave, by piece (each step's own text has the detail).
     holding the target's instances again (PetWorld's largest target, 17,544 points, 69 members for one: its
     transforms and cull data as many times, not measured); a store's slot names one member a target today, pieces
     need a group of members a slot; the piece size is the structure's, picked and not tuned.
-  - Rotation minimizing frames in the frames by unit (a quarter of the spans have normals over 60° apart; the mix can
-    degenerate on a tight turn).
-  - An export's wiggle is not applied.
+  - Rotation minimizing frames in the frames by unit: measured, not needed. The vertex stage turns by the angle
+    between two points' directions now (not a linear mix); over the spans without a cap of 1crn, 1tup and the p53
+    model (27, 271, 206) the direction across, before it is normalized, is 0.62 long at least (none near the curve's
+    tangent), the turn is even in all but 2 of 1tup's (a step over three times the mean), and in the 4 to 7% of spans
+    where a sign carried along the curve (the start's direction turned by the tangents' rotation) differs from the one
+    by the dot product the turn is as long either way (110° on average: the curve bends there). 11 to 18% of those
+    spans have directions over 60° apart.
+  - An export does not apply wiggle: no geometry export does, by design.
   - **A far level** (done): after the grids a pattern of its own (`TubeFarItems`, four vertex ids a point after its
     grid's), a strip across the view from every fourth point of a chain to the one four on (or the chain's last), as
     wide as the profiles' mean, a CSS pixel at least; a point's place in its chain in its code (from a piece's first
@@ -1761,11 +1800,23 @@ What the built steps leave, by piece (each step's own text has the detail).
     frame over the CPU cull; without a range the GPU cull is ahead): the choice goes by the instance count alone.
   - The sizes and profiles are the cartoon's defaults; one color a copy.
 - **The built trace's levels** (steps 3 and 5)
-  - Letting go builds a chain's coarser levels again on the CPU: cut the finest off the arrays instead. The limit is
-    a visual's, not the scene's. 3j3q not measured again at the default of 128 MiB.
+  - Letting go cuts the finer levels off a chain's arrays (`cutMeshLodLevels`: the coarser ones their tail, not built
+    again; tested against a mesh made from the coarser level, and the let-go test's images). The limit is a visual's,
+    not the scene's. 3j3q not measured again at the default of 128 MiB.
   - A quality switch walks every chain's trace again (1 s on 3j3q). Levels by wants only for kinds made on the GPU:
     undecided.
-  - A still image or an export draws what is made then; it does not wait for what its view wants.
+  - A still image is of the settled view (`levels-of-detail.md §5`): its whole frame's view primed
+    (`Renderer.primeView`: told, a page store culled on the GPU and its records read back, nothing drawn) till what it
+    wants is made (`Scene.whenViewMade`), at most 10 s and 8 primes; then rendered once, its renders telling nothing.
+    Tested: a cartoon on demand (both culls) and a page store's Gaussian surface against the image settled, each
+    rendered once, different without the wait; a target's Gaussian surface from inside a copy (the same without the
+    wait too: the image drawn again while the extraction is pending). A structure surface's levels (`UnitsView.whenMade`)
+    by reading alone. A geometry export has no view: it reads what is made (every level's triangles, below). A prime
+    measured (Dawn on a software Vulkan, the tests' scenes: P53's cartoon, a target's and a page store's Gaussian
+    surface, 128 to 256 px): 0.05 to 0.9 ms on the CPU a prime, against 0.3 to 25 ms a render; a settled view's image
+    pays one prime. The wait is the making: 18 to 47 ms for the cartoon's levels, 8 + 1 ms for the page store's (its
+    GPU cull, the records read back, the levels made, a second prime's read). Not measured: a large scene (PetWorld),
+    where a prime's CPU wants (by instance) scale with the instances.
   - The wants policy is the merged units visual's, not a shared helper. The cartoon's other visuals (gaps, blocks,
     wedges) have no levels. A change of the tolerance builds the meshes again.
   - What reads a mesh's triangles whole (an export) sees every level's.

@@ -5,6 +5,8 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
+import { level_dither } from './level-dither.glsl.js';
+
 export const common_frag_params = `
 #if defined(dClipObjects)
     #if defined(dClipping)
@@ -32,6 +34,8 @@ varying vec3 vModelPosition;
 varying vec3 vViewPosition;
 
 bool interior;
+
+${level_dither}
 
 float getDepthPacked(const in vec2 coords) {
     return unpackRGBAToDepth(texture2D(tDepth, coords));

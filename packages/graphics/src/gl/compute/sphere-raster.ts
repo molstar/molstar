@@ -33,7 +33,7 @@ import type { SpheresValues } from '../renderable/spheres.js';
 import type { MergedRasterInput } from '../renderable/merged-culler.js';
 import { UniformSpec } from '../renderable/schema.js';
 import { getTransformParts, hasInstanceCells } from '../transform-parts.js';
-import { CulledData } from '../culled-data.js';
+import { CulledData, CulledRegionAnyLevel } from '../culled-data.js';
 import { ReversedZeroToOne } from '../depth-range.js';
 import { getScratchBuffer } from './scratch.js';
 import { createPrefixSum, getDispatchSize, type PrefixSum, PrefixSumKernels } from './prefix-sum.js';
@@ -59,7 +59,7 @@ export const SphereRasterKernel = KernelCode('sphere-raster', [64]);
 /** The raster for chunks of few spheres, more of them a workgroup (`SphereRasterWideChunksPerWorkgroup`) */
 export const SphereRasterWideKernel = KernelCode('sphere-raster-wide', [64]);
 
-/** Levels of an object the kernels handle (as the merged culler, `MaxCullLevels`) */
+/** Levels of an object the kernels handle: spheres' (`LodPixelChain`, four), fewer than the merged culler's (`MaxCullLevels`) */
 export const MaxSphereRasterLevels = 4;
 
 /** Bytes per pixel of the visibility buffer: the id and the depth (`vec2u`), 0 where empty */
@@ -67,7 +67,8 @@ export const SphereRasterVisibilityBytes = 8;
 
 /**
  * u32 words per chunk: (slot, first item, items, level and stride: `level | stride << 2`), (`aInstance`, group-instance
- * offset, group offset, scale): lane `k` draws item `first + k * stride` (a level draws every stride-th item)
+ * offset, group offset, scale): lane `k` draws item `first + k * stride` (a level draws every stride-th item);
+ * the stride's top bit (`CulledRegionAnyLevel`) a chunk drawn at its level whatever its distance
  */
 export const SphereRasterChunkWords = 8;
 
@@ -91,6 +92,12 @@ const SphereRasterParams = {
   uLevelCounts: UniformSpec('v4'),
   uLevelStrides: UniformSpec('v4'),
   uLevelCount: UniformSpec('i'),
+  /**
+   * the view's conversion of a merged member's own level starts (`CulledData`'s, as `uLodView`): x the distance per Å
+   * a pixel covers (0 orthographic), y the view's pixel size, z the levels' fade, w 1 where the slots are a merged
+   * object's culler's (their segments' starts read), else 0
+   */
+  uLodView: UniformSpec('v4'),
   /** the object's slot in the counters (`CounterWords` each) and the indirect arguments (`SphereRasterArgsWords` each) */
   uObjectIndex: UniformSpec('i'),
   /** the object's region of the frame's chunks */
@@ -122,11 +129,12 @@ export const SphereRasterRegionsSchema = {
   uSegmentLevels: UniformSpec('i'),
   /** `tSegment`'s first word in `segmentPage` */
   uSegmentOffset: UniformSpec('i'),
-  /** the raster regions' first record and slot (`MergedRasterInput`) */
+  /** the raster regions' first record (`MergedRasterInput`) */
   uRecordBase: UniformSpec('i'),
-  uSlotBase: UniformSpec('i'),
   /** the raster records (the levels' times the segments) */
   uRecordCount: UniformSpec('i'),
+  /** the chunks all instances take at the least (`MergedRasterInput.leastChunks`) */
+  uLeastChunks: UniformSpec('i'),
   records: StorageBufferSpec('u32', 'read'),
   /** a raster record's first block (a workgroup of its instances), the blocks' total after them */
   blockFirsts: StorageBufferSpec('u32', 'read'),
@@ -142,8 +150,11 @@ export const SphereRasterBlocksSchema = {
   uRecordCount: UniformSpec('i'),
   uRecordWords: UniformSpec('i'),
   uRecordBase: UniformSpec('i'),
+  uSegmentCount: UniformSpec('i'),
+  uObjectIndex: UniformSpec('i'),
   records: StorageBufferSpec('u32', 'read'),
   blocks: StorageBufferSpec('u32', 'read-write'),
+  counter: StorageBufferSpec('atomic<u32>', 'read-write'),
 };
 
 export const SphereRasterBlocksArgsSchema = {
@@ -167,6 +178,12 @@ export const SphereRasterSchema = {
   ...SphereRasterParams,
   /** the largest half size in pixels the raster draws, the rest left to the impostors (`rasterizesSphere`) */
   uMaxRadius: UniformSpec('f'),
+  /**
+   * a band's dither at the frame's pixels, as the fragments' (`SphereRasterView.dither`): the view's top-left in its
+   * target and the target's height; the frame's rect's origin and the view's offset
+   */
+  uDitherOrigin: UniformSpec('v4'),
+  uDitherFrame: UniformSpec('v4'),
   /** the rows of instances of one sphere (`appendChunks`), 64 a workgroup, not the chunks */
   uSingles: UniformSpec('i'),
   uPositionOffset: UniformSpec('i'),
@@ -266,6 +283,17 @@ export interface SphereRasterView {
   /** the conversion of levels by size on screen (`Renderer`'s) */
   readonly lod: LodView;
   /**
+   * where the target's pixels are in the frame, for a band's dither (`level_dither_wgsl`, as the fragments'
+   * `ditherThreshold`): the view's top-left in its target, the target's height, the frame's rect and the view's offset
+   * (`uGlobal`'s)
+   */
+  readonly dither?: {
+    readonly origin: readonly [number, number];
+    readonly height: number;
+    readonly frameRect: ArrayLike<number>;
+    readonly viewOffset: ArrayLike<number>;
+  };
+  /**
    * the pyramid unmerged objects' instances are tested for occlusion against (that of GPU culling, the previous frame's,
    * `Renderer.setOcclusionPyramid`); merged objects' raster regions are of their culler's test
    */
@@ -311,7 +339,7 @@ export function decodeSphereRasterId(table: SphereRasterTable, chunks: Uint32Arr
   const range = table.ranges.find((r) => chunk >= r.chunkBase && chunk < r.chunkBase + r.chunkCapacity);
   if (!range) return undefined;
   const o = chunk * SphereRasterChunkWords;
-  const item = chunks[o + 1] + ((id - 1) % 64) * (chunks[o + 3] >>> 2);
+  const item = chunks[o + 1] + ((id - 1) % 64) * ((chunks[o + 3] & (CulledRegionAnyLevel - 1)) >>> 2);
   return { object: range.object, slot: chunks[o], item, level: chunks[o + 3] & 3, instance: chunks[o + 4] };
 }
 
@@ -376,13 +404,62 @@ export interface SphereRaster {
 
 /**
  * An object's counters: chunk rows written, single rows written, those two drawn already, all rows asked for, the
- * spheres of the chunk rows
+ * spheres of the chunk rows; merged objects': the rows its instances take at the least (`getLeastChunks`), those more
+ * they asked for at their levels
  */
-export const SphereRasterCounterWords = 6;
+export const SphereRasterCounterWords = 8;
 const CounterWords = SphereRasterCounterWords;
 
 /** The least chunks of a merged object to start with, 2 MB */
 const InitialChunkCapacity = 65536;
+/** The most chunks of a merged object kept free above its need, 128 MB: below that as many as it needs */
+const MaxSpareChunks = 1 << 22;
+
+/**
+ * The chunks a merged object is given for a view needing `need`: twice as many, of many at most `MaxSpareChunks` more
+ * (the yeast cell's 35 M, all its copies in a frame nothing is known hidden in: 1.1 GB, not 2.1)
+ */
+export function getChunkRoom(need: number) {
+  return need + Math.min(need, MaxSpareChunks);
+}
+
+/**
+ * The chunks a merged object starts with: those its instances take at the least (`MergedRasterInput.leastChunks`) and
+ * an eighth more (those at two levels)
+ */
+export function getInitialChunkCapacity(leastChunks: number) {
+  return Math.max(InitialChunkCapacity, getChunkRoom(Math.ceil(leastChunks * 1.125)));
+}
+
+/**
+ * The chunks a merged object is given: those the counts read back asked for (`grown`), at the least the ones it starts
+ * with now (`leastChunks` grows with the regions' rooms and the copies, a frame or more before a count tells), at most
+ * `all` of it. Why: with room for fewer than the least of each, instances are left out of the frame
+ */
+export function getChunkCapacity(grown: number | undefined, leastChunks: number, all: number) {
+  return Math.min(Math.max(grown ?? 0, getInitialChunkCapacity(leastChunks)), all);
+}
+
+/**
+ * The chunks each object gets of at most `most` together, for those `wanted`: what it takes at the `least` first
+ * (below that instances are left out, not drawn coarser), the rest shared by what each wants more. Where the least
+ * alone are past `most`, shares of them: instances are left out
+ */
+export function shareChunks(wanted: readonly number[], least: readonly number[], most: number): number[] {
+  let total = 0;
+  let kept = 0;
+  for (let i = 0; i < wanted.length; ++i) {
+    total += wanted[i];
+    kept += Math.min(wanted[i], least[i]);
+  }
+  if (total <= most) return wanted.slice();
+  if (kept >= most) return wanted.map((w, i) => Math.floor(Math.min(w, least[i]) * (most / kept)));
+  const share = (most - kept) / (total - kept);
+  return wanted.map((w, i) => {
+    const l = Math.min(w, least[i]);
+    return Math.floor(l + (w - l) * share);
+  });
+}
 
 export function createSphereRaster(compute: ComputeContext, resources: GraphicsResources): SphereRaster {
   const kernels = new Map<string, ObjectKernels>();
@@ -429,6 +506,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
     ValueCell.updateIfChanged(b.values.uRecordCount, n);
     ValueCell.updateIfChanged(b.values.uRecordWords, culled.recordWords);
     ValueCell.updateIfChanged(b.values.uRecordBase, culled.recordBase);
+    ValueCell.updateIfChanged(b.values.uSegmentCount, culled.segmentCount);
     ValueCell.updateIfChanged(b.values.records, records);
     b.kernel.dispatch(Math.ceil(n / 64));
     prefixSum ??= createPrefixSum(compute);
@@ -489,6 +567,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       uLevelCounts: ValueCell.create(Vec4()),
       uLevelStrides: ValueCell.create(Vec4()),
       uLevelCount: ValueCell.create(0),
+      uLodView: ValueCell.create(Vec4()),
       uObjectIndex: ValueCell.create(0),
       uChunkBase: ValueCell.create(0),
       uChunkCapacity: ValueCell.create(0),
@@ -508,8 +587,8 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
           uSegmentLevels: ValueCell.create(0),
           uSegmentOffset: ValueCell.create(0),
           uRecordBase: ValueCell.create(0),
-          uSlotBase: ValueCell.create(0),
           uRecordCount: ValueCell.create(0),
+          uLeastChunks: ValueCell.create(0),
           records: ValueCell.create(culled.records),
           blockFirsts: ValueCell.create(culled.records),
           indices: ValueCell.create(culled.indices),
@@ -533,6 +612,8 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
     const rasterValues = {
       ...common,
       uMaxRadius: ValueCell.create(0),
+      uDitherOrigin: ValueCell.create(Vec4()),
+      uDitherFrame: ValueCell.create(Vec4()),
       uSingles: ValueCell.create(0),
       uPositionOffset: ValueCell.create(0),
       uSites: ValueCell.create(0),
@@ -571,8 +652,11 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
         uRecordCount: ValueCell.create(0),
         uRecordWords: ValueCell.create(0),
         uRecordBase: ValueCell.create(0),
+        uSegmentCount: ValueCell.create(0),
+        uObjectIndex: common.uObjectIndex,
         records: ValueCell.create(culled.records),
         blocks: ValueCell.create(compute.createBuffer(16, 'sphere raster blocks')),
+        counter: counterCell,
       };
       const argsValues = {
         uRecordCount: ValueCell.create(0),
@@ -689,15 +773,19 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
 
   /**
    * Merged objects' chunks: every instance at its finest in view would be gigabytes, where views use a fraction. They
-   * start small and follow the counts read back after a dispatch (`readChunkCounts`): a view needing more than half
-   * doubles them for the next frame; one needing more than all loses spheres for that frame, the read being pending
-   * work (the canvas draws again, an image pass renders again)
+   * start with room for each instance at the coarsest level (`getInitialChunkCapacity`) and follow the counts read back
+   * after a dispatch (`readChunkCounts`), never fewer again: a jump out needs near all instances for a frame, none
+   * known hidden. A view leaving less free than `getChunkRoom` gets more for the next frame; in one needing more than
+   * all, the instances without room for their level's are drawn at the coarsest for that frame, none left out, the read
+   * being pending work (the canvas draws again, an image pass renders again)
    */
   const chunkCapacities = new Map<string, number>();
   const chunkDispatches = new Map<string, number>();
   let chunkCountsRead = false;
   const getObjectKey = ({ item, culled }: SphereRasterObject) => `${item.id}${culled ? ':merged' : ''}`;
   function readChunkCounts(objects: readonly SphereRasterObject[], capacities: readonly number[]) {
+    // a dispatch is not marked as read: the frame drawn as the read in flight settles reads it, the view's last too
+    if (chunkCountsRead) return;
     let dispatched = false;
     for (const o of objects) {
       if (!o.culled) continue;
@@ -706,19 +794,27 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       chunkDispatches.set(key, o.culled.dispatchVersion);
       dispatched = true;
     }
-    if (!dispatched || chunkCountsRead) return;
+    if (!dispatched) return;
     chunkCountsRead = true;
     const read = counter!.readAsync().then((data) => {
-      chunkCountsRead = false;
       const counts = new Uint32Array(data);
       for (let i = 0; i < objects.length; ++i) {
         const { culled } = objects[i];
         if (!culled) continue;
-        const need = counts[i * CounterWords + 4];
-        if (need * 2 <= capacities[i]) continue;
-        chunkCapacities.set(getObjectKey(objects[i]), Math.min(need * 2, culled.chunkCapacity));
+        // with room for all at the least, as the kernel keeps it: what more was asked for, given or not
+        const o = i * CounterWords;
+        const need = Math.max(culled.leastChunks, counts[o + 6]) + counts[o + 7];
+        if (getChunkRoom(need) <= capacities[i]) continue;
+        // an eighth more than that: a need growing slowly not a larger buffer a frame
+        const capacity = Math.ceil(getChunkRoom(need) * 1.125);
+        chunkCapacities.set(getObjectKey(objects[i]), Math.min(capacity, culled.chunkCapacity));
       }
     });
+    // a failed read too: the counts of a later dispatch are read
+    const settled = () => {
+      chunkCountsRead = false;
+    };
+    read.then(settled, settled);
     resources.pending.track(read, 'sphere raster chunks');
   }
 
@@ -726,9 +822,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
   function getCapacity(object: SphereRasterObject) {
     const { values, culled } = object;
     if (culled) {
-      const capacity =
-        chunkCapacities.get(getObjectKey(object)) ?? Math.max(culled.instanceCount, InitialChunkCapacity);
-      return Math.min(capacity, culled.chunkCapacity);
+      return getChunkCapacity(chunkCapacities.get(getObjectKey(object)), culled.leastChunks, culled.chunkCapacity);
     }
     const lodLevels = getUnmergedLevels(values);
     let perInstance = 0;
@@ -755,16 +849,14 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       // a region per object
       const ranges: Mutable<SphereRasterRange>[] = [];
       const wanted = objects.map(getCapacity);
-      // within the largest buffer a kernel binds (2 GiB on most devices: 67 M chunks): the capacities scaled down
-      // where they exceed it together (two yeast cells' merged objects, each doubled for the counts read back, 3 GB),
-      // the chunks past an object's capacity dropped as when a view needs more than it has
+      // within the largest buffer a kernel binds (2 GiB on most devices: 67 M chunks); an unmerged object has no
+      // coarser level to draw what finds no room at: all it takes its least
       const maxChunks = Math.floor(compute.maxStorageBufferSize / 32);
-      let total = 0;
-      for (const c of wanted) total += c;
-      const fit = total > maxChunks ? maxChunks / total : 1;
+      const least = objects.map(({ culled }, i) => culled?.leastChunks ?? wanted[i]);
+      const capacities = shareChunks(wanted, least, maxChunks);
       let chunkCount = 0;
       for (let i = 0; i < objects.length; ++i) {
-        const chunkCapacity = fit < 1 ? Math.floor(wanted[i] * fit) : wanted[i];
+        const chunkCapacity = capacities[i];
         ranges.push({
           object: i,
           chunkBase: chunkCount,
@@ -817,11 +909,35 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
         ValueCell.update(c.uLevelCounts, Vec4.copy(c.uLevelCounts.ref.value, levelCounts));
         ValueCell.update(c.uLevelStrides, Vec4.copy(c.uLevelStrides.ref.value, levelStrides));
         ValueCell.updateIfChanged(c.uLevelCount, culled ? culled.levels : levelCount);
+        const depthScale = view.lod.depthScale;
+        const v = c.uLodView.ref.value;
+        const lx = depthScale > 0 ? 1 / depthScale : 0;
+        const ly = depthScale > 0 ? 0 : view.lod.pixelSize;
+        const lz = lodLevels?.fade ?? 0;
+        const lw = culled && (lodLevels?.pixelSize ?? 0) > 0 ? 1 : 0;
+        if (v[0] !== lx || v[1] !== ly || v[2] !== lz || v[3] !== lw) {
+          ValueCell.update(c.uLodView, Vec4.set(v, lx, ly, lz, lw));
+        }
         ValueCell.updateIfChanged(c.uObjectIndex, i);
         ValueCell.updateIfChanged(c.uChunkBase, ranges[i].chunkBase);
         ValueCell.updateIfChanged(c.uChunkCapacity, ranges[i].chunkCapacity);
         // merged objects: their raster regions' instances whole (the culler's split per instance)
         ValueCell.updateIfChanged(c.uMaxRadius, culled ? 1e9 : view.maxRadius);
+        const dither = view.dither;
+        ValueCell.update(
+          c.uDitherOrigin,
+          Vec4.set(c.uDitherOrigin.ref.value, dither?.origin[0] ?? 0, dither?.origin[1] ?? 0, dither?.height ?? 0, 0),
+        );
+        ValueCell.update(
+          c.uDitherFrame,
+          Vec4.set(
+            c.uDitherFrame.ref.value,
+            dither?.frameRect[0] ?? 0,
+            dither?.frameRect[1] ?? 0,
+            dither?.viewOffset[0] ?? 0,
+            dither?.viewOffset[1] ?? 0,
+          ),
+        );
         ValueCell.updateIfChanged(c.uPositionOffset, positions.offset);
         ValueCell.updateIfChanged(c.uSites, sites ? (culled ? 2 : 1) : 0);
         if (sites) {
@@ -843,7 +959,7 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
           ValueCell.updateIfChanged(v.uSegmentLevels, culled.levelCount);
           ValueCell.updateIfChanged(v.uSegmentOffset, segmentLayer!.offset);
           ValueCell.updateIfChanged(v.uRecordBase, culled.recordBase);
-          ValueCell.updateIfChanged(v.uSlotBase, culled.slotBase);
+          ValueCell.updateIfChanged(v.uLeastChunks, culled.leastChunks);
           ValueCell.updateIfChanged(v.records, culled.records);
           ValueCell.updateIfChanged(v.indices, culled.indices);
           ValueCell.updateIfChanged(v.data, culled.data);
@@ -896,7 +1012,6 @@ export function createSphereRaster(compute: ComputeContext, resources: GraphicsR
       }
       compute.endComputePass();
       const drawnObjects = objects.slice();
-      const capacities = ranges.map((r) => r.chunkCapacity);
       readCounts = () => readChunkCounts(drawnObjects, capacities);
       if (!twoPhase) {
         // a view culled before (not again): its second phase's records still the culler's, drawn by its impostors

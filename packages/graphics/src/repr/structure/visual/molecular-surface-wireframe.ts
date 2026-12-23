@@ -39,6 +39,7 @@ import { computeLinesIsosurface } from '@molstar/graphics/geo/geometry/texture-m
 import { selectVisual } from '../../visual-factory.js';
 import {
   computeArenaMolecularSurface,
+  estimateMolecularSurfaceVertexCount,
   getMolecularSurfaceCandidates,
   isMolecularSurfaceComputeSupported,
   useMolecularSurfaceGpu,
@@ -187,12 +188,12 @@ export function StructureMolecularSurfaceCpuWireframeVisual(
 // the compute marching cubes into the vertex arena (`computeLinesIsosurface`); WebGL keeps the CPU lines
 
 /**
- * Drawn vertex count estimate of the wireframe of `atomCount` atoms: twice the surface's (`estimateVertexCount` in
- * `molecular-surface-mesh.ts`), about a line a triangle and 6 vertices a line (7qpd at resolution 0.5: 924,900 lines, 925,124
- * triangles); extracted again where short
+ * Drawn vertex count estimate of the wireframe of `atomCount` atoms: twice the surface's
+ * (`estimateMolecularSurfaceVertexCount`), about a line a triangle and 6 vertices a line (7qpd at resolution 0.5:
+ * 924,900 lines, 925,124 triangles); extracted again where short
  */
-function estimateLinesVertexCount(atomCount: number, resolution: number) {
-  return Math.min(16 * 1024 * 1024, (140 * atomCount) / (resolution * resolution));
+function estimateLinesVertexCount(compute: ComputeContext, atomCount: number, resolution: number) {
+  return 2 * estimateMolecularSurfaceVertexCount(compute, atomCount, resolution);
 }
 
 function createComputeWireframe(
@@ -216,7 +217,7 @@ function createComputeWireframe(
     cpuField,
     target,
     [],
-    estimateLinesVertexCount(input.atoms.count, input.resolution),
+    estimateLinesVertexCount(graphics.compute, input.atoms.count, input.resolution),
     lines,
   );
 }

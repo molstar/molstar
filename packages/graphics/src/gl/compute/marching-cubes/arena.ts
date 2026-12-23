@@ -126,6 +126,8 @@ const VerticesPerTriangle = 0.6;
  * that its arenas are kept while playing and released when it stops
  */
 const ArenaIdleMs = 3000;
+/** The times arenas wait (`ArenaIdleMs`), shorter in a test that waits for them (and set back after it) */
+export const ArenaTimes = { idleMs: ArenaIdleMs };
 
 /** Pages of a context's surfaces in one buffer */
 export interface VertexArena {
@@ -245,6 +247,14 @@ function createRanges(compute: ComputeContext) {
   };
 }
 
+/**
+ * The most triangles (or lines) to estimate a surface at: its range, with headroom (`TriangleHeadroom`), half of a
+ * storage buffer, the rest other surfaces'; a larger one is extracted again with its count
+ */
+export function getMaxEstimatedTriangles(compute: { readonly maxStorageBufferSize: number }) {
+  return Math.floor(compute.maxStorageBufferSize / TriangleBytes / TriangleHeadroom / 2);
+}
+
 /** Triangles of a buffer at the storage buffer limit */
 function getMaxTriangles(compute: ComputeContext) {
   return Math.floor(compute.maxStorageBufferSize / TriangleBytes);
@@ -302,7 +312,7 @@ function scheduleTriangleTrim(compute: ComputeContext, arena: VertexArena) {
     arena.trimTimer = undefined;
     // not with an extraction pending: looked at again where that trims its range to its count (a range freed)
     trimTriangleBuffer(compute, arena);
-  }, ArenaIdleMs);
+  }, ArenaTimes.idleMs);
   // not keeping Node (headless rendering, tests) alive: its timers are objects, browsers' numbers
   if (typeof arena.trimTimer === 'object') arena.trimTimer.unref();
 }
@@ -338,13 +348,26 @@ function allocateLargerTriangles(arena: VertexArena, triangles: number, than: nu
   }
 }
 
+/**
+ * `create` of `most` (what is queued and a growth's share with its own need), where the device has no memory for that of
+ * `least`, the need alone: what others may take does not refuse the one asking
+ */
+async function createOfMost<T>(most: number, least: number, create: (size: number) => Promise<T | undefined>) {
+  const made = await create(most);
+  if (made || least >= most) return { made, size: most };
+  return { made: await create(least), size: least };
+}
+
 /** A range of `triangles` in `arena`, its triangle buffer grown if the device has the memory; undefined if not */
 async function reserveTriangles(compute: ComputeContext, arena: VertexArena, triangles: number, queued?: () => number) {
   const base = arena.triangleRanges.allocate(triangles);
   if (base >= 0) return { base, capacity: triangles };
-  const capacity = getGrownTriangles(compute, arena, triangles, queued?.());
-  if (capacity <= arena.triangleRanges.capacity) return;
-  const grown = await compute.tryCreateBuffer(capacity * TriangleBytes, 'isosurface triangles');
+  const most = getGrownTriangles(compute, arena, triangles, queued?.());
+  if (most <= arena.triangleRanges.capacity) return;
+  const least = arena.triangleRanges.capacity + triangles;
+  const { made: grown, size: capacity } = await createOfMost(most, least, (size) =>
+    compute.tryCreateBuffer(size * TriangleBytes, 'isosurface triangles'),
+  );
   if (!grown) return;
   // grown meanwhile (reservations are in turn, extractions not): the larger kept
   if (arena.triangleRanges.capacity >= capacity) grown.destroy();
@@ -466,7 +489,7 @@ function updateIdle(arena: VertexArena) {
   arena.releaseTimer = setTimeout(() => {
     arena.releaseTimer = undefined;
     if (arena.surfaces === 0 && arena.reserved === 0 && arena.holds === 0) releaseArena(arena);
-  }, ArenaIdleMs);
+  }, ArenaTimes.idleMs);
   // not keeping Node (headless rendering, tests) alive: its timers are objects, browsers' numbers
   if (typeof arena.releaseTimer === 'object') arena.releaseTimer.unref();
 }
@@ -578,16 +601,19 @@ async function createArenaBuffers(compute: ComputeContext, pages: number, pageSh
 
 /**
  * Grows `arena` by at least `pages` (by `GrowthFactor` at least, up to its `maxPages`, to them where the next growth
- * would reach them): new buffers with the contents of the old ones (page ids stay valid), the new pages pushed onto
- * the free stack; returns whether it grew (not at its most pages, the memory there)
+ * would reach them), by `own` alone where the device has no memory for that: new buffers with the contents of the old
+ * ones (page ids stay valid), the new pages pushed onto the free stack; returns whether it grew (not at its most pages,
+ * the memory there)
  */
-export async function growVertexArena(compute: ComputeContext, arena: VertexArena, pages: number) {
+export async function growVertexArena(compute: ComputeContext, arena: VertexArena, pages: number, own = pages) {
   const old = arena.pageCount;
-  let count = Math.min(arena.maxPages, Math.max(Math.ceil(old * GrowthFactor), old + pages));
+  let most = Math.min(arena.maxPages, Math.max(Math.ceil(old * GrowthFactor), old + pages));
   // its most where the next growth would reach it: not grown again for a few pages (its buffers allocated and copied)
-  if (count * GrowthFactor >= arena.maxPages) count = arena.maxPages;
-  if (count <= old) return false;
-  const buffers = await createArenaBuffers(compute, count, arena.pageShift);
+  if (most * GrowthFactor >= arena.maxPages) most = arena.maxPages;
+  if (most <= old) return false;
+  const { made: buffers, size: count } = await createOfMost(most, old + Math.max(1, own), (size) =>
+    createArenaBuffers(compute, size, arena.pageShift),
+  );
   if (!buffers) return false;
   // grown meanwhile (callers reserve in turn, see `reserveVertexArenaPages`): kept as it is
   if (arena.pageCount !== old) {
@@ -688,14 +714,21 @@ export function reserveVertexArenaPages(
   // moving only where it can't
   pageShift = surface ? surface.arena.pageShift : getArenaPageShift(size),
   stay = false,
+  /**
+   * a first extraction's arena where it has the room or can grow to it, whatever the size's pages: a surface drawn
+   * with others of one arena (a target's levels drawn by one member of a merged object); else as without
+   */
+  beside?: VertexArena,
 ) {
   const arenas = getArenas(compute);
+  if (beside && !surface && arenas.list.includes(beside)) pageShift = beside.pageShift;
+  else beside = undefined;
   const queued: QueuedReservation = { size, pageShift };
   arenas.queued.add(queued);
   if (!surface) takeExpected(compute, arenas, size, pageShift);
   const run = arenas.lock.then(() => {
     arenas.queued.delete(queued);
-    return reserve(compute, arenas, size, pageShift, surface, stay);
+    return reserve(compute, arenas, size, pageShift, surface, stay, beside);
   });
   arenas.lock = run.catch(() => {});
   return run;
@@ -708,6 +741,7 @@ async function reserve(
   pageShift: number,
   surface?: ArenaAllocation,
   stay = false,
+  beside?: VertexArena,
 ): Promise<VertexArenaReservation> {
   // in each arena's own pages
   const pagesIn = (arena: VertexArena) => getArenaSizePages(size, arena.pageShift).pages;
@@ -731,19 +765,40 @@ async function reserve(
     if (!range) arenas.exhausted = true;
     return { arena, pages: reserved, fits: fit && !!range, triangles: range };
   };
+  // the pages missing for it and, as many as the arena can take, for the queued surfaces: grown once for them, not again
+  // by each
+  const grow = (arena: VertexArena) => {
+    const own = needed(arena) + headroom(arena);
+    const room = arena.maxPages - (arena.pageCount - getAvailablePages(arena)) - own;
+    const missing = own - getAvailablePages(arena);
+    const queued = getQueuedDemand(compute, arenas, arena.pageShift, room).pages;
+    return growVertexArena(compute, arena, missing + queued, missing);
+  };
   // of its page size: its own arena, any with the free pages, one grown, a new one
   const all = surface ? [surface.arena, ...arenas.list.filter((a) => a !== surface.arena)] : arenas.list;
   const ordered = all.filter((a) => a.pageShift === pageShift);
+  // `beside` first, grown for it before another is taken
+  if (beside && ordered.includes(beside)) {
+    if (fits(beside)) return take(beside, true);
+    if (
+      triangleRoom(beside) &&
+      beside.pageCount < beside.maxPages &&
+      beside.maxPages >= needed(beside) + headroom(beside) &&
+      (await grow(beside)) &&
+      fits(beside)
+    ) {
+      return take(beside, true);
+    }
+    // a size of other pages than its own in an arena of its own pages, as without
+    const shift = getArenaPageShift(size);
+    if (shift !== pageShift) return reserve(compute, arenas, size, shift);
+  }
   for (const arena of ordered) if (fits(arena)) return take(arena, true);
   for (const arena of ordered) {
     // more pages don't give it the triangles' room
     if (!triangleRoom(arena)) continue;
     if (arena.pageCount >= arena.maxPages || arena.maxPages < needed(arena) + headroom(arena)) continue;
-    // the queued surfaces' pages too (as many as it can take): grown once for them, not again by each
-    const own = needed(arena) + headroom(arena);
-    const room = arena.maxPages - (arena.pageCount - getAvailablePages(arena)) - own;
-    const missing = own - getAvailablePages(arena) + getQueuedDemand(compute, arenas, pageShift, room).pages;
-    if (await growVertexArena(compute, arena, missing)) {
+    if (await grow(arena)) {
       if (fits(arena)) return take(arena, true);
     } else {
       arenas.exhausted = true;
@@ -756,11 +811,11 @@ async function reserve(
     const arenaPages = getArenaPages(compute, pageShift);
     // (the first sized for the queued surfaces too, as many as it can take)
     const queued = getQueuedDemand(compute, arenas, pageShift, arenaPages - pages - extra).pages;
-    const initial =
-      ordered.length === 0
-        ? Math.min(arenaPages, Math.max(pagesOf(256 * 1024, pageShift), pages + extra + queued))
-        : arenaPages;
-    const added = await addVertexArena(compute, Math.max(initial, pages + extra), pageShift, arenaPages);
+    const least = Math.max(pagesOf(256 * 1024, pageShift), pages + extra);
+    const initial = ordered.length === 0 ? Math.min(arenaPages, Math.max(least, pages + extra + queued)) : arenaPages;
+    const { made: added } = await createOfMost(Math.max(initial, pages + extra), least, (size) =>
+      addVertexArena(compute, size, pageShift, arenaPages),
+    );
     if (added) return take(added, true);
     arenas.exhausted = true;
   }
@@ -773,6 +828,17 @@ async function reserve(
   let best = all[0];
   for (const arena of all) if (getAvailablePages(arena) > getAvailablePages(best)) best = arena;
   return take(best, false);
+}
+
+/**
+ * Whether `arena` has the room `reserveVertexArenaPages` asks of one for a new surface of `vertices` and a range of
+ * `triangles`, or can grow to it (what is queued not counted, nor whether the device has the memory)
+ */
+export function hasVertexArenaRoom(compute: ComputeContext, arena: VertexArena, vertices: number, triangles: number) {
+  if (!getArenas(compute).list.includes(arena)) return false;
+  const pages = pagesOf(vertices, arena.pageShift) + headroomPages(arena.pageShift);
+  const free = getAvailablePages(arena) + Math.max(0, arena.maxPages - arena.pageCount);
+  return free >= pages && hasTriangleRoom(compute, arena, triangles);
 }
 
 /**

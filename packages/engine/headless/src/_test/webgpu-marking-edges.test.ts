@@ -2,13 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // @module-tag medium
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { Color } from '@molstar/core/util/color';
@@ -19,6 +19,7 @@ import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { createWebGPUPlugin, whenReadyWithin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
+import { png } from './png.js';
 
 const Width = 192;
 const Height = 96;
@@ -51,33 +52,6 @@ async function addPerAtom(plugin: HeadlessPluginContext, atoms: readonly Atom[])
       colorParams: { value: Color(0x9a9a9a) },
     } as never);
   }
-}
-
-/** RGBA rows, top first, as a PNG */
-function png(pixels: Uint8Array | Uint8ClampedArray, width: number, height: number) {
-  const chunk = (type: string, data: Buffer) => {
-    const length = Buffer.alloc(4);
-    length.writeUInt32BE(data.length);
-    const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(td) >>> 0);
-    return Buffer.concat([length, td, crc]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 6, 0, 0, 0], 8);
-  const raw = Buffer.alloc((width * 4 + 1) * height);
-  for (let y = 0; y < height; ++y) {
-    raw[y * (width * 4 + 1)] = 0;
-    raw.set(pixels.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
-  }
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
 }
 
 const Out = process.env.MOLSTAR_MARKING_EDGES_OUT;

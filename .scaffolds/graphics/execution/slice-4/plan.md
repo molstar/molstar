@@ -111,13 +111,13 @@ is and gains from G8 when it lands.
 
 PLACE, PICKS, ZOOM, FRAME written; re-read at GATE 0.
 
-Gate 0, question 4 answered 2026-12-12 (the author: "ok, add it as recommended"): `zoomAbout: 'target' | 'pointer'`,
+Gate 0, question 4 answered (the author: "ok, add it as recommended"): `zoomAbout: 'target' | 'pointer'`,
 default `'target'`, optional (callers that set nothing keep today's zoom); the other questions open.
 
-Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+Re-planned: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
 "i think we can skip foldbacks for this run; this is fairly routine stuff").
 
-Gate 0 answered 2026-12-12 as recommended, questions 1–5 (question 4 answered before), the drafts agreed: the author, 2026-12-12: "yes, continue with all the work planned here; this should not need my supervision; i will go
+Gate 0 answered as recommended, questions 1–5 (question 4 answered before), the drafts agreed: the author: "yes, continue with all the work planned here; this should not need my supervision; i will go
 though it in the end"). Each answer stands for the
 author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
 smaller change.

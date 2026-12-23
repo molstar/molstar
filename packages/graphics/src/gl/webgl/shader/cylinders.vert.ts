@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { lod_instance_distance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
 import { common } from './chunks/common.glsl.js';
 import { read_from_texture } from './chunks/read-from-texture.glsl.js';
 import { common_vert_params } from './chunks/common-vert-params.glsl.js';
@@ -35,6 +36,7 @@ ${common_animation}
     flat out vec4 vCylinderStart;
     flat out vec4 vCylinderEnd;
 #endif
+${lod_instance_varying('out')}
 #if defined(dClipVariant_pixel) && defined(dClipObjects)
     // 1 where the clip objects may cut the cylinder (\`clipSphereClass\` of its bounding sphere): the clip tests skipped if 0
     #if __VERSION__ == 100
@@ -148,5 +150,6 @@ void main() {
     #endif
 
     ${clip_instance}
+    ${lod_instance_distance('transform')}
 }
 `;

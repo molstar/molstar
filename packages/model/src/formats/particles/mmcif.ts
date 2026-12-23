@@ -6,13 +6,13 @@
  */
 
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
-import type {
-  ParticleCompartmentInfo,
-  ParticleEntityInfo,
-  ParticleList,
+import {
+  type ParticleCompartmentInfo,
+  type ParticleEntityInfo,
+  type ParticleList,
   ParticleSites,
-  ParticleTarget,
-  ParticleTargetInfo,
+  type ParticleTarget,
+  type ParticleTargetInfo,
 } from '@molstar/model/model/particles/particle-list';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { ElementSymbol } from '@molstar/model/model/structure/model/types';
@@ -64,6 +64,12 @@ export interface MmcifAssemblyParticleListOptions {
    * a model built of the file for it. Off by default
    */
   readonly traces?: boolean;
+  /**
+   * The targets' sites in a spatial order (`ParticleSites.inSpatialOrder`, in place): a level of detail's every
+   * stride-th site spread over them, not a pattern of the rows' order. Off by default (its cost at load: a pack is
+   * written in that order always, `formats.md`)
+   */
+  readonly spatialOrder?: boolean;
 }
 
 /**
@@ -118,7 +124,10 @@ export async function createParticleListFromMmcifAssembly(
   if (options.traces) {
     // loaded where asked for: the reader itself builds no model
     const { addMmcifSiteTraces } = await import('./mmcif-trace.js');
-    const targetMapping = await addMmcifSiteTraces(ctx, cifFile, block, built.targetMapping, built.chains);
+    const targetMapping = await addMmcifSiteTraces(ctx, cifFile, block, built.targetMapping, {
+      chains: built.chains,
+      modelNums: built.modelNums,
+    });
     return { ...built.list, targetMapping };
   }
   return { ...built.list, targetMapping: built.targetMapping };
@@ -130,6 +139,8 @@ interface BuiltMmcifParticleList {
   readonly targetMapping: ReadonlyMap<number, ParticleTarget>;
   /** a target's chain (`label_asym_id`) where a target is a chain; undefined where it is a model (PetWorld's) */
   readonly chains?: ReadonlyMap<number, string>;
+  /** a target's model number (`pdbx_PDB_model_num`) where a target is a model (PetWorld's) */
+  readonly modelNums?: ReadonlyMap<number, number>;
 }
 
 /**
@@ -159,7 +170,8 @@ function isSameChain(chain: AtomSiteChain, a: number, b: number) {
  * each in the order it first appears: `sortAtomSite`): in row order where they are already, else reordered (a stable
  * counting sort). Applying the operator of a particle to the centroid of its reference atoms gives a meaningful position even
  * when the operator has zero translation (pure rotation). The columns read once (`readCifField`): not kept decoded
- * with the file (no model shares them)
+ * with the file (no model shares them). `spatialOrder`: each group's sites in a spatial order, each chain's among its
+ * own, the reader's arrays reordered in place (`MmcifAssemblyParticleListOptions.spatialOrder`)
  */
 async function getAtomSiteGroups<K>(
   ctx: RuntimeContext,
@@ -167,6 +179,7 @@ async function getAtomSiteGroups<K>(
   key: (row: number) => K,
   onFirst?: (row: number, key: K) => void,
   chain?: AtomSiteChain,
+  spatialOrder = false,
 ): Promise<Map<K, AtomSiteGroup>> {
   const category = block.categories['atom_site'];
   const rowCount = category?.rowCount ?? 0;
@@ -355,21 +368,24 @@ async function getAtomSiteGroups<K>(
     }
   }
 
+  // one scratch across the groups (`ParticleSites.OrderScratch`): no array of a group's size made each
+  const orderScratch = spatialOrder ? ParticleSites.OrderScratch() : undefined;
   for (const acc of accums) {
     const { order } = acc;
     const offsets = new Int32Array(order.length + 1);
     for (let k = 0; k < order.length; k++) offsets[k + 1] = offsets[k] + acc.chainCounts[order[k]];
+    const sites: ParticleSites = {
+      count: acc.n,
+      positions: acc.positions,
+      radii: acc.radii,
+      elements: acc.elements,
+      label: String(acc.key),
+      chains: { offsets, labels: order.map((ci) => acc.chainLabels[ci]) },
+    };
     groups.set(acc.key, {
       center: Vec3.create(acc.x, acc.y, acc.z),
       radius: Math.sqrt(acc.radiusSq),
-      sites: {
-        count: acc.n,
-        positions: acc.positions,
-        radii: acc.radii,
-        elements: acc.elements,
-        label: String(acc.key),
-        chains: { offsets, labels: order.map((ci) => acc.chainLabels[ci]) },
-      },
+      sites: orderScratch ? ParticleSites.inSpatialOrder(sites, true, orderScratch) : sites,
     });
   }
   return groups;
@@ -486,6 +502,8 @@ async function buildCellpackStandardParticleList(
     block,
     (i) => siteAsymId?.str(i) ?? '',
     (row, chain) => chainToEntityId.set(chain, siteEntityId?.str(row) ?? ''),
+    undefined,
+    options.spatialOrder,
   );
   const updateChunk = 10000;
 
@@ -726,9 +744,9 @@ async function buildPetworldParticleList(
     throw new Error(`Assembly '${options.assemblyId}' has no expanded operators.`);
   }
 
-  // Map distinct PDB_model_num values (ascending) → 0-based trajectory model index.
-  // mol* `TrajectoryFromMmCif` creates one model per distinct pdbx_PDB_model_num in ascending order,
-  // so the rank of a model number equals its trajectory frame index.
+  // A target per model the assembly names: its id the rank of its model number among those (ascending). Not a
+  // trajectory's frame index: the frames are runs of `pdbx_PDB_model_num` in file order, of every model
+  // (`modelNums` maps an id to its model number)
   const distinctModelNums = Array.from(new Set(entries.map((e) => e.modelNum))).sort((a, b) => a - b);
   const modelNumToIndex = new Map<number, number>();
   distinctModelNums.forEach((mn, idx) => modelNumToIndex.set(mn, idx));
@@ -746,6 +764,7 @@ async function buildPetworldParticleList(
     (i) => siteModelNum?.int(i) ?? 0,
     undefined,
     siteAsym ? { asym: siteAsym, entity: siteEntity } : undefined,
+    options.spatialOrder,
   );
 
   // targetMapping: target ID (= the model number's rank) → the model's sites, centered by the centroid its particles
@@ -779,7 +798,7 @@ async function buildPetworldParticleList(
   let count = 0;
   for (let ei = 0, eil = entries.length; ei < eil; ei++) {
     const entry = entries[ei];
-    const targetIdx = modelNumToIndex.get(entry.modelNum)!; // 0-based trajectory model index
+    const targetIdx = modelNumToIndex.get(entry.modelNum)!;
     const modelName = modelNumToName.get(entry.modelNum) || `Model ${entry.modelNum}`;
 
     const bounds = modelBounds.get(entry.modelNum);
@@ -862,6 +881,7 @@ async function buildPetworldParticleList(
       _propertyData: Object.create(null),
     },
     targetMapping,
+    modelNums: new Map(distinctModelNums.map((num, id) => [id, num])),
   };
 }
 

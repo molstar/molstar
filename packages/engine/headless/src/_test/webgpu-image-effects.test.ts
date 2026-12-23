@@ -12,7 +12,6 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { effectProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import {
   ColorGradingEffect,
@@ -26,6 +25,7 @@ import {
 } from '@molstar/screen-effects-extension';
 import { ToneMappingOperators, ToneMappingParams } from '@molstar/graphics/canvas3d/effects/params';
 import { ToneMappingEffect } from '@molstar/graphics/canvas3d/effects/tone-mapping';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** a block of 3 × 3 × 3 carbons in the middle of the view */
@@ -41,12 +41,7 @@ const Size = 64;
 
 /** A plugin drawing the block blue with `effect` listed; `image(value)` the frame drawn with the effect's value */
 async function setup<V>(effect: ScreenEffect<V>) {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
   if (typeof ImageData === 'undefined') {
     vi.stubGlobal(

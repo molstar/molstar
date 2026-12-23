@@ -6,11 +6,12 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
+import { InstanceTransforms } from '@molstar/core/math/geometry/instance-transforms';
 import { ValueCell } from '@molstar/core/util';
 import { Box3D, Sphere3D } from '@molstar/core/math/geometry';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { LocationIterator, PositionLocation } from '../../util/location-iterator.js';
-import { type TransformData, getInstanceRows } from '../transform-data.js';
+import { type TransformData, getInstanceRows, getInstanceTransforms } from '../transform-data.js';
 import { createColors } from '../color-data.js';
 import { createMarkers } from '../marker-data.js';
 import type { GeometryUtils } from '../geometry.js';
@@ -19,7 +20,7 @@ import type { Color } from '@molstar/core/util/color';
 import { BaseGeometry, resolveInstanceGranularity } from '../base.js';
 import { createEmptyLayersMember, createEmptyLayersShared } from '../empty-layers.js';
 import type { TextureMeshValues } from '@molstar/graphics/gl/renderable/texture-mesh';
-import { calculateTransformBoundingSphere } from '@molstar/graphics/gl/renderable/util';
+import { calculateInstancesBoundingSphere } from '@molstar/graphics/gl/renderable/util';
 import { createNullTexture, isNullTexture, type Texture } from '@molstar/graphics/gl/texture';
 import { type Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { NullLocation } from '@molstar/model/model/location';
@@ -334,9 +335,10 @@ export namespace TextureMesh {
     const location = PositionLocation();
     const p = location.position;
     const n = location.normal;
-    const m = transform.aTransform.ref.value;
+    const t = getInstanceTransforms(transform);
     // the instance's row: the grid stores them in its order (`getInstanceRows`)
     const rows = getInstanceRows(transform);
+    const local = Vec3();
     const getLocation = (groupIndex: number, instanceIndex: number) => {
       const data = getData();
       if (!data || (data.present && !data.present[groupIndex])) return NullLocation;
@@ -345,9 +347,9 @@ export namespace TextureMesh {
         Vec3.fromArray(p, vertices, groupIndex * 4);
         Vec3.fromArray(n, normals, groupIndex * 4);
       } else {
-        const o = (rows ? rows[instanceIndex] : instanceIndex) * 16;
-        Vec3.transformMat4Offset(p, vertices, m, 0, groupIndex * 4, o);
-        Vec3.transformDirectionOffset(n, normals, m, 0, groupIndex * 4, o);
+        const row = rows ? rows[instanceIndex] : instanceIndex;
+        InstanceTransforms.getPoint(t, row, Vec3.fromArray(local, vertices, groupIndex * 4), p);
+        InstanceTransforms.getDirection(t, row, Vec3.fromArray(local, normals, groupIndex * 4), n);
       }
       return location;
     };
@@ -396,12 +398,7 @@ export namespace TextureMesh {
     };
 
     const invariantBoundingSphere = Sphere3D.clone(textureMesh.boundingSphere);
-    const boundingSphere = calculateTransformBoundingSphere(
-      invariantBoundingSphere,
-      transform.aTransform.ref.value,
-      instanceCount,
-      0,
-    );
+    const boundingSphere = calculateInstancesBoundingSphere(invariantBoundingSphere, getInstanceTransforms(transform));
 
     return {
       uGeoTexDim: textureMesh.geoTextureDim,
@@ -492,12 +489,7 @@ export namespace TextureMesh {
 
   function updateBoundingSphere(values: TextureMeshValues, textureMesh: TextureMesh) {
     const invariantBoundingSphere = Sphere3D.clone(textureMesh.boundingSphere);
-    const boundingSphere = calculateTransformBoundingSphere(
-      invariantBoundingSphere,
-      values.aTransform.ref.value,
-      values.instanceCount.ref.value,
-      0,
-    );
+    const boundingSphere = calculateInstancesBoundingSphere(invariantBoundingSphere, getInstanceTransforms(values));
 
     if (!Sphere3D.equals(boundingSphere, values.boundingSphere.ref.value)) {
       ValueCell.update(values.boundingSphere, boundingSphere);

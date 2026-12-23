@@ -115,14 +115,14 @@ identity rule).
 
 TARGETS and TEXT written; re-read at GATE 0.
 
-Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+Re-planned: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
 "i think we can skip foldbacks for this run; this is fairly routine stuff").
 
-Re-planned 2026-12-12: T1 (M1, the slot list's `retargeted` pages) and Gate 0 question 1 moved to the model
+Re-planned: T1 (M1, the slot list's `retargeted` pages) and Gate 0 question 1 moved to the model
 scaffold's `slice-1` (the author: "maybe let's add scaffold for model too? so we can track the changes there"); TARGETS
 builds T2 alone, after that slice's merge, and reads `retargeted` there.
 
-Gate 0 answered 2026-12-12 as recommended, questions 2–4 (question 1 moved to the model scaffold's `slice-1`, answered there), the drafts agreed: the author, 2026-12-12: "yes, continue with all the work planned here; this should not need my supervision; i will go
+Gate 0 answered as recommended, questions 2–4 (question 1 moved to the model scaffold's `slice-1`, answered there), the drafts agreed: the author: "yes, continue with all the work planned here; this should not need my supervision; i will go
 though it in the end"). Each answer stands for the
 author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
 smaller change.

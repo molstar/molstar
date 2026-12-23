@@ -23,11 +23,12 @@ import {
   PolymerTraceTubeParams,
 } from '../../../structure/visual/polymer-trace-tube.js';
 import type { PolymerTraceFrames } from '@molstar/model/props/computed/polymer-trace/frames';
+import { FarOctahedronPixels } from './surface-levels.js';
 import type { ParticleSiteTrace } from '@molstar/model/model/particles/particle-list';
 
 // A structure target as a cartoon: its polymers' traces one tube drawn from control points (`Tubes`: no vertices of
 // its own, 48 B a residue once a target), a copy at the grid of its distance (`lodTolerance`) by the culls, from the
-// grid of the target's quality on. A sites target (no residues) by the trace kept with its sites (`ParticleSites.trace`,
+// grid of the target's quality on, then strips, then one octahedron of the target (`tube-octahedron.ts`). A sites target (no residues) by the trace kept with its sites (`ParticleSites.trace`,
 // its frames as they are drawn), where it has one. Where the backend does not draw tubes, and for sites without a
 // trace, the target is drawn as spacefill.
 
@@ -38,7 +39,13 @@ export interface CartoonTargetProps {
   lodTolerance: number;
   /** the MiB a grid's shared indices of the target's points may be (`getCartoonTargetFinest`); 0 or none: any */
   lodMemory?: number;
+  /** the pixels a target's reach covers where its octahedron takes over (`FarOctahedronPixels` without) */
+  lodFarPixels?: number;
 }
+
+/** Where a target's octahedron starts (Å a pixel covers) by its reach, as a surface's (`getTargetFarStart`) */
+const getCartoonFarStart = (props: CartoonTargetProps) => (reach: number) =>
+  reach / Math.max(props.lodFarPixels ?? FarOctahedronPixels, 1);
 
 export function cartoonTargetUseTubes(props: { type: string }, graphics: GraphicsContext | undefined) {
   return props.type === 'cartoon' && canDrawPolymerTraceTube(graphics);
@@ -68,8 +75,8 @@ export async function createCartoonTarget(
   const asMesh = choice === 'cartoon-mesh';
   const tubes = existing?.kind === 'tubes' ? (existing as Tubes) : undefined;
   const tube = target.structure
-    ? await createCartoonTargetGeometry(ctx, target.structure, props, tubes)
-    : createCartoonSitesTargetGeometry(target.sites!.trace!, props, tubes);
+    ? await createCartoonTargetGeometry(ctx, target.structure, props, tubes, !asMesh)
+    : createCartoonSitesTargetGeometry(target.sites!.trace!, props, tubes, !asMesh);
   if (!asMesh) return tube;
   const mesh = createPolymerTraceTubeMesh(
     tube,
@@ -125,10 +132,17 @@ export async function createCartoonTargetGeometry(
   structure: Structure,
   props: CartoonTargetProps,
   existing?: Tubes,
+  octahedron = true,
 ): Promise<Tubes> {
   await SecondaryStructureProvider.attach({ runtime: ctx.runtime, assetManager: new DefaultAssetManager() }, structure);
   const points = getCartoonTargetPoints({ structure });
-  return createStructurePolymerTraceTube(structure, TraceSize, getTraceProps(props, points), existing);
+  return createStructurePolymerTraceTube(
+    structure,
+    TraceSize,
+    getTraceProps(props, points),
+    existing,
+    octahedron ? getCartoonFarStart(props) : undefined,
+  );
 }
 
 function getTraceProps(props: CartoonTargetProps, points = 0): PD.Values<PolymerTraceTubeParams> {
@@ -145,6 +159,7 @@ export function createCartoonSitesTargetGeometry(
   trace: ParticleSiteTrace,
   props: CartoonTargetProps,
   existing?: Tubes,
+  octahedron = true,
 ) {
   // a trace's kinds and caps are the frames' (`ParticleSiteTrace.Kind`, `Cap`: the same values)
   return createFramesPolymerTraceTube(
@@ -152,6 +167,8 @@ export function createCartoonSitesTargetGeometry(
     TraceSize,
     getTraceProps(props, trace.count),
     existing,
+    undefined,
+    octahedron ? getCartoonFarStart(props) : undefined,
   );
 }
 
@@ -161,7 +178,8 @@ export function cartoonTargetGeometryPropsChanged(oldProps: CartoonTargetProps, 
     oldProps.lodTolerance !== newProps.lodTolerance ||
     (newProps.lodTolerance > 0 &&
       (getCartoonTargetFinest(oldProps) !== getCartoonTargetFinest(newProps) ||
-        (oldProps.lodMemory ?? 0) !== (newProps.lodMemory ?? 0)))
+        (oldProps.lodMemory ?? 0) !== (newProps.lodMemory ?? 0) ||
+        oldProps.lodFarPixels !== newProps.lodFarPixels))
   );
 }
 
@@ -169,7 +187,9 @@ export function cartoonTargetGeometryPropsChanged(oldProps: CartoonTargetProps, 
 export function setCartoonTargetLevel(geometry: Geometry, props: CartoonTargetProps, values: object) {
   if (geometry.kind !== 'tubes') return;
   const v = values as { itemLevel: ValueCell<number>; drawCount: ValueCell<number> };
-  const finest = getCartoonTargetFinest(props, (geometry as Tubes).pointCount);
+  // its trace's points, as its levels were made by: not its octahedron's
+  const { pointCount, octahedron } = geometry as Tubes;
+  const finest = getCartoonTargetFinest(props, pointCount - (octahedron ? 1 : 0));
   if (v.itemLevel.ref.value !== finest) {
     ValueCell.update(v.itemLevel, finest);
     // the draws recorded are of the level before: its count told again (the same)

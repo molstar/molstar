@@ -46,7 +46,8 @@ same thing (package rules, tests, headers, changelog) the root wins.
    an agreed design, and every change to the package's public API, are the author's call: bring the evidence and a
    recommendation, as a Gate 0 question.
 4. Every change keeps the package's composers working: every package and app that depends on `@molstar/graphics`. A
-   merge and a gate run the whole workspace's quick lane (`pnpm test:unit`); a lane's edit loop runs its folders.
+   merge runs the quick lane of what its changes reach and their consumers, a gate as the manifest's "Gates run what
+   their stage reached" says, the whole workspace's at the close; a lane's edit loop runs its folders.
 5. What must be drawn to be shown is shown on WebGPU (Dawn, the `WebGPU tests (Dawn)` job) or the native GL backend
    (`pnpm test:native`), in the fewest cases; everything else in the quick lane, a time as `itWithin`.
 6. Before calling work done, run the checks yourself, the repository's and these; a report is not proof.

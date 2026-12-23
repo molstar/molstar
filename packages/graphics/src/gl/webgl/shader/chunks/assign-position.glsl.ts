@@ -16,6 +16,26 @@ export const assign_position = `
 #else
     vec3 position = aPosition;
 #endif
+vec3 levelMove = vec3(0.0);
+#ifndef dGeometryType_image
+    // a mesh's (\`mesh_vert\`'s): the level's offset along the unit normal (none without one), a coarser surface
+    // level's size as its finest's (\`LodLevelsValue\`'s \`offset\`), the surface as made; merged a segment's by the
+    // list's level (WebGPU's)
+    #if defined(dSegmented)
+        float levelOffset = segmentLevelOffset(uLodLevel);
+    #else
+        float levelOffset = uLodOffset;
+    #endif
+    if (levelOffset != 0.0) {
+        #ifdef dGeometryType_textureMesh
+            vec3 levelNormal = readFromTexture(tNormal, vertexId, uGeoTexDim).xyz;
+        #else
+            vec3 levelNormal = octDecode(aNormal);
+        #endif
+        if (dot(levelNormal, levelNormal) > 0.0) levelMove = normalize(levelNormal) * levelOffset;
+        position += levelMove;
+    }
+#endif
 #ifndef dGeometryType_image
     position = applyWiggle(position, float(group), int(aInstance));
 #endif
@@ -34,8 +54,9 @@ vec4 placed = transform * vec4(position, 1.0);
 vec4 world = uObjectTransform * placed;
 // for accessing tColorGrid in vert shader and for clipping in frag shader
 vModelPosition = (uModel * world).xyz;
-// \`uModel\` is the camera's uniform scale (its scene group's view the identity), divided out as before
-gridModelPosition = placed.xyz;
+// \`uModel\` is the camera's uniform scale (its scene group's view the identity), divided out as before; of the surface
+// as made (its grids')
+gridModelPosition = placed.xyz - (transform * vec4(levelMove, 0.0)).xyz;
 vec4 mvPosition = uModelView * world;
 vViewPosition = mvPosition.xyz;
 gl_Position = uProjection * mvPosition;

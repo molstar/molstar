@@ -10,7 +10,7 @@ import { common_frag_params } from './chunks/common-frag-params.glsl.js';
 import { color_frag_params } from './chunks/color-frag-params.glsl.js';
 import { light_frag_params } from './chunks/light-frag-params.glsl.js';
 import { common_clip } from './chunks/common-clip.glsl.js';
-import { fade_lod } from './chunks/fade-lod.glsl.js';
+import { fade_lod_instance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
 import { clip_pixel } from './chunks/clip-pixel.glsl.js';
 import { assign_material_color } from './chunks/assign-material-color.glsl.js';
 import { check_transparency } from './chunks/check-transparency.glsl.js';
@@ -36,6 +36,7 @@ precision highp int;
     flat in vec4 vCylinderStart;
     flat in vec4 vCylinderEnd;
 #endif
+${lod_instance_varying('in')}
 
 ${common}
 ${common_frag_params}
@@ -323,7 +324,7 @@ void main() {
     vec3 vViewPosition = viewPosition;
     vec3 vModelPosition = modelPosition;
 
-    ${fade_lod}
+    ${fade_lod_instance}
     #if defined(dClipVariant_pixel) && defined(dClipObjects)
         if (!isCap && vClipSome > 0.5) {
             ${clip_pixel}

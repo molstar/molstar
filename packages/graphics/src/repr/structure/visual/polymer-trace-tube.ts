@@ -6,7 +6,7 @@
 
 import { createTubeMesh } from '../../../geo/geometry/tubes/tube-mesh.js';
 import { Mesh } from '../../../geo/geometry/mesh/mesh.js';
-import { MaxMeshLodLevels, type MeshLodLevel, setMeshLodLevels } from '../../../geo/geometry/mesh/mesh-levels.js';
+import { DefaultMeshLodLevels, type MeshLodLevel, setMeshLodLevels } from '../../../geo/geometry/mesh/mesh-levels.js';
 import { SortedArray } from '@molstar/core/data/int';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ValueCell } from '@molstar/core/util';
@@ -16,6 +16,8 @@ import { type Structure, StructureElement, type Unit } from '@molstar/model/mode
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { Tubes, TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
+import { writeTubeOctahedron } from '@molstar/graphics/geo/geometry/tubes/tube-octahedron';
+import { calculateInvariantBoundingSphere } from '@molstar/graphics/gl/renderable/util';
 import { MeshLodFade } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import {
   TubeHidden,
@@ -29,6 +31,7 @@ import {
   TubeLevels,
   getTubeLevel,
   getTubeListLevels,
+  getTubeWidthScale,
   TubeProfile,
   TubeProfileTurned,
 } from '@molstar/graphics/gl/quad-indices';
@@ -115,6 +118,12 @@ function getTubeLevelErrors(props: PD.Values<PolymerTraceTubeParams>) {
     errors.push(Math.max(error, errors[j - 2] ?? 0));
   }
   return errors;
+}
+
+/** The width scales of the grids drawn by the distance (`getTubeListLevels`, `getTubeWidthScale`), the finest's 1 */
+function getTubeLevelScales(props: PD.Values<PolymerTraceTubeParams>) {
+  const levels = getTubeListLevels(getTubeFinestLevel(props));
+  return levels.map((p) => getTubeWidthScale(p, levels[0]));
 }
 
 /**
@@ -253,6 +262,7 @@ export function createStructurePolymerTraceTube(
   size: number,
   props: PD.Values<PolymerTraceTubeParams>,
   tubes?: Tubes,
+  farStart?: (reach: number) => number,
 ) {
   const frames = structure.units.map((unit) => getPolymerTraceFrames(unit, structure, props.tubularHelices));
   const groups: ((i: number) => number)[] = [];
@@ -263,7 +273,7 @@ export function createStructurePolymerTraceTube(
     groups.push((i) => first + SortedArray.indexOf(elements, polymerElements[i]));
     offset += elements.length;
   }
-  return createFramesPolymerTraceTube(frames, size, props, tubes, groups);
+  return createFramesPolymerTraceTube(frames, size, props, tubes, groups, farStart);
 }
 
 /**
@@ -271,7 +281,8 @@ export function createStructurePolymerTraceTube(
  * in them all or by `groups` (a frames' points' own); none without points. Nothing of a structure: frames kept apart
  * from one (a particle target's sites') are drawn by it. Never in pieces, of any count of points: a copy of a
  * particle target is small in a view (its pieces culled or at levels apart to no gain), a piece holds the target's
- * instances again, and a page store's member is one geometry
+ * instances again, and a page store's member is one geometry. With `farStart` (Å a pixel covers, by how far the tube
+ * reaches from its middle) its octahedron the first point and, with levels, the coarsest of them from there on
  */
 export function createFramesPolymerTraceTube(
   frames: readonly PolymerTraceFrames[],
@@ -279,11 +290,13 @@ export function createFramesPolymerTraceTube(
   props: PD.Values<PolymerTraceTubeParams>,
   tubes?: Tubes,
   groups?: readonly ((i: number) => number)[],
+  farStart?: (reach: number) => number,
 ) {
   let total = 0;
   for (const f of frames) total += f.count;
   if (total === 0) return Tubes.createEmpty(tubes);
-  const data = new Float32Array(total * TubeStride);
+  const lead = farStart ? 1 : 0;
+  const data = new Float32Array((total + lead) * TubeStride);
   const center = Vec3();
   let maxSize = 0;
   // the frames' points one after the other: `g` a frames' first
@@ -296,21 +309,41 @@ export function createFramesPolymerTraceTube(
     if (n > 0)
       maxSize = Math.max(
         maxSize,
-        writeTracePoints(data, g, f, 0, n, 0, n, props, center, () => size, group),
+        writeTracePoints(data, lead + g, f, 0, n, 0, n, props, center, () => size, group),
       );
     g += n;
   }
-  const tube = Tubes.create(data, total, tubes);
-  const sphere = tube.boundingSphere;
-  tube.setBoundingSphere({ center: sphere.center, radius: sphere.radius + maxSize * Math.SQRT2 } as typeof sphere);
-  return Tubes.setLevels(tube, getTubeLevelErrors(props), props.lodTolerance, MeshLodFade);
+  const { center: middle, radius } = calculateInvariantBoundingSphere(
+    data.subarray(lead * TubeStride),
+    total,
+    1,
+    TubeStride,
+  );
+  let reach = radius + maxSize * Math.SQRT2;
+  let start: number | undefined;
+  if (farStart) {
+    start = farStart(reach);
+    const words = new Int32Array(data.buffer, data.byteOffset, data.length);
+    const octahedron = writeTubeOctahedron(data, total, TubeStride, words[TubeStride + 3], start);
+    reach = Math.max(reach, Vec3.distance(middle, octahedron.center) + octahedron.reach);
+  }
+  const tube = Tubes.create(data, total + lead, tubes, !!farStart);
+  tube.setBoundingSphere(Sphere3D.create(middle, reach));
+  return Tubes.setLevels(
+    tube,
+    getTubeLevelErrors(props),
+    props.lodTolerance,
+    MeshLodFade,
+    getTubeLevelScales(props),
+    start,
+  );
 }
 
 /**
  * The surface of `tubes` (a tube of `props`) as a mesh, for a backend that draws no tubes: what the vertex stage makes
  * of its points (`createTubeMesh`), from one grid coarser than the tube's finest (a tube's grid costs no vertices, a
  * mesh's does: the built trace's quality, `getTubeLevel`), and with `lodTolerance` the coarser grids after it as the
- * mesh's levels (`setMeshLodLevels`: `MaxMeshLodLevels` at most, no far level). Its groups are the points'
+ * mesh's levels (`setMeshLodLevels`: `DefaultMeshLodLevels` at most, no far level). Its groups are the points'
  */
 export function createPolymerTraceTubeMesh(tubes: Tubes, props: PD.Values<PolymerTraceTubeParams>, mesh?: Mesh) {
   const data = tubes.pointData.ref.value.array;
@@ -323,7 +356,7 @@ export function createPolymerTraceTubeMesh(tubes: Tubes, props: PD.Values<Polyme
   finest.setBoundingSphere(tubes.boundingSphere);
   const coarser: MeshLodLevel[] = [];
   if (props.lodTolerance > 0) {
-    for (let level = first + 1; level < TubeLevels && coarser.length < MaxMeshLodLevels - 1; ++level) {
+    for (let level = first + 1; level < TubeLevels && coarser.length < DefaultMeshLodLevels - 1; ++level) {
       const [linear, radial] = TubeLevelSegments[level];
       const error = getPolymerTraceError(props as unknown as PolymerTraceMeshProps, linear, radial);
       coarser.push({
@@ -383,7 +416,7 @@ function createPolymerTraceTube(
     }
     tube.setBoundingSphere(Sphere3D.create(center, Math.sqrt(radiusSq) + maxSize * Math.SQRT2));
   }
-  return Tubes.setLevels(tube, getTubeLevelErrors(props), props.lodTolerance, MeshLodFade);
+  return Tubes.setLevels(tube, getTubeLevelErrors(props), props.lodTolerance, MeshLodFade, getTubeLevelScales(props));
 }
 
 export function PolymerTraceTubeVisual(materialId: number): UnitsVisual<PolymerTraceTubeParams> {

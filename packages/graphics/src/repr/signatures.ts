@@ -23,10 +23,16 @@ import {
   mergeSignatures,
   type ObjectSignature,
 } from '@molstar/graphics/gl/precompile';
+import { hasItemClasses } from '@molstar/graphics/gl/compute/cell-cull';
 import type { ColorTheme } from '@molstar/graphics/theme/color';
 import type { SizeTheme } from '@molstar/graphics/theme/size';
 import { getQualityProps } from './util.js';
-import { type GpuCullingValue, resolveGpuCulling, type VisualQuality } from '@molstar/graphics/geo/geometry/base';
+import {
+  getCulledDrawCount,
+  type GpuCullingValue,
+  resolveGpuCulling,
+  type VisualQuality,
+} from '@molstar/graphics/geo/geometry/base';
 
 type DefineValue = string | number | boolean;
 
@@ -244,7 +250,7 @@ export function withMergedSignatures(
   counts?: {
     readonly objects: number;
     readonly instances: number;
-    /** the draws per object: its levels of detail (`lodLevels`), at least one */
+    /** the levels of an object, a draw each or by class (`getCulledDrawCount`): its levels of detail (`lodLevels`), at least one */
     readonly levels: number;
     /** the spheres of all instances, were the objects spheres (`resolveGpuCulling`) */
     readonly spheres?: number;
@@ -254,35 +260,37 @@ export function withMergedSignatures(
   /** the context where `counts` are not known (`all`: whether its spheres are culled for the sphere raster) */
   graphics?: GraphicsContext,
 ): ObjectSignature[] {
-  let gpu = props.gpuCulling === true;
+  let gpuOf = (_type: string) => props.gpuCulling === true;
   // spheres merged anyway, 'auto': culled for the raster at any count where the device has it (`resolveMergedCulling`)
   const forRaster = (merged: boolean, g: GraphicsContext | undefined) =>
     merged && props.gpuCulling === 'auto' && canCullOnGpu(g) && !!g?.capabilities.atomicMinMax64;
-  let gpuSpheres = gpu || forRaster(all, graphics);
-  let merge = all || gpu;
+  let gpuSpheres = gpuOf('spheres') || forRaster(all, graphics);
+  let merge = all || gpuOf('');
   if (counts) {
     const { objects, instances, levels, spheres, graphics } = counts;
-    const resolve = (rasterSpheres: number) =>
+    const resolve = (type: string, rasterSpheres = 0) =>
       canCullOnGpu(graphics) &&
       resolveGpuCulling(
         (props.gpuCulling ?? false) as GpuCullingValue,
         instances,
-        objects * Math.max(1, levels),
+        getCulledDrawCount(type, objects, levels),
         rasterSpheres,
       );
-    gpu = resolve(0);
+    gpuOf = resolve;
     gpuSpheres = graphics?.capabilities.atomicMinMax64
-      ? resolve(spheres ?? 0) || ((spheres ?? 0) > 0 && forRaster(all || objects >= 2, graphics))
-      : gpu;
-    merge = all || gpu || gpuSpheres || objects >= 2;
+      ? resolve('spheres', spheres ?? 0) || ((spheres ?? 0) > 0 && forRaster(all || objects >= 2, graphics))
+      : resolve('spheres');
+    merge = all || resolve('') || gpuSpheres || objects >= 2;
   }
   if (!merge) return [...signatures];
   // both where not all: the objects' values may not merge (`canMergeRenderObjects`, known once built)
   const out: ObjectSignature[] = [];
   // the spheres' count where they are culled for the raster alone: its `auto` takes them by it
-  const rasterSpheres = !gpu && gpuSpheres ? counts?.spheres : undefined;
+  const rasterSpheres = !gpuOf('spheres') && gpuSpheres ? counts?.spheres : undefined;
   for (const s of signatures) {
-    let merged = getMergedSignature(s, s.type === 'spheres' ? gpuSpheres : gpu);
+    let merged = getMergedSignature(s, s.type === 'spheres' ? gpuSpheres : gpuOf(s.type));
+    if (merged?.gpuCulled && counts && hasItemClasses(s.type, counts.objects))
+      merged = { ...merged, itemClasses: true };
     if (merged && s.type === 'spheres' && rasterSpheres !== undefined) merged = { ...merged, rasterSpheres };
     if (!all || !merged) out.push(s);
     if (merged) out.push(merged);

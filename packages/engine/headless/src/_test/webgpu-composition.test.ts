@@ -17,8 +17,8 @@ import {
 } from '@molstar/graphics/canvas3d/composition';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { BufferUsage, MapMode, TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** a block of 5 × 5 × 5 carbons 1.5 Å apart about the origin: solid as spacefill */
@@ -124,12 +124,7 @@ const Identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
 
 /** A plugin with the block as spacefill, its frames drawn into a texture of the host's, driven by the host */
 async function setup(pdb = BlockPdb) {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   // Node has no `ImageData`; the setup restores stubbed globals after the file
   if (typeof ImageData === 'undefined') {
     vi.stubGlobal(

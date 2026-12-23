@@ -12,12 +12,15 @@ import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import {
   createExpansionCopies,
   createInstanceExpansion,
+  ExpansionCoarsePixels,
   getCopyBuckets,
   getCopyOrderImage,
   getCopyRange,
   getCopyReach,
   isSharedCopyOrder,
 } from '../instance-expansion.js';
+import { getLevelSpread } from '../renderable.js';
+import { getLodLevelsBase, getSpacingHalvings } from '../lod-pixels.js';
 
 /** a frustum holding everything within 1e6 of the origin */
 function openFrustum() {
@@ -84,6 +87,40 @@ describe('instance expansion', () => {
         if (d + r >= min && d - r <= max) expect(taken.has(i)).toBe(true);
       }
     }
+  });
+
+  it("spreads a copy's coarse level by its placement where the view spreads, as the page store's copies", () => {
+    // a spacing of 1 at its own distance (4 px of the Å a pixel covers, from the default pixel size's 3.4 / 3): level 3
+    // (a spacing of 8) from 2 to 4 Å a pixel; a copy at 2.1 placed where its factor is below 0.9, one at 3.7 where it is
+    // above 1.1: the one a level finer, the other a level coarser
+    const xs = Array.from({ length: 64 }, (_, i) => i);
+    const below = xs.find((x) => getLevelSpread(x, 0, 2.1) < 0.9)!;
+    const above = xs.find((x) => getLevelSpread(x, 0, 3.7) > 1.1)!;
+    const transforms = new Float32Array(32);
+    Mat4.toArray(Mat4.fromTranslation(Mat4(), Vec3.create(below, 0, 2.1)), transforms, 0);
+    Mat4.toArray(Mat4.fromTranslation(Mat4(), Vec3.create(above, 0, 3.7)), transforms, 16);
+    const copies = createExpansionCopies(transforms, 2, Sphere3D.create(Vec3(), 0.5), 1, 8);
+    const spread = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 3, spread: true });
+    expect([...spread.levels]).toEqual([2, 4]);
+    const unspread = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 4, spread: false });
+    expect([...unspread.levels]).toEqual([3, 3]);
+  });
+
+  it("draws a copy's coarse level from its own distance, where its spacing is 4 pixels", () => {
+    // a spacing of 1: level l of a spacing of 2^l, from where 4 px of the Å a pixel covers allow it (none under the
+    // default pixel size's 3.4 / 3: a copy whole, as a sphere level 0)
+    const zs = [0.5, 1.2, 2.5, 2.8, 6.3, 15, 35, 1e4];
+    const copies = createExpansionCopies(
+      new Float32Array(zs.flatMap((z) => [...Mat4.fromTranslation(Mat4(), Vec3.create(0, 0, z))])),
+      zs.length,
+      Sphere3D.create(Vec3(), 0.5),
+      1,
+      8,
+    );
+    const buckets = getCopyBuckets(copies, cameraPlane, openFrustum(), { ...lod, version: 5, spread: false });
+    const base = getLodLevelsBase(undefined);
+    expect([...buckets.levels]).toEqual(zs.map((z) => getSpacingHalvings(1, z, ExpansionCoarsePixels, base, 8)));
+    expect([...buckets.levels]).toEqual([0, 2, 3, 3, 4, 5, 7, 8]);
   });
 
   it('keeps a template order a view, rewriting the least recent', () => {

@@ -40,17 +40,24 @@ export interface ItemIndexPattern {
    * this, nothing made ahead by doubling
    */
   readonly exactItems?: number;
+  /** The items drawn of a geometry at most, its first, whatever its count (`TubeOctahedronItems`: one); none: all */
+  readonly geometryItems?: number;
+}
+
+/** The indices a geometry of `itemCount` items is drawn with by `items` */
+export function getPatternDrawCount(items: ItemIndexPattern, itemCount: number) {
+  return Math.min(itemCount, items.geometryItems ?? Infinity) * items.pattern.length;
 }
 
 /**
  * Which of an item kind's `count` patterns (its levels of detail, the finest first: patterns of the same vertex ids,
  * `ItemLevelsSchema.itemPatterns`) the levels by the distance are drawn by (a level's draws by its list) where
  * `finest` is the finest drawn: it and the coarser ones, at most as many as the culls' levels (four: of more the two finest, the
- * coarsest and the one halfway between)
+ * coarsest and the one halfway between), then the `far` patterns after them, all of them
  */
-export function getItemListLevels(count: number, finest: number): readonly number[] {
+export function getItemListLevels(count: number, finest: number, far = 0): readonly number[] {
   const first = Math.max(0, Math.min(count - 1, Math.round(finest)));
-  const key = count * 64 + first;
+  const key = (count * 64 + first) * 4 + far;
   let levels = ItemListLevels.get(key);
   if (!levels) {
     const all: number[] = [];
@@ -58,6 +65,7 @@ export function getItemListLevels(count: number, finest: number): readonly numbe
     // of more than the culls' levels: the two finest (most of what is near is drawn by them), the coarsest, and the
     // one halfway between
     levels = all.length > 4 ? [first, first + 1, Math.floor((first + count) / 2), count - 1] : all;
+    if (far > 0) levels = [...levels, ...Array.from({ length: far }, (_, l) => count + l)];
     ItemListLevels.set(key, levels);
   }
   return levels;
@@ -99,13 +107,30 @@ export const TubeFarShift = 14;
 export const TubeFarIds = 4;
 /** The vertex ids of a point's grid, and of a point */
 export const TubeGridIds = (TubeLinear + 3) * TubeRing;
-export const TubeItemIds = TubeGridIds + TubeFarIds;
+/** The vertex ids of a tube's octahedron (`TubeOctahedronItems`): either end of its three axes */
+export const TubeOctahedronIds = 6;
+export const TubeOctahedronId = TubeGridIds + TubeFarIds;
+export const TubeItemIds = TubeOctahedronId + TubeOctahedronIds;
 /**
  * The patterns of a tube drawn by the distance (`Tubes.lodLevels`) where `finest` is the finest grid: of the grids
- * and the far level (`getItemListLevels`)
+ * and the far level (`getItemListLevels`), `octahedron` the tube's octahedron after them
  */
-export function getTubeListLevels(finest: number): readonly number[] {
-  return getItemListLevels(TubeLevels + 1, finest);
+export function getTubeListLevels(finest: number, octahedron = false): readonly number[] {
+  return getItemListLevels(TubeLevels + 1, finest, octahedron ? 1 : 0);
+}
+
+/**
+ * A round profile's width scale at grid `pattern` (`getTubeListLevels`') against the grid `finest`'s
+ * (`levels-of-detail.md` §8): a polygon of `n` around, its vertices on the profile, is as wide on average as the profile
+ * times `n sin(π / n) / π` (its perimeter over π's); a coarser one's scaled by the ratio of the finest's to its own. Four
+ * around (the corners: the rectangle about the profile) and two (a strip of the whole width) and the far level's strips
+ * as they are. Why: a coarser grid's tube is narrower than the one it replaces on average (8 around 1.9 % narrower than
+ * 16), the width stepping where the level changes
+ */
+export function getTubeWidthScale(pattern: number, finest: number) {
+  const around = (p: number) => (p < TubeLevels ? TubeLevelSegments[p][1] : 0);
+  const mean = (n: number) => (n > 4 ? (n * Math.sin(Math.PI / n)) / Math.PI : 1);
+  return around(pattern) > 4 ? mean(around(finest)) / mean(around(pattern)) : 1;
 }
 
 /**
@@ -149,12 +174,15 @@ export const TubeStraightStep = 1.5;
  */
 export const TubeShortSpan = 8192;
 export const TubeShortShift = 0.3;
+/** In a tube point's code: the tube's octahedron, not a point of a chain (`tube-octahedron.ts`) */
+export const TubeOctahedron = 1 << 19;
 
-/** The patterns of a tube item's levels, the finest first */
-export function getTubePatterns(): readonly ItemIndexPattern[] {
+/** The patterns of a tube item's levels, the finest first; `octahedron`: of a tube with one (its first point) */
+export function getTubePatterns(octahedron = false): readonly ItemIndexPattern[] {
   const patterns: ItemIndexPattern[] = [];
   for (const [l, r] of TubeLevelSegments) patterns.push(getTubeItems(TubeLinear, TubeRadial, l, r));
   patterns.push(TubeFarItems);
+  if (octahedron) patterns.push(TubeOctahedronItems);
   return patterns;
 }
 
@@ -209,7 +237,12 @@ export function getTubeItems(linear: number, radial: number, l: number, r: numbe
       // a cap's triangle starts with its middle (what is flat by a triangle is its first vertex's)
       pattern.push(last + b0, last - ring + b0, last - ring + b1);
     }
-    items = { name, pattern, verticesPerItem: (linear + 3) * ring + TubeFarIds, exactItems: TubeIndexItems };
+    items = {
+      name,
+      pattern,
+      verticesPerItem: (linear + 3) * ring + TubeFarIds + TubeOctahedronIds,
+      exactItems: TubeIndexItems,
+    };
     TubeItemsByName.set(name, items);
   }
   return items;
@@ -221,6 +254,16 @@ export const TubeFarItems: ItemIndexPattern = {
   pattern: [0, 1, 2, 1, 3, 2].map((i) => TubeGridIds + i),
   verticesPerItem: TubeItemIds,
   exactItems: TubeIndexItems,
+};
+
+/** A whole tube's octahedron: of its first point alone (`tube-octahedron.ts`), its vertices +x, -x, +y, -y, +z, -z */
+export const TubeOctahedronItems: ItemIndexPattern = {
+  name: 'tube-octahedron',
+  // outward faces front (an octahedron mesh's own indices, `geo/primitive/octahedron.ts`)
+  pattern: [0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 3, 1, 3, 4, 1, 4, 2].map((i) => TubeOctahedronId + i),
+  verticesPerItem: TubeItemIds,
+  exactItems: 1,
+  geometryItems: 1,
 };
 
 /**
@@ -333,10 +376,24 @@ export function getItemListPattern(
   itemCount: number,
 ) {
   const first = Math.max(0, Math.min(patterns.length - 1, Math.round(finest)));
-  const lists = leveled ? getItemListLevels(patterns.length, first) : undefined;
+  // a geometry's octahedron after the patterns of all its items: never in their place near
+  let count = patterns.length;
+  while (count > 1 && patterns[count - 1].geometryItems !== undefined) count -= 1;
+  const lists = leveled ? getItemListLevels(count, Math.min(first, count - 1), patterns.length - count) : undefined;
   let drawn = lists ? lists[Math.min(j, lists.length - 1)] : first;
-  while (drawn < patterns.length - 1 && itemCount > getMaxItemCount(limits, patterns[drawn])) drawn += 1;
+  while (drawn < count - 1 && itemCount > getMaxItemCount(limits, patterns[drawn])) drawn += 1;
   return drawn;
+}
+
+/**
+ * The list of an object's `levels` its ghost is drawn by (`Renderer.renderClipGhost`), but for copies at a far level
+ * (`getGhostLevels`): the coarsest, of `patterns` the last of all a geometry's items (its octahedron is not its shape near)
+ */
+export function getGhostLevel(patterns: readonly ItemIndexPattern[] | undefined, levels: number) {
+  let level = levels - 1;
+  for (let i = (patterns?.length ?? 0) - 1; level > 0 && i > 0 && patterns![i].geometryItems !== undefined; --i)
+    level--;
+  return level;
 }
 
 /** The most items of `items` a draw of the shared indices reaches (`GraphicsLimits`) */
@@ -346,6 +403,7 @@ export function getMaxItemCount(
 ) {
   if (items.name === 'box') return limits.maxBoxItemCount;
   if (items.name === 'line') return limits.maxLineItemCount;
+  if (items.geometryItems !== undefined) return Infinity;
   // by the bytes a buffer holds (`getMaxQuadItemCount`: the quads' six indices an item)
   if (items.exactItems) return Math.floor((limits.maxQuadItemCount * QuadIndexPattern.length) / items.pattern.length);
   return limits.maxQuadItemCount;

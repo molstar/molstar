@@ -17,9 +17,9 @@ import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { ColorGradingEffect, ColorVisionEffect } from '@molstar/screen-effects-extension';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 // the range of the HDR colour chain on WebGPU: while bloom or the glow light draws, the scene's colour targets are
@@ -36,12 +36,8 @@ const bloomOn = { name: 'on' as const, params: PD.getDefaultValues(BloomParams) 
  */
 async function setup(atomProps: { color?: number; emissive?: number; ignoreLight?: boolean } = {}) {
   const { color = 0xff0000, emissive = 1, ignoreLight = false } = atomProps;
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+  // the worker's context: its pipelines compiled once, not again by every test
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
   if (typeof ImageData === 'undefined') {
     vi.stubGlobal(
@@ -86,7 +82,12 @@ async function setup(atomProps: { color?: number; emissive?: number; ignoreLight
     return canvas.products!;
   };
   const screen = async () => new Uint8Array((await graphics.readDrawingBuffer()).data);
-  return { plugin, graphics, passes, frame, screen, dispose: () => plugin.dispose() };
+  // the shared context's drawing buffer left standard for the worker's next plugin, also after a failed test
+  const dispose = () => {
+    graphics.setDisplayRange?.('standard');
+    plugin.dispose();
+  };
+  return { plugin, graphics, passes, frame, screen, dispose };
 }
 
 /** the rgba at the middle of an 8-bit image */

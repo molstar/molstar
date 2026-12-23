@@ -15,6 +15,7 @@ import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Clip } from '@molstar/core/util/clip';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { ClipStorageVec4s, packStorageClipObjects } from '@molstar/graphics/gl/clip-storage';
+import { getLevelSpread } from '@molstar/graphics/gl/renderable';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { ParticleList } from '@molstar/model/model/particles/particle-list';
 import {
@@ -57,23 +58,34 @@ const FullRooms = { regionRoomShare: 1 };
 
 /**
  * the regions' pose slots and the poses they read: per region its slots written (from its first, its count's within
- * its room; no raster regions)
+ * its room; the raster regions', from `rasterBase`, below their first)
  */
-async function readRegions(culler: ReturnType<typeof createPagedCuller>, counts: StorageBuffer) {
+async function readRegions(culler: ReturnType<typeof createPagedCuller>, counts: StorageBuffer, rasterBase = Infinity) {
   const regionCount = culler.regionCount;
   const c = new Uint32Array(await counts.readAsync(0, regionCount * 4));
-  const bases = new Uint32Array(await culler.bases.readAsync(0, regionCount * 4));
+  // the phase's layout, as laid out again in the frame where it was: the second's slots after the first's counts
+  const second = counts === culler.secondCounts;
+  const words = new Uint32Array(await culler.bases.readAsync(0, regionCount * 20));
+  const firstsBase = second ? culler.firstsBase : 0;
+  const roomsBase = second ? culler.roomsBase : regionCount * 2;
+  const past = words.map((_, r) => (second && r < regionCount ? words[regionCount + r] : 0));
+  const bases = words.map((_, r) => (r < regionCount ? words[firstsBase + r] + (r >= rasterBase ? 0 : past[r]) : 0));
+  const rooms = words.map((_, r) =>
+    r < regionCount ? words[roomsBase + r] - Math.min(words[roomsBase + r], past[r]) : 0,
+  );
   const indices = new Uint32Array(await culler.indices.readAsync(0, culler.indexRoom * 4));
   const poses = new Uint32Array(await culler.poses.readAsync(0, culler.poses.byteLength));
-  const rooms = culler.regionRooms;
   const regions: number[][] = [];
   let total = 0;
   for (let region = 0; region < regionCount; ++region) {
     const n = Math.min(c[region], rooms[region]);
     const slots: number[] = [];
-    for (let k = bases[region]; k < bases[region] + n; ++k) slots.push(indices[k]);
+    const from = region >= rasterBase ? bases[region] - past[region] - n : bases[region];
+    // cut at the indices' room, as the draws' arguments (none written past it)
+    const to = Math.min(from + n, culler.indexRoom);
+    for (let k = from; k < to; ++k) slots.push(indices[k]);
     regions.push(slots);
-    total += n;
+    total += slots.length;
   }
   return { regions, poses, total, counts: c };
 }
@@ -152,7 +164,7 @@ let plugin: HeadlessPluginContext;
  */
 async function landed() {
   await plugin.canvas3d!.graphics.waitForGpuCommandsComplete();
-  for (let i = 0; i < 2; ++i) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 2; ++i) await new Promise((r) => setImmediate(r));
 }
 
 /** `n` particles in a 100 Å box (a deterministic scatter), targets by `targetOf`, rotated, radii a particle */
@@ -209,6 +221,12 @@ function createView(eye: Vec3, target: Vec3, t = 0.08, far = 400) {
   levels[5] = 1e9;
   return { frustum, cameraPlane, levels, levelCount: 2 };
 }
+
+/**
+ * The pixels a unit at a distance of 1 that split a copy of a spacing of 5 at a depth of 1,400: its first coarse
+ * level's spacing, 10, as 4 px there (2.5 Å a pixel)
+ */
+const splitScale = 1400 / ((2 * 5) / 4);
 
 describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
   beforeAll(async () => {
@@ -286,11 +304,16 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
             margin = Math.min(margin, Math.abs(dist));
             if (dist < 0) inside = false;
           }
-          const d = Vec3.dot(view.cameraPlane.normal, p) + view.cameraPlane.constant;
+          // its distance spread by its stored position (its particle's, on the store's grid), as the kernel's; one
+          // within a hair of an eighth of an Å undecided (its hash's cell)
+          const t = [p[0], p[1], p[2]];
+          const d =
+            (Vec3.dot(view.cameraPlane.normal, p) + view.cameraPlane.constant) * getLevelSpread(t[0], t[1], t[2]);
           margin = Math.min(margin, Math.abs(d - view.levels[1]));
           const level = d < view.levels[1] ? 0 : 1;
           const slot = composed.slots[i];
-          if (margin < 1e-2) undecided.add(slot);
+          const cellEdge = t.some((v) => Math.abs(v * 8 - Math.round(v * 8)) < 1e-2);
+          if (margin < 1e-2 || cellEdge) undecided.add(slot);
           else if (inside) certain.set(slot, m * 2 + level);
         }
       }
@@ -349,6 +372,156 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     culler.destroy();
   }, 120_000);
 
+  it("sends an instance to the raster by its own size where its spread puts it at a level nearer than the level's least", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const store = new ParticlePageStore();
+    // a line of particles along the view from 140 to 240 Å deep, the levels' boundary at 200: those spread past it at
+    // level 1 from 160 (a factor of up to 1.25)
+    const list = createList(2000, () => 1, false);
+    const xyz = list.coordinates as Float32Array;
+    for (let i = 0; i < list.count; ++i) xyz.set([(i % 7) * 0.3, (i % 5) * 0.3, -140 - i * 0.05], i * 3);
+    store.add(1, list, 0, placement);
+    const reaches = [2, 3, 1.5, 4];
+    const culler = createPagedCuller(graphics.compute!, graphics.resources, FullRooms);
+    culler.sync(store, store.takeChanges(), reaches);
+    // a sphere of radius 1 at every level, the raster's from a distance of about 180
+    const memberCount = store.pool.centers.length / 3;
+    culler.setRasterRows(new Float32Array(memberCount * 4).fill(1));
+    const raster = { radius: 1000 / 180, scale: 1000, near: 1, ortho: false };
+    const view = {
+      ...createView(Vec3.create(0, 0, 0), Vec3.create(0, 0, -200), 0.1, 400),
+      rasterRegions: true,
+      raster,
+    };
+    // again once the rooms are grown to what the first cull counted
+    const v = culler.frameVersion;
+    culler.cull(view);
+    await readRegions(culler, culler.counts);
+    if (await advancedIfAny(culler, v)) culler.cull(view);
+    const levels = 2;
+    const n = culler.regionCount / 2 / levels;
+    const rasterBase = n * levels;
+    const { regions, poses } = await readRegions(culler, culler.counts, rasterBase);
+    // per slot its level and whether the raster's
+    const gpu = new Map<number, { level: number; raster: boolean }>();
+    for (let region = 0; region < regions.length; ++region) {
+      const raster = region >= rasterBase;
+      // a raster region by its stage row too (`rasterBase` plus the row)
+      const level = raster ? (region - rasterBase) % levels : region % levels;
+      for (const k of regions[region]) {
+        const index = poses[k * PagedPoseWords + 6];
+        const slot = store.records[(index >> StorePageBits) * PageRecordWords + 7] + (index & (StorePageSize - 1));
+        gpu.set(slot, { level, raster });
+      }
+    }
+    // the CPU's: at level 1 by its spread distance, the raster's by its size at its own nearest distance (not below
+    // the level's least over its factor); within a hair undecided
+    let nearer = 0;
+    let checked = 0;
+    for (const block of store.blockList) {
+      const composed = store.compose(block);
+      for (let i = 0; i < composed.slots.length; ++i) {
+        const pose = composed.poses.subarray(i * 8, i * 8 + 8);
+        const m = composed.members[i];
+        // its particle from its composed pose (p = t + s R c), as above
+        const c = Vec3.create(store.pool.centers[m * 3], store.pool.centers[m * 3 + 1], store.pool.centers[m * 3 + 2]);
+        const p = Vec3.transformQuat(Vec3(), c, Quat.create(pose[4], pose[5], pose[6], pose[7]));
+        Vec3.scaleAndAdd(p, Vec3.create(pose[0], pose[1], pose[2]), p, pose[3]);
+        const radius = reaches[m] * pose[3];
+        const depth = Vec3.dot(view.cameraPlane.normal, p) + view.cameraPlane.constant;
+        const f = getLevelSpread(p[0], p[1], p[2]);
+        const got = gpu.get(composed.slots[i]);
+        const cellEdge = [...p].some((v) => Math.abs(v * 8 - Math.round(v * 8)) < 1e-2);
+        if (!got || cellEdge || depth * f < 200 + 1e-2) continue;
+        expect(got.level).toBe(1);
+        const d = Math.max(depth - radius, 200 / f);
+        const size = 1 * raster.scale - raster.radius * Math.sqrt(d * d - 1);
+        if (Math.abs(size) < 1e-1) continue;
+        expect(got.raster, `slot ${composed.slots[i]} at ${depth}`).toBe(size <= 0);
+        checked++;
+        if (depth - radius < 180 && depth >= 200 / 1.25) nearer++;
+      }
+    }
+    // some at level 1 nearer than the raster's distance: the impostors', where the level's least distance would say
+    // the raster's
+    expect(nearer).toBeGreaterThan(0);
+    expect(checked).toBeGreaterThan(100);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it("tests the raster's near plane by the camera's own plane where the levels' is frozen: every sphere drawn", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const store = new ParticlePageStore();
+    // a line of particles along the view from 1 to 40 Å deep
+    const list = createList(400, () => 1, false);
+    const xyz = list.coordinates as Float32Array;
+    for (let i = 0; i < list.count; ++i) xyz.set([(i % 7) * 0.1, (i % 5) * 0.1, -1 - i * 0.1], i * 3);
+    store.add(1, list, 0, placement);
+    const reaches = [2, 3, 1.5, 4];
+    const culler = createPagedCuller(graphics.compute!, graphics.resources, FullRooms);
+    culler.sync(store, store.takeChanges(), reaches);
+    const memberCount = store.pool.centers.length / 3;
+    culler.setRasterRows(new Float32Array(memberCount * 4).fill(1));
+    // the camera at the origin; the levels frozen at a view 5 Å behind it (a step along the view): every sphere the
+    // raster's size (any radius) but those reaching within its near plane by the camera's own
+    const own = createView(Vec3.create(0, 0, 0), Vec3.create(0, 0, -200), 4, 400);
+    const ownPlane = own.cameraPlane;
+    const frozen = Plane3D.create(Vec3.create(0, 0, -1), 5);
+    const raster = { radius: 1e9, scale: 1000, near: 4, ortho: false, plane: ownPlane };
+    const view = { ...own, cameraPlane: frozen, rasterRegions: true, raster };
+    const v = culler.frameVersion;
+    culler.cull(view);
+    await readRegions(culler, culler.counts);
+    if (await advancedIfAny(culler, v)) culler.cull(view);
+    const levels = 2;
+    const n = culler.regionCount / 2 / levels;
+    const rasterBase = n * levels;
+    const { regions, poses } = await readRegions(culler, culler.counts, rasterBase);
+    const gpu = new Map<number, boolean>();
+    for (let region = 0; region < regions.length; ++region) {
+      for (const k of regions[region]) {
+        const index = poses[k * PagedPoseWords + 6];
+        const slot = store.records[(index >> StorePageBits) * PageRecordWords + 7] + (index & (StorePageSize - 1));
+        expect(gpu.has(slot)).toBe(false);
+        gpu.set(slot, region >= rasterBase);
+      }
+    }
+    let near = 0;
+    let rastered = 0;
+    for (const block of store.blockList) {
+      const composed = store.compose(block);
+      for (let i = 0; i < composed.slots.length; ++i) {
+        const pose = composed.poses.subarray(i * 8, i * 8 + 8);
+        const m = composed.members[i];
+        const c = Vec3.create(store.pool.centers[m * 3], store.pool.centers[m * 3 + 1], store.pool.centers[m * 3 + 2]);
+        const p = Vec3.transformQuat(Vec3(), c, Quat.create(pose[4], pose[5], pose[6], pose[7]));
+        Vec3.scaleAndAdd(p, Vec3.create(pose[0], pose[1], pose[2]), p, pose[3]);
+        const radius = reaches[m] * pose[3];
+        // in the frustum whole and past the near plane by a hair: drawn; by the raster where in front of its near
+        // plane by the camera's own (its largest sphere 1), else by the impostors
+        let inside = true;
+        for (let k = 0; k < 6; ++k) {
+          const plane = own.frustum[k as 0];
+          if (Vec3.dot(plane.normal, p) + plane.constant < radius + 1e-2) inside = false;
+        }
+        if (!inside) continue;
+        const slot = composed.slots[i];
+        expect(gpu.has(slot), `slot ${slot}`).toBe(true);
+        const margin = Plane3D.distanceToPoint(ownPlane, p) - radius - 1 - raster.near;
+        if (Math.abs(margin) < 1e-2) continue;
+        expect(gpu.get(slot), `slot ${slot} at ${p[2]}`).toBe(margin > 0);
+        if (margin <= 0) near++;
+        else rastered++;
+      }
+    }
+    // some within the near plane by the camera's own (past it by the frozen one), some by the raster
+    expect(near).toBeGreaterThan(0);
+    expect(rastered).toBeGreaterThan(0);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
   it('culls by a pyramid: the occluded marked, the second phase finding those it shows', async () => {
     const graphics = plugin.canvas3d!.graphics;
     const compute = graphics.compute!;
@@ -370,11 +543,10 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       return n;
     };
     /** a pyramid of one texel of `depth` (reversed: 1 at the near plane) over a viewport of a pixel */
-    const pyramidOf = (depth: number): OcclusionPyramid => {
+    const pyramidOf = (depth: number, from = eye, to = target, t = 0.08): OcclusionPyramid => {
       const texture = graphics.resources.texture('image-float32', 'r', 'float', 'nearest');
       texture.load({ array: Float32Array.of(depth), width: 1, height: 1 });
-      const viewMatrix = Mat4.lookAt(Mat4(), eye, target, Vec3.create(0, 1, 0));
-      const t = 0.08;
+      const viewMatrix = Mat4.lookAt(Mat4(), from, to, Vec3.create(0, 1, 0));
       return {
         texture,
         levelCount: 1,
@@ -418,6 +590,58 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     expect(small.cullSecond(pyramidOf(0))).toBe(true);
     expect(await total(small.secondCounts)).toBe(visible - unoccluded);
     small.destroy();
+
+    // regions of the least room (512 a region): each phase's laid out again in the frame, every instance written once
+    // over the two and the first's slots kept
+    for (const relayoutSlots of [undefined, 0]) {
+      const least = createPagedCuller(compute, graphics.resources, { regionRoomShare: 1e-6, relayoutSlots });
+      least.sync(store, { written: [], released: [], runs: [], extras: [], grown: false }, [2, 3, 1.5, 4]);
+      least.cull(view, pyramidOf(1));
+      const before = await readRegions(least, least.counts);
+      expect(least.cullSecond(pyramidOf(0))).toBe(true);
+      const after = await readRegions(least, least.counts);
+      const second = await readRegions(least, least.secondCounts);
+      expect(after.regions).toEqual(before.regions);
+      const slots = [...after.regions, ...second.regions].flat();
+      expect(new Set(slots).size).toBe(slots.length);
+      if (relayoutSlots === 0) expect(slots.length).toBeLessThan(visible);
+      else expect(slots.length).toBe(visible);
+      least.destroy();
+    }
+    // so too without levels, whatever the phases' shares: half the copies nearer than the pyramid's depth, or fewer
+    const one = new ParticlePageStore();
+    one.add(
+      1,
+      createList(20_000, () => 1, true),
+      0,
+      placement,
+    );
+    const shares: number[] = [];
+    // every copy in view
+    const above = Vec3.create(50, 50, 280);
+    const at = Vec3.create(50, 50, 45);
+    const flat = { ...createView(above, at, 1.2), levelCount: 0 };
+    const changes = { ...one.takeChanges(), grown: true };
+    const whole = createPagedCuller(compute, graphics.resources, FullRooms);
+    whole.sync(one, changes, [2]);
+    whole.cull(flat);
+    const all = (await readRegions(whole, whole.counts)).total;
+    expect(all).toBe(20_000);
+    whole.destroy();
+    for (const z of [195, 210, 225, 240, 255]) {
+      const least = createPagedCuller(compute, graphics.resources, { regionRoomShare: 1e-6 });
+      least.sync(one, changes, [2]);
+      least.cull(flat, pyramidOf((400 - z) / (z * 399), above, at, 1.2));
+      const before = await readRegions(least, least.counts);
+      expect(least.cullSecond(pyramidOf(0, above, at, 1.2))).toBe(true);
+      const second = await readRegions(least, least.secondCounts);
+      const slots = [...before.regions, ...second.regions].flat();
+      expect(new Set(slots).size).toBe(slots.length);
+      expect(slots.length).toBe(all);
+      shares.push(before.total / all);
+      least.destroy();
+    }
+    expect(shares.some((s) => s > 0.3 && s < 0.7)).toBe(true);
 
     // no second phase to follow (Hi-Z's two phases off, a stereo eye): the first's count read where it culled, the
     // bits grown, a cull again; then as with bits for all, its occluded left out
@@ -592,7 +816,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       const cullSlots = async () => {
         culler.cull(view);
         const ghostBase = culler.memberCount * view.levelCount;
-        expect(culler.regionCount).toBe(ghostBase + culler.memberCount);
+        expect(culler.regionCount).toBe(ghostBase + 2 * culler.memberCount);
         const { regions, poses } = await readRegions(culler, culler.counts);
         const levels = new Set<number>();
         const ghost = new Set<number>();
@@ -1286,10 +1510,10 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   }, 60_000);
 
-  it("draws a template's copies coarser while a frame needs more than its budget, finer again where it fits", async () => {
+  it("draws a template's far copies coarser while a frame needs more than its budget, a near one whole under any", async () => {
     const graphics = plugin.canvas3d!.graphics;
     const store = new ParticlePageStore();
-    // a template of 300 particles and its coarse level of 40, placed by three copies
+    // a template of 300 particles and its coarse levels of 40 and 8, placed by three copies
     store.add(
       -1,
       createList(300, (i) => (i < 150 ? 1 : 3), true),
@@ -1306,44 +1530,51 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       undefined,
       true,
     );
+    store.add(
+      -3,
+      createList(8, (i) => (i < 4 ? 1 : 3), true),
+      0,
+      placement,
+      undefined,
+      true,
+    );
     const center = Vec3.create(50, 50, 40);
     const poses = new Float32Array(3 * CopyPoseFloats);
+    // one copy filling the view (its spacing about 19 px: level 0), two far (about 1.5 px, about 3.3 Å a pixel allowing
+    // a halving: level 1)
     writeCopyPose(poses, 0, Vec3.create(0, 0, 0), Quat.identity(), center);
-    writeCopyPose(poses, 8, Vec3.create(200, 0, 0), Quat.identity(), center);
-    writeCopyPose(poses, 16, Vec3.create(0, 200, 0), Quat.identity(), center);
-    const of = { tops: Int32Array.of(5, 6, 7), poses, levels: 1, center, spacing: 5, radius: 100 };
+    writeCopyPose(poses, 8, Vec3.create(200, 0, -3000), Quat.identity(), center);
+    writeCopyPose(poses, 16, Vec3.create(0, 200, -3000), Quat.identity(), center);
+    const of = { tops: Int32Array.of(5, 6, 7), poses, levels: 2, center, spacing: 5, radius: 100 };
     store.setCopies(-1, { ...of, level: 0 });
     store.setCopies(-2, { ...of, level: 1 });
+    store.setCopies(-3, { ...of, level: 2 });
     const culler = createPagedCuller(graphics.compute!, graphics.resources, { ...FullRooms, wantsReadMs: 0 });
     culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
-    // near (the spacing about 17 px): every copy the template whole, its leaves written after a read of the wants
-    const wide = createView(Vec3.create(130, 130, 300), Vec3.create(130, 130, 0), 1.2);
-    const near = { ...wide, coarse: { scale: 1000, ortho: false, pixels: 4 } };
-    const version = culler.frameVersion;
-    culler.cull(near);
-    expect(await advancedPast(culler, version)).toBe(true);
-    culler.cull(near);
-    expect((await readRegions(culler, culler.counts)).total).toBe(3 * 300);
-    expect(culler.coarseBias).toBe(0);
+    const wide = createView(Vec3.create(130, 130, 300), Vec3.create(130, 130, 0), 1.2, 5000);
+    const view = { ...wide, coarse: { scale: 1000, ortho: false, pixels: 4 } };
     /** culled within `max` till its bias settles (a read back changing it culls again), its instances then */
     const settle = async (max: number) => {
       for (let i = 0; i < 2 * PagedMaxCoarseBias; ++i) {
         const v = culler.frameVersion;
-        culler.cull({ ...near, maxInstances: max });
+        culler.cull({ ...view, maxInstances: max });
         await readRegions(culler, culler.counts);
         if (!(await advancedIfAny(culler, v))) break;
       }
       return (await readRegions(culler, culler.counts)).total;
     };
-    // a budget of 500 (the leaves' 900 past it): a step coarser each read back (the coarse pixels doubled) till the
-    // copies draw their coarse level, kept there (its 120 times eight past the budget)
-    expect(await settle(500)).toBe(3 * 40);
+    // a budget of 50 from the first cull (begun at the most bias): the near copy whole, its leaves wanted and written
+    // under it; the far ones at their coarsest (the near one's 300 past the budget, kept there)
+    const version = culler.frameVersion;
+    culler.cull({ ...view, maxInstances: 50 });
+    expect(await advancedPast(culler, version)).toBe(true);
+    expect(await settle(50)).toBe(300 + 2 * 8);
     expect(culler.coarseBias).toBeGreaterThan(0);
-    expect(culler.frameNeed).toBe(3 * 40);
-    // a budget of 2,000: finer again (its 120 times eight within it) till the template whole, kept (900 times eight
-    // past it); none: no bias
-    expect(await settle(2000)).toBe(3 * 300);
-    expect(await settle(0)).toBe(3 * 300);
+    expect(culler.frameNeed).toBe(300 + 2 * 8);
+    // a budget of 5,000: finer again (its 316 times eight within it; the far copies at their own level 1, a level apart
+    // by the bias alone); none: no bias
+    expect(await settle(5000)).toBe(300 + 2 * 40);
+    expect(await settle(0)).toBe(300 + 2 * 40);
     expect(culler.coarseBias).toBe(0);
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
     culler.destroy();
@@ -1513,15 +1744,15 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
   it('splits a copy missing a few of its leaf pages in view: its leaves near, its sample beyond, none enlarged near', async () => {
     const graphics = plugin.canvas3d!.graphics;
     const store = new ParticlePageStore();
-    // a template of three pages apart along x (a page's particles 300 Å from the next's) and its coarse level of 40
-    // spread over the three alike
+    // a template of three pages apart along x (a page's particles 900 Å from the next's: the level spread's quarter
+    // either way, `LevelSpread`, kept off the split) and its coarse level of 40 spread over the three alike
     const template = createList(3 * 8192, () => 1, false);
     const xyz = template.coordinates as Float32Array;
-    for (let i = 0; i < template.count; ++i) xyz[i * 3] = Math.floor(i / 8192) * 300 + (i % 100);
+    for (let i = 0; i < template.count; ++i) xyz[i * 3] = Math.floor(i / 8192) * 900 + (i % 100);
     store.add(-1, { ...template, coordinates: GridPositions.fromFloat(xyz) }, 0, placement, undefined, true);
     const sample = createList(40, () => 1, false);
     const sampleXyz = sample.coordinates as Float32Array;
-    for (let i = 0; i < sample.count; ++i) sampleXyz[i * 3] = (i % 3) * 300 + ((i * 37) % 100);
+    for (let i = 0; i < sample.count; ++i) sampleXyz[i * 3] = (i % 3) * 900 + ((i * 37) % 100);
     store.add(-2, { ...sample, coordinates: GridPositions.fromFloat(sampleXyz) }, 0, placement, undefined, true);
     const center = Vec3.create(350, 50, 45);
     const poses = new Float32Array(CopyPoseFloats);
@@ -1533,12 +1764,13 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     const levelPage = store.getBlock(-2)!.pages[0];
     const culler = createPagedCuller(graphics.compute!, graphics.resources, { ...FullRooms, wantsReadMs: 0 });
     culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
-    // looking along x from 100 Å before the first page (a page's depths 100 to 200, 400 to 500, 700 to 800); the
-    // template's spacing of 5 at 4 px from a depth of 600 (480 px a unit at 1): the copy at level 0 (its center at
-    // 450), its first two pages near, the third's beyond; `far` the far plane
+    // looking along x from 100 Å before the first page (a page's depths 100 to 200, 1,000 to 1,100, 1,900 to 2,000);
+    // the template's first coarse level, a spacing of 10, allowed as 4 px from a depth of 1,400 (2.5 Å a pixel:
+    // `splitScale` px a unit at 1): the copy at level 0 (its center at 450), its first two pages near, the third's
+    // beyond, whatever their spread; `far` the far plane
     const at = (far: number) => ({
       ...createView(Vec3.create(-100, 50, 45), Vec3.create(350, 50, 45), 0.6, far),
-      coarse: { scale: 480, ortho: false, pixels: 4 },
+      coarse: { scale: splitScale, ortho: false, pixels: 4 },
     });
     /** the store pages drawn, and the x of the coarse level's poses drawn */
     const drawn = async () => {
@@ -1563,23 +1795,106 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       return drawn();
     };
     // the first two pages in view (the third past the far plane, its padded sphere too): written, drawn whole
-    const first = await settle(at(560));
+    const first = await settle(at(1500));
     expect([...first.pages.keys()].sort()).toEqual([pages[0], pages[1]].sort());
     expect(culler.deferredPages).toBe(1);
     // the third in view, not written (one missing of three): split, not held coarse whole; the two pages' leaves all
-    // drawn (near), of the sample its particles beyond 600 alone (the third page's: x from 600), none near enlarged
-    culler.cull(at(1000));
+    // drawn (near), of the sample its particles beyond 1,400 alone (the third page's: x from 1,800), none near enlarged
+    culler.cull(at(2500));
     const split = await drawn();
     expect(split.pages.get(pages[0])).toBe(8192);
     expect(split.pages.get(pages[1])).toBe(8192);
     expect(split.pages.has(pages[2])).toBe(false);
     const beyond = Array.from({ length: 40 }, (_, i) => i).filter((i) => i % 3 === 2).length;
     expect(split.sampleX.length).toBe(beyond);
-    for (const x of split.sampleX) expect(x).toBeGreaterThanOrEqual(600);
+    for (const x of split.sampleX) expect(x).toBeGreaterThanOrEqual(1800);
     // the third written: the leaves alone
-    const all = await settle(at(1000));
+    const all = await settle(at(2500));
     expect([...all.pages.keys()].sort()).toEqual([...pages].sort());
     expect(culler.deferredPages).toBe(0);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    culler.destroy();
+  }, 120_000);
+
+  it("splits a copy across its leaves at one distance, the copy's spread factor's: a leaf drawn near or its sample beyond", async () => {
+    const graphics = plugin.canvas3d!.graphics;
+    const store = new ParticlePageStore();
+    // as above, the second page's leaves along x from 1,000 to 2,024 Å (an eighth of an Å apart), across the split
+    // under any spread; the third's from 2,200; the coarse level's 40 from 1,000 to 1,975, 25 Å apart
+    const template = createList(3 * 8192, () => 1, false);
+    const xyz = template.coordinates as Float32Array;
+    const xOf = (i: number) => [i % 100, 1000 + (i % 8192) / 8, 2200 + (i % 100)][Math.floor(i / 8192)];
+    for (let i = 0; i < template.count; ++i) xyz[i * 3] = xOf(i);
+    const leafGrid = GridPositions.fromFloat(xyz);
+    store.add(-1, { ...template, coordinates: leafGrid }, 0, placement, undefined, true);
+    const sample = createList(40, () => 1, false);
+    const sampleXyz = sample.coordinates as Float32Array;
+    for (let i = 0; i < sample.count; ++i) sampleXyz[i * 3] = 1000 + i * 25;
+    const sampleGrid = GridPositions.fromFloat(sampleXyz);
+    store.add(-2, { ...sample, coordinates: sampleGrid }, 0, placement, undefined, true);
+    const center = Vec3.create(350, 50, 45);
+    const poses = new Float32Array(CopyPoseFloats);
+    writeCopyPose(poses, 0, Vec3.create(350, 50, 45), Quat.identity(), center);
+    const of = { tops: Int32Array.of(5), poses, levels: 1, center, spacing: 5, radius: 2000 };
+    store.setCopies(-1, { ...of, level: 0 });
+    store.setCopies(-2, { ...of, level: 1 });
+    const pages = store.getBlock(-1)!.pages;
+    const levelPage = store.getBlock(-2)!.pages[0];
+    const culler = createPagedCuller(graphics.compute!, graphics.resources, { ...FullRooms, wantsReadMs: 0 });
+    culler.sync(store, store.takeChanges(), [2, 3, 1.5, 4]);
+    // the split at a depth of 1,400 over the copy's factor (1,120 to 1,867), within the second page's 1,100 to 2,124
+    const at = (far: number) => ({
+      ...createView(Vec3.create(-100, 50, 45), Vec3.create(350, 50, 45), 0.6, far),
+      coarse: { scale: splitScale, ortho: false, pixels: 4 },
+    });
+    /** the second page's leaves drawn and the coarse level's particles drawn, by their index in their page */
+    const drawn = async () => {
+      const { regions, poses: p } = await readRegions(culler, culler.counts);
+      const leaves: number[] = [];
+      const samples: number[] = [];
+      for (const slots of regions) {
+        for (const k of slots) {
+          const word = p[k * PagedPoseWords + 6];
+          const page = word >> StorePageBits;
+          const index = word & (StorePageSize - 1);
+          if (page === pages[1]) leaves.push(index);
+          if (page === levelPage) samples.push(index);
+        }
+      }
+      return { leaves, samples };
+    };
+    // the first two pages written (the third past the far plane), then the third in view, not written: split
+    const v = culler.frameVersion;
+    culler.cull(at(2000));
+    await readRegions(culler, culler.counts);
+    if (await advancedIfAny(culler, v)) culler.cull(at(2000));
+    await readRegions(culler, culler.counts);
+    culler.cull(at(2500));
+    const drawnNow = await drawn();
+    const drawnLeaves = new Set(drawnNow.leaves);
+    const drawnSamples = new Set(drawnNow.samples);
+    // each leaf drawn once at most, the split within the page
+    expect(drawnLeaves.size).toBe(drawnNow.leaves.length);
+    expect(drawnLeaves.size).toBeGreaterThan(0);
+    expect(drawnLeaves.size).toBeLessThan(8192);
+    // their x as stored (on the grid)
+    const xIn = (grid: GridPositions, first: number, count: number, drawn: Set<number>, wanted: boolean) => {
+      const out: number[] = [];
+      const p = Vec3();
+      for (let j = 0; j < count; ++j) if (drawn.has(j) === wanted) out.push(GridPositions.get(grid, first + j, p)[0]);
+      return out;
+    };
+    const leaves = xIn(leafGrid, 8192, 8192, drawnLeaves, true);
+    const notLeaves = xIn(leafGrid, 8192, 8192, drawnLeaves, false);
+    const samples = xIn(sampleGrid, 0, 40, drawnSamples, true);
+    const notSamples = xIn(sampleGrid, 0, 40, drawnSamples, false);
+    const max = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), -Infinity);
+    const min = (xs: number[]) => xs.reduce((a, b) => Math.min(a, b), Infinity);
+    // one distance splits both: the leaves drawn nearer than those not, nearer than the sample drawn; the sample not
+    // drawn nearer than the leaves not drawn (by their own factors, a leaf beyond with its sample near: drawn by none)
+    expect(max(leaves)).toBeLessThan(min(notLeaves));
+    expect(max(leaves)).toBeLessThan(min(samples));
+    expect(max(notSamples)).toBeLessThan(min(notLeaves));
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
     culler.destroy();
   }, 120_000);
@@ -1662,52 +1977,61 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
     culler.sync(store, changes, reaches);
     const full = createPagedCuller(compute, graphics.resources, FullRooms);
     full.sync(store, changes, reaches);
-    // every particle in view, about half at each level, all of them the ghost's (no clip objects): three regions
+    // every particle in view, about half at each level, all of them the ghost's (no clip objects), in two regions by
+    // whether at the last level: four regions
     const view = { ...createView(Vec3.create(50, 50, 280), Vec3.create(50, 50, 45), 1.2), ghost: true };
     full.cull(view);
     const expected = await readRegions(full, full.counts);
-    expect(expected.regions.length).toBe(3);
-    expect(expected.regions[2].length).toBe(20_000);
+    expect(expected.regions.length).toBe(4);
+    const sorted = (r: number) => [...expected.regions[r]].sort((a, b) => a - b);
+    expect(sorted(2)).toEqual(sorted(0));
+    expect(sorted(3)).toEqual(sorted(1));
     expect(expected.total).toBe(40_000);
     // a region's first room: a sixteenth of its member's 20,000 instances, at least `PagedRegionMinRoom`
     const room = Math.max(PagedRegionMinRoom, Math.ceil(20_000 * PagedRegionRoomShare));
     expect(expected.regions.every((r) => r.length > room)).toBe(true);
-    // the first rooms within a budget in all: the shares scaled down (a half a region: 30,000, within 15,000 a
+    // the first rooms within a budget in all: the shares scaled down (a half a region: 40,000, within 20,000 a
     // quarter, each at least `PagedRegionMinRoom`)
     const budgeted = createPagedCuller(compute, graphics.resources, {
       regionRoomShare: 1 / 2,
-      regionInitialSlots: 15_000,
+      regionInitialSlots: 20_000,
     });
     budgeted.sync(store, changes, reaches);
     budgeted.cull({ ...view, pyramidToCome: true });
-    expect(Array.from(budgeted.regionRooms)).toEqual([5000, 5000, 5000]);
+    expect(Array.from(budgeted.regionRooms)).toEqual([5000, 5000, 5000, 5000]);
     budgeted.destroy();
     const advanced = (v: number) => advancedPast(culler, v);
-    // a sixteenth of the member's instances (at least `PagedRegionMinRoom`) a region at first: those past them not
-    // written, their counts read back, a cull again; not grown where a pyramid is to come, grown where none is
+    // without slots past the rooms: a region's instances past its room not written, their count still taken
+    const bare = createPagedCuller(compute, graphics.resources, { relayoutSlots: 0 });
+    bare.sync(store, changes, reaches);
+    bare.cull({ ...view, pyramidToCome: true });
+    expect(bare.indexRoom).toBe(4 * room);
+    const cut = await readRegions(bare, bare.counts);
+    expect(Array.from(cut.counts)).toEqual(expected.regions.map((r) => r.length));
+    expect(cut.total).toBe(4 * room);
+    for (let r = 0; r < 4; ++r) {
+      const all = new Set(expected.regions[r]);
+      expect(cut.regions[r].every((s) => all.has(s))).toBe(true);
+    }
+    bare.destroy();
+    // a sixteenth of the member's instances (at least `PagedRegionMinRoom`) a region at first: the regions laid out
+    // again in the frame, all their instances written; their counts read back, a cull again; the rooms not grown where
+    // a pyramid is to come, grown where none is
     culler.cull({ ...view, pyramidToCome: true });
-    expect(Array.from(culler.regionRooms)).toEqual([room, room, room]);
-    expect(culler.indexRoom).toBe(3 * room);
+    expect(Array.from(culler.regionRooms)).toEqual([room, room, room, room]);
     const first = await readRegions(culler, culler.counts);
     expect(Array.from(first.counts)).toEqual(expected.regions.map((r) => r.length));
-    expect(first.total).toBe(3 * room);
-    // what was written the instances of the full regions'
-    for (let r = 0; r < 3; ++r) {
-      const all = new Set(expected.regions[r]);
-      expect(first.regions[r].every((s) => all.has(s))).toBe(true);
-    }
+    for (let r = 0; r < 4; ++r) expect([...first.regions[r]].sort((a, b) => a - b)).toEqual(sorted(r));
     expect(await advanced(0)).toBe(true);
     culler.cull({ ...view, pyramidToCome: true });
-    expect(Array.from(culler.regionRooms)).toEqual([room, room, room]);
+    expect(Array.from(culler.regionRooms)).toEqual([room, room, room, room]);
     expect(await advanced(1)).toBe(true);
     culler.cull(view);
     expect(await advanced(2)).toBe(true);
     culler.cull(view);
     const grown = await readRegions(culler, culler.counts);
     expect(grown.total).toBe(40_000);
-    // the ghost's grown to its member's every instance
-    expect(culler.regionRooms[2]).toBe(20_000);
-    for (let r = 0; r < 3; ++r) {
+    for (let r = 0; r < 4; ++r) {
       expect(culler.regionRooms[r]).toBe(Math.min(20_000, Math.max(room, Math.ceil(expected.regions[r].length * 1.5))));
       expect([...grown.regions[r]].sort((a, b) => a - b)).toEqual([...expected.regions[r]].sort((a, b) => a - b));
     }

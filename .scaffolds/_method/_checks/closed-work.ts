@@ -22,8 +22,8 @@ const { root: ROOT, instance: INSTANCE, flags } = methodArgs({ flags: ["--self-c
 const WORK = `${INSTANCE}/execution`;
 const STATE_WORDS = 600;
 
-/** The decision line: who, when, and one of the three outcomes. */
-const DECISION = /^\**Decided by the author\**, \d{4}-\d{2}-\d{2}: (?:merged|merged in part|not merged):/m;
+/** The decision line: who, when where given (a date is optional), and one of the three outcomes. */
+const DECISION = /^\**Decided by the author\**(?:, \d{4}-\d{2}-\d{2})?: (?:merged|merged in part|not merged):/m;
 /** An unticked gate: `- [ ] GATE…`, bold or not (a lane named `GATE1-APPLY` is a lane, not a gate). */
 const OPEN_GATE = /^\s*- \[ \]\s*\**GATE(?:\b(?!-)|:)/;
 /** A ticked checklist line. */

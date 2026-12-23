@@ -9,7 +9,8 @@ import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import type { Plane3D } from '@molstar/core/math/geometry/primitives/plane3d';
 import type { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
-import type { LodView } from './renderable.js';
+import { getLevelSpread, type LodView } from './renderable.js';
+import { getLodLevelsBase, getSpacingHalvings } from './lod-pixels.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { AffineRowsItemSize } from './affine-rows.js';
@@ -61,7 +62,7 @@ export interface ExpansionCopies {
   readonly centers: Float32Array;
   /**
    * its template's particles' spacing (the cube root of its sphere's volume a particle) and coarse levels: a copy draws
-   * a level coarser each halving of the spacing's pixels below `ExpansionCoarsePixels` (none without levels)
+   * a level coarser each halving of the spacing its distance allows (`getCopyBuckets`; none without levels)
    */
   readonly spacing: number;
   readonly levelCount: number;
@@ -77,8 +78,8 @@ export interface ExpansionCopies {
   /**
    * those in the view last asked for (`getCopyBuckets`) by coarse level: `order[offsets[j]]` to `order[offsets[j + 1]]`
    * at level `j`, by their centers' distance from the camera's plane (`distances` theirs, ascending in a level);
-   * `levels` each one's (255: out of the view); the view's version (`LodView.version`; -1: none) and the transform
-   * moving the copies (`moved` false: none)
+   * `levels` each one's (255: out of the view); the view's version (`LodView.version`; -1: none), the base (Å a pixel
+   * under which a copy is whole) and the transform moving the copies (`moved` false: none)
    */
   readonly buckets: {
     levels: Uint8Array;
@@ -86,6 +87,7 @@ export interface ExpansionCopies {
     distances: Float32Array;
     offsets: Int32Array;
     version: number;
+    base: number;
     moved: boolean;
     readonly transform: Mat4;
   };
@@ -117,8 +119,8 @@ export interface InstanceExpansion {
 }
 
 /**
- * a template's spacing in CSS pixels below which a copy draws it at a coarse level, a level coarser each halving (the
- * page store's `PagedCoarsePixels`)
+ * the pixels a template's coarse level may be off by where it is drawn, its spacing, a level coarser each halving, each
+ * from its own distance (the page store's `PagedCoarsePixels`)
  */
 export const ExpansionCoarsePixels = 4;
 
@@ -157,6 +159,7 @@ export function createExpansionCopies(
     distances: new Float32Array(count),
     offsets: new Int32Array(levelCount + 2),
     version: -1,
+    base: 0,
     moved: false,
     transform: Mat4(),
   };
@@ -179,10 +182,12 @@ export function createExpansionCopies(
 
 /**
  * The copies of `copies` in a view by the coarse level each draws its template at (`ExpansionCopies.buckets`): those
- * whose objects' instances reach into `frustum` (`ExpansionCopies.reach`), by level (`ExpansionCoarsePixels`: its spacing's pixels at its
- * center's distance from `cameraPlane`, `lod`'s scale; orthographic everywhere the same); `transform` moving them
- * (none: identity). Kept for the view's version (`LodView.version`; not where 0) and the transform: a moved
- * representation's objects (a template's alike) the same buckets, not each its own
+ * whose objects' instances reach into `frustum` (`ExpansionCopies.reach`), by level (`getSpacingHalvings`: its spacing
+ * as `ExpansionCoarsePixels` pixels from its own distance, none under `base`, at its center's distance from
+ * `cameraPlane`, `lod`'s scale; orthographic everywhere the same; the distance spread by the copy's placement where
+ * `lod` spreads, `LevelSpread`); `transform` moving them (none: identity). Kept for the view's version
+ * (`LodView.version`; not where 0), the base and the transform: a moved representation's objects (a template's alike)
+ * the same buckets, not each its own
  */
 export function getCopyBuckets(
   copies: ExpansionCopies,
@@ -190,10 +195,14 @@ export function getCopyBuckets(
   frustum: Frustum3D,
   lod: LodView,
   transform?: Mat4,
+  base = getLodLevelsBase(undefined),
 ) {
   const { buckets, levelCount, count, centers, spacing } = copies;
-  if (lod.version !== 0 && buckets.version === lod.version && isSameMove(buckets, transform)) return buckets;
+  if (lod.version !== 0 && buckets.version === lod.version && buckets.base === base && isSameMove(buckets, transform)) {
+    return buckets;
+  }
   buckets.version = lod.version;
+  buckets.base = base;
   buckets.moved = !!transform;
   if (transform) Mat4.copy(buckets.transform, transform);
   const ortho = !(lod.depthScale > 0);
@@ -217,11 +226,11 @@ export function getCopyBuckets(
     byCopy[i] = distance;
     let level = 0;
     if (levelCount > 0 && scale > 0) {
-      const d = ortho ? 1 : Math.max(distance, 1e-3);
-      const px = (spacing * scale) / d;
-      if (px < ExpansionCoarsePixels) {
-        level = Math.min(levelCount, Math.floor(Math.log2(ExpansionCoarsePixels / Math.max(px, 1e-9))));
-      }
+      // spread by the copy's placement (its pose's translation, `getLevelSpread`), as the page store's copies
+      const p = copies.poses;
+      const f = lod.spread ? getLevelSpread(p[i * 12 + 3], p[i * 12 + 7], p[i * 12 + 11]) : 1;
+      const d = (ortho ? 1 : Math.max(distance, 1e-3)) * f;
+      level = getSpacingHalvings(spacing, d / scale, ExpansionCoarsePixels, base, levelCount);
     }
     levels[i] = level;
     offsets[level + 1] += 1;

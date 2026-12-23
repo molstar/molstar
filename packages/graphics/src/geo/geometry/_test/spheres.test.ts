@@ -72,20 +72,22 @@ describe('Spheres', () => {
     const spheres = line(25);
     const levelsOf = () => spheres.shaderData.lodLevels.ref.value as unknown as number[][];
     spheres.shaderData.update({ lodPixelSize: 3, sizeFactor: 1 });
-    // finest first: every item, items 0, 10, 20 (stride 10), item 0 (strides 100, 1000); 6 vertices each
-    expect(levelsOf().map((l) => l[2])).toEqual([150, 18, 6, 6]);
-    expect(levelsOf().map((l) => l[4])).toEqual([1, 10, 100, 1000]);
-    // at size factor 0.5: every 2nd item at the finest (13 of 25), item 0 at the others
+    // finest first: every item, items 0, 7, 14, 21 (stride 7), item 0 (strides 49, 343); 6 vertices each
+    expect(levelsOf().map((l) => l[2])).toEqual([150, 24, 6, 6]);
+    expect(levelsOf().map((l) => l[4])).toEqual([1, 7, 49, 343]);
+    // at size factor 0.5 every item at the finest (the size factor's look at the nearest view), the coarser ones by the
+    // compact layout's spacing on screen (`getDimensionStrides`, d 3): item 0
     spheres.shaderData.update({ lodPixelSize: 3, sizeFactor: 0.5 });
-    expect(levelsOf().map((l) => l[2])).toEqual([78, 6, 6, 6]);
-    expect(levelsOf().map((l) => l[4])).toEqual([2, 80, 640, 5120]);
+    expect(levelsOf().map((l) => l[2])).toEqual([150, 6, 6, 6]);
+    expect(levelsOf().map((l) => l[4])).toEqual([1, 56, 392, 2744]);
   });
 
   it('nest the strides: a coarser one rounded to a multiple of the finer', () => {
     expect(getNestedStrides(levels(2, 3), 1)).toEqual([2, 4]);
     expect(getNestedStrides(levels(1, 40, 150, 300), 1)).toEqual([1, 40, 160, 320]);
-    // the size factor's adjustment nested too (1, 10, 100, 1000 at 1.2: 6, 61, 657 -> 6, 60, 660)
-    const chain = getLodPixelLevels(3);
+    // the size factor's adjustment nested too (the chain's own scale biases, 1, 10, 100, 1000 at 1.2: 6, 61, 657 -> 6,
+    // 60, 660)
+    const chain = getLodPixelLevels(3, { strideStep: 10, overcover: 1 });
     expect(getNestedStrides(chain, 1.2)).toEqual([1, 6, 60, 660]);
     expect(getNestedStrides(chain, 1)).toEqual([1, 10, 100, 1000]);
     expect(getNestedStrides(chain, 0.5)).toEqual([2, 80, 640, 5120]);
@@ -133,9 +135,9 @@ describe('Points', () => {
     const values = Points.Utils.createValuesSimple(points, props, ColorNames.orange, 1);
     // the points in their order
     expect(groupsOfPoints()).toEqual(Array.from(groups));
-    // vertex counts of the levels, finest first: every point, 3 of stride 10, point 0 of strides 100 and 1000
-    expect((values.lodLevels.ref.value as unknown as number[][]).map((l) => l[2])).toEqual([150, 18, 6, 6]);
-    expect((values.lodLevels.ref.value as unknown as number[][]).map((l) => l[4])).toEqual([1, 10, 100, 1000]);
+    // vertex counts of the levels, finest first: every point, 4 of stride 7, point 0 of strides 49 and 343
+    expect((values.lodLevels.ref.value as unknown as number[][]).map((l) => l[2])).toEqual([150, 24, 6, 6]);
+    expect((values.lodLevels.ref.value as unknown as number[][]).map((l) => l[4])).toEqual([1, 7, 49, 343]);
 
     Points.Utils.updateValues(values, { ...props, lodPixelSize: 0 });
     expect(groupsOfPoints()).toEqual(Array.from(groups));
