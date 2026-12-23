@@ -53,4 +53,29 @@ describe('longPress', () => {
     vi.advanceTimersByTime(600);
     expect(onPress).not.toHaveBeenCalled();
   });
+
+  it('a press whose click never came takes no later one: a key’s, or one long after the release', () => {
+    vi.useFakeTimers();
+    const el = document.createElement('div');
+    const off = longPress(el, { onPress: () => {} });
+    const click = () => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const held = () => {
+      el.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+      vi.advanceTimersByTime(500);
+      el.dispatchEvent(pointer('pointerup', { x: 0, y: 0 }));
+    };
+    held();
+    expect(click()).toBe(true);
+    held();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(click()).toBe(false);
+    held();
+    vi.advanceTimersByTime(400);
+    expect(click()).toBe(false);
+    off();
+  });
 });

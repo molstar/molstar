@@ -15,9 +15,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRoot, flush, render } from '../../../dom/index.js';
+import { createRoot, dragBegan, flush, render } from '../../../dom/index.js';
 import { cutWords } from '../../../styles/cut.js';
 import { CutLine, CutText } from '../../cut-text/cut-text.js';
+import { reorderRows } from '../../reorder/drag-to-reorder.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { hover as moveOnto } from '../../../testing/gestures.js';
@@ -535,6 +536,65 @@ describe('the whole text by the keyboard and by touch', () => {
     expect(shown()).toBeUndefined();
     words.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('one hold, one tip: the inner of two layers answers', () => {
+    const b = button();
+    const inner = b.parentElement!;
+    disposers.push(
+      createRoot((dispose) => {
+        const off = installTooltips(inner);
+        return () => {
+          off();
+          dispose();
+        };
+      }),
+    );
+    press(b.querySelector('[data-words]')!, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    const open = [...root.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((t) => !t.hidden);
+    expect(open.map((t) => t.parentElement)).toEqual([inner]);
+  });
+
+  it('a drag that lifts under the finger: no tip after it, and one shown goes; the next press asks again', () => {
+    const words = button().querySelector('[data-words]')!;
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(350);
+    dragBegan(document);
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBeUndefined();
+    press(words, 'pointerup');
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBe('Chain A of the long one');
+    dragBegan(document);
+    expect(shown()).toBeUndefined();
+  });
+
+  it('a row lifted by the reorder’s hold shows no tip', () => {
+    const host = mount(() => (
+      <div>
+        <div data-id="a">
+          <CutText text="Chain A of the long one" />
+        </div>
+        <div data-id="b">B</div>
+      </div>
+    ));
+    const list = host.firstElementChild as HTMLElement;
+    list.setPointerCapture = () => {};
+    disposers.push(
+      createRoot((dispose) => {
+        reorderRows(list, '[data-id]', () => {});
+        return dispose;
+      }),
+    );
+    const words = list.querySelector('[data-words]')!;
+    box(words, 200, 80);
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    expect(list.querySelector('[data-dragging]')).not.toBeNull();
+    expect(shown()).toBeUndefined();
+    press(words, 'pointerup');
   });
 
   it('a description dropped whole is said too: by the pointer on the name, the focus and a held press', () => {

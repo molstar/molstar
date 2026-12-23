@@ -5,6 +5,7 @@
  */
 
 import { requireScope } from './scope.js';
+import { on } from './scoped.js';
 
 // Escape while something is dragged (dom §6): the drag's alone, whatever is open around it.
 
@@ -45,6 +46,18 @@ function attach(doc: Document): Drags {
   return drags;
 }
 
+const Began = 'msui-drag-began';
+
+/** Says that a drag began in `doc` (dom §6), to whatever a press under way would else show (a tip). */
+export function dragBegan(doc: Document): void {
+  doc.dispatchEvent(new Event(Began));
+}
+
+/** Hears every drag that begins in `doc`, for the current scope's life; returns its removal. */
+export function onDragBegan(doc: Document, fn: () => void): () => void {
+  return on(doc, Began, fn);
+}
+
 /** What a gesture tells of its drag (`dragEscape`). */
 export interface DragEscape {
   /** A drag begins: Escape calls `cancel`, until `release`. */
@@ -81,6 +94,7 @@ export function dragEscape(doc: Document): DragEscape {
       release();
       mine = () => cancel();
       of.cancels.push(mine);
+      dragBegan(doc);
     },
     release,
   };

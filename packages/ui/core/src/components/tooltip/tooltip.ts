@@ -4,7 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createRoot, eventTarget, longPress, observeResize, on, onCleanup, restartable } from '../../dom/index.js';
+import {
+  createRoot,
+  eventTarget,
+  longPress,
+  observeResize,
+  on,
+  onCleanup,
+  onDragBegan,
+  restartable,
+} from '../../dom/index.js';
 import { float } from '../popover/float.js';
 import type { FloatSide } from '../popover/place.js';
 import { inputRest } from '../../input/rest.js';
@@ -23,6 +32,16 @@ const GroupGraceMs = 300;
 const answered = new WeakSet<Event>();
 const answer = (e: Event) => !answered.has(e) && (answered.add(e), true);
 
+/** The roots with a layer: what is held in an inner one is that one's. */
+const layers = new Set<Element>();
+
+/** The nearest layer's root around `at`, out of shadow roots too. */
+function layerOf(at: Element): Element | undefined {
+  for (let n: Node | null = at; n; n = n.parentNode ?? (n as Partial<ShadowRoot>).host ?? null)
+    if (layers.has(n as Element)) return n as Element;
+  return undefined;
+}
+
 /** A finger held this long shows a cut text whole: past a held press's menu (context-menu §3), which goes first. */
 const HoldMs = 600;
 
@@ -36,6 +55,9 @@ const Anchors = '[data-tip], [data-tip-overflow], [data-tip-row]';
 /** The containers that are a tooltip group without `data-tip-group`: composite widgets and lists' rows. */
 const ImplicitGroups =
   '[role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="tablist"], [role="grid"], [role="list"], ul, ol';
+
+/** Lists of things one under another: a tip under one covers the next. */
+const Lists = '[role="menu"], [role="listbox"], [role="tree"], [role="grid"], [role="list"], ul, ol';
 
 /**
  * The tooltip group of an anchor: its nearest ancestor with `data-tip-group` (`none` opts out: no group), else an
@@ -52,7 +74,7 @@ function groupOf(el: HTMLElement): Element | undefined {
  * other side where there is no room), on hover or keyboard focus (never for an element in an `inert` part: hidden UI takes no pointer). One element is reused,
  * tied to its anchor while it shows (popover §1); buttons keep their `aria-label` for assistive technology (no native `title` as well).
  * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
- * long label, faded at its end), whole: wrapped as every tip (a title too: wrapped at the tip's width, never cut); never over a native `title` the
+ * long label), whole: wrapped as every tip (a title too: wrapped at the tip's width, never cut); never over a native `title` the
  * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside
  * a `data-tip`: a toolbar button's caption) are said whole with its title only while cut, never a word twice
  * (`titleWithCut`: the title alone when it says them, else the words, " · ", the title when it adds to them).
@@ -69,7 +91,8 @@ function groupOf(el: HTMLElement): Element | undefined {
  * The keyboard and a finger ask the thing, not the text: a focused control or row with text cut inside it
  * (`data-tip-overflow` in it) says that text, and so does a press held on it (`HoldMs`), which then clicks nothing;
  * a held press on text that is whole, or that opened a menu, shows none. A tip a finger brought stays until the next press,
- * key or scroll.
+ * key or scroll. It stands over its anchor, clear of the finger. A focused one of a list (its own text, no title) has it
+ * beside the list, as a row has its card. A drag that begins takes the tip, and none comes until its release.
  * What comes under a resting pointer has no tip until the pointer moves, and a text field none unless Tab came to it (the
  * program's focus is not a question: input §1).
  * A layer inside another (on an element in the other's root) answers the pointer and the focus in it; the outer one
@@ -84,6 +107,7 @@ export function installTooltips(root: HTMLElement): () => void {
   tip.setAttribute('popover', 'manual');
   tip.hidden = true;
   root.append(tip);
+  layers.add(root);
   // while it shows: tied to its anchor (popover §1), in the top layer
   let letGo: (() => void) | undefined;
   const conceal = () => {
@@ -101,6 +125,7 @@ export function installTooltips(root: HTMLElement): () => void {
   let byPointer = false;
   // What a finger held brought (it stays as the finger leaves), and whether the text cut inside the anchor is its own.
   let byHold = false;
+  let dragging = false;
   let whole = false;
   // The group of the last tip shown, and when it hid (0 while shown): the next anchor of that group shows at once while
   // one is shown or within `GroupGraceMs` of it hiding.
@@ -142,14 +167,23 @@ export function installTooltips(root: HTMLElement): () => void {
     tip.hidden = false;
     letGo?.();
     // a row's card: outside the panel the row is in, on the side it asks for if there is room, else the roomier
-    const panel = row
-      ? (el.closest<HTMLElement>('[data-tip-edge]') ?? el.closest<HTMLElement>('[role="tabpanel"]'))
-      : null;
+    // (so one of a list asked by the keyboard; a finger's is over it, wherever it is)
+    const list = row || (!byPointer && title === undefined) ? el.closest<HTMLElement>(Lists) : null;
+    const panel =
+      !byHold && (row || list)
+        ? (el.closest<HTMLElement>(row ? '[data-tip-edge]' : '[data-tip-edge], [popover]') ??
+          el.closest<HTMLElement>('[role="tabpanel"]') ??
+          (row ? null : list))
+        : null;
     createRoot((dispose) => {
       letGo = dispose;
       const floating = float(tip, {
         anchor: el,
-        side: row ? rowSide(panel ?? el, panel?.dataset.tipEdge) : Sides[el.dataset.tipSide ?? 'bottom'],
+        side: byHold
+          ? 'above'
+          : panel || row
+            ? rowSide(panel ?? el, panel?.dataset.tipEdge)
+            : Sides[el.dataset.tipSide ?? 'bottom'],
         align: 'center',
         gap: TipGap,
         ...(panel ? { beside: panel } : {}),
@@ -191,11 +225,13 @@ export function installTooltips(root: HTMLElement): () => void {
     watch?.observe(el);
   };
 
-  const show = (el: HTMLElement, immediate: boolean, pointer: boolean) => {
+  const show = (el: HTMLElement, immediate: boolean, by: 'pointer' | 'focus' | 'hold') => {
+    if (dragging) return;
+    const pointer = by === 'pointer';
     timer.cancel();
     pending = undefined;
     byPointer = pointer;
-    byHold = false;
+    byHold = by === 'hold';
     whole = !pointer;
     // Its own text, only when cut off (by more than rounding: scrollWidth rounds a fractional width up, clientWidth
     // down, so text that fits can read 1 px over), and never over a title it has (the browser's own tip).
@@ -244,7 +280,7 @@ export function installTooltips(root: HTMLElement): () => void {
       // came under a resting pointer (input §1): what was here is gone or covered, whether or not this one's tip comes
       if (!rest.moved) hide();
       // warm by where the pointer was before this move (entering the group from outside is not staying in it)
-      rest.over(el, () => show(el, handsOff(el), true));
+      rest.over(el, () => show(el, handsOff(el), 'pointer'));
     } finally {
       inGroup = !!shownGroup && shownGroup.contains(e.target as Node);
     }
@@ -262,17 +298,18 @@ export function installTooltips(root: HTMLElement): () => void {
     if (!el?.matches(':focus-visible')) return;
     // a text field always matches it, whoever put the focus there
     if (editsText(eventTarget(e)) && rest.lastKey !== 'Tab') return;
-    show(el, true, false);
+    show(el, true, 'focus');
   };
 
   const onHold = (_: unknown, at: Element) => {
+    if (layerOf(at) !== root) return false;
     // the text under the finger, else what is cut in the control it is on
     const anchor = at.closest<HTMLElement>(Anchors);
     const el = [anchor, at.closest<HTMLElement>(Controls)].find((x) => x && (cutOff(x) || cutWords(x, true)));
     // a menu this press opened covers it, or it is under one
     const menu = (root.getRootNode() as ParentNode).querySelector('[role="menu"]');
     if (!el || el.closest('[inert]') || (menu && !el.closest('[role="menu"]'))) return false;
-    show(el, true, false);
+    show(el, true, 'hold');
     byHold = !tip.hidden;
     return byHold ? undefined : false;
   };
@@ -293,11 +330,19 @@ export function installTooltips(root: HTMLElement): () => void {
     on(root, 'pointerdown', hide),
     on(window, 'keydown', hide),
     on(window, 'scroll', hide, { capture: true }),
+    onDragBegan(root.ownerDocument, () => {
+      dragging = true;
+      hide();
+    }),
+    on(window, 'pointerup', () => (dragging = false), { capture: true }),
+    on(window, 'pointercancel', () => (dragging = false), { capture: true }),
+    on(window, 'pointerdown', () => (dragging = false), { capture: true }),
     longPress(root, { ms: HoldMs, onPress: onHold }),
   ];
   // one end: the uninstall, or the scope it was made in (its listeners went with that, and the element stayed)
   const end = () => {
     hide();
+    layers.delete(root);
     tip.remove();
     watch?.disconnect();
     for (const off of offs) off();
