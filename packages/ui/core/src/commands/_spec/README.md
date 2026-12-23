@@ -27,7 +27,7 @@ that draws it is §5.
 | `keymap.ts`           | the keymap's layers, the per-key index (§6)                                                 |
 | `contexts.ts`         | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
 | `escape.ts`           | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
-| `items.ts`            | `commandItem`, `commandItems` (§7)                                                          |
+| `actions.ts`          | `actionOf`, `followAction`: the actions that name a command (§7)                            |
 | `keys-model.ts`       | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
 | `help-view.tsx`       | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
 
@@ -46,10 +46,11 @@ that draws it is §5.
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `repeats?` (§6.1), `scope?`,
 `when?(ctx, given?): true | string | CommandRefusal` (a reason greys it and says why; `given`: the values it would run
-with, as far as they are set), `on?(ctx, given?)` (§2.6), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?`
-(§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded), `defaults?`,
-`preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
-`dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
+with, as far as they are set; `whenChanged?`: a state of what it reads besides the context, §7), `on?(ctx, given?)`
+(§2.6), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?` (§2.2), `action?`, `reshapes?`, `presets?`
+(`presetsChanged?`: its list is made again when a part loaded), `defaults?`, `preview?`, `count?`,
+`check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
+(§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
   `check`'s `field` names the param: the outcome's `field`, the form's) instead of a string. The menu, a button and the
@@ -152,11 +153,11 @@ script, a preview.
 (the same at each reading, never made there), or a plain value, which only a change of the context reads again.
 `manager.on(command, given?)` reads it (a throw reads as none), and every listing carries it (`CommandMatch.on`). **What
 shows it follows it** (`followOn`), while it is shown: the menu's row has a check after its title and `aria-checked`
-(§5.1), `CommandButton` is pressed (`aria-pressed`). A row not drawn and a closed menu follow nothing. Why a state: what
-a command turns changes without the context (a shell's, a player's), and a check in an open menu must not go stale.
-Undefined: the command has no state (it does something each time). Why on the command: its button, its row and a program
-say the same of it, and none keeps a copy; why not in the title ("Hide the legends"): a title that turns is not found by
-the word a person knows.
+(§5.1), a button whose action names it is pressed (`aria-pressed`, §7). A row not drawn and a closed menu follow
+nothing. Why a state: what a command turns changes without the context (a shell's, a player's), and a check in an open
+menu must not go stale. Undefined: the command has no state (it does something each time). Why on the command: its
+button, its row and a program say the same of it, and none keeps a copy; why not in the title ("Hide the legends"): a
+title that turns is not found by the word a person knows.
 
 ### 2.7 Fields
 
@@ -284,11 +285,11 @@ it.
 `registerLazy({ make })`: made when wanted, not at each change of what they come from. `stale()` marks them; the next
 `query`, `children`, `groupPath`, a `get` of an id they may hold (one they made, or one not registered) or a key the
 app's or the person's layer binds makes them, or a microtask while a view holds `want()`, so a render never registers.
-`registered(id)` looks a command up without making anything: what a derived value or a render reads (`CommandButton`
-holds `want()` while shown and derives with `registered`). One make's swaps, every stale contribution's, are one change
-(`batch`): one made later reads the commands of one made before it, so a make derived from the lists (a menu's groups)
-settles in that change. `make` returning `undefined` keeps what was made; one that throws is logged, and the next change
-tries again. An unbound key makes nothing (`handleKey` runs at every keystroke).
+`registered(id)` looks a command up without making anything: what a derived value or a render reads (a followed action,
+§7, holds `want()` and reads with `registered`). One make's swaps, every stale contribution's, are one change (`batch`):
+one made later reads the commands of one made before it, so a make derived from the lists (a menu's groups) settles in
+that change. `make` returning `undefined` keeps what was made; one that throws is logged, and the next change tries
+again. An unbound key makes nothing (`handleKey` runs at every keystroke).
 
 #### 4.2.1 Lazy runs
 
@@ -560,7 +561,7 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
 `sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
 `find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
 `anchor?`, `values?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`,
-`findMode?`. `CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
+`findMode?`.
 
 ### 5.1 The shell and the list
 
@@ -614,9 +615,11 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
   keeps the rest's height. Not `VirtualList`: rows and captions mix, and the highlighted option must exist for
   `aria-activedescendant` without a layout pass.
 - **The list's filter is a frame state** (dom §3): keys faster than frames filter once.
-- **Prefixes and `?`**: a prefix's items replace the rows (`{ text }` from an item edits the line), read again when its
-  `changed` state moves (a lazy part that lands: no keystroke needed); `?` lists the app's help first when it gives one
-  (`help`: opens its `HelpView`, the menu closes), the prefixes (picking one types it), then every command with a key.
+- **Prefixes and `?`**: a prefix's items replace the rows, each an own action (action §1: its reason in place of its
+  `detail` and said on a pick, its state a check) whose `run` answers the menu (`{ text }` edits the line, `true` keeps
+  it open), read again when its `changed` state moves (a lazy part that lands: no keystroke needed); `?` lists the app's
+  help first when it gives one (`help`: opens its `HelpView`, the menu closes), the prefixes (picking one types it),
+  then every command with a key.
 - **The Ask row** (`CommandMenuAssistant`: `ready`, `propose`, `ask`, `setup`), only when the host gives one: ⌘↵, or ↵
   when nothing matches (it is then drawn as the default). A proposal opens its sentence filled in, under a line saying
   where it came from; nothing runs until Enter. Not ready: a quiet row to the setup.
@@ -865,10 +868,20 @@ wrong.
   Escape closes the menu alone, a tool stays), a field's edit (field §3), the dismissal rule's overlays, a field that
   claims its Escape, a ladder on a root inside this one (the shell's).
 
-## 7. Menus and buttons by command id
+## 7. What a part shows of a command: an action
 
-`commandItem(manager, id, { label?, hint?, values?, id?, onBlocked?, mac? })`: an entry as the command is when the menu
-is built (title or label, icon, key after the keymap, `disabled` with its `when` reason, `run` through `manager.open`:
-with `values`, the row it is for). None when the command is not registered, so an override that removes a command takes
-its entries; `commandItems` keeps those that are. Its shape fits `ContextMenuItem` as it is. Why: a menu repeats no
-action's logic, and keys, overrides and enablement apply everywhere at once.
+`CommandManager` is an `ActionSource` (action §2): a button, a menu's row, a toolbar's item, a status action or a rail's
+item gives `{ command, values?, label?, icon? }` and its part the manager as `source`.
+
+- **What it says** (`resolve`, `follow`): the title and icon (or the action's own in their place), the first key after
+  the keymap (§6.3), the `when` reason and the state (`on`, §2.6) for its values. Followed (`followAction`): the command
+  registered or gone, the context, the keymap, the state, and what the `when` reads besides the context (`whenChanged`:
+  whether a view draws, what the history can undo). A `when` that reads such a thing names it there, so an app never
+  copies it into the context. Why: a menu asks `when` as it opens, a button stays on the page, and one greyed for a
+  reason that has passed is worse than none.
+- **A choice** is one command with a value each (`{ command: 'mode.set', values: { mode } }`), its `on` a state per
+  value, made once.
+- **A press** (`press(id, values?)`) is the person's run: told when it is refused (§4.10), whatever the part showed. It
+  runs at once where nothing it needs is left; else its form opens with the values given.
+- **None registered**: nothing drawn, so an override that removes a command takes its buttons and rows. Why: a part
+  repeats no command's logic, and keys, overrides and enablement apply everywhere at once.

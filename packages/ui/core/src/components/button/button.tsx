@@ -9,6 +9,16 @@
 import { derive, isState } from '@molstar/core/reactive';
 import { type Child, type MaybeReactive, Show } from '../../dom/index.js';
 import { held } from '../../state.js';
+import {
+  type Action,
+  type ActionNow,
+  type ActionReader,
+  type ActionSource,
+  actionKeys,
+  actionName,
+  actionTip,
+  readAction,
+} from '../action/action.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { classes } from './_generated/button.module.css.js';
 
@@ -23,6 +33,16 @@ function dataAttributes(props: object): Record<`data-${string}`, MaybeReactive<s
 }
 
 export interface ButtonProps {
+  /**
+   * What a press does (action §1), in place of `onClick`: the button says the action's name, icon, key, state and reason,
+   * always as they are; what is given beside it (an `icon`, a `variant`, children in place of its words) is shown
+   * instead. One that names a command nobody registered draws nothing. A part that read its action gives what it read.
+   */
+  action?: Action | ActionReader;
+  /** Reads an `action` that names a command (the app's command manager). */
+  source?: ActionSource;
+  /** Shows the action's words beside its icon; without it (and without children) the icon alone. */
+  labelled?: boolean;
   /** A state switches it in place (the button stays, so the focus does). */
   variant?: MaybeReactive<'default' | 'primary' | 'ghost' | 'danger'>;
   /**
@@ -39,7 +59,7 @@ export interface ButtonProps {
   children?: Child;
   /**
    * Tooltip (the app's, `data-tip`: no native `title`) and, without an `aria-label`, an icon-only button's accessible
-   * name (required for icon-only buttons).
+   * name (required for icon-only buttons). With an `action`: what it says of itself in its tip, in place of its name.
    */
   title?: MaybeReactive<string | undefined>;
   /** The accessible name when it is not the `title` (a tooltip that says more than the name: a reason, a key). */
@@ -77,6 +97,7 @@ export interface ButtonProps {
   /** Stretches across its container (the apply button ending a form). */
   block?: boolean;
   class?: string;
+  /** A press. With an `action`: the event before it runs, for the page (a row's `stopPropagation`). */
   onClick?: (e: MouseEvent) => void;
   /**
    * The app's `data-*` attributes (a test id, a key for its own delegation): written on the button, a reactive one
@@ -86,6 +107,41 @@ export interface ButtonProps {
 }
 
 export function Button(props: ButtonProps) {
+  return props.action ? actionButton(props, props.action) : draw(props);
+}
+
+/** A button of an action (action §4): what it says is the action's, as it is now. */
+function actionButton(props: ButtonProps, action: Action | ActionReader): Child {
+  const { action: _, source, labelled, title, ...given } = props;
+  const reader = 'now' in action ? action : readAction(action, source);
+  const says = title === undefined ? undefined : held(title, undefined);
+  const now = derive([...reader.sources], () => reader.now());
+  const of = <T,>(f: (now: ActionNow) => T) => derive(now, (n) => n && f(n));
+  const button = () => {
+    const first = now.value;
+    const words = props.children ?? (labelled ? of((n) => n.label) : undefined);
+    return draw(
+      {
+        ...(first?.danger ? { variant: 'danger' } : {}),
+        ...(first?.icon
+          ? { icon: <Show when={of((n) => n.icon)}>{(name: IconRef) => <Icon name={name} />}</Show> }
+          : {}),
+        ...given,
+        ...(words === undefined ? {} : { children: words }),
+        title: says ? derive([now, says], (n, t) => n && actionTip(n, t)) : of((n) => actionTip(n)),
+        ...(words === undefined && !given['aria-label'] ? { 'aria-label': of(actionName) } : {}),
+        'aria-keyshortcuts': of((n) => actionKeys(n)?.aria),
+        reason: of((n) => n.reason),
+        pressed: of((n) => n.on),
+      },
+      (at) => reader.press(at),
+    );
+  };
+  return !('command' in action && action.command) ? button() : <Show when={derive(now, (n) => !!n)}>{button}</Show>;
+}
+
+/** The button; `press`: its action's (it knows whether it runs), after `onClick`. */
+function draw(props: ButtonProps, press?: (at: HTMLElement) => void) {
   const reason = props.reason;
   const busy = props.busy === undefined ? undefined : held(props.busy, false);
   const rowState =
@@ -153,7 +209,12 @@ export function Button(props: ButtonProps) {
       aria-haspopup={props['aria-haspopup']}
       data-row-state={rowState === undefined ? undefined : derive(held(rowState, false), (v) => (v ? '' : undefined))}
       onClick={(e: MouseEvent) => {
-        if ((reason !== undefined && held(reason, undefined).value) || busy?.value) return;
+        if (busy?.value) return;
+        if (press) {
+          props.onClick?.(e);
+          return press(e.currentTarget as HTMLElement);
+        }
+        if (reason !== undefined && held(reason, undefined).value) return;
         props.onClick?.(e);
       }}
     >
@@ -215,7 +276,6 @@ export function OverlayButton(props: OverlayButtonProps) {
   ) as HTMLButtonElement;
 }
 
-/** An action of an `ActionToolbar`. */
 /**
  * A button about to go (it ends the state that shows it: a Reset once nothing differs, a Done that stops a mode): when it
  * holds the focus, the focus moves to `to` first, a stable place beside it (the eye, the mode's own toggle), never to
@@ -226,34 +286,31 @@ export function passFocus(from: Element | null | undefined, to: () => HTMLElemen
   to()?.focus();
 }
 
-export interface ToolbarAction {
+/** Where an action stands in an `ActionToolbar`, and how much of it shows. */
+export interface ActionToolbarPlace {
   readonly id: string;
-  /**
-   * The verb: the accessible name and the tooltip; the label where the toolbar is wide enough (or always, a menu's). A
-   * state where it follows what it acts on (a cut's flip: the other side, or the outside).
-   */
-  readonly label: MaybeReactive<string>;
-  readonly icon: IconRef;
   /** A menu's shorter label ("Expand" for "Expand to"); the full one stays its name and tooltip. */
   readonly short?: string;
   /** It opens a menu: its (short) label always shown, a chevron after it, `aria-haspopup`. */
   readonly menu?: boolean;
   /** Its label always shown (an action whose icon says too little alone: Cut away the outside, Clear all). */
   readonly labelled?: boolean;
-  /** What it does, its tooltip while it can run (default: the label). */
+  /** What it does, in its tooltip while it can run (default: its name). */
   readonly tip?: MaybeReactive<string | undefined>;
-  /** Why it cannot run now (`Button`'s `reason`). */
-  readonly reason?: MaybeReactive<string | undefined>;
-  readonly pressed?: MaybeReactive<boolean | undefined>;
   /** The first of a group: a gap before it where the toolbar has room. */
   readonly groupStart?: boolean;
-  run(e: MouseEvent): void;
   /**
    * The app's `data-*` attributes on its button, as `Button`'s: written, a reactive one followed, `undefined` removing
    * it. `data-action` is the toolbar's (the action's `id`).
    */
   readonly [key: `data-${string}`]: MaybeReactive<string | undefined>;
 }
+
+/**
+ * An `ActionToolbar`'s button: an action (action §1) and its place. Its label is the verb: the accessible name and the
+ * tooltip; the words where the toolbar is wide enough (or always, a menu's).
+ */
+export type ActionToolbarItem = Action & ActionToolbarPlace;
 
 /**
  * A block's actions as one row (styles §8.5, actions vs content): on the text column at a control's height; a plain
@@ -263,7 +320,9 @@ export interface ToolbarAction {
  */
 export function ActionToolbar(props: {
   label: string;
-  actions: readonly ToolbarAction[];
+  actions: readonly ActionToolbarItem[];
+  /** Reads the actions that name a command (action §2). */
+  source?: ActionSource;
   class?: string;
   /**
    * An icon strip (styles §10): icon-only actions as the cells of a well sharing its width, the size of every icon strip
@@ -279,19 +338,27 @@ export function ActionToolbar(props: {
       data-strip={props.strip ? '' : undefined}
     >
       {props.actions.map((a) => {
-        const el = (
+        const reader = readAction(a, props.source);
+        const label = reader.sources.length
+          ? derive([...reader.sources], () => reader.now()?.label ?? '')
+          : (reader.now()?.label ?? '');
+        const button = () => (
           <Button
             {...dataAttributes(a)}
             size="sm"
-            icon={a.menu ? undefined : a.icon}
-            title={a.tip ?? a.label}
-            aria-label={a.label}
-            reason={a.reason}
-            pressed={a.pressed}
-            onClick={(e) => a.run(e)}
+            action={reader}
+            // a menu's words and chevron say it: no icon
+            {...(a.menu ? { icon: undefined } : {})}
+            title={a.tip}
+            aria-label={label}
+            data-action={a.id}
+            // an icon alone where the toolbar is narrow (its stylesheet)
+            data-icon-tool={a.menu || a.labelled ? undefined : ''}
+            data-group-start={a.groupStart ? '' : undefined}
+            {...(a.menu ? { 'aria-haspopup': 'menu', 'aria-expanded': false } : {})}
           >
             <span class={classes.toolLabel} data-hideable={a.menu || a.labelled ? undefined : ''}>
-              {a.menu ? (a.short ?? a.label) : a.label}
+              {a.menu ? (a.short ?? label) : label}
             </span>
             {a.menu ? (
               <span class={classes.toolChevron}>
@@ -299,15 +366,12 @@ export function ActionToolbar(props: {
               </span>
             ) : null}
           </Button>
-        ) as HTMLElement;
-        el.dataset.action = a.id;
-        if (a.menu) {
-          // a menu button: closed until its menu opens (the shared menu sets it while open, its anchor this button)
-          el.setAttribute('aria-haspopup', 'menu');
-          el.setAttribute('aria-expanded', 'false');
-        } else if (!a.labelled) el.setAttribute('data-icon-tool', '');
-        if (a.groupStart) el.setAttribute('data-group-start', '');
-        return el;
+        );
+        return a.command === undefined ? (
+          button()
+        ) : (
+          <Show when={derive([...reader.sources], () => !!reader.now())}>{button}</Show>
+        );
       })}
     </div>
   );

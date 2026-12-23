@@ -9,7 +9,6 @@
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
-import { commandItem } from '../items.js';
 import { CommandManager } from '../manager.js';
 import type {
   CommandDefinition,
@@ -131,7 +130,7 @@ describe('run(id, args, options)', () => {
     // a preset's row, a button's or a menu entry's values, plain, a host's
     await ran(manager.open('t.size', { preset: 'large' }));
     await ran(manager.open('t.size', { values: { size: 5 } }));
-    commandItem(manager, 't.size', { values: { size: 7 } })!.run();
+    manager.resolve({ command: 't.size', values: { size: 7 } })!.run!();
     await tick();
     await ran(manager.open('t.size'));
     await manager.run('t.size', { size: 3 });

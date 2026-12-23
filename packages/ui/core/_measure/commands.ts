@@ -12,7 +12,6 @@ export * from '../src/commands/escape.js';
 export * from '../src/commands/format.js';
 export * from '../src/commands/invocation.js';
 export * from '../src/commands/invocation-model.js';
-export * from '../src/commands/items.js';
 export * from '../src/commands/keymap.js';
 export * from '../src/commands/keys-model.js';
 export * from '../src/commands/lazy-runs.js';

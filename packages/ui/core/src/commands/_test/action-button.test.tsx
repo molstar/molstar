@@ -13,7 +13,6 @@ import { type KeyChord, KeyPlatform } from '../../keys/keys.js';
 import { CommandManager } from '../manager.js';
 import { flush, render } from '../../dom/index.js';
 import { Button } from '../../components/button/button.js';
-import { CommandButton } from '../command-button.js';
 
 const mac = KeyPlatform.mac;
 afterEach(() => {
@@ -37,7 +36,7 @@ describe('Button', () => {
   });
 });
 
-describe('CommandButton', () => {
+describe('a button of an action that names a command', () => {
   it('an icon-only one is named by its title; the reason is its description, the key its shortcut', () => {
     KeyPlatform.mac = false;
     const ctx = new State({ loaded: false });
@@ -53,7 +52,7 @@ describe('CommandButton', () => {
         run: () => ({}),
       },
     ]);
-    const button = mount(() => <CommandButton manager={m} command="view.reset" />);
+    const button = mount(() => <Button action={{ command: 'view.reset' }} source={m} />);
     expect(button().getAttribute('aria-label')).toBe('Reset');
     expect(button().getAttribute('data-tip')).toBe('Nothing is loaded.');
     expect(button().getAttribute('aria-description')).toBe('Nothing is loaded.');
@@ -77,7 +76,7 @@ describe('CommandButton', () => {
     });
     m.register([command('in', { key: '+', mod: true }), command('end', { key: 'esc' })]);
     const keys = (id: string) =>
-      mount(() => <CommandButton manager={m} command={id} />)().getAttribute('aria-keyshortcuts');
+      mount(() => <Button action={{ command: id }} source={m} />)().getAttribute('aria-keyshortcuts');
     expect(keys('in')).toBe('Control+Plus');
     expect(keys('end')).toBe('Escape');
   });
@@ -85,7 +84,11 @@ describe('CommandButton', () => {
   it('a labelled one is named by its label', () => {
     const m = new CommandManager<object>({ context: new State({}).asReadonly, formats: { get: () => undefined } });
     m.register([{ id: 'a', title: 'Apply', category: 'View', icon: 'check', run: () => ({}) }]);
-    const button = mount(() => <CommandButton manager={m} command="a" label="Go" />);
+    const button = mount(() => (
+      <Button action={{ command: 'a' }} source={m}>
+        Go
+      </Button>
+    ));
     expect(button().hasAttribute('aria-label')).toBe(false);
     expect(button().textContent).toBe('Go');
   });

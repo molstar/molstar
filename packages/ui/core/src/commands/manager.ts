@@ -9,7 +9,9 @@
 // `group.ts`.
 
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
-import { type CatalogueArgument, type CatalogueEntry, describeFields } from './catalogue.js';
+import type { ActionNow, ActionSource, CommandAction } from '../components/action/action.js';
+import { actionOf, followAction } from './actions.js';
+import { type CatalogueArgument, type CatalogueEntry, describeFields, isBlank } from './catalogue.js';
 import { type ArgsStart, completeArgs, readFormats, runsAtOnce, startArgs, type StartSource } from './arguments.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
 import { KeyContexts } from './contexts.js';
@@ -167,7 +169,7 @@ export interface HandleKeyOptions {
 }
 const NotTold: HandleKeyOptions = {};
 
-export class CommandManager<Ctx> extends ReactiveModel {
+export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   readonly #options: CommandManagerOptions<Ctx>;
   readonly #registry: CommandRegistry<Ctx>;
   /** Which key runs which command: the commands' own, the app's, the person's (commands §6.3). */
@@ -744,6 +746,50 @@ export class CommandManager<Ctx> extends ReactiveModel {
     this.#queue.cancelling(entry);
     entry.cancel();
     return true;
+  }
+
+  // --- Actions (commands §7) ----------------------------------------------------------------------------
+
+  /** What an action that names a command is now (`ActionSource`); it may make lazy commands: for an event. */
+  resolve(action: CommandAction): ActionNow | undefined {
+    const command = this.get(action.command);
+    return command && actionOf(this, command, action);
+  }
+
+  /** The same, followed (`ActionSource`): it makes none, and wants them while it is followed. */
+  follow(action: CommandAction, fn: (now: ActionNow | undefined) => void): () => void {
+    return followAction(this, action, fn);
+  }
+
+  /**
+   * A press on a part that names the command (commands §7): the person's run with these values, told when it cannot;
+   * a command that asks opens its form only where a value it needs is left.
+   */
+  press(id: string, values?: CommandArgs): void {
+    const command = this.get(id);
+    if (!command) return;
+    if (this.#lacks(command, values)) this.open(id, values ? { values } : {});
+    else void this.run(id, values ?? {}, { origin: 'person' });
+  }
+
+  /** Whether a run with these values would lack one the command needs, or be given one it refuses. */
+  #lacks(command: CommandDefinition<Ctx>, given: CommandArgs | undefined): boolean {
+    // a stub that does not say what it takes: known once loaded (`open` loads it, then runs or asks)
+    if (!saysAll(command)) return true;
+    if (runsAtOnce(command)) return false;
+    const ctx = this.#options.context.value;
+    try {
+      const start = this.#startArgs(command, { ctx, offered: this.#offeredTo(command, undefined), given });
+      const { takes, values } = start;
+      if (!takes) return false;
+      if (start.problem || this.#refusedField(command, takes, values, ctx) !== undefined) return true;
+      const args = completeArgs(takes, values);
+      return Object.entries(takes).some(
+        ([name, f]) => !f.optional && !f.hidden && !(given && name in given) && isBlank(args[name]),
+      );
+    } catch {
+      return true;
+    }
   }
 
   // --- A host's run (commands §4.6) --------------------------------------------------------------------

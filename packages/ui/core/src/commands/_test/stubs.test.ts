@@ -9,7 +9,6 @@
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it, vi } from 'vitest';
-import { commandItem } from '../items.js';
 import { CommandManager, type OpenResult } from '../manager.js';
 import type { CommandArgs, CommandDefinition } from '../types.js';
 import { paramField } from '../../forms/param-fields.js';
@@ -85,7 +84,7 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     for (const way of ['key', 'item'] as const) {
       const { manager, release, ran } = setup();
       if (way === 'key') expect(manager.handleKey(press, false)).toBe(true);
-      else commandItem(manager, 'show.membrane')!.run!();
+      else manager.resolve({ command: 'show.membrane' })!.run!();
       expect(manager.active.value).toBeUndefined();
       release();
       await vi.waitFor(() => expect(manager.active.value).toBeDefined());
@@ -188,7 +187,8 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
   it('picked again while it loads, only the last goes on; a button says nothing of the first', async () => {
     const { manager, release, load } = setup();
     const said: string[] = [];
-    const item = commandItem(manager, 'show.membrane', { onBlocked: (reason) => said.push(reason) })!;
+    manager.outcomes.subscribe((o) => o.kind !== 'cancelled' && said.push(o.kind));
+    const item = manager.resolve({ command: 'show.membrane' })!;
     item.run!();
     item.run!();
     release();

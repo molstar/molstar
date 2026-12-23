@@ -160,8 +160,8 @@ describe('a menu action says whether its menu is open', () => {
               label: 'Expand to',
               icon: 'chevron-down',
               menu: true,
-              run: (e) => {
-                openMenuBelow(root, e.currentTarget as Element, [{ id: 'a', label: 'A', run: () => {} }]);
+              run: (at) => {
+                openMenuBelow(root, at!, [{ id: 'a', label: 'A', run: () => {} }]);
               },
             },
           ]}

@@ -9,7 +9,6 @@
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it } from 'vitest';
-import { commandItem } from '../items.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, CommandRunOptions } from '../types.js';
 import { paramField } from '../../forms/param-fields.js';
@@ -129,13 +128,12 @@ describe('who is told of a run (commands §4.10)', () => {
     }
     const { manager, told } = setup();
     manager.open('no', { shows: true });
-    commandItem(manager, 'no')!.run();
-    commandItem(manager, 'no', { onBlocked: () => {} })!.run();
+    manager.resolve({ command: 'no' })!.run!();
     const key = { key: 'n', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false };
     manager.handleKey(key, false);
     manager.handleKey({ ...key, repeat: true }, false);
     const said = 'no blocked Not now.';
-    expect(told).toEqual([`${said} [shown]`, said, `${said} [shown]`, said]);
+    expect(told).toEqual([`${said} [shown]`, said, said]);
   });
 
   it('refused by the lane, or at its turn: told', async () => {

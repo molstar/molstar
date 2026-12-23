@@ -25,7 +25,8 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
 
 - **`ContextMenus`** (`components/context-menu/routes.ts`, DOM-free model plus its view): the app declares
   `kindOf(target): string`, and routes per kind, each `{ rows(target): readonly MenuRow[]; more?(target) }`; a row is
-  a command row (`commandItem`, commands › 7: its title, icon, key and `when` reason) or a choice (a submenu). Several
+  an action (action › 1; one that names a command says its title, icon, key and `when` reason, commands › 7) or a choice
+  (a submenu). Several
   contributors add rows to a kind by name (`after?: rowId`), merged in registration order. The menu shows at most
   `MenuMostRows` (9) rows, the rest under a separated **More…**. Why: a menu is read at a glance; past nine it is
   searched, and the command menu is for that.

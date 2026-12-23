@@ -205,6 +205,31 @@ export function keyShortcutOf(text: string): string | undefined {
   return key && [...parts.map((p) => OtherModifiers[p.toLowerCase()]), key].join('+');
 }
 
+/** A key as a control shows it, and as `aria-keyshortcuts` has it. */
+export interface KeysLook {
+  readonly shown: string;
+  readonly aria?: string;
+}
+
+/** A key written once (`mod+E`, `Alt+↑`, `Esc`, `M`) as a chord; none for text that is no key. */
+function chordOf(text: string): KeyChord | undefined {
+  const [, modifiers, last] = /^((?:(?:mod|alt|shift)\+)*)(.+)$/i.exec(text) ?? ['', '', ''];
+  const lower = last.toLowerCase();
+  const key = Object.keys(Named).find((k) => k === lower || Named[k].toLowerCase() === lower);
+  if (!key && [...last].length > 1 && !/^F\d\d?$/.test(last)) return undefined;
+  const has = (m: string) => modifiers.toLowerCase().includes(m);
+  return { key: key ?? last, mod: has('mod'), alt: has('alt'), shift: has('shift') };
+}
+
+/**
+ * A control's key, a chord or written once, for this platform: as shown and in `aria-keyshortcuts`' syntax (keys §1);
+ * text that is no key is shown as it is and has no ARIA one.
+ */
+export function keysLook(keys: string | KeyChord, mac = isMac()): KeysLook {
+  const chord = typeof keys === 'string' ? chordOf(keys) : keys;
+  return chord ? { shown: formatChord(chord, mac), aria: ariaKeyShortcut(chord, mac) } : { shown: keys as string };
+}
+
 /** A single character that is not a letter, a digit or a space: it implies its Shift (`?` is Shift+/ on most layouts). */
 export function isSymbolKey(key: string): boolean {
   return /^[^\p{L}\p{N}\s]$/u.test(key);

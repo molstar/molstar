@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandManager } from '../../manager.js';
 import { flush, render } from '../../../dom/index.js';
-import { CommandButton } from '../../command-button.js';
+import { Button } from '../../../components/button/button.js';
 import { manager, mount, tick } from './fixture.js';
 
 // What follows the app while it is shown: a row's reason it cannot run follows the context while the menu is open; a
@@ -62,7 +62,7 @@ describe('live rows and buttons', () => {
     const get = vi.spyOn(m, 'get');
     const container = document.createElement('div');
     document.body.append(container);
-    const dispose = render(() => <CommandButton manager={m} command="lazy.one" label />, container);
+    const dispose = render(() => <Button action={{ command: 'lazy.one' }} source={m} labelled />, container);
     flush();
     expect(container.querySelector('button')?.textContent).toContain('One');
     expect(get).not.toHaveBeenCalled();

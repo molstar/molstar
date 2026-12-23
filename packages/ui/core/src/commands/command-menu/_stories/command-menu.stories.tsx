@@ -12,7 +12,7 @@ import { story } from '../../../_stories/support.js';
 import type { CommandValues } from '../../types.js';
 import { For, onCleanup, Show } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { CommandButton } from '../../command-button.js';
+import { Button } from '../../../components/button/button.js';
 import { installTooltips } from '../../../components/tooltip/tooltip.js';
 import { CommandMenu, type CommandMenuProps } from '../command-menu.js';
 import { colorSwatches, fakeAssistant, prefixes, sampleManager, showAsForm, stub } from './sample.js';
@@ -159,8 +159,8 @@ export const NotLoaded = make({ stub: true, menu: { initial: 'envelope' } });
 /** Opened for one command from elsewhere: Esc closes the menu. */
 export const Direct = make({ open: ['file.download'], menu: { direct: true } });
 
-/** Buttons by command id: the tooltip with the key; disabled with the reason; a label or the icon alone; a toggle's pressed while on. */
-export const CommandButtons: StoryObj = {
+/** Buttons of actions that name a command: the tip with the key; greyed with the reason, said on a press; a label or the icon alone; a toggle's pressed while on. */
+export const ActionButtons: StoryObj = {
   render: () =>
     story(() => {
       const { manager, context } = sampleManager({ loaded: false });
@@ -169,11 +169,11 @@ export const CommandButtons: StoryObj = {
           style="display: flex; gap: var(--msui-space-2); align-items: center; padding: var(--msui-space-5);"
           ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
         >
-          <CommandButton manager={manager} command="view.reset" label />
-          <CommandButton manager={manager} command="edit.remove" label />
-          <CommandButton manager={manager} command="file.open" />
-          <CommandButton manager={manager} command="view.reset" size="sm" variant="ghost" />
-          <CommandButton manager={manager} command="view.grid" label />
+          <Button action={{ command: 'view.reset' }} source={manager} labelled />
+          <Button action={{ command: 'edit.remove' }} source={manager} labelled />
+          <Button action={{ command: 'file.open' }} source={manager} />
+          <Button action={{ command: 'view.reset' }} source={manager} size="sm" variant="ghost" />
+          <Button action={{ command: 'view.grid' }} source={manager} labelled />
           <button
             type="button"
             class="msui-control"

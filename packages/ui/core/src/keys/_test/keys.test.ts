@@ -8,6 +8,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   chordId,
+  chordKeys,
+  KeyPlatform,
   fieldKeepsChord,
   formatChord,
   isMenuKey,
@@ -181,5 +183,15 @@ describe('isMenuKey', () => {
     expect(isMenuKey({ key: 'F10' })).toBe(false);
     for (const other of ['altKey', 'ctrlKey', 'metaKey'])
       expect(isMenuKey({ key: 'F10', shiftKey: true, [other]: true }), other).toBe(false);
+  });
+});
+
+describe('chord display', () => {
+  it('follows the platform the host set', () => {
+    KeyPlatform.mac = false;
+    expect(formatChord({ key: 'k', mod: true })).toBe('Ctrl+K');
+    KeyPlatform.mac = true;
+    expect(formatChord({ key: 'k', mod: true })).toBe('⌘K');
+    expect(chordKeys({ key: 'Backspace', alt: true, shift: true })).toEqual(['⌥', '⇧', '⌫']);
   });
 });
