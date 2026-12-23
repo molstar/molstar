@@ -27,6 +27,24 @@ const reportRoots = !!process.env.MOLSTAR_REPORT_ROOTS;
 const TestResets = Symbol.for('molstar.test.resets');
 const testResets = ((globalThis as Record<symbol, Set<() => void> | undefined>)[TestResets] ??= new Set<() => void>());
 
+// jsdom has no popover API, and its own sheet hides a popover that is not open: nothing in one takes the focus. What a
+// menu, a tip or a list floats in is one (`@molstar/ui`'s `float`), so showing and hiding one is stood in for: an
+// attribute and a rule that shows it, there before the document's baseline is read.
+if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.showPopover) {
+  const Open = 'data-test-popover-open';
+  Object.assign(HTMLElement.prototype, {
+    showPopover(this: HTMLElement) {
+      this.setAttribute(Open, '');
+    },
+    hidePopover(this: HTMLElement) {
+      this.removeAttribute(Open);
+    },
+  });
+  const style = document.createElement('style');
+  style.textContent = `[popover][${Open}]:not([hidden]) { display: block !important; }`;
+  document.head.append(style);
+}
+
 // The document a worker's DOM files share (vitest.config.ts: one project of DOM files, a worker kept across them), as
 // the first file found it: what a file leaves on it is put back when the file ends (below). Kept on the global, as the
 // worker's files share it and this module runs again for each.

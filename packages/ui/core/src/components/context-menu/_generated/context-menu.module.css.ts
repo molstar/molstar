@@ -24,7 +24,8 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   --msui-icon-size: var(--msui-icon-sm);
   z-index: var(--msui-z-overlay);
   min-width: 180px;
-  max-width: min(320px, calc(100vw - 2 * var(--msui-space-1)));
+  max-width: min(320px, var(--msui-float-width, 320px));
+  max-height: var(--msui-float-height, 100vh);
   padding: var(--msui-space-1) var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
@@ -40,21 +41,16 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   display: grid;
   position: fixed;
   inset: 0 auto auto 0;
+  overflow-y: auto;
 
   &:focus {
     outline: none;
   }
 }
 
-.msui-context-menu-menu:where([popover]) {
-  max-height: calc(100vh - 2 * var(--msui-space-1));
-}
-
 .msui-context-menu-menu:where([data-hosted]) {
-  max-height: calc(100vh - var(--msui-space-4));
   animation: none;
   position: static;
-  overflow-y: auto;
 }
 
 .msui-context-menu-row {

@@ -840,7 +840,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   display: flex;
   position: relative;
 
-  &:hover:not([data-pressed]) {
+  &:hover:not([data-pressed]), &[aria-expanded="true"] {
     background: var(--msui-control-hover);
     color: var(--msui-text);
   }
@@ -1230,6 +1230,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   align-items: center;
   gap: 0;
   display: flex;
+
+  &[aria-expanded="true"] {
+    color: var(--msui-text);
+  }
 
   &[aria-selected="true"] {
     color: var(--msui-accent);

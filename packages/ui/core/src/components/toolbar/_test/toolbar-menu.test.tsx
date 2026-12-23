@@ -596,44 +596,7 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
     }
   });
 
-  describe('a flyout is placed once: what it hangs from moving closes it, the focus back on its row (dom §7)', () => {
-    const rows: MenuItem[] = [
-      { id: 'plain', label: 'Plain', run: vi.fn() },
-      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
-    ];
-    const triggers: [string, (menu: HTMLElement) => void][] = [
-      ['its level scrolls', (menu) => menu.dispatchEvent(new Event('scroll'))],
-      ['the window resizes', () => window.dispatchEvent(new Event('resize'))],
-      ['the window scrolls', () => document.dispatchEvent(new Event('scroll'))],
-      [
-        'the first level is placed again by its floating layer',
-        (menu) => {
-          menu.closest<HTMLElement>('[popover]')!.style.top = '123px';
-        },
-      ],
-    ];
-    for (const [name, move] of triggers)
-      it(name, async () => {
-        const t = mount({ groups: groups({ select: { menu: rows } }) });
-        const select = t.button('Select');
-        select.focus();
-        key(select, 'ArrowDown');
-        await settle();
-        const more = t.rows()[1] as HTMLElement;
-        more.focus();
-        key(more, 'ArrowRight');
-        await settle();
-        expect(t.menus()).toHaveLength(2);
-        expect(t.menus()[1].contains(document.activeElement)).toBe(true);
-        move(t.menu()!);
-        await settle();
-        expect(t.menus()).toHaveLength(1);
-        expect(t.menu()).not.toBeNull();
-        expect(document.activeElement).toBe(more);
-      });
-  });
-
-  it('another panel’s scroll keeps the flyout; a scrolled flyout closes only the deeper ones', async () => {
+  describe('a flyout and its row (context-menu §2)', () => {
     const rows: MenuItem[] = [
       {
         id: 'more',
@@ -641,28 +604,72 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
         items: [{ id: 'deeper', label: 'Deeper', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] }],
       },
     ];
-    const t = mount({ groups: groups({ select: { menu: rows } }) });
-    const panel = document.createElement('div');
-    document.body.append(panel);
-    const select = t.button('Select');
-    select.focus();
-    key(select, 'ArrowDown');
-    await settle();
-    key(document.activeElement!, 'ArrowRight');
-    await settle();
-    const deeper = document.activeElement as HTMLElement;
-    key(deeper, 'ArrowRight');
-    await settle();
-    expect(t.menus()).toHaveLength(3);
-    // a list a row's preview scrolled, elsewhere on the page
-    panel.dispatchEvent(new Event('scroll'));
-    await settle();
-    expect(t.menus(), 'another panel’s scroll').toHaveLength(3);
-    // the first flyout's own list scrolled: the one beside its rows closes, the focus back on its row
-    t.menus()[1].dispatchEvent(new Event('scroll'));
-    await settle();
-    expect(t.menus()).toHaveLength(2);
-    expect(document.activeElement).toBe(deeper);
+    const box = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
+    /** Two flyouts open, the focus in the last; `at` where the first level is, `rowTop` where the first flyout's row is. */
+    const opened = async () => {
+      const t = mount({ groups: groups({ select: { menu: rows } }) });
+      const select = t.button('Select');
+      select.focus();
+      key(select, 'ArrowDown');
+      await settle();
+      const place = { left: 100, rowTop: 80 };
+      t.menu()!.getBoundingClientRect = () => box(place.left, 50, 200, 100);
+      const more = document.activeElement as HTMLElement;
+      more.getBoundingClientRect = () => box(place.left + 6, 60, 188, 24);
+      key(more, 'ArrowRight');
+      await settle();
+      const deeper = document.activeElement as HTMLElement;
+      t.menus()[1].style.overflowY = 'auto';
+      t.menus()[1].getBoundingClientRect = () => box(place.left + 202, 54, 200, 100);
+      deeper.getBoundingClientRect = () => box(place.left + 208, place.rowTop, 188, 24);
+      key(deeper, 'ArrowRight');
+      await settle();
+      expect(t.menus()).toHaveLength(3);
+      return { t, place, more, deeper };
+    };
+
+    it('follows it: the window resized or scrolled, the first level placed again by its floating layer', async () => {
+      const { t, place } = await opened();
+      const at = () => t.menus()[1].style.transform;
+      expect(at()).toBe('translate(302px, 54px)');
+      const triggers = [
+        () => window.dispatchEvent(new Event('resize')),
+        () => document.dispatchEvent(new Event('scroll')),
+      ];
+      for (const [i, move] of triggers.entries()) {
+        place.left = 100 + 10 * (i + 1);
+        move();
+        expect(at()).toBe(`translate(${302 + 10 * (i + 1)}px, 54px)`);
+        expect(t.menus()).toHaveLength(3);
+      }
+    });
+
+    it('closes as its row is scrolled out of its level, the focus back on the row, the levels before it open', async () => {
+      const { t, place, deeper } = await opened();
+      place.rowTop = 20;
+      t.menus()[1].dispatchEvent(new Event('scroll'));
+      await settle();
+      expect(t.menus()).toHaveLength(2);
+      expect(document.activeElement).toBe(deeper);
+    });
+
+    it('closes as its row goes, the menu open', async () => {
+      const { t, more } = await opened();
+      more.remove();
+      await settle();
+      expect(t.menus()).toHaveLength(1);
+    });
+
+    it('another panel’s scroll moves nothing', async () => {
+      const { t, place } = await opened();
+      const panel = document.createElement('div');
+      document.body.append(panel);
+      place.left = 300;
+      panel.dispatchEvent(new Event('scroll'));
+      expect(t.menus()).toHaveLength(3);
+      expect(t.menus()[1].style.transform).toBe('translate(302px, 54px)');
+    });
   });
 
   it('a touch over a row opens no submenu (hover is a mouse’s); a mouse over it does', async () => {

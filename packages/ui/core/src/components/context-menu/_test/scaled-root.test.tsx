@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { Popover } from '../../popover/popover.js';
-import { openContextMenu } from '../context-menu.js';
+import { openMenu } from '../context-menu.js';
 
 // Menus under a scaled root (styles §10): a root shown scaled by a transform (an app fitted to a frame) gets its menus
 // and popovers on their anchors at its scale. jsdom has no boxes: the root's width as laid out and as drawn, and the
@@ -47,8 +47,6 @@ beforeEach(() => {
     if (this.id === 'row') return box(100, 70, 90, 12);
     return box(0, 0, 0, 0);
   });
-  vi.stubGlobal('innerWidth', 1024);
-  vi.stubGlobal('innerHeight', 768);
 });
 
 afterEach(() => {
@@ -74,97 +72,56 @@ const translate = (el: HTMLElement) =>
   /translate\((-?\d+)px, (-?\d+)px\)/.exec(el.style.transform)!.slice(1).map(Number);
 
 describe('a context menu under a scaled root', () => {
-  it('is in a wrapper in the body scaled as the root is, placed in that frame so it stays on its anchor', () => {
+  it('is in its root, in the top layer, drawn at the root’s scale from its corner, on its anchor', () => {
     const root = scaled();
-    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
+    openMenu({ x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }], { root });
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
-    const wrap = menu.parentElement!;
-    expect(wrap.parentElement).toBe(document.body);
-    expect(wrap.style.transform).toBe('scale(0.5)');
-    expect(wrap.style.transformOrigin).toBe('0 0');
-    expect(wrap.style.display).toBe('block');
-    // the point (100, 60) of the screen is (200, 120) in the wrapper's frame
-    expect(translate(menu)).toEqual([200, 120]);
+    expect(menu.parentElement).toBe(root);
+    expect(menu.style.transform).toBe('translate(100px, 60px) scale(0.5)');
+    expect(menu.style.transformOrigin).toBe('0 0');
+    // the most it may be, in its own px: the window less its edges' room, over the scale
+    expect(menu.style.getPropertyValue('--msui-float-width')).toBe(`${(1024 - 8) / Scale}px`);
   });
 
   it('flips at the window’s edge by the drawn size: the menu’s right edge on the anchor', () => {
     const root = scaled();
-    openContextMenu(root, { x: 1000, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
+    openMenu({ x: 1000, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }], { root });
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
-    // drawn 90 wide: 1000 + 90 leaves the window, so its right edge is at 1000: x = 2000 - 180 in the frame
-    expect(translate(menu)).toEqual([1820, 120]);
+    // drawn 90 wide: 1000 + 90 leaves the window, so its right edge is at 1000
+    expect(translate(menu)).toEqual([910, 60]);
   });
 
-  it('a flyout is placed beside its row in the same frame', () => {
+  it('a flyout is placed beside its row at the same scale', () => {
     const root = scaled();
     const row = { id: 'sub', label: 'Sub', run: () => {}, items: [{ id: 'b', label: 'B', run: () => {} }] };
-    openContextMenu(root, { x: 100, y: 60 }, [row]);
+    openMenu({ x: 100, y: 60 }, [row], { root });
     const first = document.querySelector<HTMLElement>('[role="menu"]')!;
     const item = first.querySelector<HTMLElement>('[role="menuitem"]')!;
     item.id = 'row';
     item.focus();
     item.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     const flyout = document.querySelectorAll<HTMLElement>('[role="menu"]')[1];
-    // its parent's right edge 190 on the screen is 380 in the frame (+ 2); the row's top 70 is 140 (- 6)
-    expect(translate(flyout)).toEqual([382, 134]);
+    // its parent's right edge 190 on the screen (+ 2); the row's top 70 (- 6)
+    expect(translate(flyout)).toEqual([192, 64]);
+    expect(flyout.style.transform).toContain('scale(0.5)');
   });
 
-  it('copies only the root’s custom properties to the wrapper, never its position, size or transform (a root that is itself scaled)', () => {
-    const root = document.createElement('div');
-    root.className = 'msui-root scaled-root';
-    root.setAttribute(
-      'style',
-      `--msui-accent: red; position: absolute; width: 400px; transform: scale(${Scale}); transform-origin: 10px 10px`,
-    );
-    document.body.append(root);
-    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
-    const wrap = document.querySelector<HTMLElement>('[role="menu"]')!.parentElement!;
-    expect(wrap.style.getPropertyValue('--msui-accent')).toBe('red');
-    expect(wrap.style.position).toBe('fixed');
-    expect(wrap.style.width).toBe('0px');
-    expect(wrap.style.transform).toBe('scale(0.5)');
-    expect(wrap.style.transformOrigin).toBe('0 0');
-  });
-
-  it('a root scaled by the CSS scale property is met as a transformed one', () => {
+  it('a root scaled by the CSS scale property, or itself transformed, is met the same', () => {
     const frame = document.createElement('div');
     frame.style.setProperty('scale', '0.5');
-    const root = document.createElement('div');
-    root.className = 'msui-root scaled-root';
-    frame.append(root);
-    document.body.append(frame);
-    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
-    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
-    expect(root.contains(menu)).toBe(false);
-    expect(menu.parentElement!.style.transform).toBe('scale(0.5)');
-  });
-
-  it('an unscaled wrapper too copies custom properties only', () => {
-    const frame = document.createElement('div');
-    frame.style.transform = 'translate(10px, 10px)';
-    const root = document.createElement('div');
-    root.className = 'msui-root';
-    root.setAttribute('style', '--msui-accent: red; position: absolute; width: 400px');
-    frame.append(root);
-    document.body.append(frame);
-    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
-    const wrap = document.querySelector<HTMLElement>('[role="menu"]')!.parentElement!;
-    expect(wrap.style.getPropertyValue('--msui-accent')).toBe('red');
-    expect(wrap.style.position).toBe('');
-    expect(wrap.style.width).toBe('');
-  });
-
-  it('under no scale it keeps the wrapper transparent (display: contents), as an offset-only ancestor', () => {
-    const frame = document.createElement('div');
-    frame.style.transform = 'translate(10px, 10px)';
-    const root = document.createElement('div');
-    root.className = 'msui-root';
-    frame.append(root);
-    document.body.append(frame);
-    openContextMenu(root, { x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }]);
-    const wrap = document.querySelector<HTMLElement>('[role="menu"]')!.parentElement!;
-    expect(wrap.style.display).toBe('contents');
-    expect(wrap.style.transform).toBe('');
+    const inside = document.createElement('div');
+    inside.className = 'msui-root scaled-root';
+    frame.append(inside);
+    const itself = document.createElement('div');
+    itself.className = 'msui-root scaled-root';
+    itself.setAttribute('style', `position: absolute; transform: scale(${Scale}); transform-origin: 10px 10px`);
+    document.body.append(frame, itself);
+    for (const root of [inside, itself]) {
+      const close = openMenu({ x: 100, y: 60 }, [{ id: 'a', label: 'A', run: () => {} }], { root });
+      const menu = root.querySelector<HTMLElement>('[role="menu"]')!;
+      expect(menu.style.transform).toBe('translate(100px, 60px) scale(0.5)');
+      close();
+    }
   });
 });
 

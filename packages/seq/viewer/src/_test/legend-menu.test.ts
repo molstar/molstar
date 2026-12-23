@@ -109,16 +109,15 @@ async function legendMenu(el: HTMLElement) {
 }
 
 describe('the legend’s layers menu looks as the header’s', () => {
-  it('in an ancestor that would offset its fixed position, it is in the body, in a wrapper carrying the UI root’s class', async () => {
+  it('in an ancestor that would hold a fixed box, it is in the part’s element all the same, in the top layer', async () => {
     const { el } = await mounted();
     const skew = document.createElement('div');
     skew.setAttribute('style', 'transform: translate(5px, 5px)');
     el.replaceWith(skew);
     skew.append(el);
     const menu = await legendMenu(el);
-    expect(skew.contains(menu)).toBe(false);
-    expect(menu.parentElement!.parentElement).toBe(document.body);
-    expect(menu.parentElement!.classList.contains('msui-root')).toBe(true);
+    expect(menu.parentElement).toBe(el);
+    expect(menu.getAttribute('popover')).toBe('manual');
   });
 
   it('opens in the part’s element (inside the UI root), never on document.body', async () => {

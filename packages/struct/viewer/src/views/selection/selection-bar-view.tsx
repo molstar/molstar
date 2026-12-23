@@ -34,7 +34,6 @@ import { SelectionBarModel } from './selection-bar.js';
 
 interface BarProps {
   model: SelectionBarModel;
-  root: HTMLElement;
   /** Reads its rows that name a command: the plugin's commands. */
   source: ActionSource;
   canvas: () => HTMLElement | null | undefined;
@@ -51,7 +50,7 @@ const BarTarget = { kind: 'selection' } as const;
  * followed in place, so a new pick keeps the focus. No Narrow to: no command narrows the selection to a kind.
  */
 function Bar(props: BarProps) {
-  const { model, root } = props;
+  const { model } = props;
   const summary = model.summary;
   // ⋯'s menu, the bar's own rows (`menu`), never cut under More… (the canvas's menus are: `stageMenus`); a route, so
   // it is the one route menu open
@@ -91,9 +90,7 @@ function Bar(props: BarProps) {
       menuSide="above"
       // its menu over ⋯ in the stage's bottom row (`side`), the first row ringed from the keyboard (status §2)
       onMore={(anchor, { side, keyboard }) =>
-        void openRouteMenu(root, barMenus, BarTarget, side === 'above' ? { above: anchor } : { below: anchor }, {
-          keyboard,
-        })
+        void openRouteMenu(barMenus, BarTarget, side === 'above' ? { above: anchor } : { below: anchor }, { keyboard })
       }
       // its ✕ emptied it while it held the focus: the focus to the canvas
       returnFocus={props.canvas}
@@ -273,7 +270,6 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
         // the canvas's box takes the focus (the stage's focusable group around the canvas host's element)
         <BarSlot
           model={model}
-          root={viewer.root}
           source={plugin.commands}
           canvas={() => canvasEl?.closest<HTMLElement>('[data-msui-stage-canvas]') ?? canvasEl}
         />
@@ -303,10 +299,10 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       const open = (at: { x: number; y: number }) => {
         const rect = canvas.getBoundingClientRect();
         const point = [at.x - rect.left, at.y - rect.top] as const;
-        const ringed = { keyboard: true };
+        const opened = { keyboard: true, from: canvas };
         void (async () => {
           const hit = await pick(point);
-          if (!hit) return void openRouteMenu(viewer.root, menus, CanvasTarget, at, ringed);
+          if (!hit) return void openRouteMenu(menus, CanvasTarget, at, opened);
           const atom = await pick(point, 'element');
           const target: StageMenuTarget = {
             kind: 'atom',
@@ -314,7 +310,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
             label: hit.label,
             ...(atom ? { atom: atom.target } : {}),
           };
-          openRouteMenu(viewer.root, menus, target, at, ringed);
+          openRouteMenu(menus, target, at, opened);
         })();
       };
       // a right click within the click slop, never a right drag (a pan); the browser's menu suppressed on the canvas

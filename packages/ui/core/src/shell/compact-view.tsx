@@ -7,7 +7,7 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
-import { openContextMenu } from '../components/context-menu/context-menu.js';
+import { openMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { effect, For, Show } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
@@ -16,7 +16,7 @@ import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { changedName, changedProps } from './badge.js';
 import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
 import { isFolded } from './folds.js';
-import { isRemovable, menuRoot, shownViews, activeOf } from './view-helpers.js';
+import { isRemovable, shownViews, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -166,10 +166,8 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                 aria-haspopup="menu"
                 ref={(el: HTMLElement) => (moreButton = el)}
                 onClick={() => {
-                  const r = moreButton.getBoundingClientRect();
-                  openContextMenu(
-                    menuRoot(moreButton),
-                    { x: r.left, y: r.top },
+                  openMenu(
+                    { above: moreButton },
                     bar.value.more.map((ref) => {
                       const def = shell.view(ref)!;
                       return {

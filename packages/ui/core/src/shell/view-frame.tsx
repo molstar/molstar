@@ -10,7 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
 import { Button } from '../components/button/button.js';
 import { changedProps } from './badge.js';
-import { type MenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { type MenuItem, type MenuAt, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import { type Child, onCleanup, render, requireScope, Show, type ViewRenderer } from '../dom/index.js';
@@ -211,17 +211,9 @@ export function ViewFrame(props: ViewFrameProps) {
       onClick={() => props.fold?.run()}
     />
   ) : null;
-  let menuButton!: HTMLElement;
-  const openMenu = (at?: { x: number; y: number }, from?: Element) => {
+  const openViewMenu = (at: MenuAt, from: Element) => {
     const items = props.menu?.();
-    if (!items?.length) return;
-    const anchor = from ?? menuButton;
-    const r = anchor.getBoundingClientRect();
-    openContextMenu(
-      anchor.closest<HTMLElement>('.msui-root') ?? document.body,
-      at ?? { x: r.left, y: r.bottom },
-      items,
-    );
+    if (items?.length) openMenu(at, items, { from });
   };
   return (
     // A region (a landmark) where nothing around it names it: docked and in the sheet; a window, card, page and modal
@@ -244,13 +236,13 @@ export function ViewFrame(props: ViewFrameProps) {
             // A tab's own menu is the tab's.
             if (!props.menu || (e.target as Element).closest('[role="tab"]')) return;
             e.preventDefault();
-            openMenu({ x: e.clientX, y: e.clientY }, e.currentTarget as Element);
+            openViewMenu({ x: e.clientX, y: e.clientY }, e.currentTarget as Element);
           }}
           onKeyDown={(e: KeyboardEvent) => {
             if (!props.menu || !isMenuKey(e)) return;
             if ((e.target as Element).closest('[role="tab"]')) return;
             e.preventDefault();
-            openMenu(undefined, e.target as Element);
+            openViewMenu({ below: e.target as Element }, e.target as Element);
           }}
         >
           {props.back ? (
@@ -284,17 +276,17 @@ export function ViewFrame(props: ViewFrameProps) {
           {props.menu && props.menuButton ? (
             <span
               class={classes.headerButton}
-              ref={(el: HTMLElement) => {
-                menuButton = el;
-                el.firstElementChild?.setAttribute('aria-haspopup', 'menu');
-              }}
+              ref={(el: HTMLElement) => el.firstElementChild?.setAttribute('aria-haspopup', 'menu')}
             >
               <Button
                 variant="ghost"
                 size="sm"
                 icon={<Icon name="ellipsis" />}
                 title={derive(title, (t) => shell.labels.layoutMenu(t))}
-                onClick={openMenu}
+                onClick={(e: MouseEvent) => {
+                  const button = e.currentTarget as HTMLElement;
+                  openViewMenu({ below: button }, button);
+                }}
               />
             </span>
           ) : null}

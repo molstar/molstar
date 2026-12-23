@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
-import { installMenuPress, openMenuBelow } from '../../context-menu/context-menu.js';
+import { installMenuPress, openMenu } from '../../context-menu/context-menu.js';
 import { classes } from '../_generated/legend.module.css.js';
 import { Legend, type LegendItem, type LegendMenuOpen, type LegendProps } from '../legend.js';
 import { applyLegendSheet } from './sheet.js';
@@ -234,9 +234,12 @@ describe('Legend, entries changing under an open menu', () => {
     const t = mount({
       items,
       menu: (id, anchor, open) =>
-        openMenuBelow(document.body, anchor, [{ id: 'rename', label: `Rename ${id}`, run() {} }], () => {
-          closed();
-          open.onClose();
+        openMenu({ below: anchor }, [{ id: 'rename', label: `Rename ${id}`, run() {} }], {
+          root: document.body,
+          onClose: () => {
+            closed();
+            open.onClose();
+          },
         }),
     });
     return { ...t, items, closed };

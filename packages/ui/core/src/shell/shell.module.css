@@ -878,7 +878,9 @@
     color var(--msui-motion-fast) var(--msui-ease);
 
   /* none after a press until the pointer leaves (`data-pressed`): a press that folds the column reads as closed */
-  &:hover:not([data-pressed]) {
+  &:hover:not([data-pressed]),
+  /* its menu is open */
+    &[aria-expanded="true"] {
     background: var(--msui-control-hover);
     color: var(--msui-text);
   }
@@ -1311,6 +1313,11 @@
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
+
+  /* its menu is open */
+  &[aria-expanded="true"] {
+    color: var(--msui-text);
+  }
 
   &[aria-selected="true"] {
     color: var(--msui-accent);

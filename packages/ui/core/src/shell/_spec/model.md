@@ -44,7 +44,7 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 - **Rail items** (`RailItem`: an action, action §1, a command's read through the shell's `source`; `menu?()`, `group?`,
   `order?`, `priority?`, `caption?` in place of its key under the icon, `visible?`): app-wide tools on the rail that are
   no view (the theme, the command menu); `registerRailItems` returns its undo. An item with a `menu` and no `run` opens
-  it on a press, beside the button (`openMenuBeside`: its top at the button's, its bottom where it would leave the
+  it on a press, beside the button (`openMenu`'s `beside`: its top at the button's, its bottom where it would leave the
   window), read anew each time (a choice marks the chosen row `on`). Never on hover: the pointer travels along the rail
   to other buttons, the hover is the tooltip's, and touch has none.
 - **The app's own settings are at the bottom**: the theme (and the like: what changes the app, not the work) is an item

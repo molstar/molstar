@@ -12,7 +12,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
-import { openMenuBelow } from '../../context-menu/context-menu.js';
+import { openMenu } from '../../context-menu/context-menu.js';
 import { Table, type TableColumn, type TableSort } from '../table.js';
 
 const meta: Meta = { title: 'Components/Table' };
@@ -80,7 +80,7 @@ function Bounded() {
           clear: () => selected.set(new Set()),
         }}
         menu={(e, anchor) =>
-          openMenuBelow(anchor.closest<HTMLElement>('.msui-root') ?? document.body, anchor, [
+          openMenu({ below: anchor }, [
             { id: 'open', label: `Open ${e.name}`, run: () => {} },
             { id: 'copy', label: 'Copy name', run: () => {} },
           ])

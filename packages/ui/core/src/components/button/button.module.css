@@ -26,13 +26,15 @@
     background var(--msui-motion-fast) var(--msui-ease),
     color var(--msui-motion-fast) var(--msui-ease);
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
+  &:hover:not(:disabled, [aria-disabled="true"]),
+  /* its menu is open: lit as by the pointer that opened it (context-menu §3), whose menu it is told in a list of them */
+    &[aria-haspopup][aria-expanded="true"] {
     background: var(--msui-control-hover);
   }
 
   &:active:not(:disabled, [aria-disabled="true"]),
   &[aria-pressed="true"],
-  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button is lit */
     &[aria-expanded="true"]:not([aria-haspopup]) {
     background: var(--msui-control-active);
     /* Marked by more than a shade where contrast matters (--msui-selected-edge). */
@@ -65,13 +67,14 @@
   color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
+  &:hover:not(:disabled, [aria-disabled="true"]),
+    &[aria-haspopup][aria-expanded="true"] {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 
   &:active:not(:disabled, [aria-disabled="true"]),
   &[aria-pressed="true"],
-  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button is lit */
     &[aria-expanded="true"]:not([aria-haspopup]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);

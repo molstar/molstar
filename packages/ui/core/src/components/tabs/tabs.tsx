@@ -367,7 +367,6 @@ function MoreMenu(props: { anchor: HTMLElement; items: readonly MenuItem[]; labe
   const levels = menuLevels(props.items, {
     label: props.label,
     hosted: true,
-    popovers: true,
     mount: () => el,
     close: props.close,
     tabTo: () => props.anchor,

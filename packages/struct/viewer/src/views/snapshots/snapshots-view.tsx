@@ -19,7 +19,7 @@ import { EasingParamDefinition } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
-import { type MenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
@@ -40,8 +40,6 @@ import { ViewSplit } from '@molstar/ui/components/view/view-split';
 import { browserPorts } from '../export/browser-ports.js';
 import { readFiles } from '../home/home-model.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
-
-const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
 /**
  * The focus is in `el` (a row and its own controls, the Restore notice: where a closed menu gives it back), or lost on
@@ -139,11 +137,11 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const title = (r: SnapshotRow) => r.title || r.key;
   // its "…" and a right-click on it: the same menu
   // (its Remove keeps the focus in the list: `removeRow`)
-  const menu = (el: HTMLElement, at: { x: number; y: number }) =>
-    openContextMenu(
-      rootOf(el),
+  const menu = (el: HTMLElement, at: MenuAt) =>
+    openMenu(
       at,
       model.rowMenu(key, () => void removeRow(model, key, el)),
+      { from: el },
     );
   return (
     <ViewRow
@@ -204,13 +202,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
               void model.retake(key);
             }}
           />
-          <RowMore
-            label={derive(row, (r) => `More for ${title(r)}`)}
-            open={(el) => {
-              const at = el.getBoundingClientRect();
-              menu(el, { x: at.left, y: at.bottom });
-            }}
-          />
+          <RowMore label={derive(row, (r) => `More for ${title(r)}`)} open={(el) => menu(el, { below: el })} />
         </>
       }
     />
@@ -365,9 +357,8 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
           onClick={(e: MouseEvent) => {
             e.stopPropagation();
             const button = e.currentTarget as HTMLElement;
-            openMenuBelow(
-              rootOf(button),
-              button,
+            openMenu(
+              { below: button },
               moreMenu(model, () => file.click()),
             );
           }}
@@ -632,7 +623,7 @@ function TransitionEditor(props: { model: SnapshotsPanelModel }) {
               onClick={(e: MouseEvent) => {
                 e.stopPropagation();
                 const button = e.currentTarget as HTMLElement;
-                openMenuBelow(rootOf(button), button, transitionMenu(model));
+                openMenu({ below: button }, transitionMenu(model));
               }}
             />
           )}

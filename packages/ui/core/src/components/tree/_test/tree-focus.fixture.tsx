@@ -19,7 +19,7 @@ import { ListSelection } from '../../selection/list-selection.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
-import { openContextMenu } from '../../context-menu/context-menu.js';
+import { openMenu } from '../../context-menu/context-menu.js';
 import { VirtualList } from '../../virtual-list/virtual-list.js';
 import { Tree, type TreeMove } from '../tree.js';
 
@@ -237,7 +237,7 @@ const fixture = {
       (r) => r.getBoundingClientRect().top > box.top + box.height / 2,
     )!;
     row.querySelector<HTMLElement>('[role="treeitem"]')!.focus({ preventScroll: true });
-    openContextMenu(container, { x: box.left + 20, y: box.top + 20 }, [{ id: 'a', label: 'Rename', run() {} }]);
+    openMenu({ x: box.left + 20, y: box.top + 20 }, [{ id: 'a', label: 'Rename', run() {} }], { root: container });
     await frame();
     await frame();
     return row.dataset.treeKey!;

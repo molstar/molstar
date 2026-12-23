@@ -1,25 +1,26 @@
 # Context menu: the specification
 
-`openContextMenu`, `openMenuBeside`, `openMenuBelow`, `openMenuAbove` (`context-menu.tsx`): a menu of `MenuItem`s at a
-point, beside a button (a rail's), under one inside its panel (a toolbar's: its start edge on the button's, mirrored in
-RTL) or over one (a bar at its stage's bottom: below it only where there is no room above), with flyouts. A key hint is
-written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu by its kind: `ContextMenus`
-(`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules below are here;
-the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
+`openMenu(at, items, options)` (`context-menu.tsx`): a menu of `MenuItem`s with flyouts, at a point (`{ x, y }`), under
+an element (`{ below }`: a "…", its start edge on the element's), over one (`{ above }`: a bar at its stage's bottom) or
+beside one (`{ beside, side? }`: a rail's button). Its place, its root and its end are the one rule for what floats
+(popover §1, §2), told what it opens from (`from`, or the element of `at`); its gap from an element is a unit. A key
+hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu by its kind:
+`ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules
+below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
-**One menu level** (`menuLevels`, `menu-level.tsx`): the rows, their keys, the flyouts, menu aim, the side with room and
-a row's preview, for every menu with rows: a context menu places it at a point; a toolbar's menu (`components/toolbar`)
-in its floating layer under its button (`hosted`), its flyouts manual popovers in the top layer with it (`popovers`),
-opened as the pointer comes to a row (`openOnHover`: the menu itself opened on hover), the arrow back from its first
-level closing it beside a vertical bar (`back`). A host gives where the flyouts go, how the menu closes and where Tab
-leaves the focus, and what shows above the rows (`header`: a context menu's title row); the level never places its first
-level nor takes the focus unasked (`focusStart`). Its look is `context-menu.module.css`; what only a context menu draws
-(the title row, its tools, a data color's swatch: `swatch`, the class it gives) is `title.module.css`, so a toolbar's
-path loads none of it. Its rows carry a value at their end as it is (`hint`), a group's heading in place of its
-separator (`heading`), a reason or none for a greyed row (`disabled: true`), and a check that follows a state while open
-(`on` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a
-diagonal move). A greyed row's reason is its tip beside the menu (`data-tip-side="right"`, to the other side where there
-is no room), whole (a tip wraps, styles §10). Why: below the row it covered the next rows and was cut at one line.
+**One menu level** (`menuLevels`, `menu-level.tsx`): the rows, their keys, the flyouts, menu aim and a row's preview,
+for every menu with rows: `openMenu` floats it; a toolbar's menu (`components/toolbar`) has it in its floating layer
+under its button (`hosted`), its flyouts opened as the pointer comes to a row (`openOnHover`: the menu itself opened on
+hover), the arrow back from its first level closing it beside a vertical bar (`back`). A host gives where the flyouts
+go, how the menu closes and where Tab leaves the focus, and what shows above the rows (`header`: a context menu's title
+row); the level never places its first level nor takes the focus unasked (`focusStart`). Its look is
+`context-menu.module.css`; what only a context menu draws (the title row, its tools, a data color's swatch: `swatch`,
+the class it gives) is `title.module.css`, so a toolbar's path loads none of it. Its rows carry a value at their end as
+it is (`hint`), a group's heading in place of its separator (`heading`), a reason or none for a greyed row
+(`disabled: true`), and a check that follows a state while open (`on` as a state). Why: two implementations drifted, and
+the toolbar's had no menu aim (its flyouts closed under a diagonal move). A greyed row's reason is its tip beside the
+menu (`data-tip-side="right"`, to the other side where there is no room), whole (a tip wraps, styles §10). Why: below
+the row it covered the next rows and was cut at one line.
 
 **Its width** is its longest label's, up to 320 px: past that a row's quiet text (a value, `hint`) wraps first, at its
 end, then its label; a key (`kbd`) never does. A row grows with its lines. Why: a value of a sentence made a menu as
@@ -63,15 +64,14 @@ out.
 - **Hover is a mouse's or a pen's**: a touch's pointerover, sent before its tap, starts no preview, no rest and no aim
   (the tap does what it does); a level that opens on hover (`openOnHover`) takes a mouse's alone. Why: a long press's
   menu previewed the row under the finger, and a toolbar's menu opened on a mouse's hover only.
-- **Placed once**: a flyout is placed as it opens, beside its row, and closes as what it hangs from moves: its level
-  scrolls (the deeper flyouts of a scrolled flyout), the window resizes, the page or what holds the first level scrolls,
-  or the host places the first level again (a toolbar's floating layer following its button). Another panel's scroll
-  moves nothing it hangs from and closes nothing (a row's preview may scroll a list to what it shows). The focus in a
-  closed flyout goes to the row it opened from. Why: placed by a transform, it stayed where its row had been.
-- **The side with room** (`flyoutSide`): a flyout opens to the right of its menu unless it would leave the window, then
-  to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
-  the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the
-  rows it came from. Right to left is not mirrored (the rule says right, then left).
+- **With its row**: a flyout floats beside its menu, its first row level with the row it came from (popover §2,
+  `beside`), and follows it as the menu moves or the window is resized. Its row out of sight (scrolled out of its level)
+  or gone, it closes, the deeper ones with it, the focus in it back on the row. Why: placed once, it stayed where its
+  row had been.
+- **The side with room**: to the right of its menu unless it would leave the window, then to the left; settled as it
+  opens, never over the menu it came from. Where neither side holds it whole, on the roomier side, as wide as the room
+  there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the rows it
+  came from. Right to left is not mirrored (the rule says right, then left).
 - **The arrows**: in every level, → opens a row's flyout and ← closes the flyout it is in (the focus back on its row),
   whatever side the flyout opened on, as native menus. Only a toolbar's first level beside a vertical bar goes back to
   its button by the arrow toward it (← for a menu on the right, → for one on the left: `back`, by its layer's
@@ -104,18 +104,22 @@ out.
   searched, and the command menu is for that.
 - **The routes** (`installMenuRoutes(el, menus, find, { hold, holdMs })`, one delegated listener a container): `find`
   maps an event's target to `{ target, anchor }`; `contextmenu` opens at the pointer; the menu key and Shift+F10 under
-  the anchor (the menu takes the focus, so the `contextmenu` the browser sends after the key is the menu's own); a press
-  held `holdMs` (`HoldMs`, 500) within `DragSlopPx` opens at the press, on touch or a pen always and with `hold` on a
-  mouse, the click that ends it swallowed (it picks nothing). A hold is its first pointer's: another pointer's press
-  cancels it (a pinch), its moves do not count. A `contextmenu` while a hold waits (Android's long press, a Mac's
-  ⌃-click) cancels the hold and opens the one menu; a Mac's ⌃-press and a press on a menu button (a row's ⋯) arm none. A
-  right-drag past the slop opens nothing (it panned). `RowMore`'s `menu` opens the same menu under its button.
-  `openRouteMenu` opens at a point, under an element (`{ below }`) or over it (`{ above }`: the selection bar's ⋯ in a
-  bottom row). One route menu is open at a time (`openRouteMenu`): a menu closing after another opened leaves the other
-  (a token), and a target with no menu leaves the open one.
-- **A menu ends with its UI**: the root it was opened in removed, or emptied, while it is open closes it (`onRemoved`),
-  its listeners on the page (Alt+↑ ↓, the presses, the window's scroll) with it. Why: a viewer closed with its menu open
-  left a key of the page's taken, and a menu over nothing.
+  the anchor (`{ below }`; the menu takes the focus, so the `contextmenu` the browser sends after the key is the menu's
+  own); a press held `holdMs` (`HoldMs`, 500) within `DragSlopPx` opens at the press, on touch or a pen always and with
+  `hold` on a mouse, the click that ends it swallowed (it picks nothing). A hold is its first pointer's: another
+  pointer's press cancels it (a pinch), its moves do not count. A `contextmenu` while a hold waits (Android's long
+  press, a Mac's ⌃-click) cancels the hold and opens the one menu; a Mac's ⌃-press and a press on a menu button (a row's
+  ⋯) arm none. A right-drag past the slop opens nothing (it panned). `RowMore`'s `menu` opens the same menu under its
+  button. `openRouteMenu` opens at a point, under an element (`{ below }`) or over it (`{ above }`: the selection bar's
+  ⋯ in a bottom row). One route menu is open at a time (`openRouteMenu`): a menu closing after another opened leaves the
+  other (a token), and a target with no menu leaves the open one.
+- **A menu ends with what it opened from**: the element it is by, or the root it is in, out of the document closes it,
+  its listeners on the page (Alt+↑ ↓, the presses, the scrolls) with it. A scroll that moves what it opened from, and
+  the window's resize, close it; another panel's scroll does not (a log that grows on its own). Why: a viewer closed
+  with its menu open left a key of the page's taken, and a menu over nothing.
+- **Its button is marked** while it is open (`aria-expanded`, lit as by the pointer): a button `at` names, or the one
+  whose press opened it. A row it was opened from by a key is not (a tree row's `aria-expanded` is its own). Why: with
+  several "…" in a list, nothing said whose menu was open.
 - **The title row**: the route's `title` (the app's words). With `steps` (the target's place on a path, selection §2's
   `steps` and `at`, and the thing at another step), widen and narrow buttons at its end, each named with the level it
   goes to and its key (an empty slot at the path's end); they and Alt+↑ ↓ re-open the menu for the thing one step up or
@@ -144,9 +148,9 @@ out.
 
 ## 5. The theme of where it opens from
 
-- A menu and its flyouts take the theme of the element they open from (`from`, else `anchor`:
-  `closest('[data-msui-theme]')`, set on each level only where it differs from the theme where the menu is put: the
-  attribute re-declares the theme's tokens, which would drop a host's overrides on the UI root); the routes pass the
-  thing's anchor (`find`'s) and `{ below }`'s or `{ above }`'s element. Neither: the theme of where it is put (`root`).
-  Why: a menu is put in the UI root, and one opened from a dark part of a light page (a stage's chrome in the canvas's
-  ink, a dark pane) drew light; the dock's preview takes the canvas's theme the same way.
+- A menu and its flyouts take the theme of the element they open from (`from`, else `at`'s: the nearest
+  `data-msui-theme`, set on each level only where it differs from the theme where the menu is put: the attribute
+  re-declares the theme's tokens, which would drop a host's overrides on the UI root); the routes pass the thing's
+  anchor (`find`'s). Neither: the theme of where it is put (`root`). Why: a menu is put in the UI root, and one opened
+  from a dark part of a light page (a stage's chrome in the canvas's ink, a dark pane) drew light; the dock's preview
+  takes the canvas's theme the same way.

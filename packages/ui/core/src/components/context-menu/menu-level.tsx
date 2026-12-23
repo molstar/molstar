@@ -7,7 +7,7 @@
  */
 
 // The one menu level (context-menu §1, §2): a menu's rows, its keys, its flyouts beside their rows on the side with
-// room, menu aim and a row's preview. A context menu (`openContextMenu`) places it at a point; a toolbar's menu places
+// room, menu aim and a row's preview. A context menu (`openMenu`) places it at a point; a toolbar's menu places
 // it in its floating layer under its button. Each is the level's host: where it is, how it closes, where the focus goes.
 
 import { pointInPolygon2D } from '@molstar/core/math/geometry/polygon';
@@ -26,6 +26,8 @@ import {
   setText,
   watch,
 } from '../../dom/index.js';
+import { float } from '../popover/float.js';
+import { type FloatSide, roomOn, sideWithRoom } from '../popover/place.js';
 import { inputRest } from '../../input/rest.js';
 import {
   type Action,
@@ -116,13 +118,6 @@ export interface MenuLevelOptions {
   readonly theme?: string;
   /** Where the flyouts go (read as the first opens). */
   mount(): HTMLElement;
-  /** The scale of the frame they are placed in (a root shown scaled, styles §10); default 1. */
-  readonly scale?: number;
-  /**
-   * The flyouts are manual popovers, in the top layer: the first level is in one (a toolbar's menu in its floating
-   * layer), and a flyout outside it would draw under it.
-   */
-  readonly popovers?: boolean;
   /** The first level is placed by its host, in its flow (a floating layer), not at a point of the window. */
   readonly hosted?: boolean;
   /**
@@ -185,27 +180,11 @@ export function aimsAt(from: Point, to: Point, flyout: { left: number; right: nu
   return false;
 }
 
-/**
- * Where a flyout of width `w` goes beside its parent menu `p` in a window `windowWidth` wide (context-menu §2): to the
- * right unless it would leave the window, then to the left; never over the parent. Where neither side holds it whole,
- * on the roomier one, `width` the room there (the flyout narrowed to it).
- */
-export function flyoutSide(
-  p: { readonly left: number; readonly right: number },
-  w: number,
-  windowWidth: number,
-): { x: number; width?: number } {
-  // a hair clear of the parent, 4 px clear of the window's edges (styles §3's unit)
-  const gap = 2;
-  const edge = 4;
-  const right = p.right + gap;
-  const roomRight = windowWidth - edge - right;
-  const roomLeft = p.left - gap - edge;
-  if (w <= roomRight) return { x: right };
-  if (w <= roomLeft) return { x: p.left - gap - w };
-  if (roomRight >= roomLeft) return { x: right, width: Math.max(0, roomRight) };
-  return { x: edge, width: Math.max(0, roomLeft) };
-}
+/** A flyout's distance from its menu, px: a hair clear of it. */
+const FlyoutGap = 2;
+
+/** How far a flyout starts over its row, px: its own padding, so its first row is level with it. */
+const FlyoutPad = 6;
 
 /** An open flyout: its element, the row it opened from, its scope's end. */
 interface Flyout {
@@ -319,8 +298,6 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
   // previews nothing and opens nothing (the tap does). A level that opens on hover takes a mouse's alone, as the menu
   // it is in opened on a mouse's hover only.
   const hovers = (e: PointerEvent) => e.pointerType !== 'touch' && (!options.openOnHover || e.pointerType === 'mouse');
-  // Starts watching the host's placement of the first level (set below, once the level is made).
-  let watchHost = () => {};
   const closeAll = () => {
     stopTimer();
     endActive();
@@ -551,7 +528,6 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
     focus: boolean | ((rows: readonly MenuItem[]) => boolean),
   ) => {
     stopTimer();
-    watchHost();
     const open = flyouts[depth];
     if (open?.row === row) {
       if (focus === true || (focus && focus(open.rows))) focusStartOf(open.el);
@@ -563,6 +539,13 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
     const parent = row.closest<HTMLElement>('[role="menu"]')!;
     let stop = () => {};
     let el!: HTMLElement;
+    // it goes with its row (scrolled out of its level, its menu gone): the focus in it, or deeper, to the row (dom §7)
+    const drop = () => {
+      const active = deepActiveElement();
+      const had = !!active && flyouts.slice(depth).some((f) => f.el.contains(active));
+      closeFlyouts(depth);
+      if (had && row.isConnected) row.focus({ preventScroll: true });
+    };
     createRoot((d) => {
       stop = d;
       el = level(rows, depth + 1);
@@ -578,44 +561,39 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
         refocus: (reason) => (reason === 'tab' ? options.tabTo?.() : row),
         ownsKey: (e) => isInside(e, parent),
       });
+      options.mount().append(el);
+      // the row names what it opens, the flyout what it came from (ARIA's menu button pattern)
+      row.id ||= `msui-cm-row-${++flyoutIds}`;
+      el.id = `msui-cm-sub-${flyoutIds}`;
+      el.setAttribute('aria-labelledby', row.id);
+      row.setAttribute('aria-controls', el.id);
+      row.setAttribute('aria-expanded', 'true');
+      flyouts[depth] = { el, row, rows, dispose: stop };
+      // Beside its menu, its first row on the row it came from (less the menu's padding), and with it as the menu moves
+      // (popover §1): the side is settled once, by the width of its rows. Where no side holds it whole, as wide as the
+      // roomier, never over its menu (its labels cut with an ellipsis, `data-narrow`: nothing drawn past its edge).
+      let side: FloatSide | undefined;
+      float(el, {
+        anchor: row,
+        beside: parent,
+        side: 'right',
+        gap: FlyoutGap,
+        shift: FlyoutPad,
+        settle: ({ anchor, bounds, gap, scale }) => {
+          if (side) return side;
+          const width = el.offsetWidth * scale;
+          side = sideWithRoom('right', width, anchor, bounds, gap);
+          const room = Math.max(0, roomOn(side, anchor, bounds, gap));
+          if (width > room) {
+            el.dataset.narrow = '';
+            el.style.cssText += `min-width:0;max-width:${room / scale}px;overflow-x:hidden`;
+          }
+          return side;
+        },
+        away: drop,
+        gone: drop,
+      });
     });
-    // a long list scrolls inside the window (in the top layer: by its stylesheet, which a host may bound further)
-    const k = options.scale ?? 1;
-    if (!options.popovers) el.style.maxHeight = `${window.innerHeight / k - 8}px`;
-    el.style.overflowY = 'auto';
-    if (options.popovers) el.setAttribute('popover', 'manual');
-    options.mount().append(el);
-    if (options.popovers) el.showPopover?.();
-    // the row names what it opens, the flyout what it came from (ARIA's menu button pattern)
-    row.id ||= `msui-cm-row-${++flyoutIds}`;
-    el.id = `msui-cm-sub-${flyoutIds}`;
-    el.setAttribute('aria-labelledby', row.id);
-    row.setAttribute('aria-controls', el.id);
-    row.setAttribute('aria-expanded', 'true');
-    flyouts[depth] = { el, row, rows, dispose: stop };
-    // Beside the row, the menu staying: on the side with room (context-menu §2), its top at the row's (less the menu's
-    // padding); kept inside the window.
-    // in the mount's frame (the rects' screen px over its scale; the level's own size as laid out)
-    const rr = row.getBoundingClientRect();
-    const pr = parent.getBoundingClientRect();
-    const r = { top: rr.top / k, bottom: rr.bottom / k };
-    const p = { left: pr.left / k, right: pr.right / k };
-    const winW = window.innerWidth / k;
-    const winH = window.innerHeight / k;
-    const h = el.offsetHeight;
-    const side = flyoutSide(p, el.offsetWidth, winW);
-    const x = side.x;
-    // the side it took (a host's reading; the keys are the same on either side)
-    el.dataset.side = x >= p.right ? 'right' : 'left';
-    // no side holds it whole: as wide as the roomier side, never over its parent
-    // (its rows' labels cut with an ellipsis, `data-narrow`: nothing drawn past its edge)
-    if (side.width !== undefined) {
-      el.dataset.narrow = '';
-      el.style.cssText += `min-width:0;max-width:${side.width}px;overflow-x:hidden`;
-    }
-    const top = r.top - 6;
-    const y = top + h > winH - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
-    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     if (focus === true || (focus && focus(rows))) focusStartOf(el);
   };
 
@@ -624,44 +602,7 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
   on<PointerEvent>(window, 'pointermove', (e) => {
     last = { x: e.clientX, y: e.clientY };
   });
-  // A flyout is placed once, beside its row (context-menu §2): what it hangs from moving (its level scrolled, the window
-  // resized or scrolled, the first level placed again by its host) closes it, and the deeper ones; the focus in one goes
-  // to the row it opened from (dom §7).
-  const drop = (from: number) => {
-    if (flyouts.length <= from) return;
-    const active = deepActiveElement();
-    const row = flyouts[from].row;
-    const had = !!active && flyouts.slice(from).some((f) => f.el.contains(active));
-    closeFlyouts(from);
-    if (had) row.focus({ preventScroll: true });
-  };
-  on(window, 'resize', () => drop(0));
-  on(
-    window,
-    'scroll',
-    (e) => {
-      // a flyout's own list scrolled: the flyouts beside its rows; the page or what holds the first level (the first
-      // level itself): all. Another panel's scroll (one a row's preview scrolls) moves nothing they hang from.
-      const at = flyouts.findIndex((f) => f.el === e.target);
-      if (at >= 0) drop(at + 1);
-      else if ((e.target as Node | null)?.contains?.(el)) drop(0);
-    },
-    { capture: true },
-  );
-  // A host's floating layer moves the first level as its anchor moves (a scroll, a resize): watched once a flyout opens.
-  let moves: MutationObserver | undefined;
-  watchHost = () => {
-    const layer = options.hosted && !moves ? el.closest('[popover]') : null;
-    if (!layer || typeof MutationObserver === 'undefined') return;
-    moves = new MutationObserver((records) => {
-      if (records.some((r) => (r.target as Element).getAttribute('style') !== r.oldValue)) drop(0);
-    });
-    moves.observe(layer, { attributes: true, attributeFilter: ['style'], attributeOldValue: true });
-  };
-  onCleanup(() => {
-    moves?.disconnect();
-    closeAll();
-  });
+  onCleanup(closeAll);
   return {
     el,
     contains: (node) => !!node && (el.contains(node) || flyouts.some((f) => f.el.contains(node))),

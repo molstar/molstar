@@ -14,7 +14,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
@@ -60,11 +60,11 @@ const NoMenu = new State(false).asReadonly;
 const MenuRows = new WeakMap<SceneTreeModel, HTMLElement>();
 
 /** The menu at a point, over the viewer's root (the row's "…" and its right-click). */
-function menuAt(model: SceneTreeModel, row: SceneRow, anchor: HTMLElement, at: { x: number; y: number }) {
+function menuAt(model: SceneTreeModel, row: SceneRow, anchor: HTMLElement, at: MenuAt) {
   const items = model.menu(row);
   if (!items.length) return;
   MenuRows.set(model, anchor.closest<HTMLElement>('[role="treeitem"]') ?? anchor);
-  openContextMenu(anchor.closest<HTMLElement>('.msui-root') ?? document.body, at, items);
+  openMenu(at, items, { from: anchor });
 }
 
 /** What a row shows: its icon, label, facts, the marks, the eye and "…" (its key marked for the one pointer listener). */
@@ -112,10 +112,7 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       <RowMore
         label={derive(label, (l) => `More for ${l}`)}
         when={model.hasMenu(row) ? undefined : NoMenu}
-        open={(el) => {
-          const r = el.getBoundingClientRect();
-          menuAt(model, row, el, { x: r.left, y: r.bottom });
-        }}
+        open={(el) => menuAt(model, row, el, { below: el })}
       />
     </span>
   );

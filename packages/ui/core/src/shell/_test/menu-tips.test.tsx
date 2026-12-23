@@ -11,9 +11,8 @@
 // greyed row's reason shows, beside the menu (context-menu, a greyed row).
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openContextMenu } from '../../components/context-menu/context-menu.js';
+import { openMenu } from '../../components/context-menu/context-menu.js';
 import { flush } from '../../dom/index.js';
-import { menuRoot } from '../view-helpers.js';
 import { type Mounted, microtasks, mountShell, probeView } from './fixture.js';
 import { hover } from '../../testing/gestures.js';
 
@@ -30,12 +29,14 @@ describe('a menu row’s tip (shell §3.5)', () => {
     m = mountShell([probeView('home', { place: 'head', order: 0 })]);
     await microtasks();
     const shellEl = m.q<HTMLElement>('[data-msui-shell]')!;
-    const at = menuRoot(shellEl);
-    expect(at).toBe(m.root);
-    openContextMenu(at, { x: 10, y: 10 }, [
-      { id: 'go', label: 'Go', run: () => {} },
-      { id: 'place', label: 'Place here', reason: 'Nothing is selected to place', run: () => {} },
-    ]);
+    openMenu(
+      { x: 10, y: 10 },
+      [
+        { id: 'go', label: 'Go', run: () => {} },
+        { id: 'place', label: 'Place here', reason: 'Nothing is selected to place', run: () => {} },
+      ],
+      { from: shellEl },
+    );
     flush();
     const row = [...m.root.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) =>
       r.textContent?.includes('Place here'),

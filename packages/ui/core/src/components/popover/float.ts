@@ -13,6 +13,7 @@ import {
   getScope,
   observeResize,
   on,
+  onCleanup,
   onRemoved,
   runInScope,
 } from '../../dom/index.js';
@@ -150,6 +151,9 @@ function clippersOf(el: Element): Element[] {
 const outside = (a: FloatBox, b: FloatBox) =>
   a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
 
+/** The floating parts whose anchor is in another, by that one: placed again as it is (a flyout by a row of its menu). */
+const hanging = new WeakMap<Element, Set<() => void>>();
+
 const isPoint = (a: FloatAnchor): a is FloatPoint => typeof a === 'object' && !('nodeType' in a);
 
 /**
@@ -167,7 +171,8 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
   const upright = side === 'below' || side === 'above';
   const from = root ?? anchor ?? el;
   const align = options.align ?? 'start';
-  const mirrored = upright && align !== 'center' && view.getComputedStyle(from).direction === 'rtl';
+  // a point has no edges to line up with: what opens at it opens past it, to the right
+  const mirrored = upright && !point && align !== 'center' && view.getComputedStyle(from).direction === 'rtl';
   const taken: FloatAlign = mirrored ? (align === 'start' ? 'end' : 'start') : align;
   let clips = anchor ? clippersOf(anchor) : [];
   let at: FloatPlace | undefined;
@@ -233,7 +238,8 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
     const name = typeof settled === 'object' ? 'over' : at.side;
     if (el.dataset.side !== name) el.dataset.side = name;
     const to = `translate(${Math.round(x / zoom)}px, ${Math.round(y / zoom)}px)${own}`;
-    if (to !== written.place) el.style.transform = written.place = to;
+    const moved = to !== written.place;
+    if (moved) el.style.transform = written.place = to;
     // a box with no size (an anchor not laid out) says nothing of where it is
     away(
       !point &&
@@ -241,6 +247,7 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
         (outside(a, bounds) || clips.some((c) => outside(a, boxOf(c)))),
     );
     options.placed?.(at);
+    if (moved) for (const again of [...(hanging.get(el) ?? [])]) again();
   };
 
   // what the anchor was in, to give the focus to what is left of it
@@ -277,6 +284,12 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
   if (el.isConnected) el.showPopover?.();
   place();
   if (anchor) follow(anchor);
+  const under = anchor?.closest('[popover]');
+  if (under) {
+    if (!hanging.has(under)) hanging.set(under, new Set());
+    hanging.get(under)!.add(place);
+    onCleanup(() => hanging.get(under)?.delete(place));
+  }
   onRemoved(el, end);
   on(view, 'resize', place);
   // its content grew (a submenu's rows, a reason), or its column was resized

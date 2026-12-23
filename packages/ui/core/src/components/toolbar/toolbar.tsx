@@ -583,7 +583,6 @@ function ToolbarMenu(props: {
             ...(props.source ? { source: props.source } : {}),
             label: button.getAttribute('aria-label') ?? '',
             hosted: true,
-            popovers: true,
             openOnHover: true,
             mount: () => el,
             close: () => menus.hide(),

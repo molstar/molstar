@@ -31,10 +31,9 @@ export function RowMore<T>(props: {
   const open = (anchor: HTMLElement, e: MouseEvent) => {
     const menu = props.menu;
     if (!menu) return props.open?.(anchor);
-    const root = anchor.closest<HTMLElement>('.msui-root') ?? (anchor.ownerDocument.body as HTMLElement);
     // a key's click rings the first row; a press's (its click run at once, `installMenuPress`) is the pointer's
     const keyboard = e.detail === 0 && !menuPressActive();
-    openRouteMenu(root, menu.menus, menu.target, { below: anchor }, { keyboard });
+    openRouteMenu(menu.menus, menu.target, { below: anchor }, { keyboard });
   };
   const button = () => {
     const el = (

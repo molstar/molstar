@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type MenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { HeaderMenuItem, HeaderMenuPortFactory } from './header-entries.js';
 
 // The header menu's default adapter (_spec/composition.md "Ports", Header menu): `@molstar/ui`'s context menu in the canvas's
@@ -42,19 +42,20 @@ export function contextMenuPort(): HeaderMenuPortFactory {
         });
         const items = menu.groups.flat().map(itemOf);
         let done = false;
-        close = openContextMenu(
-          container,
-          at,
-          items,
-          () => {
+        close = openMenu(at, items, {
+          // in the canvas's own element, where its overlay's events are kept from the view (`overlay-events.ts`)
+          root: container,
+          onClose: () => {
             if (done) return;
             done = true;
             close = undefined;
             behavior.closeMenu();
           },
           // titled with what it is about; a flyout closed alone ends its preview, the rest of the menu stays
-          { title: menu.title, restMs: behavior.submenuRestMs, onSubmenuClose: () => behavior.cancelPreview() },
-        );
+          title: menu.title,
+          restMs: behavior.submenuRestMs,
+          onSubmenuClose: () => behavior.cancelPreview(),
+        });
       },
       hide() {
         const c = close;

@@ -45,7 +45,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     color var(--msui-motion-fast) var(--msui-ease);
   display: inline-flex;
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
+  &:hover:not(:disabled, [aria-disabled="true"]), &[aria-haspopup][aria-expanded="true"] {
     background: var(--msui-control-hover);
   }
 
@@ -73,7 +73,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
+  &:hover:not(:disabled, [aria-disabled="true"]), &[aria-haspopup][aria-expanded="true"] {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 

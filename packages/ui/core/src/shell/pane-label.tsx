@@ -8,12 +8,11 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type MenuItem, openMenuBelow } from '../components/context-menu/context-menu.js';
+import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { onCleanup } from '../dom/index.js';
 import { StageBlock, StageBlockWords } from '../components/stage-block/stage-block.js';
 import type { ShellModel } from './shell-model.js';
-import { menuRoot } from './view-helpers.js';
 
 export interface PaneLabelProps {
   shell: ShellModel;
@@ -83,9 +82,11 @@ export function PaneLabel(props: PaneLabelProps) {
           if (close) return close();
           const at = e.currentTarget as HTMLElement;
           open.set(true);
-          close = openMenuBelow(menuRoot(at), at, rows(), () => {
-            close = undefined;
-            open.set(false);
+          close = openMenu({ below: at }, rows(), {
+            onClose: () => {
+              close = undefined;
+              open.set(false);
+            },
           });
         }}
       />

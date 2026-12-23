@@ -11,20 +11,11 @@ import { KeyPlatform, keyHint, isMenuKey } from '../../keys/keys.js';
 import { DomHost, on } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/title.module.css.js';
-import { DragSlopPx, openContextMenu, openMenuAbove, openMenuBelow } from './context-menu.js';
+import { DragSlopPx, type MenuAt, openMenu } from './context-menu.js';
 import type { ContextMenus, MenuPath } from './routes.js';
 
 /** How long a press is held before it opens the menu (ms): a press, not a click. */
 export const HoldMs = 500;
-
-/**
- * Where a menu opens: at a point (client px), under an element (a row's ⋯: its start edge on the element's), or over it
- * (a bar at the bottom of its stage: the selection bar's ⋯).
- */
-export type MenuAt =
-  | { readonly x: number; readonly y: number }
-  | { readonly below: Element }
-  | { readonly above: Element };
 
 export interface OpenRouteOptions {
   /** Opened from the keyboard: its first row takes the ring (from the pointer, none does). */
@@ -35,6 +26,8 @@ export interface OpenRouteOptions {
   readonly onClose?: () => void;
   /** The element it opens from, its theme the menu's (context-menu §5); default the element of `{ below }`, `{ above }`. */
   readonly from?: Element;
+  /** The UI root it is put in (default: the one of what it opens from, popover §1). */
+  readonly root?: HTMLElement;
 }
 
 /** The route menu open now: a menu closing after another opened leaves the other (context-menu §3). */
@@ -42,22 +35,20 @@ let current: { readonly token: number; readonly close: () => void } | undefined;
 let tokens = 0;
 
 /**
- * Opens a target's menu (context-menu §3): the selection's when it is in the selection, else its kind's; in `root` (a
- * UI root). Closes the route menu open before. Returns its close; none when the target has no menu (the one open stays).
+ * Opens a target's menu (context-menu §3): the selection's when it is in the selection, else its kind's.
+ * Closes the route menu open before. Returns its close; none when the target has no menu (the one open stays).
  */
 export function openRouteMenu<T>(
-  root: HTMLElement,
   menus: ContextMenus<T>,
   target: T,
   at: MenuAt,
   options: OpenRouteOptions = {},
 ): (() => void) | undefined {
-  return openAt(root, menus, target, at, options);
+  return openAt(menus, target, at, options);
 }
 
 /** `openRouteMenu`, with the path a step keeps (the one it came along: narrowing goes back down it). */
 function openAt<T>(
-  root: HTMLElement,
   menus: ContextMenus<T>,
   target: T,
   at: MenuAt,
@@ -89,7 +80,7 @@ function openAt<T>(
       target: (s, i) => path.target(s, i),
       ...(path.levelLabel ? { levelLabel: (l: unknown) => path.levelLabel!(l) } : {}),
     };
-    if (!openAt(root, menus, to, at, { ...options, keyboard, own: true }, next)) stepped = false;
+    if (!openAt(menus, to, at, { ...options, keyboard, own: true }, next)) stepped = false;
   };
   // the ways that open a menu: a step whose thing has none (no route, no rows) is greyed, its key left alone
   const can = (d: -1 | 1) => {
@@ -97,27 +88,20 @@ function openAt<T>(
     return to !== undefined && !!menus.resolve(to, true);
   };
   const open = { [-1]: can(-1), 1: can(1) };
-  const from = options.from ?? ('below' in at ? at.below : 'above' in at ? at.above : undefined);
   const opts = {
     pointer: !options.keyboard,
     ...(menus.source ? { source: menus.source } : {}),
-    ...(from ? { from } : {}),
+    ...(options.from ? { from: options.from } : {}),
+    ...(options.root ? { root: options.root } : {}),
+    onClose: closed,
     ...(menu.title ? { title: menu.title } : {}),
     ...(path
       ? {
-          titleTools: () => [
-            stepButton(root, menus, path, -1, open[-1], go),
-            stepButton(root, menus, path, 1, open[1], go),
-          ],
+          titleTools: () => [stepButton(menus, path, -1, open[-1], go), stepButton(menus, path, 1, open[1], go)],
         }
       : {}),
   };
-  const close =
-    'below' in at
-      ? openMenuBelow(root, at.below, menu.rows, closed, opts)
-      : 'above' in at
-        ? openMenuAbove(root, at.above, menu.rows, closed, opts)
-        : openContextMenu(root, at, menu.rows, closed, opts);
+  const close = openMenu(at, menu.rows, opts);
   current = { token, close };
   if (path) {
     // Alt+↑ ↓ while it is open, before the menu's own arrows (the capture phase), only when it has a path
@@ -130,9 +114,8 @@ function openAt<T>(
       e.stopPropagation();
       go(d, true);
     };
-    const doc = root.ownerDocument;
-    doc.addEventListener('keydown', keys, true);
-    offKeys = () => doc.removeEventListener('keydown', keys, true);
+    document.addEventListener('keydown', keys, true);
+    offKeys = () => document.removeEventListener('keydown', keys, true);
   }
   return close;
 }
@@ -152,7 +135,6 @@ function stepTarget<T>(path: MenuPath<T>, d: -1 | 1): T | undefined {
  * empty slot of its width (the title's words keep their place).
  */
 function stepButton<T>(
-  root: HTMLElement,
   menus: ContextMenus<T>,
   path: MenuPath<T>,
   d: -1 | 1,
@@ -160,9 +142,8 @@ function stepButton<T>(
   go: (d: -1 | 1, keyboard: boolean) => void,
 ) {
   const step = path.steps[path.at + d];
-  const doc = root.ownerDocument;
   if (!step || !stepTarget(path, d)) {
-    const slot = doc.createElement('span');
+    const slot = document.createElement('span');
     slot.className = classes.step;
     slot.setAttribute('aria-hidden', 'true');
     return slot;
@@ -170,7 +151,7 @@ function stepButton<T>(
   const level = path.levelLabel ? path.levelLabel(step.level) : String(step.level);
   const key = keyHint(StepKeys[d]);
   const name = d < 0 ? menus.labels.widen(level, key) : menus.labels.narrow(level, key);
-  const button = doc.createElement('button');
+  const button = document.createElement('button');
   button.type = 'button';
   button.tabIndex = -1;
   button.className = classes.step;
@@ -199,7 +180,7 @@ export interface MenuRoutesOptions {
   readonly hold?: boolean;
   /** How long the press is held; default `HoldMs`. */
   readonly holdMs?: number;
-  /** The UI root the menus open in; default the nearest `.msui-root` of `el`, else the document's body. */
+  /** The UI root the menus open in; default the one of the thing's anchor (popover §1). */
   readonly root?: HTMLElement;
 }
 
@@ -216,7 +197,12 @@ export function installMenuRoutes<T>(
   find: (from: EventTarget | null) => MenuFound<T> | undefined,
   options: MenuRoutesOptions = {},
 ): () => void {
-  const root = () => options.root ?? el.closest<HTMLElement>('.msui-root') ?? (el.ownerDocument.body as HTMLElement);
+  const open = (found: MenuFound<T>, at: MenuAt, more?: OpenRouteOptions) =>
+    openRouteMenu(menus, found.target, at, {
+      from: found.anchor,
+      ...(options.root ? { root: options.root } : {}),
+      ...more,
+    });
   const holdMs = options.holdMs ?? HoldMs;
   let timer: unknown;
   let start = { x: 0, y: 0 };
@@ -244,11 +230,11 @@ export function installMenuRoutes<T>(
       if (timer !== undefined) {
         stop();
         held = true;
-        openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY }, { from: found.anchor });
+        open(found, { x: e.clientX, y: e.clientY });
         return;
       }
       if (held || panned) return;
-      openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY }, { from: found.anchor });
+      open(found, { x: e.clientX, y: e.clientY });
     }),
     on<KeyboardEvent>(el, 'keydown', (e) => {
       if (e.defaultPrevented || e.isComposing) return;
@@ -256,9 +242,8 @@ export function installMenuRoutes<T>(
       const found = find(e.target);
       if (!found) return;
       e.preventDefault();
-      const r = found.anchor.getBoundingClientRect();
       // the menu takes the focus as it opens: the `contextmenu` the browser sends after the key is the menu's own
-      openRouteMenu(root(), menus, found.target, { x: r.left, y: r.bottom }, { keyboard: true, from: found.anchor });
+      open(found, { below: found.anchor }, { keyboard: true });
     }),
     on<PointerEvent>(el, 'pointerdown', (e) => {
       if (timer !== undefined && e.pointerId !== holder) return stop();
@@ -277,7 +262,7 @@ export function installMenuRoutes<T>(
       holder = e.pointerId;
       timer = DomHost.setTimeout(() => {
         timer = undefined;
-        if (openRouteMenu(root(), menus, found.target, start, { from: found.anchor })) held = true;
+        if (open(found, start)) held = true;
       }, holdMs);
     }),
     on<PointerEvent>(el, 'pointermove', (e) => {

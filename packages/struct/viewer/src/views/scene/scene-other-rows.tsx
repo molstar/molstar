@@ -17,7 +17,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { Pending } from '@molstar/ui/components/button/pending';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
-import { type MenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { TreeRowView } from '@molstar/ui/components/tree/tree';
 import { type Child, getScope, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
@@ -407,14 +407,7 @@ function trailing(rows: OtherRows, row: SceneRow, eyeName?: ReadonlyState<string
       <RowMore
         label={`More for ${item.entry.label ?? ''}`}
         when={rows.hasMenu(row)}
-        open={(el) => {
-          const r = el.getBoundingClientRect();
-          openContextMenu(
-            el.closest<HTMLElement>('.msui-root') ?? document.body,
-            { x: r.left, y: r.bottom },
-            rows.menu(row),
-          );
-        }}
+        open={(el) => openMenu({ below: el }, rows.menu(row))}
       />
     </span>
   );

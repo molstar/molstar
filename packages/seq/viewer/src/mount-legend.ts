@@ -126,15 +126,11 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       void viewer.execute(l.hidden ? 'layer.show' : 'layer.hide', { address: l.address });
     const open = (button: HTMLElement) => {
       closeMenu?.();
-      const r = button.getBoundingClientRect();
       // the menu's own chunk (`@molstar/ui`'s context menu), loaded the first time a legend over several layers opens it
       void import('@molstar/ui/components/context-menu/context-menu').then((m) => {
         if (!button.isConnected) return;
-        // in the part's own element, inside the host's `@molstar/ui` root as the header's menu is in the canvas's: on
-        // `doc.body` it was outside the root's reset and tokens, and its rows drew as the browser's buttons
-        closeMenu = m.openContextMenu(
-          element,
-          { x: r.left, y: r.bottom },
+        closeMenu = m.openMenu(
+          { below: button },
           [
             ...row.layers.map((l) => ({
               id: l.address,
@@ -155,8 +151,10 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
               run: () => void viewer.execute(command, args),
             })),
           ],
-          () => {
-            closeMenu = undefined;
+          {
+            onClose: () => {
+              closeMenu = undefined;
+            },
           },
         );
       });
