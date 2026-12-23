@@ -37,7 +37,7 @@
 }
 
 /* The sheet's bar: its buttons a touch target tall (44: compact is for touch), labelled: each as wide as its label
-   asks and an equal share of the rest, never under 44 wide (the view puts what has no room under More); out of room, the
+   asks and an equal share of the rest (the view keeps them few enough for 44 each, the others under More); out of room, the
    labels are cut (styles §10). */
 .bar {
   --msui-icon-size: var(--msui-icon);
@@ -61,7 +61,7 @@
   align-items: center;
   justify-content: center;
   gap: 0;
-  min-width: calc(11 * var(--msui-unit));
+  min-width: 0;
   padding-inline: calc(var(--msui-unit) / 2);
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);

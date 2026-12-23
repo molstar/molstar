@@ -106,12 +106,14 @@ describe('the compact sheet (shell §3.7)', () => {
       const label = b.lastElementChild as HTMLElement;
       expect(label.classList.contains(cut.cut)).toBe(true);
       expect(getComputedStyle(b).flex).toBe('1 1 auto');
+      // (its label's width, never a floor that cuts a longer one beside it)
+      expect(getComputedStyle(b).minWidth).toBe('0px');
       expect(getComputedStyle(label).maxWidth).toBe('100%');
       expect(getComputedStyle(label).overflow).toBe('hidden');
     }
   });
 
-  it('its bar holds as many buttons as have a touch target each, in their order; the rest are under More', () => {
+  it('its bar holds as many buttons as have a touch target’s width each, in their order; the rest are under More', () => {
     const many = Array.from({ length: 12 }, (_, i) => probeView(`view${i}`, { order: i, compactBar: true }));
     m = mountShell(many, { mode: 'compact' });
     const names = () => [...m!.root.querySelectorAll<HTMLElement>(`.${classes.button}`)].map((b) => b.textContent);

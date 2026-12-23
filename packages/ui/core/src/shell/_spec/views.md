@@ -313,12 +313,12 @@ keeps its state (a canvas is not rebuilt).
   a new value per call); a pane's picks nothing. A view whose group is folded (the app's `rest`, a fold, its column's
   head folded) leaves the sheet, and is back when the group wakes. Why: the sheet followed the layout's open views only,
   so a show of an open one picked nothing, and the app could not put the sheet away. The bar holds the `compactBar`
-  views docked beside the main area, as many as have 44 px each, in their order; the rest are under More. The main
-  area's region and bands stay as they are: their views are never in the sheet (a body is in one frame; taken into the
-  sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`, an app's "hide the controls")
-  hides the sheet and its bar too (the sheet's view paused, out of sight; the focus in it goes to the toggle that brings
-  them back, dom §7), and the rail's toggle in the main area's corner brings them back: hidden controls are hidden at
-  any width.
+  views docked beside the main area, as many as the width gives 44 px each, in their order (shared by their labels: a
+  floor a button cut the longer ones); the rest are under More. The main area's region and bands stay as they are: their
+  views are never in the sheet (a body is in one frame; taken into the sheet, its pane would be blank). No windows
+  layer. The rail hidden (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the
+  sheet's view paused, out of sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's
+  toggle in the main area's corner brings them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,

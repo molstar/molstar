@@ -308,7 +308,7 @@ describe('every pair of parts, and all of them the other way round', () => {
     flush();
     expect(m.frame('files')).not.toBeNull();
     // the views' bodies: one each, all ended with the shell
-    for (const [ref, p] of Object.entries(m.probes)) expect(m.qa(`[data-probe="${ref}"]`).length, ref).toBeLessThan(2);
+    for (const ref of Object.keys(m.probes)) expect(m.qa(`[data-probe="${ref}"]`).length, ref).toBeLessThan(2);
     m.dispose();
     for (const [ref, p] of Object.entries(m.probes)) expect(p.cleanups, ref).toBe(p.mounts);
     expect(document.querySelector('[data-msui-shell]')).toBeNull();

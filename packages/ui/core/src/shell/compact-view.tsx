@@ -85,7 +85,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
   let moreButton!: HTMLElement;
   const bar = derive([all, shell.width], (refs, width) => {
     const own = refs.filter((r) => shell.view(r)?.compactBar);
-    // no button narrower than a touch target: the last of them under More with the rest
+    // as many as have a touch target's width each, shared by their labels; the last of them under More with the rest
     const room = width > 0 ? Math.floor((width - BarPad) / BarButton) : own.length + 1;
     const n = own.length + (own.length < refs.length ? 1 : 0) <= room ? own.length : Math.max(0, room - 1);
     const buttons = own.slice(0, n);
@@ -200,7 +200,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
   );
 }
 
-/** The bar's least button (a touch target) and its side padding, both sides (px; `compact.module.css`). */
+/** The bar's width a button (a touch target) and its side padding, both sides (px; `compact.module.css`). */
 const BarButton = 44;
 const BarPad = 8;
 
