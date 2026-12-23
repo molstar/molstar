@@ -47,7 +47,7 @@ function drawnOf(layout: ViewLayout, layers: readonly string[], f: (lay: RangesL
 
 /** Whether what a legend says follows the marks in view: an open domain, painted values, the letters drawn. */
 const ofView = (l: Legend) =>
-  l.open ||
+  (l.open && l.entries.kind !== 'swatches') ||
   l.source === 'painted' ||
   l.notes.includes('unlisted') ||
   (l.entries.kind === 'swatches' && l.entries.items.some((i) => i.value === undefined));

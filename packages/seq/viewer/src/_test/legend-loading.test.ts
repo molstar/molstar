@@ -97,7 +97,7 @@ function tiled(tiles: number) {
   return { runtime, asked, all: () => asked.size === tiles };
 }
 
-/** Two layers of the tiled source, one coloured by its categories in view, one by an open score; a listed one beside. */
+/** Two layers of the tiled source, one coloured by its categories in view, one by an open score, one by a list. */
 function tiledSpec() {
   const b = createSeqSpec();
   const file = b.data.source('file', { format: 'tiled', uri: 'tiled:chr' });
@@ -114,6 +114,8 @@ function tiledSpec() {
       s.track(name.toLowerCase(), { label: name }).layer('late', { type: 'ranges', data: late, color });
     layer('Painted', theme.field('category', { list: false }) as never);
     layer('Score', theme.field('score') as never);
+    const values = [0, 1, 2, 3].map((k) => `kind ${k}`);
+    layer('Listed', theme.field('category', { palette: theme.categorical({ values, colors: 'categories' }) }) as never);
   });
   return b.build();
 }
@@ -206,14 +208,14 @@ describe('legends while a source still answers', () => {
     const said: string[] = [];
     const ends = () =>
       v.legends.legends.value
-        .filter((l) => l.title !== 'Kinds')
+        .filter((l) => l.title === 'Painted' || l.title === 'Score')
         .map((l) => (l.entries.kind === 'swatches' ? l.entries.items.map((x) => x.label).join() : l.domain?.join()));
     v.legends.legends.listen(() => said.push([titles().join(), ...ends()].join(' | ')));
     await v.load(tiledSpec());
     v.resize(600);
     v.view.setRange('/views/v/s', 0, 4 * Tile);
     await rest();
-    expect(titles()).toEqual(['Kinds']);
+    expect(titles()).toEqual(['Kinds', 'Listed']);
     for (const tile of [2, 0, 3, 1]) {
       asked.get(tile)!();
       await rest();
@@ -222,10 +224,10 @@ describe('legends while a source still answers', () => {
     for (const done of asked.values()) done();
     await rest();
     expect(await v.settle()).toBe(true);
-    const full = 'Kinds,Painted,Score | kind 0,kind 1,kind 2,kind 3 | 10,40';
+    const full = 'Kinds,Painted,Score,Listed | kind 0,kind 1,kind 2,kind 3 | 10,40';
     expect(said.at(-1)).toBe(full);
-    expect(said.slice(0, 2)).toEqual(['Kinds', said[1]]);
-    expect(said[1]).toMatch(/^Kinds,Painted,Score \| kind 0,kind 1,kind 2,kind 3 \| /);
+    expect(said.slice(0, 2)).toEqual(['Kinds,Listed', said[1]]);
+    expect(said[1]).toMatch(/^Kinds,Painted,Score,Listed \| kind 0,kind 1,kind 2,kind 3 \| /);
     expect(said.length).toBeLessThanOrEqual(3);
   });
 });
